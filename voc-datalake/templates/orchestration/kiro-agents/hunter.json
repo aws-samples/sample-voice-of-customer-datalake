@@ -13,6 +13,7 @@
     "@voc/install_dependencies",
     "@voc/write_findings",
     "@voc/post_subtask",
+    "@voc/write_plan",
     "@voc/read_issue",
     "@voc/read_skill",
     "@voc/report_progress",
@@ -45,7 +46,8 @@
           "voc/report_progress",
           "voc/run",
           "voc/save_checkpoint",
-          "voc/write_findings"
+          "voc/write_findings",
+          "voc/write_plan"
         ],
         "effect": "allow"
       }

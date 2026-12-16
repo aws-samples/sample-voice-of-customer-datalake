@@ -1477,6 +1477,7 @@
       "pr-reviewer": "プルリクエストレビュー担当",
       "final-go": "最終承認",
       "coordinator": "実行コーディネーター",
+      "plan-reviewer": "プランレビュアー",
       "coach": "コーチ"
     },
     "noneAccepted": "まだ承認されたものはありません",

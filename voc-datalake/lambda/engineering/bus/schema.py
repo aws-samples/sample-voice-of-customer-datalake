@@ -29,7 +29,7 @@ MAX_SUMMARY_BYTES = 1024
 #: follows a flow, only at a step that takes it: the quality gate's in the shipped templates, whose final go waits for
 #: one done, flow/conductor.py), and it speaks only its gate results (senders.py).
 ROLES = frozenset({'understander', 'hunter', 'fixer', 'committer', 'commit-reviewer', 'pr-author', 'pr-reviewer',
-                   'builder', 'final-go', 'mapper', 'gate-runner'})
+                   'builder', 'final-go', 'mapper', 'gate-runner', 'plan-reviewer'})
 FROM_KINDS = frozenset({'agent', 'conductor', 'supervisor', 'coach', 'human', 'system'})
 TO_KINDS = frozenset({'role', 'agent', 'conductor', 'run'})
 TYPES = frozenset({

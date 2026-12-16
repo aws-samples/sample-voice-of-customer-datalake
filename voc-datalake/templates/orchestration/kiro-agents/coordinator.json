@@ -17,6 +17,7 @@
     "@voc/read_file",
     "@voc/list_files",
     "@voc/read_issue",
+    "@voc/write_plan",
     "@voc/relay_steering",
     "@voc/set_direction",
     "@voc/wait_for_agents",
@@ -55,7 +56,8 @@
           "voc/report_progress",
           "voc/save_checkpoint",
           "voc/set_direction",
-          "voc/wait_for_agents"
+          "voc/wait_for_agents",
+          "voc/write_plan"
         ],
         "effect": "allow"
       }

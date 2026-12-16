@@ -1477,6 +1477,7 @@
       "pr-reviewer": "풀 리퀘스트 검토 담당",
       "final-go": "최종 승인",
       "coordinator": "실행 코디네이터",
+      "plan-reviewer": "계획 검토자",
       "coach": "코치"
     },
     "noneAccepted": "아직 승인된 버전 없음",

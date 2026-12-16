@@ -720,7 +720,7 @@
   },
   "errors": [
    {
-    "message": "an agent needs params.role: one of mapper, understander, hunter, fixer, builder, committer, commit-reviewer, gate-runner, pr-author, pr-reviewer, final-go, coordinator, coach",
+    "message": "an agent needs params.role: one of mapper, understander, hunter, fixer, builder, committer, commit-reviewer, gate-runner, pr-author, pr-reviewer, final-go, coordinator, plan-reviewer, coach",
     "node_id": "step"
    }
   ]

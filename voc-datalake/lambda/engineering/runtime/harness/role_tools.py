@@ -57,6 +57,7 @@ from engineering.runtime.harness import (
     issues,
     knowledge_tools,
     library_tools,
+    plan_tools,
     review_tools,
     tenets_tools,
 )
@@ -88,7 +89,7 @@ from engineering.runtime.outputs import (
 
 #: The roles each tool is for (the ToolBox offers it to no other).
 ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
-    'write_findings': frozenset({'hunter', 'commit-reviewer', 'pr-reviewer'}),
+    'write_findings': frozenset({'hunter', 'commit-reviewer', 'pr-reviewer', 'plan-reviewer'}),
     'write_notes': frozenset({'mapper'}),
     'write_gate_record': frozenset({'gate-runner', 'final-go'}),
     'post_subtask': frozenset({'hunter', 'builder'}),
@@ -96,7 +97,8 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     'open_draft_pr': frozenset({'pr-author'}),
     'post_comment': frozenset({'pr-reviewer', 'understander'}),
     # (7.50.00: the run's issue, the deterministic gate and what the final go reads)
-    'read_issue': frozenset({'understander', 'hunter', 'fixer', 'committer', 'pr-author', 'coordinator'}),
+    'read_issue': frozenset({'understander', 'hunter', 'fixer', 'committer', 'pr-author', 'coordinator',
+                             'plan-reviewer'}),
     'write_triage': frozenset({'understander'}),
     'label_issue': frozenset({'understander'}),
     'run_gate': frozenset({'gate-runner'}),
@@ -108,6 +110,9 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     'write_tenets': frozenset({'understander'}),
     # (item 4: the Tenets flow's packs, every package's, as the board allows)
     'read_pack': frozenset({'understander'}),
+    # (7.608.00: a planner's plan, which the plan reviewer reads before any build)
+    'write_plan': frozenset({'coordinator', 'hunter'}),
+    'read_plan': frozenset({'plan-reviewer'}),
     # (7.54.00: the submitted patch read by the roles that judge it without running code, and a reviewer's verdict)
     **review_tools.TOOL_ROLES,
     # (7.56.00: the role's own library skills, every launchable role whose card names any)
@@ -588,6 +593,7 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
     return (*(spec for spec in all_specs if role in ROLE_TOOLS[spec.name]),
             *issues.specs(tool_spec, role, ROLE_TOOLS), *gate_tools.specs(tool_spec, role, ROLE_TOOLS),
             *tenets_tools.specs(tool_spec, role, ROLE_TOOLS), *knowledge_tools.specs(tool_spec, role, ROLE_TOOLS),
+            *plan_tools.specs(tool_spec, role, ROLE_TOOLS),
             *review_tools.specs(tool_spec, role),
             *library_tools.specs(tool_spec, role))
 
@@ -604,7 +610,7 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
     outputs, record = _output_handlers(context, result)
     return {**outputs, **_writer_handlers(context, result), **issues.handlers(context, result, record),
             **gate_tools.handlers(context, result), **tenets_tools.handlers(context, result, record),
-            **knowledge_tools.handlers(context, result),
+            **knowledge_tools.handlers(context, result), **plan_tools.handlers(context, result, record),
             **review_tools.handlers(context, result, record), **library_tools.handlers(context, result)}
 
 

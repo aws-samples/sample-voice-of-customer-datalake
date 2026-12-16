@@ -1311,6 +1311,7 @@ Each agent is a pre-made, configurable template: its **skill** (instructions, ex
 | Gate runner | runs the language gate packs on the affected packages ([below](#the-quality-gate)) | gate results |
 | PR author | writes the description: what changed, why, the feedback ids it came from (never review text), the test evidence, the gate record | a pull request |
 | PR reviewer | reviews a pull request, the team's own included, with the review guide; several of them run the gate's review rounds | review comments (never an approval), findings |
+| Plan reviewer (7.608.00) | reviews the planner's plan against the issue or the PRD before any build: every requirement has a task, every task an acceptance test, no two unordered tasks on one file, nothing out of scope | a verdict, findings |
 | Final go | the gate's last word ([below](#the-quality-gate)) | a verdict |
 | Run coordinator | a small agent that watches the run's conversation and board and assigns the next task ([below](#how-the-agents-work-together)); not the existing agents' conductor, whose role it plays for these runs | events |
 | Coach | proposes skill changes after a failure ([below](#getting-better-skills-the-coach-the-learning-loop-memory)) | skill versions, as proposals |
@@ -1343,10 +1344,11 @@ The tools are exactly what each job needs, and a role is never offered one beyon
 | Gate runner | `run_gate` (7.50.00: the packs detect the checkout's languages, plan their checks and run each one in the sandbox), `write_gate_record` (on the submitted patch the harness applied: the tree it hashed, the checks `run_gate` saw end, its plan's packs and, since 7.52.00, the versions `run_gate` found of their tools, `tool_versions`; a GO only after `run_gate`, never a final go) | Haiku 5.5 |
 | PR author | `read_issue`, `read_gate_record` (7.71.02: the record its description quotes), `open_draft_pr` (the broker's pull request from the run's branch: ready for review, or a draft when the run's flow says `pr: draft`, as its opening says) | Sonnet 5.5 |
 | PR reviewer | `read_patch` (when its task names a submitted patch), `write_findings`, `post_comment` (on the run's pull request), `write_review` (the run's record of its verdict, never the host's) | Sonnet 5.5 |
+| Plan reviewer (7.608.00) | `read_plan` (the newest `voc-plan/1` plan a planner of the run wrote at its commit, as data), `read_issue`, `read_file`, `list_files`, `write_findings`, `write_review` (approve, request_changes or could_not_review; no patch: it reviews a plan) | Opus 5.5 |
 | Final go | `read_patch` (the submitted patch it judges, 7.54.00), `read_gate_record` (the gate runners' records of the tree it judges), `read_findings` (the run's findings at its commit), `write_gate_record` (its verdict; the harness writes the tree it hashed from the same patch and its final go section, the record the GO ledger reads) | Opus 5.5 |
 
 The writers (committer, PR author, PR reviewer, and the understander on its issue) run no repository code: each gets
-its broker writes and no code tool. The coordinator reads the run's issue too (`read_issue`). An output is written once under the agent's own keys, in the workspace's layout (its shapes, from the schema
+its broker writes and no code tool. The coordinator reads the run's issue too (`read_issue`). (7.608.00) The coordinator and the hunter write the run's plan with `write_plan`: a `voc-plan/1` record (its requirements, and its tasks for a builder or a fixer, each with its objective, files, acceptance test, bounds, the requirements it covers and the earlier tasks it waits for), each write its own key (`_plan/attempt-<n>/plan-<k>.json`), which the plan reviewer reads. An output is written once under the agent's own keys, in the workspace's layout (its shapes, from the schema
 names to the package encoding of a key, in `runtime/outputs.py`, which the images ship beside the harness and the
 readers import), and its key is recorded on the task when the agent finishes (a continuation keeps it, and an
 output its crashed session wrote is kept and recorded, S3's create-only refusal read as "written already"), so the

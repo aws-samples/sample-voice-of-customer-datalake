@@ -277628,6 +277628,163 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.608.00",
+      "aliases": [
+        "7.608.0"
+      ],
+      "title": "The engineering model plan's part B, the plan check (train 61; voc-lead's 17:49: option P, the plan as a record, at most two returns to the planner, then a person).",
+      "source": {
+        "changelog": "7.608.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_is_its_requirements_and_its_tasks_each_bounded",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_off_its_shape_is_refused_saying_why[change0-requirements is a list of 1-40]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_task_waits_only_for_one_before_it_so_a_plan_has_no_cycle",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_planners_write_a_plan_and_only_the_plan_reviewer_reads_it",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_each_plan_a_planner_writes_has_its_own_key_under_its_own_prefix",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_planner_writes_at_most_its_cap_of_plans_in_a_task",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_off_its_shape_or_at_another_commit_is_never_read_as_a_plan",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_approves_with_no_patch_but_never_past_a_blocking_finding",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_two_plans_written_in_one_second_read_the_later_by_its_key",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4f3db7081757689caea2bd45724522b61843de64d9e96c59e2a16ca4c782186e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_final_go_never_reads_the_plan_reviewers_findings_about_a_plan",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4f3db7081757689caea2bd45724522b61843de64d9e96c59e2a16ca4c782186e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbb4991a33652d34384bf036374ea5e77c1536816a0750384d247d1fb4990303",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_reviewer_that_could_not_review_sends_its_task_to_a_person",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbb4991a33652d34384bf036374ea5e77c1536816a0750384d247d1fb4990303",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbb4991a33652d34384bf036374ea5e77c1536816a0750384d247d1fb4990303",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

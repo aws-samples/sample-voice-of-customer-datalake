@@ -1,0 +1,22 @@
+schema: voc-agent-card/1
+id: plan-reviewer
+version: 1
+purpose: Reviews the planner's plan against the issue or the PRD before any build; a requirement with no task is blocking.
+harness: converse
+model: {id: global.anthropic.claude-opus-5-5, effort: high}
+inputs:
+  - {name: plan, from: coordinator.write_plan}
+  - {name: hunt_plan, from: hunter.write_plan}
+  - {name: task, from: task, required: true}
+  - {name: issue, from: issue}
+  - {name: checkout, from: checkout, required: true}
+outputs:
+  - {name: findings, schema: voc-finding/1, recorded_on: task}
+  - {name: verdict, schema: voc-review/1, recorded_on: task}
+tools: [read_plan, read_issue, read_file, list_files, write_findings, write_review, read_skill, report_progress,
+        save_checkpoint, finish]
+skills: [understand-plan, code-review]
+broker_ops: [read]
+caps: {max_turns: 80, max_input_tokens: 120000}
+trust: {untrusted: [repository, board], fence: nonce}
+evals: []

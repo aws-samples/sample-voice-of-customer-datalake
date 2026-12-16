@@ -23,7 +23,7 @@ import { isRecord } from '../lib/typeGuards'
 
 /** The agent catalog's roles, in the order the runs list them (lambda/shared/workflow_engineering.py ENGINEERING_ROLES). */
 const SKILL_ROLES = ['mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer',
-  'gate-runner', 'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'coach'] as const
+  'gate-runner', 'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer', 'coach'] as const
 export type SkillRole = (typeof SKILL_ROLES)[number]
 export const isSkillRole = (value: string): value is SkillRole => SKILL_ROLES.some((role) => role === value)
 /** The versions one comparison shows at most (learning/scorecard.py MAX_COMPARED). */

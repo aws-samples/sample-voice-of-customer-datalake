@@ -22,7 +22,7 @@ ROLE_NAMES: Final[Mapping[str, str]] = {
     'mapper': 'Mapper', 'understander': 'Issue understander', 'hunter': 'Bug hunter', 'fixer': 'Fixer',
     'builder': 'Feature builder', 'committer': 'Committer', 'commit-reviewer': 'Commit reviewer',
     'gate-runner': 'Gate runner', 'pr-author': 'PR author', 'pr-reviewer': 'PR reviewer', 'final-go': 'Final go',
-    'coordinator': 'Run coordinator', 'coach': 'Coach',
+    'coordinator': 'Run coordinator', 'plan-reviewer': 'Plan reviewer', 'coach': 'Coach',
 }
 _WORDS: Final = ('no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten')
 Op = Literal['+', '-']

@@ -75,7 +75,7 @@ def test_self_improvement_alone_in_its_flow() -> None:
 
 
 ROLES = ('mapper, understander, hunter, fixer, builder, committer, commit-reviewer, gate-runner, pr-author, '
-         'pr-reviewer, final-go, coordinator, coach')
+         'pr-reviewer, final-go, coordinator, plan-reviewer, coach')
 POSTERS = 'builder, coordinator, hunter'
 CLAIMERS = ('builder, commit-reviewer, committer, final-go, fixer, hunter, mapper, pr-author, pr-reviewer, '
             'understander')

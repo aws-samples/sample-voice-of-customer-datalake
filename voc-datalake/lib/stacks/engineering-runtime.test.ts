@@ -242,8 +242,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it('has one fixed role per agent role, trusted only by the two launchers (the supervisor, the delivery)', () => {
     const roles = on.template.findResources('AWS::IAM::Role', { Properties: { RoleName: Match.stringLikeRegexp('^voc-eng-') } });
-    // The broker's and the board's 13 roles (connectors/identity.py AGENT_ROLES), named as their pattern reads them.
-    expect(Object.keys(roles)).toHaveLength(13);
+    // The broker's and the board's 14 roles (connectors/identity.py AGENT_ROLES), named as their pattern reads them.
+    expect(Object.keys(roles)).toHaveLength(14);
     on.template.hasResourceProperties('AWS::IAM::Role', { RoleName: 'voc-eng-gate-runner' });
     const launcher = (roleId: string) => Match.objectLike({
       Action: ['sts:AssumeRole', 'sts:TagSession'],
@@ -265,10 +265,10 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         'aws:RequestTag/connection': 'false',
       } },
     });
-    // Every one of the 13 agent roles, both of its trust statements.
+    // Every one of the 14 agent roles, both of its trust statements.
     expect(count(on.template, 'AWS::IAM::Role', {
       AssumeRolePolicyDocument: Match.objectLike({ Statement: [tagged, tagged] }),
-    })).toBe(13);
+    })).toBe(14);
   });
 
   it('reads and lists the same keys: its cache in the raw bucket, its run in the workspace bucket', () => {
@@ -325,7 +325,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     const urlCalls = Object.values(agentPolicies)
       .map((policy) => UrlStatements.parse(policy.Properties?.PolicyDocument?.Statement)
         .filter((statement) => [statement.Action].flat().includes('lambda:InvokeFunctionUrl')));
-    expect(urlCalls).toHaveLength(13);
+    expect(urlCalls).toHaveLength(14);
     for (const statements of urlCalls) {
       // Exactly the board's and the broker's, one function each, never a wildcard or another function.
       expect(statements.map((statement) => [statement.Sid, statement.Resource])).toStrictEqual([
@@ -359,7 +359,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it('pins every agent role with a voice, and the runtime\'s two roles, to its own source on the bus as well', () => {
     const { pins } = runtimeStack({ engineeringAgents: 'true' });
-    expect(pins.size).toBe(15);
+    expect(pins.size).toBe(16);
     expect(pins.get('Fixer')).toBe('voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
     expect(pins.get('Coordinator')).toBe('voc.engineering/conductor/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}');
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).toContain(':event-bus/voc-engineering');

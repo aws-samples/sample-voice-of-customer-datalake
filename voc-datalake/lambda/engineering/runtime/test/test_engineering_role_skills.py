@@ -54,7 +54,7 @@ HAIKU, SONNET, OPUS = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.cl
                        'global.anthropic.claude-opus-5-5')
 #: (7.607.00, the engineering model plan) The planners, the reviewers and the final go on Opus, the committer on Haiku.
 MODELS = {'mapper': HAIKU, 'understander': HAIKU, 'gate-runner': HAIKU, 'final-go': OPUS, 'coordinator': OPUS,
-          'hunter': OPUS, 'commit-reviewer': OPUS, 'pr-reviewer': OPUS, 'committer': HAIKU}
+          'hunter': OPUS, 'commit-reviewer': OPUS, 'pr-reviewer': OPUS, 'committer': HAIKU, 'plan-reviewer': OPUS}
 CODE_RUNNING = {spec.name for spec in CODE_TOOLS} | {'run_gate'}
 #: A gate pack of the tests' own (``run_gate``'s plan): a Python root, its setup step and its one test step; the bug
 #: hunt's end-to-end test takes the pack with its test step alone.

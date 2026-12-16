@@ -18,7 +18,7 @@
 // as a run id).
 
 const ROLES = ['mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer', 'gate-runner',
-  'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'coach'];
+  'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer', 'coach'];
 /** The shipped skills' versions (runtime/harness/skills.py): every role ships version 1 but the coordinator (2) and
  * the coach (none). */
 const SHIPPED = Object.fromEntries(ROLES.filter((role) => role !== 'coach').map((role) => [role, role === 'coordinator' ? 2 : 1]));

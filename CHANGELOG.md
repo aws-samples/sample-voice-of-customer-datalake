@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.608.00] - 2026-12-14
+
+The engineering model plan's part B, the plan check (train 61; voc-lead's 17:49: option P, the plan as a record, at
+most two returns to the planner, then a person). **In progress:** this section grows as B2 (the `plan_check` step
+kind) and B3 (the Feature and Bug hunt and fix flows wired to it) land, each its own commit under this version before
+the carry. Until then nothing runs it: no flow names the plan reviewer, and no step reads a plan. B2 binds a verdict to
+the plan it judged (the plan's key in the review, the board taking that plan alone), never "the newest".
+
+### Added (B1)
+
+- **The plan record, `voc-plan/1`** (`runtime/outputs.py` `plan_record`): its requirements (1 to 40, each `{id, text}`)
+  and its tasks (1 to 40, each for a builder or a fixer, with its title, objective, the files it covers, its
+  acceptance test, what is out of bounds, optional instructions, the requirements it covers and the earlier tasks it
+  waits for, so a plan holds no cycle), the ids unique. Whether every requirement has a task is the plan reviewer's
+  judgement, never refused here.
+- **`write_plan`** (the coordinator and the hunter, `runtime/harness/plan_tools.py`): the plan under the agent's own
+  keys, `.../commits/<sha>/_plan/attempt-<n>/plan-<k>.json`, each write its own key (every record is create-only; a
+  planner sent back writes again), at most nine in a task. **`read_plan`** (the plan reviewer): the newest plan a
+  planner of this run wrote at the task's commit, fenced as data, found by listing the run's keys (no new grant);
+  one off its shape, or at another commit, is never read as a plan. `plan` joins the artifact kinds
+  (`checkpoints.KINDS`, `workspace/layout.ARTIFACTS`).
+- **The plan reviewer**, a new read-only role (`templates/orchestration/agents/plan-reviewer`): Opus 5.5 at high
+  effort; `read_plan`, `read_issue`, `read_file`, `list_files`, `write_findings`, `write_review`; the skills
+  understand-plan and code-review. It checks every requirement has a task, every task an acceptance test that can
+  fail, no two tasks on one file unordered and nothing out of scope, reporting only gaps that change whether the
+  build is right or complete (rules `missing-requirement`, `untested-task`, `unordered-files`, `out-of-scope`). A
+  review role with no patch (`outputs.REVIEW_ROLES`); its findings are about the plan, so never the final go's,
+  which judges the change (`gate_tools.read_findings` reads the hunter's and the change's reviewers'). In every role
+  list (`identity.AGENT_ROLES`, `ENGINEERING_ROLES`, the bus's `ROLES`;
+  not a board claimer: only its plan check's), the CDK's `AGENT_ROLES` (its own `voc-eng-plan-reviewer` execution
+  role, the same grants as every agent role), its Kiro config, the frontend's lists, its glyph, the dev mock and its
+  name in nine locales. The coordinator's and the hunter's cards offer `write_plan` (versions 11 and 7); their rules
+  for it come with B3.
+- Docs: docs/autonomous-engineering.md's agent catalog and tools tables.
+
+### Upgrade notes
+
+- One more IAM role with the engineering agents on (`voc-eng-plan-reviewer`). The agent images carry the new harness
+  module: rebuild them before a run reaches a plan check (B3).
+
+### Tests
+
+- `test_engineering_plan_tools.py`: the record's shape and its refusals; a plan's tasks wait only for earlier ones;
+  who writes and reads it; each write its own key, capped, and one a crashed session left unrecorded pushes the next
+  number on (the coordinator's); the newest read fenced, a tie in one second broken by the key, one off its shape or
+  at another commit never read; the plan reviewer's approval with no patch finishing done, never past a blocking
+  finding, its finish waiting for a review and `could_not_review` sending it to a person; the final go never reading
+  the plan reviewer's findings. The pins of the role lists, the Kiro configs' count, the IAM roles' counts, the shipped
+  versions and the flow fixture moved.
+
 ## [7.607.00] - 2026-12-14
 
 The engineering model plan (the owner's item of 2026-12-14; train 61, voc-lead's 13:51 and 14:11). Parts A (the

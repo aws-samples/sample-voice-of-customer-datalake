@@ -71,7 +71,7 @@ START_ROLE: Final = 'start'
 #: The agent catalog's roles, as their IAM role names spell them.
 AGENT_ROLES: Final = frozenset({
     'mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer', 'gate-runner',
-    'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'coach',
+    'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer', 'coach',
 })
 _ASSUMED_ROLE: Final = re.compile(
     r'arn:aws(?:-[a-z]+)*:sts::(?P<account>\d{12}):assumed-role/(?P<role>[\w+=,.@-]{1,64})/(?P<session>[\w+=,.@-]{2,64})',

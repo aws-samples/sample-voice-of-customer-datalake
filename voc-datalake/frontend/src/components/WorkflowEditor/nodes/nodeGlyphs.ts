@@ -8,7 +8,7 @@
  * @module components/WorkflowEditor/nodes/nodeGlyphs
  */
 import {
-  BookOpen, Brain, CirclePlay, Combine, Crosshair, Database, Flag, Gavel, GitCommitHorizontal, GitPullRequest,
+  BookOpen, Brain, CirclePlay, ClipboardCheck, Combine, Crosshair, Database, Flag, Gavel, GitCommitHorizontal, GitPullRequest,
   GitPullRequestCreate, GraduationCap, Hammer, Hand, KanbanSquare, ListChecks, Map as MapGlyph, MessageSquareCode,
   MessagesSquare, Network, ScanEye, ShieldCheck, ShieldX, Split, Workflow, Wrench,
 } from 'lucide-react'
@@ -31,6 +31,7 @@ const ROLE_GLYPHS: Readonly<Record<string, LucideIcon>> = {
   'pr-reviewer': MessageSquareCode,
   'final-go': Gavel,
   coordinator: Network,
+  'plan-reviewer': ClipboardCheck,
   coach: GraduationCap,
 }
 

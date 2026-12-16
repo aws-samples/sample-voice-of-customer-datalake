@@ -28,7 +28,7 @@ describe('-c engineeringHarness', () => {
   it('is every launchable role for kiro, never the coach', () => {
     const all = engineeringHarness(scope('kiro'), AGENT_ROLES);
     expect({ value: all.value, count: all.kiroRoles.length, coach: all.kiroRoles.includes('coach') })
-      .toStrictEqual({ value: 'kiro', count: 12, coach: false });
+      .toStrictEqual({ value: 'kiro', count: 13, coach: false });
   });
 
   it('is the named roles, sorted, for kiro:<roles>', () => {

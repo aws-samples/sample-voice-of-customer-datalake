@@ -271,7 +271,7 @@ def test_kiro_cli_validates_each_config_in_a_fresh_home_of_its_own_with_the_key_
     home = _home(tmp_path)
     found = validate.kiro_cli_problems(ROOT, which=lambda _name: '/opt/kiro/kiro-cli', run=_kiro(calls=calls),
                                        home=home)
-    assert found == ([], 'kiro-cli: the 12 Kiro agent configs pass `kiro-cli agent validate`')
+    assert found == ([], 'kiro-cli: the 13 Kiro agent configs pass `kiro-cli agent validate`')
     assert sorted(call['argv'][-1] for call in calls) == sorted(
         str(ROOT / 'kiro-agents' / name) for name in kiro_files(load()))
     for call in calls:
@@ -281,7 +281,7 @@ def test_kiro_cli_validates_each_config_in_a_fresh_home_of_its_own_with_the_key_
         assert not Path(call['env']['HOME']).exists()   # (removed after its run)
         assert not call['env']['HOME'].startswith(str(home))
         assert (call['check'], call['timeout']) == (False, validate.KIRO_CLI_SECONDS)
-    assert len({call['env']['HOME'] for call in calls}) == 12
+    assert len({call['env']['HOME'] for call in calls}) == 13
 
 
 def test_a_config_kiro_cli_refuses_is_a_problem_and_the_key_never_shows(tmp_path: Path) -> None:

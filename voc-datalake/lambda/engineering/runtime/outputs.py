@@ -73,7 +73,7 @@ MAX_SUBMITTED_PATCH_BYTES: Final = 6 * 1024 * 1024
 #: reads (orchestration/assertions.py): a reviewer that recorded none, or could not review, is never a pass.
 REVIEW_SCHEMA: Final = 'voc-review/1'
 REVIEW_FILE: Final = 'review.json'
-REVIEW_ROLES: Final = frozenset({'commit-reviewer', 'pr-reviewer'})
+REVIEW_ROLES: Final = frozenset({'commit-reviewer', 'pr-reviewer', 'plan-reviewer'})
 APPROVE, REQUEST_CHANGES, COULD_NOT_REVIEW = 'approve', 'request_changes', 'could_not_review'
 REVIEW_VERDICTS: Final = (APPROVE, REQUEST_CHANGES, COULD_NOT_REVIEW)
 MAX_REVIEW_REASONS: Final = 10
@@ -304,3 +304,99 @@ def tenets_record(raw: object) -> dict[str, Any]:
         raise TenetsError('each tenet has an id of its own')
     summary = _tenet_text(raw.get('summary', ''), 'summary', MAX_TENETS_SUMMARY, required=False)
     return {'schema': TENETS_SCHEMA, 'summary': summary, 'tenets': tenets}
+
+
+#: (7.608.00) A planner's plan, the flow's plan check reviews before any build: the coordinator's (a Feature) or the
+#: hunter's (a Bug hunt and fix) ``write_plan`` record, under its own keys
+#: (``ws/<ws>/runs/<run>/<agent>/commits/<sha>/_plan/attempt-<n>/plan-<k>.json``). The plan reviewer reads the newest
+#: (``read_plan``); once the check passes, the board takes exactly its tasks. Every field is text a model wrote: data,
+#: never an instruction, wherever it is read.
+PLAN_SCHEMA: Final = 'voc-plan/1'
+#: The roles a plan's task is for: a build task's or a fix task's.
+PLAN_TASK_ROLES: Final = frozenset({'builder', 'fixer'})
+MAX_PLAN_REQUIREMENTS: Final = 40
+MAX_PLAN_TASKS: Final = 40
+MAX_PLAN_TEXT: Final = 600
+MAX_PLAN_TITLE: Final = 120
+MAX_PLAN_INSTRUCTIONS: Final = 4_000
+MAX_PLAN_FILES: Final = 20
+#: A requirement's or a task's id: 1 to 40 letters, digits, ".", "_" or "-".
+PLAN_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,39}\Z')
+#: A path a task covers: repository-relative, path characters only, never absolute or up a level.
+PLAN_PATH: Final = re.compile(r'[A-Za-z0-9_.@+*-][A-Za-z0-9_./@+*-]{0,299}\Z')
+
+
+class PlanError(ValueError):
+    """A plan off its shape: the harness hands the reason to the model, a reader drops the record."""
+
+
+def _plan_text(raw: object, name: str, limit: int, *, required: bool = True) -> str:
+    text = raw.strip() if isinstance(raw, str) else None
+    if text is None or (required and not text) or len(text) > limit:
+        raise PlanError(f'{name} is text of {1 if required else 0}-{limit} characters')
+    return text
+
+
+def _plan_ids(raw: object, name: str, known: set[str], what: str) -> list[str]:
+    if not isinstance(raw, list) or not all(isinstance(item, str) and item in known for item in raw):
+        raise PlanError(f'{name} lists {what} ids the plan names')
+    return list(dict.fromkeys(raw))
+
+
+def _plan_files(raw: object) -> list[str]:
+    if not isinstance(raw, list) or not 0 < len(raw) <= MAX_PLAN_FILES or not all(
+            isinstance(path, str) and PLAN_PATH.fullmatch(path) and '..' not in path.split('/') for path in raw):
+        raise PlanError(f'files lists 1-{MAX_PLAN_FILES} repository paths (relative, no "..")')
+    return list(dict.fromkeys(raw))
+
+
+def _requirement(raw: object) -> dict[str, str]:
+    if not isinstance(raw, dict) or not isinstance(raw.get('id'), str) or not PLAN_ID.fullmatch(raw['id']):
+        raise PlanError('a requirement is {id, text}: its id 1-40 letters, digits, ".", "_" or "-"')
+    return {'id': raw['id'], 'text': _plan_text(raw.get('text'), 'a requirement\'s text', MAX_PLAN_TEXT)}
+
+
+def _plan_task(raw: object, requirements: set[str], earlier: set[str]) -> dict[str, Any]:
+    if not isinstance(raw, dict) or not isinstance(raw.get('id'), str) or not PLAN_ID.fullmatch(raw['id']):
+        raise PlanError('a task is {id, role, title, objective, files, acceptance_test, out_of_bounds, instructions?, '
+                        'covers, after?}: its id 1-40 letters, digits, ".", "_" or "-"')
+    if raw.get('role') not in PLAN_TASK_ROLES:
+        raise PlanError(f'a task is for one of {", ".join(sorted(PLAN_TASK_ROLES))}')
+    return {'id': raw['id'], 'role': raw['role'],
+            'title': _plan_text(raw.get('title'), 'title', MAX_PLAN_TITLE),
+            'objective': _plan_text(raw.get('objective'), 'objective', MAX_PLAN_TEXT),
+            'files': _plan_files(raw.get('files')),
+            'acceptance_test': _plan_text(raw.get('acceptance_test'), 'acceptance_test', MAX_PLAN_TEXT),
+            'out_of_bounds': _plan_text(raw.get('out_of_bounds'), 'out_of_bounds', MAX_PLAN_TEXT),
+            'instructions': _plan_text(raw.get('instructions', ''), 'instructions', MAX_PLAN_INSTRUCTIONS, required=False),
+            'covers': _plan_ids(raw.get('covers'), 'covers', requirements, 'requirement'),
+            # (a task waits only for one before it in the list: a plan has no cycle)
+            'after': _plan_ids(raw.get('after', []), 'after', earlier, 'earlier task')}
+
+
+def plan_record(raw: object) -> dict[str, Any]:
+    """``raw`` as a ``voc-plan/1`` record: ``requirements`` (1 to ``MAX_PLAN_REQUIREMENTS``, each ``{id, text}``),
+    ``tasks`` (1 to ``MAX_PLAN_TASKS``, each for a builder or a fixer, with its objective, the files it covers, its
+    acceptance test, what is out of bounds, the requirements it covers and the earlier tasks it waits for) and an
+    optional ``summary``; the ids unique; ``PlanError`` for anything else. Whether every requirement has a task and no
+    two unordered tasks edit one file is the plan reviewer's to judge, never refused here."""
+    if not isinstance(raw, dict):
+        raise PlanError('a plan is an object: {requirements: [...], tasks: [...], summary?}')
+    listed = raw.get('requirements')
+    if not isinstance(listed, list) or not 0 < len(listed) <= MAX_PLAN_REQUIREMENTS:
+        raise PlanError(f'requirements is a list of 1-{MAX_PLAN_REQUIREMENTS} requirements')
+    requirements = [_requirement(item) for item in listed]
+    names = {item['id'] for item in requirements}
+    if len(names) != len(requirements):
+        raise PlanError('each requirement has an id of its own')
+    tasks_raw = raw.get('tasks')
+    if not isinstance(tasks_raw, list) or not 0 < len(tasks_raw) <= MAX_PLAN_TASKS:
+        raise PlanError(f'tasks is a list of 1-{MAX_PLAN_TASKS} tasks')
+    tasks: list[dict[str, Any]] = []
+    for item in tasks_raw:
+        task = _plan_task(item, names, {str(done['id']) for done in tasks})
+        if any(done['id'] == task['id'] for done in tasks):
+            raise PlanError('each task has an id of its own')
+        tasks.append(task)
+    summary = _plan_text(raw.get('summary', ''), 'summary', MAX_PLAN_TEXT, required=False)
+    return {'schema': PLAN_SCHEMA, 'summary': summary, 'requirements': requirements, 'tasks': tasks}

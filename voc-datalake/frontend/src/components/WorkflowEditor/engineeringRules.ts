@@ -12,7 +12,7 @@ import type { WorkflowDefinition, WorkflowEdge, WorkflowIssue, WorkflowNode } fr
 
 export const ENGINEERING_ROLES = [
   'mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer', 'gate-runner',
-  'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'coach',
+  'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer', 'coach',
 ] as const
 export const BOARD_POSTERS = ['builder', 'coordinator', 'hunter'] as const
 export const BOARD_CLAIMERS = [

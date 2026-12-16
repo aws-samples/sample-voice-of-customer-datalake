@@ -185,6 +185,10 @@
       "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_pack and its opening's list of packages (7.284.00, the Tenets flow's packs), which harness/role_tools.py and harness/converse_loop.py import."
     },
     {
+      "key": "lambda/engineering/runtime/harness/plan_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The planners' write_plan and the plan reviewer's read_plan (7.608.00, the plan check), which harness/role_tools.py imports."
+    },
+    {
       "key": "lambda/engineering/runtime/harness/transcript.py::Transcript",
       "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
     },

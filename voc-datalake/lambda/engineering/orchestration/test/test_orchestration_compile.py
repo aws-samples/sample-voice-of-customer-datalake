@@ -199,7 +199,7 @@ def test_a_file_that_is_not_a_bundle_is_refused(tmp_path) -> None:
 def test_one_kiro_agent_config_per_launchable_role_none_for_the_coach_committed_as_compiled() -> None:
     files = kiro_files(SOURCES)
     assert sorted(KIRO) == sorted(AGENT_ROLES - {'coach'})
-    assert len(KIRO) == 12
+    assert len(KIRO) == 13   # (7.608.00: the plan reviewer's too)
     assert kiro_files(load()) == files   # (deterministic)
     assert sorted(path.name for path in (ROOT / KIRO_DIR).iterdir()) == sorted(files)
     assert all((ROOT / KIRO_DIR / name).read_text(encoding='utf-8') == text for name, text in files.items())

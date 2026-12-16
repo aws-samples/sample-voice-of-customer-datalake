@@ -158,7 +158,8 @@ def test_a_commit_reviewer_whose_task_names_no_patch_is_told_it_can_only_say_so(
     assert (approve.error, 'names no submitted patch' in approve.text) == (True, True)
 
 
-@pytest.mark.parametrize('role', sorted(REVIEW_ROLES))
+# (7.608.00: the reviewers of a patch; the plan reviewer reads a plan, test_engineering_plan_tools.py)
+@pytest.mark.parametrize('role', sorted(REVIEW_ROLES - {'plan-reviewer'}))
 def test_an_approval_needs_every_page_read_and_no_blocking_finding(tmp_path: Path, role: str) -> None:
     w = _reader(tmp_path, role)
     tools = w.session.tools

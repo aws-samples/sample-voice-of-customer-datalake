@@ -121,7 +121,7 @@ export function benchmarkCaseIds(dir: string = EVALS_DIR): string[] {
  */
 export const AGENT_ROLES = [
   'builder', 'coach', 'commit-reviewer', 'committer', 'coordinator', 'final-go', 'fixer', 'gate-runner', 'hunter',
-  'mapper', 'pr-author', 'pr-reviewer', 'understander',
+  'mapper', 'plan-reviewer', 'pr-author', 'pr-reviewer', 'understander',
 ];
 
 /**

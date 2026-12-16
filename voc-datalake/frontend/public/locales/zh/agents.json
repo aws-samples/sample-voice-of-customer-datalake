@@ -1477,6 +1477,7 @@
       "pr-reviewer": "拉取请求审阅者",
       "final-go": "最终批准",
       "coordinator": "运行协调者",
+      "plan-reviewer": "计划审阅者",
       "coach": "教练"
     },
     "noneAccepted": "尚无已接受的版本",

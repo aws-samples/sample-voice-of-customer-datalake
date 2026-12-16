@@ -1423,6 +1423,7 @@
       "pr-reviewer": "Pull request reviewer",
       "final-go": "Final go",
       "coordinator": "Run coordinator",
+      "plan-reviewer": "Plan reviewer",
       "coach": "Coach"
     },
     "noneAccepted": "None accepted yet",
