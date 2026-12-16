@@ -4751,7 +4751,8 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   stays on the workspace's hard delete (D5's other deleter of one workspace), on the condition, checked, that the
   hard delete writes the D4 record `voc-retention` would: each deleted item's tombstone at `voc-retention`'s own key
   (`AUDIT#tombstone#<source>` / `{ws}#{item id}`) with its fields and the request's basis, only its `mode` and
-  `run_id` naming the delete (`test_a_discards_tombstones_are_voc_retentions_own_d4_record`), beside the delete's
+  `run_id` naming the delete (and its `kind`, 7.604.00, always `request`)
+  (`test_a_discards_tombstones_are_voc_retentions_own_d4_record`), beside the delete's
   own audit rows; D1's row names it. A discard's first real run still waits for the maintainers' approval.
 - `expire-processed` (7.478.00, the cleanup's first command): its first real run, after a second person reviews its
   dry run's report; until M4's discard gate (the report matched by sha256, a reviewer other than the operator) is

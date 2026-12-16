@@ -544,6 +544,8 @@ def _confirmed_message(idx: int, review: dict, s3_uri: str | None, job: dict = G
         's3_raw_uri': s3_uri,
         # No profile stored, so the manual_import source runs the allow policy.
         'pii_policy_applied': 'allow',
+        # (7.604.00) its queued time, for the processor's erased-item rule (shared/queued_stamp.py)
+        'ingested_at': NOW_ISO,
     }
 
 
@@ -683,16 +685,19 @@ class TestSendItemsToSqs:
     def test_each_batch_entry_is_numbered_from_zero_within_its_batch(self):
         sqs = _batch_sqs()
         messages = [{'id': str(i)} for i in range(12)]
-        with patch.object(h, 'sqs', sqs):
+        with patch.object(h, 'sqs', sqs), patch('shared.queued_stamp.now_iso', return_value=NOW_ISO):
             assert h._send_items_to_sqs(messages) == (12, [])
+
+        def body(i: int) -> str:   # (7.604.00) each message stamped with its queued time
+            return json.dumps({'id': str(i), 'ingested_at': NOW_ISO})
+
         assert sqs.send_message_batch.call_args_list[0].kwargs == {
             'QueueUrl': QUEUE_URL,
-            'Entries': [{'Id': str(i), 'MessageBody': json.dumps({'id': str(i)})} for i in range(10)],
+            'Entries': [{'Id': str(i), 'MessageBody': body(i)} for i in range(10)],
         }
         assert sqs.send_message_batch.call_args_list[1].kwargs == {
             'QueueUrl': QUEUE_URL,
-            'Entries': [{'Id': '0', 'MessageBody': json.dumps({'id': '10'})},
-                        {'Id': '1', 'MessageBody': json.dumps({'id': '11'})}],
+            'Entries': [{'Id': '0', 'MessageBody': body(10)}, {'Id': '1', 'MessageBody': body(11)}],
         }
 
     def test_a_failed_entry_is_reported_under_its_row_in_the_whole_upload(self):
@@ -935,6 +940,7 @@ class TestCsvUpload(_WiredUploads):
             'created_at': '2026-02-01',
             's3_raw_uri': f's3://{BUCKET}/{key}',
             'pii_policy_applied': 'allow',
+            'ingested_at': NOW_ISO,   # (7.604.00) its queued time
         }]
 
     def test_an_archive_failure_is_logged_and_the_rows_still_go_through_without_a_uri(

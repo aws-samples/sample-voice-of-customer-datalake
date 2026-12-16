@@ -309,7 +309,7 @@
     {
       "name": "ingested_at",
       "type": "string",
-      "meaning": "When the producer fetched it (ISO 8601)",
+      "meaning": "When the producer fetched it, or (a manual import, a data explorer save, an email, a form import; 7.604.00) queued it (ISO 8601)",
       "set_by": [
         "producer"
       ],

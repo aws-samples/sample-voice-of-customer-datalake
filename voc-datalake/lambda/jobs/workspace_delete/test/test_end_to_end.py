@@ -127,7 +127,8 @@ class TestDeletingAWorkspace:
 
         stone = world.aggregates.get_item(Key={'pk': 'AUDIT#tombstone#webscraper', 'sk': f'{WS}#fb-1'})['Item']
         assert set(stone) == {'pk', 'sk', 'workspace_id', 'store', 'mode', 'run_id', 'legal_basis', 'deleted_at',
-                              'source', 'feedback_id'}
+                              'source', 'feedback_id', 'kind'}
+        assert stone['kind'] == 'request'   # (7.604.00) the workspace's deletion request: no re-import after it
         assert (stone['mode'], stone['legal_basis'], stone['workspace_id']) == (
             'workspace_delete', 'Customer contract ended (ticket 4512)', WS)
         memory = world.aggregates.get_item(Key={'pk': 'AUDIT#tombstone#memory', 'sk': f'{WS}#mem_p1'})['Item']

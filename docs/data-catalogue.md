@@ -75,7 +75,7 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `ingestion_method` | string | How the item entered: `manual`, `csv_upload`, `json_upload`, … | producer | none | kept / kept |  |  |
 | `source_url` | string | Link to the item at its source (http/https; redacted under a `redact` policy) | producer, source_update, edit | personal | redacted / redacted |  |  |
 | `source_created_at` | string | When the customer wrote it (ISO 8601, the source clock) | producer, source_update | none | kept / kept |  |  |
-| `ingested_at` | string | When the producer fetched it (ISO 8601) | producer | none | kept / kept |  |  |
+| `ingested_at` | string | When the producer fetched it, or (a manual import, a data explorer save, an email, a form import; 7.604.00) queued it (ISO 8601) | producer | none | kept / kept |  |  |
 | `processed_at` | string | When the processor stored it (ISO 8601 UTC) | processor | none | kept / kept |  | always |
 | `date` | string | `YYYY-MM-DD` of processing: the day the metrics count it under | processor | none | kept / kept |  | always |
 | `s3_raw_uri` | string | The immutable raw copy (`s3://…/raw/{source}/…`); absent when the source policy archives nothing | producer, processor | none | dropped / dropped |  |  |

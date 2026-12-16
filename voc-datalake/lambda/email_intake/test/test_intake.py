@@ -7,6 +7,7 @@ from email_intake import intake, mime
 from email_intake.intake import BudgetSpentError, DailyCapError
 from email_intake.test.conftest import BUCKET, DAY, fixture_bytes, queued, run
 from shared.email_intake_settings import CONFIG_KEY, stats_key
+from shared.erased_items import queued_at
 
 
 def _stats(aws) -> dict:
@@ -214,3 +215,10 @@ def test_a_spent_model_budget_defers_instead_of_dropping(aws, ctx):
     with pytest.raises(BudgetSpentError):
         run(aws, ctx, 'attachment.eml')
     assert queued(aws) == []
+
+
+def test_an_emails_message_carries_its_queued_time(aws, ctx):
+    """(7.604.00) Stamped with ``ingested_at`` (shared/queued_stamp.py), for the processor's erased-item rule."""
+    run(aws, ctx, 'new.eml')
+    [message] = queued(aws)
+    assert queued_at(message['ingested_at'], None) is not None   # the processor's rule reads it

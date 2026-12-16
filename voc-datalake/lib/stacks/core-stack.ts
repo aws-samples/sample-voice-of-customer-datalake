@@ -12,7 +12,7 @@ import * as path from 'path';
 import { Construct } from 'constructs';
 import { grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
-import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
 import { isDevDeployment } from '../utils/context';
@@ -443,10 +443,16 @@ export class VocCoreStack extends VocStack {
       encryptionKey: this.kmsKey,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       timeToLiveAttribute: 'expiration',
-      // A Powertools cache (15-minute TTL), but recoverable like every other table (cdk-nag DDB3): PITR bills by
-      // table size (GB-month), and this table stays tiny, so it adds no fixed cost (TENETS.md tenet 7).
-      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      // (7.604.00, the owner's (d) (3), 12-15 18:21) No point-in-time recovery: a one-hour Powertools cache that is
+      // never restored, whose 35-day backups would keep what an erasure removed (TENETS.md D5). Turning it off ends its
+      // restore window at once; nothing in the table is deleted.
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: false },
     });
+    acknowledgeNagOnResource(this.idempotencyTable, [{
+      id: 'AwsSolutions-DDB3',
+      reason: 'A one-hour Powertools idempotency cache, never restored; its backups would keep erased data (D5)',
+    }]);
+
 
 
     // ============================================

@@ -59,7 +59,7 @@ class TestTombstones:
         [tombstone] = _tombstones(aws, 'web')
         assert {key: value for key, value in tombstone.items() if key != 'deleted_at'} == {
             'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'feedback_id': 'f1', 'source': 'web', 'store': 'feedback',
-            'mode': 'erase', 'run_id': tombstone['run_id'], 'job_id': JOB_ID, 'legal_basis': BASIS}
+            'mode': 'erase', 'kind': 'request', 'run_id': tombstone['run_id'], 'job_id': JOB_ID, 'legal_basis': BASIS}
         assert 'ttl' not in tombstone
         assert 'Account manager' not in str(tombstone)
         assert 'hate' not in str(tombstone)
@@ -112,6 +112,7 @@ class TestTombstones:
         assert _tombstones(aws, 'tickets')[0]['legal_basis'] == 'DPA with vendor X, 12 months'
         assert _tombstones(aws, 'legacy')[0]['legal_basis'] == LEGACY_LEGAL_BASIS
         assert _tombstones(aws, 'legacy')[0]['mode'] == 'retention'
+        assert _tombstones(aws, 'legacy')[0]['kind'] == 'retention'   # (7.604.00) a window's removal, said
         assert _audit(aws)['legal_bases'] == {'tickets': 'DPA with vendor X, 12 months', 'legacy': LEGACY_LEGAL_BASIS}
 
 

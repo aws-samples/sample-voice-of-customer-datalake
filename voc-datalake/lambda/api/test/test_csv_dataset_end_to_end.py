@@ -37,6 +37,13 @@ def _processor_settings_seeded() -> Iterator[None]:
     processor._failed_settings.clear()
 
 
+@pytest.fixture(autouse=True)
+def _no_tombstones(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.604.00) The processor's erased-item rule finds no tombstone (no voc-aggregates rows in this world; the rule
+    has its own tests, processor/test/test_erased_item_refused.py), as processor/test/conftest.py stands it in."""
+    monkeypatch.setattr(processor, '_erased_check', lambda _raw, _item, _scope: processor.NO_TOMBSTONE)
+
+
 @contextmanager
 def platform() -> Generator[tuple[object, MagicMock], None, None]:
     """The processor's moto world with the upload Lambda wired to the same feedback table."""

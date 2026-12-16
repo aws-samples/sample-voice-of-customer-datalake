@@ -234,7 +234,7 @@ def test_tombstones_never_meet_and_carry_no_content(pair, source, feedback_id, j
     for scope in (None, mine):
         record = tombstone_record(run, source, feedback_id, 'feedback', '2026-11-14T08:00:00+00:00', scope)
         assert record == {**tombstone_key(source, feedback_id, scope), 'source': source, 'store': 'feedback',
-                          'mode': MODE_ERASE, 'run_id': 'r1', 'legal_basis': record['legal_basis'],
+                          'mode': MODE_ERASE, 'kind': 'request', 'run_id': 'r1', 'legal_basis': record['legal_basis'],
                           'deleted_at': '2026-11-14T08:00:00+00:00', **({'job_id': job_id} if job_id else {}),
                           **({'workspace_id': scope.ws} if scope else {})}
         assert record['legal_basis']

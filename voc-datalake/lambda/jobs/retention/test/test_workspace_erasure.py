@@ -102,7 +102,7 @@ class TestErasureReachesWorkspaces:
         tombstone = _tombstones(aws)[f'{WS}#f1']
         assert {key: value for key, value in tombstone.items() if key not in ('deleted_at', 'run_id')} == {
             'pk': 'AUDIT#tombstone#web', 'sk': f'{WS}#f1', 'feedback_id': 'f1', 'source': 'web', 'store': 'feedback',
-            'mode': 'erase', 'job_id': JOB_ID, 'legal_basis': BASIS, 'workspace_id': WS}
+            'mode': 'erase', 'kind': 'request', 'job_id': JOB_ID, 'legal_basis': BASIS, 'workspace_id': WS}
         assert 'jane@' not in str(tombstone)
         assert 'hate' not in str(tombstone)
         assert 'ttl' not in tombstone

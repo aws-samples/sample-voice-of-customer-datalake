@@ -62,6 +62,7 @@ from botocore.exceptions import ClientError
 
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import email_intake_settings as inbox
+from shared import erased_items
 from shared.adoption import rollup_partition
 from shared.agents_store import CONNECTION_ID_RE
 from shared.categorization import allowed_category_names, load_categories_config
@@ -671,9 +672,13 @@ def _note_counters(ctx: Context, batch: Batch) -> int:
 
 
 def _record(ctx: Context, store: str) -> dict[str, Any]:
-    """What every tombstone of this job carries: no content, the job, the basis, the time."""
+    """What every tombstone of this job carries: no content, the job, the basis, the time, and which removal made it
+    (7.604.00, ``kind``: the workspace's deletion request, so the processor's erased-item rule refuses its items
+    after it as before it; voc-retention's record carries the same field for every store, jobs/retention/copies.py:
+    a memory's tombstone carries it too, though the processor reads only the feedback stores')."""
     return {'store': store, 'mode': MODE, 'run_id': _run_id(ctx),
-            'legal_basis': str(ctx.job.get('legal_basis') or ''), 'deleted_at': ctx.now().isoformat()}
+            'legal_basis': str(ctx.job.get('legal_basis') or ''), 'deleted_at': ctx.now().isoformat(),
+            'kind': erased_items.KIND_REQUEST}
 
 
 def _tombstone_each(ctx: Context, kind_and_ids: Iterable[tuple[str, str, Mapping[str, Any]]]) -> int:

@@ -42,6 +42,7 @@ from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
+from shared.queued_stamp import stamped
 from shared.source_policy import policy_message
 from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, workspace_payload
 
@@ -250,7 +251,7 @@ def _queue(ctx: IntakeContext, message: dict[str, Any]) -> bool:
     policed, _profile = policy_message(message, ctx.state.workspace)
     if policed is None:
         return False
-    validated = validate_message(workspace_payload(policed, ctx.routed))
+    validated = validate_message(workspace_payload(stamped(policed), ctx.routed))
     body = validated.model_dump(mode='json', exclude_none=True)
     ctx.sqs.send_message(QueueUrl=ctx.queue_url, MessageBody=json.dumps(body))
     return True

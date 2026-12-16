@@ -193,7 +193,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "56101f301bde50b562de6a751794f0948cf30f8889daf65c9873938c251d4661",
+      "templateSha256": "5a3ce468c8338d2a63d4db6dafd227a2abbfb2aba923631e9f4feaf4acc2032e",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",

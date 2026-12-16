@@ -99,6 +99,7 @@ from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.ingest_tables import ScopedUpdates
 from shared.logging import logger, tracer
 from shared.project_gate import caller_from_event
+from shared.queued_stamp import stamped
 from shared.raw_object_summary import add_summaries
 from shared.raw_versions import app_connector, raw_root
 from shared.request_body import json_object_body
@@ -529,7 +530,7 @@ def save_s3_file():
                 # The request's resolved workspace, set last (none deployment-wide: a body's `workspace_id` is gone).
                 sqs_client.send_message(
                     QueueUrl=PROCESSING_QUEUE_URL,
-                    MessageBody=json.dumps(workspace_payload(message, context))
+                    MessageBody=json.dumps(workspace_payload(stamped(message), context))
                 )
                 synced = True
                 logger.info("Sent new raw object to the processing queue")

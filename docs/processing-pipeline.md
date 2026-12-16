@@ -249,6 +249,16 @@ AWS Lambda Powertools idempotency:
   records
 - Records kept for 1 hour
 - Prevents duplicate writes on SQS retries
+- The record holds the outcome (`{status, feedback_id}`), never the item: the write runs inside the
+  idempotent function, so a redelivery within the hour writes nothing (7.604.00). The table keeps no
+  point-in-time recovery: a one-hour cache whose backups would keep erased data.
+- An erased item is never written back (7.604.00, `shared/erased_items.py`). The processor reads the
+  item's tombstone before the enrichment and again before the put. A message queued before the removal
+  (its body's `ingested_at`, or the earlier of it and SQS's `SentTimestamp`), or with no `ingested_at`,
+  is refused whatever removed the item; one queued after it only when a person's or an item's erasure
+  request removed it, never after a whole-source erase or a retention window. A refusal is never stored
+  as the record's outcome, and a re-import the rule lets through is processed again even within the
+  hour. Every producer of an item's message sets `ingested_at` (`shared/queued_stamp.py`).
 
 Without `IDEMPOTENCY_TABLE` the processor logs a warning and runs without this protection.
 
@@ -464,3 +474,11 @@ not `active` is dropped or skipped: [multi-workspace.md](multi-workspace.md), "E
 strongly consistent GetItem of the workspace's `META` (one read request unit), at most once per workspace
 per 300 seconds per warm container (30 seconds for one that is not active), on the hot path of each. A deployment-wide message or
 record reads nothing new.
+
+The processor also reads each item's erasure tombstone (7.604.00, "Idempotency" above): two strongly
+consistent GetItems of voc-aggregates per item it writes (before the enrichment, before the put; one or
+two more for a tombstone written before 7.604.00, its job row), one for an item it refuses, a duplicate
+or a replay with no tombstone. They land on `AUDIT#tombstone#{source}`, one partition per source, the
+one its erasures write: a burst import of one source reads it twice per message, at most at the queue's
+pace (20 invocations, 5 enrichments each, Bedrock's own rate), far under a partition's 3,000 reads a
+second.

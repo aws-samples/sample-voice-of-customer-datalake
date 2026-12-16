@@ -54,6 +54,8 @@ _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 BUCKET = 'test-raw-data-bucket'
 QUEUE_URL = 'https://sqs.us-east-1.amazonaws.com/123456789012/test-queue'
 MIB = 1024 * 1024
+#: (7.604.00) the queued time a save stamps (``shared.queued_stamp.now_iso`` frozen).
+STAMPED = '2026-12-15T12:00:00+00:00'
 
 
 def _get(api_gateway_event, lambda_context, path, **query):
@@ -557,17 +559,22 @@ class TestSavingAnObject:
 
     @pytest.mark.usefixtures('s3')
     def test_sync_queues_the_parsed_object_stamped_with_its_s3_uri(self, sqs, api_gateway_event, lambda_context):
-        with patch.object(h.logger, 'info') as info:
+        with patch.object(h.logger, 'info') as info, patch('shared.queued_stamp.now_iso', return_value=STAMPED):
             response, body = _put(api_gateway_event, lambda_context, '/data-explorer/s3', {
-                'key': 'raw/webscraper/a.json', 'content': {'feedback_id': 'f1', 'text': 't'}, 'sync_to_dynamo': True,
+                'key': 'raw/webscraper/a.json', 'content': {'feedback_id': 'f1', 'text': 't',
+                                                            'ingested_at': '2026-01-01T00:00:00+00:00'},
+                'sync_to_dynamo': True,
             })
         assert response['statusCode'] == 200
         assert body == {'success': True, 'message': 'File saved', 'key': 'raw/webscraper/a.json', 'synced': True}
-        sqs.send_message.assert_called_once_with(
-            QueueUrl=QUEUE_URL,
-            MessageBody=json.dumps({'feedback_id': 'f1', 'text': 't', 'pii_policy_applied': 'allow',
-                                    's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'}),
-        )
+        ((), sent) = sqs.send_message.call_args
+        queued = json.loads(sent['MessageBody'])
+        # (7.604.00) stamped with its queued time (shared/queued_stamp.py) over the saved file's, for the processor's
+        # erased-item rule
+        assert queued.pop('ingested_at') == STAMPED
+        assert (sent['QueueUrl'], queued) == (QUEUE_URL, {
+            'feedback_id': 'f1', 'text': 't', 'pii_policy_applied': 'allow',
+            's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'})
         info.assert_any_call('Sent new raw object to the processing queue')
 
     @pytest.mark.usefixtures('s3')

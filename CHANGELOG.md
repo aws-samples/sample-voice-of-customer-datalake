@@ -20,8 +20,10 @@ the platform package version.
 
 ## [7.604.00] - 2026-12-16
 
-The owner's (d) (12-15 18:05: "yes to (d)"), part (1), voc-lead's 18:07: the processor's idempotency record no longer
-keeps a copy of the item it processed (TENETS.md D5).
+The owner's (d) (12-15 18:05 "yes to (d)"; 18:21 "(2) yes: refuse messages queued before the erasure; after it,
+refuse only for a person's or item's erasure request, not a whole-source erase or retention; (3) yes, PITR off on
+voc-idempotency"): an erased item no longer comes back through the processor, and
+no copy of it is kept there (TENETS.md D5).
 
 ### Fixed
 
@@ -39,8 +41,48 @@ keeps a copy of the item it processed (TENETS.md D5).
   record to its expiry, then the retry is a duplicate by `process_feedback`'s check. A write that fails (a throttle)
   now enriches again on its retry, where the stored item was replayed before: more model calls under throttling,
   never a copy kept.
-  - A replay of a message redelivered after its record's hour, or redriven from the DLQ, still processes it again:
-    that is (2), the tombstone check before the put, which waits for the owner.
+- **(2) A message queued before an erasure, or after a person's or item's erasure request, writes nothing.** Read
+  before the item is enriched (`_processed`, outside the idempotent wrapper, and a Radar review's
+  `process_radar_record`), so a refused item's text goes to no model, and again just before every put
+  (`_write_processed`, the Radar store), so an erasure landing while the models run is seen: one strongly consistent
+  GetItem of its tombstone each (shared/erased_items.py `judgement`):
+  - queued before the tombstone's `deleted_at` (the body's `ingested_at`, or the earlier of it and SQS's
+    `SentTimestamp`, read in `record_handler`): refused, whatever removed it, so a redelivery after the record's hour
+    or a DLQ redrive (whose SentTimestamp is the redrive's) never brings it back; a message with no parseable
+    `ingested_at` is refused whatever the tombstone's kind (SQS's time alone counts for nothing: a redrive's is new);
+  - queued after it: refused only for a person's or an item's erasure request; after a whole-source erase (a
+    same-dataset re-import) or a retention window it goes through;
+  - a refusal writes nothing, is counted (`ErasedItemRefused`) and logged with the tombstone's kind and time, never
+    the item's content. The processor role already reads voc-aggregates (no new grant).
+  - a refusal is never the idempotency record's outcome (read outside the wrapper; one at the put leaves it as
+    `_ErasedMeanwhile`, so Powertools keeps no record), so the same row's re-import within the hour, which the rule
+    lets through, is written, not answered "erased"; a replay of a stored answer (an outcome, or a record a release
+    before stored: the item or None) for an item with a tombstone, of a message the rule lets through, is processed
+    again with its own content (the put is conditional: one item at most; the re-import's own replay then costs a
+    second read and `process_feedback`'s duplicate check); and such a message that meets another copy's in-progress
+    record is retried (`ReimportBehindInProgressError`, counted `ErasedReimportRetried`), never acked: that copy may
+    be one queued before the removal, refused at its put.
+  - **Every producer stamps the queued time** in the body (shared/queued_stamp.py `stamped`: `ingested_at`, over
+    any time the message carries, from an uploaded file or a saved raw copy: each is the first send): a manual
+    import, the data explorer's save, the email intake and a form's import now do, as the plugins' ingestors and a
+    form's submission already did; a `csv_links` batch, no item, is not stamped (its schema forbids the field). So
+    a DLQ redrive (its SentTimestamp the redrive's) of a message queued before the erasure is refused whatever
+    removed the item. A message queued before this release with no `ingested_at`, for an item with a tombstone, is
+    refused.
+  - Not covered, as before: a message for an item never stored leaves no tombstone; an erasure landing between the
+    last read and the put (milliseconds) is not seen. While a deploy rolls, an old producer's unstamped message for
+    an erased item is refused, even after a whole-source erase: the re-import is run again.
+- **Each removal's tombstone says which removal made it** (jobs/retention/copies.py `tombstone_record`, every new
+  one with no `action`: `kind`, `request`, `source` or `retention`; a de-identification's record
+  removes nothing and gets none). A workspace's hard delete's tombstones say `request` (jobs/workspace_delete/
+  sweeps.py `_record`: the workspace's deletion request; the D4 parity with voc-retention's record holds). A
+  tombstone written before has none: the processor reads its job row (`job_id`: the deployment's job partition,
+  then the item's workspace's: one read or two); a retention window's (`mode: retention`, no job) is a window's; any
+  other it cannot tell (an erasure's whose job row cannot be read, a workspace's hard delete's before this release)
+  refuses, after it as before it.
+- **(3) No point-in-time recovery on voc-idempotency** (core-stack.ts; cdk-nag DDB3 acknowledged with its reason): a
+  one-hour cache never restored, whose 35-day backups would keep erased data. Turning it off ends its restore window
+  at once; nothing in the table is deleted. Every other table keeps it.
 
 ### Tests
 
@@ -48,16 +90,59 @@ keeps a copy of the item it processed (TENETS.md D5).
   result holds no text and a redelivery writes nothing; a crash before the write still processes on retry; a crash
   after the write skips on retry; a record a release before stored (the item) still replays its item; a copy in
   another upload file within the hour still links its file (after a written first copy, and after a duplicate).
-  Red first on 69b868a53: 3 of the first 4 (the text stored; the retry answered from the stored item; no
-  `_process_and_write`); the link cases red on the review's round-1 tree.
-  processor/test/test_handler_mutation.py: its two idempotency tests now pin the outcome, not the item.
+  Red first on the release before: 3 of the first 4 (the text stored; the retry answered from the stored item; no
+  `_process_and_write`); the link cases red before their fix.
+- shared/test/test_erased_items.py (new, 25 cases: the rule on a fake read) and processor/test/
+  test_erased_item_refused.py (new, 27 cases, through `record_handler` with SQS's SentTimestamp): a redelivery of a
+  message queued before an erasure, and a DLQ redrive (a newer SentTimestamp, an older `ingested_at`), write nothing;
+  a new import after a person's erasure is refused; after a whole-source erase, and after a retention removal, it is
+  written; an item with no tombstone is processed as before; an old tombstone reads its job, and an unread job
+  refuses; the refusal logs the kind and time, never the text. Red first on the outcome-only record: 5 of its first 9; the
+  review's additions written with their fixes: a refused item is never enriched; an erased Radar review is not
+  stored again; a replayed stored item is checked at write; an erasure tombstone with neither kind nor job refuses; a
+  message at the removal's own instant is not before it. Red first on an earlier rule: SQS's
+  time alone is no queued time; a redrive with no `ingested_at` and a new SentTimestamp is refused after each kind of
+  tombstone (red for source and retention); a CSV re-import after a whole-source erase, its message from the manual
+  import's own `_queued` (over a time the row carried), is written. Review round 3's, written with their fixes:
+  a removal during the enrichment is seen before the put (two reads); a refusal is never stored, so a re-import
+  within the hour is written (real idempotency on moto), nor one at the put; an outcome stored before a removal does
+  not stop a re-import; with no removal a replay still writes nothing; a Radar review removed during its enrichment
+  is not stored; the SQS time is set while its record runs and reset after; an SQS time that cannot be read leaves
+  the body's. Round 4's, with their fixes: an SQS time before the body's and the removal refuses; a re-import behind
+  an in-progress copy is retried, and with no removal still skipped; an old-shape replay of a removed item is
+  processed again; the judgement says whether a tombstone exists; the key is voc-retention's (LOCKSTEP).
+  processor/test/conftest.py stands in "no tombstone" (`_no_tombstones`) for the processor's suites (no
+  voc-aggregates rows there; test_erased_item_refused.py overrides it by name), as do test_csv_dataset_end_to_end.py
+  and test_csv_links_end_to_end.py for their worlds; no other conftest.py changes, so no other test's digest moves.
+  shared/test/test_queued_stamp.py (new): a message is stamped now, over a time it carries. Each producer stamps:
+  shared/test/test_queued_producers.py (new: a manual import's message, a form import's batches, the clock pinned;
+  the import's link batches carry none and still validate), the data explorer's save
+  (test_data_explorer_handler_mutation.py and test_data_explorer_workspace.py, its body's `ingested_at`), the manual
+  import's exact bodies (test_manual_import_handler_mutation.py, four) and an email's message
+  (email_intake/test/test_intake.py); red on the outcome-only record.
+- The tombstones' kind: test_source_erasure.py (a whole-source erase's tombstones say `source`), test_every_copy.py
+  (a window's say `retention`; an erasure by author's say `request`), and the three exact pins of a tombstone's
+  fields.
+- core-stack-teardown.test.ts: point-in-time recovery stays on every table but voc-idempotency, which alone has it
+  off.
+- processor/test/test_handler_mutation.py: its two idempotency tests now pin the outcome, not the item.
+  test_erased_item_refused.py takes test_idempotency_outcome.py's moto `store` by name. The hard delete's tombstones:
+  test_end_to_end.py pins `kind` (`request`) in their exact fields; test_discard.py's D4 parity (unchanged) holds
+  with it.
 
 ### Upgrade notes
 
-- Records written before this deploy hold the item and are answered as before (the item written, once) until they
-  age out: within the hour of the deploy, or the TTL's lag (DynamoDB's TTL can take up to 48 hours to delete one). An
-  erasure in that window can still be undone by such a replay; deploy it outside an erasure's run, or rerun the
-  erasure after the hour.
+- Records written before this deploy hold the item and are answered as before, through (2)'s check, until they age
+  out: within the hour of the deploy, or the TTL's lag (DynamoDB's TTL can take up to 48 hours to delete one).
+- The next deploy turns point-in-time recovery off on the deployment's voc-idempotency (the owner's to run): its restore window
+  ends then; nothing in the table is deleted.
+- Load: two strongly consistent GetItems of voc-aggregates per message the processor writes, one before the
+  enrichment and one before the put (its item's tombstone, on `AUDIT#tombstone#{source}`; one or two more each for a
+  tombstone written before this release, its job row); one for a message it refuses, a duplicate, or a replay with
+  no tombstone.
+  No new table or grant. A burst import of one source reads one tombstone partition per message (twice): within a
+  partition's 3,000 reads a second at the import's own send rate (the queue's batch and concurrency caps), the same
+  partition its erasures write; a Scale note for the tenet check, no new hot key beside the writes'.
 
 ## [7.603.00] - 2026-12-15
 

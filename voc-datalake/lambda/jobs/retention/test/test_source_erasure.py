@@ -347,3 +347,13 @@ def test_a_delete_marker_alone_is_not_counted_as_a_file():
     assert retention.delete_raw_prefix_page(s3, 'bkt', 'raw/t/') == (2, False)
     deleted = s3.delete_objects.call_args.kwargs['Delete']['Objects']
     assert len(deleted) == 5
+
+
+def test_a_whole_source_erases_tombstones_say_so(aws, worker_context):
+    """7.604.00 (the owner's (d) (2)): each tombstone records which removal made it, so the processor lets a new
+    import of the source through after a whole-source erase (shared/erased_items.py ``KIND_SOURCE``)."""
+    _job(aws)
+    _seed(aws, 'own', SOURCE)
+    handler.handle_event(EVENT, worker_context)
+    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(f'AUDIT#tombstone#{SOURCE}'))['Items']
+    assert [(row['sk'], row['mode'], row['kind']) for row in rows] == [('own', 'erase', 'source')]

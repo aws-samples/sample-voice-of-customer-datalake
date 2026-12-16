@@ -81,6 +81,7 @@ from shared.ingest_archive import DEFAULT_UPLOAD_SOURCE, prepare_messages, stamp
 from shared.logging import logger, tracer
 from shared.model_profile import payload_fields
 from shared.producer_labels import clean_tags, message_labels
+from shared.queued_stamp import stamped
 from shared.radar_brands import radar_brand_setting, radar_stamp
 from shared.raw_versions import app_connector, put_raw_version, raw_root
 from shared.request_body import json_object_body
@@ -157,9 +158,12 @@ def _runs_table(scope: WorkspaceScope | None) -> Any:
     return ws_table(scope, aggregates_table)
 
 
-def _queued(message: dict, context: WorkspaceContext | None) -> str:
-    """A queue message's body: the importer's model profile, then the request's workspace (``context``), set last."""
-    return json.dumps(workspace_payload({**message, **payload_fields()}, context))
+def _queued(message: dict, context: WorkspaceContext | None, *, stamp: bool = True) -> str:
+    """A queue message's body: the importer's model profile, then the request's workspace (``context``), set last;
+    an item's stamped with its queued time (7.604.00, shared/queued_stamp.py), a ``csv_links`` batch not (``stamp``:
+    no item, and its schema forbids the field)."""
+    body = {**message, **payload_fields()}
+    return json.dumps(workspace_payload(stamped(body) if stamp else body, context))
 
 
 def _record_run(method: str, source: str, started_at: datetime, counts: ImportCounts,
@@ -1068,7 +1072,7 @@ def _queue_links(plan: CsvDatasetPlan, source_id: str, s3_uri: str | None,
         return len(plan.unchanged), []
     batches = link_messages(source_id, [str(item['id']) for item in plan.unchanged], s3_uri)
     failed: list[int] = []
-    _sent, errors = send_batches(sqs, PROCESSING_QUEUE_URL, [_queued(batch, context) for batch in batches],
+    _sent, errors = send_batches(sqs, PROCESSING_QUEUE_URL, [_queued(batch, context, stamp=False) for batch in batches],
                                  label='link batch', failed=failed)
     lost = sum(len(batches[index][CSV_LINKS]['ids']) for index in failed)
     return len(plan.unchanged) - lost, errors

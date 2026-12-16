@@ -96,3 +96,13 @@ def sample_llm_insights():
             }
         }
     }
+
+
+@pytest.fixture(autouse=True)
+def _no_tombstones(monkeypatch):
+    """(7.604.00) The erased-item rule (shared/erased_items.py) finds no tombstone here, unless a test reads the real
+    rule (test_erased_item_refused.py overrides this fixture by name): these suites hold no voc-aggregates rows to
+    read, and the rule has its own tests (shared/test/test_erased_items.py)."""
+    from processor import handler
+
+    monkeypatch.setattr(handler, '_erased_check', lambda _raw, _item, _scope: handler.NO_TOMBSTONE)

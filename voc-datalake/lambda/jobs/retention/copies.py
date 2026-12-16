@@ -41,6 +41,7 @@ from jobs.retention.runs import (
     note_review_file,
 )
 from shared import raw_file_links, retention
+from shared.erased_items import tombstone_kind
 from shared.legal_basis import legal_basis_or_legacy
 from shared.retention import (
     SOURCE_FIELD,
@@ -89,7 +90,9 @@ DEIDENTIFY_TIME_FIELDS: Final[Mapping[str, str]] = MappingProxyType({
 def tombstone_record(run: Mapping[str, Any], source: str, item_id: str, store: str, now: str,
                      scope: WorkspaceScope | None = None, *, action: str | None = None) -> dict[str, Any]:
     """The fields every tombstone carries: its key, the run, the legal basis, the time, a workspace item's
-    ``workspace_id``; never content.
+    ``workspace_id``, and on a removal's (no ``action``) which removal made it (``kind``, 7.604.00:
+    shared/erased_items.py ``tombstone_kind``: a person's or an item's erasure request, a whole-source erase, a
+    retention window; the processor's erased-item rule reads it); never content.
 
     ``action``, when given, is the record's (``action``) and decides its time's name: a de-identification's
     (``DEIDENTIFY_TIME_FIELDS``: the attempt's ``started_at``, the outcome's ``deidentified_at``); a deletion's (no
@@ -101,6 +104,8 @@ def tombstone_record(run: Mapping[str, Any], source: str, item_id: str, store: s
         time_field: now, **({'job_id': run['job_id']} if run.get('job_id') else {}),
         **({'workspace_id': scope.ws} if scope is not None else {}),
         **({'action': action} if action is not None else {}),
+        # (7.604.00) which removal made it: only a removal's (no action); a de-identification removes nothing
+        **({'kind': tombstone_kind(run['mode'], run.get('field'))} if action is None else {}),
     }
 
 

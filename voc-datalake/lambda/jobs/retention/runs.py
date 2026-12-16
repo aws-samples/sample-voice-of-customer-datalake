@@ -23,7 +23,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import registries
 from jobs.retention.exports import ERASED_WORKSPACES
-from shared import job_notices
+from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
 from shared.erasure_jobs import job_key, job_partition
 from shared.ingest_tables import table_view
@@ -47,7 +47,7 @@ from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-MODE_RETENTION: Final = 'retention'
+MODE_RETENTION: Final = erased_items.MODE_RETENTION   # (7.604.00) one home: the processor's rule reads it too
 MODE_ERASE: Final = 'erase'
 STATUS_QUEUED: Final = 'queued'
 STATUS_RUNNING: Final = 'running'

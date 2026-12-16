@@ -388,7 +388,9 @@ describe('cdk-nag acknowledgements', () => {
       // 167 -> 171 (the owner's "Fix it first", 12-13, the all-features shape's -c voicePersonas=true): voc-retention's
       // reach into the voice scratch (retention-voice-scratch.ts): its deletes of `scratch/voice/*` and
       // `ws/{one id}/scratch/voice/*` (the role's) and its reads of their `*/evidence.json` (the listings policy's).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 171, used: 171 });
+      // 171 -> 172 (7.604.00, the owner's (d) (3)): voc-idempotency's DDB3, point-in-time recovery off on a one-hour
+      // cache never restored (lib/stacks/core-stack.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 172, used: 172 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

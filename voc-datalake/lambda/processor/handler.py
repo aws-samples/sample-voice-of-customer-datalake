@@ -36,6 +36,8 @@ import json
 import os
 import re
 import threading
+from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -51,8 +53,8 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
-from shared import radar_store, workspace_deletes
-from shared.aws import get_bedrock_client, get_dynamodb_resource, is_conditional_check_failure
+from shared import erased_items, radar_store, workspace_deletes
+from shared.aws import consistent_item, get_bedrock_client, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import ConcurrentSqsBatchProcessor, batch_lambda_handler
 from shared.categorization import (
     Enrichment,
@@ -782,9 +784,9 @@ def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str
 
 def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
     """(Follow-up d) Every way a record ends "skipped, duplicate" links its upload file: the duplicate check, a result
-    the idempotency layer answers from the record's first copy within its hour (``_process_feedback_idempotent``:
-    that copy's ``None``), and a put lost to a concurrent first ingest (``_after_lost_put``). Not for a record that
-    refreshes its item (an issue, a CSV correction: the correction keeps its earlier file itself)."""
+    the idempotency layer answers from the record's first copy within its hour (``_processed``: every replayed
+    outcome, and an old record's ``None``), and a put lost to a concurrent first ingest (``_after_lost_put``). Not
+    for a record that refreshes its item (an issue, a CSV correction: the correction keeps its earlier file itself)."""
     if _refreshable(raw_record):
         return
     source_display = raw_record.get('brand_name', '') or raw_record.get('source_platform', 'unknown')
@@ -851,8 +853,9 @@ def process_feedback(raw_record: dict, scope: WorkspaceScope | None = None) -> d
 
     Idempotency protection lives in the caller, _process_feedback_idempotent,
     keyed on source_platform + source_id (+ a content fingerprint for issue-tracker
-    records, + the workspace) so the same copy of a feedback item is never processed twice, even
-    across SQS retries. Returns the new item to write, or None when the id is
+    records, + the workspace) so the same copy of a feedback item is not processed twice, even
+    across SQS retries (7.604.00: but again after its item's removal, when the erased-item rule lets the copy write it:
+    ``_processed``). Returns the new item to write, or None when the id is
     already stored (skipped, or — for an issue — refreshed in place).
     """
     now = datetime.now(UTC)
@@ -1130,12 +1133,20 @@ def process_radar_record(raw_record: dict, brand_label: str, scope: WorkspaceSco
         raise RadarTableUnavailableError('RADAR_TABLE is not configured for a Radar source')
     brand = brand_key(brand_label)
     feedback_id = feedback_id_of(raw_record)
-    stored = not radar_store.is_stored(radar_table, brand, feedback_id, workspace=scope) and radar_store.store_item(
-        radar_table, brand, radar_store.radar_item(
-            # Enriched as the scope's own feedback is: its categories, dimensions, source profile (PII, tags) and an
-            # inline raw copy under its own prefix; radar_item drops the feedback indexes and re-keys it for Radar.
-            build_feedback_item(raw_record, feedback_id, datetime.now(UTC), scope),
-            brand, brand_label, workspace=scope), workspace=scope)
+    stub = {'source_platform': raw_record.get('source_platform'), 'feedback_id': feedback_id}
+    refused = _erased_check(raw_record, stub, scope).refused
+    if refused is not None:   # (7.604.00) an erased Radar review is never enriched nor stored again either
+        return {**refused, "radar": True}
+    stored = False
+    if not radar_store.is_stored(radar_table, brand, feedback_id, workspace=scope):
+        # Enriched as the scope's own feedback is: its categories, dimensions, source profile (PII, tags) and an
+        # inline raw copy under its own prefix; radar_item drops the feedback indexes and re-keys it for Radar.
+        item = build_feedback_item(raw_record, feedback_id, datetime.now(UTC), scope)
+        refused = _erased_check(raw_record, stub, scope).refused   # a removal during the enrichment
+        if refused is not None:
+            return {**refused, "radar": True}
+        stored = radar_store.store_item(radar_table, brand, radar_store.radar_item(
+            item, brand, brand_label, workspace=scope), workspace=scope)
     if not stored:
         count_metric("RadarDuplicatesSkipped")
         return {"status": "skipped", "reason": "duplicate", "radar": True}
@@ -1253,6 +1264,16 @@ def record_handler(record: SQSRecord) -> dict:
     the idempotency key or the stored item (shared/model_profile.py).
     """
     raw_record = json.loads(record.body)
+    # (7.604.00) SQS's own queued time, for the erased-item rule (``_erased_check``): this thread's record only
+    sent = _SQS_SENT.set(str((record.raw_event.get('attributes') or {}).get('SentTimestamp') or '') or None)
+    try:
+        return _handled(raw_record)
+    finally:
+        _SQS_SENT.reset(sent)
+
+
+def _handled(raw_record: Any) -> dict:
+    """``record_handler``'s body, its record's SQS time set."""
     profile = profile_from_payload(raw_record)
     if isinstance(raw_record, dict):
         raw_record.pop(PAYLOAD_KEY, None)
@@ -1294,8 +1315,9 @@ def _process_record(raw_record: dict) -> dict:
     Process a single SQS record with idempotency protection.
 
     Uses ``idempotency_key_for`` (source_platform + id, plus a content fingerprint
-    for issue-tracker records) as the idempotency key, so the same copy is never
-    processed twice, even on SQS retries, while a newer copy of an issue is.
+    for issue-tracker records) as the idempotency key, so the same copy is not
+    processed twice, even on SQS retries, while a newer copy of an issue is (7.604.00: nor its re-import after a
+    removal the erased-item rule lets it write over, ``_processed``).
 
     If Bedrock is throttled after retries, raises exception to keep message in queue.
     SQS visibility timeout will make it available for retry later.
@@ -1337,6 +1359,12 @@ def _process_record(raw_record: dict) -> dict:
 
         # Use idempotent wrapper if configured (7.604.00: it runs the write too and stores the outcome only)
         return _processed(raw_record, idempotency_key, scope)
+
+    except ReimportBehindInProgressError:
+        # (7.604.00) a re-import of a removed item behind another copy's in-progress record: retried by SQS
+        logger.info(f"Idempotency: {idempotency_key} in progress behind a removal, message will be retried")
+        count_metric("ErasedReimportRetried")
+        raise
 
     except IdempotencyAlreadyInProgressError:
         # Another Lambda is processing this same record - skip
@@ -1401,20 +1429,46 @@ _RESULT_SERIALIZER: Final = CustomDictSerializer(to_dict=_tagged_numbers, from_d
 
 def _processed(raw_record: dict, idempotency_key: str, scope: WorkspaceScope | None) -> dict:
     """The record processed and written, its outcome: through the idempotent wrapper when one is configured. A record
-    a release before 7.604.00 stored answers with the item (or None): written as then (``_write_processed``)."""
-    if not (persistence_layer and idempotency_config):
-        return _process_and_write(raw_record, scope)
-    ran: list[bool] = []
-    answer = _process_feedback_idempotent(
-        raw_record=raw_record,
-        idempotency_key=idempotency_key,
-        persistence_store=persistence_layer,
-        config=idempotency_config,
-        scope=scope,
-        ran=ran,
-    )
-    if answer is None or _stored_item(answer):
-        return _write_processed(raw_record, answer, scope)
+    a release before 7.604.00 stored answers with the item (or None): written as then (``_write_processed``), unless
+    its item was removed meanwhile (below).
+
+    The erased-item rule (``_erased_check``) is read first, outside the wrapper: an item it refuses is never enriched
+    (its text sent to no model) and the refusal is never stored as the record's outcome, so a re-import the rule lets
+    through within the record's hour is not answered "erased". It is read again before the put (a removal during the
+    enrichment); a refusal there leaves the wrapper as ``_ErasedMeanwhile``, so Powertools drops the record. A replay
+    of an outcome stored before the item's removal, for a message the rule lets through, is processed again (the put
+    is conditional: one item at most), as is a record a release before stored (its item, or None); and one that meets
+    another copy's in-progress record is retried (``ReimportBehindInProgressError``), never acked: that copy may be a
+    message queued before the removal, refused at its put, and this one the re-import the rule lets through."""
+    check = _erased_check(raw_record, {'source_platform': raw_record.get('source_platform'),
+                                       'feedback_id': feedback_id_of(raw_record)}, scope)
+    if check.refused is not None:
+        return check.refused
+    try:
+        if not (persistence_layer and idempotency_config):
+            return _process_and_write(raw_record, scope)
+        ran: list[bool] = []
+        try:
+            answer = _process_feedback_idempotent(
+                raw_record=raw_record,
+                idempotency_key=idempotency_key,
+                persistence_store=persistence_layer,
+                config=idempotency_config,
+                scope=scope,
+                ran=ran,
+            )
+        except IdempotencyAlreadyInProgressError:
+            if check.tombstone:
+                raise ReimportBehindInProgressError(idempotency_key) from None
+            raise
+        if not ran and check.tombstone:
+            # a stored answer and a removed item this message may write again (a re-import after a whole-source erase
+            # or a retention window): processed again, outside the wrapper
+            return _process_and_write(raw_record, scope)
+        if answer is None or _stored_item(answer):
+            return _write_processed(raw_record, answer, scope)
+    except _ErasedMeanwhile as erased:
+        return erased.outcome
     if not ran:
         # answered from the store (a redelivery, or the same row in another upload file within the hour: the key
         # names no file): the item is not written again, but this copy's upload file still joins it, so an erasure
@@ -1434,10 +1488,14 @@ def _stored_item(answer: object) -> bool:
 def _write_processed(raw_record: dict, processed_item: dict | None, scope: WorkspaceScope | None) -> dict:
     """A processed item written (conditional, never an overwrite: ``write_to_dynamodb``) and counted; its outcome:
     ``{status, feedback_id}`` or a skip's ``{status, reason}``, never the item. ``None`` (a duplicate) links its upload
-    file and skips."""
+    file and skips. The erased-item rule is read just before the put (a removal during the enrichment, or a replayed
+    stored item's): a refusal raises ``_ErasedMeanwhile`` (``_processed`` answers it), so it is never stored."""
     if processed_item is None:
         _link_skipped(raw_record, scope)
         return {"status": "skipped", "reason": "duplicate"}
+    refused = _erased_check(raw_record, processed_item, scope).refused
+    if refused is not None:
+        raise _ErasedMeanwhile(refused)
     if not write_to_dynamodb(processed_item, scope):
         return _after_lost_put(raw_record, processed_item, scope)
     count_metric("FeedbackProcessed")
@@ -1449,8 +1507,62 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
     return {"status": "success", "feedback_id": processed_item['feedback_id']}
 
 
+#: (7.604.00) The SQS SentTimestamp of the record this thread processes (``record_handler`` sets it).
+_SQS_SENT: ContextVar[str | None] = ContextVar('sqs_sent', default=None)
+
+
+class ReimportBehindInProgressError(Exception):
+    """A message the erased-item rule lets write a removed item met another copy's in-progress idempotency record:
+    raised so SQS retries it (``_process_record``), instead of the in-progress skip, which would ack it."""
+
+
+class _ErasedMeanwhile(Exception):
+    """The erased-item rule refused the put after the enrichment: raised out of the idempotent wrapper, which then
+    keeps no record, and answered by ``_processed`` with its ``outcome``."""
+
+    def __init__(self, outcome: dict) -> None:
+        super().__init__('erased')
+        self.outcome = outcome
+
+
+@dataclass(frozen=True)
+class ErasedCheck:
+    """``_erased_check``'s answer: whether the item has a tombstone, and the skip to answer when it may not be
+    written."""
+
+    tombstone: bool
+    refused: dict | None
+
+
+#: No tombstone: written as before.
+NO_TOMBSTONE: Final = ErasedCheck(tombstone=False, refused=None)
+
+
+def _erased_check(raw_record: dict, processed_item: dict, scope: WorkspaceScope | None) -> ErasedCheck:
+    """The owner's (d) (2) (shared/erased_items.py): an item an erasure removed is not enriched or written when the
+    rule refuses it: read before the enrichment (``_processed``, ``process_radar_record``) and again before the put
+    (``_write_processed``, the Radar store). One strongly consistent GetItem of its tombstone (and of an old
+    tombstone's job row); a refusal writes nothing, is counted and logged with the tombstone's kind and time, never
+    the item's content."""
+    found = erased_items.judgement(
+        lambda key, attributes: consistent_item(aggregates_table, key, attributes),
+        erased_items.item_source(processed_item), str(processed_item['feedback_id']),
+        None if scope is None else scope.ws,
+        erased_items.queued_at(raw_record.get('ingested_at'), _SQS_SENT.get()))
+    if not found.tombstone:
+        return NO_TOMBSTONE
+    if found.refused is None:
+        return ErasedCheck(tombstone=True, refused=None)
+    logger.info('An erased item was not written', extra={'feedback_id': processed_item['feedback_id'],
+                                                           'kind': found.refused.kind,
+                                                           'deleted_at': found.refused.deleted_at})
+    count_metric("ErasedItemRefused")
+    return ErasedCheck(tombstone=True, refused={"status": "skipped", "reason": "erased"})
+
+
 def _process_and_write(raw_record: dict, scope: WorkspaceScope | None) -> dict:
-    """``process_feedback`` and its write, in one step: the idempotent function's body, its result the outcome."""
+    """``process_feedback`` and its write, in one step: the idempotent function's body, its result the outcome (the
+    erased-item rule read before it, ``_processed``, and before the put, ``_write_processed``)."""
     return _write_processed(raw_record, process_feedback(raw_record, scope), scope)
 
 
@@ -1472,8 +1584,8 @@ def _process_feedback_idempotent(
     outcome and writes nothing, so an item erased meanwhile is not put back. An exception before or after the write
     deletes the in-progress record (Powertools) and the retry processes again (its put refused after a write: a
     skipped duplicate); an invocation killed outright leaves the in-progress record to its expiry, the retry then a
-    duplicate by ``process_feedback``'s own check. A record a release before stored (the item, or None) is answered as
-    then (``_process_record``). ``ran`` (the caller's) is appended to when the body ran, so the caller tells a replay
+    duplicate by ``process_feedback``'s own check. A record a release before stored (the item, or None) is answered by
+    ``_processed``. ``ran`` (the caller's) is appended to when the body ran, so the caller tells a replay
     from this call's own processing.
     """
     @idempotent_function(

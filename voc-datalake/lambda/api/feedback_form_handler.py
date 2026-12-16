@@ -106,6 +106,7 @@ from shared.ingest_archive import prepare_messages, stamp_file_archive
 from shared.ingest_tables import table_view
 from shared.onboarding import forms_partition as _forms_partition
 from shared.project_gate import caller_from_event
+from shared.queued_stamp import stamped
 from shared.raw_versions import app_connector, put_raw_version, raw_root
 from shared.request_workspace import require_settings_admin
 from shared.scoped_query import SortRange, iter_partition, query_partition
@@ -2492,7 +2493,8 @@ def _queue_batches(messages: list[dict[str, Any]], context: WorkspaceContext | N
     if not PROCESSING_QUEUE_URL:
         return len(messages), []
     return send_batches(sqs, PROCESSING_QUEUE_URL,
-                        [json.dumps(workspace_payload(message, context), default=str) for message in messages], first=1)
+                        [json.dumps(workspace_payload(stamped(message), context), default=str)
+                         for message in messages], first=1)
 
 
 def _import_context(form_id: str, stored: Mapping[str, Any], scope: WorkspaceScope | None, run_id: str,

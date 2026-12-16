@@ -295,8 +295,10 @@ How it works:
   records each retained source's `retention_legal_basis` (`legal_bases` on its audit row).
 - **Tombstones first.** Before an item is deleted, the worker writes its tombstone in
   `voc-aggregates`: `pk AUDIT#tombstone#<source>`, `sk <feedback_id>`, with `feedback_id`, `source`,
-  `store` (`feedback` or `radar`), `mode`, `run_id`, `job_id` (erasure), `legal_basis` and
-  `deleted_at`, and no content and no `ttl` (TENETS.md → D4). Tombstones are written for a scanned page
+  `store` (`feedback` or `radar`), `mode`, `run_id`, `job_id` (erasure), `legal_basis`, `deleted_at` and
+  (7.604.00) `kind`, which removal made it (`request`, `source` or `retention`: the processor's erased-item rule
+  reads it, processing-pipeline.md "Idempotency"), and no content and no `ttl`
+  (TENETS.md → D4). Tombstones are written for a scanned page
   before its deletes, one PutItem each (never BatchWriteItem, which would also allow deletes), so a
   crash or a hand-over can leave a tombstone whose item is still there (the next generation deletes
   it and rewrites the same key), never a delete without one.
@@ -993,7 +995,8 @@ other job that deletes feedback and raw items (`voc-workspace-delete`), and only
 - **The same tombstones.** Each item gets `AUDIT#tombstone#<source>` / `<ws>#<feedback_id>` before it is deleted,
   the key an erasure writes for the same item: a tombstone already there (an erasure's) is kept as it was. Each memory
   gets `AUDIT#tombstone#memory` / `<ws>#<memory_id>` (an erasure does not reach memory yet). None holds content,
-  a member's sub, a session or a conversation id; the job's `mode` is `workspace_delete`, with the request's basis.
+  a member's sub, a session or a conversation id; the job's `mode` is `workspace_delete`, with the request's basis
+  and (7.604.00) `kind` `request`: the processor writes none of its items back.
 - **What it removes:** every row of the workspace it can list without a Scan (its feedback, counters, run, breaker and
   log rows, config lists and history, forms, import runs, erasure and export jobs, watermarks, memory), every version
   of every object under `ws/<ws>/` (raw, Silver, exports, imports' originals included), its credentials parameters and

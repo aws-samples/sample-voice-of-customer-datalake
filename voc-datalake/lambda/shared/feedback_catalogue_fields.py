@@ -90,7 +90,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('source_url', 'string', ('producer', 'source_update', 'edit'),
        'Link to the item at its source (http/https; redacted under a `redact` policy)', pii='personal'),
     _f('source_created_at', 'string', ('producer', 'source_update'), 'When the customer wrote it (ISO 8601, the source clock)'),
-    _f('ingested_at', 'string', ('producer',), 'When the producer fetched it (ISO 8601)'),
+    _f('ingested_at', 'string', ('producer',), 'When the producer fetched it, or (a manual import, a data explorer save,'
+       ' an email, a form import; 7.604.00) queued it (ISO 8601)'),
     _f('processed_at', 'string', _P, 'When the processor stored it (ISO 8601 UTC)', always=True),
     _f('date', 'string', _P, '`YYYY-MM-DD` of processing: the day the metrics count it under', always=True),
     _f('s3_raw_uri', 'string', ('producer', 'processor'),

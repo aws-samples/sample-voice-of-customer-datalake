@@ -24,8 +24,10 @@ CSV = 'id,text\n4711,the app crashes on start\n4712,boarding was quick\n'
 @pytest.fixture(autouse=True)
 def _raw_bucket_and_no_processor_settings(monkeypatch: pytest.MonkeyPatch):
     """The raw bucket the links are held to, and the processor's settings as its conftest seeds them (no
-    dimensions, no source profiles), restored afterwards."""
+    dimensions, no source profiles, and, 7.604.00, no erasure tombstone: no voc-aggregates rows in this world),
+    restored afterwards."""
     monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
+    monkeypatch.setattr(processor, '_erased_check', lambda _raw, _item, _scope: processor.NO_TOMBSTONE)
     seeded = {'dimensions': (float('inf'), []), 'sources': (float('inf'), NO_SOURCE_SETTINGS)}
     with patch.dict(processor._settings_cache, seeded, clear=True), patch.dict(processor._failed_settings, clear=True):
         yield
