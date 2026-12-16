@@ -18,7 +18,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared.migration_freeze import FREEZE_KEY
-from shared.test.migrate_scripts import loaded_script
+from shared.test.migrate_default_fixture import migrate_default_script  # noqa: F401 - the `script` fixture, by its name
 from shared.test.repo_paths import repo_root
 from shared.test.test_migrate_default_script import NOW, _check, _queue, _readers
 
@@ -26,12 +26,6 @@ HELD = '7.596.0'
 OLDER = '7.594.0'
 INGESTION_STACK = repo_root() / 'lib' / 'stacks' / 'ingestion-stack.ts'
 M3 = 'migration-m3-run1'
-
-
-@pytest.fixture(scope='module', name='script')
-def migrate_default_script():
-    yield from loaded_script('migrate_default', repo_root() / 'scripts' / 'workspaces' / 'migrate_default.py',
-                             ('migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler'))
 
 
 def _held_readers(script, version: str, intake: int | None = 3, dlq: int = 0, *, prefix: str = '',

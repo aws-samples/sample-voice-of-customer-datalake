@@ -15,10 +15,7 @@ import importlib
 from typing import Any
 from unittest.mock import MagicMock
 
-import pytest
-
-from shared.test.migrate_scripts import loaded_script
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_default_fixture import migrate_default_script  # noqa: F401 - the `script` fixture, by its name
 from shared.test.test_migrate_default_script import NOW, VERSION, _check, _readers
 
 M3 = 'migration-m3-run1'
@@ -35,12 +32,6 @@ RESOURCES = [
 ]
 TABLES = {'projects': 'p', 'workspaces': 'w', 'aggregates': 'a'}
 FAMILY_TABLES = dict.fromkeys(('voc-aggregates', 'voc-conversations', 'voc-memory', 'voc-jobs', 'voc-agents'), 't')
-
-
-@pytest.fixture(scope='module', name='script')
-def migrate_default_script():
-    yield from loaded_script('migrate_default', repo_root() / 'scripts' / 'workspaces' / 'migrate_default.py',
-                             ('migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler'))
 
 
 class Scheduler:
