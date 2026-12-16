@@ -28,7 +28,7 @@ from engineering.connectors.identity import WORKSPACE
 from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
-from engineering.runtime.checkpoints import agent_prefix
+from engineering.runtime.checkpoints import run_prefix
 from engineering.runtime.harness.coordinator import Built, Tool, offered, optional, run_keys
 from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, SEVERITIES
 
@@ -147,7 +147,7 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
         keys = [key]
     else:
-        keys = [found for found, _at in sorted(run_keys(context, agent_prefix(context.run_id, 'x')[:-2], MAX_LISTED),
+        keys = [found for found, _at in sorted(run_keys(context, run_prefix(context.run_id), MAX_LISTED),
                                                key=lambda item: item[1], reverse=True)
                 if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
     views = [_record_view(found, context.store.get(found, MAX_RECORD_BYTES)) for found in keys[:MAX_RECORDS]]
@@ -168,7 +168,7 @@ def _finding(line: str) -> dict[str, Any] | None:
 
 def read_findings(context: Built) -> list[dict[str, Any]]:
     """The run's findings at the task's commit, by the agent that wrote them, at most ``MAX_FINDINGS``."""
-    shards = [found for found, _at in sorted(run_keys(context, agent_prefix(context.run_id, 'x')[:-2], MAX_LISTED))
+    shards = [found for found, _at in sorted(run_keys(context, run_prefix(context.run_id), MAX_LISTED))
               if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit][:MAX_SHARDS]
     findings: list[dict[str, Any]] = []
     for shard in shards:

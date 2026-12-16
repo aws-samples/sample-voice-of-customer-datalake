@@ -51,10 +51,16 @@ def assert_storable(value: object, path: str = 'checkpoint') -> None:
             assert_storable(item, f'{path}[{index}]')
 
 
+def run_prefix(run_id: str) -> str:
+    """The run's keys in its workspace (``ws/<ws>/runs/<run>/``): every agent's own keys of the run are under it, and
+    every agent role may list it (never write it: ``agent_prefix``)."""
+    return f'ws/{WORKSPACE}/runs/{check_id("run_id", run_id)}/'
+
+
 def agent_prefix(run_id: str, agent_id: str) -> str:
     """The agent's own keys in its run's workspace (``ws/<ws>/runs/<run>/<agent>/``): the only ones its role may
     write."""
-    return f'ws/{WORKSPACE}/runs/{check_id("run_id", run_id)}/{check_id("agent_id", agent_id)}/'
+    return f'{run_prefix(run_id)}{check_id("agent_id", agent_id)}/'
 
 
 def check_place(commit: str, attempt: int) -> None:

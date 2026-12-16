@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from engineering.connectors.identity import WORKSPACE
-from engineering.runtime.checkpoints import agent_prefix, artifact_prefix
+from engineering.runtime.checkpoints import artifact_prefix, run_prefix
 from engineering.runtime.harness.coordinator import Built, Record, Tool, offered, run_keys
 from engineering.runtime.outputs import (
     APPROVE,
@@ -117,7 +117,7 @@ def _planner_folders(context: Built, run: str) -> list[str]:
 def _planner_keys(context: Built) -> list[tuple[str, str]]:
     """Every key under the run's planner agents' plans at the task's commit (each agent's ``commits/<sha>/_plan/``,
     listed to its last page), with its time; ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
-    run = agent_prefix(context.run_id, 'x')[:-2]
+    run = run_prefix(context.run_id)
     found: list[tuple[str, str]] = []
     for folder in _planner_folders(context, run):
         found += run_keys(context, f'{folder}commits/{context.commit}/_plan/', MAX_PLANNER_KEYS + 1 - len(found))
@@ -226,7 +226,7 @@ def review_refusal(context: Built, step: str) -> str | None:
     no reviewer; one that did not writes its own plan (``restart.inherited_steps``)."""
     try:
         found = newest_plan(context)
-    except PlanError as error:   # (TOO_MANY_KEYS or _FOLDERS, NEWEST_UNREADABLE: nothing is posted, one status line)
+    except PlanError as error:   # (TOO_MANY_KEYS, TOO_MANY_FOLDERS, NEWEST_UNREADABLE: nothing posted, one status line)
         context.status.at(str(error))
         return str(error)
     except Exception as error:   # noqa: BLE001 - (a listing that fails: nothing is posted, the coordinator told why)
