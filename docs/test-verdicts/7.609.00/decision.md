@@ -2,9 +2,9 @@
 item: 7.609.00
 change: kind feature -> fix
 proposed_by: voc-lead
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval/248
+sha: 83655e7cd
+tree: 177d05f2612069a3c25e6179e7b70aaeb76dba69
 ---
 
 ## Reasons

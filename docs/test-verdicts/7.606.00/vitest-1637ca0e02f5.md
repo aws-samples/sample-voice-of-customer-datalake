@@ -1,0 +1,95 @@
+---
+item: 7.606.00
+test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::ErasurePanel once moved > sends an email as the deployment and an author in the current workspace
+digest: c93359996f2025136bc3d99e13fdfac32bf87835f677d8413a47d9172dc3c0e2
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-g
+sha: 83655e7cd
+tree: 177d05f2612069a3c25e6179e7b70aaeb76dba69
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The route split's (e4) follow-up (TENETS D5): once the deployment has moved into default, Administration's "Delete all data from a source" still sent the erasure as the deployment's, which the server…
+
+## Command
+
+```bash
+bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend src/components/SourcesManager/erasurePanels.moved.test.tsx -t '^ErasurePanel once moved > sends an email as the deployment and an author in the current workspace$'
+```
+
+Every run below is this command, from the repository root of a scratch tree whose `voc-datalake` was made equal to the `sha` above (the three green runs with `--reporter=verbose` added). The author's tree was not edited.
+
+## Break
+
+Once moved, the start passes 'email' instead of the chosen field, so every erasure (author, source id, CSV row) goes deployment-wide.
+
+```diff
+diff --git a/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx b/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
+--- a/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
++++ b/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
+@@ -148,7 +148,7 @@
+   const confirmMessage = useConfirmMessage(field, source)
+   const start = useStartErasure(() => sourceProfilesApi.startErasure({
+     field, value: value.trim(), source, legal_basis: legalBasis.trim(),
+-  }, personErasureScope(field, moved)), {
++  }, personErasureScope('email', moved)), {  // voc-eval break
+     onAccepted: () => {
+       setValue('')
+       setLegalBasis('')
+```
+
+## Red
+
+```
+     × sends an email as the deployment and an author in the current workspace 5456ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
+ FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace
+AssertionError: expected [ 'deployment', 'deployment' ] to strictly equal [ 'deployment', 'workspace' ]
+- Expected
++ Received
+-   "workspace",
++   "deployment",
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:203:55
+```
+
+## Green
+
+After `ErasurePanel.tsx` was copied back and compared byte-identical, three runs:
+
+```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 435ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+```
+
+```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 434ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+```
+
+```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 435ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+```
+
+## Reasons
+
+- **Tests the item.** Sends an email as the deployment and an author in the current workspace.
+- **Real path.** A realistic hard-coding that would widen an author erasure from the current workspace to the whole deployment.
+- **Not a tautology.** The expected values are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (once moved, the start passes 'email' instead of the chosen field, so every erasure (author, source id, CSV row) goes deployment-wide), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore.
+- **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
+- Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
