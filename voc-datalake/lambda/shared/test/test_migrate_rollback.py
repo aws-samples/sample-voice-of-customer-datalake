@@ -19,9 +19,8 @@ from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY, MIGRATED_TO
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, loaded_script
+from shared.test.migration_cutover_test_support import no_region, reported, rollback_script, stacks_never_read
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import repo_root
 from shared.test.test_migrate_cutover_run import _m2_store
 from shared.test.test_migrate_cutover_script import FREEZE_ROW, HOLDER, NOW, OURS, FakeStore
 
@@ -35,10 +34,7 @@ ROUTES = {'tokens': {'read': 2, 'unrouted': 1}}
 
 @pytest.fixture(scope='module')
 def script() -> Iterator[ModuleType]:
-    yield from loaded_script('migrate_rollback', repo_root() / 'scripts' / 'workspaces' / 'migrate_rollback.py',
-                             (*LOADED_BY_MIGRATE_COPY, 'migrate_cutover', 'migrate_rollback', 'migration_unroute',
-                              'migration_routes', 'migration_rollback_compare', 'migration_last_check',
-                              'migration_verify', 'migration_people', 'migration_quiet'))
+    yield from rollback_script()
 
 
 class Rollback:
@@ -444,9 +440,14 @@ def test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report(script, m
     assert (report.get('compared') or {}).get('erased_in_default') == {'unsubscribed_in_default': {'participants': 1}}
 
 
-def test_an_unmark_refused_after_the_write_back_keeps_its_counts(script, monkeypatch):
+def _reread_back() -> dict[str, Any]:
+    """The reread's answer: ready, the one opt-out named to write back."""
     named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
-    world = Rollback(script, monkeypatch, unmark='mark_changed', reread={'status': 'ready', 'unsubscribed_back': named})
+    return {'status': 'ready', 'unsubscribed_back': named}
+
+
+def test_an_unmark_refused_after_the_write_back_keeps_its_counts(script, monkeypatch):
+    world = Rollback(script, monkeypatch, reread=_reread_back(), unmark='mark_changed')
 
     report = world.run()
 
@@ -457,8 +458,7 @@ def test_an_unmark_refused_after_the_write_back_keeps_its_counts(script, monkeyp
 
 
 def test_a_hold_lost_in_the_write_back_stops_before_the_unmark_with_its_counts(script, monkeypatch):
-    named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
-    world = Rollback(script, monkeypatch, write_back_lock_lost=True, reread={'status': 'ready', 'unsubscribed_back': named})
+    world = Rollback(script, monkeypatch, reread=_reread_back(), write_back_lock_lost=True)
 
     report = world.run()
 
@@ -658,20 +658,9 @@ def test_the_tails_deploy_is_held_too(script, monkeypatch, apply):
 
 
 def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkeypatch, tmp_path):
-    import json
+    no_region(monkeypatch, tmp_path)
+    stacks_never_read(script, monkeypatch)
 
-    for name in ('AWS_DEFAULT_REGION', 'AWS_REGION', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE'):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'no-config'))
+    report = reported(script, tmp_path, ['rollback', '--apply'])
 
-    def never(*_args: Any) -> Any:
-        raise AssertionError('the stacks were read')
-
-    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
-    path = tmp_path / 'report.json'
-
-    script.main(['rollback', '--apply', '--report', str(path)])
-
-    report = json.loads(path.read_text())
     assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown'), report

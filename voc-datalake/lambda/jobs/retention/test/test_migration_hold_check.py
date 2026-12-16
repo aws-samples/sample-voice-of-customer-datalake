@@ -5,7 +5,6 @@ the lift, for another run's or a hold recorded again, or before the end, nothing
 raises. The metric has its own alarm (shared/ops_alerts.py)."""
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -14,6 +13,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from jobs.retention import handler, migration_hold
+from jobs.retention.test.migration_hold_test_support import emitted as _emitted
 from shared import ops_alerts
 from shared.migration_freeze import FREEZE_KEY
 
@@ -30,11 +30,6 @@ def _row(aws: dict[str, Any], **changed: str) -> None:
 
 def _event(**changed: str) -> dict[str, str]:
     return {'mode': 'migration_hold_check', 'freeze_holder': M3, 'hold_until': UNTIL, **changed}
-
-
-def _emitted(capsys) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in capsys.readouterr().out.splitlines()
-            if line.startswith('{') and 'MigrationHoldPastMax' in line]
 
 
 def test_firing_while_the_hold_stands_past_its_end_emits_once(aws, capsys):

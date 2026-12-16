@@ -125,14 +125,20 @@ def test_a_plugins_settings_changed_in_default_refuse_by_plugin_never_by_value(v
     assert 'written-in-default' not in str(answer)
 
 
+def _cleared_since_m2(verify: ModuleType, found: Any) -> SimpleNamespace:
+    """M2's three steps done, then github_issues' settings cleared from the API secret; the freeze's store."""
+    world = _wired(verify.m2, found, tokens=TOKENS, exa_key=EXA_KEY)
+    for step in STEPS:
+        _run(verify.m2, world.store, step)
+    cleared = {key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')}
+    world.secrets.put_secret_value(SecretId='voc-api-secrets', SecretString=json.dumps(cleared))
+    world.store = dataclasses.replace(world.store, delta=FREEZE)
+    return world
+
+
 def test_a_plugin_the_pass_cleared_and_default_holds_again_refuses_by_plugin(verify):
     for found in copy_deployment(verify.m2, ()):
-        world = _wired(verify.m2, found, tokens=TOKENS, exa_key=EXA_KEY)
-        for step in STEPS:
-            _run(verify.m2, world.store, step)
-        cleared = {key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')}
-        world.secrets.put_secret_value(SecretId='voc-api-secrets', SecretString=json.dumps(cleared))
-        world.store = dataclasses.replace(world.store, delta=FREEZE)
+        world = _cleared_since_m2(verify, found)
         for step in STEPS:
             assert _run(verify.m2, world.store, step).get('status') == 'ready', step
         assert (_verify(verify, world).get('summary') or {}).get('plugins_verified') == 2   # the cleared one holds none
@@ -195,12 +201,7 @@ def test_a_plugin_no_record_put_that_default_holds_refuses_by_plugin(verify, pas
 
 def test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged(verify):
     for found in copy_deployment(verify.m2, ()):
-        world = _wired(verify.m2, found, tokens=TOKENS, exa_key=EXA_KEY)
-        for step in STEPS:
-            _run(verify.m2, world.store, step)
-        cleared = {key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')}
-        world.secrets.put_secret_value(SecretId='voc-api-secrets', SecretString=json.dumps(cleared))
-        world.store = dataclasses.replace(world.store, delta=FREEZE)
+        world = _cleared_since_m2(verify, found)
         for step in STEPS:
             _run(verify.m2, world.store, step)
         _put(world, 'github_issues', {'token': 'written-in-default'})

@@ -15,7 +15,6 @@ from types import ModuleType, SimpleNamespace
 from typing import Any, Final
 
 import pytest
-from boto3.dynamodb.conditions import Key
 
 from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import (
@@ -27,6 +26,10 @@ from shared.test.migrate_scripts import (
     run_copy_step,
     written,
 )
+from shared.test.migration_verify_test_support import PARTICIPANTS_STEPS as STEPS
+from shared.test.migration_verify_test_support import PERSON
+from shared.test.migration_verify_test_support import SWEPT_LIST as SWEPT
+from shared.test.migration_verify_test_support import held_members as _held
 from shared.test.repo_paths import repo_root
 from shared.workspace_members import Account
 
@@ -35,12 +38,6 @@ HOLDER: Final = 'migration-m3-last123'
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 #: The check's clock (the run's time after the mark): ahead of the swept list's ``ttl``, behind every other.
 AT: Final = '2027-01-02T00:00:00+00:00'
-STEPS: Final = {'participants': ('voc-participants', ('participants',))}
-PERSON: Final = {'pk': 'PERSON#per_1', 'sk': 'META', 'email': 'pat@example.com', 'status': 'active',
-                 'gsi1pk': 'PEOPLE', 'gsi1sk': 'pat@example.com', 'updated_at': '2026-12-01T00:00:00+00:00'}
-#: A list whose ``ttl`` passes between the delta and the check (``AT``).
-SWEPT: Final = {'pk': 'LIST#lst_2', 'sk': 'META', 'name': 'Old list', 'gsi1pk': 'LISTS', 'gsi1sk': 'old list',
-                'ttl': int(datetime(2027, 1, 1, tzinfo=UTC).timestamp())}
 ROWS: Final = [PERSON, {'pk': 'LIST#lst_1', 'sk': 'META', 'name': 'Beta testers', 'gsi1pk': 'LISTS',
                         'gsi1sk': 'beta testers'}, SWEPT]
 ADA: Final = Account(sub='sub-ada', email='ada@example.com', name='Ada', created=False)
@@ -426,12 +423,6 @@ def test_outside_a_delta_with_no_key_or_a_delta_not_done_or_the_hold_lost_it_ref
 def _members(check: ModuleType, world: Any, groups: list[tuple[Account, str]], **more: Any) -> dict[str, Any]:
     store = dataclasses.replace(world.store, members=lambda: groups, **more)
     return check.last_check_members(store, world.ws, lambda: True)
-
-
-def _held(world: Any) -> dict[str, str]:
-    rows = world.workspaces.query(KeyConditionExpression=Key('pk').eq(f'WS#{world.ws}') & Key('sk').begins_with(
-        'MEMBER#'), ConsistentRead=True)['Items']
-    return {str(row['sk']).removeprefix('MEMBER#'): str(row.get('role')) for row in rows}
 
 
 def _ended(world: Any, sub: str, *, kind: str = 'member_removed', **more: str) -> None:

@@ -11,19 +11,14 @@ from typing import Any, Final
 
 import pytest
 
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, copy_deployment, loaded_script
-from shared.test.repo_paths import repo_root
+from shared.test import migration_verify_test_support as support
+from shared.test.migrate_scripts import copy_deployment
 from shared.workspace_members import Account
 
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_verify.py'
 ADA: Final = Account(sub='sub-ada', email='ada@example.com', name='Ada', created=False)
 EVE: Final = Account(sub='sub-eve', email='eve@example.com', name='Eve', created=False)
 
-
-@pytest.fixture(scope='module')
-def verify() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_verify', _SCRIPT, (*LOADED_BY_MIGRATE_COPY, 'migration_verify',
-                                                           'migration_routes'))
+verify = support.verify   # the verify's fixture, borrowed
 
 
 @pytest.fixture

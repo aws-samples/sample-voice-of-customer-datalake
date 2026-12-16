@@ -7,7 +7,6 @@ the store's real wiring, M2's pass first."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
 from types import ModuleType, SimpleNamespace
 from typing import Any, Final
 
@@ -18,8 +17,9 @@ from botocore.exceptions import ClientError
 from shared import migration_lock
 from shared.exceptions import NotFoundError
 from shared.platform_workspaces import MIGRATION_ACTOR
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, answered, copy_deployment, loaded_script
-from shared.test.repo_paths import repo_root
+from shared.test import migration_verify_test_support as support
+from shared.test.migrate_scripts import answered, copy_deployment
+from shared.test.migration_verify_test_support import held_members as _held
 from shared.workspace_members import (
     MIGRATION_CHANGED,
     MIGRATION_REMOVED,
@@ -29,20 +29,16 @@ from shared.workspace_members import (
     set_migration_role,
 )
 
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_verify.py'
 HOLDER: Final = 'migration-m3-set123'
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 READY: Final = {'status': 'ready', 'checks': []}
 ADA: Final = Account(sub='sub-ada', email='ada@example.com', name='Ada', created=False)
 EVE: Final = Account(sub='sub-eve', email='eve@example.com', name='Eve', created=False)
 BOB: Final = Account(sub='sub-bob', email='bob@example.com', name='Bob', created=False)
+MALLORY: Final = Account(sub='sub-mallory', email='mallory@example.com', name='Mallory', created=False)
 M2_GROUPS: Final = [(ADA, 'admin'), (BOB, 'editor'), (EVE, 'editor')]
 
-
-@pytest.fixture(scope='module')
-def verify() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_verify', _SCRIPT, (*LOADED_BY_MIGRATE_COPY, 'migration_verify',
-                                                           'migration_routes'))
+verify = support.verify   # the verify's fixture, borrowed
 
 
 @pytest.fixture
@@ -62,10 +58,9 @@ def _delta(world: Any, groups: list[tuple[Account, str]], **more: Any) -> Any:
     return dataclasses.replace(world.store, delta=FREEZE, members=lambda: groups, **more)
 
 
-def _held(world: Any) -> dict[str, str]:
-    rows = world.workspaces.query(KeyConditionExpression=Key('pk').eq(f'WS#{world.ws}') & Key('sk').begins_with(
-        'MEMBER#'), ConsistentRead=True)['Items']
-    return {str(row['sk']).removeprefix('MEMBER#'): str(row.get('role')) for row in rows}
+def _settled_with_mallory(verify: ModuleType, world: Any) -> dict[str, Any]:
+    """The delta's members step, the groups naming Mallory, new to them, an editor beside Ada and Eve."""
+    return _members(verify, _delta(world, [(ADA, 'admin'), (EVE, 'editor'), (MALLORY, 'editor')]))
 
 
 def _audit(world: Any) -> list[dict[str, Any]]:
@@ -119,9 +114,7 @@ def test_m2s_own_pass_settles_nothing_and_leaves_a_role_that_differs_to_the_oper
 
 
 def test_an_account_added_as_an_admin_since_m2_is_named_a_new_admin(verify, world):
-    mallory = Account(sub='sub-mallory', email='mallory@example.com', name='Mallory', created=False)
-
-    report = _members(verify, _delta(world, [*M2_GROUPS, (mallory, 'admin')]))
+    report = _members(verify, _delta(world, [*M2_GROUPS, (MALLORY, 'admin')]))
 
     assert report.get('members_raised_to_admin') == ['sub-mallory']
     assert _held(world).get('sub-mallory') == 'admin'
@@ -166,9 +159,8 @@ def test_a_listed_account_carries_whether_it_is_enabled_and_one_in_both_groups_i
 def test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent(verify, world):
     """Before any write, the adds included: an account new to the groups is not added either."""
     world.workspaces.put_item(Item={'pk': f'WS#{world.ws}', 'sk': 'MEMBER#sub-bob', 'role': 'owner'})
-    mallory = Account(sub='sub-mallory', email='mallory@example.com', name='Mallory', created=False)
 
-    report = _members(verify, _delta(world, [(ADA, 'admin'), (EVE, 'editor'), (mallory, 'editor')]))
+    report = _settled_with_mallory(verify, world)
 
     assert report.get('reason') == 'membership_rows_inconsistent'
     assert _audit(world) == []
@@ -177,10 +169,9 @@ def test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsiste
 
 def test_an_add_that_finds_a_stray_row_stops_the_settling_before_it_writes(verify, world):
     """Mallory's my-workspaces row with no member row: her add is inconsistent, so Bob, whom no group lists, stays."""
-    mallory = Account(sub='sub-mallory', email='mallory@example.com', name='Mallory', created=False)
     world.workspaces.put_item(Item={'pk': 'USER#sub-mallory', 'sk': f'WS#{world.ws}', 'role': 'editor'})
 
-    report = _members(verify, _delta(world, [(ADA, 'admin'), (EVE, 'editor'), (mallory, 'editor')]))
+    report = _settled_with_mallory(verify, world)
 
     assert report.get('reason') == 'membership_rows_inconsistent'
     assert 'sub-bob' in _held(world)
@@ -189,11 +180,10 @@ def test_an_add_that_finds_a_stray_row_stops_the_settling_before_it_writes(verif
 
 def test_an_inconsistent_add_keeps_the_passs_other_adds_each_audited(verify, world):
     """Mallory's add finds a stray row; Zed, new to the groups too, is still added, with his audit row."""
-    mallory = Account(sub='sub-mallory', email='mallory@example.com', name='Mallory', created=False)
     zed = Account(sub='sub-zed', email='zed@example.com', name='Zed', created=False)
     world.workspaces.put_item(Item={'pk': 'USER#sub-mallory', 'sk': f'WS#{world.ws}', 'role': 'editor'})
 
-    report = _members(verify, _delta(world, [*M2_GROUPS, (mallory, 'editor'), (zed, 'editor')]))
+    report = _members(verify, _delta(world, [*M2_GROUPS, (MALLORY, 'editor'), (zed, 'editor')]))
 
     assert report.get('reason') == 'membership_rows_inconsistent'
     assert (_held(world).get('sub-zed'), _held(world).get('sub-mallory')) == ('editor', None)

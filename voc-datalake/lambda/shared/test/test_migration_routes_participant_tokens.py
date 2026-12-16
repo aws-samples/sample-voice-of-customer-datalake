@@ -69,6 +69,19 @@ def _index_rows() -> set[str]:
     return {key[1] for key in rows_by_key(_participants()) if key[0] == f'WS#{WS}#PARTICIPANTS'}
 
 
+def _routed(routes: ModuleType, store: Any) -> dict[str, Any]:
+    """The route applied over default: its answer."""
+    return routes.route_participant_tokens(store, WS, KEY, apply=True)
+
+
+def _undone(unroute: ModuleType, routes: ModuleType, tables: Any, *, apply: bool = False) -> dict[str, Any]:
+    """M4's undo of the route over the moto tables (a dry run unless ``apply``): its answer."""
+    undo_store = unroute.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
+                                        {**FAMILY_TABLES, 'voc-projects': tables[0].name}, tables[1].name)
+    walk = unroute.Walk(undo_store, WS, KEY, apply, lambda: None, routes.MAX_PAGES)
+    return unroute.unroute_one(walk, 'participant-tokens')
+
+
 @pytest.mark.usefixtures('tables')
 def test_the_route_stamps_and_lists_only_a_token_naming_no_workspace(routes, store):
     before = _token_rows()
@@ -126,7 +139,7 @@ def test_after_the_route_an_unsubscribe_by_a_deployment_token_reaches_defaults_c
 def test_a_token_row_no_index_could_name_stops_the_route_named(routes, store):
     _participants().put_item(Item={'pk': 'TOKEN#not-a-hash', 'sk': UNSUBSCRIBE_SK, 'person_id': 'per9'})
 
-    answer = routes.route_participant_tokens(store, WS, KEY, apply=True)
+    answer = _routed(routes, store)
 
     assert (answer.get('status'), answer.get('reason')) == ('stopped', 'participant_token_malformed')
 
@@ -143,11 +156,8 @@ def test_a_token_changed_between_its_read_and_its_stamp_stops_the_route_named(ro
 def test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record(routes, unroute, tables, store):
     before = _token_rows()
     routes.route_participant_tokens(store, WS, KEY, apply=True)
-    undo_store = unroute.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                        {**FAMILY_TABLES, 'voc-projects': tables[0].name}, tables[1].name)
-    walk = unroute.Walk(undo_store, WS, KEY, True, lambda: None, routes.MAX_PAGES)
 
-    answer = unroute.unroute_one(walk, 'participant-tokens')
+    answer = _undone(unroute, routes, tables, apply=True)
 
     assert {name: answer.get(name) for name in ('status', 'read', 'unrouted')} == {
         'status': 'ready', 'read': 4, 'unrouted': 3}
@@ -159,13 +169,10 @@ def test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record(routes, unrou
 
 def test_the_undo_refuses_a_token_naming_default_the_route_never_recorded(routes, unroute, tables, store):
     routes.route_participant_tokens(store, WS, KEY, apply=True)
-    _participants().put_item(Item={'pk': f"TOKEN#{'e' * 64}", 'sk': UNSUBSCRIBE_SK, 'person_id': 'per4',
-                                   'workspace_id': WS})
-    undo_store = unroute.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                        {**FAMILY_TABLES, 'voc-projects': tables[0].name}, tables[1].name)
-    walk = unroute.Walk(undo_store, WS, KEY, False, lambda: None, routes.MAX_PAGES)
+    unrecorded = {'pk': f"TOKEN#{'e' * 64}", 'sk': UNSUBSCRIBE_SK, 'person_id': 'per4', 'workspace_id': WS}
+    _participants().put_item(Item=unrecorded)
 
-    answer = unroute.unroute_one(walk, 'participant-tokens')
+    answer = _undone(unroute, routes, tables)
 
     assert (answer.get('status'), answer.get('reason')) == ('stopped', 'serving_row_not_recorded')
 
@@ -178,11 +185,8 @@ def test_the_undo_refuses_a_stamped_token_whose_person_ask_or_project_changed_si
     routes.route_participant_tokens(store, WS, KEY, apply=True)
     _participants().update_item(Key={'pk': f'TOKEN#{SENT_HASH}', 'sk': 'RESPONSE'}, UpdateExpression='SET #f = :v',
                                 ExpressionAttributeNames={'#f': field}, ExpressionAttributeValues={':v': 'changed'})
-    undo_store = unroute.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                        {**FAMILY_TABLES, 'voc-projects': tables[0].name}, tables[1].name)
-    walk = unroute.Walk(undo_store, WS, KEY, False, lambda: None, routes.MAX_PAGES)
 
-    answer = unroute.unroute_one(walk, 'participant-tokens')
+    answer = _undone(unroute, routes, tables)
 
     assert (answer.get('status'), answer.get('reason')) == ('stopped', 'serving_row_not_recorded')
 
@@ -235,11 +239,8 @@ def test_a_rerun_over_shifted_pages_keeps_every_stamped_token_recorded(routes, u
             raise routes.RouteStopped('lock_lost')
 
     rerun = routes.route_participant_tokens(shifted, WS, KEY, apply=True, guard=lost_after_one)
-    undo_store = unroute.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                        {**FAMILY_TABLES, 'voc-projects': tables[0].name}, tables[1].name)
-    walk = unroute.Walk(undo_store, WS, KEY, False, lambda: None, routes.MAX_PAGES)
 
-    answer = unroute.unroute_one(walk, 'participant-tokens')
+    answer = _undone(unroute, routes, tables)
 
     assert rerun.get('reason') == 'lock_lost'
     assert (answer.get('status'), answer.get('unrouted')) == ('ready', 3), answer
@@ -259,7 +260,7 @@ def test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null(store):
 def test_a_token_row_of_another_kind_stops_the_route_named(routes, store):
     _participants().put_item(Item={'pk': 'TOKEN#' + 'a' * 64, 'sk': 'OTHER', 'person_id': 'per9'})
 
-    answer = routes.route_participant_tokens(store, WS, KEY, apply=True)
+    answer = _routed(routes, store)
 
     assert (answer.get('status'), answer.get('reason')) == ('stopped', 'participant_token_malformed')
 

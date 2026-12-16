@@ -5,7 +5,6 @@ runner is a note. Against moto's buckets through the real delta-gone step."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
 from datetime import timedelta
 from types import ModuleType
 from typing import Any
@@ -13,18 +12,12 @@ from typing import Any
 import pytest
 
 from shared.gone_labels import NO_TOMBSTONE
+from shared.test import migration_verify_test_support as support
 from shared.test import test_migrate_copy_s3_prefixes as prefixes
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, answered, loaded_script, run_copy_step, written
-from shared.test.repo_paths import repo_root
-from shared.test.test_migration_objects_gone import HOLDER, RAW_ONE, gone_world
+from shared.test.migrate_scripts import answered, run_copy_step, written
+from shared.test.test_migration_objects_gone import HOLDER, RAW_ONE, gone_world, labels_throttled, reset_faulting
 
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_verify.py'
-
-
-@pytest.fixture(scope='module')
-def verify() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_verify', _SCRIPT, (*LOADED_BY_MIGRATE_COPY, 'migration_verify',
-                                                           'migration_routes', 'migration_objects_gone'))
+verify = support.verify_objects_gone   # the verify's fixture, borrowed
 
 
 @pytest.fixture
@@ -56,11 +49,16 @@ def test_a_walk_not_judged_in_this_pass_refuses_by_family(verify, world):
                                       'family': 'raw'}
 
 
-def test_a_gone_source_a_stopped_reset_left_standing_refuses_by_family_and_key(verify, world):
-    assert run_copy_step(verify.m2, 'delta-gone', world.store, HOLDER).get('outcome') == 'checked'
+def _left_standing(verify: ModuleType, world: Any) -> None:
+    """The walk's record put back naming ``RAW_ONE`` gone, as a refused walk whose reset then stopped leaves it."""
     key = verify.m2.objects_gone_key(world.ws, 'raw', world.store.delta)
     row = written(world.store.checkpoint(key), key)   # the object half judged the walk
     world.store.put_checkpoint({**row, 'gone': 1, 'pages': 1}, verify.m2.objects_gone_records(key, 1, [RAW_ONE]))
+
+
+def test_a_gone_source_a_stopped_reset_left_standing_refuses_by_family_and_key(verify, world):
+    assert run_copy_step(verify.m2, 'delta-gone', world.store, HOLDER).get('outcome') == 'checked'
+    _left_standing(verify, world)
 
     assert _verify(verify, world) == {'status': 'refused', 'reason': 'objects_gone', 'objects_gone': {'raw': 1},
                                       'objects_gone_named': [{'family': 'raw', 'key': RAW_ONE, 'kind': NO_TOMBSTONE}]}
@@ -70,14 +68,8 @@ def test_a_verify_whose_label_read_fails_names_every_key_gone_no_tombstone_and_s
     from botocore.exceptions import ClientError
 
     assert run_copy_step(verify.m2, 'delta-gone', world.store, HOLDER).get('outcome') == 'checked'
-    key = verify.m2.objects_gone_key(world.ws, 'raw', world.store.delta)
-    row = written(world.store.checkpoint(key), key)
-    world.store.put_checkpoint({**row, 'gone': 1, 'pages': 1}, verify.m2.objects_gone_records(key, 1, [RAW_ONE]))
-
-    def throttled(_labels: Any) -> Any:
-        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'BatchGetItem')
-
-    world.store = dataclasses.replace(world.store, gone_erased=throttled)
+    _left_standing(verify, world)
+    world.store = labels_throttled(world.store)
 
     assert answered(lambda: _verify(verify, world), ClientError, 'a label read that fails') == {
         'status': 'refused', 'reason': 'objects_gone', 'objects_gone': {'raw': 1}, 'objects_gone_labels': 'unread',
@@ -86,18 +78,10 @@ def test_a_verify_whose_label_read_fails_names_every_key_gone_no_tombstone_and_s
 
 
 def test_a_refused_walk_whose_reset_faults_keeps_its_names_in_the_report_and_the_verify_refuses(verify, world):
-    from botocore.exceptions import ClientError
-
     for version in world.s3.list_object_versions(Bucket=prefixes.RAW, Prefix=RAW_ONE)['Versions']:
         world.s3.delete_object(Bucket=prefixes.RAW, Key=RAW_ONE, VersionId=version['VersionId'])
-    store = world.store
 
-    def put_checkpoint(row: Any, records: Any) -> Any:
-        if row.get('done') is False and 'cursor' not in row and row.get('read') == 0:   # the reset's writes
-            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'PutItem')
-        return store.put_checkpoint(row, records)
-
-    report = run_copy_step(verify.m2, 'delta-gone', dataclasses.replace(store, put_checkpoint=put_checkpoint), HOLDER)
+    report = run_copy_step(verify.m2, 'delta-gone', reset_faulting(world.store), HOLDER)
 
     assert (report.get('status'), report.get('judged')) == ('error', 'delta_source_gone')
     assert report.get('objects_gone_named') == [{'family': 'raw', 'key': RAW_ONE, 'kind': NO_TOMBSTONE}]

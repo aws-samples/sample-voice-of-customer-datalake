@@ -5,7 +5,6 @@ cut-over run's one-time schedule, pushed forward while the run renews its hold, 
 the migration lock (the run's own, or a resumed run's). A failed read is counted (``freeze_unread``), then raises."""
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -14,6 +13,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from jobs.retention import handler, migration_hold
+from jobs.retention.test.migration_hold_test_support import emitted as _emitted
 from shared import migration_lock
 from shared.migration_freeze import FREEZE_KEY
 
@@ -32,11 +32,6 @@ def _event(**changed: str) -> dict[str, str]:
 
 def _check(aws: dict[str, Any], event: dict[str, str] | None = None) -> dict[str, str]:
     return migration_hold.check_freeze(aws['workspaces'], aws['aggregates'], event or _event(), NOW)
-
-
-def _emitted(capsys) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in capsys.readouterr().out.splitlines()
-            if line.startswith('{') and 'MigrationHoldPastMax' in line]
 
 
 def test_a_freeze_left_standing_with_no_hold_and_no_live_run_emits_once(aws, capsys):

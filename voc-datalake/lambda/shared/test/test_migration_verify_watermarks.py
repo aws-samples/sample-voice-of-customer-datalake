@@ -5,35 +5,25 @@ watermarks step's own world (test_migrate_copy_watermarks.py's)."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
 from types import ModuleType
 from typing import Any, Final
 
-import pytest
-
+from shared.test import migration_verify_test_support as support
 from shared.test import test_migrate_copy_watermarks as world
-from shared.test.migrate_scripts import loaded_script, run_copy_step
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_scripts import run_copy_step
 
 HOLDER: Final = world.HOLDER
 _copied = world._copied
 script = world.script   # the world's fixtures, borrowed
 deployment = world.deployment
+verify = support.verify_on_world   # the verify, on the world's M2 module
 
 FREEZE: Final = 'frz-2026-12-15T07.00.00'
 AT: Final = '2026-12-15T07:30:00+00:00'
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_verify.py'
-
-
-@pytest.fixture(scope='module')
-def verify(script: ModuleType) -> Iterator[ModuleType]:  # noqa: ARG001 - loaded after the world's M2 module
-    """The verify, on the same M2 module the world's store was built from."""
-    yield from loaded_script('migration_verify', _SCRIPT, ('migration_verify', 'migration_routes'))
 
 
 def _verified(script: ModuleType, verify: ModuleType, deployment: Any) -> dict[str, Any]:
-    run_copy_step(script, 'watermarks', deployment.store, HOLDER)
-    store = dataclasses.replace(deployment.store, delta=FREEZE)
+    store = support.delta_after_m2(script, 'watermarks', deployment.store, HOLDER, FREEZE)
     assert run_copy_step(script, 'watermarks', store, HOLDER).get('status') == 'ready'
     return verify.verify_rows(store, deployment.ws, lambda: True, at=AT,
                               steps={'watermarks': script.COPY_STEPS['watermarks']})

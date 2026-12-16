@@ -17,6 +17,7 @@ from moto import mock_aws
 
 from aggregator.test.aggregator_fixtures import stream_record as _record
 from shared.test.migrate_scripts import answered
+from shared.test.migration_cutover_test_support import RenewLog
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 from shared.test.test_rebuild_aggregates_script import ITEMS, WS, _aggregate, _put_feedback, _rows
@@ -216,13 +217,7 @@ class _Aws:
         return self.cloudwatch if name == 'cloudwatch' else self.lambda_client
 
 
-class _Held:
-    def __init__(self) -> None:
-        self.renewed: list[str] = []
-
-    def renew_lock(self, holder: str) -> bool:
-        self.renewed.append(holder)
-        return True
+_Held = RenewLog
 
 
 def test_the_wired_step_reads_its_two_named_reads_alone_beside_the_tables_and_renews_as_the_runs_holder(

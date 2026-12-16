@@ -312,17 +312,25 @@ def test_the_longest_timeout_is_read_from_the_stacks_functions(script):
     assert script.longest_function_timeout(Lambdas(), [resources[-1]]) is None
 
 
+SWITCH_ON = ['voc-api-a: the switch is on']  # the switch-on line a function reports, in a store and in its refusal
+REFUSED_SWITCH_ON = ('refused', 'projects_switch_on', SWITCH_ON)  # (status, reason, switch_on) of that refusal
+
+
+def _status_reason_switch(report: dict) -> tuple:
+    """A report's status, reason and switch_on fields, in that order (None for one it lacks)."""
+    return report.get('status'), report.get('reason'), report.get('switch_on')
+
+
 @pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
 def test_unfreeze_refuses_while_a_function_carries_the_projects_switch(script, apply):
     """(7.603.00) A freeze lifted with the switch on would leave the deployment serving nobody's keys (a rollback stopped
     before its lift leaves exactly unfreeze's state): refused, named, the freeze kept."""
     store = FakeStore(freeze=FREEZE_ROW)
-    store.switch_on = ['voc-api-a: the switch is on']
+    store.switch_on = list(SWITCH_ON)
 
     report = _unfreeze(script, store, apply=apply)
 
-    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
-        'refused', 'projects_switch_on', ['voc-api-a: the switch is on']), report
+    assert _status_reason_switch(report) == REFUSED_SWITCH_ON, report
     assert store.writes() == []
 
 
@@ -330,12 +338,11 @@ def test_a_freeze_taken_or_resumed_with_the_projects_switch_on_is_refused_before
     """(7.603.00, the lift's round 3) A rollback stopped before its lift leaves no mark, M3's freeze and the switch on:
     a run (or freeze) from there would lift the freeze on any stop before the mark. Refused, named, nothing written."""
     store = FakeStore(freeze=FREEZE_ROW)
-    store.switch_on = ['voc-api-a: the switch is on']
+    store.switch_on = list(SWITCH_ON)
 
     report = _freeze(script, store, DryRuns())
 
-    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
-        'refused', 'projects_switch_on', ['voc-api-a: the switch is on']), report
+    assert _status_reason_switch(report) == REFUSED_SWITCH_ON, report
     assert store.writes() == []
 
 

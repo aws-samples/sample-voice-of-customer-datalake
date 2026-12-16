@@ -11,28 +11,16 @@ from typing import Any, Final
 
 import pytest
 
-from shared.test.migrate_scripts import (
-    LOADED_BY_MIGRATE_COPY,
-    copies_of,
-    copy_deployment,
-    loaded_script,
-    run_copy_step,
-    written,
-)
-from shared.test.repo_paths import repo_root
+from shared.test import migration_verify_test_support as support
+from shared.test.migrate_scripts import copies_of, copy_deployment, run_copy_step, written
 
 HOLDER: Final = 'migration-m3-abc123'
 FREEZE: Final = 'frz-2026-12-15T03.00.00'
 BRAND: Final = {'pk': 'SETTINGS#brand', 'sk': 'config', 'name': 'Old name', 'colors': ['#111111']}
 CATEGORIES: Final = {'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': [{'name': 'billing'}]}
 STEP: Final = 'settings'
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_verify.py'
 
-
-@pytest.fixture(scope='module')
-def verify() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_verify', _SCRIPT, (*LOADED_BY_MIGRATE_COPY, 'migration_verify',
-                                                           'migration_routes'))
+verify = support.verify   # the verify's fixture, borrowed
 
 
 @pytest.fixture

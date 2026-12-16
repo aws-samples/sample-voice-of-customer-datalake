@@ -16,15 +16,8 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared.participants_store import mark_unsubscribed
-from shared.test.migrate_scripts import (
-    LOADED_BY_MIGRATE_COPY,
-    answered,
-    copy_deployment,
-    loaded_script,
-    rows_by_key,
-    run_copy_step,
-)
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_scripts import answered, copy_deployment, rows_by_key, run_copy_step
+from shared.test.migration_cutover_test_support import participants_world, rollback_script
 from shared.test.test_migration_rollback_rows import AT, FREEZE, HOLDER, PERSON, ROWS, _copy_key, _rows
 from shared.ws_repo import WorkspaceScope
 
@@ -34,10 +27,7 @@ MIGRATION_KEY: Final = b'm' * 32
 
 @pytest.fixture(scope='module')
 def script() -> Iterator[ModuleType]:
-    yield from loaded_script('migrate_rollback', repo_root() / 'scripts' / 'workspaces' / 'migrate_rollback.py',
-                             (*LOADED_BY_MIGRATE_COPY, 'migrate_cutover', 'migrate_rollback', 'migration_unroute',
-                              'migration_routes', 'migration_rollback_compare', 'migration_last_check',
-                              'migration_verify', 'migration_people', 'migration_quiet'))
+    yield from rollback_script()
 
 
 @pytest.fixture(scope='module')
@@ -49,12 +39,7 @@ def rollback(script: ModuleType) -> ModuleType:
 @pytest.fixture
 def world(rollback: ModuleType) -> Iterator[SimpleNamespace]:
     """M2's participants step, then the delta pass's (test_migration_rollback_rows.py's world, its rows)."""
-    m2 = rollback.m2
-    for found in copy_deployment(m2, (), tables={'voc-participants': [dict(row) for row in ROWS]}):
-        assert run_copy_step(m2, 'participants', found.store, HOLDER).get('status') == 'ready'
-        delta = dataclasses.replace(found.store, delta=FREEZE)
-        assert run_copy_step(m2, 'participants', delta, HOLDER).get('status') == 'ready'
-        yield SimpleNamespace(store=delta, ws=found.ws, participants=found.tables['voc-participants'])
+    yield from participants_world(rollback.m2, ROWS, HOLDER, FREEZE)
 
 
 def _opted_out_in_default(state: Any) -> dict[str, Any]:

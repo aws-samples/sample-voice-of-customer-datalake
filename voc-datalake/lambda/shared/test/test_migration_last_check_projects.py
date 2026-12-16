@@ -5,31 +5,21 @@ project edited since is a stop. Against moto, on the projects' delta world (test
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
 from types import ModuleType
 from typing import Any, Final
 
-import pytest
-
+from shared.test import migration_verify_test_support as support
 from shared.test import test_migrate_copy_delta_projects as world
-from shared.test.migrate_scripts import copies_of, loaded_script, run_copy_step
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_scripts import copies_of, run_copy_step
+from shared.test.migration_verify_test_support import PROJECT_STEPS
 
 HOLDER: Final = world.HOLDER
 script = world.script   # the world's fixtures, borrowed
 deployment = world.deployment
+check = support.last_check_on_world   # the last check, on the world's M2 module
 
-PROJECT_STEPS: Final = ('projects', 'project_links', 'docshares')
 FREEZE: Final = 'frz-2026-12-15T09.00.00'
 AT: Final = '2026-12-15T09:30:00+00:00'
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_last_check.py'
-
-
-@pytest.fixture(scope='module')
-def check(script: ModuleType) -> Iterator[ModuleType]:  # noqa: ARG001 - loaded after the world's M2 module
-    """The last check, on the same M2 module the world's store was built from."""
-    yield from loaded_script('migration_last_check', _SCRIPT, ('migration_last_check', 'migration_verify',
-                                                               'migration_routes'))
 
 
 def _checked(script: ModuleType, check: ModuleType, deployment: Any) -> dict[str, Any]:

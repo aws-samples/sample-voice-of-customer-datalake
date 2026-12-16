@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Final
 
 import pytest
+from botocore.exceptions import ClientError
 
 from shared.gone_labels import ERASED, NO_TOMBSTONE
 from shared.test import test_migrate_copy_s3_prefixes as prefixes
@@ -25,6 +26,7 @@ from shared.test.migrate_scripts import (
     run_copy_step,
     written,
 )
+from shared.test.migration_verify_test_support import versioned_s3
 
 HOLDER: Final = 'migration-m3-gone123'
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
@@ -47,13 +49,8 @@ def world(script) -> Iterator[SimpleNamespace]:
 def gone_world(script) -> Iterator[SimpleNamespace]:
     """M2's three prefix walks done over two raw objects, a silver one, an import page and a processed file (an S3
     import original left behind); then the delta pass's store."""
-    import boto3
-
     for found in copy_deployment(script, (), tables=delta_tables(script)):
-        s3 = boto3.client('s3', region_name='us-east-1')
-        for bucket in (prefixes.RAW, prefixes.IMPORT):
-            s3.create_bucket(Bucket=bucket)
-            s3.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={'Status': 'Enabled'})
+        s3 = versioned_s3(prefixes.RAW, prefixes.IMPORT)
         for key in (RAW_ONE, RAW_TWO, SILVER, LEFT_BEHIND, prefixes.PAGE):
             s3.put_object(Bucket=prefixes.RAW, Key=key, Body=b'{"x": 1}', ContentType='application/json')
         s3.put_object(Bucket=prefixes.IMPORT, Key=prefixes.PROCESSED, Body=b'id,text\n1,good\n', ContentType='text/csv')
@@ -72,6 +69,41 @@ def _erase(world: Any, bucket: str, key: str) -> None:
 
 def _gone(script, world: Any, **options: Any) -> dict[str, Any]:
     return run_copy_step(script, 'delta-gone', world.store, HOLDER, **options)
+
+
+def _gone_past_expiry(script, world: Any) -> dict[str, Any]:
+    """The processed source erased, then the step run 95 days on: its copy due for the expiry runner."""
+    _erase(world, prefixes.IMPORT, prefixes.PROCESSED)
+    clock = script.m1.utc_now() + timedelta(days=95)
+
+    return _gone(script, world, now=lambda: clock)
+
+
+def _conversation_copied(world: Any) -> None:
+    """Default's copy of a conversation whose source is gone (the apply deletes it)."""
+    world.tables['voc-conversations'].put_item(Item={
+        'pk': f'WS#{world.ws}#USER#u1', 'sk': 'CONV#c1', 'text': 'kept', 'migrated_from': {'pk': 'USER#u1',
+                                                                                         'sk': 'CONV#c1'},
+        'migrated_at': '2026-12-01T00:00:00+00:00'})
+
+
+def labels_throttled(store: Any) -> Any:
+    """``store`` whose read of the gone keys' labels (``gone_erased``) is throttled."""
+    def throttled(_labels: Any) -> Any:
+        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'BatchGetItem')
+
+    return dataclasses.replace(store, gone_erased=throttled)
+
+
+def reset_faulting(store: Any) -> Any:
+    """``store`` whose checkpoint writes fault on a refused walk's reset (its writes back to the walk's start), every
+    other write through."""
+    def put_checkpoint(row: Any, records: Any) -> Any:
+        if row.get('done') is False and 'cursor' not in row and row.get('read') == 0:   # the reset's writes
+            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'PutItem')
+        return store.put_checkpoint(row, records)
+
+    return dataclasses.replace(store, put_checkpoint=put_checkpoint)
 
 
 def test_with_every_source_there_nothing_is_named(script, world):
@@ -137,15 +169,10 @@ def test_a_copys_versions_are_its_own_keys_versions_and_markers_across_pages(scr
 
 def test_a_label_read_that_fails_names_every_key_gone_no_tombstone_and_says_so(script, world):
     """The stop is still answered by name, never a crash; nothing reads as erased."""
-    from botocore.exceptions import ClientError
-
     _erase(world, prefixes.RAW, SILVER)
     world.aggregates.put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'mode': 'erase'})
 
-    def throttled(_labels: Any) -> Any:
-        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'BatchGetItem')
-
-    world.store = dataclasses.replace(world.store, gone_erased=throttled)
+    world.store = labels_throttled(world.store)
     report = answered(lambda: _gone(script, world), ClientError, 'a label read that fails')
 
     assert (report.get('reason'), report.get('objects_gone_labels'), report.get('objects_gone_labels_fault')) == (
@@ -197,10 +224,7 @@ def test_each_prefix_walks_gone_source_is_named_by_its_family(script, world, buc
 
 
 def test_a_processed_copy_its_sources_date_says_is_due_is_the_expiry_runners_a_note(script, world):
-    _erase(world, prefixes.IMPORT, prefixes.PROCESSED)
-    clock = script.m1.utc_now() + timedelta(days=95)
-
-    report = _gone(script, world, now=lambda: clock)
+    report = _gone_past_expiry(script, world)
 
     assert (report.get('status'), report.get('outcome')) == ('ready', 'checked')
     assert report.get('objects_expired') == {'processed': 1}
@@ -285,10 +309,7 @@ def test_a_walk_is_judged_though_m2_left_no_checkpoint_of_its_step(script, world
 
 def test_an_object_stop_says_apart_the_table_families_the_policy_applies(script, world):
     """A conversation gone (its copy is deleted by the apply) beside an erased object: the stop is the object's."""
-    world.tables['voc-conversations'].put_item(Item={
-        'pk': f'WS#{world.ws}#USER#u1', 'sk': 'CONV#c1', 'text': 'kept', 'migrated_from': {'pk': 'USER#u1',
-                                                                                         'sk': 'CONV#c1'},
-        'migrated_at': '2026-12-01T00:00:00+00:00'})
+    _conversation_copied(world)
     _erase(world, prefixes.RAW, RAW_ONE)
 
     report = _gone(script, world)
@@ -348,21 +369,10 @@ def test_a_record_of_a_page_past_the_walks_count_is_never_read(script, world):
 
 
 def test_a_stopped_reset_after_an_object_stop_keeps_the_families_the_apply_waits_on(script, world):
-    from botocore.exceptions import ClientError
-
-    world.tables['voc-conversations'].put_item(Item={
-        'pk': f'WS#{world.ws}#USER#u1', 'sk': 'CONV#c1', 'text': 'kept', 'migrated_from': {'pk': 'USER#u1',
-                                                                                         'sk': 'CONV#c1'},
-        'migrated_at': '2026-12-01T00:00:00+00:00'})
+    _conversation_copied(world)
     _erase(world, prefixes.RAW, RAW_ONE)
-    store = world.store
 
-    def put_checkpoint(row: Any, records: Any) -> Any:
-        if row.get('done') is False and 'cursor' not in row and row.get('read') == 0:   # the reset's writes
-            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'PutItem')
-        return store.put_checkpoint(row, records)
-
-    world.store = dataclasses.replace(store, put_checkpoint=put_checkpoint)
+    world.store = reset_faulting(world.store)
     report = _gone(script, world)
 
     assert (report.get('status'), report.get('judged')) == ('error', 'delta_source_gone')
@@ -381,14 +391,9 @@ def test_the_run_record_keeps_the_object_stops_counts_never_a_key(script, world)
 
 def test_the_apply_keeps_the_expired_note(script, world):
     """A gone conversation the apply deletes, beside a processed copy due for the expiry runner: the note stays."""
-    world.tables['voc-conversations'].put_item(Item={
-        'pk': f'WS#{world.ws}#USER#u1', 'sk': 'CONV#c1', 'text': 'kept', 'migrated_from': {'pk': 'USER#u1',
-                                                                                         'sk': 'CONV#c1'},
-        'migrated_at': '2026-12-01T00:00:00+00:00'})
-    _erase(world, prefixes.IMPORT, prefixes.PROCESSED)
-    clock = script.m1.utc_now() + timedelta(days=95)
+    _conversation_copied(world)
 
-    report = _gone(script, world, now=lambda: clock)
+    report = _gone_past_expiry(script, world)
 
     assert report.get('status') == 'ready'
     assert report.get('objects_expired') == {'processed': 1}

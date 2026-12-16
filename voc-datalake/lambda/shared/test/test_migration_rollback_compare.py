@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, answered, loaded_script
+from shared.test.migration_cutover_test_support import faulty_part, stub_part
 from shared.test.repo_paths import repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_rollback_compare.py'
@@ -40,11 +41,7 @@ def _stubbed(compare: ModuleType, monkeypatch: pytest.MonkeyPatch, answers: dict
              ran: list[str]) -> Callable[..., Any]:
     """Every part a stub logging its name and answering ``answers[name]`` (ready by default); the rows' stub returned."""
     def stub(name: str) -> Callable[..., Any]:
-        def part(_store: Any, ws: str, renew: Callable[[], bool]) -> dict[str, Any]:
-            assert (ws, renew()) == (DEFAULT, True)
-            ran.append(name)
-            return answers.get(name, {'status': 'ready', 'summary': {f'{name}_checked': 1}})
-        return part
+        return stub_part(name, answers, ran, DEFAULT, 'checked')
 
     monkeypatch.setattr(compare.verify, 'verify_projects', stub('projects'))
     monkeypatch.setattr(compare.last_check, 'last_check_members', stub('members'))
@@ -105,15 +102,10 @@ def test_each_part_renews_the_rollbacks_own_hold(compare, monkeypatch):
 
 @pytest.mark.parametrize(('fault', 'code'), [('throttle', 'ThrottlingException'), ('connection', 'EndpointConnectionError')])
 def test_an_aws_error_in_a_part_is_the_runs_own_named_by_its_part(compare, monkeypatch, fault, code):
-    from botocore.exceptions import BotoCoreError, ClientError, EndpointConnectionError
-
-    def faulty(_store: Any, _ws: str, _renew: Callable[[], bool]) -> dict[str, Any]:
-        if fault == 'throttle':
-            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'Query')
-        raise EndpointConnectionError(endpoint_url='https://dynamodb')
+    from botocore.exceptions import BotoCoreError, ClientError
 
     rows = _stubbed(compare, monkeypatch, {}, [])
-    monkeypatch.setattr(compare.verify, 'verify_settings', faulty)
+    monkeypatch.setattr(compare.verify, 'verify_settings', faulty_part(fault, 'Query'))
 
     answer = answered(lambda: compare.compare(Held([]), HOLDER, DEFAULT, rows=rows), (ClientError, BotoCoreError),
                       'a faulty part')

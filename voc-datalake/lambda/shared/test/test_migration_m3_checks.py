@@ -5,16 +5,15 @@ holder, default's id given to every part. Each part's own rule is its module's t
 from __future__ import annotations
 
 import importlib
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from types import ModuleType
 from typing import Any
 
 import pytest
 
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, answered, loaded_script
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_scripts import answered
+from shared.test.migration_cutover_test_support import RenewLog, faulty_part, m3_checks_script, stub_part
 
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_m3_checks.py'
 DEFAULT, HOLDER, AT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'migration-m3-run123', '2026-12-15T18:00:00+00:00'
 VERIFY_PARTS = ('rows', 'projects', 'members', 'settings', 'objects_gone', 'objects')
 LAST_CHECK_PARTS = ('rows', 'members', 'tokens')
@@ -22,32 +21,16 @@ LAST_CHECK_PARTS = ('rows', 'members', 'tokens')
 
 @pytest.fixture(scope='module')
 def checks() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_m3_checks', _SCRIPT,
-                             (*LOADED_BY_MIGRATE_COPY, 'migration_m3_checks', 'migration_last_check',
-                              'migration_last_check_tokens', 'migration_readback', 'migration_verify',
-                              'migration_routes', 'migration_people', 'migration_quiet'))
+    yield from m3_checks_script()
 
 
-class Held:
+class Held(RenewLog):
     """The held store, as far as the checks reach: its renewal, logged."""
-
-    def __init__(self) -> None:
-        self.renewed: list[str] = []
-
-    def renew_lock(self, holder: str) -> bool:
-        self.renewed.append(holder)
-        return True
 
 
 def _stubs(names: tuple[str, ...], answers: dict[str, dict[str, Any]], ran: list[str]) -> tuple[tuple[str, Any], ...]:
     """A part per name, logging it and answering ``answers[name]`` (ready with a count by default)."""
-    def stub(name: str) -> Callable[..., Any]:
-        def part(_store: Any, ws: str, renew: Callable[[], bool]) -> dict[str, Any]:
-            assert (ws, renew()) == (DEFAULT, True)
-            ran.append(name)
-            return answers.get(name, {'status': 'ready', 'summary': {f'{name}_verified': 1}})
-        return part
-    return tuple((name, stub(name)) for name in names)
+    return tuple((name, stub_part(name, answers, ran, DEFAULT, 'verified')) for name in names)
 
 
 def test_the_verifys_parts_are_the_verify_modules_in_order(checks):
@@ -169,14 +152,9 @@ def test_the_first_last_check_part_not_ready_is_its_answer_named(checks, stoppin
 @pytest.mark.parametrize(('fault', 'code'), [('throttle', 'ThrottlingException'),
                                              ('connection', 'EndpointConnectionError')])
 def test_an_aws_error_in_a_part_is_the_runs_own_named_by_its_part(checks, fault, code):
-    from botocore.exceptions import BotoCoreError, ClientError, EndpointConnectionError
+    from botocore.exceptions import BotoCoreError, ClientError
 
-    def faulty(_store: Any, _ws: str, _renew: Callable[[], bool]) -> dict[str, Any]:
-        if fault == 'throttle':
-            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'Scan')
-        raise EndpointConnectionError(endpoint_url='https://dynamodb')
-
-    parts = (*_stubs(('rows',), {}, []), ('members', faulty))
+    parts = (*_stubs(('rows',), {}, []), ('members', faulty_part(fault, 'Scan')))
 
     verified = answered(lambda: checks.verify_all(Held(), HOLDER, DEFAULT, at=AT, parts=parts),
                         (ClientError, BotoCoreError), 'a faulty verify part')

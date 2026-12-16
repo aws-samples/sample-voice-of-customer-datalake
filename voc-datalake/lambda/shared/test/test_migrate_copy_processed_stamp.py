@@ -15,6 +15,7 @@ import pytest
 
 from shared.test import test_migrate_copy_s3_prefixes as prefixes
 from shared.test.migrate_scripts import copy_deployment, loaded_script, run_copy_step
+from shared.test.migration_verify_test_support import versioned_s3
 
 STAMP: Final = 'voc-source-uploaded'
 
@@ -27,13 +28,8 @@ def script():
 @pytest.fixture
 def deployment(script) -> Iterator[SimpleNamespace]:
     """The migration's default, the import bucket holding one processed file and the raw bucket one import page."""
-    import boto3
-
     for found in copy_deployment(script, ()):
-        s3 = boto3.client('s3', region_name='us-east-1')
-        for bucket in (prefixes.RAW, prefixes.IMPORT):
-            s3.create_bucket(Bucket=bucket)
-            s3.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={'Status': 'Enabled'})
+        s3 = versioned_s3(prefixes.RAW, prefixes.IMPORT)
         s3.put_object(Bucket=prefixes.IMPORT, Key=prefixes.PROCESSED, Body=b'id,text\n1,good\n', ContentType='text/csv')
         s3.put_object(Bucket=prefixes.RAW, Key=prefixes.PAGE, Body=b'{"import_id": "imp_0123abcd"}',
                       ContentType='application/json')

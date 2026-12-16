@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, loaded_script
+from shared.test.migration_cutover_test_support import no_region, reported, stacks_never_read
 from shared.test.repo_paths import repo_root
 
 DEFAULT: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -190,19 +191,9 @@ def test_resume_apply_reaches_its_own_checks(script, monkeypatch, tmp_path):
 
 
 def test_an_apply_with_no_region_is_refused_before_any_read(script, monkeypatch, tmp_path):
-    for name in ('AWS_DEFAULT_REGION', 'AWS_REGION', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE'):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'no-config'))
-    import json
-
-    def never(*_args: Any) -> Any:
-        raise AssertionError('the stacks were read')
-
-    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
-    path = tmp_path / 'report.json'
-    script.main(['run', '--apply', '--hold', '--accept-erasure-panel-gap', '--report', str(path)])
-    report = json.loads(path.read_text())
+    no_region(monkeypatch, tmp_path)
+    stacks_never_read(script, monkeypatch)
+    report = reported(script, tmp_path, ['run', '--apply', '--hold', '--accept-erasure-panel-gap'])
 
     assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown')
 
@@ -211,18 +202,10 @@ def test_run_apply_without_the_gaps_acknowledgement_is_refused_naming_it_before_
     """(The owner's "(c) with the flag", 12-15 21:32) TENETS.md D5's gap: after the move default's erasure panels start
     neither the erasure by email nor a whole source's. Without ``--accept-erasure-panel-gap`` the run refuses, saying
     so, before the stacks are read."""
-    import json
+    stacks_never_read(script, monkeypatch)
 
-    def never(*_args: Any) -> Any:
-        raise AssertionError('the stacks were read')
+    report = reported(script, tmp_path, ['run', '--apply', '--hold', '--region', 'us-west-2'])
 
-    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
-    path = tmp_path / 'report.json'
-
-    script.main(['run', '--apply', '--hold', '--region', 'us-west-2', '--report', str(path)])
-
-    report = json.loads(path.read_text())
     assert (report.get('status'), report.get('reason')) == ('refused', 'erasure_panel_gap_unaccepted'), report
     assert '--accept-erasure-panel-gap' in str(report.get('gap'))
     assert 'erasure' in str(report.get('gap'))

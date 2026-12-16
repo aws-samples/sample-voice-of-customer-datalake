@@ -12,31 +12,17 @@ from typing import Any, Final
 
 import pytest
 
-from shared.test.migrate_scripts import (
-    LOADED_BY_MIGRATE_COPY,
-    answered,
-    copy_deployment,
-    loaded_script,
-    rows_by_key,
-    run_copy_step,
-)
-from shared.test.repo_paths import repo_root
+from shared.test.migrate_scripts import answered, copy_deployment, rows_by_key, run_copy_step
+from shared.test.migration_cutover_test_support import LIST, PERSON, m3_checks_script
 
-_SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_m3_checks.py'
 HOLDER: Final = 'migration-m3-reread1'
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 AT: Final = '2027-01-02T00:00:00+00:00'
-PERSON: Final = {'pk': 'PERSON#per_1', 'sk': 'META', 'email': 'pat@example.com', 'status': 'active',
-                 'gsi1pk': 'PEOPLE', 'gsi1sk': 'pat@example.com', 'updated_at': '2026-12-01T00:00:00+00:00'}
-LIST: Final = {'pk': 'LIST#lst_1', 'sk': 'META', 'name': 'Beta testers', 'gsi1pk': 'LISTS', 'gsi1sk': 'beta testers'}
 
 
 @pytest.fixture(scope='module')
 def checks() -> Iterator[ModuleType]:
-    yield from loaded_script('migration_m3_checks', _SCRIPT,
-                             (*LOADED_BY_MIGRATE_COPY, 'migration_m3_checks', 'migration_last_check',
-                              'migration_last_check_tokens', 'migration_readback', 'migration_verify',
-                              'migration_routes', 'migration_people', 'migration_quiet'))
+    yield from m3_checks_script()
 
 
 class Held:

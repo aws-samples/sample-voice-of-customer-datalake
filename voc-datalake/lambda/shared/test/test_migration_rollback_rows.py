@@ -18,11 +18,11 @@ from shared.test import test_migrate_copy_delta_projects as projects_world
 from shared.test.migrate_scripts import (
     LOADED_BY_MIGRATE_COPY,
     answered,
-    copy_deployment,
     loaded_script,
     rows_by_key,
     run_copy_step,
 )
+from shared.test.migration_cutover_test_support import LIST, PERSON, participants_world
 from shared.test.repo_paths import repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_rollback_compare.py'
@@ -30,9 +30,6 @@ HOLDER: Final = 'migration-m3-roll123'
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 AT: Final = '2027-01-02T00:00:00+00:00'
 STEPS: Final = {'participants': ('voc-participants', ('participants',))}
-PERSON: Final = {'pk': 'PERSON#per_1', 'sk': 'META', 'email': 'pat@example.com', 'status': 'active',
-                 'gsi1pk': 'PEOPLE', 'gsi1sk': 'pat@example.com', 'updated_at': '2026-12-01T00:00:00+00:00'}
-LIST: Final = {'pk': 'LIST#lst_1', 'sk': 'META', 'name': 'Beta testers', 'gsi1pk': 'LISTS', 'gsi1sk': 'beta testers'}
 #: A list whose ``ttl`` passes between the delta and the rollback (``AT``).
 SWEPT: Final = {'pk': 'LIST#lst_2', 'sk': 'META', 'name': 'Old list', 'gsi1pk': 'LISTS', 'gsi1sk': 'old list',
                 'ttl': int(datetime(2027, 1, 1, tzinfo=UTC).timestamp())}
@@ -49,12 +46,7 @@ def rollback() -> Iterator[ModuleType]:
 @pytest.fixture
 def world(rollback) -> Iterator[SimpleNamespace]:
     """M2's participants step, then the delta pass's (the records the rollback compares against)."""
-    m2 = rollback.m2
-    for found in copy_deployment(m2, (), tables={'voc-participants': [dict(row) for row in ROWS]}):
-        assert run_copy_step(m2, 'participants', found.store, HOLDER).get('status') == 'ready'
-        delta = dataclasses.replace(found.store, delta=FREEZE)
-        assert run_copy_step(m2, 'participants', delta, HOLDER).get('status') == 'ready'
-        yield SimpleNamespace(store=delta, ws=found.ws, participants=found.tables['voc-participants'])
+    yield from participants_world(rollback.m2, ROWS, HOLDER, FREEZE)
 
 
 def _rows(rollback: ModuleType, world: Any, renew: Any = lambda: True) -> dict[str, Any]:
@@ -63,6 +55,13 @@ def _rows(rollback: ModuleType, world: Any, renew: Any = lambda: True) -> dict[s
 
 def _copy_key(world: Any, source: dict[str, Any]) -> dict[str, str]:
     return {'pk': f'WS#{world.ws}#{source["pk"]}', 'sk': source['sk']}
+
+
+def _unsubscribed_then_last_checked(rollback: ModuleType, world: Any) -> dict[str, Any]:
+    """The person unsubscribed in the deployment, then step 7's last check of the rows: its answer."""
+    world.participants.put_item(Item={**PERSON, 'status': 'unsubscribed', 'unsubscribed_at': '2026-12-08T10:00:00+00:00',
+                                      'updated_at': '2026-12-08T10:00:00+00:00'})
+    return rollback.last_check.last_check_rows(world.store, world.ws, lambda: True, at=AT, steps=STEPS)
 
 
 def _set_both(world: Any, source: dict[str, Any], **fields: Any) -> None:
@@ -170,9 +169,7 @@ def test_a_ttl_past_on_one_side_only_is_a_change(rollback, world, side):
 
 def test_a_second_unsubscribe_after_step_7s_carry_is_a_note(rollback, world):
     """Step 7 carried the first unsubscribe (its record names the delta's copy); the person clicked again since."""
-    world.participants.put_item(Item={**PERSON, 'status': 'unsubscribed', 'unsubscribed_at': '2026-12-08T10:00:00+00:00',
-                                      'updated_at': '2026-12-08T10:00:00+00:00'})
-    carried = rollback.last_check.last_check_rows(world.store, world.ws, lambda: True, at=AT, steps=STEPS)
+    carried = _unsubscribed_then_last_checked(rollback, world)
     assert [entry.get('kind') for entry in carried.get('carried') or ()] == ['unsubscribe']
     world.participants.update_item(Key={'pk': PERSON['pk'], 'sk': PERSON['sk']}, UpdateExpression='SET updated_at = :u',
                                    ExpressionAttributeValues={':u': '2026-12-08T11:00:00+00:00'})
@@ -183,9 +180,7 @@ def test_a_second_unsubscribe_after_step_7s_carry_is_a_note(rollback, world):
 
 def test_a_carried_copy_written_in_default_since_refuses_a_further_unsubscribe(rollback, world):
     """Step 7's carry record names the copy it put; one default changed since is no carry: a write in default."""
-    world.participants.put_item(Item={**PERSON, 'status': 'unsubscribed', 'unsubscribed_at': '2026-12-08T10:00:00+00:00',
-                                      'updated_at': '2026-12-08T10:00:00+00:00'})
-    carried = rollback.last_check.last_check_rows(world.store, world.ws, lambda: True, at=AT, steps=STEPS)
+    carried = _unsubscribed_then_last_checked(rollback, world)
     assert [entry.get('kind') for entry in carried.get('carried') or ()] == ['unsubscribe']
     person = world.participants.get_item(Key=_copy_key(world, PERSON), ConsistentRead=True)['Item']
     world.participants.put_item(Item={**person, 'status': 'paused'})
