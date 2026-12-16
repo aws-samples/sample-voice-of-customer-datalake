@@ -7,6 +7,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -26,12 +27,12 @@ NOW = datetime(2026, 12, 15, 1, 0, tzinfo=UTC)
 
 @pytest.fixture(scope='module')
 def counters() -> Iterator[ModuleType]:
-    loaded = {name for name in ('migration_counters', 'rebuild_aggregates') if name in sys.modules}
+    loaded = {name for name in ('migration_counters', 'rebuild_aggregates', 'retention_tools', 'retention_common') if name in sys.modules}
     module = load_module_from_path('migration_counters', _SCRIPT)
     try:
         yield module
     finally:
-        for name in ('migration_counters', 'rebuild_aggregates'):
+        for name in ('migration_counters', 'rebuild_aggregates', 'retention_tools', 'retention_common'):
             if name not in loaded:
                 sys.modules.pop(name, None)
 
@@ -345,3 +346,14 @@ def test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too(cou
 def test_a_flag_is_no_counter_and_a_zero_is_no_drift(counters):
     """One rule for a stored row and an items' total: a bool (an int in Python) is never a counter, a 0 reads as none."""
     assert counters._counters({'pk': 'METRIC#daily_total', 'count': 0, 'rebuilt': True, 'positive': 2}) == {'positive': 2}
+
+
+def test_the_rebuild_and_its_scan_are_scripts_retentions_own_through_the_typed_module(counters):
+    """(7.603.00, voc-lead's 22:27) migration_counters.py takes scripts/retention/'s rebuild and Scan through
+    retention_tools.py (typed for pyright without its configuration): the very modules, so a test replacing one of
+    their functions replaces it for the rebuild."""
+    retention = Path(_SCRIPT).resolve().parents[1] / 'retention'
+
+    assert Path(counters.rebuild.__file__).resolve() == retention / 'rebuild_aggregates.py'
+    assert counters.scan_all is getattr(sys.modules.get('retention_common'), 'scan_all', None)
+    assert getattr(sys.modules.get('retention_tools'), 'rebuild', None) is counters.rebuild

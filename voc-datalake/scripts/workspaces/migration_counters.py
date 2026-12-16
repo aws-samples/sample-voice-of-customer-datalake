@@ -47,12 +47,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'retention'))   # the rebuild, beside this folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # this folder
 
 import migrate_hold_alarm as hold_alarm  # this folder: the stacks' resource lookup
-import rebuild_aggregates as rebuild  # scripts/retention/: the counters' own rebuild
-from retention_common import scan_all
+from retention_tools import rebuild, scan_all  # this folder: scripts/retention/'s rebuild and Scan, typed
 
 from shared.ws_repo import WorkspaceScope
 

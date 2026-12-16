@@ -273934,6 +273934,16 @@
               "docs/test-verdicts/7.603.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_rebuild_and_its_scan_are_scripts_retentions_own_through_the_typed_module",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "761805474f8ce1129a8110f97c96d1e1141a63bfc118e4831afd9466e98e13f3",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
