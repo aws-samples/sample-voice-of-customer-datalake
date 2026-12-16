@@ -28,8 +28,8 @@ give it, started only with `PYTHONPATH=lambda`.
 - **M3's command line starts from a clean checkout.** `cd voc-datalake && .venv/bin/python
   scripts/workspaces/migrate_cutover.py --help` (and `run`, `resume`, `freeze`, `unfreeze`) raised
   `ModuleNotFoundError: No module named 'shared'`: the script imports `migrate_close`, which imports `migrate_mark`,
-  which reads `shared.aws` before anything had put `lambda/` on `sys.path` (only `migrate_default.py` did, loaded
-  later). `lambda/` now goes on the path in one place, `scripts/workspaces/script_paths.py`, which each script of the
+  which reads `shared.aws` before anything had put `lambda/` on `sys.path` (no module loaded before
+  `migrate_mark` did). `lambda/` now goes on the path in one place, `scripts/workspaces/script_paths.py`, which each script of the
   folder that runs as a script imports first (`migrate_cutover`, `migrate_copy`, `migrate_default`,
   `migrate_discard`, `migrate_rollback`, `expire_processed`, `enable_all_plugins`). The fourteen modules of the
   folder that put `lambda/` there themselves (`migration_copy`, `migration_routes`, `migrate_open_writes` and the
