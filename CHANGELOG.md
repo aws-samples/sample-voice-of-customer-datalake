@@ -18,6 +18,17 @@ the platform package version.
 
 ## [Unreleased]
 
+### Fixed (M3)
+
+- **M3's applied run no longer refuses under its own freeze** (`scripts/workspaces/migration_quiet.py`,
+  `migrate_default.py`, `migrate_cutover.py`): since 7.603.00 the run puts its freeze check in the deployment's hold
+  group just before the freeze row, and M1's quiet check under the freeze counted that schedule as live
+  (`refused_under_freeze`, `schedules`), so every `run --apply` refused. Under the run's own lock M1 now leaves out the
+  schedules the cut-over made for that run: its freeze check and its hold-end alarm, by the names migrate_hold_alarm
+  gives them for the run's holder (and a resumed freeze's). It names them in its detail; another holder's schedule,
+  in that group or any other, still refuses. An operator who saw `schedules` refused under the freeze can run again
+  from this release.
+
 ### Fixed (the owner's follow-ups)
 
 - **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's
@@ -27,22 +38,33 @@ the platform package version.
   again** (it reads them again); before, it said only the default workspace's administrators could delete one. Nothing
   is read or sent meanwhile, as before. In nine languages.
 
-- **An OAuth consent asks M3's freeze first** (the owner's item 2; `shared/mcp_oauth_consent_routes.py`
-  `_refuse_replacing_a_frozen_grant`): with no freeze standing it reads no grant, so a consent no longer pays a
-  strongly consistent read of the grant it replaces; under the freeze, or when the freeze cannot be told, it reads and
-  refuses as before. The read and the put that follows are not one condition; the gap is accepted and the comment says
-  why: M3 routes nothing until it has waited the longest function timeout plus twice a reader's cache.
+- **An OAuth consent during M3's freeze never replaces a grant that moved after its check** (the owner's item 2;
+  `shared/mcp_oauth_consent_routes.py` `_refuse_replacing_a_frozen_grant`, `mcp_oauth_store.py` `put_grant`,
+  `deployment_freeze.py` `refuse_after_the_check`). The guard asks the freeze's cached answer first (`move_state`,
+  which logs nothing): with no freeze standing it reads no grant, so a consent no longer pays a strongly consistent
+  read, and a consent let through logs and counts no refusal; under the freeze, or when it cannot be told, it reads
+  and refuses as before, an unreadable freeze counted once. Under the freeze the write holds only while the grant is
+  as the check read it (none, or naming the same workspace): one M3's step 5 routes in between, or one stored after a
+  check that found none, is left as it is, and the consent answers the freeze's retryable 503 (counted in
+  `DeploymentWriteRefused`; its log line's reason `moved_since_the_check`).
 - **Default's run records past the plugins read's page cap stop by their own name** (item 11;
-  `scripts/workspaces/migration_wiring.py` `enabled_plugins`, `migrate_opening.py`, `migrate_cutover.py`
-  `applied_run`): `plugins_past_page_cap`, not `plugins_not_recorded`, both before the run and at the plugins route.
+  `scripts/workspaces/migration_wiring.py` `enabled_plugins`, `migrate_opening.py` `_plugins_route`,
+  `migrate_cutover.py` `applied_run`): the read raises `RouteStopped` `plugin_page_cap_reached` (its own exception, not
+  a value in its return), reported by that name, not `plugins_not_recorded`, both before the run and at the plugins
+  route.
+- **The plan check's reviewer counts only the keys under the planners' plans toward its listing cap** (the review
+  follow-up on its cap; `engineering/runtime/harness/plan_tools.py` `_planner_folders`, `_planner_keys`;
+  `harness/main.py`: the store's `list` takes S3's `Delimiter`): the run's agents' folders are listed first, then only
+  each planner agent's own `commits/<sha>/_plan/` prefix, so a long run's checkpoints and logs no longer stop the plan
+  check and hand it to a person. A run whose listing holds more than 2,000 agents' folders and top-level files (two S3
+  pages) is refused with its own message.
 - **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
   `aggregator_not_found`, before any read, not `iterator_age_unread`.
 
 ### Changed
 
 - Wording: `script_paths.py`'s docstring names the scripts' own modules (item 9); `workspace_members.py`'s comment on
-  M3's delta gives the reason, not a session and a date (item 10); `plan_tools.py` says why `MAX_PLANNER_KEYS` counts
-  every planner key (the listing it bounds reads every key under each role's prefix); 7.607.00's Tests line gives its
+  M3's delta gives the reason, not a session and a date (item 10); 7.607.00's Tests line gives its
   count from the evaluators' records (24 tests, each red on its own break), not "thirteen cuts".
 - The 7.607.00 Bug hunt fixture is named by its release (item 13): `fixtures.STORED_7_607`, its `stored-7.607-` keys and
   `flows_7_607.json`, in every reader.
@@ -51,10 +73,14 @@ the platform package version.
 
 - `test_freeze_consent_replace.py`: without the freeze a consent reads no grant it would replace; under it, it reads
   one.
-- `test_migration_wiring.py`, `test_migrate_opening.py`, `test_migrate_cutover_apply.py`: past the page cap is
-  `plugins_past_page_cap` from the read, the route's stop and the run's refusal.
+- `test_freeze_consent_replace_reads.py`: a consent the handler lets through logs and counts no refusal; an unreadable
+  freeze is counted once for the consent it refuses; under the freeze a grant routed after the check, or one stored
+  after a check that found none, is never replaced, the refusal counted.
+- `test_migration_wiring.py`, `test_migrate_opening_plugin_cap.py`, `test_migrate_cutover_apply_plugin_cap.py`: past
+  the page cap is `RouteStopped` `plugin_page_cap_reached` from the read, the route's stop and the run's refusal.
 - `test_migration_counters.py`: no aggregator found refuses `aggregator_not_found` before any client is asked.
-- `test_engineering_plan_tools.py` imports `MAX_PLANNER_KEYS` rather than restating it.
+- `test_engineering_plan_tools.py`: a planner's keys beside its plans never count toward the cap; the run's folders
+  are read every page to their cap; `MAX_PLANNER_KEYS` imported rather than restated.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
 - `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session

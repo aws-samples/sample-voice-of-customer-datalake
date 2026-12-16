@@ -88,6 +88,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_families a
 import script_paths  # noqa: F401 — first: lambda/ on sys.path (shared.*, before S0 puts it there too; 7.605.00)
 
 # isort: split
+import migrate_hold_alarm as hold_alarm  # this folder: the names of M3's own schedules (its hold group)
 import migration_families as families  # this folder, on the path just above
 import migration_people as people  # this folder too
 import migration_quiet as quiet  # this folder too
@@ -96,7 +97,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
 from shared.export_jobs import ERASURE_HOLDER_PREFIX
-from shared.migration_freeze import hold_row
+from shared.migration_freeze import M3_HOLDER_PREFIX, hold_row
 from shared.platform_workspaces import MIGRATION_ACTOR
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.workspace_ids import ACTIVE, DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS
@@ -632,15 +633,36 @@ def work_check(counts: Mapping[str, int | None], samples: int = 1) -> Check:
     return Check(6, 'quiescence_work', passed, detail + ('' if samples == 1 else f' (the last of {samples} samples)'))
 
 
-def schedules_check(read: Callable[[int], Iterable[quiet.Schedule]], max_pages: int) -> Check:
+def schedules_check(read: Callable[[int], Iterable[quiet.Schedule]], max_pages: int,
+                    own: frozenset[str] = frozenset()) -> Check:
     """Precondition 6, the schedules: each one that is on skips the deployment's branch while frozen (none does yet);
-    past a page cap it refuses."""
+    past a page cap it refuses. ``own`` (``own_schedules``): the names of the schedules M3 made for its own run, left out
+    and named (7.610.00)."""
     try:
-        schedules = list(read(max_pages))
+        schedules, left = quiet.left_out_own(read(max_pages), own)
     except quiet.CapReached as bound:
         return Check(6, 'schedules', False, f'not listed: {bound}: raise --max-pages')
     passed, detail = quiet.schedules_verdict(schedules)
-    return Check(6, 'schedules', passed, detail)
+    return Check(6, 'schedules', passed, detail + (f' (left out, M3\'s own for this run: {", ".join(left)})'
+                                                   if left else ''))
+
+
+def own_schedules(readers: Readers, own_lock_holder: str | None) -> frozenset[str]:
+    """(7.610.00) The names of the schedules M3 made in its hold group for the run checking under its own lock: its
+    freeze check (put just before its freeze row lands) and its hold's end, for this run's holder and, while this run
+    holds the lock, for the M3 freeze row it resumed (migrate_cutover.py ``_standing_freeze`` puts the check for that
+    row's own holder). Nothing without ``own_lock_holder`` or when the lock is not this run's."""
+    if own_lock_holder is None or readers.lock_holder() != own_lock_holder:
+        return frozenset()
+    standing = readers.freeze_holder()
+    holders = {own_lock_holder} | ({standing} if standing and standing.startswith(M3_HOLDER_PREFIX) else set())
+    names: set[str] = set()
+    for holder in holders:
+        try:
+            names |= {hold_alarm.freeze_schedule_name(holder), hold_alarm.schedule_name(holder)}
+        except ValueError:   # a holder that makes no schedule name has no schedule of its own
+            continue
+    return frozenset(names)
 
 
 def prefixes_check(read: Callable[[int], Mapping[str, quiet.PrefixCount]], max_pages: int
@@ -931,7 +953,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
                   claims_check(readers.claims, max_pages, holder if ours else None),
                   queues_check(depths, prefix, samples, held), work_check(work, samples),
-                  schedules_check(readers.schedules, max_pages),
+                  schedules_check(readers.schedules, max_pages, own_schedules(readers, own_lock_holder)),
                   migration_lock_check(readers.lock_holder, own_lock_holder),
                   erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
         counts, why = family_counts(readers.family_rows, max_pages)
@@ -1240,7 +1262,8 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
         family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages),
         work=work,
-        schedules=lambda pages: quiet.stack_schedules(aws.client('events'), aws.client('scheduler'), resources, pages),
+        schedules=lambda pages: quiet.stack_schedules(aws.client('events'), aws.client('scheduler'), resources, pages,
+                                                      frozenset({hold_alarm.GROUP_LOGICAL_PREFIX})),
         prefixes=lambda pages: object_counts(aws.client('s3'), buckets, pages),
         pool=lambda pages: None if pool is None else people.pool_people(aws.client('cognito-idp'), pool, pages),
         owns_rows=lambda sub: people.owns_rows(conversations, aggregates, memory, sub),

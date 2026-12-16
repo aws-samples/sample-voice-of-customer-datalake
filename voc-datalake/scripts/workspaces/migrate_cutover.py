@@ -1351,10 +1351,12 @@ def applied_run(aws: Any, deployment: m1.Deployment, store: Store, m2_store: m2.
     if not isinstance(default, str):   # refused at once: a run handed no opening never reaches a mark
         return m2.Reporter(step, True, now)(m1.REFUSED, reason=m2.NO_DEFAULT if step == RUN else MARK_NOT_DEFAULT)
     aggregates = aws.resource('dynamodb').Table(deployment.family_tables['voc-aggregates'])
-    recorded = wiring.enabled_plugins(aggregates, default)
-    if recorded is None or isinstance(recorded, str):   # none recorded, or past the read's page cap (7.610.00)
-        reason = opening.PLUGINS_NOT_RECORDED if recorded is None else recorded
-        return m2.Reporter(step, True, now)(m1.REFUSED, reason=reason, workspace_id=default)
+    try:
+        plugins = wiring.enabled_plugins(aggregates, default)
+    except wiring.routes.RouteStopped as stopped:   # (7.610.00: the run records' page cap, by its own name)
+        return m2.Reporter(step, True, now)(m1.REFUSED, reason=stopped.reason, workspace_id=default)
+    if plugins is None:
+        return m2.Reporter(step, True, now)(m1.REFUSED, reason=opening.PLUGINS_NOT_RECORDED, workspace_id=default)
     floor = max_pages or wiring.routes.MAX_PAGES
     scan = wiring.scan_pages(*wiring.participants_size(aws, deployment.family_tables['voc-participants']), floor=floor)
     steps = wiring.opening_steps_for(aws, deployment, holder=holder, now=now, max_pages=floor, scan=scan, store=store)

@@ -93,11 +93,21 @@ def test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_
     requests = [call.kwargs for call in table.query.call_args_list]
     assert [request.get('ConsistentRead') for request in requests] == [True, True]
     assert requests[1].get('ExclusiveStartKey') == {'pk': 'MIGRATION#runs', 'sk': 'a'}
-    table.query.reset_mock()
-    table.query.side_effect = lambda **_request: pages[0]   # never a last page
-    # (7.610.00, the owner's follow-up 11) past the cap is its own answer, never "not recorded"
-    assert wiring.enabled_plugins(table, DEFAULT, max_pages=3) == 'plugins_past_page_cap'
-    assert table.query.call_count == 3
+
+
+def test_run_records_past_the_page_cap_stop_by_their_own_name_never_as_none_recorded(wiring):
+    """(7.610.00) More run-record pages than the cap is not "no plugins recorded": it stops by its own name
+    (``plugin_page_cap_reached``), after exactly the cap's pages."""
+    page = {'Items': [{'step': 'plugins', 'status': 'ready', 'workspace_id': DEFAULT, 'enabled': ['plugin_a']}],
+            'LastEvaluatedKey': {'pk': 'MIGRATION#runs', 'sk': 'a'}}   # never a last page
+    table = MagicMock()
+    table.query.side_effect = lambda **_request: page
+    stopped = None
+    try:
+        wiring.enabled_plugins(table, DEFAULT, max_pages=3)
+    except wiring.routes.RouteStopped as error:
+        stopped = error.reason
+    assert (stopped, table.query.call_count) == ('plugin_page_cap_reached', 3)
 
 
 @pytest.mark.parametrize(('items', 'size', 'floor', 'pages'), [

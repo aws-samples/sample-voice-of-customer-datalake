@@ -104,18 +104,6 @@ def test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing(script, mo
     assert world.log == [('plugins', DEFAULT)]
 
 
-def test_default_s_run_records_past_their_page_cap_refuse_by_that_name_before_any_lock(script, monkeypatch):
-    """(7.610.00, the owner's follow-up 11) Too many pages of run records to read default's plugins is its own
-    refusal, not ``plugins_not_recorded``."""
-    world = World(script, monkeypatch, plugins='plugins_past_page_cap')
-
-    answer = world.run(script, 'run')
-
-    assert (answer.get('status'), answer.get('reason'), answer.get('workspace_id')) == (
-        'refused', 'plugins_past_page_cap', DEFAULT)
-    assert world.log == [('plugins', DEFAULT)]
-
-
 def test_no_default_is_refused_at_once(script, monkeypatch):
     world = World(script, monkeypatch, default=None)
 
@@ -138,9 +126,9 @@ def test_the_runs_verify_reads_the_runs_clock_when_it_runs(script, monkeypatch):
 # ── the command line: the lift (7.603.00, voc-lead's 12-15 20:38) ───────────────────────────────────────────────────
 
 def _command_line(script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Any, dry_run: Any,
-                  argv: list[str]) -> tuple[dict[str, Any], Any]:
+                  argv: list[str], handed: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any], Any]:
     """``main`` on the stacks as read (stubbed), the cut-over's store a record of calls, M1's dry run ``dry_run``:
-    the report written, and the store's record."""
+    the report written, and the store's record. ``handed``: each call's keywords to M1's wiring, recorded."""
     import json
 
     from shared.test.test_migrate_cutover_run import _m2_store
@@ -156,7 +144,8 @@ def _command_line(script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path:
     monkeypatch.setattr(script.m1, 'read_deployment', lambda _aws, _prefix: deployment)
     monkeypatch.setattr(script, 'store_for', lambda _aws, _deployment: fake.store(script))
     monkeypatch.setattr(script.m2, 'store_for', lambda *_args, **_kwargs: _m2_store(script, []))
-    monkeypatch.setattr(script.m1, 'wired_dry_run', lambda _options, _context, **_holder: dry_run())
+    monkeypatch.setattr(script.m1, 'wired_dry_run', lambda _options, _context, **holder: (
+        (handed if handed is not None else []).append(holder), dry_run())[1])
     monkeypatch.setattr(wiring, 'enabled_plugins', lambda _aggregates, _ws: ['plugin_a'])
     monkeypatch.setattr(wiring, 'participants_size', lambda _aws, _table: (0, 0))
     for name in ('AGGREGATES_TABLE', 'WORKSPACES_TABLE', 'AWS_DEFAULT_REGION'):
@@ -238,3 +227,21 @@ def test_the_removed_gap_flag_stops_the_command_line_before_any_read(script, mon
                      '--report', str(path)])
 
     assert (stopped.value.code, path.exists()) == (2, False)
+
+
+def test_run_apply_hands_m1_this_runs_holder_under_its_freeze_and_none_before_the_lock(script, monkeypatch, tmp_path):
+    """(7.610.00, voc-eval2's 18:29) M1 under the freeze judges M3's own schedules (migrate_default.py
+    ``own_schedules``) and the held intake by the holder the cut-over hands it (``main``'s ``dry_run``,
+    ``own_lock_holder=own``): ``None`` before the lock, this run's own holder under its freeze. Through
+    ``run --apply --hold``'s path, M1 ready before the lock and refusing under the freeze, so the run stops right after
+    that second call."""
+    handed: list[dict[str, Any]] = []
+    answers = iter([{'status': 'ready', 'checks': []},
+                    {'status': 'refused', 'checks': [{'name': 'schedules', 'passed': False, 'detail': 'held here'}]}])
+    monkeypatch.setattr(script, 'new_holder', lambda: HOLDER)
+
+    report, _fake = _command_line(script, monkeypatch, tmp_path, lambda: next(answers),
+                                  ['run', '--apply', '--hold', '--region', 'us-west-2'], handed=handed)
+
+    assert (report.get('reason'), handed) == ('refused_under_freeze',
+                                              [{'own_lock_holder': None}, {'own_lock_holder': HOLDER}]), report

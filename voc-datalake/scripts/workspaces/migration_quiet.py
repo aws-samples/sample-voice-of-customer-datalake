@@ -456,6 +456,9 @@ class Schedule:
 
     name: str
     enabled: bool | None
+    #: A schedule made at run time in a group listed by name (``stack_schedules``' ``named_groups``): its own name,
+    #: for ``left_out_own``; None for every other schedule.
+    made_for: str | None = None
 
 
 def shown_logical(logical: str) -> str:
@@ -486,10 +489,12 @@ def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] | Non
 
 
 def stack_schedules(events: Any, scheduler: Any, resources: Iterable[Mapping[str, Any]],
-                    max_pages: int) -> list[Schedule]:
+                    max_pages: int, named_groups: frozenset[str] = frozenset()) -> list[Schedule]:
     """Every EventBridge rule with a schedule expression and every EventBridge Scheduler schedule of the stacks, with
     its state (a rule matching an event pattern is not a schedule), and the schedules made at run time in the stacks'
-    schedule groups (the engineering agents' reactions: counted together, never named)."""
+    schedule groups (the engineering agents' reactions: counted together, never named). A group whose logical id starts
+    with one of ``named_groups`` (7.610.00: M3's hold group) gives one entry per schedule that is on, its own name in
+    ``made_for``, so M1 can tell a run's own from another's (``left_out_own``)."""
     found: list[Schedule] = []
     for resource in resources:
         kind, name = resource.get('ResourceType'), str(resource.get('PhysicalResourceId', ''))
@@ -503,22 +508,44 @@ def stack_schedules(events: Any, scheduler: Any, resources: Iterable[Mapping[str
             found.append(Schedule(shown, _state(scheduler.get_schedule(Name=name).get('State'))))
         elif kind == 'AWS::Scheduler::ScheduleGroup':  # the schedules code creates at run time (one per run)
             on = _group_schedules_on(scheduler, name, max_pages)
-            if on:
-                found.append(Schedule(f'{shown} ({on} made at run time)', True))
+            if any(shown.startswith(group) for group in named_groups):
+                found += [Schedule(shown, True, made_for=own) for own in on]
+            elif on:
+                found.append(Schedule(f'{shown} ({len(on)} made at run time)', True))
     return found
 
 
-def _group_schedules_on(scheduler: Any, group: str, max_pages: int) -> int:
-    """How many of a schedule group's schedules are on (their names are a run's: never shown)."""
-    on, token = 0, None
+def _group_schedules_on(scheduler: Any, group: str, max_pages: int) -> list[str]:
+    """The names of a schedule group's schedules that are on (a run's: never shown, but by ``left_out_own``)."""
+    on: list[str] = []
+    token = None
     for _ in range(max_pages):
         response = scheduler.list_schedules(GroupName=group, MaxResults=100, **({'NextToken': token} if token else {}))
         # on unless it says it is off: a state not read never reads as off
-        on += sum(1 for schedule in response.get('Schedules', []) if schedule.get('State') != 'DISABLED')
+        on += [str(schedule.get('Name', '')) for schedule in response.get('Schedules', [])
+               if schedule.get('State') != 'DISABLED']
         token = response.get('NextToken')
         if not token:
             return on
     raise CapReached(f'more than {max_pages} pages of a schedule group')
+
+
+def left_out_own(schedules: Iterable[Schedule], own: frozenset[str]) -> tuple[list[Schedule], list[str]]:
+    """``schedules`` without those made at run time whose own names are in ``own`` (7.610.00: M3's freeze check and
+    hold's end for its own run, under its own lock), each named group's others counted again as one entry, never named;
+    and the names left out, sorted."""
+    kept: list[Schedule] = []
+    left: list[str] = []
+    others: dict[str, int] = {}
+    for schedule in schedules:
+        if schedule.made_for is None:
+            kept.append(schedule)
+        elif schedule.made_for in own:
+            left.append(schedule.made_for)
+        else:
+            others[schedule.name] = others.get(schedule.name, 0) + 1
+    kept += [Schedule(f'{group} ({count} made at run time)', True) for group, count in sorted(others.items())]
+    return kept, sorted(left)
 
 
 def _state(state: object) -> bool | None:

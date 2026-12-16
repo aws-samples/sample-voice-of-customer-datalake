@@ -122,7 +122,7 @@ def _consented_scope(body: dict, request: AuthorizeRequest) -> str:
     return str(scope)
 
 
-def _refuse_replacing_a_frozen_grant(grant_id: str) -> None:
+def _refuse_replacing_a_frozen_grant(grant_id: str) -> tuple[bool, str | None] | None:
     """M3's freeze (the owner's yes of 12-15 15:30): a consent replaces the person's grant for this client whatever
     workspace it named (one grant per person and client), so a consent approved in another workspace would move a
     grant M3's step 5 routed to default, or the deployment's own. While the freeze stands, replacing a grant that names
@@ -130,17 +130,19 @@ def _refuse_replacing_a_frozen_grant(grant_id: str) -> None:
     grant's own scope); a consent that replaces nothing, or another workspace's grant, goes through. After the move
     nothing changes (the freeze's refusal only).
 
-    The freeze is asked first (7.610.00): with none standing the grant is not read, so a consent pays no strongly
-    consistent read; one the freeze cannot tell is read, and refused, as before (fail closed). The read and the put that
-    follows are not one condition: a grant M3 routes between them would be written over. That gap is accepted, as for
-    every write that read no freeze: M3 routes nothing until it has waited the longest function timeout plus twice a
-    reader's cache since its row landed (scripts/workspaces/migrate_cutover.py, step 4), so a consent that read none
-    has put its grant by then."""
-    if deployment_freeze.refusal(None) is None:
-        return
+    (7.610.00) The replaced grant is read only while the freeze stands or cannot be told (the container's cached
+    answer, ``move_state``): with no freeze a consent pays no read, and None is returned; None too for the deployment's
+    own grant the freeze's check let through (no freeze stands then). Otherwise what the check read (whether a grant
+    is stored, the workspace it names), for the write's condition (``store.put_grant``)."""
+    state = deployment_freeze.move_state()
+    if state is not None and not state.frozen:
+        return None
     exists, named = store.replaced_grant(_projects(), grant_id)
     if exists:
         deployment_freeze.refuse_while_frozen(named)
+        if named is None:   # (the deployment's grant let through: no freeze stands now, so the write is as before)
+            return None
+    return exists, named
 
 
 @app.post('/connect/oauth/consent')
@@ -159,12 +161,13 @@ def approve_consent():
     scope = _consented_scope(body, request)
     # The pin is checked in the workspace the sign-in is approved in (shared/mcp_workspace_pin.py ``require_pin``).
     project_id = require_pin(_projects(), body.get('project_id'), caller, context, public_error=FAILED_CONSENT)
-    _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
+    checked = _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
     now = _now()
-    store.put_grant(_projects(), grants.grant_item(
-        subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
-        client_kind=request.kind, scope=scope, project_id=project_id, code_challenge=request.code_challenge,
-        now=now, workspace=workspace))
+    if not store.put_grant(_projects(), grants.grant_item(
+            subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
+            client_kind=request.kind, scope=scope, project_id=project_id, code_challenge=request.code_challenge,
+            now=now, workspace=workspace), replaces=checked):
+        deployment_freeze.refuse_after_the_check()   # (the grant routed since the check: logged, counted, retried)
     relay_id = None
     if request.uses_relay:
         relay_id = relay.new_relay_id()

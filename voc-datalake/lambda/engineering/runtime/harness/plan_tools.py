@@ -5,8 +5,9 @@
   own key, as every record is create-only), recorded on its task. A planner sent back by the plan check writes it
   again: the newest is the one reviewed.
 - ``read_plan`` (the plan reviewer): the newest plan a planner of this run wrote at the task's commit, fenced as data,
-  found by listing the run's planners' keys (every agent role reads its run's prefix) to their last page: past
-  ``MAX_PLANNER_KEYS`` it refuses by name, never an older plan.
+  found by listing the run's agents' folders (every agent role reads its run's prefix), then each planner agent's
+  ``commits/<sha>/_plan/`` alone, to its last page: past ``MAX_PLANNER_KEYS`` plan keys, or ``MAX_FOLDER_PAGES`` pages
+  of folders, it refuses by name, never an older plan.
 """
 from __future__ import annotations
 
@@ -34,18 +35,21 @@ MAX_PLAN_BYTES: Final = 512 * 1024
 #: A planner's plans in one task's attempt (the first, and one for each return the check makes, with room).
 MAX_PLANS: Final = 9
 #: The roles that write a run's plans (role_tools' ``write_plan``), each agent of them numbered (``coordinator-1``,
-#: ``hunter-2``), as the plan's key names them: one spelling for the key's pattern and the listing's prefixes.
+#: ``hunter-2``), as the plan's key names them: one spelling for the key's pattern and the agents' folders.
 _PLANNERS: Final = 'coordinator|hunter'
-#: The run's planners' keys ``newest_plan`` reads, every page to the end: past this the newest plan cannot be told,
-#: and it refuses by name (``TOO_MANY_KEYS``) rather than read an older plan. It counts every key the planners hold
-#: (their checkpoints and logs too, not only plans) because that is what the read costs: S3 lists by prefix alone,
-#: and a planner's agent number (``hunter-1``) comes before the commit in its keys, so finding the plans at the task's
-#: commit lists every key under each planner role's prefix. The cap bounds that listing; counting only the plans would
-#: leave it unbounded. A long run fails closed here: a person decides.
+#: A planner agent's folder in its run, as the run's delimited listing names it (``<run>/<agent>/``).
+_PLANNER_FOLDER: Final = re.compile(r'(?:' + _PLANNERS + r')-[0-9]{1,3}/\Z')
+#: The keys ``newest_plan`` reads under the planners' plans' prefixes at the task's commit (7.610.00: their plans
+#: alone, never their checkpoints or logs), every page to the end: past this the newest plan cannot be told, and it
+#: refuses by name (``TOO_MANY_KEYS``) rather than read an older plan.
 MAX_PLANNER_KEYS: Final = 10_000
-TOO_MANY_KEYS: Final = (f'the run\'s planners hold more than {MAX_PLANNER_KEYS} keys, so the newest plan cannot be '
-                        'told and none is read: a person decides.')
-#: The newest plan does not read (too big, no JSON, off its shape): never an older plan in its place.
+#: The pages of the run's agents' folders read (S3's 1,000 a page; the board numbers at most 999 agents a run).
+MAX_FOLDER_PAGES: Final = 2
+TOO_MANY_KEYS: Final = (f'the run\'s planners hold more than {MAX_PLANNER_KEYS} keys under their plans, so the newest '
+                        'plan cannot be told and none is read: a person decides.')
+TOO_MANY_FOLDERS: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of agents\' folders, so its planners '
+                           'cannot be found and no plan is read: a person decides.')
+#: The newest plan does not read (too big, no JSON, off its shape, missing, denied): never an older plan in its place.
 NEWEST_UNREADABLE: Final = ('the newest plan of the run does not read ({why}), so no plan is read in its place: a '
                             'person decides.')
 #: The plans a planner of a run writes: the coordinator's or the hunter's, at a commit, in an attempt.
@@ -95,13 +99,28 @@ def _listed(context: Built, prefix: str) -> list[tuple[str, str]]:
     return run_keys(context, prefix, MAX_LISTED)
 
 
+def _planner_folders(context: Built, run: str) -> list[str]:
+    """The run's planner agents' folders (``<run>/<agent>/``), from the run's listing delimited at '/' (S3's
+    ``CommonPrefixes``), every page; ``TOO_MANY_FOLDERS`` past ``MAX_FOLDER_PAGES``."""
+    folders: list[str] = []
+    token: str | None = None
+    for _page in range(MAX_FOLDER_PAGES):
+        page = context.store.list(run, token, '/')
+        folders += [prefix for item in page.get('CommonPrefixes', [])
+                    if _PLANNER_FOLDER.fullmatch((prefix := str(item.get('Prefix', '')))[len(run):])]
+        token = page.get('NextContinuationToken')
+        if not token:
+            return folders
+    raise PlanError(TOO_MANY_FOLDERS)
+
+
 def _planner_keys(context: Built) -> list[tuple[str, str]]:
-    """Every key of the run's planners (``_PLANNERS``' agents, each role listed under its own prefix to the last
-    page), with its time; ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
+    """Every key under the run's planner agents' plans at the task's commit (each agent's ``commits/<sha>/_plan/``,
+    listed to its last page), with its time; ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
     run = agent_prefix(context.run_id, 'x')[:-2]
     found: list[tuple[str, str]] = []
-    for role in _PLANNERS.split('|'):
-        found += run_keys(context, f'{run}{role}-', MAX_PLANNER_KEYS + 1 - len(found))
+    for folder in _planner_folders(context, run):
+        found += run_keys(context, f'{folder}commits/{context.commit}/_plan/', MAX_PLANNER_KEYS + 1 - len(found))
         if len(found) > MAX_PLANNER_KEYS:
             raise PlanError(TOO_MANY_KEYS)
     return found
@@ -109,7 +128,8 @@ def _planner_keys(context: Built) -> list[tuple[str, str]]:
 
 def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
     """The newest plan a planner of this run wrote at the task's commit: its key and its record; None for none.
-    ``PlanError``: ``TOO_MANY_KEYS`` when the planners' keys are too many to tell the newest, ``NEWEST_UNREADABLE``
+    ``PlanError``: ``TOO_MANY_KEYS`` when the planners' plan keys are too many to tell the newest,
+    ``TOO_MANY_FOLDERS`` when the run's agents' folders are past their pages, ``NEWEST_UNREADABLE``
     when the newest does not read (never an older plan in its place, nor one off its shape read as a plan)."""
     # (a tie in LastModified's second breaks on the agent's number, then its attempt and the plan's: the board numbers
     # a run's agents from one counter across every role (board/store.py ``_next_agent``), so a later number is a later
@@ -200,13 +220,13 @@ def review_refusal(context: Built, step: str) -> str | None:
     """(7.608.00) Why the run coordinator may not post a plan reviewer's task for ``step`` now, or None: never a
     second review of a plan its reviewer asked to change (the newest plan of the run at its commit), so the planner
     answers the request before the plan is reviewed again. No plan at all is the reviewer's to say (could_not_review,
-    which stops the check for a person). Planners' keys too many to tell the newest plan, or a newest plan that does
-    not read, refuse the post by name (``TOO_MANY_KEYS``, ``NEWEST_UNREADABLE``): the coordinator finishes, a person
-    decides. A Resume's child that inherited a passed check posts no reviewer; one that did not writes its own plan
-    (``restart.inherited_steps``)."""
+    which stops the check for a person). Planners' plans too many to tell the newest (``TOO_MANY_KEYS``), the run's
+    folders past their pages (``TOO_MANY_FOLDERS``) or a newest plan that does not read (``NEWEST_UNREADABLE``) refuse
+    the post by name: the coordinator finishes, a person decides. A Resume's child that inherited a passed check posts
+    no reviewer; one that did not writes its own plan (``restart.inherited_steps``)."""
     try:
         found = newest_plan(context)
-    except PlanError as error:   # (TOO_MANY_KEYS, NEWEST_UNREADABLE: nothing is posted, the one status line here)
+    except PlanError as error:   # (TOO_MANY_KEYS or _FOLDERS, NEWEST_UNREADABLE: nothing is posted, one status line)
         context.status.at(str(error))
         return str(error)
     except Exception as error:   # noqa: BLE001 - (a listing that fails: nothing is posted, the coordinator told why)

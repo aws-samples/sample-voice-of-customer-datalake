@@ -24,14 +24,33 @@ PLAN = {'requirements': [{'id': 'R1', 'text': 'A duration label shows its hours.
 
 
 def _role(tmp_path: Any, role: str) -> Any:
-    """``role``'s session on its bundled template (its card's tools as the tool policy)."""
+    """``role``'s session on its bundled template (its card's tools as the tool policy), its store listing the run as
+    S3 answers a delimited listing too (``_with_folders``)."""
     from engineering.skills.templates import bundled
     w = world(tmp_path, role=role)
     template = bundled().skill(role)
     assert template is not None
     w.session = type(w.session)(context=w.session.context, tools=ToolBox(w.session.context, skill=template.skill),
                                 inbox=w.session.inbox, store=w.session.store)
+    _with_folders(w)
     return w
+
+
+def _with_folders(w: Any) -> None:
+    """The fake store's listing with S3's ``Delimiter`` (7.610.00: the plan tools find the run's planner agents by
+    their folders): the keys past the delimiter rolled up into ``CommonPrefixes``, the rest in ``Contents``."""
+    listed = w.store.list
+
+    def folders(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
+        page = listed(prefix, token)
+        if delimiter is None:
+            return page
+        rest = [(item, str(item['Key'])[len(prefix):]) for item in page['Contents']]
+        rolled = sorted({prefix + tail.split(delimiter, 1)[0] + delimiter for _item, tail in rest if delimiter in tail})
+        return {'Contents': [item for item, tail in rest if delimiter not in tail],
+                'CommonPrefixes': [{'Prefix': folder} for folder in rolled]}
+
+    w.store.list = folders
 
 
 def test_a_plan_is_its_requirements_and_its_tasks_each_bounded():
@@ -132,22 +151,19 @@ def test_two_plans_written_in_one_second_read_the_later_by_its_key(tmp_path: Any
     w = _role(tmp_path, 'plan-reviewer')
     _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The first plan.'}))
     _put_plan(w, 'hunter-1', 'plan-002.json', plan_record({**PLAN, 'summary': 'The second plan.'}))
-    listed = w.store.list
-
-    def same_second(prefix: str, token: Any = None) -> dict[str, Any]:
-        page = listed(prefix, token)
-        return {'Contents': [{**item, 'LastModified': '2026-11-16T10:00:00Z'} for item in page['Contents']]}
-
-    w.store.list = same_second
+    _timed(w, {}, default='2026-11-16T10:00:00Z')
     assert 'The second plan.' in w.session.tools.call('read_plan', {}).text
 
 
 def _paged(w: Any, size: int = 1_000) -> None:
     """The store's listing in pages of ``size`` keys with a continuation token, as S3's ListObjectsV2 answers (at
-    most 1,000 a page): the fake's own answers every key in one page."""
+    most 1,000 a page): the fake's own answers every key in one page. A delimited listing (the agents' folders) is
+    passed on as the fake answers it."""
     listed = w.store.list
 
-    def paged(prefix: str, token: Any = None) -> dict[str, Any]:
+    def paged(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
+        if delimiter is not None:
+            return listed(prefix, token, delimiter)
         contents = listed(prefix)['Contents']
         start = int(token or 0)
         page: dict[str, Any] = {'Contents': contents[start:start + size]}
@@ -159,21 +175,25 @@ def _paged(w: Any, size: int = 1_000) -> None:
 
 
 def _timed(w: Any, times: dict[str, str], default: str = '2026-11-16T10:01:00Z') -> None:
-    """The store's listing with each key's LastModified from ``times`` (``default`` for the rest), its pages kept."""
+    """The store's listing with each key's LastModified from ``times`` (``default`` for the rest), its pages and its
+    folders kept."""
     listed = w.store.list
 
-    def timed(prefix: str, token: Any = None) -> dict[str, Any]:
-        page = listed(prefix, token)
+    def timed(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
+        page = listed(prefix, token, delimiter)
         return {**page,
                 'Contents': [{**item, 'LastModified': times.get(item['Key'], default)} for item in page['Contents']]}
 
     w.store.list = timed
 
 
-def _filler(w: Any, agent: str, count: int) -> None:
-    """``count`` other keys of ``agent`` in the run (its checkpoints, its logs: anything but a plan)."""
+def _filler(w: Any, agent: str, count: int, *, in_plans: bool = True) -> None:
+    """``count`` other keys of ``agent`` in the run: under its plans' prefix at the task's commit (``in_plans``: keys
+    that are not a plan, there), or beside them (its checkpoints, its logs)."""
+    folder = (f'{artifact_prefix(RUN_ID, agent, HARNESS_COMMIT, 1, "plan")}' if in_plans
+              else f'ws/{WORKSPACE}/runs/{RUN_ID}/{agent}/')
     for n in range(count):
-        w.store.objects[f'ws/{WORKSPACE}/runs/{RUN_ID}/{agent}/zz-log-{n:05d}.json'] = b'{}'
+        w.store.objects[f'{folder}zz-log-{n:05d}.json'] = b'{}'
 
 
 def test_a_newer_plan_listed_after_a_thousand_other_keys_is_the_one_read_never_an_older(tmp_path: Any):
@@ -225,6 +245,56 @@ def test_the_cap_counts_both_planners_keys_together_and_reads_a_plan_at_it_exact
     _paged(past)
     read = past.session.tools.call('read_plan', {})
     assert (read.error, CANNOT_TELL in read.text, 'One key past.' in read.text) == (True, True, False)
+
+
+def test_a_planners_keys_beside_its_plans_never_count_toward_the_cap(tmp_path: Any):
+    """(7.610.00) Only the planners' plans at the task's commit are listed (each planner agent's
+    ``commits/<sha>/_plan/`` prefix, the agents found by the run's folders): a long run's checkpoints and logs, past
+    the cap, never stop the plan check; another role's folder is never read."""
+    w = _role(tmp_path, 'plan-reviewer')
+    _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The plan.'}))
+    _filler(w, 'hunter-1', MAX_PLANNER_KEYS + 1, in_plans=False)
+    _filler(w, 'fixer-1', 3)
+    _paged(w)
+    read = w.session.tools.call('read_plan', {})
+    assert (read.error, 'The plan.' in read.text) == (False, True)
+    # (a guard, not the red: the listing before this change never named another role's folder either)
+    listed = [prefix for prefix in w.store.prefixes if '/fixer-1/' in prefix]
+    assert listed == []
+
+
+def test_the_run_folders_are_read_every_page_to_a_cap_then_refused_by_their_own_name(tmp_path: Any):
+    """The run's agents' folders are paged as S3 pages them (a planner's folder on the second page found); past
+    MAX_FOLDER_PAGES pages the reviewer is refused by the folders' own name, after exactly that many reads."""
+    w = _role(tmp_path, 'plan-reviewer')
+    _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'On page two.'}))
+    listed, reads = w.store.list, []
+
+    def two_pages(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
+        if delimiter is None:
+            return listed(prefix, token)
+        reads.append(token)
+        page = listed(prefix, None, delimiter)
+        return {**page, 'CommonPrefixes': [], 'NextContinuationToken': '2'} if token is None else page
+
+    w.store.list = two_pages
+    assert 'On page two.' in w.session.tools.call('read_plan', {}).text
+    assert reads == [None, '2']
+    endless = _role(tmp_path / 'endless', 'plan-reviewer')
+    _put_plan(endless, 'hunter-1', 'plan-001.json', plan_record(PLAN))
+    folder_reads: list[Any] = []
+    endless_listed = endless.store.list
+
+    def never_ends(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
+        if delimiter is None:
+            return endless_listed(prefix, token)
+        folder_reads.append(token)
+        return {'Contents': [], 'CommonPrefixes': [], 'NextContinuationToken': f'{len(folder_reads)}'}
+
+    endless.store.list = never_ends
+    read = endless.session.tools.call('read_plan', {})
+    from engineering.runtime.harness.plan_tools import MAX_FOLDER_PAGES
+    assert (read.error, "pages of agents' folders" in read.text, len(folder_reads)) == (True, True, MAX_FOLDER_PAGES)
 
 
 def test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read(tmp_path: Any):

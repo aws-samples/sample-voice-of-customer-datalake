@@ -73,7 +73,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, NoReturn
 
 from shared.exceptions import ConfigurationError, ConflictError, ServiceUnavailableError
 from shared.http_cache import request_header
@@ -634,6 +634,19 @@ def refuse_while_frozen(workspace: str | None = None) -> None:
         _logged_closed(_REFUSED['deployment' if workspace is None else 'workspace'],
                        metric='DeploymentWriteRefused')
         raise refused
+
+
+#: (7.610.00) A write the freeze's check let through whose row moved before it was written (its condition failed).
+REFUSED_AFTER_THE_CHECK: Final = ('A write refused: its row changed since the freeze checked it (M3 routing it, or '
+                                  "another write of it); the retryable 503 answered, the client's retry reads it again")
+
+
+def refuse_after_the_check() -> NoReturn:
+    """(7.610.00) The freeze's retryable 503 for a write that ``refuse_while_frozen`` let through and whose row moved
+    before it was written (its condition failed: M3 routing it in between), logged and counted as the freeze's own
+    refusals are (``DeploymentWriteRefused``, reason ``moved_since_the_check``); its retry reads the row again."""
+    _logged_closed(REFUSED_AFTER_THE_CHECK, metric='DeploymentWriteRefused', reason='moved_since_the_check')
+    raise DeploymentMoving
 
 
 def named_workspace(event: Mapping[str, Any]) -> str | None:

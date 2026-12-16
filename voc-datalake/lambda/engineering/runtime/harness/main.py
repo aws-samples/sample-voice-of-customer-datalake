@@ -152,10 +152,12 @@ class S3Store:
     def get(self, key: str, limit: int) -> bytes:
         return bytes(self._s3.get_object(Bucket=self._bucket, Key=key)['Body'].read(limit + 1))
 
-    def list(self, prefix: str, token: str | None = None) -> dict[str, Any]:
-        """One page of the run's keys under ``prefix`` (its role lists its run's prefix only)."""
+    def list(self, prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
+        """One page of the run's keys under ``prefix`` (its role lists its run's prefix only); with ``delimiter``
+        (7.610.00), the keys past it rolled up into ``CommonPrefixes``, as S3 answers (the run's agents' folders)."""
         return dict(self._s3.list_objects_v2(Bucket=self._bucket, Prefix=prefix,
-                                             **({'ContinuationToken': token} if token else {})))
+                                             **({'ContinuationToken': token} if token else {}),
+                                             **({'Delimiter': delimiter} if delimiter else {})))
 
 
 @dataclass(frozen=True)

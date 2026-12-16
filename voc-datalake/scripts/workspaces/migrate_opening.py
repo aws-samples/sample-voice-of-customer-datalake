@@ -84,10 +84,6 @@ LAST_CHECK_REFUSED: Final = cutover.LAST_CHECK_REFUSED
 REREAD_REFUSED: Final = 'reread_refused'
 #: The plugins route's stop when no plugins step's list for default is recorded (migration_wiring.py's).
 PLUGINS_NOT_RECORDED: Final = 'plugins_not_recorded'
-#: Its stop when default's run records run past the read's page cap (migration_wiring.py ``enabled_plugins``, 7.610.00):
-#: the list may be recorded, but not read whole. A string, so it compares equal across the modules' copies when run as
-#: a script (migrate_cutover.py's ``applied_run``).
-PLUGINS_PAST_PAGE_CAP: Final = 'plugins_past_page_cap'
 #: A step's stop when the run's hold was lost before one of its pages.
 LOCK_LOST: Final = cutover.LOCK_LOST
 #: The routes, in the order the opening runs them.
@@ -108,8 +104,8 @@ class OpeningSteps:
     key: Callable[[str], bytes]
     #: The plugins whose ``PLUGIN#`` rows the ``plugins`` route records, given default's id, read when the route runs
     #: (migration_wiring.py ``plugins_for``: every plugins step's for default, M3's delta's included); None: the route
-    #: stops ``plugins_not_recorded``; ``PLUGINS_PAST_PAGE_CAP``: it stops by that name.
-    plugins: Callable[[str], Sequence[str] | str | None]
+    #: stops ``plugins_not_recorded``.
+    plugins: Callable[[str], Sequence[str] | None]
     #: The run's clock (a route's ``deleted_at``, a lookup's ``created_at``).
     now: Callable[[], datetime]
     #: Default's counters' rebuild, given the held store and default's id: its answer, ``status`` ready or not.
@@ -143,11 +139,21 @@ def _route(steps: OpeningSteps, name: str, default: str, key: bytes,
     if name == 'forms':
         return routes.route_forms(store, default, key, now=steps.now, **common)
     if name == 'plugins':
-        plugins = steps.plugins(default)
-        if plugins is None or isinstance(plugins, str):
-            return {'route': name, 'status': 'stopped', 'reason': PLUGINS_NOT_RECORDED if plugins is None else plugins}
-        return routes.route_plugins(store, default, key, plugins=plugins, **common)
+        return _plugins_route(steps, store, default, key, common)
     return routes.route_review_links(store, default, key, now=steps.now, **common)
+
+
+def _plugins_route(steps: OpeningSteps, store: Any, default: str, key: bytes,
+                   common: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The ``plugins`` route, on default's plugins read as it runs: none recorded stops it ``plugins_not_recorded``;
+    (7.610.00) their run records past their page cap stop it by that cap's own name (``RouteStopped``'s reason)."""
+    try:
+        plugins = steps.plugins(default)
+    except routes.RouteStopped as stopped:
+        return {'route': 'plugins', 'status': 'stopped', 'reason': stopped.reason}
+    if plugins is None:
+        return {'route': 'plugins', 'status': 'stopped', 'reason': PLUGINS_NOT_RECORDED}
+    return routes.route_plugins(store, default, key, plugins=plugins, **common)
 
 
 def _stop(reason: object, at: str, status: str = cutover.m1.REFUSED) -> dict[str, Any]:
