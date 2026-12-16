@@ -12,7 +12,10 @@ import { supportProfile } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => ({
   ...m.fetchApiClientModule(),
-  api: { getSourcesStatus: () => m.fetchApi('/sources/status') },
+  // The scope passed on as the client does (api/client.ts), so each scope's schedules can be told apart.
+  api: { getSourcesStatus: (_sources?: string[], scope?: HeaderScope) => (scope === undefined
+    ? m.fetchApi('/sources/status')
+    : m.fetchApi('/sources/status', { method: 'GET' }, scope)) },
 })))
 vi.mock('../../api/invalidateFeedbackData', () => ({ invalidateFeedbackData: () => Promise.resolve() }))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -53,6 +56,15 @@ function listIn(scope: HeaderScope | undefined) {
   return scope === 'deployment' ? { jobs: [deploymentEmailJob], sources: [SOURCE] } : { jobs: [acmeAuthorJob], sources: [] }
 }
 
+/** The schedules and the profiles as each scope answers them: default's (named) has SOURCE on, with its own label;
+ *  the current workspace's (Acme's, no scope) has it off, and no profile for it. */
+const DEFAULT_LABEL = "Default's review site"
+function scopedSourceReads(endpoint: string, scope: HeaderScope | undefined): unknown {
+  const named = typeof scope === 'object'
+  if (endpoint === '/sources/status') return { sources: { [SOURCE]: { enabled: named } } }
+  return { sources: named ? [{ ...supportProfile, id: SOURCE, label: DEFAULT_LABEL }] : [supportProfile] }
+}
+
 /** The routes, the caller holding `myDefault` (or not a member of default), the erasure list answered per scope;
  *  `/me/workspaces` says the move unless `moved` is false (its answer sets it: workspacesApi.list). */
 function route(myDefault: CurrentWorkspace | null, moved = true) {
@@ -63,9 +75,12 @@ function route(myDefault: CurrentWorkspace | null, moved = true) {
     'POST /settings/erasure': () => ({ job: defaultsSourceJob }),
   })
   const routed = fetchApi.getMockImplementation()
-  fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/settings/erasure' && options?.method === 'GET'
-    ? Promise.resolve(listIn(scope))
-    : routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+  fetchApi.mockImplementation((endpoint, options, scope) => {
+    if (endpoint === '/settings/erasure' && options?.method === 'GET') return Promise.resolve(listIn(scope))
+    const read = (options?.method ?? 'GET') === 'GET' && (endpoint === '/sources/status' || endpoint === '/settings/sources')
+    if (read) return Promise.resolve(scopedSourceReads(endpoint, scope))
+    return routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))
+  })
 }
 
 beforeEach(() => {
@@ -122,6 +137,25 @@ describe('SourceErasurePanel once moved', () => {
     expect(await within(region).findByText(SOURCE, { selector: 'p[role="status"] span' })).toBeInTheDocument()
     expect(new Set(erasureScopes('GET'))).toStrictEqual(new Set([IN_DEFAULT]))
   })
+
+  it("names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)",
+    async () => {
+      const user = userEvent.setup()
+      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      await screen.findByText(/this erases the source from the default workspace/)
+      const region = await panel()
+      // Default's label names the source (Acme's profiles, passed in, have none for it).
+      const picker = await within(region).findByLabelText('Source')
+      expect(await within(picker).findByRole('option', { name: DEFAULT_LABEL })).toHaveValue(SOURCE)
+      await user.selectOptions(picker, SOURCE)
+      await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
+      // Default's schedule is on (Acme's is off), so the dialog warns.
+      expect(await within(await screen.findByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        `The schedule of ${SOURCE} is on.`)
+      const reads = fetchApi.mock.calls.filter(([path]) => path === '/sources/status' || path === '/settings/sources')
+      expect(new Set(reads.map(([path, , scope]) => `${path} ${JSON.stringify(scope)}`)))
+        .toStrictEqual(new Set([`/sources/status ${JSON.stringify(IN_DEFAULT)}`, `/settings/sources ${JSON.stringify(IN_DEFAULT)}`]))
+    })
 
   it("tells a caller who is not one of default's admins so, and reads and sends nothing", async () => {
     route({ ...DEFAULT, role: 'editor' })

@@ -323,8 +323,9 @@ export const api = {
   
   // Data Source Schedules
   // `scope` 'deployment' (the deployment's Data sources, workspace/configScope.ts) reads the deployment's breakers and
-  // resets one of them, inside a workspace too; the default is the current workspace's.
-  getSourcesStatus: async (sources?: string[], scope: RequestScope = 'workspace') => {
+  // resets one of them, inside a workspace too; the default is the current workspace's; a named workspace's
+  // (`{workspaceId}`: default's, for the whole-source erasure once moved, 7.606.00) reads that workspace's.
+  getSourcesStatus: async (sources?: string[], scope: HeaderScope = 'workspace') => {
     const params = sources?.length == null ? '' : `?sources=${sources.join(',')}`
     return normalizeSourcesStatus(await fetchApi<unknown>(`/sources/status${params}`, { method: 'GET' }, scope))
   },

@@ -445,14 +445,17 @@ export const sourceSettingsKey = () => ['source-profiles', 'settings'] as const
 export const retentionWindowsKey = () => ['retention-windows'] as const
 export const erasureJobsKey = () => ['erasure-jobs'] as const
 
-const readSources = (scope: RequestScope): Promise<unknown> => (scope === 'deployment'
-  ? fetchApi<unknown>('/settings/sources', { method: 'GET' }, 'deployment')
-  : fetchApi<unknown>('/settings/sources'))
+/** `GET /settings/sources` in `scope`: the current workspace's (no scope given, as before), the deployment's, or a named
+ *  workspace's (default's, for the whole-source erasure's labels once moved, 7.606.00). */
+const readSources = (scope: HeaderScope): Promise<unknown> => (scope === 'workspace'
+  ? fetchApi<unknown>('/settings/sources')
+  : fetchApi<unknown>('/settings/sources', { method: 'GET' }, scope))
 
 export const sourceProfilesApi = {
-  /** `scope` (workspace/configScope.ts): the workspace's profiles (default) or the deployment's. No profile carries a
-   *  window since 7.133.00 (`retention_days` null): the windows are `getWindows`'. */
-  getProfiles: async (scope: RequestScope = 'workspace'): Promise<SourceProfile[]> =>
+  /** `scope` (workspace/configScope.ts): the workspace's profiles (default), the deployment's, or a named workspace's
+   *  (`{workspaceId}`). No profile carries a window since 7.133.00 (`retention_days` null): the windows are
+   *  `getWindows`'. */
+  getProfiles: async (scope: HeaderScope = 'workspace'): Promise<SourceProfile[]> =>
     normalizeSourceProfiles(await readSources(scope)),
 
   /** The profiles with the scope's default policy (`defaultPii` null for a reader who is not the scope's editor). */
@@ -482,8 +485,10 @@ export const sourceProfilesApi = {
   saveWindows: async (windows: RetentionWindow[]): Promise<RetentionWindow[]> =>
     normalizeRetentionWindows(await fetchApi<unknown>('/settings/retention-windows', put({ windows }), 'deployment')),
 
-  /** One person's erasure: the current workspace's by default (none outside one); `'deployment'` sends no
-   *  `X-Workspace-Id`, once moved the deployment-wide erasure by email (components/SourcesManager/erasureScope.ts). */
+  /** One person's erasure. `'workspace'` (the default) names the current workspace, and outside one sends no
+   *  `X-Workspace-Id`: the deployment's. `'deployment'` never names one: once the deployment has moved into default,
+   *  the erasure by email, which reaches every workspace (components/SourcesManager/erasureScope.ts
+   *  `personErasureScope`). */
   startErasure: async ({ source, ...request }: ErasureRequest, scope: RequestScope = 'workspace'): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post(source === undefined || source === ''
       ? request
@@ -499,9 +504,10 @@ export const sourceProfilesApi = {
       field: SOURCE_ERASURE_FIELD, value: source, confirm, legal_basis: legalBasis,
     }), scope)),
 
-  /** The jobs and the whole-source picker's sources: the current workspace's jobs (no sources) by default, the
-   *  deployment's with `'deployment'`. An erasure by author, source id, CSV row or email (`startErasure`) acts in the
-   *  current workspace inside one (its member admins), the deployment's outside. */
+  /** The jobs and the whole-source picker's sources, in `scope`: the current workspace's jobs (no sources) by default;
+   *  the deployment's jobs and sources with `'deployment'` (before the move the whole-source panel's; once moved also
+   *  the deployment-wide erasures by email); a named workspace's with `{workspaceId}` (once moved, default's jobs and
+   *  sources for the whole-source panel). */
   listErasure: async (scope: HeaderScope = 'workspace'): Promise<ErasureList> =>
     normalizeErasureList(await fetchApi<unknown>('/settings/erasure', { method: 'GET' }, scope)),
 }

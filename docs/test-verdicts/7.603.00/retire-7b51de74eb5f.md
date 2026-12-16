@@ -2,9 +2,9 @@
 item: 7.603.00
 change: retire voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_without_the_gaps_acknowledgement_is_refused_naming_it_before_any_read
 proposed_by: voc-lead
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval/248
+sha: 9295af1b4
+tree: 7e5594318910efe2d208b76bef9c8e7b85731feb
 ---
 
 ## Reasons

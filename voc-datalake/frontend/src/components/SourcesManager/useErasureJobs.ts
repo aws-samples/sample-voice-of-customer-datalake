@@ -2,10 +2,12 @@
  * @fileoverview The erasure hooks shared by the person erasure and the
  * whole-source erasure panels: an `erasure-jobs` query (`GET /settings/erasure`
  * → `{jobs, sources}`) per scope, polled every two seconds while any job is
- * queued or running: the deployment's (the whole-source panel: its jobs and the
- * source picker, from one request) and, inside a workspace, that workspace's
- * (the person erasure panel; outside one both panels read the same query); and
- * the start mutation that refreshes them.
+ * queued or running, and the start mutation that refreshes them. The scopes:
+ * the current workspace's (the person erasure panel; outside a workspace the
+ * deployment's, the same query as the whole-source panel's); the deployment's
+ * (the whole-source panel before the move: its jobs and the source picker, from
+ * one request; once moved, the deployment-wide erasures by email); and a named
+ * workspace's (once moved, default's, for the whole-source panel: erasureScope.ts).
  *
  * When a poll shows that a job it saw live has ended, every feedback view is
  * refreshed (`invalidateFeedbackData`): the erasure moved the counts. With push
@@ -30,13 +32,13 @@ const POLL_INTERVAL_MS = 2_000
 /** The notice's `job_type` for an erasure job (lambda/jobs/retention/runs.py ERASURE_JOB_TYPE). */
 const ERASURE_JOB_TYPE = 'erasure'
 
-/** Read the list; when a job the cached list showed live has ended, refresh the feedback views. */
 /** One scope's list key: it starts with the shared one, so an invalidation reaches every scope's. The current
  *  workspace's is the shared key itself, as before; the deployment's ends `'deployment'`, a named workspace's its id. */
 function listKey(scope: HeaderScope): readonly unknown[] {
   return scope === 'workspace' ? erasureJobsKey() : [...erasureJobsKey(), scopeKeyPart(scope)]
 }
 
+/** Read the list; when a job the cached list showed live has ended, refresh the feedback views. */
 async function fetchErasureList(queryClient: QueryClient, scope: HeaderScope): Promise<ErasureList> {
   // Only this query's own queryFn writes the key, so the cached value is an ErasureList or absent.
   const cached = queryClient.getQueryData<ErasureList>(listKey(scope))

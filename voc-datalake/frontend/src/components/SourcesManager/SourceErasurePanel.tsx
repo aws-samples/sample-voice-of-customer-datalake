@@ -25,7 +25,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
 import { sourcesStatusKey } from '../../api/queryKeys'
-import { sourceProfilesApi } from '../../api/sourceProfilesApi'
+import { sourceProfilesApi, sourceProfilesKey } from '../../api/sourceProfilesApi'
 import type { ErasureJob, SourceProfile } from '../../api/sourceProfilesApi'
 import type { SourcesStatus } from '../../api/sourcesStatusSchema'
 import type { HeaderScope } from '../../api/baseUrl'
@@ -34,7 +34,7 @@ import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
-import { useWholeSourceScope } from './erasureScope'
+import { scopeKeyPart, useWholeSourceScope } from './erasureScope'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 
 type Phase = NonNullable<ErasureJob['phase']>
@@ -101,7 +101,27 @@ export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: re
   return <SourceErasureForm profiles={profiles} scope={scope} inDefault={moved} />
 }
 
-function SourceErasureForm({ profiles, scope, inDefault }: Readonly<{
+/**
+ * The schedules and the profiles the form reads, in the scope its erasure goes to (7.606.00's review): once moved,
+ * default's (`{workspaceId}`), so the dialog warns by default's schedule and the picker names default's sources by
+ * default's labels, whichever workspace the admin is in; before the move, as before (the page's profiles, and the
+ * schedules read as the page reads them).
+ */
+function useScopedSourceReads(scope: HeaderScope, pageProfiles: readonly SourceProfile[]) {
+  const named = typeof scope === 'object'
+  const { data: status } = useQuery({
+    queryKey: named ? [...sourcesStatusKey(), scopeKeyPart(scope)] : sourcesStatusKey(),
+    queryFn: () => (named ? api.getSourcesStatus(undefined, scope) : api.getSourcesStatus()),
+  })
+  const { data: scopedProfiles = [] } = useQuery({
+    queryKey: [...sourceProfilesKey(), scopeKeyPart(scope)],
+    queryFn: () => sourceProfilesApi.getProfiles(scope),
+    enabled: named,
+  })
+  return { status, profiles: named ? scopedProfiles : pageProfiles }
+}
+
+function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonly<{
   profiles: readonly SourceProfile[]
   /** Where it goes: the deployment's, or default by its id once moved (erasureScope.ts). */
   scope: HeaderScope
@@ -114,7 +134,7 @@ function SourceErasureForm({ profiles, scope, inDefault }: Readonly<{
   const [startedId, setStartedId] = useState<string | null>(null)
   const { data: sources = [] } = useErasableSources(scope)
   const { data: jobs = [] } = useErasureJobs(scope)
-  const { data: status } = useQuery({ queryKey: sourcesStatusKey(), queryFn: () => api.getSourcesStatus() })
+  const { status, profiles } = useScopedSourceReads(scope, pageProfiles)
   const scheduleOn = isScheduleOn(status, source)
   const started = jobs.find((job) => job.job_id === startedId)
   const start = useStartErasure(({ confirm, legalBasis }: { confirm: string; legalBasis: string }) =>

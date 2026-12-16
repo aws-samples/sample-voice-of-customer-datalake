@@ -385,6 +385,9 @@ guard on M3's cut-over (7.603.00's `--accept-erasure-panel-gap`) goes with the g
   (7.475.00, `shared/erasure_scope.py` `whole_source_in`). A caller who is not one of default's admins is told so
   ("only the default workspace's administrators can delete a whole source's data. Ask one of them.") and nothing is
   read or sent. Before the move it is the deployment's, as before.
+  Its dialog reads the source's schedule and labels in that same scope (`GET /sources/status` and the source
+  profiles, by default's id once moved), so its "the source keeps running" warning and its labels are default's,
+  never the workspace the admin is in.
 - **An erasure by email is the deployment's once moved** (`personErasureScope`, `ErasurePanel.tsx`): sent without
   `X-Workspace-Id`, the one erasure the deployment still runs after the move, which reaches every workspace, default's
   too; the panel says so before and in the confirm dialog, and lists those jobs under "Deployment-wide erasures by
@@ -408,7 +411,8 @@ guard on M3's cut-over (7.603.00's `--accept-erasure-panel-gap`) goes with the g
 - `test_migrate_cutover_apply.py`: `run --apply --hold` reaches M1's dry run with no acknowledgement (the gap's refusal
   test turned round, its acknowledgement case merged into it), and the removed flag stops the command line before any
   read (exit 2, no report); red first on 7.603.00's script (5 failed), then green (11).
-- `erasurePanels.moved.test.tsx` (9): the scope rules, both panels once moved (default's id on the list and the start,
+- `erasurePanels.moved.test.tsx` (10): the scope rules, both panels once moved (default's id on the list and the start,
+  the whole-source dialog naming default's sources by default's profiles and warning by default's schedule from acme,
   the job's progress from default's list, a non-admin of default told and nothing sent, the email sent without a
   workspace and the author with it, the two job lists) and before the move; each of seven breaks of the rules turns a
   test red. `sourceProfilesApi.erasureScope.test.ts`: the scopes passed through. `mock-workspaces.test.mjs`: the

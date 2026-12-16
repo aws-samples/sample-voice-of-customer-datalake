@@ -273810,104 +273810,6 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_without_the_gaps_acknowledgement_is_refused_naming_it_before_any_read",
-          "written_by": "voc-mp-e/3g3c",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "a6d0f373d",
-          "digest": "a5778a70847cc4141912e0a41eab48418b3f79a437034572905b6563bcaec637",
-          "verdict": "docs/test-verdicts/7.603.00/pytest-7b51de74eb5f.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
-              "voc-datalake/lambda/conftest.py": "c347a04b1c9adea84c22199b44a8ea8f4a16fdf9fa3ea0bd55b8dca96a9db2d7",
-              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
-              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
-              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
-              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
-              "voc-datalake/lambda/shared/deployment_freeze.py": "cf599102970252b14b6908880342964c7b813bc106dbcfde7d42f51e09553cc4",
-              "voc-datalake/lambda/shared/migration_freeze.py": "3ef3fa09e2c3f048da93897eae9dda940083c32b524ca3f4984513f002fa3618",
-              "voc-datalake/lambda/shared/migration_lock.py": "e92ff87a67965634decf953e4928cb4c0fb341289d36d92822466cc97c00617f",
-              "voc-datalake/lambda/shared/platform_workspaces.py": "7ce28d1874f7d3a580c5dfa2b50ecbda467ebd214b8493d85e2ad908406b7938",
-              "voc-datalake/lambda/shared/tables.py": "8552777df267ab36aee60af187263c1eaf6de82667bb67b923491da1202603ad",
-              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
-              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
-              "voc-datalake/lambda/shared/test/migrate_scripts.py": "046bacc499ebfff4ecb18b727e8c81c74799e9e25b427d2555922cebaaa0d5a5",
-              "voc-datalake/lambda/shared/test/migration_cutover_test_support.py": "90615c3a0085b7bd3e1904f4ed7c7c54cb07ba08455a765bddef1cf63c62f8c4",
-              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
-              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
-              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
-              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
-              "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py": "afacc0d798a879d030f66cc59458d4b35c5cdbab6ae6055c4d50a3a8c4200ea0",
-              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "68fc2c886b0e38e7c0fe4d82fdcbc78bb177d6346de717d735dd6d5e1758ede4",
-              "voc-datalake/scripts/workspaces/migrate_cutover.py": "4e115efaf37e6513422032bff2066cdec5973028236d0212f1e6763b42eac8ec",
-              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {
-              "own": "37871e3eec8ab27116c51ff8c6a412289942287152828d61dc947c085b0c6325",
-              "module": "b60c3a8e5b0c192bf6a912e8170dc415a555248ada3ca31eab3dcbbfdb5f7056"
-            },
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "9ca2edaeb812fa32cc0aa5c5bd96306f71efe90a142a0d1f428d88d79fc57eb8",
-              "item.exemption": "ab0eb672bbd97e9f6b0ce1cc083ce941323fd7d69cf1bf6fda129495a0f27049",
-              "docs/test-verdicts/7.603.00/decision.md": null,
-              "docs/test-verdicts/7.603.00/exemption.md": "10138ff5e7c7c3fb21b16b7cfbb69002a843571c3c12146a1deab6a011bed443"
-            }
-          }
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run",
-          "written_by": "voc-mp-e/3g3c",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "a6d0f373d",
-          "digest": "a5778a70847cc4141912e0a41eab48418b3f79a437034572905b6563bcaec637",
-          "verdict": "docs/test-verdicts/7.603.00/pytest-01ef32f2d0fc.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
-              "voc-datalake/lambda/conftest.py": "c347a04b1c9adea84c22199b44a8ea8f4a16fdf9fa3ea0bd55b8dca96a9db2d7",
-              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
-              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
-              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
-              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
-              "voc-datalake/lambda/shared/deployment_freeze.py": "cf599102970252b14b6908880342964c7b813bc106dbcfde7d42f51e09553cc4",
-              "voc-datalake/lambda/shared/migration_freeze.py": "3ef3fa09e2c3f048da93897eae9dda940083c32b524ca3f4984513f002fa3618",
-              "voc-datalake/lambda/shared/migration_lock.py": "e92ff87a67965634decf953e4928cb4c0fb341289d36d92822466cc97c00617f",
-              "voc-datalake/lambda/shared/platform_workspaces.py": "7ce28d1874f7d3a580c5dfa2b50ecbda467ebd214b8493d85e2ad908406b7938",
-              "voc-datalake/lambda/shared/tables.py": "8552777df267ab36aee60af187263c1eaf6de82667bb67b923491da1202603ad",
-              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
-              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
-              "voc-datalake/lambda/shared/test/migrate_scripts.py": "046bacc499ebfff4ecb18b727e8c81c74799e9e25b427d2555922cebaaa0d5a5",
-              "voc-datalake/lambda/shared/test/migration_cutover_test_support.py": "90615c3a0085b7bd3e1904f4ed7c7c54cb07ba08455a765bddef1cf63c62f8c4",
-              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
-              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
-              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
-              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
-              "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py": "afacc0d798a879d030f66cc59458d4b35c5cdbab6ae6055c4d50a3a8c4200ea0",
-              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "68fc2c886b0e38e7c0fe4d82fdcbc78bb177d6346de717d735dd6d5e1758ede4",
-              "voc-datalake/scripts/workspaces/migrate_cutover.py": "4e115efaf37e6513422032bff2066cdec5973028236d0212f1e6763b42eac8ec",
-              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {
-              "own": "4a7576cd70eca300a11b8db4d656de998a14ecd1eb13c52eace6e4d3be5d4b42",
-              "module": "b60c3a8e5b0c192bf6a912e8170dc415a555248ada3ca31eab3dcbbfdb5f7056"
-            },
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "9ca2edaeb812fa32cc0aa5c5bd96306f71efe90a142a0d1f428d88d79fc57eb8",
-              "item.exemption": "ab0eb672bbd97e9f6b0ce1cc083ce941323fd7d69cf1bf6fda129495a0f27049",
-              "docs/test-verdicts/7.603.00/decision.md": null,
-              "docs/test-verdicts/7.603.00/exemption.md": "10138ff5e7c7c3fb21b16b7cfbb69002a843571c3c12146a1deab6a011bed443"
-            }
-          }
-        },
-        {
-          "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_refuses_while_a_function_carries_the_projects_switch[apply]",
           "written_by": "voc-mp-e/3g3c",
           "accepted_by": "voc-eval2/1",
@@ -276921,6 +276823,18 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c93359996f2025136bc3d99e13fdfac32bf87835f677d8413a47d9172dc3c0e2",
           "verdict": null,
           "rejections": []
         }
