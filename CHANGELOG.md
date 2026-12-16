@@ -49,8 +49,8 @@ M3's code (train 62, the owner's yes of 12-14 20:25; the lead's 20:26): the piec
   `rollback_steps_for`): its steps the real ones, the comparison (migration_rollback_compare.py `compare`) in place of
   the `compare_not_built` stand-in, default's key unwrapped once a run, the participants' read after the undo and the
   opt-outs' write-back. The participant tokens' cap is read from the table only once the checks pass (`size`), so a
-  rollback with no mark answers without reading voc-participants. `rollback --apply` stayed refused before any read, until this release's lift
-  (`compare_not_built`) until 5d-3c lifts it with the cut-over's. Its write-back keeps its counts on a lost connection
+  rollback with no mark answers without reading voc-participants. `rollback --apply` stayed refused before any read
+  (`compare_not_built`) until 5d-3c, this release's last piece, lifted it with the cut-over's. Its write-back keeps its counts on a lost connection
   too (`write_back_error`), a reread's AWS error is its own (`rollback_reread_error`), and both sides unsubscribed
   reads so only as `mark_unsubscribed` writes it (its two times set). docs/multi-workspace.md's rollback sequence
   names the wait, the reread and the write-back; docs/deployment.md the audit rows' lifetime.
@@ -391,8 +391,8 @@ M3's code (train 62, the owner's yes of 12-14 20:25; the lead's 20:26): the piec
   (it stops, as the rollback refuses it). So a tokens stop at step 7 always has its way back, whether or not the last check
   carried the revoke. From piece 5b's review: an earlier carry vouches only for a digest step 5 recorded (a forged
   one is judged again and carried anew); a test of two revokes whose second carry fails (the first's record stands,
-  the rerun names it carried earlier and carries the second). M4's `--apply` stayed refused (`compare_not_built`) until this release's lift
-  until default's items' comparison lands (piece 5c-2).
+  the rerun names it carried earlier and carries the second). M4's `--apply` stayed refused (`compare_not_built`)
+  until default's items' comparison landed (piece 5c-2) and this release's lift.
 - **From piece 4i's review:** the runbook's `members_no_admin` is one bullet (no enabled admin: none, or only
   disabled ones), and `membership_rows_inconsistent` names every case that gives it (before any write: a `MEMBER#`
   row with no known role or no "my workspaces" row; as it writes: a leftover "my workspaces" row where an add was
