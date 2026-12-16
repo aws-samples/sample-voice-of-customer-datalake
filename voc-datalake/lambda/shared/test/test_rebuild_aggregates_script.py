@@ -250,8 +250,8 @@ def test_a_row_stored_with_text_numbers_is_recounted_as_numbers(rebuild, tables)
     rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
 
     rows = _rows(tables['rebuilt'])
-    assert rows[('METRIC#daily_sentiment_avg', '2026-03-01')] == {'sum': Decimal('0.8'), 'count': 1}
-    assert rows[('METRIC#daily_profile_rating#webscraper#4', '2026-03-01')]['count'] == 1
+    assert rows.get(('METRIC#daily_sentiment_avg', '2026-03-01')) == {'sum': Decimal('0.8'), 'count': 1}
+    assert rows.get(('METRIC#daily_profile_rating#webscraper#4', '2026-03-01'), {}).get('count') == 1
     assert ('METRIC#daily_profile_rating#webscraper#none', '2026-03-01') not in rows
 
 
