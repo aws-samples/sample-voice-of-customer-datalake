@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_row_on_a_date_no_item_counts_drifts_too
-digest: cd49f2cd0f8877c3b377bcd8ee74e288a397983991d35f0c67bde1585533743f
+digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4e6665101
+tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A stored row on a date no item counts is judged as drift whatever its value, so 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -151,1 +151,1 @@
+@@ -149,1 +149,1 @@
 -        deployment.targets.get(key) or {}))
 +        deployment.targets.get(key) or {}) or key not in deployment.targets)  # voc-eval2 break
 ```
@@ -44,30 +44,30 @@ A stored row on a date no item counts is judged as drift whatever its value, so 
 
 ```
 ____________ test_a_stored_row_on_a_date_no_item_counts_drifts_too _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:291: in test_a_stored_row_on_a_date_no_item_counts_drifts_too
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:292: in test_a_stored_row_on_a_date_no_item_counts_drifts_too
     assert 'drift' not in _rebuild(counters, tables)   # a zero is no drift
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 'drift' not in {'status': 'ready', 'summary': {'items': 6, 'rows': 53, 'rows_written': 0, 'rows_zeroed': 0, ...}, 'drift': ['daily_category'], 'drift_rows': 1}
 E    +  where {'status': 'ready', 'summary': {'items': 6, 'rows': 53, 'rows_written': 0, 'rows_zeroed': 0, ...}, 'drift': ['daily_category'], 'drift_rows': 1} = _rebuild(<module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>, {'feedback': dynamodb.Table(name='mc-feedback'), 'live': dynamodb.Table(name='mc-live-aggregates'), 'rebuilt': dynamodb.Table(name='mc-rebuilt-aggregates')})
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_row_on_a_date_no_item_counts_drifts_too
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 1.39s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_row_on_a_date_no_item_counts_drifts_too
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 1.35s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
-digest: cd49f2cd0f8877c3b377bcd8ee74e288a397983991d35f0c67bde1585533743f
+digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4e6665101
+tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A hold lost during the drift note's read is swallowed as an unread note instead 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -172,2 +172,2 @@
+@@ -170,2 +170,2 @@
 -    except LockLost:
 -        raise
 +    except LockLost:
@@ -46,7 +46,7 @@ A hold lost during the drift note's read is swallowed as an unread note instead 
 
 ```
 _____ test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:305: in test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:306: in test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
     assert _rebuild(counters, tables) == {'status': 'refused', 'reason': 'lock_lost'}
 E   AssertionError: assert {'status': 'r...unread': True} == {'status': 'r...: 'lock_lost'}
 E     
@@ -59,24 +59,24 @@ E                  'items': 6,...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
-============================== 1 failed in 0.66s ===============================
+============================== 1 failed in 1.79s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

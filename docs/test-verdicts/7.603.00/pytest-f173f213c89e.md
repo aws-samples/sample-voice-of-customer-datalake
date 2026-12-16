@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy[failing]
-digest: cd49f2cd0f8877c3b377bcd8ee74e288a397983991d35f0c67bde1585533743f
+digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4e6665101
+tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ An enabled mapping whose last processing failed is read as live, because the che
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -100,2 +100,1 @@
+@@ -98,2 +98,1 @@
 -    return all(mapping.get('State') == 'Enabled' and str(mapping.get('LastProcessingResult') or 'OK') in ('OK',
 -               'No records processed') for mapping in mappings)
 +    return all(mapping.get('State') == 'Enabled' for mapping in mappings)  # voc-eval2 break
@@ -45,30 +45,30 @@ An enabled mapping whose last processing failed is read as live, because the che
 
 ```
 _ test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy[failing] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:160: in test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:161: in test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy
     assert counters.mappings_live(client, 'b-voc-aggregator') is live
 E   AssertionError: assert True is False
-E    +  where True = <function mappings_live at 0xfb6ab63a8250>(<shared.test.test_migration_counters._Lambda object at 0xfb6ab6146660>, 'b-voc-aggregator')
-E    +    where <function mappings_live at 0xfb6ab63a8250> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.mappings_live
+E    +  where True = <function mappings_live at 0xf21686ab9d20>(<shared.test.test_migration_counters._Lambda object at 0xf21685f72660>, 'b-voc-aggregator')
+E    +    where <function mappings_live at 0xf21686ab9d20> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.mappings_live
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy[failing]
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 1.35s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregators_stream_mappings_read_live_only_when_each_is_enabled_and_healthy[failing]
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.31s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

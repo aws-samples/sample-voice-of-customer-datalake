@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing
-digest: cd49f2cd0f8877c3b377bcd8ee74e288a397983991d35f0c67bde1585533743f
+digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4e6665101
+tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Default's rows are written before the totals are compared, so a default whose to
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -205,1 +205,2 @@
+@@ -203,1 +203,2 @@
 -        differ = _differ(ours, theirs)
 +        rebuild.write_rows(aggregates, ours, started.isoformat(), apply=True)  # voc-eval2 break
 +        differ = _differ(ours, theirs)
@@ -45,7 +45,7 @@ Default's rows are written before the totals are compared, so a default whose to
 
 ```
 _ test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:106: in test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:107: in test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing
     assert _rows(tables['rebuilt'], f'WS#{WS}#') == {}
 E   AssertionError: assert {('WS#ws_01JC...al('1')}, ...} == {}
 E     
@@ -58,24 +58,24 @@ E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#category_sentiment#support#nega
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 1.20s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_default_whose_totals_differ_from_the_deployments_refuses_and_writes_nothing
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 2.03s ===============================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
