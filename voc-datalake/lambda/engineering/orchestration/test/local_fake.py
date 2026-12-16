@@ -574,7 +574,7 @@ def _gate(run: LocalRun) -> str:
     for check in record['rounds'][0]['checks']:
         run.out(f'    gate check {check["name"]}: {check["status"]}')
     run.coordinate(_post('final-go', 'gate', 'task-6', 'The final go', patch=patch), ('final-go-7', lambda: run.agent(
-        'final-go-7', [[use('read_file', path=run.case.source)],
+        'final-go-7', [[use('read_file', path=run.case.source)], [use('read_findings')],   # (7.610.00: the GO's reads)
                        [use('write_gate_record', verdict='GO', reasons=['every check passed',
                                                                         'no blocking finding is open'])],
                        _finish('GO')])))

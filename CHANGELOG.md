@@ -90,13 +90,28 @@ the platform package version.
   1,000 keys and stopped there without a word, so a long run's final go could read an older record as the newest, or
   miss a finding. Now the gate runners' folders are found by the run's delimited listing and each one's
   `commits/<sha>/_gate/` is listed to its end; the hunters' and reviewers' package folders at the commit (never their
-  checkpoints, at most 200 together) likewise. Past 10,000 keys (`MAX_GATE_KEYS`, `MAX_REVIEW_KEYS`), 200 package
-  folders, 200 shards (`MAX_SHARDS`, 40 until now, when its cut stopped nothing), a shard of more than 2 MiB or 200
-  findings (the last three were cut without a word), or two pages of folders, the tool refuses by name
-  (`RECORDS_PAST_CAP`, `REVIEWS_PAST_CAP`, `PACKAGES_PAST_CAP`, `SHARDS_PAST_CAP`, `SHARD_PAST_BYTES`,
-  `FINDINGS_PAST_CAP`, `FOLDERS_PAST_PAGES`), and the final go's skill (version 7) writes NO-GO quoting the refusal,
-  so the run's gate fails to a person. The harness does not yet refuse a GO written after a refused read: that rests
-  on the skill until a follow-up binds the verdict to its reads.
+  checkpoints) likewise. **The blocking findings come a page at a time, the should-fix ones and nits counted**
+  (`read_findings` `page`; `JUDGED`: the blocking ones in full, which a GO turns on, in pages of `read_patch`'s
+  40,000 characters as the model reads them; the others never hold a GO back, so they are counted by severity, not
+  shown): a busy run's should-fix findings and nits no longer stop its final go (the cut at 200 findings is gone). The
+  shards are read once for their digest and only listed at each page. Past 10,000 keys (`MAX_GATE_KEYS`,
+  `MAX_REVIEW_KEYS`), 2,000 shards or package folders (`MAX_SHARDS`, `MAX_PACKAGES`: a run's `max_tasks` is at most
+  100, calibration's ceiling, and a task records at most 16 outputs, so 1,600; every attempt's count too, and 40
+  until now, when its cut stopped nothing), a shard of more than 2 MiB, 4 pages of blocking findings
+  (`MAX_FINDINGS_PAGES`: under half of a session's input, converse_loop `MAX_INPUT_TOKENS`, at 3 characters a token;
+  about 160 blocking findings at their full size, about 380 of 420 characters), or two pages of folders, the tool
+  refuses by name (`RECORDS_PAST_CAP`, `REVIEWS_PAST_CAP`, `PACKAGES_PAST_CAP`, `SHARDS_PAST_CAP`, `SHARD_PAST_BYTES`,
+  `FINDINGS_PAST_CAP`, `FOLDERS_PAST_PAGES`; each a `ReadRefused`) and the run goes to a person. The bound is the
+  final go's session, not the flows' caps, which allow more blocking findings (200 a shard) than any session reads.
+  **A final go's GO rests on those reads in code** (`role_tools._go_read_all`): it is refused by name after a gate
+  read refused past a cap, before the findings were read, while one of their pages is unread, or when the shards
+  listed again at the GO are not the ones its pages came from (their digest; a page read after they changed clears
+  the pages read before, and says so). The refusal and the pages read with their digest are carried
+  (`gate_tools.reads_state`, `take_reads`) in the task's checkpoints and between the harness and a CLI's or Kiro's
+  tool server (its state file; `VOC_GATE_READS`), so a continuation keeps them. A store that fails, or a record's key
+  of the right shape for no record, is answered as an error and marks nothing read; it is not kept. The final go's
+  skill (version 8) reads the findings last, every page, and writes NO-GO quoting any refusal, so the run's gate
+  fails to a person. A checkpoint saved before this release carries no reads: such a continuation reads them again.
 - **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
   `aggregator_not_found`, before any read, not `iterator_age_unread`.
 
@@ -123,10 +138,21 @@ the platform package version.
   are the shared fakes' now (`harness_fakes.paged`, `timed`; `FakeStore.list` answers S3's `Delimiter`).
 - `test_engineering_gate_reads_paged.py`: a newer gate record on the second page of its gate runner's listing is read
   first; a finding on its package's second page is read; another agent's keys and a hunter's checkpoints are never
-  listed; past each cap (the keys, the package folders, the shards, a shard's bytes, the findings) and past the run's
-  or an agent's folders' pages each reader is refused by name, and at each cap exactly it reads; a folder the store
-  names outside the prefix asked for is never taken; the final go's skill writes NO-GO on a refused read.
-  `test_engineering_issue_gate_tools.py`: the prefixes the final go lists.
+  listed; past each cap (the keys, the package folders, the shards, a shard's bytes) and past the run's or an agent's
+  folders' pages each reader is refused by name, and at each cap exactly it reads; a folder the store names outside
+  the prefix asked for is never taken. `test_engineering_gate_go_reads.py`: a GO after a refused findings or gate
+  record read is refused by name, a NO-GO is not, and a continuation from the checkpoint keeps the refusal; a bad
+  argument, a missing record's key or a failed store is no refusal kept and marks nothing read; a GO before the
+  findings are read, or while a page is unread, is refused naming it, and stands once they are; a continuation keeps
+  the pages read; a shard written between two pages clears the pages read, and one written after the last page holds
+  the GO back until they are read again; the shards are read once for a digest; should-fix findings and nits are
+  counted, never shown; past the pages' cap the read refuses, at it the GO is written, and the cap is under half a
+  session's input; a busy run of the shipped flows' 40 tasks whose full-size blocking findings fill every page is
+  read whole and reaches its GO; the shards' cap holds calibration's largest run; the final go's skill (version 8).
+  `test_engineering_harness_main.py`: on the CLI and Kiro, a final go's refusal and pages read go from its tool
+  server to its harness's checkpoint (a crash's too) and to its continuation's tool server.
+  `test_engineering_issue_gate_tools.py`: the prefixes the final go lists, and the findings' page lines. The final
+  go's GO in the bug hunt flow tests, the role skills tests and the local run reads the findings first.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
 - `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session

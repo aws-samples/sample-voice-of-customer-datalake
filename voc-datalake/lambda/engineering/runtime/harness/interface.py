@@ -23,6 +23,7 @@ from typing import Any, Final, Literal, Protocol
 
 from engineering.runtime.checkpoints import assert_storable, is_valid
 from engineering.runtime.harness.board_client import BoardRefused
+from engineering.runtime.harness.gate_tools import reads_state
 from engineering.runtime.harness.ports import PAUSE, SAVE, HarnessPortNotWired, Inbox, InboxMessage, Store
 from engineering.runtime.harness.tools import DIRECTION, AgentContext, ToolBox, snapshot
 from engineering.runtime.harness.waiting import PAUSED_WITH_NEWS, TOOL, News
@@ -203,7 +204,10 @@ class AgentSession:
                                               'shard': context.brief.shard},
                                     # (7.71.02) The host writes the broker made for this task (a writer's finish
                                     # reads them: ``review_tools.ending``).
-                                    'writes': sorted(context.host_writes)}
+                                    'writes': sorted(context.host_writes),
+                                    # (7.610.00) A final go's reads: a refusal (its continuation's GO stays
+                                    # refused) and the findings' pages read, with their digest.
+                                    'reads': reads_state(context)}
         if context.runs_code and not clean:
             try:
                 # None: the working tree is clean (every change undone), and so is the continuation's.

@@ -304,7 +304,8 @@ def test_the_final_gos_record_names_its_own_session_and_is_the_one_the_go_ledger
     w.session.context.agent_id, w.session.context.model = 'final-go-1', OPUS
     w.session.context.gate_tree = w.runner.tree = TREE
     # Whatever the model sends beside its verdict, the final go section is the session's own, and the tree the one
-    # the harness hashed (a tree the model types is not taken).
+    # the harness hashed (a tree the model types is not taken). (7.610.00: its GO rests on the findings it read.)
+    assert not w.session.tools.call('read_findings', {}).error
     answer = w.session.tools.call('write_gate_record', {'verdict': 'GO', 'tree_hash': 'f' * 40,
                                                         'reasons': ['checked'], 'packs': ['python-ts']})
     key = json.loads(answer.text)['key']
@@ -415,6 +416,8 @@ def test_a_go_is_refused_when_the_checkout_drifted_from_the_judged_tree_and_a_no
     w.session.context.gate_ran = True   # (a gate runner's GO is run_gate's)
     # A check changed a file: the checkout's tree, hashed again by the harness's own git, is another one.
     w.runner.tree = 'f' * 40
+    if role == 'final-go':   # (7.610.00: a final go's GO rests on the findings it read)
+        assert not w.session.tools.call('read_findings', {}).error
     refused = w.session.tools.call('write_gate_record', {'verdict': 'GO', 'reasons': ['checked']})
     assert refused.error
     assert f'the checkout\'s tree is now {"f" * 40}, which differs from the judged {TREE}' in refused.text

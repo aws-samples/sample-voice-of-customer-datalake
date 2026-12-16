@@ -476,6 +476,37 @@ def test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_c
     assert (continued.context.brief.title, continued.context.brief.shard) == ('Map tests', '')
 
 
+class _CliSessions:
+    """A session on the CLI or Kiro: its harness (``build_session``, restoring) and its tool server (started with
+    the harness's ``_tool_environment``, never restoring), the tool server's files, and its checkpoint at its end."""
+
+    def __init__(self, aws: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, role: str, agent: str) -> None:
+        self.s3, _ = aws
+        submitted, _handed = _tool_servers_handed(self.s3, monkeypatch)
+        self.env = _env(tmp_path, VOC_ROLE=role, VOC_AGENT_ID=agent)
+        self.board, self.files = GateBoard(patch=submitted), SessionFiles(str(tmp_path / 'files'))
+        self.tmp_path = tmp_path
+
+    def harness(self, **extra: str) -> Any:
+        return build_session({**self.env, **extra}, s3=self.s3,
+                             ports=Ports(board=self.board, inbox=FakeInbox(), broker=FakeBroker()),
+                             runner=FakeRunner(tree='b' * 40), checkout=str(self.tmp_path))
+
+    def tool_server(self, session: Any) -> Any:
+        return build_session({**self.env, **harness_main._tool_environment(self.env, session.context)}, s3=self.s3,
+                             ports=_ports(self.board), runner=FakeRunner(), checkout=str(self.tmp_path), restore=False)
+
+    def ended(self, first: Any, ended: str) -> str:
+        """``first``'s checkpoint as the session ``ended``: a crash's (``crash_checkpoint``) or its own."""
+        if ended == 'crash':
+            key = crash_checkpoint(first, self.files)
+        else:
+            sync_notes(first, self.files, None, 1)
+            key = first.checkpoint(turn=1)
+        assert key is not None
+        return key
+
+
 @pytest.mark.parametrize('ended', ['checkpoint', 'crash'])
 def test_a_continued_writer_on_the_cli_keeps_the_push_its_first_tool_server_made_and_finishes_done(
         aws, tmp_path, monkeypatch, ended):
@@ -483,36 +514,41 @@ def test_a_continued_writer_on_the_cli_keeps_the_push_its_first_tool_server_made
     # the server's state before its checkpoint, and the continuation's tool server is handed them, so a committer that
     # pushed, then was continued, finishes done rather than going to a person over a push that exists. (Q6, 7.71.04)
     # The checkpoint a crash saves takes them too.
-    s3, _ = aws
-    submitted, _handed = _tool_servers_handed(s3, monkeypatch)
-    env = _env(tmp_path, VOC_ROLE='committer', VOC_AGENT_ID='committer-7')
-    board, files = GateBoard(patch=submitted), SessionFiles(str(tmp_path / 'files'))
-
-    def harness(**extra: str) -> Any:
-        return build_session({**env, **extra}, s3=s3, ports=Ports(board=board, inbox=FakeInbox(), broker=FakeBroker()),
-                             runner=FakeRunner(tree='b' * 40), checkout=str(tmp_path))
-
-    def tool_server(session: Any) -> Any:
-        return build_session({**env, **harness_main._tool_environment(env, session.context)}, s3=s3,
-                             ports=_ports(board), runner=FakeRunner(), checkout=str(tmp_path), restore=False)
-
-    first = harness()
-    server = tool_server(first)
-    files.record(server.tools.call('push_commit', {'message': 'Divide with true division'}), server.context)
-    if ended == 'crash':
-        key = crash_checkpoint(first, files)
-    else:
-        sync_notes(first, files, None, 1)
-        key = first.checkpoint(turn=1)
-    assert key is not None
-    continued = harness(VOC_ROLE='committer', VOC_RESTORE_KEY=key)
-    assert harness_main._tool_environment(env, continued.context)['VOC_HOST_WRITES'] == 'push_commit'
-    finished = tool_server(continued).tools.call('finish', {'summary': 'pushed the fix'})
-    assert (finished.text, board.moves[-1][2]) == ('finished', 'done')
+    cli = _CliSessions(aws, tmp_path, monkeypatch, 'committer', 'committer-7')
+    first = cli.harness()
+    server = cli.tool_server(first)
+    cli.files.record(server.tools.call('push_commit', {'message': 'Divide with true division'}), server.context)
+    continued = cli.harness(VOC_ROLE='committer', VOC_RESTORE_KEY=cli.ended(first, ended))
+    assert harness_main._tool_environment(cli.env, continued.context)['VOC_HOST_WRITES'] == 'push_commit'
+    finished = cli.tool_server(continued).tools.call('finish', {'summary': 'pushed the fix'})
+    assert (finished.text, cli.board.moves[-1][2]) == ('finished', 'done')
     # A fresh start's tool server is handed none, whatever its start named.
-    fresh = harness(VOC_HOST_WRITES='push_commit')
-    assert 'VOC_HOST_WRITES' not in harness_main._tool_environment({**env, 'VOC_HOST_WRITES': 'push_commit'},
+    fresh = cli.harness(VOC_HOST_WRITES='push_commit')
+    assert 'VOC_HOST_WRITES' not in harness_main._tool_environment({**cli.env, 'VOC_HOST_WRITES': 'push_commit'},
                                                                    fresh.context)
+
+
+@pytest.mark.parametrize('ended', ['checkpoint', 'crash'])
+def test_a_final_gos_refused_read_on_the_cli_reaches_its_continuations_tool_server(aws, tmp_path, monkeypatch, ended):
+    # (7.610.00) On the CLI and Kiro a final go's reads are its tool server's: the refusal its read kept there, and the
+    # findings' pages read, go to its harness through the server's state, into the harness's checkpoint (a crash's
+    # too), and the continuation's tool server is handed them (``VOC_GATE_READS``), so its GO stays refused.
+    cli = _CliSessions(aws, tmp_path, monkeypatch, 'final-go', 'final-go-7')
+    first = cli.harness()
+    server = cli.tool_server(first)
+    server.context.gate_read_refused = 'the run holds more than 2000 findings shards at this commit'
+    server.context.findings_digest, server.context.findings_pages = 'd' * 64, 2
+    server.context.findings_pages_read = {1}
+    cli.files.record(server.tools.call('report_progress', {'text': 'reading the findings'}), server.context)
+    again = cli.tool_server(cli.harness(VOC_ROLE='final-go', VOC_RESTORE_KEY=cli.ended(first, ended)))
+    carried = tuple(getattr(again.context, name, None)
+                    for name in ('gate_read_refused', 'findings_pages', 'findings_pages_read'))
+    assert carried == ('the run holds more than 2000 findings shards at this commit', 2, {1})
+    # A fresh start's tool server is handed none, whatever its start named.
+    planted = json.dumps({'refused': 'planted'})
+    fresh = cli.harness(VOC_GATE_READS=planted)
+    assert 'VOC_GATE_READS' not in harness_main._tool_environment({**cli.env, 'VOC_GATE_READS': planted},
+                                                                  fresh.context)
 
 
 def test_a_working_tree_that_does_not_apply_is_a_crash_never_a_silent_loss(aws, tmp_path):

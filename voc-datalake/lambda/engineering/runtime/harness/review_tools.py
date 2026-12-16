@@ -241,12 +241,18 @@ def own_record(context: Built, kind: str, name: str) -> dict[str, Any] | None:
     return record if isinstance(record, dict) else None
 
 
+def unread_pages(pages: int, read: set[int]) -> str:
+    """Which of ``pages`` pages are not in ``read`` ('' when none), as a refusal names them (the patch's, here; the
+    findings' for a final go's GO, role_tools ``_go_read_all``)."""
+    missing = sorted(set(range(1, pages + 1)) - read)
+    return f'pages {", ".join(map(str, missing[:10]))} of {pages} are unread' if missing else ''
+
+
 def _unread(context: Built) -> str:
     """What of the task's patch this session has not read ('' once every page was)."""
     if not context.patch_pages:
         return 'read it with read_patch'
-    missing = sorted(set(range(1, context.patch_pages + 1)) - context.patch_pages_read)
-    return f'pages {", ".join(map(str, missing[:10]))} of {context.patch_pages} are unread' if missing else ''
+    return unread_pages(context.patch_pages, context.patch_pages_read)
 
 
 def _judged(context: Built, verdict: str) -> int:

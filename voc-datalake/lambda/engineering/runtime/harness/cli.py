@@ -39,6 +39,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from engineering.runtime.harness.converse_loop import opening, system_prompt
+from engineering.runtime.harness.gate_tools import take_reads
 from engineering.runtime.harness.interface import AgentSession, Ending
 from engineering.runtime.harness.review_tools import WRITE_TOOLS
 from engineering.runtime.harness.tool_server import SERVER_NAME, SessionFiles
@@ -192,14 +193,16 @@ class ClaudeCli:
 
 
 def _take_state(session: AgentSession, files: SessionFiles) -> None:
-    """What the tool server recorded: its step, and since 7.71.03 the host writes it made, kept with the session's
-    own for its next checkpoint."""
+    """What the tool server recorded: its step, since 7.71.03 the host writes it made and since 7.610.00 a final go's
+    reads (gate_tools ``take_reads``: a refusal is never cleared), kept with the session's own for its next
+    checkpoint."""
     state = files.read('state')
     if state is not None:
         session.context.status.step = str(state.get('step', ''))
         writes = state.get('writes')
         if isinstance(writes, list):
             session.context.host_writes |= {name for name in writes if name in WRITE_TOOLS}
+        take_reads(session.context, state.get('reads'))
 
 
 def crash_checkpoint(session: AgentSession, files: SessionFiles) -> str | None:

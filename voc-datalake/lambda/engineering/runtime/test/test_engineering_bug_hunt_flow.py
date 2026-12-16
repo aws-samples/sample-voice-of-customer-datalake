@@ -632,7 +632,8 @@ def through_the_gate(flow: BugHunt, monkeypatch: pytest.MonkeyPatch) -> tuple[Ag
         flow.transport('coordinator-1').post({'op': 'post', 'role': 'final-go', 'flow_step': 'gate', 'title': 'Go',
                                               'spec': {'instructions': 'The final go.', 'patch': other}})
     coordinate(coordinator, _post_and_launch('final-go', 'gate', 'task-6', 'The final go', patch=patch))
-    flow.run_agent('final-go-7', [[use('read_file', path='slugs.py')],
+    # (7.610.00: its GO rests on the findings it read, every page)
+    flow.run_agent('final-go-7', [[use('read_file', path='slugs.py')], [use('read_findings')],
                                   [use('write_gate_record', verdict='GO', reasons=['checked'])], _done('GO')],
                    monkeypatch)
     assert flow.read('final-go-7', 'slugs.py') == [FIXED]

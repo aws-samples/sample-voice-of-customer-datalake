@@ -62,7 +62,7 @@ from engineering.runtime.harness import (
     tenets_tools,
 )
 from engineering.runtime.harness.coordinator import Built, Record, Tool, answered, bounded, listed, optional, post_for
-from engineering.runtime.harness.review_tools import harness_git
+from engineering.runtime.harness.review_tools import harness_git, unread_pages
 from engineering.runtime.harness.transcript import already_written
 from engineering.runtime.harness.workspace import OutsideCheckout
 from engineering.runtime.outputs import (
@@ -474,6 +474,31 @@ def _reasons(arguments: Mapping[str, Any]) -> list[str]:
     return reasons
 
 
+def _go_read_all(context: Built) -> None:
+    """(7.610.00) A final go's GO rests on its gate reads: ``ValueError`` by name after a read of its task was refused
+    past a cap or failed (gate_tools ``ReadRefused``, kept across continuations), before this session read the
+    findings, while one of their pages is unread, or when the shards listed now are not the ones those pages came from
+    (their digest), never a GO on a part read as the whole."""
+    if context.gate_read_refused:
+        raise ValueError(f'a GO rests on every read, and one was refused: {context.gate_read_refused} Write NO-GO '
+                         'quoting that refusal, and finish')
+    if not context.findings_pages:
+        raise ValueError('a GO rests on the findings: read them with read_findings first, every page')
+    unread = unread_pages(context.findings_pages, context.findings_pages_read)
+    if unread:
+        raise ValueError(f'a GO rests on every finding: {unread} (read_findings with page)')
+    try:   # (the shards listed again: a shard written since the pages were read moves them)
+        now = gate_tools.kept(context, lambda: gate_tools.listed_digest(context))
+    except gate_tools.ReadRefused as refused:
+        raise ValueError(f'a GO rests on every read, and one was refused: {refused}') from refused
+    except Exception as failed:   # (the store failed: no GO on findings it could not list again)
+        raise ValueError(f'a GO rests on the findings listed again, and the listing failed ({type(failed).__name__}): '
+                         'write the GO again, or NO-GO') from failed
+    if now != context.findings_digest:
+        raise ValueError('a GO rests on the findings you read, and they changed since: read every page of '
+                         'read_findings again')
+
+
 def _verdict(context: Built, arguments: Mapping[str, Any]) -> tuple[str, str, list[dict[str, Any]], Any]:
     """The verdict, stop reason, rounds and final go section of the role's record, from what the harness saw: the
     gate runner's checks are the ones it ran (``AgentContext.checks``), and a GO only when there is one and every one
@@ -489,6 +514,8 @@ def _verdict(context: Built, arguments: Mapping[str, Any]) -> tuple[str, str, li
             raise ValueError('the final go answers GO or NO-GO')
         if not context.model:
             raise ValueError('this session names no model for its final go')
+        if verdict == 'GO':
+            _go_read_all(context)
         return verdict, '', [], {'agent': context.agent_id, 'model_id': context.model, 'verdict': verdict,
                                  'reasons': _reasons(arguments)}
     if verdict not in GATE_VERDICTS:

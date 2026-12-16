@@ -12,19 +12,24 @@
 - ``read_findings`` (the final go): the run's ``voc-finding/1`` shards at the task's commit (the hunters', the commit
   reviewers', the PR reviewers'), as data, bounded.
 - (7.610.00) Both find their agents by the run's folders and list those agents' own prefixes at the commit, every page
-  to the end; past a cap they refuse by name, never an older record, nor a part of the findings read as the whole.
+  to the end; past a cap they refuse by name (``ReadRefused``), never an older record, nor a part of the findings read
+  as the whole. The blocking findings come a page at a time, the should-fix ones and nits counted. The task keeps a
+  refusal and the pages read with their digest (``reads_state``: in its checkpoints, and between the harness and a
+  CLI's tool server), and a final go's GO is refused after a refusal, before the findings were read, while a page is
+  unread, or when the shards listed again are not the ones its pages came from (role_tools ``_go_read_all``).
 
 The agent's role reads its run's keys and lists its run's prefix only (engineering-runtime.ts ``ReadCacheAndRun``,
 ``ListRun``), so nothing here reaches another run.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from engineering.connectors.identity import WORKSPACE
 from engineering.quality_gate import checks, packs
@@ -40,7 +45,18 @@ from engineering.runtime.harness.coordinator import (
     offered,
     optional,
 )
+from engineering.runtime.harness.review_tools import PAGE_CHARS
 from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, SEVERITIES
+
+#: A refusal kept on the task (its sessions, its tool server and its checkpoints) at most.
+MAX_REFUSAL: Final = 1_000
+
+
+class ReadRefused(ValueError):
+    """(7.610.00) A gate read refused past a cap: the tool answers it by name, and the task keeps it
+    (``AgentContext.gate_read_refused``, carried by ``reads_state``), so a final go's GO after it is refused. A store
+    that fails is no such refusal: nothing it served is marked read, so no GO rests on it either."""
+
 
 #: The gate packs' place in every image (templates/orchestration/images/*/Dockerfile ``VOC_GATES_DIR``).
 GATES_DIR_ENV: Final = 'VOC_GATES_DIR'
@@ -50,11 +66,27 @@ NOT_FOUND_EXIT: Final = 127
 MAX_CHECK_OUTPUT: Final = 2_000
 MAX_RECORDS: Final = 5
 MAX_RECORD_BYTES: Final = 512 * 1024
-#: (7.610.00: 40 until then, when a cut stopped nothing; now past it the read refuses) The shards read at a commit,
-#: each fetched alone, at most ``MAX_SHARD_BYTES``: every attempt of every hunter's and reviewer's package counts.
-MAX_SHARDS: Final = 200
-#: The findings handed to the final go: one full shard's (role_tools ``MAX_LINES``).
-MAX_FINDINGS: Final = 200
+#: (7.610.00) The shards read at a commit, each fetched alone, at most ``MAX_SHARD_BYTES``: every attempt of every
+#: hunter's and reviewer's package counts. Sized to the largest run the flows allow: a run's ``max_tasks`` is at most
+#: 100 (orchestration/calibrate.py ``MAX_TASKS``, the most a calibration proposes; the shipped flows ask 40), and a
+#: task records at most 16 outputs (role_tools ``MAX_RESULT_KEYS``), so 1,600 shards a run's tasks record; every
+#: attempt's shards count too (attempts are not capped here), and past 2,000 the read refuses (``SHARDS_PAST_CAP``):
+#: the run goes to a person.
+MAX_SHARDS: Final = 2_000
+#: (7.610.00) The findings a GO judges, shown in full: the blocking ones (the final go's skill: "none blocking may be
+#: open"; the board's ``review.no_blocking``). The should-fix ones and the nits never hold a GO back: they are counted
+#: by severity, not shown, so a busy run's never stop its final go.
+JUDGED: Final = ('blocking',)
+#: The blocking findings' pages (``read_findings`` ``page``), about ``FINDINGS_PAGE_CHARS`` characters each as the
+#: model reads them (``read_patch``'s page; JSON with its escapes, counted at 3 characters a token: about 13 000
+#: tokens). A final go reads every one before a GO (role_tools ``_go_read_all``; the pages read are kept across its
+#: continuations, ``reads_state``), and a session's input is at most 120 000 tokens (converse_loop
+#: ``MAX_INPUT_TOKENS``, past which it starts again from its notes): ``MAX_FINDINGS_PAGES`` pages take under half of
+#: it. That is about 160 blocking findings of their full size (a 500-character evidence, a 200-character title), about
+#: 380 of 420 characters: four a task, or nine, of the shipped flows' largest run (40 tasks). The flows' caps allow
+#: more (200 a shard), which no session could read: past it the read refuses (``FINDINGS_PAST_CAP``), to a person.
+FINDINGS_PAGE_CHARS: Final = PAGE_CHARS
+MAX_FINDINGS_PAGES: Final = 4
 #: A shard as ``write_findings`` writes it is at most ``MAX_LINES`` lines of ``MAX_LINE_BYTES`` (about 1.6 MiB).
 MAX_SHARD_BYTES: Final = 2 * 1024 * 1024
 #: (7.610.00) The keys each reader lists, every page to the end: the gate runners' under their records at the
@@ -64,10 +96,11 @@ MAX_SHARD_BYTES: Final = 2 * 1024 * 1024
 #: (the board numbers at most 999 agents a run), then each package's or gate runner's records to the keys' cap. Past
 #: a cap, past ``MAX_SHARD_BYTES`` in a shard, or the run's or an agent's folders past their pages, the reader refuses
 #: by name: never an older record, nor a part of the findings read as the whole, and no GO rests on it (the final go's
-#: skill: a refused read is a NO-GO).
+#: skill, and the harness: a GO after a refused read is refused, role_tools ``_go_read_all``).
 MAX_GATE_KEYS: Final = 10_000
 MAX_REVIEW_KEYS: Final = 10_000
-MAX_PACKAGES: Final = 200
+#: Each shard is in one package folder, so the largest run's folders are at most its shards.
+MAX_PACKAGES: Final = MAX_SHARDS
 _NO_GO: Final = 'no GO can rest on this read'
 RECORDS_PAST_CAP: Final = (f'the run\'s gate runners hold more than {MAX_GATE_KEYS} keys under their records at this '
                            f'commit, so the newest record cannot be told and none is read: {_NO_GO}.')
@@ -79,8 +112,8 @@ SHARDS_PAST_CAP: Final = (f'the run holds more than {MAX_SHARDS} findings shards
                           f'cannot all be read and none is: {_NO_GO}.')
 SHARD_PAST_BYTES: Final = (f'a findings shard at this commit is over {MAX_SHARD_BYTES // (1024 * 1024)} MiB, so the '
                            f'findings cannot all be read and none is: {_NO_GO}.')
-FINDINGS_PAST_CAP: Final = (f'the run\'s shards hold more than {MAX_FINDINGS} findings at this commit, so the '
-                            f'findings cannot all be read and none is: {_NO_GO}.')
+FINDINGS_PAST_CAP: Final = (f'the run\'s blocking findings at this commit fill more than {MAX_FINDINGS_PAGES} pages, '
+                            f'more than a session reads, so they cannot all be read and none is: {_NO_GO}.')
 #: ``{what}``: the gate records or the findings; ``{where}``: the run's agents' folders or an agent's packages'.
 FOLDERS_PAST_PAGES: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of {{where}} folders, so its {{what}} '
                              f'cannot all be found and none is read: {_NO_GO}.')
@@ -191,16 +224,18 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[
         match = _RECORD_KEY.fullmatch(key)
         if match is None or match.group('run') != context.run_id or match.group('commit') != context.commit:
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
-        keys = [key]
-    else:
-        runners = _folders(context, run_prefix(context.run_id), _GATE_RUNNER, 'gate records', AGENTS_FOLDERS)
-        listed = _keys(context, [f'{runner}commits/{context.commit}/_gate/' for runner in runners], MAX_GATE_KEYS,
-                       RECORDS_PAST_CAP)
-        # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
-        keys = [found for found, _at in sorted(listed, key=lambda item: item[1], reverse=True)
-                if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
+        try:   # (a key of the right shape for no record is the model's to give again: an argument, never kept)
+            return [_record_view(key, context.store.get(key, MAX_RECORD_BYTES))]
+        except Exception as missing:   # (missing, or denied: the store's own error, said by its name)
+            raise ValueError(f'no gate record could be read at that key ({type(missing).__name__})') from missing
+    runners = _folders(context, run_prefix(context.run_id), _GATE_RUNNER, 'gate records', AGENTS_FOLDERS)
+    listed = _keys(context, [f'{runner}commits/{context.commit}/_gate/' for runner in runners], MAX_GATE_KEYS,
+                   RECORDS_PAST_CAP)
+    # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
+    keys = [found for found, _at in sorted(listed, key=lambda item: item[1], reverse=True)
+            if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
     views = [_record_view(found, context.store.get(found, MAX_RECORD_BYTES)) for found in keys[:MAX_RECORDS]]
-    if not key and context.gate_tree:
+    if context.gate_tree:
         views = [view for view in views if view.get('tree_hash') == context.gate_tree]
     return views
 
@@ -224,7 +259,7 @@ def _folders(context: Built, prefix: str, name: re.Pattern[str], what: str, wher
     """``coordinator.folders_under``, refused by name (``FOLDERS_PAST_PAGES``) past its pages."""
     found = folders_under(context, prefix, name)
     if found is None:
-        raise ValueError(FOLDERS_PAST_PAGES.format(what=what, where=where))
+        raise ReadRefused(FOLDERS_PAST_PAGES.format(what=what, where=where))
     return found
 
 
@@ -232,7 +267,7 @@ def _keys(context: Built, prefixes: Sequence[str], cap: int, refusal: str) -> li
     """``coordinator.keys_under``, refused by name (``refusal``) past ``cap``."""
     found = keys_under(context, prefixes, cap)
     if found is None:
-        raise ValueError(refusal)
+        raise ReadRefused(refusal)
     return found
 
 
@@ -244,31 +279,114 @@ def _packages(context: Built) -> list[str]:
     for agent in _folders(context, run_prefix(context.run_id), _REVIEWER, 'findings', AGENTS_FOLDERS):
         packages += _folders(context, f'{agent}{at}', _PACKAGE, 'findings', PACKAGES_FOLDERS)
         if len(packages) > MAX_PACKAGES:
-            raise ValueError(PACKAGES_PAST_CAP)
+            raise ReadRefused(PACKAGES_PAST_CAP)
     return packages
 
 
-def read_findings(context: Built) -> list[dict[str, Any]]:
-    """The run's findings at the task's commit, by the agent that wrote them: every one, or a refusal by name past
-    ``MAX_PACKAGES`` package folders, ``MAX_REVIEW_KEYS`` keys, ``MAX_SHARDS`` shards, ``MAX_SHARD_BYTES`` in a shard
-    or ``MAX_FINDINGS`` findings (never the first of them as all)."""
-    # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
-    shards = [found for found, _at in sorted(_keys(context, _packages(context), MAX_REVIEW_KEYS, REVIEWS_PAST_CAP))
-              if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
-    if len(shards) > MAX_SHARDS:
-        raise ValueError(SHARDS_PAST_CAP)
-    findings: list[dict[str, Any]] = []
-    for shard in shards:
+class Findings(NamedTuple):
+    """The judged findings (``JUDGED``) of the shards with ``digest`` (their keys and times; every shard is written
+    once, so the same digest is the same findings), in their pages, and the others counted by severity."""
+
+    digest: str
+    pages: tuple[tuple[dict[str, Any], ...], ...]
+    counted: dict[str, int]
+
+
+def read_findings(context: Built) -> Findings:
+    """The run's valid findings at the task's commit: the blocking ones in pages of about ``FINDINGS_PAGE_CHARS``
+    characters as the model reads them (by the agent that wrote them, in the shards' key order; one finding a page at
+    least, one empty page for none), the others counted by severity. The shards are listed at each call and read
+    only when their digest is not the session's last (``AgentContext.findings``). ``ReadRefused`` by name past
+    ``MAX_PACKAGES`` package folders, ``MAX_REVIEW_KEYS`` keys, ``MAX_SHARDS`` shards, ``MAX_SHARD_BYTES`` in a shard or
+    ``MAX_FINDINGS_PAGES`` pages, never a part of them as all."""
+    listed = _shards(context)
+    digest = _digest(listed)
+    if isinstance(context.findings, Findings) and context.findings.digest == digest:
+        return context.findings
+    pages: list[list[dict[str, Any]]] = [[]]
+    counted = {severity: 0 for severity in SEVERITIES if severity not in JUDGED}
+    filled = 0
+    for shard, _at in listed:
         agent = shard.split('/')[4]
         raw = context.store.get(shard, MAX_SHARD_BYTES)   # (at most one byte past the limit: over it, refused)
         if len(raw) > MAX_SHARD_BYTES:
-            raise ValueError(SHARD_PAST_BYTES)
+            raise ReadRefused(SHARD_PAST_BYTES)
         for line in raw.decode('utf-8', 'replace').splitlines():
-            if (row := _finding(line)) is not None:
-                if len(findings) == MAX_FINDINGS:
-                    raise ValueError(FINDINGS_PAST_CAP)
-                findings.append({'by': agent, **row})
-    return findings
+            if (row := _finding(line)) is None:
+                continue
+            if row['severity'] not in JUDGED:
+                counted[row['severity']] += 1
+                continue
+            row = {'by': agent, **row}
+            size = len(json.dumps(row, sort_keys=True)) + 2   # (as the page's list holds it, its ", " with it)
+            if pages[-1] and filled + size > FINDINGS_PAGE_CHARS:
+                if len(pages) == MAX_FINDINGS_PAGES:
+                    raise ReadRefused(FINDINGS_PAST_CAP)
+                pages.append([])
+                filled = 0
+            pages[-1].append(row)
+            filled += size
+    context.findings = Findings(digest, tuple(tuple(found) for found in pages), counted)
+    return context.findings
+
+
+def _shards(context: Built) -> list[tuple[str, str]]:
+    """The findings shards at the task's commit with their times, in key order; ``ReadRefused`` past the caps."""
+    # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
+    listed = sorted((found, at) for found, at in _keys(context, _packages(context), MAX_REVIEW_KEYS, REVIEWS_PAST_CAP)
+                    if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit)
+    if len(listed) > MAX_SHARDS:
+        raise ReadRefused(SHARDS_PAST_CAP)
+    return listed
+
+
+def _digest(listed: list[tuple[str, str]]) -> str:
+    """The shards' digest: their keys and times (each shard written once, ``IfNoneMatch``)."""
+    return hashlib.sha256(json.dumps(listed).encode()).hexdigest()
+
+
+def listed_digest(context: Built) -> str:
+    """The digest of the findings shards at the task's commit as they are listed now (no shard read), to hold a GO to
+    the shards its pages came from (``AgentContext.findings_digest``); ``ReadRefused`` past the caps."""
+    return _digest(_shards(context))
+
+
+def _is_digest(value: object) -> bool:
+    """A sha256 hex digest, as ``_digest`` writes one."""
+    return isinstance(value, str) and len(value) == 64 and all(char in '0123456789abcdef' for char in value)
+
+
+def reads_state(context: Built) -> dict[str, Any]:
+    """(7.610.00) What a final go's reads leave for the rest of its task: a refusal kept, and the findings' digest,
+    pages and pages read. The harness's checkpoints keep it (``AgentSession.checkpoint``), a CLI's tool server hands it
+    back to the harness (``SessionFiles.record``), and the harness hands it to its tool server (``READS_ENV``)."""
+    return {'refused': context.gate_read_refused, 'digest': context.findings_digest, 'pages': context.findings_pages,
+            'read': sorted(context.findings_pages_read)}
+
+
+def take_reads(context: Built, state: object) -> None:
+    """``reads_state``'s answer back on ``context``, each part checked (a part off its shape is dropped; a refusal is
+    kept, never cleared: the one already on the context stands)."""
+    if not isinstance(state, Mapping):
+        return
+    refused, digest, pages, read = (state.get(name) for name in ('refused', 'digest', 'pages', 'read'))
+    if isinstance(refused, str) and refused and not context.gate_read_refused:
+        context.gate_read_refused = refused[:MAX_REFUSAL]
+    if (_is_digest(digest) and isinstance(digest, str) and type(pages) is int
+            and 1 <= pages <= MAX_FINDINGS_PAGES and isinstance(read, list)):
+        context.findings_digest, context.findings_pages = digest, pages
+        context.findings_pages_read = {page for page in read if type(page) is int and 1 <= page <= pages}
+
+
+def kept(context: Built, read: Callable[[], Any]) -> Any:
+    """``read``'s answer; a refusal past a cap (``ReadRefused``) kept on the task, so a final go's GO after it is
+    refused. An argument the model can give again (a page, a record's key) and a store that fails are not kept:
+    nothing they answered is marked read."""
+    try:
+        return read()
+    except ReadRefused as refused:
+        context.gate_read_refused = str(refused)[:MAX_REFUSAL]
+        raise
 
 
 def specs(tool_spec: Callable[..., Built], role: str, roles: Mapping[str, frozenset[str]]) -> tuple[Built, ...]:
@@ -279,8 +397,10 @@ def specs(tool_spec: Callable[..., Built], role: str, roles: Mapping[str, frozen
         tool_spec('read_gate_record', 'Read the gate runners\' records of this run (data): one by its key, or every '
                   'one of the tree you judge.', {'key': {'type': 'string', 'description': 'A record\'s key '
                                                          '(…/_gate/attempt-<n>/record.json), or nothing.'}}),
-        tool_spec('read_findings', 'Read the run\'s findings at its commit (data): the hunters\', the commit '
-                  'reviewers\' and the PR reviewers\'.', {}),
+        tool_spec('read_findings', 'Read the run\'s blocking findings at its commit (data): the hunters\', the '
+                  'commit reviewers\' and the PR reviewers\', a page at a time, read every page; its should-fix '
+                  'findings and nits are counted.',
+                  {'page': {'type': 'integer', 'description': 'The page, from 1 (the first when left out).'}}),
     )
     return offered(all_specs, role, roles)
 
@@ -291,14 +411,31 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
         return result(context.data('gate', json.dumps(outcome, sort_keys=True)), error=not outcome['passed'])
 
     def records(arguments: Mapping[str, Any]) -> Built:
-        found = read_gate_record(context, arguments)
+        found = kept(context, lambda: read_gate_record(context, arguments))
         return result(context.data('gate-records', json.dumps(found, sort_keys=True)) if found
                       else 'no gate record of the tree you judge yet')
 
-    def findings(_arguments: Mapping[str, Any]) -> Built:
-        found = read_findings(context)
-        return result(context.data('findings', json.dumps(found, sort_keys=True)) if found
-                      else 'no finding at this commit')
+    def findings(arguments: Mapping[str, Any]) -> Built:
+        page = arguments.get('page', 1)
+        if type(page) is not int or page < 1:
+            raise ValueError('page is a whole number from 1')
+        found = kept(context, lambda: read_findings(context))
+        if page > len(found.pages):
+            raise ValueError(f'page is a whole number from 1 to {len(found.pages)}')
+        changed = bool(context.findings_digest) and found.digest != context.findings_digest
+        if changed:   # (the shards changed since a page was read: its numbering is not this one's)
+            context.findings_pages_read = set()
+        context.findings_digest, context.findings_pages = found.digest, len(found.pages)
+        context.findings_pages_read.add(page)
+        again = ' The findings changed since you last read them: read every page again.' if changed else ''
+        if not any(found.pages) and not any(found.counted.values()):
+            return result(f'no finding at this commit.{again}' if again else 'no finding at this commit')
+        others = ', '.join(f'{count} {severity}' for severity, count in found.counted.items())
+        head = (f'The blocking findings at this commit: page {page} of {len(found.pages)}; besides, {others} '
+                f'finding(s), counted, not shown.{again}')
+        tail = '(the last page)' if page == len(found.pages) else f'(read_findings with page {page + 1} for the next)'
+        rows = json.dumps(list(found.pages[page - 1]), sort_keys=True)
+        return result(f'{head}\n{context.data("findings", rows)}\n{tail}')
 
     return {'run_gate': run, 'read_gate_record': records, 'read_findings': findings}
 

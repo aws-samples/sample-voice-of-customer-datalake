@@ -48,6 +48,7 @@ finishes done.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -77,7 +78,7 @@ from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, choose_cli
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
 from engineering.runtime.harness.effort import EFFORT_LEVELS
-from engineering.runtime.harness.gate_tools import configured_gates_dir
+from engineering.runtime.harness.gate_tools import configured_gates_dir, reads_state, take_reads
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession
 from engineering.runtime.harness.kiro import KEY_ENV, KIRO_BINARY, KiroAcp, ssm_key
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
@@ -120,6 +121,9 @@ PULL_REQUEST_ENV: Final = 'VOC_PULL_REQUEST'
 #: (7.71.03) The host writes the session made before (its checkpoint's), handed to the tool server the same way
 #: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on the CLI or Kiro counts them.
 HOST_WRITES_ENV: Final = 'VOC_HOST_WRITES'
+#: (7.610.00) A final go's reads before (its checkpoint's: gate_tools ``reads_state``, JSON), handed to the tool server
+#: the same way, so a refusal and the findings' pages read hold on the CLI or Kiro too.
+READS_ENV: Final = 'VOC_GATE_READS'
 #: (7.216.00) The map's shard the brief names (``TaskBrief.shard``: a mapper's package), handed to the tool server the
 #: same way, for ``write_notes``.
 SHARD_ENV: Final = 'VOC_SHARD'
@@ -204,6 +208,9 @@ def build_session(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs
     if not restore:
         # (7.71.03) The tool server's writes made before: the harness's, from the session's checkpoint.
         context.host_writes = {name for name in env.get(HOST_WRITES_ENV, '').split(',') if name in WRITE_TOOLS}
+        # (7.610.00) A final go's reads before, from the harness (its checkpoint's, gate_tools ``take_reads``).
+        with contextlib.suppress(ValueError):
+            take_reads(context, json.loads(env.get(READS_ENV) or '{}'))
     skill = session_skill(ports.board, context)
     if restore and not saved:
         # (a continuation's brief is its checkpoint's, which kept what it recalled in its notes)
@@ -387,6 +394,9 @@ def _restore(session: AgentSession, store: S3Store, name: str, state: dict[str, 
     # (7.54.00: the gate's own stop, a code of its vocabulary; kept also when run_gate planned no check at all)
     stop = gate.get('stop') if isinstance(gate, dict) else None
     context.gate_stop = stop if isinstance(stop, str) and stop in STOPS else ''
+    # (7.610.00) A final go's reads before: a refusal (the continuation's GO stays refused, role_tools _go_read_all),
+    # and the findings' pages read with their digest (the GO lists the shards again before it rests on them).
+    take_reads(context, position.get('reads') if isinstance(position, dict) else None)
     tree = state.get('patch')
     if isinstance(tree, str) and tree.startswith(context.patches_prefix) and context.runs_code:
         session.patch = tree
@@ -513,8 +523,8 @@ def default_ports(env: Mapping[str, str], credentials: Any = None) -> Ports:
 #: What the tool server a CLI or kiro-cli starts gets of the harness's environment (its ids, its session, its fence).
 TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC_WORKSPACE_BUCKET', 'VOC_COMMIT',
                    'VOC_ATTEMPT', 'VOC_BOARD_URL', 'VOC_BROKER_URL', 'VOC_MODEL', GATE_TREE_ENV, FENCE_ENV,
-                   PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, SHARD_ENV, 'VOC_GATES_DIR', 'AWS_REGION',
-                   'AWS_CONFIG_FILE', 'HOME', WORKSPACE_ENV)
+                   PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, READS_ENV, SHARD_ENV, 'VOC_GATES_DIR',
+                   'AWS_REGION', 'AWS_CONFIG_FILE', 'HOME', WORKSPACE_ENV)
 #: How long the harness's Bedrock client waits for a Converse answer, which comes once the whole reply is written (a
 #: reply of ``converse_loop.MAX_TOKENS`` tokens, thinking included, at 54 tokens a second or more), and for its
 #: connection. 7.58.01: 600 s (900 in 7.58.00, which outlasted the stall rule), so that a request outlives the line the
@@ -628,14 +638,17 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
 def _tool_environment(env: Mapping[str, str], context: AgentContext) -> dict[str, str]:
     """What the session's tool server is started with: the harness's environment, with the tree this harness hashed,
     the patch and the pull request's mode its brief names (7.71.02), the host writes its checkpoint names (7.71.03),
-    the map's shard its brief names (7.216.00) and its fence, never ones the session's start named."""
+    the map's shard its brief names (7.216.00), a final go's reads its checkpoint names (7.610.00) and its fence,
+    never ones the session's start named."""
     tool_env = {name: value for name, value in env.items()
                 if name not in (GATE_TREE_ENV, FENCE_ENV, PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV,
-                                SHARD_ENV)}
+                                READS_ENV, SHARD_ENV)}
     if context.brief.shard:
         tool_env[SHARD_ENV] = context.brief.shard
     if context.host_writes:
         tool_env[HOST_WRITES_ENV] = ','.join(sorted(context.host_writes))
+    if context.gate_read_refused or context.findings_pages:
+        tool_env[READS_ENV] = json.dumps(reads_state(context))
     if context.gate_tree:
         tool_env[GATE_TREE_ENV] = context.gate_tree
     if context.role in PATCH_HANDED and context.brief.patch:

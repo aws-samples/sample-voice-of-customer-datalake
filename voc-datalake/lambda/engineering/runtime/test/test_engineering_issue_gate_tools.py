@@ -162,10 +162,15 @@ def test_the_final_go_reads_the_runs_findings_at_its_commit(tmp_path: Any) -> No
         json.dumps(finding) + '\nnot json\n' + json.dumps({**finding, 'severity': 'odd'}) + '\n').encode()
     w.store.objects[f'{base}/fixer-2/commits/{HARNESS_COMMIT}/=2E/attempt-1/x.jsonl'] = json.dumps(finding).encode()
     read = w.session.tools.call('read_findings', {})
-    [found] = json.loads(_block(read.text))
+    # (7.610.00: a page at a time, its page line before the data and the next-page line after it; nits counted)
+    head, *block, tail = read.text.split('\n')
+    assert (head, tail) == (('The blocking findings at this commit: page 1 of 1; besides, 0 should_fix, 0 nit '
+                             'finding(s), counted, not shown.'), '(the last page)')
+    [found] = json.loads(_block('\n'.join(block)))
     assert (found['by'], found['severity'], found['title']) == ('commit-reviewer-5', 'blocking', 'floors')
     w.store.objects.clear()
-    assert w.session.tools.call('read_findings', {}).text == 'no finding at this commit'
+    # (the shards gone since the page read: the answer says the findings changed)
+    assert w.session.tools.call('read_findings', {}).text.startswith('no finding at this commit. The findings changed')
 
 
 def test_the_gates_virtual_environments_are_under_the_code_users_home_in_an_image_and_none_elsewhere(

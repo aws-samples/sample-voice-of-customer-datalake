@@ -21,6 +21,7 @@ import time
 from collections.abc import Mapping
 from typing import IO, Any, Final
 
+from engineering.runtime.harness.gate_tools import reads_state
 from engineering.runtime.harness.ports import InboxMessage
 from engineering.runtime.harness.tools import AgentContext, ToolBox, ToolResult
 from engineering.runtime.harness.waiting import News, Waiter
@@ -118,13 +119,14 @@ class SessionFiles:
 
     def record(self, result: ToolResult, context: AgentContext) -> None:
         """What the harness needs from this process: the agent's notes (each save its own, even when the same),
-        its finish, its step and (7.71.03) the host writes made (``AgentContext.host_writes``), which the harness's
-        checkpoint keeps for a continuation."""
+        its finish, its step, (7.71.03) the host writes made (``AgentContext.host_writes``) and (7.610.00) a final
+        go's reads (gate_tools ``reads_state``), which the harness's checkpoint keeps for a continuation."""
         if result.checkpoint is not None:
             self.write('checkpoint', {**result.checkpoint, 'save': secrets.token_hex(8)})
         if result.finished is not None:
             self.write('finished', {'summary': result.finished})
-        self.write('state', {'step': context.status.step, 'writes': sorted(context.host_writes)})
+        self.write('state', {'step': context.status.step, 'writes': sorted(context.host_writes),
+                             'reads': reads_state(context)})
 
 
 def _taken(files: SessionFiles) -> tuple[InboxMessage, ...]:

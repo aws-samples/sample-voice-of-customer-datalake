@@ -9,7 +9,7 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
-from engineering.runtime.harness import coordinator, gate_tools, role_tools
+from engineering.runtime.harness import coordinator, gate_tools
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, paged, timed, world
 from engineering.runtime.test.test_engineering_issue_gate_tools import TREE, _block
 
@@ -19,6 +19,8 @@ RECORD = {'schema': 'voc-gate-record/1', 'verdict': 'GO', 'tree_hash': TREE, 'pa
           'stop_reason': '', 'tool_versions': {}}
 FINDING = {'schema': 'voc-finding/1', 'file': 'calc.py', 'line': 3, 'severity': 'blocking', 'rule': 'r',
            'title': 'floors', 'evidence': 'uses //'}
+#: A ``read_findings`` page's first words (its page line).
+HEAD = 'The blocking findings at this commit:'
 
 
 def _final_go(tmp_path: Any) -> Any:
@@ -45,8 +47,27 @@ def _shard(w: Any, agent: str, package: str, rows: list[dict[str, Any]], name: s
         json.dumps(row) + '\n' for row in rows).encode()
 
 
-def _findings(w: Any) -> Any:
-    return w.session.tools.call('read_findings', {})
+def _findings(w: Any, page: int = 1) -> Any:
+    return w.session.tools.call('read_findings', {'page': page})
+
+
+def rows(read: Any) -> list[dict[str, Any]]:
+    """A ``read_findings`` page's findings (the DATA block between its page line and its next-page line)."""
+    return json.loads(_block('\n'.join(read.text.split('\n')[1:-1])))
+
+
+def every_row(w: Any) -> tuple[list[dict[str, Any]], str]:
+    """Every page of ``read_findings``, read in turn to its last, and their findings together; with what stopped the
+    reading short ('' when the last page was read): a refusal's text, or a page off the paged shape."""
+    found: list[dict[str, Any]] = []
+    for page in range(1, 1_001):   # (past any cap of pages; a literal, so the helper reads on code without one)
+        read = _findings(w, page)
+        if read.error or not read.text.startswith(f'{HEAD} page {page} of '):
+            return found, read.text[:300]
+        found += rows(read)
+        if read.text.endswith('(the last page)'):
+            return found, ''
+    return found, 'no last page'
 
 
 # ── the gate records ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -109,7 +130,8 @@ def test_a_finding_on_the_second_page_of_its_package_is_read(tmp_path: Any):
     paged(w.store)
     read = _findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
-    assert [(row['by'], row['title']) for row in json.loads(_block(read.text))] == [('hunter-2', 'floors')]
+    assert read.text.startswith(f'{HEAD} page 1 of 1;'), read.text
+    assert [(row['by'], row['title']) for row in rows(read)] == [('hunter-2', 'floors')]
 
 
 def test_a_reviewers_checkpoints_are_never_listed_nor_counted(tmp_path: Any):
@@ -152,8 +174,8 @@ def test_package_folders_past_their_cap_refuse_by_name_before_their_keys_are_lis
     """The package folders are capped together (``MAX_PACKAGES``), checked as they are gathered: one past it, in the
     first agent's folder, is refused before the next agent's folder or any package is listed."""
     w = _final_go(tmp_path)
-    _packages(w, 'hunter-1', 201)
-    _packages(w, 'hunter-2', 1, start=201)
+    _packages(w, 'hunter-1', gate_tools.MAX_PACKAGES + 1)
+    _packages(w, 'hunter-2', 1, start=gate_tools.MAX_PACKAGES + 1)
     _shard(w, 'hunter-1', 'pkg0000', [FINDING])
     read = _findings(w)
     assert (read.error, 'floors' in read.text) == (True, False)
@@ -171,9 +193,10 @@ def test_package_folders_at_their_cap_exactly_across_agents_are_read(tmp_path: A
 
 
 def _shards(w: Any, count: int) -> None:
-    """``count`` shards of one finding each, in two packages of a commit reviewer."""
+    """``count`` shards of one nit each (counted, so the judged findings' pages stay one), in two packages of a commit
+    reviewer."""
     for n in range(count):
-        _shard(w, 'commit-reviewer-5', f'pkg{n % 2}', [FINDING], name=f'review-{n:04d}')
+        _shard(w, 'commit-reviewer-5', f'pkg{n % 2}', [{**FINDING, 'severity': 'nit'}], name=f'review-{n:04d}')
 
 
 def test_shards_past_their_cap_refuse_by_name_never_the_first_of_them_as_the_whole(tmp_path: Any):
@@ -188,25 +211,8 @@ def test_shards_at_their_cap_exactly_are_read(tmp_path: Any):
     w = _final_go(tmp_path)
     _shards(w, gate_tools.MAX_SHARDS)
     read = _findings(w)
-    assert (read.error, len(json.loads(_block(read.text)))) == (False, gate_tools.MAX_SHARDS), read.text
-
-
-def test_findings_past_their_cap_across_shards_refuse_by_name(tmp_path: Any):
-    """A full shard's findings (role_tools ``MAX_LINES``, a shard's most) and one in another: refused by name."""
-    w = _final_go(tmp_path)
-    _shard(w, 'commit-reviewer-5', 'a', [FINDING] * role_tools.MAX_LINES)
-    _shard(w, 'hunter-1', 'b', [FINDING])
-    read = _findings(w)
-    assert (read.error, 'findings at this commit' in read.text) == (True, True)
-    assert gate_tools.FINDINGS_PAST_CAP in read.text
-
-
-def test_findings_at_their_cap_exactly_are_read(tmp_path: Any):
-    w = _final_go(tmp_path)
-    _shard(w, 'commit-reviewer-5', 'a', [FINDING] * (gate_tools.MAX_FINDINGS - 1))
-    _shard(w, 'hunter-1', 'b', [FINDING])
-    read = _findings(w)
-    assert (read.error, len(json.loads(_block(read.text)))) == (False, gate_tools.MAX_FINDINGS), read.text
+    assert not read.error, read.text
+    assert f'page 1 of 1; besides, 0 should_fix, {gate_tools.MAX_SHARDS} nit finding(s)' in read.text, read.text[:300]
 
 
 def test_a_shard_past_its_bytes_refuses_by_name_never_its_first_lines_as_the_whole(tmp_path: Any):
@@ -277,16 +283,3 @@ def test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken():
         {'Prefix': f'{prefix}hunter-1/'}, {'Prefix': f'ws/default/runs/{"Z" * len(RUN_ID)}/hunter-2/'}]})
     found = coordinator.folders_under(SimpleNamespace(store=store), f'{BASE}/', re.compile(r'hunter-[0-9]/\Z'))
     assert found == [f'{BASE}/hunter-1/']
-
-
-# ── the final go's rule ────────────────────────────────────────────────────────────────────────────────────────────
-
-def test_the_final_gos_skill_writes_no_go_when_a_read_is_refused():
-    """A refused ``read_gate_record`` or ``read_findings`` is a NO-GO quoting it (the final go's skill, version 7),
-    never read as "no finding"."""
-    from engineering.skills.templates import bundled
-    template = bundled().skill('final-go')
-    assert template is not None
-    text = json.dumps(template.record)
-    assert ('`read_gate_record` or `read_findings` refuses' in text, 'A refused read is never \\"no finding\\"' in text,
-            template.version) == (True, True, 7)

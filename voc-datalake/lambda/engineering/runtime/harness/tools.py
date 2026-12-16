@@ -176,6 +176,20 @@ class AgentContext:
     patch_pages: int = 0
     patch_pages_read: set[int] = field(default_factory=set)
     patch_unapplied: str = ''
+    #: (7.610.00) Why a gate read of this task was refused past a cap (gate_tools ``ReadRefused``), '' for none: a final
+    #: go's GO is refused while it says something (role_tools ``_go_read_all``). It, and the three below, are carried
+    #: through the checkpoints and between the harness and a CLI's tool server (gate_tools ``reads_state``).
+    gate_read_refused: str = ''
+    #: The digest of the findings shards the pages read came from (``read_findings``; another digest clears the pages
+    #: read: their numbering is not the same).
+    findings_digest: str = ''
+    #: How many pages the blocking findings fill, as ``read_findings`` last counted them.
+    findings_pages: int = 0
+    #: The pages ``read_findings`` answered (a final go's GO needs every one).
+    findings_pages_read: set[int] = field(default_factory=set)
+    #: The findings ``read_findings`` read last (gate_tools ``Findings``), read again only when the shards' digest
+    #: moves; never carried.
+    findings: Any = None
     #: (7.608.00) The plan ``read_plan`` served this session (its key): the plan a plan reviewer's verdict judges.
     plan_read: str = ''
     #: The run's direction as this session last read it (7.51.00: the coordinator's ``set_direction``, a version and its
