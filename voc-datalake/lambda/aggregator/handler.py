@@ -234,7 +234,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, localcontext
 from enum import Enum
 from itertools import groupby
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
@@ -249,6 +249,7 @@ from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import batch_lambda_handler
 from shared.data_version import BatchBump, bump_data_version
 from shared.dimension_config import DIMENSION_KEY_RE, DIMENSION_VALUE_RE, MAX_DIMENSIONS, MAX_TAGS
+from shared.dynamo_values import finite_number_in
 from shared.earliest_date import earliest_date_from_item, lower_watermark_request, parse_iso_date
 
 # The persona axis, declared in the data layer because BOTH sides of it spend the
@@ -1014,18 +1015,6 @@ def _image_date(item: dict) -> str:
     return _image_date_or_none(item) or datetime.now(UTC).strftime('%Y-%m-%d')
 
 
-def _finite_number_in(value: object) -> Decimal | None:
-    """The finite number a stored TEXT value spells (``' 0.6 '`` is 0.6), or None for anything else: a non-string, or
-    text that is not a finite number (``'n/a'``, ``'NaN'``, ``'Infinity'``, ``''``)."""
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = Decimal(value.strip())
-    except InvalidOperation:
-        return None
-    return parsed if parsed.is_finite() else None
-
-
 def _image_score(item: dict) -> Decimal:
     """The sentiment score an image contributes to the running average.
 
@@ -1036,7 +1025,7 @@ def _image_score(item: dict) -> Decimal:
     as stored, so text that is not a finite number still fails its own record alone (``_summable_score``).
     """
     stored = item.get('sentiment_score', Decimal('0'))
-    parsed = _finite_number_in(stored)
+    parsed = finite_number_in(stored)
     return stored if parsed is None else parsed
 
 

@@ -17,6 +17,26 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.02] - 2026-12-16
+
+Problem Analysis counted a sentiment score stored as text as 0 (found in 7.09.01's review): a row a replay stored before
+7.09.01 holds `sentiment_score` as S (#600), and `GET /feedback/problems` averaged it as a neutral review, so such a
+problem's average sentiment leaned toward 0.
+
+### Fixed
+
+- **Problem Analysis reads a text score as its number** (`shared/problem_aggregation.py` `_score`): a stored number
+  as before; text that spells a finite number as that number; anything else (non-numeric text, `NaN`, `Infinity`,
+  none, a bool) as 0, as before. It reads the text through the same rule as the aggregator,
+  `shared/dynamo_values.py` `finite_number_in`, which moves there from `aggregator/handler.py` (one copy).
+
+### Tests
+
+- `lambda/shared/test/test_problem_aggregation.py` (new, 10): a problem's average over a row with a text score (plain,
+  padded, with an exponent) counts it as its number; non-numeric text, `NaN`, `Infinity`, `-Infinity`, empty text,
+  none and a bool count as 0. Red first: the 3 text cases failed before the fix (the 7 others pin today's result and
+  fail when the finite check or the bool guard is removed).
+
 ## [7.09.01] - 2026-12-15
 
 The aggregator failed every record of a re-imported CSV (from a user's report and patch, #600): the Dashboard stayed
