@@ -104,8 +104,9 @@ class SkillContent:
     instructions: str
     examples: tuple[Example, ...]
     tool_policy: tuple[str, ...]
-    model: str
+    #: The harness the skill runs on and the model it was written for (always passed by name).
     harness: str
+    model: str
     #: (7.607.00) The card's effort, one of ``effort.EFFORT_LEVELS``; None: the model's own level.
     effort: str | None = None
 

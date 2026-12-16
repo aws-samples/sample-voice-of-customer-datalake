@@ -61,18 +61,20 @@ def test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_
     assert [line for line in found if 'agents/builder/agent.yaml' in line and "'extreme' is not one of" in line], found
 
 
+def _efforts(bundle: Path) -> dict[str, str]:
+    """The efforts the skills of the bundle at ``bundle`` name, by role (a skill naming none left out)."""
+    agents = json.loads(bundle.read_text(encoding='utf-8'))['agents']
+    return {agent['id']: agent['skill']['effort'] for agent in agents if (agent.get('skill') or {}).get('effort')}
+
+
 def test_the_shipped_bundle_holds_the_cards_efforts():
-    shipped = {agent['id']: agent['skill'].get('effort') for agent in
-               json.loads((ROOT / 'bundle.json').read_text(encoding='utf-8'))['agents'] if agent.get('skill')}
-    assert {role: effort for role, effort in shipped.items() if effort} == {
+    assert _efforts(ROOT / 'bundle.json') == {
         'coordinator': 'high', 'hunter': 'high', 'commit-reviewer': 'high', 'pr-reviewer': 'high',
         'final-go': 'high', 'plan-reviewer': 'high'}
 
 
 def test_the_bundle_the_lambdas_serve_holds_the_cards_efforts():
     served = ROOT.parents[1] / 'lambda' / 'shared' / 'orchestration_bundle.json'
-    shipped = {agent['id']: agent['skill'].get('effort') for agent in
-               json.loads(served.read_text(encoding='utf-8'))['agents'] if agent.get('skill')}
-    assert {role: effort for role, effort in shipped.items() if effort} == {
+    assert _efforts(served) == {
         'coordinator': 'high', 'hunter': 'high', 'commit-reviewer': 'high', 'pr-reviewer': 'high',
         'final-go': 'high', 'plan-reviewer': 'high'}

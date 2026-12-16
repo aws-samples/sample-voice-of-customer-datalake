@@ -120,12 +120,17 @@ describe('erasureScope', () => {
 describe('SourceErasurePanel once moved', () => {
   const panel = () => screen.findByRole('region', { name: 'Delete all data from a source' })
 
+  /** Draws the panel and finds its section once default's role is read: the section is drawn again then (the form
+   *  replaces the waiting line). */
+  async function movedPanel() {
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+    await screen.findByText(/this erases the source from the default workspace/)
+    return panel()
+  }
+
   it("lists default's sources and jobs, says so, and sends the erasure to default from another workspace", async () => {
     const user = userEvent.setup()
-    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
-    // The section is drawn again once default's role is read (the form replaces the waiting line), so find it then.
-    await screen.findByText(/this erases the source from the default workspace/)
-    const region = await panel()
+    const region = await movedPanel()
     await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
     await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
     const dialog = await screen.findByRole('dialog')
@@ -141,9 +146,7 @@ describe('SourceErasurePanel once moved', () => {
   it("names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)",
     async () => {
       const user = userEvent.setup()
-      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
-      await screen.findByText(/this erases the source from the default workspace/)
-      const region = await panel()
+      const region = await movedPanel()
       // Default's label names the source (Acme's profiles, passed in, have none for it).
       const picker = await within(region).findByLabelText('Source')
       expect(await within(picker).findByRole('option', { name: DEFAULT_LABEL })).toHaveValue(SOURCE)

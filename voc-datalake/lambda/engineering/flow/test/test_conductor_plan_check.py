@@ -26,6 +26,7 @@ from engineering.flow.conductor import (
     conduct,
     decided_until,
 )
+from engineering.flow.test.test_conductor import _definition as edge_definition
 from engineering.runtime.restart import inherited_steps
 
 
@@ -37,11 +38,7 @@ def _definition(planner: str) -> dict[str, Any]:
              ('done', 'end', {'status': 'completed'}), ('human', 'end', {'status': 'needs_human'})]
     edges = [('start', 'plan'), ('plan', 'check'), ('check', 'board', 'pass'), ('check', 'human', 'fail'),
              ('board', 'done')]
-    return {'schema': 'voc-workflow/2', 'name': 'Plan check', 'loops': [],
-            'nodes': [{'id': node, 'type': kind, 'position': {'x': 0, 'y': 0}, 'data': {'title': node, 'params': params}}
-                      for node, kind, params in nodes],
-            'edges': [{'id': f'e{n}', 'source': edge[0], 'target': edge[1], **({'label': edge[2]} if len(edge) > 2 else {})}
-                      for n, edge in enumerate(edges)]}
+    return edge_definition(nodes, edges, name='Plan check')
 
 
 def _task(task_id: str, step: str, role: str, state: str = 'done', at: int = 0) -> StepTask:

@@ -552,16 +552,22 @@ def _patch(run: LocalRun, role: str = 'fixer') -> str:
     return patch
 
 
-def _gate(run: LocalRun) -> str:
-    patch = _patch(run)
-    # ``run_gate`` plans the packs' checks on the sandbox's interpreter ({python}): for a local run, the test
-    # interpreter, which has pytest (the dependency step installs nothing here).
+def _run_gate(run: LocalRun, maker: str, record: Mapping[str, Any], finished: str,
+              **post: str) -> tuple[str, list[str]]:
+    """The gate runner's task on ``maker``'s submitted patch: ``run_gate``, then its ``record``; the patch and the
+    errors the gate runner was handed. ``run_gate`` plans the packs' checks on the sandbox's interpreter ({python}):
+    for a local run, the test interpreter, which has pytest (the dependency step installs nothing here)."""
+    patch = _patch(run, maker)
     run.patched.setattr(gate_tools.packs, 'plan', functools.partial(packs.plan, python=sys.executable))
     errors = run.coordinate(
-        [[use('read_board')], *_post('gate-runner', 'gate', 'task-5', 'Run the gate packs', patch=patch)],
+        [[use('read_board')], *_post('gate-runner', 'gate', 'task-5', 'Run the gate packs', patch=patch, **post)],
         ('gate-runner-6', lambda: run.agent('gate-runner-6', [
-            [use('run_gate')], [use('write_gate_record', verdict='GO', packs=['python'])],
-            _finish('every check passed')])))
+            [use('run_gate')], [use('write_gate_record', **record)], _finish(finished)])))
+    return patch, errors
+
+
+def _gate(run: LocalRun) -> str:
+    patch, errors = _run_gate(run, 'fixer', {'verdict': 'GO', 'packs': ['python']}, 'every check passed')
     if errors:
         raise FakeRunError(f'the gate runner was refused: {errors}')
     [record] = [json.loads(body) for _, key, body in run.objects('gate-runner') if key.endswith('/record.json')]
@@ -678,6 +684,10 @@ def _feature_plan(run: LocalRun) -> None:
 
 #: A plan as ``read_plan`` serves it, by its key's agent and its file (the DATA block's label and what follows it).
 _PLAN_SERVED: Final = re.compile(r'^<<<DATA plan:(\S+) ', re.MULTILINE)
+#: ``node --test``'s count of passed tests, as either of its default reporters prints it: TAP's ``# pass 5`` or spec's
+#: ``pass 5`` after the information sign (U+2139). Which one a run gets off a terminal depends on the Node its PATH
+#: finds (spec on the 26.13.1 .nvmrc pins), so the line is read either way.
+NODE_PASSED: Final = re.compile('(?:#|\N{INFORMATION SOURCE}) pass \\d')
 
 
 def _build(run: LocalRun) -> None:
@@ -698,7 +708,8 @@ def _build(run: LocalRun) -> None:
     served = [match for text in run.said[:1] for match in _PLAN_SERVED.findall(text)]
     run.out(f'    the coordinator read the approved plan, {served[0] if served else "none"}\'s, and posted its task')
     said = _said(run, 'builder-4').splitlines()
-    ran = [line for line in said if line.startswith('exit code ')][:1] + [line for line in said if '# pass ' in line][:1]
+    ran = [line for line in said if line.startswith('exit code ')][:1] + [line for line in said
+                                                                          if NODE_PASSED.search(line)][:1]
     session = handler._supervisor().sessions.get(RUN, 'builder-4')
     run.out(f'    the builder ran {" ".join(case.check)} in the {session.language if session else "(no)"} image: '
             f'{"; ".join(ran) or "(no output)"}'[:300])
@@ -718,14 +729,9 @@ def _build(run: LocalRun) -> None:
 def _stopped_gate(run: LocalRun) -> None:
     """The gate on the builder's patch: its packs plan no check for the repository, so run_gate itself stops
     (``nothing_checked``), its record says STOPPED with the harness's own reason, and the run goes to a person."""
-    patch = _patch(run, 'builder')
-    run.patched.setattr(gate_tools.packs, 'plan', functools.partial(packs.plan, python=sys.executable))
-    errors = run.coordinate(
-        [[use('read_board')], *_post('gate-runner', 'gate', 'task-5', 'Run the gate packs', language=run.case.language,
-                                     patch=patch)],
-        ('gate-runner-6', lambda: run.agent('gate-runner-6', [
-            [use('run_gate')], [use('write_gate_record', verdict='STOPPED')],   # (its reason: the harness's own)
-            _finish('the gate stopped: no pack planned a check for the repository')])))
+    # (the record's reason: the harness's own)
+    _, errors = _run_gate(run, 'builder', {'verdict': 'STOPPED'},
+                          'the gate stopped: no pack planned a check for the repository', language=run.case.language)
     # (run_gate answers an error result when nothing passed: here exactly one, the gate's own stop)
     stops = [error for error in errors if f'"stop_reason": "{packs.NOTHING_STOP}"' in error]
     if len(stops) != 1 or len(errors) != 1:

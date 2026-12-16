@@ -113,8 +113,8 @@
       "reason": "The model call in flight (7.58.01), which the Converse loop (harness/converse_loop.py) marks and the harness's heartbeat (harness/main.py) reports inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
     },
     {
-      "key": "lambda/engineering/runtime/harness/effort.py",
-      "reason": "Each Claude model's effort (7.58.00), which the Converse loop (harness/converse_loop.py) and the Kiro adapter (harness/kiro.py) read inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "key": "lambda/engineering/runtime/harness/effort.py::claude_effort",
+      "reason": "The effort a model runs at (7.58.00, a card's own since 7.607.00), which the Converse loop (harness/converse_loop.py) applies inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The Lambdas read only the module's tables (CLAUDE_EFFORT, EFFORT_LEVELS: engineering/model_choices.py, skills/model.py, and harness/kiro_pin.py's KIRO_EFFORT), which is why the module is not allowlisted whole."
     },
     {
       "key": "lambda/engineering/runtime/harness/kiro.py",
@@ -135,6 +135,26 @@
     {
       "key": "lambda/engineering/runtime/outputs.py::numbered",
       "reason": "A file shown as numbered lines (7.225.00): the harness's read_file (harness/tools.py) uses it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::*PLAN_*",
+      "reason": "The voc-plan/1 record's schema, roles and bounds (7.608.00, the plan check): the planner's write_plan and the plan reviewer's read_plan (harness/plan_tools.py) check a plan with them inside each agent's MicroVM (templates/orchestration/images/), which the Lambda graph cannot see; they live beside the other records the harness and the readers share."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::*plan_*",
+      "reason": "plan_record and its field checks (7.608.00): read by harness/plan_tools.py inside each agent's MicroVM, never in a Lambda; see the PLAN_ entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::text_list",
+      "reason": "A model's list argument checked: the harness's run argv (harness/tools.py _argv) and a plan task's files (plan_record), both inside each agent's MicroVM, never in a Lambda; one check for both, here where the harness and plan_record share it."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::PlanError",
+      "reason": "A plan off its shape (7.608.00): raised by plan_record and caught by harness/plan_tools.py inside each agent's MicroVM, never in a Lambda; see the PLAN_ entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::_requirement",
+      "reason": "A plan's requirement as plan_record checks it (7.608.00), inside each agent's MicroVM only; see the PLAN_ entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/main.py",

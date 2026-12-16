@@ -1,11 +1,13 @@
 """The Kiro CLI's pin, shared by both sides of the Kiro switch (7.53.00): the harness in each agent image
 (``kiro.py``, which checks the installed CLI) and the Lambdas that launch an agent on it or check that it can
-run (``runtime/harness_switch.py``, ``readiness_aws.py``). Standard library only, so the Lambdas that import it
-never load the image-only harness."""
+run (``runtime/harness_switch.py``, ``readiness_aws.py``, ``engineering/model_choices.py``). Standard library only
+(and ``effort.py``, which is too), so the Lambdas that import it never load the image-only harness."""
 from __future__ import annotations
 
 import re
 from typing import Final
+
+from engineering.runtime.harness.effort import CLAUDE_EFFORT
 
 #: The one kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh, at its published
 #: sha256), and the version the harness accepts (``kiro.check``; the launch's argv names it: runtime/harness_switch.py).
@@ -45,3 +47,10 @@ def kiro_model(model_id: str, *, chosen: bool = False) -> str | None:
         return (model_id or None) if chosen else None
     family, major, minor = found.groups()
     return f'claude-{family}-{major}' + (f'.{minor}' if minor else '')
+
+
+#: Each Claude model's effort by its Kiro name (``effort.CLAUDE_EFFORT``'s models by ``kiro_model``): a session runs at
+#: the effort of the model it asked for (``kiro.py`` ``_KiroRun.choose_effort``), and a card's effort reaches only a
+#: model named here (``engineering/model_choices.py`` ``effort_applies``). Here, beside the pin, so that Lambda reads
+#: it without loading the image-only ``kiro.py``.
+KIRO_EFFORT: Final = {name: level for model, level in CLAUDE_EFFORT.items() if (name := kiro_model(model))}

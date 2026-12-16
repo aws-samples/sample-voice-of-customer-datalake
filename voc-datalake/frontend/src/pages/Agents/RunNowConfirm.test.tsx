@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { workflowView } from '@test/workflowFixtures'
+import { launchableRoleCard } from '@test/registryCardFixtures'
 import { normalizeAgent } from '../../api/agentsApi'
 import { ApiError } from '../../lib/errors'
 
@@ -71,13 +72,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
   })
 
-  const card = (id: string, runsOn: 'native' | 'kiro') => ({
-    kind: 'role', id, base_role: id, title: id, purpose: 'A role.', launchable: true,
-    template: { version: 3, label: `${id}@template-3`, digest: 'sha256:b' },
-    skill: { source: 'template', label: `${id}@template-3`, connection: null, version: null, provenance: 'template', template_version: 3 },
-    model: 'global.anthropic.claude-sonnet-5-5', tools: ['read_file'], harness: 'converse', caps: {}, inputs: [], outputs: [],
-    runs_on: runsOn,
-  })
+  const card = launchableRoleCard
   const FABLE = 'global.anthropic.claude-fable-5-2'
   const options = async () => {
     const select = screen.getByLabelText('Model for this run')

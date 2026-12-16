@@ -6470,6 +6470,16 @@
   {
     "file": "api/engineeringRegistryApi.ts",
     "method": "GET",
+    "call": "cardsListPath('')",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
     "call": "cardPath(card, connection)",
     "probes": [
       {

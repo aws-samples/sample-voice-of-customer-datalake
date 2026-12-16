@@ -79,9 +79,8 @@ from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness.acp import AcpClient, AcpError, AcpTimeout, Notification
 from engineering.runtime.harness.cli import PATH, TOOL_SERVER, crash_checkpoint, sync_notes
 from engineering.runtime.harness.converse_loop import nudge, opening, system_prompt
-from engineering.runtime.harness.effort import CLAUDE_EFFORT
 from engineering.runtime.harness.interface import AgentSession, Ending
-from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CHOICES, kiro_model
+from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CHOICES, KIRO_EFFORT, kiro_model
 from engineering.runtime.harness.seed import seed_prefix
 from engineering.runtime.harness.tool_server import SERVER_NAME, SessionFiles
 from engineering.runtime.harness.tools import DIRECTION, MAX_RUN_SECONDS, STEER
@@ -92,9 +91,6 @@ from engineering.runtime.interface import MICRO_PER_CREDIT
 KIRO_BINARY: Final = '/usr/local/bin/kiro-cli'
 #: The ACP config option of a session's effort (kiro-cli 3.4.0: ``low`` to ``max``, as Claude's levels).
 EFFORT_OPTION: Final = 'effortLevel'
-#: Each Claude model's effort by its Kiro name (``effort.CLAUDE_EFFORT``'s models by ``kiro_pin.kiro_model``): a session
-#: runs at the effort of the model it asked for (``_KiroRun.choose_effort``).
-KIRO_EFFORT: Final = {name: level for model, level in CLAUDE_EFFORT.items() if (name := kiro_model(model))}
 #: How it is started: ACP on stdio, the v3 engine (whose agents are chosen per session, ``session/set_config_option``).
 KIRO_ARGV: Final = ('acp', '--agent-engine=v3')
 #: The compiled role configs in the images (templates/orchestration/kiro-agents/, copied by every Dockerfile).

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -243,6 +244,11 @@ def opened(source: str, fence: str) -> str:
 
 def use(name: str, ident: str = 't1', **arguments: Any) -> dict[str, Any]:
     return {'toolUse': {'toolUseId': ident, 'name': name, 'input': arguments}}
+
+
+def checkpoints(store: FakeStore) -> list[dict[str, Any]]:
+    """Every checkpoint the session saved in ``store``, in key order."""
+    return [json.loads(body) for key, body in sorted(store.objects.items()) if '/_checkpoints/' in key]
 
 
 @dataclass

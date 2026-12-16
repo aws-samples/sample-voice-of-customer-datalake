@@ -43,7 +43,7 @@ from engineering.quality_gate.text import data_block, nonce
 from engineering.runtime.checkpoints import CheckpointReader, artifact_prefix, is_valid
 from engineering.runtime.harness import seed
 from engineering.runtime.interface import RuntimeRefused, check_run_id
-from engineering.runtime.outputs import PATCH_ROLES, is_submitted_patch
+from engineering.runtime.outputs import PATCH_ROLES, PLAN_TASK_ROLES, is_submitted_patch
 from engineering.runtime.runs import ENDED, run_pk
 from shared.logging import logger
 
@@ -53,7 +53,7 @@ RESTARTABLE_WAITS: Final = frozenset({'budget', 'thirty_days'})
 #: The roles whose task names the patch it judges or pushes (``PATCH_ROLES``) are never seeded: the child's
 #: coordinator posts them again on the child's own submitted patch. The roles whose step makes that patch: never
 #: inherited.
-PATCH_MAKERS: Final = frozenset({'fixer', 'builder'})
+PATCH_MAKERS: Final = PLAN_TASK_ROLES   # (the roles a plan's task is for: outputs.py's one home)
 #: The actor a child's own records name for what its start and its seeding wrote.
 RESTART_ACTOR: Final = 'restart'
 MAX_SEEDED: Final = 50

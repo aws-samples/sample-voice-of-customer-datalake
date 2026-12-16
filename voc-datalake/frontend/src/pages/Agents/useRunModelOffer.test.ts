@@ -6,18 +6,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createQueryWrapper } from '@test/query-client'
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { launchableRoleCard as card } from '@test/registryCardFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { blocksStart, useRunModelOffer } = await import('./useRunModelOffer')
-
-const card = (id: string, runsOn: 'native' | 'kiro') => ({
-  kind: 'role', id, base_role: id, title: id, purpose: 'A role.', launchable: true,
-  template: { version: 3, label: `${id}@template-3`, digest: 'sha256:b' },
-  skill: { source: 'template', label: `${id}@template-3`, connection: null, version: null, provenance: 'template', template_version: 3 },
-  model: 'global.anthropic.claude-sonnet-5-5', tools: ['read_file'], harness: 'converse', caps: {}, inputs: [], outputs: [],
-  runs_on: runsOn,
-})
 
 describe('useRunModelOffer', () => {
   beforeEach(() => {

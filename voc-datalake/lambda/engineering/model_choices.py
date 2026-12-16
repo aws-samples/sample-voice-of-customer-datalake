@@ -18,8 +18,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
 from engineering.runtime.harness.effort import CLAUDE_EFFORT
-from engineering.runtime.harness.kiro import KIRO_EFFORT
-from engineering.runtime.harness.kiro_pin import kiro_model
+from engineering.runtime.harness.kiro_pin import KIRO_EFFORT, kiro_model
 from engineering.runtime.harness.model_choice import (
     ModelChoiceError,
     bedrock_model,

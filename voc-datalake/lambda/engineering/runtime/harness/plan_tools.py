@@ -17,7 +17,7 @@ from typing import Any, Final
 
 from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import agent_prefix, artifact_prefix
-from engineering.runtime.harness.coordinator import Built, Record, Tool, offered
+from engineering.runtime.harness.coordinator import Built, Record, Tool, offered, run_keys
 from engineering.runtime.outputs import (
     APPROVE,
     MAX_REVIEW_RECORD_BYTES,
@@ -76,15 +76,7 @@ def specs(tool_spec: Callable[..., Built], role: str, roles: Mapping[str, frozen
 
 def _listed(context: Built, prefix: str) -> list[tuple[str, str]]:
     """The keys under ``prefix`` with their times, at most ``MAX_LISTED``."""
-    found: list[tuple[str, str]] = []
-    token: str | None = None
-    while len(found) < MAX_LISTED:
-        page = context.store.list(prefix, token)
-        found += [(str(item['Key']), str(item.get('LastModified', ''))) for item in page.get('Contents', [])]
-        token = page.get('NextContinuationToken')
-        if not token:
-            break
-    return found[:MAX_LISTED]
+    return run_keys(context, prefix, MAX_LISTED)
 
 
 def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:

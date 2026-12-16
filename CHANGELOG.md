@@ -206,6 +206,11 @@ Feature's and the PR review's).
 
 ### Tests
 
+- **The workflow editor's plan check, e2e** (`frontend/e2e/tests/workflow-plan-check.spec.ts`, on the dev mock,
+  English and German): the seeded Feature builder workflow's plan check is drawn as a gate, with its glyph and its
+  own label in the node, and the editor's `POST /workflows/validate` answers valid. The dev mock's fix it found:
+  mock-server.js's `ENGINEERING_NODE_TYPES` gains `plan_check` (and `call_flow`), so the seeded feature and
+  bug-hunt flows no longer answer "unknown step type 'plan_check'", which the editor marked "Has an issue".
 - The engineering bundles' drift: `lambda/engineering/orchestration/test/test_orchestration_bundle_drift.py` (new, 4).
   No registered test read the agents' `SKILL.md` or `_shared/PLATFORM_RULES.md` against the bundles they ship in, so a
   rule changed only in its source could ship unseen.
@@ -361,6 +366,8 @@ changes on b- until M3 and M4 are done (no deploy of it before; the Mac says whe
 
 ### Tests
 
+- **The Registry's role card, e2e** (`frontend/e2e/tests/registry-effort.spec.ts`, on the dev mock): a card that
+  names an effort says it beside its model; one naming none says nothing.
 - `test_engineering_card_effort.py` (the record, the argv, both adapters, the levels held to `model_config`'s),
   `test_engineering_kiro_harness.py` (a card's effort is the Kiro session's), `test_orchestration_card_effort.py`
   (the plan's model and effort per role, the schema, the compile), `test_store_card_effort.py` (the store keeps it, a

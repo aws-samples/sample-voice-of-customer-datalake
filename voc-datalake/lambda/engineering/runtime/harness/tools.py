@@ -60,7 +60,7 @@ from engineering.runtime.harness.transcript import Transcript, tool_kind
 from engineering.runtime.harness.waiting import Waiter, finish_refusal
 from engineering.runtime.harness.workspace import OutsideCheckout, Workspace
 from engineering.runtime.interface import CODE_ROLES
-from engineering.runtime.outputs import numbered
+from engineering.runtime.outputs import numbered, text_list
 
 MAX_RUN_SECONDS: Final = 60 * 60
 MAX_ARGV: Final = 64
@@ -344,9 +344,10 @@ def snapshot(context: AgentContext, label: str, base: str = '') -> str | None:
 
 
 def _argv(raw: object) -> list[str]:
-    if not isinstance(raw, list) or not 0 < len(raw) <= MAX_ARGV or not all(isinstance(a, str) and a for a in raw):
+    argv = text_list(raw, MAX_ARGV, bool)
+    if argv is None:
         raise ValueError(f'argv must be a list of 1-{MAX_ARGV} non-empty strings (no shell: one word per item)')
-    return list(raw)
+    return argv
 
 
 def _timeout(raw: object) -> int:

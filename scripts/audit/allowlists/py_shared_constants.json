@@ -161,6 +161,14 @@
       "reason": "a board task's ended states (board/model.py FINAL) as the coordinator's wait reads them (runtime/harness/waiting.py, 7.54.00): the harness ships in the engineering images without engineering/flow or engineering/board (test_engineering_images.py SHIPPED), so it keeps its own copy; test_engineering_coordinator_wait.py holds it to the board's FINAL"
     },
     {
+      "key": "EFFORT_LEVELS|_EVERY_EFFORT::lambda/engineering/runtime/harness/effort.py,lambda/shared/model_config.py",
+      "reason": "Claude's effort levels (7.607.00): shared/model_config.py keeps the one home for the platform's model rows; the harness's effort.py ships in the engineering images without shared/model_config.py (test_engineering_images.py SHIPPED_SHARED), so the harness's --effort choices and a skill's effort check keep their own copy; test_engineering_card_effort.py test_the_harnesss_levels_are_the_platforms holds it to _EVERY_EFFORT and to the agent card schema's enum"
+    },
+    {
+      "key": "REFUSALS|REFUSAL_STOP_REASONS::lambda/engineering/runtime/harness/converse_loop.py,lambda/shared/product_extract_model.py",
+      "reason": "the stop reasons that are a model declining (7.607.00): shared/product_extract_model.py keeps the one home for the product extract; the harness's Converse loop runs in the engineering images, which ship without shared/product_extract_model.py (test_engineering_images.py SHIPPED_SHARED), so it keeps its own copy; test_engineering_model_fallback.py test_the_harnesss_refusals_are_the_product_extracts holds the two equal"
+    },
+    {
       "key": "PENDING::lambda/engineering/run_requests.py,lambda/shared/assist_jobs.py",
       "reason": "an engineering run request waiting for an administrator (engineering/run_requests.py, 7.53.00) and an assist job its worker has not claimed yet (shared/assist_jobs.py, voc-jobs): the same word for two lifecycles whose states move apart (a request is confirmed, declined or expired; a job runs, then completes or fails)"
     },

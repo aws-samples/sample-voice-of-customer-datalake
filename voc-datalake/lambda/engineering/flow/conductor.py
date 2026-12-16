@@ -365,13 +365,13 @@ class Plan:
     outcome: str
     at: str = ''
     reason: str = ''
-    #: The run's task cap is reached (a board ``until: caps`` closes only then).
-    cap_reached: bool = False
     #: The gates' verdicts it was given (``BoardState.verdicts``), whether or not their turn has come.
     verdicts: Mapping[str, str] = field(default_factory=dict)
     #: (7.608.00) The plan checks' rounds it was given (``BoardState.plan_rounds``), to keep for the readers without
     #: the reviews (``FlowRecord.record_plan_rounds``).
     plan_rounds: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: The run's task cap is reached (a board ``until: caps`` closes only then).
+    cap_reached: bool = False
 
     def live(self) -> list[StepState]:
         return [state for state in self.steps.values() if state.status in LIVE]

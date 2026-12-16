@@ -22,7 +22,7 @@ LINT = Example('The linter fails on a file you did not touch.', 'Leave it and sa
 
 def content(instructions: str = INSTRUCTIONS, examples: tuple[Example, ...] = (FLAKY,),
             tools: tuple[str, ...] = TOOLS, model: str = SONNET, harness: str = 'converse') -> SkillContent:
-    return SkillContent(instructions, examples, tools, model, harness)
+    return SkillContent(instructions, examples, tools, harness=harness, model=model)
 
 
 def stricter(base: SkillContent | None = None) -> SkillContent:

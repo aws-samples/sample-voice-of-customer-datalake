@@ -106,8 +106,9 @@ def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_tha
     assert "    the plan reviewer judged the coordinator's plan plan-001.json: approve" in lines, text
     # (the plan the coordinator read is the approved one, the coordinator's own plan-001, its tasks then posted)
     assert '    the coordinator read the approved plan, coordinator-1\'s, and posted its task' in lines, text
-    assert any(line.startswith('    the builder ran node --test in the node image: exit code 0') and '# pass 5' in line
-               for line in lines), text
+    # (the count as either node --test default reporter prints it, TAP's or spec's: the node on PATH decides)
+    assert any(line.startswith('    the builder ran node --test in the node image: exit code 0')
+               and line.endswith(('# pass 5', '\N{INFORMATION SOURCE} pass 5')) for line in lines), text
     assert '    assert patch.touches_tests: FAIL (0 of 1 patches change a test)' in lines, text
     assert ('    the gate record: STOPPED (nothing_checked: the packs planned no check for the repository, so nothing '
             'judged the code); packs none') in lines, text

@@ -220,7 +220,7 @@ export interface RunModelOffer {
   readonly enabled: readonly string[]
 }
 
-export function parseRunModelOffer(raw: unknown): RunModelOffer {
+function parseRunModelOffer(raw: unknown): RunModelOffer {
   const record = isRecord(raw) ? raw : {}
   const roles = parseRegistry(raw).filter((card) => card.kind === 'role' && card.launchable)
   return { runsOn: Object.fromEntries(roles.map((card) => [card.id, card.runs_on])),

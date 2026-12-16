@@ -131,6 +131,20 @@ def listed(arguments: Mapping[str, Any], name: str, limit: int, kind: type, what
     return raw
 
 
+def run_keys(context: Built, prefix: str, limit: int) -> list[tuple[str, str]]:
+    """The run's keys under ``prefix`` (an agent's role lists its run's prefix only), with their times, at most
+    ``limit``: the listing the gate's and the plan's readers find their records by."""
+    found: list[tuple[str, str]] = []
+    token: str | None = None
+    while len(found) < limit:
+        page = context.store.list(prefix, token)
+        found += [(str(item['Key']), str(item.get('LastModified', ''))) for item in page.get('Contents', [])]
+        token = page.get('NextContinuationToken')
+        if not token:
+            break
+    return found[:limit]
+
+
 def _shards(arguments: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(check_sparse_path(path) for path in listed(arguments, 'shards', MAX_SHARDS, str, 'repository paths'))
 

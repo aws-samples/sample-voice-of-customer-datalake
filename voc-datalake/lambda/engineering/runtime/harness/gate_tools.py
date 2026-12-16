@@ -29,7 +29,7 @@ from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
 from engineering.runtime.checkpoints import agent_prefix
-from engineering.runtime.harness.coordinator import Built, Tool, offered, optional
+from engineering.runtime.harness.coordinator import Built, Tool, offered, optional, run_keys
 from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, SEVERITIES
 
 #: The gate packs' place in every image (templates/orchestration/images/*/Dockerfile ``VOC_GATES_DIR``).
@@ -126,20 +126,6 @@ def run_gate(context: Built) -> dict[str, Any]:
             'checks': [{**result.summary(), 'output': result.output[-MAX_CHECK_OUTPUT:]} for result in ran.results]}
 
 
-def _listed(context: Built, prefix: str) -> list[tuple[str, str]]:
-    """The run's keys under ``prefix`` (its role lists its run's prefix only), with their times, at most
-    ``MAX_LISTED``."""
-    found: list[tuple[str, str]] = []
-    token: str | None = None
-    while len(found) < MAX_LISTED:
-        page = context.store.list(prefix, token)
-        found += [(str(item['Key']), str(item.get('LastModified', ''))) for item in page.get('Contents', [])]
-        token = page.get('NextContinuationToken')
-        if not token:
-            break
-    return found[:MAX_LISTED]
-
-
 def _record_view(key: str, raw: bytes) -> dict[str, Any]:
     try:
         record = json.loads(raw)
@@ -161,7 +147,7 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
         keys = [key]
     else:
-        keys = [found for found, _at in sorted(_listed(context, agent_prefix(context.run_id, 'x')[:-2]),
+        keys = [found for found, _at in sorted(run_keys(context, agent_prefix(context.run_id, 'x')[:-2], MAX_LISTED),
                                                key=lambda item: item[1], reverse=True)
                 if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
     views = [_record_view(found, context.store.get(found, MAX_RECORD_BYTES)) for found in keys[:MAX_RECORDS]]
@@ -182,7 +168,7 @@ def _finding(line: str) -> dict[str, Any] | None:
 
 def read_findings(context: Built) -> list[dict[str, Any]]:
     """The run's findings at the task's commit, by the agent that wrote them, at most ``MAX_FINDINGS``."""
-    shards = [found for found, _at in sorted(_listed(context, agent_prefix(context.run_id, 'x')[:-2]))
+    shards = [found for found, _at in sorted(run_keys(context, agent_prefix(context.run_id, 'x')[:-2], MAX_LISTED))
               if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit][:MAX_SHARDS]
     findings: list[dict[str, Any]] = []
     for shard in shards:

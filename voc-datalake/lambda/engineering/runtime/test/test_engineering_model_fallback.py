@@ -9,7 +9,8 @@ import pytest
 
 from engineering.runtime.harness.converse_loop import FALLBACK, REFUSALS, ConverseAdapter, ModelDeclined
 from engineering.runtime.harness.ports import InboxMessage
-from engineering.runtime.test.harness_fakes import FakeBedrock, opened, use, world
+from engineering.runtime.test.harness_fakes import FakeBedrock, World, opened, use, world
+from engineering.runtime.test.harness_fakes import checkpoints as _checkpoints
 
 FABLE = 'global.anthropic.claude-fable-5-2'
 OPUS = 'global.anthropic.claude-opus-5-5'
@@ -31,8 +32,16 @@ class DecliningBedrock(FakeBedrock):
         return super().converse(**request)
 
 
-def _checkpoints(store: Any) -> list[dict[str, Any]]:
-    return [json.loads(body) for key, body in sorted(store.objects.items()) if '/_checkpoints/' in key]
+def _declining(tmp_path: Any, *declines: int) -> tuple[World, DecliningBedrock, ConverseAdapter]:
+    """A fixer's session, a Bedrock with no scripted answer that declines the calls ``declines`` names, and the
+    Converse loop on Fable over it."""
+    bedrock = DecliningBedrock([], declines=frozenset(declines))
+    return world(tmp_path), bedrock, ConverseAdapter(bedrock, FABLE)
+
+
+def _models(bedrock: FakeBedrock) -> list[str]:
+    """The model each request went to, in turn."""
+    return [request['modelId'] for request in bedrock.requests]
 
 
 def test_fable_falls_back_to_opus_and_converse_names_a_refusal_content_filtered():
@@ -41,12 +50,18 @@ def test_fable_falls_back_to_opus_and_converse_names_a_refusal_content_filtered(
     assert {'refusal', 'content_filtered'} == REFUSALS
 
 
+def test_the_harnesss_refusals_are_the_product_extracts():
+    # (the harness ships in the images without shared/, so it keeps its own copy: held here to the platform's)
+    from shared.product_extract_model import REFUSAL_STOP_REASONS
+    assert REFUSALS == REFUSAL_STOP_REASONS
+
+
 def test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes(tmp_path):
     w = world(tmp_path)
     bedrock = DecliningBedrock([[use('save_checkpoint', 't1', notes='split the parser', plan=['test'])],
                                 [use('finish', 't2', summary='fixed')]], declines=frozenset({1}))
     assert ConverseAdapter(bedrock, FABLE, effort='high').run(w.session) == 'done'
-    assert [request['modelId'] for request in bedrock.requests] == [FABLE, FABLE, OPUS]
+    assert _models(bedrock) == [FABLE, FABLE, OPUS]
     after = bedrock.requests[2]['messages']
     assert [message['role'] for message in after] == ['user']
     first = after[0]['content'][0]['text']
@@ -99,21 +114,19 @@ def test_a_refusal_with_no_fallback_is_a_crash_after_a_checkpoint(tmp_path):
 
 
 def test_the_fallback_declining_too_is_a_crash(tmp_path):
-    w = world(tmp_path)
-    bedrock = DecliningBedrock([], declines=frozenset({0, 1}))
+    w, bedrock, adapter = _declining(tmp_path, 0, 1)
     with pytest.raises(ModelDeclined, match=f'{OPUS} declined the request'):
-        ConverseAdapter(bedrock, FABLE).run(w.session)
-    assert [request['modelId'] for request in bedrock.requests] == [FABLE, OPUS]
+        adapter.run(w.session)
+    assert _models(bedrock) == [FABLE, OPUS]
 
 
 def test_a_session_falls_back_once_even_where_the_fallback_has_one(tmp_path, monkeypatch):
     from engineering.runtime.harness import converse_loop
     monkeypatch.setattr(converse_loop, 'FALLBACK', {FABLE: OPUS, OPUS: FABLE})
-    w = world(tmp_path)
-    bedrock = DecliningBedrock([], declines=frozenset({0, 1, 2}))
+    w, bedrock, adapter = _declining(tmp_path, 0, 1, 2)
     with pytest.raises(ModelDeclined, match=f'{OPUS} declined the request'):
-        ConverseAdapter(bedrock, FABLE).run(w.session)
-    assert [request['modelId'] for request in bedrock.requests] == [FABLE, OPUS]
+        adapter.run(w.session)
+    assert _models(bedrock) == [FABLE, OPUS]
 
 
 def test_a_thinking_block_goes_back_byte_for_byte_in_every_later_request(tmp_path):

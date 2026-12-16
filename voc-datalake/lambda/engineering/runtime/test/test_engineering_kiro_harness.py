@@ -100,6 +100,16 @@ def _finish(**extra: Any) -> dict[str, Any]:
     return {'tool': '@voc/finish', 'finish': True, **extra}
 
 
+def _one_turn(tmp_path: Path, model: str) -> tuple[World, str, Path]:
+    """A fixer's session on ``model``, its transcript kept, and a fake kiro-cli whose one turn finishes: the session,
+    the binary and its log."""
+    w = world(tmp_path)
+    w.session.context.model = model
+    _transcribed(w)
+    binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    return w, binary, log
+
+
 # -- prompt, the config, the environment ----------------------------------------------------------------------------
 
 
@@ -443,10 +453,7 @@ def test_kiros_name_for_a_claude_model(model_id, kiro):
 
 
 def test_a_session_runs_its_skills_model_then_its_effort_selected_after_the_agent(tmp_path):
-    w = world(tmp_path)
-    w.session.context.model = 'global.anthropic.claude-sonnet-5-5'
-    _transcribed(w)
-    binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    w, binary, log = _one_turn(tmp_path, 'global.anthropic.claude-sonnet-5-5')
     assert _adapter(binary, w).run(w.session) == 'done'
     home = Path(w.home) / '.voc' / 'kiro' / 'home'
     assert json.loads((home / '.kiro' / 'agents' / 'fixer.json').read_text())['model'] == 'claude-sonnet-5.5'
@@ -460,10 +467,7 @@ def test_a_session_runs_its_skills_model_then_its_effort_selected_after_the_agen
 
 def test_a_cards_effort_is_the_kiro_sessions_effort(tmp_path):
     # (7.607.00) The launch's --effort (the card's ``model.effort``) in place of the model's own level (medium for Opus).
-    w = world(tmp_path)
-    w.session.context.model = 'global.anthropic.claude-opus-5-5'
-    _transcribed(w)
-    binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    w, binary, log = _one_turn(tmp_path, 'global.anthropic.claude-opus-5-5')
     assert _adapter(binary, w, effort='high').run(w.session) == 'done'
     assert ([(e['configured'], e['value']) for e in _log(log) if 'configured' in e],
             w.session.context.status.step) == (
@@ -473,20 +477,14 @@ def test_a_cards_effort_is_the_kiro_sessions_effort(tmp_path):
 
 def test_a_cards_effort_never_reaches_a_kiro_model_the_table_does_not_name(tmp_path):
     # (7.607.00) A launch's chosen Kiro model outside KIRO_EFFORT runs at Kiro's own effort, whatever the card says.
-    w = world(tmp_path)
-    w.session.context.model = 'global.anthropic.claude-opus-5-5'
-    _transcribed(w)
-    binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    w, binary, log = _one_turn(tmp_path, 'global.anthropic.claude-opus-5-5')
     assert _adapter(binary, w, model='claude-sonnet-4.5', effort='max').run(w.session) == 'done'   # (offered, not in the table)
     assert ([e['configured'] for e in _log(log) if 'configured' in e],
             [e for e in _events(w) if e['kind'] == 'kiro_settings']) == (['mode', 'model'], [])
 
 
 def test_an_effort_kiro_runs_already_is_not_set_again(tmp_path):
-    w = world(tmp_path)
-    w.session.context.model = 'global.anthropic.claude-opus-5-5'   # (medium: Kiro's default after the model)
-    _transcribed(w)
-    binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    w, binary, log = _one_turn(tmp_path, 'global.anthropic.claude-opus-5-5')   # (medium: Kiro's default after the model)
     assert _adapter(binary, w).run(w.session) == 'done'
     assert [e['configured'] for e in _log(log) if 'configured' in e] == ['mode', 'model']
     assert w.session.context.status.step == 'kiro session started on claude-opus-5.5 at medium effort'

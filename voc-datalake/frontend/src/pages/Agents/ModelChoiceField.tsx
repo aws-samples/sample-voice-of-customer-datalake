@@ -63,7 +63,7 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
 
 /** A native role's other model: one of the Bedrock models this deployment enables beyond the named three (a choice
  * saved earlier that is none of them is shown, said not to be enabled). */
-function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice'>>) {
+function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice' | 'refuseUnoffered'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   const models = otherModelsOn(enabled ?? [], draft.other)
@@ -87,7 +87,7 @@ function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Prop
   )
 }
 
-function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice'>>) {
+function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice' | 'refuseUnoffered'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   // (7.607.00: a run on both harnesses too: an id the native roles are not enabled for is refused at its start)

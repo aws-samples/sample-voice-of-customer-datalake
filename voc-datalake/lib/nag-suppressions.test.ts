@@ -390,7 +390,10 @@ describe('cdk-nag acknowledgements', () => {
       // `ws/{one id}/scratch/voice/*` (the role's) and its reads of their `*/evidence.json` (the listings policy's).
       // 171 -> 172 (7.604.00, the owner's (d) (3)): voc-idempotency's DDB3, point-in-time recovery off on a one-hour
       // cache never restored (lib/stacks/core-stack.ts).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 172, used: 172 });
+      // 172 -> 173 (7.608.00, the plan check step): the engineering runtime's tick role reads the plan reviewers'
+      // reviews, `ws/*/runs/*/plan-reviewer-*/commits/*/_review/attempt-*/review.json`, read only
+      // (engineering-runtime-grants.ts grantPlanReviewReads, its IAM5).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 173, used: 173 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

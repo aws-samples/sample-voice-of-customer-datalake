@@ -26,6 +26,7 @@ from engineering.runtime.harness.tool_server import SessionFiles, answer, serve
 from engineering.runtime.harness.tools import ToolResult
 from engineering.runtime.liveness import PAUSED_EXIT_CODE as SUPERVISOR_PAUSED
 from engineering.runtime.test.harness_fakes import CUT_PATH, FakeBedrock, FakeBoard, opened, use, world
+from engineering.runtime.test.harness_fakes import checkpoints as _checkpoints
 
 FIXER = SKILLS['fixer']
 
@@ -57,10 +58,6 @@ def test_a_reply_cut_twice_is_a_crash_after_a_checkpoint(tmp_path):
     assert len(bedrock.requests) == 2
     assert _checkpoints(w.store)
     assert not os.path.exists(os.path.join(w.checkout, CUT_PATH))
-
-
-def _checkpoints(store: Any) -> list[dict[str, Any]]:
-    return [json.loads(body) for key, body in sorted(store.objects.items()) if '/_checkpoints/' in key]
 
 
 def test_the_converse_loop_runs_the_tools_until_finish_and_counts_tokens(tmp_path):

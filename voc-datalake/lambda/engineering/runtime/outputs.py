@@ -13,6 +13,7 @@ beside it) only.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any, Final
 
 from engineering.connectors.identity import WORKSPACE
@@ -347,11 +348,20 @@ def _plan_ids(raw: object, name: str, known: set[str], what: str) -> list[str]:
     return list(dict.fromkeys(raw))
 
 
+def text_list(raw: object, limit: int, accepts: Callable[[str], object]) -> list[str] | None:
+    """``raw`` as a list of 1-``limit`` strings, each one ``accepts`` takes; None for anything else (a model's
+    argument: the harness's ``run`` argv, a plan task's files)."""
+    if not isinstance(raw, list) or not 0 < len(raw) <= limit or not all(
+            isinstance(item, str) and accepts(item) for item in raw):
+        return None
+    return list(raw)
+
+
 def _plan_files(raw: object) -> list[str]:
-    if not isinstance(raw, list) or not 0 < len(raw) <= MAX_PLAN_FILES or not all(
-            isinstance(path, str) and PLAN_PATH.fullmatch(path) and '..' not in path.split('/') for path in raw):
+    files = text_list(raw, MAX_PLAN_FILES, lambda path: PLAN_PATH.fullmatch(path) and '..' not in path.split('/'))
+    if files is None:
         raise PlanError(f'files lists 1-{MAX_PLAN_FILES} repository paths (relative, no "..")')
-    return list(dict.fromkeys(raw))
+    return list(dict.fromkeys(files))
 
 
 def _requirement(raw: object) -> dict[str, str]:
