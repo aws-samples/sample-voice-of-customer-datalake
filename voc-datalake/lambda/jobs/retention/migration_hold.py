@@ -27,6 +27,15 @@ that hold still stands past its end: M3's freeze row, its holder and its ``hold_
 passed. Anything else (the row gone or lifted, another run's, a hold recorded again since) prints nothing. It writes
 nothing and takes no lock. A failed read prints the metric too (``hold_unread``), then raises: the schedule invokes
 the worker asynchronously and the worker never retries, so the alarm fails closed rather than silent.
+
+**The freeze check** (7.603.00, precondition (j)): an applied M3 run puts a one-time schedule just before its freeze
+row lands and pushes it forward on its renewals (a dead man's switch: scripts/workspaces/migrate_cutover.py
+``FreezeCheckWiring``; the schedule itself, scripts/workspaces/migrate_hold_alarm.py), which
+invokes this worker in ``migration_freeze_check`` mode with the freeze it was made for (``check_freeze``). It
+prints the same metric as ``freeze_left_standing`` only when that freeze still stands with no hold recorded on it and
+no live M3 holder of the migration lock (the run died or lost the lock), so a freeze nobody holds is never left
+silent; else nothing. It writes nothing and takes no lock; a failed read prints the metric (``freeze_unread``), then
+raises, as the hold check does.
 """
 from __future__ import annotations
 
@@ -185,7 +194,8 @@ def check_hold(workspaces: Any, event: dict[str, Any], now: datetime) -> dict[st
 
 
 #: (7.603.00, precondition (j)) The freeze check's mode (handler.py; its schedule: scripts/workspaces/
-#: migrate_hold_alarm.py ``FreezeCheck``) and its reasons, on the hold alarm's metric.
+#: migrate_hold_alarm.py ``freeze_schedule_name`` and ``freeze_check_input``) and its reasons, on the hold alarm's
+#: metric.
 MODE_FREEZE_CHECK: Final = 'migration_freeze_check'
 FREEZE_LEFT_STANDING: Final = 'freeze_left_standing'
 FREEZE_UNREAD: Final = 'freeze_unread'

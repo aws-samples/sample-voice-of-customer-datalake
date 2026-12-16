@@ -30,6 +30,8 @@ none is recorded, never counted one more. Due is judged as each copy is read (``
 is counted, a refusal, and the next run reads it again."""
 from __future__ import annotations
 
+# jscpd:ignore-start — the header the M3 checks' modules open with (migration_last_check.py's): this folder on the
+# path, then M2's steps, step 5's routes and the verify's reader.
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -43,6 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # this folder
 import migrate_copy as m2  # this folder: M2's steps, their store and the object half's walks
 import migration_routes as routes  # this folder: the packed digests' reader
 import migration_verify as verify  # this folder: the delta's records' reader and the verify's answers
+
+# jscpd:ignore-end of the header
 
 copier = m2.copier
 objects = m2.objects

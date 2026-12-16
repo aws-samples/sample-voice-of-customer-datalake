@@ -333,12 +333,9 @@ def last_check_rows(store: m2.Store, ws: str, renew: Callable[[], bool], *, at: 
                     steps: Mapping[str, tuple[str, tuple[str, ...]]] = m2.COPY_STEPS) -> dict[str, Any]:
     """The module docstring's rows check for default ``ws``, in the delta pass ``store.delta``, at the run's time
     ``at``: its answer."""
-    if not store.delta:
-        return {'status': verify.REFUSED, 'reason': verify.DELTA_ONLY}
-    digest_key = store.migration_key(ws, False)
-    if not digest_key:
-        return {'status': verify.REFUSED, 'reason': verify.NO_MIGRATION_KEY}
-    transforms = m2.copy_transforms(store, ws)
+    refused, digest_key, transforms = verify.delta_rows_opening(store, ws)
+    if refused is not None:
+        return refused
     differences: Counter[tuple[str, str, str]] = Counter()
     carries: list[dict[str, Any]] = []
     notes: dict[str, Counter[str]] = {'matched_in_default': Counter(), 'gone_both_sides': Counter()}

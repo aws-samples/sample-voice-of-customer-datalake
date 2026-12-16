@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Any, Final
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared.audit_rows import new_audit_row_put
 from shared.aws import (
     ONE_PER_WINDOW,
     TRANSACTION_CONFLICT,
@@ -534,10 +535,6 @@ def audit_pk(*, workspace: WorkspaceScope | None) -> str:
     return scoped_pk(workspace, AUDIT_PK)
 
 
-def _audit_entry(table_name: str, item: Mapping[str, Any]) -> dict[str, Any]:
-    return {'Put': {'TableName': table_name, 'Item': dict(item), 'ConditionExpression': 'attribute_not_exists(pk)'}}
-
-
 def _proposal_entry_of(table_name: str, key: Mapping[str, str], proposal: Mapping[str, Any], applied: list[str],
                        status: str, now: str) -> dict[str, Any]:
     """The proposal's write: the ``accepted`` marks and the status, conditional on the proposal still being open and
@@ -587,7 +584,7 @@ def _write_once(table: Any, project_id: str, key: Mapping[str, str], body: Mappi
         transact_project_actions(table, project_id, [
             _context_entry(table_name, project_id, state, write, actor, workspace=workspace),
             _proposal_entry_of(table_name, key, proposal, applied, status, now),
-            _audit_entry(table_name, _audit_item(project_id, proposal, applied, actor, now, workspace=workspace))],
+            new_audit_row_put(table_name, _audit_item(project_id, proposal, applied, actor, now, workspace=workspace))],
             workspace=workspace)
     except ClientError as error:
         if _cancelled(error, _CONTEXT_AT, _PROPOSAL_AT):

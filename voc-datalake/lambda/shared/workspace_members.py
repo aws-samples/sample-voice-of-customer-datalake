@@ -67,7 +67,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import playbooks
-from shared.audit_rows import put_new_audit_row
+from shared.audit_rows import new_audit_row_put, put_new_audit_row
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes
 from shared.dynamo_paging import iter_query
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
@@ -362,11 +362,6 @@ def _audit_row(context: WorkspaceContext, *, kind: str, actor: str, target: str,
     return row
 
 
-def _audit_put(table_name: str, row: Mapping[str, Any]) -> dict[str, Any]:
-    """An audit row's put inside a transaction, on a new key: it stands only if the change it records went through."""
-    return {'Put': {'TableName': table_name, 'Item': dict(row), 'ConditionExpression': 'attribute_not_exists(pk)'}}
-
-
 def audit_account_creation(table: Any, context: WorkspaceContext, actor: str, email: str) -> None:
     """The audit row of a new Cognito account an add is about to create (kind ``account_created``: the actor and the
     email's sha256; the account has no sub yet), written BEFORE ``AdminCreateUser``, so no account is made unrecorded
@@ -602,7 +597,7 @@ def remove_migration_member(table: Any, ws: str, sub: str, role: str, actor: str
                     'ConditionExpression': 'attribute_exists(pk) AND #role = :before',
                     'ExpressionAttributeNames': {'#role': 'role'}, 'ExpressionAttributeValues': {':before': role}}},
         {'Delete': {'TableName': table.name, 'Key': _user_key(ws, sub)}},
-        _migrating_check(table.name, ws, actor), _audit_put(table.name, audit)])
+        _migrating_check(table.name, ws, actor), new_audit_row_put(table.name, audit)])
     return changed or MIGRATION_REMOVED
 
 
@@ -628,7 +623,7 @@ def set_migration_role(table: Any, ws: str, sub: str, before: str, role: str, ac
         {'Update': {'TableName': table.name, 'Key': _user_key(ws, sub), 'UpdateExpression': 'SET #role = :after',
                     'ConditionExpression': 'attribute_exists(pk)',
                     'ExpressionAttributeNames': names, 'ExpressionAttributeValues': {':after': role}}},
-        _migrating_check(table.name, ws, actor), _audit_put(table.name, audit)])
+        _migrating_check(table.name, ws, actor), new_audit_row_put(table.name, audit)])
     return changed or MIGRATION_ROLE_SET
 
 

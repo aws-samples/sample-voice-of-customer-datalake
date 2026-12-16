@@ -697,6 +697,17 @@ def _apply_stop(stopped: Exception) -> dict[str, Any]:
     return _object_stop(stopped)
 
 
+def _page_stop(report: Callable[..., dict[str, Any]], ws: str, pages: int,
+               lock: LockState) -> Callable[..., dict[str, Any]]:
+    """A page loop's stop: its step's report of ``status`` for ``ws`` at ``pages`` (the pages done when the page
+    began), with the lock's state as shown, and the stop's own fields."""
+
+    def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
+        return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
+
+    return stop
+
+
 def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: LockState,
                      stop: Callable[..., dict[str, Any]],
                      differs: Callable[[str], dict[str, Any]] | None = None) -> dict[str, Any] | None:
@@ -4126,8 +4137,7 @@ def _walk_tables(store: Store, ws: str, holder: str, report: Callable[..., dict[
                 _still_migrating(store, ws)
                 walked.append(on_page(table, cursor, state, key))
 
-            def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
-                return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
+            stop = _page_stop(report, ws, pages, lock)
 
             def changed(family: str, stop: Callable[..., dict[str, Any]] = stop) -> dict[str, Any]:
                 return stop(m1.REFUSED, reason=FAMILY_DIFFERS, family=family)
@@ -4321,8 +4331,7 @@ def _walk_objects_gone(store: Store, ws: str, holder: str, report: Callable[...,
                                                                                           judged.gone), **state)
                 walked.append(judged.after)
 
-            def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
-                return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
+            stop = _page_stop(report, ws, pages, lock)
 
             try:
                 stopped = _held_or_stopped(store, holder, page, lock, stop)

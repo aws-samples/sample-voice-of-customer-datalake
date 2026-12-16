@@ -1,9 +1,7 @@
 """Why a source M3's delta found gone from the deployment went: ``erased`` or ``gone (no tombstone)`` (7.603.00;
-voc-lead's 04:41 and 10:16 of 12-15, the owner's 08:56 answers A and B). ONE rule, taken word for word from voc-mp-d's
-``erase_gone_copies`` (jobs/retention/gone_copies.py on voc-mp-d's branch, at cb93b0ae0, not yet on this one:
-``label_of``, ``erased_ids``, ``source_runs``, ``run_covering``), so M3's naming of the gone keys
-(scripts/workspaces/migrate_copy.py, migration_verify.py) and that mode judge whether a key's source was erased alike;
-that mode imports these at its rebase, and keeps its own rules of which copies it may delete (never an S3 import's).
+the owner's answers A and B of 12-15). ONE rule (``label_of``, ``erased_ids``, ``source_runs``,
+``run_covering``), so every reader of gone keys (scripts/workspaces/migrate_copy.py, migration_verify.py) judges
+whether a key's source was erased alike; a reader that deletes copies keeps its own rules of which it may delete.
 
 **A key names its deployment item** (``label_of``) in two families only: a Silver version,
 ``silver/{platform}/{feedback_id}/...``, outright; a per-item raw archive, ``raw/{platform}/{Y}/{M}/{D}/{stem}...``
@@ -16,8 +14,7 @@ tombstone, and rule B is what covers it.
 
 **A source is erased** (``label``) when a deployment tombstone of its item (``AUDIT#tombstone#{platform}`` /
 ``{feedback_id}``) has a mode of ``ERASED_MODES``, an erasure's or a retention window's, and was deleted after
-default's copy's newest version (A, with its time bound: ``tombstone_covers``, voc-lead's 14:16 and voc-mp-d's
-e57013360; a copy made after its item's erasure is not that erasure's, and a time unknown never covers). A key a
+default's copy's newest version (A, with its time bound: ``tombstone_covers``; a copy made after its item's erasure is not that erasure's, and a time unknown never covers). A key a
 tombstone covers but not by time is judged by rule B. Or, for a raw or Silver
 key (B), when a completed whole-source erasure of the deployment's own data (an ``AUDIT#retention`` run row: ``mode``
 ``erase``, ``field`` ``source``, ``status`` ``completed``, no ``workspace_id`` nor ``job_workspace_id``) swept the
@@ -40,7 +37,7 @@ from shared.feedback_keys import feedback_item_id
 from shared.migration_freeze import aware_time
 from shared.raw_versions import RAW_PREFIX, parse_item_key
 from shared.reprocess_jobs import STATUS_COMPLETED
-from shared.retention import raw_source_prefix, silver_source_prefix
+from shared.retention import JOB_WORKSPACE_FIELD, RETENTION_AUDIT_PK, raw_source_prefix, silver_source_prefix
 from shared.silver_provenance import SILVER_PREFIX
 from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WORKSPACE_FIELD
 
@@ -54,9 +51,6 @@ STEM_IS_FEEDBACK_ID: Final = frozenset({FEEDBACK_FORM_SOURCE})
 #: The tombstones whose source counts as erased: an erasure's, and a retention window's (the owner's A, 12-15 08:56,
 #: on D5: the deployment's own retention removed the source, and its copy goes the same way).
 ERASED_MODES: Final = frozenset({'erase', 'retention'})
-#: voc-retention's run rows (LOCKSTEP jobs/retention/runs.py ``AUDIT_PK``, ``JOB_WORKSPACE_FIELD``).
-RETENTION_AUDIT_PK: Final = 'AUDIT#retention'
-JOB_WORKSPACE_FIELD: Final = 'job_workspace_id'
 #: The audit rows of a whole-source erasure (the owner's B): runs.py ``write_audit``'s partition, its ``field``.
 SOURCE_RUN_FIELD: Final = 'source'
 #: The whole-source runs one read takes, at most (``SourceRunsTooMany`` past it; far fewer exist).
@@ -119,7 +113,7 @@ def erased_ids(aggregates: Any, labels: Sequence[tuple[str, str]]) -> dict[tuple
 
 def tombstone_covers(cover: Mapping[str, str], copied: datetime | None) -> bool:
     """Whether a tombstone (``erased_ids``) covers a copy whose newest version was made at ``copied``
-    (``newest_version``): only when its ``deleted_at`` is after it (rule A's time bound, voc-lead's 14:16, as rule B
+    (``newest_version``): only when its ``deleted_at`` is after it (rule A's time bound, as rule B
     bounds a run by its start: a copy made after the erasure is not that erasure's). False when either time is
     unknown (no versions read, an undated one, a tombstone with no time, or one with no offset)."""
     deleted = aware_time(cover.get('deleted_at'))
@@ -177,7 +171,7 @@ def run_covering(runs: Sequence[SourceRun], source: str, copied: datetime | None
 
 def newest_version(versions: Sequence[Mapping[str, Any]]) -> datetime | None:
     """A copy's newest version's time (its versions and delete markers of the exact key), None when any is undated or
-    there is none (LOCKSTEP gone_copies.py: every version dated)."""
+    there is none (every version dated)."""
     times = [at for at in (entry.get('LastModified') for entry in versions) if isinstance(at, datetime)]
     return max(times) if times and len(times) == len(versions) else None
 

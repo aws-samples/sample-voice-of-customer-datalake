@@ -26,7 +26,7 @@ D2, D3), with scripts/retention/rebuild_aggregates.py's own bucketing (the aggre
    items no longer give zeroed; the earliest-date watermark lowered). A row the aggregator wrote since the pass
    started refuses ``counters_conflicted`` (none is expected: default is not active).
 
-5. **The deployment's drift, a note** (voc-eval2's 23:52, voc-lead's 23:53 of 12-15): the deployment's own stored
+5. **The deployment's drift, a note**: the deployment's own stored
    counter rows read (``rebuild.load_existing``, the same filtered Scan of voc-aggregates as default's: no new grant)
    and compared with its items' totals from the pass; every metric family where they differ is named in the answer
    (``drift``, the families' names as codes, and ``drift_rows``; a stored row not 0 on a date no item counts drifts
@@ -39,6 +39,7 @@ waits out). Its answer is ``ready`` with a ``summary`` of counts, or the refusal
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -54,6 +55,7 @@ from retention_tools import rebuild, scan_all  # this folder: scripts/retention/
 
 from shared.ws_repo import WorkspaceScope
 
+LOGGER: Final = logging.getLogger(__name__)
 READY: Final = 'ready'
 REFUSED: Final = 'refused'
 STREAM_NOT_DRAINED: Final = 'stream_not_drained'
@@ -91,7 +93,8 @@ def mappings_live(lambda_client: Any, function_name: str) -> bool | None:
     None on an AWS error (not read, so never drained)."""
     try:
         mappings = lambda_client.list_event_source_mappings(FunctionName=function_name).get('EventSourceMappings')
-    except Exception:  # noqa: BLE001 - botocore's errors, imported lazily: refused by name
+    except Exception as error:  # noqa: BLE001 - any error: not read, so never live (logged by its type, then None)
+        LOGGER.warning('the stream mappings of %s could not be read (%s)', function_name, type(error).__name__)
         return None
     if not mappings:
         return False
@@ -109,7 +112,8 @@ def iterator_age_points(cloudwatch: Any, function_name: str, now: datetime) -> l
                            'Dimensions': [{'Name': 'FunctionName', 'Value': function_name}]},
                 'Period': AGE_PERIOD_SECONDS, 'Stat': 'Maximum'}}],
             StartTime=now - AGE_WINDOW, EndTime=now)
-    except Exception:  # noqa: BLE001 - botocore's errors, imported lazily: refused by name, never read as drained
+    except Exception as error:  # noqa: BLE001 - any error: not read, so never drained (logged by its type, then None)
+        LOGGER.warning('the IteratorAge of %s could not be read (%s)', function_name, type(error).__name__)
         return None
     results = answer.get('MetricDataResults') or []
     if len(results) != 1 or results[0].get('StatusCode') != 'Complete':

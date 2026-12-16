@@ -26,3 +26,10 @@ def put_new_audit_row(table: Any, item: Mapping[str, Any]) -> None:
         stored = table.get_item(Key={'pk': item['pk'], 'sk': item['sk']}, ConsistentRead=True).get('Item')
         if stored != dict(item):
             raise
+
+
+def new_audit_row_put(table_name: str, item: Mapping[str, Any]) -> dict[str, Any]:
+    """A transaction's Put of ``item``, a new audit row, on a new key only (``attribute_not_exists(pk)``): it stands
+    only if the change the transaction records went through, and never replaces a row (7.603.00: one copy for
+    shared/product_proposals.py's and shared/workspace_members.py's)."""
+    return {'Put': {'TableName': table_name, 'Item': dict(item), 'ConditionExpression': 'attribute_not_exists(pk)'}}

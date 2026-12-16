@@ -310,8 +310,8 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   again, removed by hand) is not that erasure's, and a time unknown (no versions, an undated one, no `deleted_at`, one
   with no offset) never covers. Such a key is judged by rule B (a whole-source run after every version), else
   `gone (no tombstone)`. `label` reads a copy's versions once, for a key a tombstone covers or some run's folder
-  holds, and the runs once, only when a raw or Silver key no tombstone covers by time is named. Unlike in
-  gone_copies.py, which read the versions already, that is one more paged ListObjectVersions for each named key a
+  holds, and the runs once, only when a raw or Silver key no tombstone covers by time is named. That is one
+  more paged ListObjectVersions for each named key a
   tombstone covers (at most the 100 named per report); a fault in it leaves the labels unread, by name. Tests
   (`test_gone_labels.py`): a tombstone before the copy, with no time or no offset keeps it; one after a two-version
   copy's newest erases it, one between keeps it; a stale tombstone under a later run leaves the copy to the run; the

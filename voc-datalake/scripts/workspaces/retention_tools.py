@@ -1,13 +1,13 @@
 """The two retention scripts M3's counters' rebuild uses (scripts/workspaces/migration_counters.py), typed for pyright
-without its configuration (7.603.00; voc-lead's 22:27 of 12-15: pyrightconfig.json is a sensitive file, so no
-``extraPaths`` entry): scripts/retention/rebuild_aggregates.py (the counters' own rebuild) and retention_common.py's
-``scan_all``.
+without a change to its configuration (7.603.00: pyrightconfig.json is a sensitive file, which no session edits, so
+it gets no ``extraPaths`` entry): scripts/retention/rebuild_aggregates.py (the counters' own rebuild) and
+retention_common.py's ``scan_all``.
 
-At run time both are loaded by path, from scripts/retention/, beside this folder, as the scripts there load each
-other. For pyright the same modules are read under ``TYPE_CHECKING`` by their path from voc-datalake/
-(``scripts.retention``, a namespace package it resolves from its root), so every name keeps its own type (no stub
-to drift, no ``ignore``). The modules are the same objects either way: a test that replaces one of their functions
-replaces it for the rebuild too."""
+At run time both are imported by name after scripts/retention/, beside this folder, is put on ``sys.path``, as the
+scripts there import each other. For pyright the same files are read under ``TYPE_CHECKING`` as
+``scripts.retention.*`` (a namespace package it resolves from voc-datalake/, its root), so every name keeps its own
+type (no stub to drift, no ``ignore``). At run time the rebuild takes the modules this one imported: a test that
+replaces one of their functions replaces it for the rebuild too."""
 from __future__ import annotations
 
 import sys

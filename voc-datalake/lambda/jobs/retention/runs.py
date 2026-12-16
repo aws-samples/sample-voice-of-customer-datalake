@@ -38,16 +38,17 @@ from shared.retention import (
     ERASURE_OPTIONAL_COUNTERS,
     GUARD_MALFORMED_COUNTER,
     INDEX_KEPT_COUNTER,
+    JOB_WORKSPACE_FIELD,
     NOT_ERASED_COUNTER,
     REKEY_KEY_FIELD,
 )
+from shared.retention import RETENTION_AUDIT_PK as AUDIT_PK  # (the run rows' partition, by its name here)
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 MODE_RETENTION: Final = 'retention'
 MODE_ERASE: Final = 'erase'
-AUDIT_PK: Final = 'AUDIT#retention'
 STATUS_QUEUED: Final = 'queued'
 STATUS_RUNNING: Final = 'running'
 #: The notice's ``job_type`` (shared/job_notices.py): the SPA's erasure panels listen for it.
@@ -145,7 +146,7 @@ EMAIL_FIELD: Final = 'email'
 # ``_named_workspace``); ``job_workspace_id`` and ``as_deployment_of`` (7.469.00): a default's job run as the
 # deployment's scope past the mark, its row default's (D4: the audit row says whose job it was).
 _AUDIT_OPTIONAL: Final = ('job_id', 'field', 'source', 'value_hash', 'cutoffs', 'legal_basis', 'legal_bases',
-                          'erased_sources', 'workspace_id', 'skipped', 'job_workspace_id', 'as_deployment_of')
+                          'erased_sources', 'workspace_id', 'skipped', JOB_WORKSPACE_FIELD, 'as_deployment_of')
 
 
 def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
@@ -405,10 +406,9 @@ def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, erro
     aggregates_table.put_item(Item=item)
 
 
-#: A job of the migration's default run as the deployment's scope past M3's mark (handler.py ``_as_the_deployment``):
-#: the workspace whose partition holds its job row, kept apart from ``workspace_id``, which the run then drops.
-JOB_WORKSPACE_FIELD: Final = 'job_workspace_id'
-#: On such a run (and carried at each hand-over): the marked default it runs for, reached as the deployment's copy.
+#: On a run of the migration's default as the deployment's scope (its job row's workspace in ``JOB_WORKSPACE_FIELD``,
+#: shared/retention.py's), and carried at each hand-over: the marked default it runs for, reached as the deployment's
+#: copy.
 AS_DEPLOYMENT_OF: Final = 'as_deployment_of'
 
 

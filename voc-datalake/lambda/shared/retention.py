@@ -156,6 +156,12 @@ WORKSPACE_ERASE_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email')
 NAMED_ERASE_FIELDS: Final = (*WORKSPACE_ERASE_FIELDS, SOURCE_FIELD)
 # The partition of erasure job rows in voc-aggregates (Settings starts them, voc-retention runs them).
 ERASURE_JOB_PK: Final = 'JOB#erasure'
+#: voc-retention's run rows' partition (jobs/retention/runs.py's audit rows; shared/gone_labels.py reads them back),
+#: and a job of the migration's default run as the deployment's scope past M3's mark (jobs/retention/handler.py
+#: ``_as_the_deployment``): the workspace whose partition holds its job row, kept apart from ``workspace_id``, which
+#: the run then drops (7.603.00: one home for both).
+RETENTION_AUDIT_PK: Final = 'AUDIT#retention'
+JOB_WORKSPACE_FIELD: Final = 'job_workspace_id'
 # Every job row's ``sk`` (and ``job_id``) starts with this; the partition's lock rows do not.
 ERASURE_JOB_PREFIX: Final = 'er_'
 # (7.538.00) A job id's shape, which every erasure id has (a fresh erasure's is its own job id).

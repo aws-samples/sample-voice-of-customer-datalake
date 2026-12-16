@@ -771,6 +771,54 @@
     {
       "key": "lambda/shared/deployment_freeze_routes.py::OUTSIDE_THE_ROWS",
       "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_REMOVED",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_ROLE_SET",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_CHANGED",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::my_workspaces_row_exists",
+      "reason": "M3's membership reads (7.603.00): set_migration_role's precondition read (my_workspaces_row_exists) and step 7's last check's audit reader (membership_ended_by_audit and its kinds, through migrate_copy.py's Store.membership_ended), reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/, outside every Lambda bundle, and its tests; beside the writes they check, on the module's own keys. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MEMBERSHIP_ENDED",
+      "reason": "M3's membership reads (7.603.00): set_migration_role's precondition read (my_workspaces_row_exists) and step 7's last check's audit reader (membership_ended_by_audit and its kinds, through migrate_copy.py's Store.membership_ended), reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/, outside every Lambda bundle, and its tests; beside the writes they check, on the module's own keys. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::membership_ended_by_audit",
+      "reason": "M3's membership reads (7.603.00): set_migration_role's precondition read (my_workspaces_row_exists) and step 7's last check's audit reader (membership_ended_by_audit and its kinds, through migrate_copy.py's Store.membership_ended), reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/, outside every Lambda bundle, and its tests; beside the writes they check, on the module's own keys. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::_migrating_check",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::_MIGRATING_AT",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::_migration_change",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::remove_migration_member",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::set_migration_role",
+      "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/shared/gone_labels.py",
+      "reason": "M3's labels of what is gone (7.603.00): its one caller is the operator's M3 runner, voc-datalake/scripts/workspaces/migrate_copy.py, outside every Lambda bundle (its delta-gone and objects-gone steps), and its tests. It lives in shared/ because it reads the deployment's own records as the Lambdas write them (shared/retention.py's run rows, the tombstones' keys), so a change to how they are written is seen in one folder. Removed with M3's runner, after the cut-over."
     }
   ]
 }

@@ -163,6 +163,20 @@ def held(store: m2.Store, ws: str, table: str, digest_key: bytes, renew: Callabl
             return judged
 
 
+def delta_rows_opening(store: m2.Store,
+                       ws: str) -> tuple[dict[str, Any] | None, bytes, dict[str, m2.copier.Transform]]:
+    """The opening of a rows pass over the delta for default ``ws`` (the last check's, the rollback's compare): its
+    refusal (no delta pass: ``DELTA_ONLY``; no migration key: ``NO_MIGRATION_KEY``), else None with the migration's
+    digest key and each family's copy rule as a dry run applies it (``m2.copy_transforms``). With a refusal the other
+    two are empty, and its callers return the refusal at once."""
+    if not store.delta:
+        return {'status': REFUSED, 'reason': DELTA_ONLY}, b'', {}
+    digest_key = store.migration_key(ws, False)
+    if not digest_key:
+        return {'status': REFUSED, 'reason': NO_MIGRATION_KEY}, b'', {}
+    return None, digest_key, m2.copy_transforms(store, ws)
+
+
 def steps_by_table(store: m2.Store, steps: Mapping[str, tuple[str, tuple[str, ...]]]) -> dict[str, list[str]]:
     by_table: dict[str, list[str]] = defaultdict(list)
     for step, (table, _families) in steps.items():

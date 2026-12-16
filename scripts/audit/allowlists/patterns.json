@@ -403,6 +403,12 @@
       "path": "voc-datalake/lambda/shared/deployment_freeze.py",
       "scope": "move_state",
       "reason": "a reader that only says less (route split, 7.566.00): a failed read is None, and its callers (deployment_moved, is_moved_default) fail closed and log; test_deployment_freeze.py pins that it logs and counts nothing itself"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/workspace_members.py",
+      "scope": "membership_ended_by_audit",
+      "reason": "early exit: it stops at the first audit row naming the member (newest first, a page at a time), and renews M3's hold before each page (before_page), which iter_query cannot call between pages; 7.603.00"
     }
   ]
 }

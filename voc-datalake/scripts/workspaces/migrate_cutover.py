@@ -7,7 +7,7 @@ migrate_mark.py's one transaction; once a mark exists no run lifts the freeze); 
 ``close_held``: scripts/workspaces/migrate_close.py's one transaction, which opens writes and lets the schedules
 take default), called by the opening (M3-5, scripts/workspaces/migrate_opening.py, 7.525.00: the routes, the
 counters, step 7's last check, ``open_writes``, then the close); and the hold (step 6, 7.533.00: ``run --hold`` ends
-after the routes, ``resume_step`` takes step 7 in a new run). M3-3b's verify, step 7's last check, M2's counters' rebuild and the
+after the routes, ``resume_step`` takes step 7 in a new run). M3-3b's verify, step 7's last check, M3's counters' rebuild and the
 opening's real steps are built (7.603.00, scripts/workspaces/migration_m3_checks.py and migration_wiring.py), and
 ``run --apply --hold`` and ``resume --apply`` run them (``applied_run``; their refusal lifted at 7.603.00, the
 owner's word of 12-14 20:25). Their preconditions are held at run time: M1's dry run (the freeze's opening, step 5)
@@ -1340,7 +1340,7 @@ def freeze_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
 def applied_run(aws: Any, deployment: m1.Deployment, store: Store, m2_store: m2.Store,
                 dry_run: Callable[[str | None], Mapping[str, Any]], *, step: str, hold_max: int, max_pages: int | None,
                 holder: str, now: Callable[[], datetime]) -> dict[str, Any]:
-    """``run --apply --hold`` and ``resume --apply`` on their real steps (7.603.00, piece 5d-3c;
+    """``run --apply --hold`` and ``resume --apply`` on their real steps (7.603.00;
     scripts/workspaces/migration_wiring.py): default's recorded plugins asked first, before any lock (none: refused
     ``plugins_not_recorded``, nothing written; no default: the run's own refusal, nothing else read); the participant
     tokens' cap sized from the table; the opening's steps built with this run's store, holder and clock; then
