@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_the_guard_reads_no_registry_for_a_page_without_the_family
-digest: 95b4ba859fcf1a9769cbee596c268238cca6a6743ff5c4d05181b95b0340e2ce
+digest: 8dca1bf0126e5b19492ca345031d6cf1f57c8476360d0372dde059f249dafcd7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `if not any(by_family.valu
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2259,7 +2259,7 @@
+@@ -2468,7 +2468,7 @@
  
      def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
          self.found, self.moves = None, {}  # never a page's state left from another: set only once this page passed
@@ -56,7 +56,7 @@ E
 E     At index 1 diff: ['PROJECT_IDS', 'COMMENT_SERIES_IDS'] != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_the_guard_reads_no_registry_for_a_page_without_the_family
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ A page holding none of the step's rows (``project_links``' pages of people and l
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.408.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.408.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_projects.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
-digest: 575172443df3f0095bd7fbba7e976dbc45660e0de197c3c574e443d3cf6baac7
+digest: c835bd4a910639b15cc229c16f53ece766db25832b794f06eeb68c7155088231
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a58e37060
-tree: 7f82ff698137a255dae972aefeae2240f42096fa
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 595 != 596
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
-========================= 1 failed, 1 warning in 0.20s =========================
+========================= 1 failed, 1 warning in 0.22s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.19s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
-digest: 4b1ce05c48fca399f977721872336de2d492b18f1c5283ed547a109afd74fdb4
+digest: 14047601563da98ed80625689a402ca6f27c352cb86875edc89b8eaadc4db81e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ The enable's two counts are swapped.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1199,7 +1199,7 @@
+@@ -1412,7 +1412,7 @@
              counts[SETTINGS_CLEARED] = counts.get(SETTINGS_CLEARED, 0) + 1
          for plugin in on:
              outcome = store.enable_plugin(ws, plugin)
@@ -66,40 +66,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:178: in test_the_report_counts_and_prints_no_value
+__________________ test_the_report_counts_and_prints_no_value __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:178: in test_the_report_counts_and_prints_no_value
+    assert (report['outcome'], report['plugins']) == (
 E   AssertionError: assert ('plugins_mig..._already': 4}) == ('plugins_mig..._already': 0})
 E     
 E     At index 1 diff: {'copied': 3, 'already': 0, 'enabled': 0, 'enabled_already': 4} != {'copied': 3, 'already': 0, 'enabled': 4, 'enabled_already': 0}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
-========================= 1 failed, 1 warning in 1.36s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
+============================== 1 failed in 1.92s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.47s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
+============================== 1 passed in 1.59s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.36s =========================
+============================== 1 passed in 2.08s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.69s ===============================
+```
 
 ## Reasons
 
@@ -114,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

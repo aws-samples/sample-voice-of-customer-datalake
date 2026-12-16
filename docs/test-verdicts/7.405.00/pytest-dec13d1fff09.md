@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_failed_first_put_raises_and_the_run_never_starts
-digest: f8b531a5315a90f2c4ee6517649657a82b2baa6d19adddc09e512fa04c2cdafb
+digest: 0d8d57c9b1535bb9494acfb7de4df4e233aa39f521bc3763a4d84ee977d8c8b8
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -53,37 +53,31 @@ diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py F                 [100%]
-voc-datalake/lambda/shared/test/test_scheduled_runs.py:106: in test_a_failed_first_put_raises_and_the_run_never_starts
+___________ test_a_failed_first_put_raises_and_the_run_never_starts ____________
+<scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py:106: in test_a_failed_first_put_raises_and_the_run_never_starts
+    with pytest.raises(ClientError), _run(table, 'agent_heartbeat', 'req-3'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ClientError
-FAILED voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_failed_first_put_raises_and_the_run_never_starts
-========================= 1 failed, 1 warning in 0.38s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_failed_first_put_raises_and_the_run_never_starts
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-After `scheduled_runs.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_failed_first_put_raises_and_the_run_never_starts
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.41s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +92,4 @@ voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

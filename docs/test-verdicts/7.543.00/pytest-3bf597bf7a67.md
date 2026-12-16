@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_rows_objects_go_before_the_row
-digest: 37e0c1c05695a41d9f4d227a2efb5077dd9ea83ab1f9f77ef96569b131bf6dfb
+digest: df977d96db000bd25562cbc308df2158f474427ad8009d8df0c450e62aa9672f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ A gone project row's copy is deleted before its objects' copies.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4044,7 +4044,8 @@
+@@ -4493,7 +4493,8 @@
          if family == DOCSHARES:  # a registry row's link first; each judged again as it stands now
              expiry, link = _link_first(store, ws, table, copy, counts, (held, noted, run))
              taken |= link
@@ -67,7 +67,7 @@ E
 E     - ready
 E     + refused
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_rows_objects_go_before_the_row
-========================= 1 failed, 1 warning in 1.31s =========================
+========================= 1 failed, 1 warning in 1.47s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+========================= 1 passed, 1 warning in 1.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
-========================= 1 passed, 1 warning in 1.26s =========================
+========================= 1 passed, 1 warning in 1.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
-========================= 1 passed, 1 warning in 1.28s =========================
+========================= 1 passed, 1 warning in 1.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -105,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.543.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.543.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

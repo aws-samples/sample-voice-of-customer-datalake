@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
+digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The report is written readable by others (0644, not 0600).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -1233,7 +1233,7 @@
+@@ -1302,7 +1302,7 @@
      folder.mkdir(mode=0o700, parents=True, exist_ok=True)
      if folder.resolve() == reports_dir.resolve():
          folder.chmod(0o700)
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 ____________________ test_the_report_is_its_operators_alone ____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:2175: in test_the_report_is_its_operators_alone
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:2178: in test_the_report_is_its_operators_alone
     assert written.stat().st_mode & 0o777 == 0o600
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11803412, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797131150, st_mtime=1797131150, st_ctime=1797131150).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=11803412, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797131150, st_mtime=1797131150, st_ctime=1797131150) = stat()
-E    +      where stat = PosixPath('<tmp>/test_the_report_is_its_operato0/reports/m1.json').stat
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11098358, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797379022, st_mtime=1797379022, st_ctime=1797379022).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=11098358, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797379022, st_mtime=1797379022, st_ctime=1797379022) = stat()
+E    +      where stat = PosixPath('<pytest-tmp>/test_the_report_is_its_operato0/reports/m1.json').stat
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -109,4 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.293.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

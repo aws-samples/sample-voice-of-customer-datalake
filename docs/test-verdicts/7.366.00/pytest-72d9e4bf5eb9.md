@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-digest: 5097ba3d14401cdfaaf943768212248f4ab01d4eb8039f51f4b222267c277529
+digest: 26b27ef93598e52263ee3dba682c69482e38626bda08726b101bece12a069c08
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -66,43 +66,38 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_each_watermark_is_listed_in_defaults_directory
+_____________ test_each_watermark_is_listed_in_defaults_directory ______________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_each_watermark_is_listed_in_defaults_directory
+    assert listed == {tuple(watermark_directory_key(scope, 'webscraper', 'example-site').values()),
 E   AssertionError: assert {('WS#ws_01M9...#webscraper')} == {('WS#ws_01M9...xample-site')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M9JFJY5EJSX4WQ6KY00JP2K9#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
-E     ('WS#ws_01M9JFJY5EJSX4WQ6KY00JP2K9#WATERMARK_KEYS', 'example-site#webscraper')
+E     ('WS#ws_01M9ZBJH5ASK9D5WW6QMSTW6D6#WATERMARK_KEYS', 'example-site#webscraper')
+E     ('WS#ws_01M9ZBJH5ASK9D5WW6QMSTW6D6#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
 E     Extra items in the right set:
-E     ('WS#ws_01M9JFJY5EJSX4WQ6KY00JP2K9#WATERMARK_KEYS', 'webscraper#example-site')
-E     ('WS#ws_01M9JFJY5EJSX4WQ6KY00JP2K9#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
+E     ('WS#ws_01M9ZBJH5ASK9D5WW6QMSTW6D6#WATERMARK_KEYS', 'webscraper#example-site')
+E     ('WS#ws_01M9ZBJH5ASK9D5WW6QMSTW6D6#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
+============================== 1 failed in 1.16s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+============================== 1 passed in 1.07s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.10s ===============================
+```
 
 ## Reasons
 
@@ -117,3 +112,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

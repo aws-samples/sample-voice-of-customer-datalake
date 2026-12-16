@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
+digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -33,57 +33,43 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 M1's work kinds lose `job_runs` (`migration_quiet.py` `WORK`): the recording jobs' runs under way are no longer read, as before 7.404.00, so precondition 6's skipping jobs have no reader again.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -86,7 +86,7 @@
- ENGINEERING_RUNS_PK: Final = 'WS#default#RUNS'
- #: The kinds of work, in the report's order.
- WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
--               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs')
-+               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'engineering_runs')
- 
- 
- def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
+@@ -96,1 +96,1 @@
+-               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs',
++               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'engineering_runs',  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:707: in test_each_declared_blocker_is_still_unbuilt
+_________________ test_each_declared_blocker_is_still_unbuilt __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:707: in test_each_declared_blocker_is_still_unbuilt
+    assert {'scheduled_runs', 'job_runs'} <= set(script.quiet.WORK)
 E   AssertionError: assert {'job_runs', 'scheduled_runs'} <= {'agent_runs'..., 'jobs', ...}
 E     
 E     Extra items in the left set:
 E     'job_runs'
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-========================= 1 failed, 1 warning in 0.44s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 failed in 1.28s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 passed in 1.25s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+============================== 1 passed in 0.91s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -117,6 +103,6 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.286.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76), for its own evaluator, voc-eval2: 7.580.00 emptied `DECLARED` (family_forms, the last declared blocker, now has its tie in its own file), which moved this test's digest. The earlier Break lifted the engineering flows' refusal, which only the family_forms line showed, so the Break here is new, on another rule the test still holds: it asserts that `DECLARED` stays empty, and that each blocker no longer declared stays built (M1 reads the scheduled and recorded runs, each recording job's handler opens its record, the heartbeat walks the engineering scope's workspace). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (WORK gained 'voice_sessions' on a third line; only 'job_runs' is dropped (line 96)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

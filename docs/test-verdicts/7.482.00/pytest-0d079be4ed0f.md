@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_rerun_copies_nothing_twice
-digest: 039f2393b2cb5103be394033ce390dce558c5dbaba34f12455daf092573f3146
+digest: cd321c574692fe6db7ebcfb7373ec3fadf6aa384b0e73f35354db90536f5a84b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a finished participant-asks walk is walked again on a rerun (the checkpoint chec
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2737,7 +2737,7 @@
+@@ -2995,7 +2995,7 @@
      state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, copier.walk_step(step, store.delta))),
                             names, objects=ROW_OBJECT_STEPS.get(step, frozenset()), delta=bool(store.delta))
      families, cursor, pages = state.families, state.cursor, state.pages
@@ -58,7 +58,7 @@ E
 E     - ready
 E     + refused
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_rerun_copies_nothing_twice
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 - **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 39 (at b00a9ee68) as 7.482.00, taken for voc-eval3/1 (voc-lead's 05:14 split: the delta-world moves of f949d4a93): a later carry edited this test's file or its chain, which moved its digest.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.482.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

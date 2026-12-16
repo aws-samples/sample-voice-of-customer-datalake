@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
-digest: 0febf7f00cb70067cf61febab317b7c4914fefa9697bb3b159e132967fb04945
+digest: 9638dd11759273d73fce1f5715454716904a5da1f97edf253a1da6aaae928cde
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M1 looks for the engineering bucket under another logical id.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -696,7 +696,7 @@
+@@ -718,7 +718,7 @@
  #: core-buckets.ts): the inbound mail of email intake, a blocker's (any object refuses), and the engineering agents'
  #: workspace, counted by key since 3g3-c Option A (``ENGINEERING_BUCKET``, ``engineering_bucket_counts``).
  BLOCKER_BUCKETS: Final[Mapping[str, str]] = {'inbound email': 'InboundEmailBucket',
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py F [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:390: in test_the_bucket_is_the_stacks_engineering_workspace_bucket
+__________ test_the_bucket_is_the_stacks_engineering_workspace_bucket __________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:390: in test_the_bucket_is_the_stacks_engineering_workspace_bucket
+    assert found([*resources, bucket('EngineeringWorkspaceBucket', 'eng')]) == 'eng'
 E   AssertionError: assert None == 'eng'
-E    +  where None = <function test_the_bucket_is_the_stacks_engineering_workspace_bucket.<locals>.found at 0xe5c4593eeda0>([{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket0A1B2C3D', 'PhysicalResourceId': 'raw'}, {'Res...ourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'EngineeringWorkspaceBucket0A1B2C3D', 'PhysicalResourceId': 'eng'}])
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
-========================= 1 failed, 1 warning in 0.56s =========================
+E    +  where None = <function test_the_bucket_is_the_stacks_engineering_workspace_bucket.<locals>.found at 0xf6a3c6369d20>([{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket0A1B2C3D', 'PhysicalResourceId': 'raw'}, {'Res...ourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'EngineeringWorkspaceBucket0A1B2C3D', 'PhysicalResourceId': 'eng'}])
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+============================== 1 passed in 0.72s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -94,8 +87,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76): 7.580.00 (3g3-c slice 2b) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

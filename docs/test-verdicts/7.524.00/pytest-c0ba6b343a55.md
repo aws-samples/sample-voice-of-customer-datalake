@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_library_is_applied_and_its_stop_is_named
-digest: f0ab0ac6b4a57e1ec8712cc2b73ad1de62673909852023235b517fb7dbadd899
+digest: 54483c5b55a123842de0e6a1a48e6a81511eff0c9ac9d6dc871d43970987d086
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,49 +39,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The verdict's unplaced check no longer exempts 'library#chunks_kept', so that count reads as an unplaced family (Refitted at train 39, b00a9ee68: the unplaced rule's line gained the personas' `NOT_A_PERSONA` (7.531.00).) (Refitted at train 47's (A), 688a5a0a4: gone_verdict's unplaced rule gained NOT_A_ROUTE and PROJECT_DELETING; CHUNKS_KEPT is taken out of its exemptions as before (reflowed so the comprehension's first line changes).) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3794,3 +3794,3 @@
+@@ -4053,8 +4053,8 @@
+     the deployment, then a family whose apply is not built (none since 7.543.00: a guard). ``gone``
+     counts every family found, by family, no key, so one walk under the freeze shows them all."""
+     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
 -    unplaced = {family: count for family, count in gone.items()
 -                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT, NOT_A_PERSONA, NOT_A_ROUTE, PROJECT_DELETING))
--                and (family in GONE_UNPLACED or family not in GONE_POLICY)}
 +    unplaced = {family: count for family, count in gone.items() if not family.endswith(
 +                    (NO_TTL, PINS_KEPT, NOT_A_PERSONA, NOT_A_ROUTE, PROJECT_DELETING))
-+                and (family in GONE_UNPLACED or family not in GONE_POLICY)}
+                 and (family in GONE_UNPLACED or family not in GONE_POLICY)}
+     kept = {family: count for family, count in gone.items()
+             if GONE_POLICY.get(family) == GONE_STOP or family.endswith((NO_TTL, NOT_A_PERSONA, NOT_A_ROUTE))}
 ```
 
 ## Red
 
 ```
-______________ test_the_library_is_applied_and_its_stop_is_named _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:408: in test_the_library_is_applied_and_its_stop_is_named
-    assert script.gone_verdict({'library#chunks_kept': 1}) == {
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py F     [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:408: in test_the_library_is_applied_and_its_stop_is_named
 E   AssertionError: assert {'reason': 'd...nks_kept': 1}} == {'reason': 'd...nks_kept': 1}}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'reason': 'delta_gone_unplaced'} != {'reason': 'delta_gone_chunks_kept'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_library_is_applied_and_its_stop_is_named
-============================== 1 failed in 0.50s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_library_is_applied_and_its_stop_is_named
+========================= 1 failed, 1 warning in 0.66s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_library_is_applied_and_its_stop_is_named
-============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +104,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

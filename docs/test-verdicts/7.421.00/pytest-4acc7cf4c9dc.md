@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already
-digest: b6dc60059d8292c1d38f300bd38a3850736122e28715fed78298cc78433dcb26
+digest: 9000eece50281574d59d137218f8975383faa1fa2650b74f70bd91ff3af07b6d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The row objects' hold is renewed once after the last object again (the code befo
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2930,8 +2930,10 @@
+@@ -3188,8 +3188,10 @@
      ``If-Match`` on the copy compared; ``objects_recopied``) before its rows, so a row put again never names the old
      copy; a copy changed since it was compared stops the page (``object_differs``)."""
      copy = store.recopy_row_object if store.delta else store.copy_row_object
@@ -62,7 +62,7 @@ E
 E     Right contains 3 more items, first extra item: 'migration-m2-obj123'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already
-============================== 1 failed in 1.16s ===============================
+============================== 1 failed in 1.33s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already
-============================== 1 passed in 1.31s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 1.43s ===============================
 ```
 
 ## Reasons
@@ -95,5 +95,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objec
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.421.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.421.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

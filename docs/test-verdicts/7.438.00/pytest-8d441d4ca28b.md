@@ -1,12 +1,12 @@
 ---
 item: 7.438.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_that_appears_before_the_new_puts_is_a_stop_in_the_delta
-digest: 75090134a72d52319c9689c35a60e5c11afc17f9c6c77c5005442c344c13039e
+digest: 03e194cfc4c6e54a9f6d0bc264e94c801d08426d6baba6739c75855e5aa18c39
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ _____ test_a_copy_that_appears_before_the_new_puts_is_a_stop_in_the_delta ______
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ObjectDiffers
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_that_appears_before_the_new_puts_is_a_stop_in_the_delta
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.98s ===============================
 ```
 
 ## Green
@@ -68,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_that_appears_before_the_new_puts_is_a_stop_in_the_delta
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 1.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.442.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_another_workspaces_session_and_one_no_pointer_names_are_left
-digest: b10f772d2fd0aaa226896f4d2252e8414a606fe95be739b4a7fe7c4bb97528b5
+digest: eb213996e0bc12e9b1f8fe2f35799fa1e00050fc229f008266174d5f0ef83f53
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -45,13 +45,13 @@ Another workspace's session is taken for the deployment's and overwritten (three
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -369,1 +369,1 @@
+@@ -445,1 +445,1 @@
 -    elif current is not None:
 +    elif False:
-@@ -429,1 +429,1 @@
+@@ -558,1 +558,1 @@
 -    if current is not None and current != ws:
 +    if False:
-@@ -726,5 +726,6 @@
+@@ -855,5 +855,6 @@
 -        held = ''.join(f' AND #e{index} = :e{index}' for index in range(len(expect)))
 -        return _written(lambda: resource.Table(tables[table]).update_item(
 -            Key=key, UpdateExpression='SET #attribute = :value',
@@ -78,7 +78,7 @@ E     ?                             ^
 E     + ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8
 E     ?                             ^
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_another_workspaces_session_and_one_no_pointer_names_are_left
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
@@ -87,15 +87,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_another_workspaces_session_and_one_no_pointer_names_are_left
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ## Reasons
@@ -106,4 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

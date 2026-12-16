@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_main_refuses_run_apply_without_hold_before_reading_the_stacks
-digest: f975b826f2cdbd793b4e9eebe5cf941ebbce219740e04b4f2214f27900e7dfe6
+digest: 3c303c56173bd5ff7346425be1153d214132ce673af67edbbd8ff05a60d0f383
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The command line still refuses `run --apply` without `--hold` before any read, but under the old runs_after_m3_2 reason, not run_apply_needs_hold.
+The command line still refuses `run --apply` without --hold before any read, but under the erasure panel gap's reason instead of run_apply_needs_hold.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1193,7 +1193,7 @@
-         if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read
-             return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
-         if options.step == RUN and options.apply and not options.hold:   # the switch is deployed during the hold
--            return run_apply_without_hold_refused(m1.utc_now)
-+            return run_apply_refused(m1.utc_now)  # voc-eval break
-         if options.step in (RUN, RESUME) and options.apply:
-             return run_apply_refused(m1.utc_now)
-         deployment = m1.read_deployment(aws, options.prefix)
+@@ -1329,7 +1329,7 @@
+ 
+ def run_apply_without_hold_refused(now: Callable[[], datetime]) -> dict[str, Any]:
+     """``run --apply``'s refusal without ``--hold`` (``RUN_APPLY_NEEDS_HOLD``), before any read."""
+-    return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUN_APPLY_NEEDS_HOLD)
++    return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=ERASURE_PANEL_GAP)  # voc-eval break
+ 
+ 
+ def freeze_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
 ```
 
 ## Red
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:122: in test_main_refuses_run_apply_without_hold_before_reading_the_stacks
-E   AssertionError: assert ('refused', '..._m3_2', 'run') == ('refused', '..._hold', 'run')
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:120: in test_main_refuses_run_apply_without_hold_before_reading_the_stacks
+E   AssertionError: assert ('refused', '...epted', 'run') == ('refused', '..._hold', 'run')
 E     
-E     At index 1 diff: 'runs_after_m3_2' != 'run_apply_needs_hold'
+E     At index 1 diff: 'erasure_panel_gap_unaccepted' != 'run_apply_needs_hold'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_main_refuses_run_apply_without_hold_before_reading_the_stacks
 ========================= 1 failed, 1 warning in 0.48s =========================
@@ -68,19 +68,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.

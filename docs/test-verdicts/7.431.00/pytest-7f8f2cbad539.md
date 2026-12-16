@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-digest: 930edf77edc95b4bd31c612d613023511c9e58cfd5690cf0656e153bc3d57cef
+digest: bc918365395c4a8d0290adedba513ebc36b73a393e96404cca806b0df032f614
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The cut-over checks M1 again under its freeze at once, without waiting out the l
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -430,1 +430,1 @@
+@@ -470,1 +470,1 @@
 -    if not wait_frozen(store, holder, wait):
 +    if not wait_frozen(store, holder, 0):
 ```
@@ -44,12 +44,12 @@ The cut-over checks M1 again under its freeze at once, without waiting out the l
 
 ```
 __________ test_the_wait_is_slept_in_parts_each_followed_by_a_renewal __________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:192: in test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:194: in test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
     assert sum(slept) == 960
 E   assert 0 == 960
 E    +  where 0 = sum([])
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

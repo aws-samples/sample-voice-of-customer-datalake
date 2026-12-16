@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
-digest: bef241ed858073dbab282b8e4862d6c50499f7feddbebdc98870ffbec7493a23
+digest: 3e61e5265851f2605ee3cae19fcb4fd74db2b3756d862ebb74e9bd73e40bcadd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -37,43 +37,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The board rate counters are placed kept (copied) instead of ttl. (Refitted by voc-eval2: voc-eval3's break changed the family table's line, a continuation line inside its tuple, which the gate reads as changing no code; the same rule on `_forms`' own return line.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -97,1 +97,1 @@
+@@ -94,7 +94,7 @@
+ 
+ def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
 -    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
 +    return tuple(Form(table, key, family, KEPT if family == 'feedback_board_rates' else kind, personal, sk, owner, names_sort_key) for key in keys)
+ 
+ 
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
 
 ```
-________ test_the_rate_counters_are_never_copied_and_m1_places_them_ttl ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:224: in test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
-    assert (form.family, form.kind) == ('feedback_board_rates', 'ttl')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:224: in test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
 E   AssertionError: assert ('feedback_bo...ates', 'kept') == ('feedback_bo...rates', 'ttl')
 E     
 E     At index 1 diff: 'kept' != 'ttl'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
-============================== 1 failed in 0.92s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_families.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_rate_counters_are_never_copied_and_m1_places_them_ttl
-============================== 1 passed in 0.91s ===============================
-```
-
-```
-============================== 1 passed in 1.09s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.10s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_board
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_an_engineering_agent_and_its_flow_move_like_any_other
-digest: c42fd2279ef095384036a095e90356295b112fdc1675991df66b33a18cf765ea
+digest: 629990e12bdb8f4ce4b02474bf15fc5029db553442b9fbe38420a16ed562be5a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_an_engineering_agent_and_its_flow_move_like_any_other
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_agents.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

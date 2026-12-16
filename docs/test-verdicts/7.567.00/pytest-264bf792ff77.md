@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_is_held_to_the_switch_too
-digest: f975b826f2cdbd793b4e9eebe5cf941ebbce219740e04b4f2214f27900e7dfe6
+digest: 3c303c56173bd5ff7346425be1153d214132ce673af67edbbd8ff05a60d0f383
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A resume of a step 7 that has already begun skips the release and projects' swit
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -881,7 +881,7 @@
+@@ -970,7 +970,7 @@
      if not is_m3s(frozen):
          return {'status': m1.REFUSED, 'reason': FREEZE_FOREIGN, 'workspace_id': default}
      held = _hold_checks(frozen, {'workspace_id': default, 'freeze_holder': frozen['holder']}, now)
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:105: in test_a_begun_step_7_is_held_to_the_switch_too
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:106: in test_a_begun_step_7_is_held_to_the_switch_too
 E   AssertionError: assert ('ready', Non...n-m3-run123']) == ('refused', '...itch_off', [])
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_is_held_to_the_switch_too
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

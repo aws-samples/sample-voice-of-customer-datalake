@@ -1,12 +1,12 @@
 ---
 item: 7.485.01
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_keys_listing_stops_at_its_page_cap
-digest: 8140ce2d51803780183ec9e4badac54e513525b94c31185530c4917b3904f351
+digest: d84b138387d9bc431887c807cb6f00da97fdf8abd8560ea9798d7dffa524f6f3
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_processed_expiry.py`, `raise MoreP
 diff --git a/voc-datalake/scripts/workspaces/migration_processed_expiry.py b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 --- a/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 +++ b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
-@@ -193,7 +193,7 @@
+@@ -194,7 +194,7 @@
          if not page.get('IsTruncated'):
              return
          request.update(KeyMarker=page['NextKeyMarker'], VersionIdMarker=page['NextVersionIdMarker'])
@@ -47,63 +47,41 @@ diff --git a/voc-datalake/scripts/workspaces/migration_processed_expiry.py b/voc
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_________________ test_the_keys_listing_stops_at_its_page_cap __________________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py F     [100%]
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:300: in test_the_keys_listing_stops_at_its_page_cap
-    with pytest.raises(expiry.MorePages):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE MorePages
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_keys_listing_stops_at_its_page_cap
-============================== 1 failed in 0.64s ===============================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_processed_expiry.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_keys_listing_stops_at_its_page_cap`: as its name says. Real path: the expiry's own pieces (scripts/workspaces/migration_processed_expiry.py) and the command's settle (scripts/workspaces/expire_processed.py) over moto's bucket and tables, or over the test's recording store where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha, one per rule (a fix whose tests drive its new store).
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

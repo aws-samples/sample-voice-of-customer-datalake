@@ -1,12 +1,12 @@
 ---
 item: 7.463.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-digest: fd96f7f384a71655c68b2747267395e6aeed66c882b4606f7d8e6ea72bf55a0c
+digest: a097fecf840a5379dd5b1e5fb5bd1bf611d1255bdd4607b71ed960cb6a906ec5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The guard is asked before the first page only.
 diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -675,7 +675,8 @@
+@@ -804,7 +804,8 @@
      """Default's saved link rows page by page; RouteStopped past ``max_pages`` (what it did not reach is kept)."""
      cursor: Cursor = None
      for _page in range(max_pages):
@@ -70,7 +70,7 @@ E
 E     At index 0 diff: 'ready' != 'stopped'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-========================= 1 failed, 1 warning in 0.65s =========================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
@@ -80,19 +80,19 @@ After `migration_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -106,3 +106,4 @@ voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.463.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

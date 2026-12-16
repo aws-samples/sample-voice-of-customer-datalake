@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-digest: 95b4ba859fcf1a9769cbee596c268238cca6a6743ff5c4d05181b95b0340e2ce
+digest: 8dca1bf0126e5b19492ca345031d6cf1f57c8476360d0372dde059f249dafcd7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2267,7 +2267,7 @@
+@@ -2476,7 +2476,7 @@
                                           store.query_partition(PROJECTS_TABLE, project_rules.SERIES_REGISTRY_PK))
          moves: dict[str, list[row_objects.Move]] = {}
          for name, rows in by_family.items():
@@ -56,7 +56,7 @@ E
 E     At index 1 diff: 'object_elsewhere' != 'object_not_moved'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -66,7 +66,7 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
@@ -78,7 +78,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval3: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

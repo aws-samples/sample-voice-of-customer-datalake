@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-digest: 52b7f26dde2f68e7ef310ac6fbcb9492df1e34d4520024933143fa01928f5cae
+digest: 441c4282ccc0cbe69af2dc5fc272567022f85e8f5a08e8078211c3766c4035d9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:170: in test_a_workspaces_ask_delete_releases_its_recipients_tokens
-E   AssertionError: assert {'pk': 'TOKEN#e50fb6d70026d5a17bed0cc629901f58d1bb06850d9ad44587676fe14927d16d', 'sk': 'RESPONSE', 'ask_id': 'ask_94b78acf44b7cf5c', 'person_id': 'per_f386a4b20fe44f56', ...} is None
-E    +  where {'pk': 'TOKEN#e50fb6d70026d5a17bed0cc629901f58d1bb06850d9ad44587676fe14927d16d', 'sk': 'RESPONSE', 'ask_id': 'ask_94b78acf44b7cf5c', 'person_id': 'per_f386a4b20fe44f56', ...} = resolve_token(dynamodb.Table(name='test-participants'), 'jkpMVTzQq1QxX1XKl8yH3Fyr-qi5fNvH', 'RESPONSE')
+E   AssertionError: assert {'pk': 'TOKEN#fd18856fe413f08f586e4188d7818c198ff3bc751bfb92f808c3161374047975', 'sk': 'RESPONSE', 'ask_id': 'ask_f454d04d21f31d85', 'person_id': 'per_81cf86e42cf78530', ...} is None
+E    +  where {'pk': 'TOKEN#fd18856fe413f08f586e4188d7818c198ff3bc751bfb92f808c3161374047975', 'sk': 'RESPONSE', 'ask_id': 'ask_f454d04d21f31d85', 'person_id': 'per_81cf86e42cf78530', ...} = resolve_token(dynamodb.Table(name='test-participants'), 'yQzeA7QQrhUGeSR-6YQjBTC4LoolsePP', 'RESPONSE')
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
-digest: 21e69c38933cd05648a019bdbbe51e0c9fee2bf922e4d4c94a28233759604edc
+digest: fc2ee2431b9a122c42ff8ede0c2d4798e781541478d4b7d58ded45c78e79585f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py F        [100%]
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py:45: in test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
+____ test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them ____
+<scratch>/voc-datalake/lambda/shared/test/test_migration_copy_listings.py:45: in test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
+    assert put == [{'pk': f'WS#{WS}#USERCTX_SUBS', 'sk': 'sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'},
 E   AssertionError: assert [{'pk': 'WS#w...30:00+00:00'}] == [{'pk': 'WS#w...30:00+00:00'}]
 E     
 E     At index 0 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USERCTX_SUBS', 'sk': 'USERCTX#sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'}, 'migrated_at': '2026-12-05T08:30:00+00:00'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USERCTX_SUBS', 'sk': 'sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'}, 'migrated_at': '2026-12-05T08:30:00+00:00'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
-========================= 1 failed, 1 warning in 0.38s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+============================== 1 passed in 0.67s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.63s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,4 @@ A person's objectives are listed by their sub, the key `put_my_context` writes. 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.346.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

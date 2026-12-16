@@ -1,12 +1,12 @@
 ---
 item: 7.443.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_every_marked_row_is_recorded_and_the_record_closed
-digest: f0bd95c1bd7b36288203a0c94010ff2cb525f07546439e948c6a4cbe17a065b9
+digest: b87e0718ecc0e4160a6d9122632dbf5db809ea97b3aa53940a61c9788139a2c3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A marked row is recorded as it was read, without its new mark. In the scratch tr
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -479,1 +479,1 @@
+@@ -608,1 +608,1 @@
 -                serving.append({**row, DELETED_AT: started})
 +                serving.append(row)
 ```
@@ -61,7 +61,7 @@ E
 E     At index 0 diff: '6c8e0a3f77ca06e871428257bf784201ab9847561a53a07f40ef8b6d87baad6b' != '4af2c5d4d35547dbb4212446bb640869e49fdc3f0d4e4a1a1fe9dfb2f333586c'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_every_marked_row_is_recorded_and_the_record_closed
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_every_marked_row_is_recorded_and_the_record_closed
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

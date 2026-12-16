@@ -1,12 +1,12 @@
 ---
 item: 7.531.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
-digest: e9ce2e6cacb0f247dc371d25d3ecae3fe488a21107a0d08e377e7d5a59d8b82a
+digest: b8444473598ebc1571198b698c27f2251d57ccf71c2221cc6c6c32740c352fc6
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,46 +39,56 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 An avatar copy's delete is counted but no longer checkpointed at once, so a stop before the next checkpoint loses its count. (Refitted at train 47's (A), 688a5a0a4: The count-then-noted pair now occurs three times (a project's objects too); the hunk takes the persona avatar copies' loop in _persona_avatar_first by its delete line.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4306,3 +4306,2 @@
--        if _delete_object_copy(store, ws, move, run, persona=persona) == row_objects.COPY_DELETED:
--            counts[counted] = counts.get(counted, 0) + 1
+@@ -4755,7 +4755,6 @@
+         move = row_objects.Move(key.removeprefix(f'ws/{ws}/'), key, PERSONA_LIBRARY, check_source=False)
+         if _delete_object_copy(store, ws, move, run, persona=persona) == row_objects.COPY_DELETED:
+             counts[counted] = counts.get(counted, 0) + 1
 -            noted()
-+        if _delete_object_copy(store, ws, move, run, persona=persona) == row_objects.COPY_DELETED:
-+            counts[counted] = counts.get(counted, 0) + 1
+ 
+ 
+ def _settled_pending(store: Store, ws: str, persona: str, listed: set[str], key: bytes, *,
 ```
 
 ## Red
 
 ```
-_ test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:245: in test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
-    assert (again['status'], again['objects_deleted']) == ('ready', {'company_personas': 2})
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:245: in test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
 E   AssertionError: assert ('ready', {'c...personas': 1}) == ('ready', {'c...personas': 2})
 E     
 E     At index 1 diff: {'company_personas': 1} != {'company_personas': 2}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
-============================== 1 failed in 1.18s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
+========================= 1 failed, 1 warning in 1.40s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once
-============================== 1 passed in 1.16s ===============================
-```
-
-```
-============================== 1 passed in 1.32s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.51s =========================
 ```
 
 ```
-============================== 1 passed in 1.12s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.40s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.37s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_persona
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

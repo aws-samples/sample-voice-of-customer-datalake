@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_step_7s_start_not_marked_stops_before_open_writes
-digest: 19802b16501014f90126e1a8edf78cd6629c6eec30eb6a3d64158c7d615cb9e3
+digest: 8cbccf8403eed9a58d0ca9f680d616e3c6abac0fc5da8116f44a7626a0cd0814
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -32,19 +32,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_opening.py b/voc-datalake/scripts/workspaces/migrate_opening.py
-index 00542b2a5..bbd088766 100644
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -185,9 +185,10 @@ def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_ho
+@@ -220,9 +220,10 @@
      # after it is resumed again whatever the hold's end (the rollback cannot undo a begun open_writes)
      if not _renewed(guard):
          return _stop(LOCK_LOST, STEP_OPENING_BEGUN)
 -    if not steps.store.mark_opening_begun(freeze_holder, steps.now().isoformat()):
--        return _stop(OPENING_NOT_MARKED, STEP_OPENING_BEGUN)
 +    marked = steps.store.mark_opening_begun(freeze_holder, steps.now().isoformat())  # voc-eval3 break
-     opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
++    opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
 +    if not marked:  # voc-eval3 break
-+        return _stop(OPENING_NOT_MARKED, STEP_OPENING_BEGUN)
+         return _stop(OPENING_NOT_MARKED, STEP_OPENING_BEGUN)
+-    opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
      if opened.get('status') != 'ready':
          return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
      # the check's answer handed to the close, never taken again after the saved links' delete
@@ -52,62 +51,39 @@ index 00542b2a5..bbd088766 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_step_7s_start_not_marked_stops_before_open_writes ____________
-voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:178: in test_step_7s_start_not_marked_stops_before_open_writes
-    assert 'open-writes' not in _steps_run(steps)   # the saved links never dropped
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert 'open-writes' not in ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...]
-E    +  where ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...] = _steps_run(<shared.test.test_migrate_opening.Steps object at 0xeb1697c9de80>)
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:187: in test_step_7s_start_not_marked_stops_before_open_writes
+E   AssertionError: assert 'open-writes' not in ['listing-name', 'tokens', 'participant-tokens', 'voice-sessions', 'deleted-projects', 'forms', ...]
+E    +  where ['listing-name', 'tokens', 'participant-tokens', 'voice-sessions', 'deleted-projects', 'forms', ...] = _steps_run(<shared.test.test_migrate_opening.Steps object at 0xe9500c63fe00>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_step_7s_start_not_marked_stops_before_open_writes
-============================== 1 failed in 0.43s ===============================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_opening.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.41s ===============================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -115,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

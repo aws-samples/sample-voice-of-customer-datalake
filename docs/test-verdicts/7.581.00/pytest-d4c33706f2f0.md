@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py]
-digest: f2b6f5cd62630c22c0ef25778f83b9d3508e15596d6d7390391d813a996a90c2
+digest: d38b5302088db91f21c76ca7caefc7dd0946b10ce0709f7186d98c608725f866
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,40 +34,54 @@ gate's own pinned command; pre-judged GO at bdcec3cc8 (voc-eval2's 02:17), judge
 Radar's tick is put back to reading the freeze alone. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/jobs/radar_scan/handler.py b/voc-datalake/lambda/jobs/radar_scan/handler.py
 --- a/voc-datalake/lambda/jobs/radar_scan/handler.py
 +++ b/voc-datalake/lambda/jobs/radar_scan/handler.py
-@@ -236,1 +236,1 @@
+@@ -234,7 +234,7 @@
+     if not WORKSPACES_TABLE:
+         raise ConfigurationError(
+             "Radar's scheduled tick needs WORKSPACES_TABLE to read the migration's freeze or the mark")
 -    return deployment_branch_closed(_tables(WORKSPACES_TABLE)[0], read_freeze=deployment_frozen)
 +    return deployment_frozen(_tables(WORKSPACES_TABLE)[0])  # voc-eval2 break
+ 
+ 
+ def fan_out() -> int:
 ```
 
 ## Red
 
 ```
-_ test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:177: in test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone
-    assert 'deployment_branch_closed' in called
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:177: in test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone
 E   AssertionError: assert 'deployment_branch_closed' in {'Budget', 'ConfigurationError', 'ExtractContext', 'ScanSources', 'Table', 'WorkspaceStatusCheck', ...}
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py]
-============================== 1 failed in 0.90s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py]
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py]
-============================== 1 passed in 0.84s ===============================
-```
-
-```
-============================== 1 passed in 0.84s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.35s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -79,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.p
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

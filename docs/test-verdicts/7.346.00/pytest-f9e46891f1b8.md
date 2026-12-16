@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-digest: 864305802ca4ff53ce908c74ef4d4ced4095557596eccdbb9ff521d2af705197
+digest: 3f95d99f3d0521ae3f13e5ef1c4672a35e4db26bae63f689ec87cd82e6b55b91
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,38 +48,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:79: in test_a_person_with_preferences_only_is_neither_copied_nor_listed
+_______ test_a_person_with_preferences_only_is_neither_copied_nor_listed _______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:79: in test_a_person_with_preferences_only_is_neither_copied_nor_listed
+    assert not any('sub-vi' in pk or sk == 'sub-vi' for pk, sk in copies_of(deployment))
 E   assert not True
-E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xe5c5be578d60>)
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-========================= 1 failed, 1 warning in 0.88s =========================
+E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xef127aa30c80>)
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
+============================== 1 failed in 1.13s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+============================== 1 passed in 1.20s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.25s ===============================
+```
 
 ## Reasons
 
@@ -90,3 +83,4 @@ A person who saved preferences but no objectives gets neither a copy nor a listi
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.346.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

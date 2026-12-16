@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
-digest: 93c871ff26858af99e15cdb4810d3beb550803f1739245404211c0a376001428
+digest: 8ede7c7213cb1fdb7d17ae812d9802847a60bd93ff24946a4c65ce490653a75f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Each page is counted as the one before it, so the checkpoint never moves past th
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2751,7 +2751,7 @@
+@@ -3009,7 +3009,7 @@
          stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
          try:
              after = _held_for_a_page(store, holder, partial(
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:332: in test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
+_ test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:332: in test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
+    assert done.get('outcome') == 'copied'
 E   AssertionError: assert None == 'copied'
-E    +  where None = <built-in method get of dict object at 0xe035efb11480>('outcome')
-E    +    where <built-in method get of dict object at 0xe035efb11480> = {'status': 'refused', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-11T12:00:00.821758+00:00', ...}.get
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
-========================= 1 failed, 1 warning in 0.95s =========================
+E    +  where None = <built-in method get of dict object at 0xe68c347ae540>('outcome')
+E    +    where <built-in method get of dict object at 0xe68c347ae540> = {'status': 'refused', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-16T12:00:00.859290+00:00', ...}.get
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
+============================== 1 failed in 1.17s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_two
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 1.05s =========================
+============================== 1 passed in 1.18s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.20s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.344.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

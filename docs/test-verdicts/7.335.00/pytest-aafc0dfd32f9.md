@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
-digest: 93c871ff26858af99e15cdb4810d3beb550803f1739245404211c0a376001428
+digest: 8ede7c7213cb1fdb7d17ae812d9802847a60bd93ff24946a4c65ce490653a75f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4820,7 +4820,8 @@
+@@ -5322,7 +5322,8 @@
  def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
      """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
      is taken (anything else raises)."""
@@ -51,43 +51,38 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:74: in test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
+__ test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else ___
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:74: in test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
+    assert report['families'] == {name: {'read': n, 'copied': n, 'already': 0, 'changed': 0}
 E   AssertionError: assert {'source_runs...ged': 0}, ...} == {'source_runs...ged': 0}, ...}
 E     
 E     Differing items:
-E     {'source_runs': {'read': 2, 'copied': 0, 'already': 2, 'changed': 0}} != {'source_runs': {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}}
 E     {'scraper_runs': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'scraper_runs': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
-E     {'circuits': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'circuits': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
-E     {'web_review_methods': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'web_review_methods': {'read': 1, 'copied': 1, 'already':...
+E     {'source_runs': {'read': 2, 'copied': 0, 'already': 2, 'changed': 0}} != {'source_runs': {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}}
+E     {'web_review_methods': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'web_review_methods': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
+E     {'import_runs': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'import_runs': {'read': 1, 'copied': 1, 'alr...
 E     
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
+E     ...Full output truncated, use '-vv' to show
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
+============================== 1 passed in 0.91s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+============================== 1 passed in 1.10s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.07s ===============================
+```
 
 ## Reasons
 
@@ -105,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.335.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (put_new now hands its conditional put to `_put_if`, which M3's `replace_ours` shares, so the break is in put_new). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.335.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

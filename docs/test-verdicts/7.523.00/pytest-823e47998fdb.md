@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
-digest: 080ca0323279a0efd68cdd4cb1bc7e6aaa922c347f847932d2b7acd3ed666258
+digest: 9b91676b30a66f399a7499a6fd9ec4f8ee2b4a810dab2593d9eb20403202de24
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -38,46 +38,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The judging walk never counts a gone pin form's kept pins. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3636,1 +3636,1 @@
+@@ -3895,7 +3895,7 @@
+         read += 1
+         if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
+             counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not _has_ttl(copy) else family
 -            if family == 'feedback_forms' and _pins_kept(store, ws, table, copy[copier.MIGRATED_FROM]):
 +            if False and family == 'feedback_forms' and _pins_kept(store, ws, table, copy[copier.MIGRATED_FROM]):
+                 counted = f'{family}{PINS_KEPT}'
+             if family == 'library' and _chunks_kept(store, table, copy[copier.MIGRATED_FROM]):
+                 counted = f'{family}{CHUNKS_KEPT}'
 ```
 
 ## Red
 
 ```
-_ test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:139: in test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
-    report = _stops_pins_kept(script, deployment, circuits=1)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:126: in _stops_pins_kept
-    assert (report['status'], report.get('reason'), report.get('gone')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py F       [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:139: in test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:126: in _stops_pins_kept
 E   AssertionError: assert ('refused', '...s_kept', None) == ('refused', '...ins_kept': 1})
 E     
 E     At index 2 diff: None != {'circuits': 1, 'feedback_forms#pins_kept': 1}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
-============================== 1 failed in 1.06s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing
-============================== 1 passed in 1.23s ===============================
-```
-
-```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py .       [100%]
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
 
 ```
-============================== 1 passed in 1.21s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py .       [100%]
+========================= 1 passed, 1 warning in 1.19s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py .       [100%]
+========================= 1 passed, 1 warning in 1.17s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

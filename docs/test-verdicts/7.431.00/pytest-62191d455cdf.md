@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-digest: fa14fc058f040bdcdb6e25ead65690dd0845d3960e4af06590cb551cc8a16e9e
+digest: c67ce15a439c22cc961fc7cae2baaaec4e17e6491b5fbcb727f05203f04a5c17
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -33,20 +33,11 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 Under the lock the row is not read again: an unfreeze that lifted it since the opening checks leaves no row put.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -426,9 +426,7 @@
-     again."""
-     if store.mark_row() is not None:
-         return report(m1.REFUSED, reason=MARKED, **shown)
--    frozen = store.freeze_row()
--    if frozen is not None and not is_m3s(frozen):
--        return report(m1.REFUSED, reason=FREEZE_FOREIGN, **shown)
-+    frozen = {'holder': holder} if shown.get('resumed') else store.freeze_row()  # voc-eval break: the opening's view
-     shown = {**shown, 'resumed': frozen is not None}
-     if frozen is None:
-         row = freeze_row_for(holder, now(), release=store.release(), operator=store.operator())
+@@ -463,1 +463,1 @@
+-    frozen, resumed, refused = _standing_freeze(store, holder, now)
++    frozen, resumed, refused = ({'holder': holder}, True, None) if shown.get('resumed') else _standing_freeze(store, holder, now)  # voc-eval2 break
 ```
 
 ## Red
@@ -60,7 +51,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
@@ -69,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -99,4 +90,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.431.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (the row's read again under the lock moved into _standing_freeze (called at line 463); the break takes the opening's view instead); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

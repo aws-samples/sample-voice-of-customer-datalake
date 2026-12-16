@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_without_the_engineering_agents_nothing_engineering_is_refused
-digest: 527b5f8ee3f2ba7a527e337b953326df8411e44ff54d0f13a0a1f2f82a34aead
+digest: 01bca829ffa6c061fac7a1570f06bd9eea33cf16c318d20bd348cec8ef633eed
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E
 E     - ready
 E     + refused
 FAILED voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_without_the_engineering_agents_nothing_engineering_is_refused
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_discard.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
 `test_without_the_engineering_agents_nothing_engineering_is_refused`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (33 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

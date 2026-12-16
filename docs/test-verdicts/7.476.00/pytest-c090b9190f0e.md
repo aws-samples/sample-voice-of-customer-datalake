@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_with_no_opening_is_refused_before_anything_is_read
-digest: 9e7221201fec218df65871327208cc6e0bdc61c253e1764316fb4d93c2881d22
+digest: 6b0b4c4a8d463b9888f283a579428b0abe02b1ed84ed20d2a17ed2fcb585c58f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `if verify is not None 
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -594,7 +594,7 @@
+@@ -658,7 +658,7 @@
      (``freeze_kept``), the run recorded, then the lock released."""
      runs = {name: m2.STEP_RUNS[name] for name in delta_steps()} if steps is None else dict(steps)
      report = m2.Reporter(RUN, apply, now)
@@ -50,12 +50,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:163: in test_a_verify_with_no_opening_is_refused_before_anything_is_read
+voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:164: in test_a_verify_with_no_opening_is_refused_before_anything_is_read
 E   AssertionError: assert None == 'opening_not_built'
-E    +  where None = <built-in method get of dict object at 0xfbbd7dc32400>('reason')
-E    +    where <built-in method get of dict object at 0xfbbd7dc32400> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +  where None = <built-in method get of dict object at 0xe1386df4f640>('reason')
+E    +    where <built-in method get of dict object at 0xe1386df4f640> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_with_no_opening_is_refused_before_anything_is_read
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

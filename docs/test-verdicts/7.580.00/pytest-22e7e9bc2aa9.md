@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_engineering_agents_without_voc_engineering_is_not_held
-digest: a6a2e2ccc1a5e398134139b014195c9286231d64635525d3278d4d20f98cd658
+digest: ad70202f88a8514bfb8262e3ae1445a3f5b1003688e13cc8a5e0f2409bbc1c7f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate drops its voc-engineering clause: engineering-agents is held even where
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2574,7 +2574,7 @@
+@@ -2788,7 +2788,7 @@
          if not store.has_table(table):
              # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
              return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
@@ -54,12 +54,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py F       [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:214: in test_engineering_agents_without_voc_engineering_is_not_held
 E   AssertionError: assert 'erasure_not_ready' != 'erasure_not_ready'
-E    +  where 'erasure_not_ready' = <built-in method get of dict object at 0xf7477a8d7a40>('reason')
-E    +    where <built-in method get of dict object at 0xf7477a8d7a40> = {'status': 'refused', 'step': 'engineering-agents', 'applied': True, 'checked_at': '2026-12-13T12:00:00.660120+00:00', ...}.get
-E    +      where {'status': 'refused', 'step': 'engineering-agents', 'applied': True, 'checked_at': '2026-12-13T12:00:00.660120+00:00', ...} = run_copy_step(<module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>, 'engineering-agents', Store(default_holder=<function store_for.<locals>.<lambda> at 0xf7477a579dd0>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<
-E    +        where Store(default_holder=<function store_for.<locals>.<lambda> at 0xf7477a579dd0>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xf7477a584930>, object_records=<function store_for.<locals>.<lambda> at 0xf7477a5849e0>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf7477a579dd0>, meta=<function store_fo...rkspaces'), aggr
+E    +  where 'erasure_not_ready' = <built-in method get of dict object at 0xe915d1f71a40>('reason')
+E    +    where <built-in method get of dict object at 0xe915d1f71a40> = {'status': 'refused', 'step': 'engineering-agents', 'applied': True, 'checked_at': '2026-12-16T12:00:00.880343+00:00', ...}.get
+E    +      where {'status': 'refused', 'step': 'engineering-agents', 'applied': True, 'checked_at': '2026-12-16T12:00:00.880343+00:00', ...} = run_copy_step(<module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>, 'engineering-agents', Store(default_holder=<function store_for.<locals>.<lambda> at 0xe915d15af690>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<
+E    +        where Store(default_holder=<function store_for.<locals>.<lambda> at 0xe915d15af690>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe915d15ca980>, object_records=<function store_for.<locals>.<lambda> at 0xe915d15caa30>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe915d15af690>, meta=<function store_fo...rkspaces'), aggr
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_engineering_agents_without_voc_engineering_is_not_held
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 57 at 8df117e84, staged tree 94f71b76 (voc-mp-e's helper split: `migrate_scripts.py` back as it was, the engineering steps' additions in `migrate_scripts_retention.py`), after the first record above, on the same break. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

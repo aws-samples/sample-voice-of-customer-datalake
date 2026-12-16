@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-digest: 108668abffa578f148c30f58cbfd040db2e1134c3b2dcba176d162882eb55d52
+digest: 7ff4482435f0f425c858de1bc4689fd6df69ea94057e861ced7df0389e39ea27
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -82,20 +82,14 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:93: in test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
 E   assert not True
-E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xfd9a5cfb4120>)
+E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xf2b2d4defbc0>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-========================= 1 failed, 1 warning in 0.95s =========================
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
 
 After `migration_families.py` and `migration_links.py` were copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
-```
 
 ```
 collected 1 item
@@ -106,7 +100,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -121,3 +121,4 @@ Routing a link to default is M3's: the deployment's link row keeps serving, unto
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.410.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_review_links.py), which moved its digest. The Break is the earlier verdict's own, all four hunks, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 49 (at 89ea56be8) as 7.410.00: 7.562.00 (89ea56be8) edited this test's file (the three review-link rewrites print their report on a failure), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.510.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_where_the_caller_names_none_is_refused
-digest: 4d8efddcefe8001191906383cb97c66f5aef45eafaac9ca54fc37fc92f47ad7c
+digest: 87e7f40c3de48e4fb17da880c981a350dd0c7ce719122bb56270492d3a3f994b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 81c410e7d..1fd38bf9b 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -913,9 +913,7 @@ def _add_one_digest(found: dict[str, set[str]], row: Mapping[str, Any], single:
+@@ -1126,9 +1126,7 @@
      """A one-digest record's ``digest`` added under ``single``, the family the caller names; a ``ValueError``
      where it names none (a step with no one-digest record, the plugins')."""
      if row.get('digest'):
@@ -50,63 +49,41 @@ index 81c410e7d..1fd38bf9b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_______ test_a_one_digest_record_where_the_caller_names_none_is_refused ________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py F [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py:31: in test_a_one_digest_record_where_the_caller_names_none_is_refused
-    with pytest.raises(ValueError, match="a one-digest record in a step that names no family for it"):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_where_the_caller_names_none_is_refused
-============================== 1 failed in 0.45s ===============================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A plugins' step has no one-digest record: one there is never filed under some family by default. Real path: M3's delta digests readers (scripts/workspaces/migrate_copy.py migration_digests, put_before, record_key) on the records the test builds; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

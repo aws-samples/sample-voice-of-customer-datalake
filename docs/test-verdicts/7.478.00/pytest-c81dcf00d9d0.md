@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
-digest: 609bca22d3dd6b18db80ba7f1433fe84f75b885f07cb038a1d6ec1d3c40b55f1
+digest: 543f499201a3bc7327ffaea5c9f44e5d26c793310624a3005ede61caa811a241
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -41,48 +41,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A delete's `pending` record is never written. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/expire_processed.py b/voc-datalake/scripts/workspaces/expire_processed.py
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -294,2 +294,4 @@
--        if state == expiry.DELETED:
--            tally.deleted += 1
+@@ -291,6 +291,8 @@
+     """One page's deletes, run under the page's hold: each due copy deleted with its record (``record_row``), a
+     delete counted as soon as it went through."""
+     def record(copy: expiry.Judged, state: str) -> None:
 +        if state == expiry.PENDING:
 +            return
-+        if state == expiry.DELETED:
-+            tally.deleted += 1
+         if state == expiry.DELETED:
+             tally.deleted += 1
+         store.put_record(record_row(ws, key, copy, state, holder=holder, release=release, at=now().isoformat()))
 ```
 
 ## Red
 
 ```
-_ test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after _
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:170: in test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
-    assert kinds == [('take', HOLDER), ('record', 'pending'), ('delete', 'a'), ('record', 'deleted'),
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py F               [100%]
+voc-datalake/lambda/shared/test/test_expire_processed.py:170: in test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
 E   AssertionError: assert [('take', 'mi...e', 'c'), ...] == [('take', 'mi...abc123'), ...]
 E     
 E     At index 1 diff: ('delete', 'a') != ('record', 'pending')
 E     Right contains 2 more items, first extra item: ('record', 'deleted')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
-============================== 1 failed in 0.49s ===============================
+FAILED voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `expire_processed.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_apply_deletes_each_due_copy_under_a_hold_per_page_with_its_record_before_and_after
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

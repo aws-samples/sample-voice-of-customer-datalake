@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_route_refused_with_a_header_has_a_class_of_its_own
-digest: 5740cf74a0141cb195225428fa2229afd2dc8ad1919101d18f8011124fd62af6
+digest: a6fdefe8e5011306e8151d0e7a453fce2cf1065279b354452a8617e8e38643c4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A new plan loses its placement after the move: a route the freeze refuses with a header is left in no class table (class_of still answers moved by its default). In the scratch tree: (Refitted at train 57, to the code as 3g3-c slice 2b left it: the same break of the same rule; the table is still at lines 496-502, but its reason text was reworded for slice D, so the old removed lines no longer match; emptying it is the same break.)
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/deployment_freeze_routes.py b/voc-datalake/lambda/shared/deployment_freeze_routes.py
 --- a/voc-datalake/lambda/shared/deployment_freeze_routes.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze_routes.py
-@@ -496,7 +496,1 @@
+@@ -499,13 +499,7 @@
+ 
+ #: The routes the freeze refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``) that after the move are
+ #: moved with the header honoured: refused naming no workspace (409 ``workspace_required``), going on with one.
 -MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
 -    'agents_handler.py': _place(
 -        "a new plan reads the header (_approval_workspace); its rows are kept, and its agents steps run "
@@ -47,38 +51,48 @@ A new plan loses its placement after the move: a route the freeze refuses with a
 -        'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
 -}
 +MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {}
+ 
+ _SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)
+ _MOVED_EVEN: Final = {route: placement for routes in MOVED_EVEN_WITH_A_HEADER.values()
 ```
 
 ## Red
 
 ```
-________ test_every_route_refused_with_a_header_has_a_class_of_its_own _________
-<scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py:187: in test_every_route_refused_with_a_header_has_a_class_of_its_own
-    assert sorted(_always_keys() - placed) == []
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_inventory.py F             [100%]
+voc-datalake/lambda/api/test/test_route_split_inventory.py:187: in test_every_route_refused_with_a_header_has_a_class_of_its_own
 E   AssertionError: assert [('agents_han...gents/plans')] == []
 E     
 E     Left contains one more item: ('agents_handler.py', 'POST /agents/plans')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_route_refused_with_a_header_has_a_class_of_its_own
-============================== 1 failed in 0.51s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_route_refused_with_a_header_has_a_class_of_its_own
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `deployment_freeze_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_route_refused_with_a_header_has_a_class_of_its_own
-============================== 1 passed in 0.48s ===============================
-```
-
-```
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_inventory.py .             [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_inventory.py .             [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_inventory.py .             [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::tes
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

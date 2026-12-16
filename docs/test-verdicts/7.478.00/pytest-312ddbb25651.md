@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-digest: 609bca22d3dd6b18db80ba7f1433fe84f75b885f07cb038a1d6ec1d3c40b55f1
+digest: 543f499201a3bc7327ffaea5c9f44e5d26c793310624a3005ede61caa811a241
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -40,48 +40,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 (Refitted at train 32 by voc-eval2, the same rule's break on today's code: 7.485.01 replaced `_settle_pending` with `_settle_open`.)
 
-An apply stopped at its page cap settles the pending records too. In the scratch tree:
-
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/expire_processed.py b/voc-datalake/scripts/workspaces/expire_processed.py
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -259,1 +259,3 @@
--    return stop(m1.READY, outcome=MORE_PAGES)
+@@ -256,6 +256,8 @@
+                     return stopped
+             return stop(m1.READY, outcome=EXPIRED if apply else WOULD_EXPIRE)
+         after = last
 +    if apply:
 +        _settle_open(store, ws, key, tally, (holder, release, max_pages), now=now, lock=lock, stop=stop)
-+    return stop(m1.READY, outcome=MORE_PAGES)
+     return stop(m1.READY, outcome=MORE_PAGES)
+ 
+ 
 ```
 
 ## Red
 
 ```
-_____________________ test_a_stopped_apply_settles_nothing _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:485: in test_a_stopped_apply_settles_nothing
-    assert (report['outcome'], _settled(report), world.settled) == ('more_pages', True, [])
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py F               [100%]
+voc-datalake/lambda/shared/test/test_expire_processed.py:485: in test_a_stopped_apply_settles_nothing
 E   AssertionError: assert ('more_pages'...: 'v9', ...}]) == ('more_pages', True, [])
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-============================== 1 failed in 0.48s ===============================
+FAILED voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `expire_processed.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

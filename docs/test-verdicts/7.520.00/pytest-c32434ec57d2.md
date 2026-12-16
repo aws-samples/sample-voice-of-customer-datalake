@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
-digest: bef241ed858073dbab282b8e4862d6c50499f7feddbebdc98870ffbec7493a23
+digest: 3e61e5265851f2605ee3cae19fcb4fd74db2b3756d862ebb74e9bd73e40bcadd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -37,45 +37,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 No boards builds a row. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) (Refitted at train 39, 529f652d: 7.535.00's board rebuild answers `NO_BOARDS` with its list of boards with no copy; the same condition otherwise.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_feature_boards.py b/voc-datalake/scripts/workspaces/migration_feature_boards.py
 --- a/voc-datalake/scripts/workspaces/migration_feature_boards.py
 +++ b/voc-datalake/scripts/workspaces/migration_feature_boards.py
-@@ -280,2 +280,2 @@
+@@ -277,7 +277,7 @@
+     or ``no_boards`` (no listed board: nothing written), with the listed boards that have no copy in default yet, left
+     out of the row (only narrower for it; the report's ``boards_without_copy``). Refused before any write: a union past
+     the row's bounds (``board_audience_unbuilt``)."""
 -    if not ids:
--        return NO_BOARDS, []
 +    if False:
-+        return NO_BOARDS, []
+         return NO_BOARDS, []
+     boards: list[Mapping[str, Any]] = []
+     missing: list[str] = []
 ```
 
 ## Red
 
 ```
-_____ test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so ______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:355: in test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
-    assert (report['board_audience'], report['families']['feedback_boards']['read']) == ('no_boards', 0)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:355: in test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
 E   AssertionError: assert ('rebuilt', 0) == ('no_boards', 0)
 E     
 E     At index 0 diff: 'rebuilt' != 'no_boards'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
-============================== 1 failed in 0.87s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_feature_boards.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.12s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_board
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-digest: b6dc60059d8292c1d38f300bd38a3850736122e28715fed78298cc78433dcb26
+digest: 9000eece50281574d59d137218f8975383faa1fa2650b74f70bd91ff3af07b6d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:247: in test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-E   AssertionError: assert (Decimal('4')...53827368d76']) == (4, ['1cb628e...afd6c544004'])
+________ test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers ________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:247: in test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
+    assert (record['object_count'], sorted(digests)) == (4, sorted(expected))
+E   AssertionError: assert (Decimal('4')...7b829389b5e']) == (4, ['39cc776...969bff936c7'])
 E     
-E     At index 1 diff: ['2ea58c341957de0ab323f8e6acb97b82744a572f7d8913d0edda7ec47e18e90c', '3ffe19de1bbffb493c2b9f62b01b6a64eac5f4767abae12c06cf116f91d18dcb', '57bb5e6b79c9079230bbb88945c0f48491160fc68d8bf55dcd8d3a76d356c177', 'bb8997d4d149c647b5cd9791bc0c3411042ba6f9a2b19c2b503c553827368d76'] != ['1cb628e8e0ef3d390d63664099596a80d27a2ca85ca0390819b9a8f7b0cad36e', '2fa012b39063272508bd37866185daa
+E     At index 1 diff: ['233bee4555803afbda262d6832220ede187a4b2171b45f4eb60199ec2113f3a6', '59bdc524a6982967382f6b5043923a92790e7d2c87f16ace05fb063ffc3b9fee', '5cd38d2e6aef8883f3fa58089073beb3b44363b6f64f0f104679fbd9f5e46251', 'ad1baf405c3eb83434e732270b12c284e83bc38623bcb811c73cf7b829389b5e'] != ['39cc776fb9f367a6d121c415db1918ef900066920a0300c444e0fbf3d4eeef40', '8f6dddeb0acbc2c7c8a02bd65b5a9228e51da6baadbd0c791040aae3bce5c63b', 'b0b18a8f563ca9022cc2255c77b3828f4be8ddb3b3e11aad64bd719d3047de8c', 'b90f31aa3dfc13fc0c1b78be1c128dbc5e66812d677ae70f7e9ae969bff936c7']
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-========================= 1 failed, 1 warning in 1.17s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
+============================== 1 failed in 1.08s ===============================
 ```
 
 ## Green
 
-After `migration_row_objects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+============================== 1 passed in 1.46s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.05s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.409.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

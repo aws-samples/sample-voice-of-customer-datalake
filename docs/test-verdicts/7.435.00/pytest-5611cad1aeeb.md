@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
-digest: 667e9611963309517bf75364b40946f7f0f027dd09abc696218b4f9d09885713
+digest: 41fbe968d8f4c0b04cc6bf2e2a9bc592c8c652ecc028b3a1d2ef587cecb00861
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 index 50eef7361..f2effab2f 100644
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -579,7 +579,7 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
+@@ -579,7 +579,7 @@
                                                        ('voc-watermarks', 'email_intake'): _email_intake_listing,
                                                        ('voc-conversations', 'conversations'): _conversants_listing,
                                                        ('voc-radar', 'radar'): _radar_listing,
@@ -48,71 +48,38 @@ index 50eef7361..f2effab2f 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _____ test_each_partition_is_listed_in_defaults_owner_list_before_its_rows _____
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:173: in test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:173: in test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
     assert listed >= partitions
-E   AssertionError: assert set() >= {'WS#ws_01M9J...RADARID#acme'}
+E   AssertionError: assert set() >= {'WS#ws_01M9Z...RADARID#acme'}
 E     
 E     Extra items in the right set:
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADAR#acme#ITEMS#2026-11'
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADAR#acme#daily_total'
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADAR#acme#daily_sentiment#negative'
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADAR#acme#daily_category#delivery'
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADARID#acme'
-E     'WS#ws_01M9JFJY3QCM4XZZZQDCHFTBTW#RADAR#acme#category_sentiment#delivery#negative'
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,635+0000","service":"test-shared","workspace_id":"ws_01M9JFJY3QCM4XZZZQDCHFTBTW"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
-============================== 1 failed in 0.92s ===============================
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADARID#acme'
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADAR#acme#daily_total'
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADAR#acme#ITEMS#2026-11'
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADAR#acme#daily_sentiment#negative'
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADAR#acme#daily_category#delivery'
+E     'WS#ws_01M9ZBJH8W5B05JR8S8M3ANWKY#RADAR#acme#category_sentiment#delivery#negative'
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.82s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_each_partition_is_listed_in_defaults_owner_list_before_its_rows
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -121,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9) with voc-lead's two landing fixes staged (tree 20bf0436: the reviews test file's jscpd fold, migration_radar_reviews.py's ruff I001): the entry moved with the test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

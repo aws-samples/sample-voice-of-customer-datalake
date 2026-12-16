@@ -1,12 +1,12 @@
 ---
 item: 7.540.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
-digest: 817e7700242b926dc612cc40996bcb2e1b3ed308a94beaeb704861fddb771324
+digest: cb66812e3ab78bd0cf2438c7b5fe237faf3ba16a3ddb67dfc6638db6186179ed
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ the held dry run says the default hold length instead of the one the command lin
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1159,7 +1159,7 @@
+@@ -1378,7 +1378,7 @@
  def held_dry_run(answer: Mapping[str, Any], *, hold: bool, hold_max_seconds: int) -> dict[str, Any]:
-     """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00; its apply is refused, as ``run
-     --apply``'s): ``hold`` and ``hold_max_seconds`` beside the run's own answer."""
+     """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00): ``hold`` and
+     ``hold_max_seconds`` beside the run's own answer."""
 -    return {**answer, 'hold': True, 'hold_max_seconds': hold_max_seconds} if hold else dict(answer)
 +    return {**answer, 'hold': True, 'hold_max_seconds': HOLD_MAX_DEFAULT_SECONDS} if hold else dict(answer)  # voc-eval break
  
@@ -60,7 +60,7 @@ E     Differing items:
 E     {'hold_max_seconds': 3600} != {'hold_max_seconds': 1800}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
-========================= 1 failed, 1 warning in 1.16s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 1.52s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 1.09s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 1.32s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.540.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.540.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.540.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold_alarm_runs.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change, with only the context that places it once in today's file (the lines around it moved); the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
-digest: 930edf77edc95b4bd31c612d613023511c9e58cfd5690cf0656e153bc3d57cef
+digest: bc918365395c4a8d0290adedba513ebc36b73a393e96404cca806b0df032f614
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -33,57 +33,44 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 Under its freeze the cut-over asks M1 again with no holder of its own, so M1 refuses on the cut-over's own lock.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -429,7 +429,7 @@
-     held = {**shown, 'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
-     if not wait_frozen(store, holder, wait):
-         return report(m1.REFUSED, reason=LOCK_LOST, **held)
+@@ -472,1 +472,1 @@
 -    under = dry_run(holder)
-+    under = dry_run(None)
-     under_freeze = {'status': under.get('status'), 'refused': m2.failed_checks(under)}
-     if under.get('status') == m1.ERROR:
-         return report(m1.ERROR, error_code=under.get('error_code'), under_freeze=under_freeze, **held)
++    under = dry_run(None)  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:175: in test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+_ test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:177: in test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+    assert dry.holders == [None, HOLDER]   # M1 before (no lock) and under the freeze (the lock its own)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert [None, None] == [None, 'migration-m3-abc123']
 E     
 E     At index 1 diff: None != 'migration-m3-abc123'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
-========================= 1 failed, 1 warning in 0.56s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+============================== 1 passed in 0.72s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.50s ===============================
+```
 
 ## Reasons
 
@@ -96,6 +83,7 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): re-recorded, since the rounds changed the code under this test (the freeze split into its opening and its held part, the mark and the row read again under the lock, the hold read again after M1, the command line's refusal, the drain's cap). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.431.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (freeze_held gained the resumed-row check; M1 under the freeze is at line 472); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

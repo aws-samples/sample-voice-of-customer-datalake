@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-digest: aa74b9f3e0c4ff67a3d92418f3e42fca432a7574436bb3a2435e876af9c594fe
+digest: e4eae9de98d13c8a4e66115ed41129c25b8567ca3598bf9a7dc141bd5a93225d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:197: in test_a_stopped_runs_marker_is_never_copied
-E   AssertionError: assert ('WS#ws_01M9JFJY5Q93KSKXT4CAGP9QN5#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M9JFJY5Q93KSKXT4CAGP9QN5#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9JFJY5Q93KSKXT4CAGP9QN5#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
-E    +  where {('WS#ws_01M9JFJY5Q93KSKXT4CAGP9QN5#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9JFJY5Q93KSKXT4CAGP9QN5#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf37518ca8e00>, meta=<function store_fo...gregates=dyn
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-========================= 1 failed, 1 warning in 0.92s =========================
+__________________ test_a_stopped_runs_marker_is_never_copied __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:197: in test_a_stopped_runs_marker_is_never_copied
+    assert (f'WS#{deployment.ws}#USER#sub-ada', 'RUNCANCEL#c1') not in _defaults(deployment)
+E   AssertionError: assert ('WS#ws_01M9ZBJH6AQ2MFB98EXT7197RQ#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M9ZBJH6AQ2MFB98EXT7197RQ#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9ZBJH6AQ2MFB98EXT7197RQ#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
+E    +  where {('WS#ws_01M9ZBJH6AQ2MFB98EXT7197RQ#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9ZBJH6AQ2MFB98EXT7197RQ#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xff8654941430>, meta=<function store_fo...gregates=dynamodb.Table(name='voc-aggregates'), tables={'voc-conversations': dynamodb.Table(name='voc-conversations')}))
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+============================== 1 passed in 0.92s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.98s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.376.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

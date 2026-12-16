@@ -1,12 +1,12 @@
 ---
 item: 7.531.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
-digest: e9ce2e6cacb0f247dc371d25d3ecae3fe488a21107a0d08e377e7d5a59d8b82a
+digest: b8444473598ebc1571198b698c27f2251d57ccf71c2221cc6c6c32740c352fc6
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,43 +39,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A gone persona's delete takes only the first copy listed in its folder, not every copy in it. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4301,1 +4301,1 @@
+@@ -4748,7 +4748,7 @@
+     for _ in _settled_pending(store, ws, persona, {key for key, _owner in copies}, run[3]):
+         counts[counted] = counts.get(counted, 0) + 1
+         noted()
 -    for key, owner in copies:
 +    for key, owner in copies[:1]:
+         if owner not in (COMPANY_PERSONAS_CONTAINER, row_objects.MARKERS_ONLY):
+             continue  # another project's or unstamped: kept, as the deployment keeps it
+         held()
 ```
 
 ## Red
 
 ```
-_ test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:109: in test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
-    assert (report['status'], report.get('outcome'), report['deleted'], report['objects_deleted']) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:109: in test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
 E   AssertionError: assert ('ready', 'ap...personas': 2}) == ('ready', 'ap...personas': 3})
 E     
 E     At index 3 diff: {'company_personas': 2} != {'company_personas': 3}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
-============================== 1 failed in 1.58s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
+========================= 1 failed, 1 warning in 1.45s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded
-============================== 1 passed in 1.39s ===============================
-```
-
-```
-============================== 1 passed in 1.18s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.51s =========================
 ```
 
 ```
-============================== 1 passed in 1.44s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.38s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.43s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_persona
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

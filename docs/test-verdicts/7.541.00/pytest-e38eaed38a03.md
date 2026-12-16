@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing[live]
-digest: 64727cf287334258e3ac4eb5515e7f69e85302d02c298035353e5e4b3b72b00a
+digest: b46a8a2b4a3a42f8c3c3726e85e10aac97b215f43fdcb8c77d910ec79deb2e8d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the walk counts only a delete under way as a stop, so a gone link or registry ro
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3639,7 +3639,7 @@
+@@ -3901,7 +3901,7 @@
                  counted = f'{family}{CHUNKS_KEPT}'
              if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
                  counted = f'{family}{NOT_A_PERSONA}'
@@ -59,7 +59,7 @@ E
 E     At index 2 diff: None != {'docshares#not_a_route': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing[live]
-========================= 1 failed, 1 warning in 1.21s =========================
+========================= 1 failed, 1 warning in 1.25s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 1.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.18s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

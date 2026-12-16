@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_with_more_pages_is_run_again_until_copied
-digest: 203fc0fd1389adfd66f47efe7096866781324dc5ba86355ee609ad67cabbc876
+digest: 6dc8c91c1699fdb6c9046b9dcce541e55ffd68bfa42971db20193d18a4dd2bb5
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A step that reports more pages is not run again: the delta goes on to the next s
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -534,8 +534,7 @@
+@@ -597,8 +597,7 @@
              if done.get('status') != m1.READY:
                  return {'delta_step': name, 'delta_reason': done.get('reason') or done.get('error_code'),
                          'delta_status': done.get('status')}, changed
@@ -51,40 +51,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:148: in test_a_step_with_more_pages_is_run_again_until_copied
+____________ test_a_step_with_more_pages_is_run_again_until_copied _____________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:173: in test_a_step_with_more_pages_is_run_again_until_copied
+    assert [call[0] for call in steps.calls] == ['runs', 'runs']
 E   AssertionError: assert ['runs'] == ['runs', 'runs']
 E     
 E     Right contains one more item: 'runs'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_with_more_pages_is_run_again_until_copied
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_with_more_pages_is_run_again_until_copied
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_with_more_pages_is_run_again_until_copied
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 0.83s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -95,5 +88,5 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.459.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_run.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

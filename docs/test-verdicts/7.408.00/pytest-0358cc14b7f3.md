@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
+digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -31,19 +31,11 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 In `voc-datalake/scripts/workspaces/migrate_default.py`, `claims_check(readers.claims, max_pages, holder if ours else None),` became `claims_check(readers.claims, max_pages, None if ours or True else holder),`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
-index 1347bb372..2aba0d573 100644
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -859,7 +859,7 @@
-         holder, ours = migrations_default(readers)
-         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
-                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
+@@ -929,1 +929,1 @@
 -                  claims_check(readers.claims, max_pages, holder if ours else None),
-+                  claims_check(readers.claims, max_pages, None if ours or True else holder),
-                   queues_check(depths, prefix, samples), work_check(work, samples),
-                   schedules_check(readers.schedules, max_pages),
-                   migration_lock_check(readers.lock_holder, own_lock_holder),
++                  claims_check(readers.claims, max_pages, None if ours or True else holder),  # voc-eval2 break
 ```
 
 ## Red
@@ -57,7 +49,7 @@ E
 E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
@@ -66,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -93,4 +85,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.408.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (the checks list moved to line 929 (its neighbour queues_check gained held)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

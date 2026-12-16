@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_skipping_jobs_are_the_named_skips
-digest: f2b6f5cd62630c22c0ef25778f83b9d3508e15596d6d7390391d813a996a90c2
+digest: d38b5302088db91f21c76ca7caefc7dd0946b10ce0709f7186d98c608725f866
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,44 +34,58 @@ gate's own pinned command; pre-judged GO at bdcec3cc8 (voc-eval2's 02:17), judge
 SCHEDULE_SKIPS names a skip that no handler implements. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -374,1 +374,1 @@
+@@ -393,7 +393,7 @@
+ SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
+     'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
+     'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule', 'CostRollupWorkerCostRollupSchedule',
 -    'AdoptionRollupWorkerAdoptionRollupSchedule',
 +    'AdoptionRollupWorkerAdoptionRollupSchedule', 'ExtraWorkerExtraSchedule',  # voc-eval2 break
+ })
+ #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
+ #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
 ```
 
 ## Red
 
 ```
-__________________ test_the_skipping_jobs_are_the_named_skips __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:168: in test_the_skipping_jobs_are_the_named_skips
-    assert set(SKIPPING_JOBS) == quiet.SCHEDULE_SKIPS
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:168: in test_the_skipping_jobs_are_the_named_skips
 E   AssertionError: assert {'AdoptionRol...chedule', ...} == frozenset({'A...hedule', ...})
 E     
 E     Extra items in the right set:
 E     'ExtraWorkerExtraSchedule'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_skipping_jobs_are_the_named_skips
-============================== 1 failed in 0.99s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_skipping_jobs_are_the_named_skips
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_quiet.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_skipping_jobs_are_the_named_skips
-============================== 1 passed in 0.94s ===============================
-```
-
-```
-============================== 1 passed in 2.03s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.p
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

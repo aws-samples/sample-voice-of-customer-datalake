@@ -1,12 +1,12 @@
 ---
 item: 7.466.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
-digest: 99555fc12cf92aa4cef49b487653cb40a64384822e6fb1e0d9e04931ab033cc8
+digest: 82a8779b269aec5a7251bbf42e138875ec93d21bc306d16b0b9abef9fd7850c1
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -42,45 +42,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 Every error of the GET is taken for an archived object. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -364,2 +364,2 @@
+@@ -361,7 +361,7 @@
+     except Exception as error:
+         if _error_code(error) in ('PreconditionFailed', '412', 'NoSuchKey', '404'):
+             raise ObjectChanged(family) from error
 -        if _error_code(error) == 'InvalidObjectState':
--            raise ObjectArchived(family, 1) from error
 +        if True:
-+            raise ObjectArchived(family, 1) from error
+             raise ObjectArchived(family, 1) from error
+         raise
+ 
 ```
 
 ## Red
 
 ```
-_______________ test_any_other_error_of_the_get_goes_up_as_it_is _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:478: in test_any_other_error_of_the_get_goes_up_as_it_is
-    assert type(raised.value) is ClientError, f'the denied GET came up as {type(raised.value).__name__}'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py F       [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:478: in test_any_other_error_of_the_get_goes_up_as_it_is
 E   AssertionError: the denied GET came up as ObjectArchived
 E   assert <class 'migration_objects.ObjectArchived'> is <class 'botocore.exceptions.ClientError'>
 E    +  where <class 'migration_objects.ObjectArchived'> = type(ObjectArchived('an object under processed/ cannot be copied (object_archived): stopped'))
 E    +    where ObjectArchived('an object under processed/ cannot be copied (object_archived): stopped') = <ExceptionInfo ObjectArchived('an object under processed/ cannot be copied (object_archived): stopped') tblen=3>.value
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
-============================== 1 failed in 0.51s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
+========================= 1 failed, 1 warning in 0.71s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_objects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
-============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.p
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged on its rewrite** by voc-eval2/1 at train 48's 6e6183324 (7.561.00): the test was REJECTed (pytest-fae56c925b2c.reject-1.md) because no break of its rule was red at its own assertion; 7.561.00 rewrote it to the shape fix that record named. The Break above is that record's, and the Red and Green are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 48 (at 6e6183324) as 7.466.01, taken for voc-eval (voc-lead's 11:09: train 48's records): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

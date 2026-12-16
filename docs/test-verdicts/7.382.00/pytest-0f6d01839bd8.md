@@ -1,12 +1,12 @@
 ---
 item: 7.382.00
 test: voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_an_approvers_plan_cap_is_kept_as_a_persons
-digest: f0152098c29587ef39e7f8bd87922ed810aff51739f807550e6bbba939b4a623
+digest: d1b23cc1b9383221a4591fbfd745afc701e6d97c8c119eac7a24fb3c937f4889
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `scripts/workspaces/migration_families.py`, `matches = [form for form in FORM
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -426,7 +426,7 @@
+@@ -425,7 +425,7 @@
      a workspace id too: a row its readers refuse, never the deployment's)."""
      if WORKSPACE_KEY.match(pk) or (table == 'voc-agents' and ENGINEERING_WORKSPACE_KEY.match(pk)):
          return None
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_families_placed.py F      [100%]
-voc-datalake/lambda/shared/test/test_migration_families_placed.py:45: in test_an_approvers_plan_cap_is_kept_as_a_persons
+_______________ test_an_approvers_plan_cap_is_kept_as_a_persons ________________
+<scratch>/voc-datalake/lambda/shared/test/test_migration_families_placed.py:45: in test_an_approvers_plan_cap_is_kept_as_a_persons
+    assert _placed(families, 'voc-agents', 'PLANCAP#sub-ada') == ('plans', families.KEPT, True)
 E   AssertionError: assert ('unplaced', ...laced', False) == ('plans', 'kept', True)
 E     
 E     At index 0 diff: 'unplaced' != 'plans'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_an_approvers_plan_cap_is_kept_as_a_persons
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_an_approvers_plan_cap_is_kept_as_a_persons
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_an_approvers_plan_cap_is_kept_as_a_persons
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ What it asserts: test an approvers plan cap is kept as a persons. Through the st
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.382.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.382.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.382.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

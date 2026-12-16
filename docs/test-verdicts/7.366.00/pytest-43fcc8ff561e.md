@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
-digest: 4b1ce05c48fca399f977721872336de2d492b18f1c5283ed547a109afd74fdb4
+digest: 14047601563da98ed80625689a402ca6f27c352cb86875edc89b8eaadc4db81e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ The plugins step keeps the shared secret's settings of every plugin of the check
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1136,7 +1136,7 @@
+@@ -1349,7 +1349,7 @@
      # ``import_<key>``, nor a plugin's that left the ceiling as a shorter id's.
      secret = store.shared_secret()
      every = plugin_namespaces(secret, [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
@@ -66,40 +66,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:149: in test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
+________ test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled _________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:149: in test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
+    assert (_parameter(deployment, 'synthetic_reviews'), _enabled(deployment, 'synthetic_reviews')) == (None, False)
 E   AssertionError: assert ({'seed': 'ex...seed'}, False) == (None, False)
 E     
 E     At index 0 diff: {'seed': 'example-seed'} != None
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
-========================= 1 failed, 1 warning in 1.24s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
+============================== 1 failed in 1.75s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.24s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.25s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+============================== 1 passed in 1.54s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.58s ===============================
+```
 
 ## Reasons
 
@@ -114,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

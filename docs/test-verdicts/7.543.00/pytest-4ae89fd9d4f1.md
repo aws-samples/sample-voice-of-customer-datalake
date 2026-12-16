@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
-digest: 37e0c1c05695a41d9f4d227a2efb5077dd9ea83ab1f9f77ef96569b131bf6dfb
+digest: df977d96db000bd25562cbc308df2158f474427ad8009d8df0c450e62aa9672f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -41,43 +41,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A series' list row's copy is held to its project's partition only, not to its own series' sort key. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4138,1 +4138,1 @@
+@@ -4584,7 +4584,7 @@
+     if kind == 'series':  # its threads' copies, every one: the deployment's partition was read empty
+         series = f'DCOMMENTS#{rest}'
+         own = (f'{copier.default_prefix(ws)}PROJECT#{project}', f'COMMENT_SERIES#{rest.partition("#")[2]}')
 -        if (there.get('pk'), there.get('sk')) != own:  # its own key, the series' list row in its project
 +        if there.get('pk') != own[0]:  # its project's partition only
+             raise copier.FamilyDiffers(PROJECTS)
+         threads = list(store.query_partition(table, f'{copier.default_prefix(ws)}{series}'))
+         if any(not _own_copy(thread, ws, series) for thread in threads):  # all checked before the first delete
 ```
 
 ## Red
 
 ```
-____ test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:347: in test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
-    assert _outcome(report) == FAMILY_DIFFERS
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:347: in test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
 E   AssertionError: assert ('ready', None, None) == ('refused', '...', 'projects')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
-============================== 1 failed in 1.65s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
+========================= 1 failed, 1 warning in 1.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes
-============================== 1 passed in 1.50s ===============================
-```
-
-```
-============================== 1 passed in 1.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.52s =========================
 ```
 
 ```
-============================== 1 passed in 1.24s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.53s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.50s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_project
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

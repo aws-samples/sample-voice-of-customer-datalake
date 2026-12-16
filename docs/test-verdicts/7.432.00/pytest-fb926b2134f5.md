@@ -1,12 +1,12 @@
 ---
 item: 7.432.00
 test: voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com]
-digest: ee5ed88e4a059296fd0801c05ec087dc61c90016f22474ccf3ec8422122a23bf
+digest: 30b1f53361987f98f2874fbb0d1e74590ce366d2f5fed6df7d330e2fa17e3e23
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-k
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 index 2def8c89a..b1c43ec60 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -100,7 +100,7 @@ def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = Fals
+@@ -100,7 +100,7 @@
  #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
  #: case, digits and ``_``, at most 32 characters. Any other shape may be content (an address, a name), so it is only
  #: counted (a lower-case name could still pass: the shape is the line, for rows no code writes).
@@ -48,61 +48,32 @@ index 2def8c89a..b1c43ec60 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com] _
-voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py:45: in test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown
+<scratch>/voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py:45: in test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown
     assert detail.endswith("(2 rows, 0 may hold a person's data; sort keys: legacy, 1 not a plain name)")
 E   assert False
-E    +  where False = <built-in method endswith of str object at 0xe77686bec6b0>("(2 rows, 0 may hold a person's data; sort keys: legacy, 1 not a plain name)")
-E    +    where <built-in method endswith of str object at 0xe77686bec6b0> = "rows of families with no workspace form or no M2 step yet: radar_settings_other (2 rows, 0 may hold a person's data; sort keys: jane@example.com, legacy)".endswith
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com]
-============================== 1 failed in 0.43s ===============================
+E    +  where False = <built-in method endswith of str object at 0xf9651a1a8510>("(2 rows, 0 may hold a person's data; sort keys: legacy, 1 not a plain name)")
+E    +    where <built-in method endswith of str object at 0xf9651a1a8510> = "rows of families with no workspace form or no M2 step yet: radar_settings_other (2 rows, 0 may hold a person's data; sort keys: jane@example.com, legacy)".endswith
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com]
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
-
-============================== 1 passed in 0.40s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com]
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
-
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
-
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -111,3 +82,4 @@ voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

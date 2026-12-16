@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_every_plugin_folder_names_its_tick_and_nothing_else
-digest: f2b6f5cd62630c22c0ef25778f83b9d3508e15596d6d7390391d813a996a90c2
+digest: d38b5302088db91f21c76ca7caefc7dd0946b10ce0709f7186d98c608725f866
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ One plugin's folder is not counted as a tick that skips.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -395,7 +395,8 @@
+@@ -417,7 +417,8 @@
      if not plugins_dir.is_dir():
          return frozenset()
      return frozenset(ingest_schedule_name(folder.name) for folder in plugins_dir.iterdir()
@@ -60,7 +60,7 @@ E     Extra items in the right set:
 E     'ScheduleWebscraper'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_every_plugin_folder_names_its_tick_and_nothing_else
-============================== 1 failed in 1.00s ===============================
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_every_plugin_folder_names_its_tick_and_nothing_else
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -96,5 +96,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.373.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

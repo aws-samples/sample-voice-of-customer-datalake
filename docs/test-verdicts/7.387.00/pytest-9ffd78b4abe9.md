@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-digest: ed46190dfa991a03bebd9db6f42ca627da66afff9960ba4088b8c83e7da38cc3
+digest: 4d1ff3284ea0b58918b1d2c9b63d5900cabb2b53a8fbe71a6015fb28f06468cb
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:430: in test_each_put_carries_the_bytes_sha256_for_s3_to_check
+____________ test_each_put_carries_the_bytes_sha256_for_s3_to_check ____________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:430: in test_each_put_carries_the_bytes_sha256_for_s3_to_check
+    assert (put['ChecksumAlgorithm'], put['ChecksumSHA256']) == ('SHA256', expected)
 E   AssertionError: assert ('SHA256', 'i...IiAMOuHvr7E=') == ('SHA256', '/...NHt0uWwIl58=')
 E     
 E     At index 1 diff: 'iVPZO/HDEsjdC0R7tYTGPbnex3k8GNUXIiAMOuHvr7E=' != '/pBORdxhIUHHnln/o7V606PkVgCatkFKNHt0uWwIl58='
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-========================= 1 failed, 1 warning in 0.98s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
 
-After `migration_objects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+============================== 1 passed in 1.01s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.18s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.387.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

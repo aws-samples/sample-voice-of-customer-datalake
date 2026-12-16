@@ -1,12 +1,12 @@
 ---
 item: 7.434.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
-digest: 173c8854adebb13794c5ad827b6d22bbbb1cbe73bf17c42a96f052d010112eb7
+digest: c08d44b3944e3883085c7d2999777ca9caf9469827e9dd5615dcc211bac04775
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/scripts/workspaces/migration_radar.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py F             [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py:269: in test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
+_________ test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too __________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar.py:269: in test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'copied'), report
 E   AssertionError: {'status': 'refused', 'step': 'radar', 'applied': True, 'checked_at': '2026-12-07T12:00:00+00:00', ...}
 E   assert ('refused', None) == ('ready', 'copied')
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
-========================= 1 failed, 1 warning in 0.94s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-After `migration_radar.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+============================== 1 passed in 1.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.89s ===============================
+```
 
 ## Reasons
 
@@ -95,6 +88,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 26 as 7.434.00 (at 296ec03c9, tree 61b26226), the first record of this test. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.434.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.434.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

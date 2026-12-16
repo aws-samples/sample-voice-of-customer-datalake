@@ -1,12 +1,12 @@
 ---
 item: 7.383.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
-digest: 8c03b23bc7237c88f5c77717f5244ab5bf959bbf20e8c7a7f20f00deb1074918
+digest: 3966d9805b946de186a5f8d7d03a0b161b916f7f29d746436d8ce4b9adcb097d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The design-tools dry run says the apply would write even when default already ho
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1273,7 +1273,7 @@
+@@ -1486,7 +1486,7 @@
          except _SettingsGone:
              return report(m1.REFUSED, reason=DESIGN_TOOLS_GONE, workspace_id=found, tokens=len(tokens))
          return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens),
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py F       [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py:244: in test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
+___ test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same ___
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py:244: in test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
+    assert (report['outcome'], report['would_write']) == ('would_copy_design_tools', False)
 E   AssertionError: assert ('would_copy_..._tools', True) == ('would_copy_...tools', False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
-========================= 1 failed, 1 warning in 0.52s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 0.71s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.50s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,4 @@ What it asserts: test a dry run says nothing would be written when default holds
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.383.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.383.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.383.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

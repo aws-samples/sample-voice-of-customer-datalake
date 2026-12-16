@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_freeze_row_gone_or_anothers_stops_at_the_hold
-digest: 19802b16501014f90126e1a8edf78cd6629c6eec30eb6a3d64158c7d615cb9e3
+digest: 8cbccf8403eed9a58d0ca9f680d616e3c6abac0fc5da8116f44a7626a0cd0814
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -28,92 +28,60 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: another's freeze row is no longer refused before the hold: its hold is scheduled and recorded first, and only then the stop named freeze_foreign at the hold (a gone row still stops first, as in the Break).) In `voc-datalake/scripts/workspaces/migrate_opening.py`, `if frozen is None or frozen.get('holder') != freeze_holder:` became `if frozen is None:  # voc-eval3 break`. In my scratch tree at train 39's freeze (b00a9ee68) with voc-lead's landing fix staged (tree 529f652d), overlaid and checked byte for byte; restored and checked after.
+The hold stops only for a freeze row that is gone, so another run's freeze row gets this run's hold scheduled and recorded.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_opening.py b/voc-datalake/scripts/workspaces/migrate_opening.py
-index 00542b2a5..b20d3c7ca 100644
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -238,7 +238,7 @@ def _hold(steps: OpeningSteps, freeze_holder: str, hold_max_seconds: int, guard:
+@@ -284,7 +284,7 @@
      recorded on the freeze row this run holds (the decision of 2026-12-10: the run's freeze, drain and delta never eat
      into the operator's check)."""
      frozen = steps.store.freeze_row()
 -    if frozen is None or frozen.get('holder') != freeze_holder:
-+    if frozen is None:  # voc-eval3 break
++    if frozen is None:  # voc-eval break
          return _stop(cutover.FREEZE_FOREIGN, STEP_HOLD)
      if not cutover.hold_max_valid(hold_max_seconds):
          return _stop(cutover.HOLD_MAX_TOO_LONG, STEP_HOLD)
-@@ -252,6 +252,8 @@ def _hold(steps: OpeningSteps, freeze_holder: str, hold_max_seconds: int, guard:
-         return _stop(HOLD_ALARM_NOT_SET, STEP_HOLD)
-     if not steps.store.record_hold(freeze_holder, hold_until, held_at.isoformat()):
-         return _stop(HOLD_NOT_RECORDED, STEP_HOLD)
-+    if frozen.get('holder') != freeze_holder:  # voc-eval3 break
-+        return _stop(cutover.FREEZE_FOREIGN, STEP_HOLD)  # voc-eval3 break
-     return {'status': cutover.m1.READY, 'outcome': HELD, 'freeze_lifted': False, cutover.HOLD_UNTIL: hold_until}
- 
- 
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_a_freeze_row_gone_or_anothers_stops_at_the_hold _____________
-voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:154: in test_a_freeze_row_gone_or_anothers_stops_at_the_hold
-    assert _holding(steps).holds == []
-E   AssertionError: assert [('migration-...30:00+00:00')] == []
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:162: in test_a_freeze_row_gone_or_anothers_stops_at_the_hold
+E   AssertionError: assert (None, None) == ('freeze_foreign', 'hold')
 E     
-E     Left contains one more item: ('migration-m3-run555', '2026-12-07T20:30:00+00:00', '2026-12-07T19:30:00+00:00')
+E     At index 0 diff: None != 'freeze_foreign'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_freeze_row_gone_or_anothers_stops_at_the_hold
-============================== 1 failed in 0.44s ===============================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_opening.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -121,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.

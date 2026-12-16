@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
-digest: 5097ba3d14401cdfaaf943768212248f4ab01d4eb8039f51f4b222267c277529
+digest: 26b27ef93598e52263ee3dba682c69482e38626bda08726b101bece12a069c08
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ A copy is put whether its key is taken or not (`put_new` puts with no condition)
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4820,7 +4820,8 @@
+@@ -5322,7 +5322,8 @@
  def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
      """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
      is taken (anything else raises)."""
@@ -67,43 +67,38 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:178: in test_a_rerun_of_a_page_writes_nothing_twice
+_________________ test_a_rerun_of_a_page_writes_nothing_twice __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:178: in test_a_rerun_of_a_page_writes_nothing_twice
+    assert again['families']['watermarks'] == {'read': 2, 'copied': 0, 'already': 2, 'changed': 0, 'listed': 0,
 E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 2, '...nged': 0, ...}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
-E     {'copied': 2} != {'copied': 0}
+E     {'listed': 2} != {'listed': 0}
 E     {'listed_already': 0} != {'listed_already': 2}
 E     {'already': 0} != {'already': 2}
-E     {'listed': 2} != {'listed': 0}
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
+E     {'copied': 2} != {'copied': 0}
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
+============================== 1 failed in 1.14s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+============================== 1 passed in 1.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.12s ===============================
+```
 
 ## Reasons
 
@@ -118,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (put_new now hands its conditional put to `_put_if`, which M3's `replace_ours` shares, so the break is in put_new). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

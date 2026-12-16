@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
-digest: bef241ed858073dbab282b8e4862d6c50499f7feddbebdc98870ffbec7493a23
+digest: 3e61e5265851f2605ee3cae19fcb4fd74db2b3756d862ebb74e9bd73e40bcadd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -37,47 +37,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A copy loses an attribute. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_feature_boards.py b/voc-datalake/scripts/workspaces/migration_feature_boards.py
 --- a/voc-datalake/scripts/workspaces/migration_feature_boards.py
 +++ b/voc-datalake/scripts/workspaces/migration_feature_boards.py
-@@ -167,2 +167,2 @@
--        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
+@@ -165,7 +165,7 @@
+         raise Refused(NOT_ITS_LISTING)
+     if {'pk': item['pk'], 'sk': item['sk']} != key:
+         raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
 -    return item
-+        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
 +    return {name: value for name, value in item.items() if name != 'fields'}
+ 
+ 
+ def _placed(pk: str, sk: str, item: Mapping[str, Any],
 ```
 
 ## Red
 
 ```
-___ test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is ___
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:176: in test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
-    assert kept == {name: value for name, value in row.items() if name not in ('pk', 'gsi1pk')}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:176: in test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
 E   AssertionError: assert {'sk': 'META'...equests', ...} == {'sk': 'META'...equests', ...}
 E     
 E     Omitting 15 identical items, use -vv to show
 E     Right contains 1 more item:
 E     {'fields': []}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
-============================== 1 failed in 1.12s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_feature_boards.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is
-============================== 1 passed in 1.43s ===============================
-```
-
-```
-============================== 1 passed in 1.25s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.23s =========================
 ```
 
 ```
-============================== 1 passed in 1.31s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.26s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.33s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_board
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

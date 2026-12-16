@@ -1,12 +1,12 @@
 ---
 item: 7.531.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
-digest: e9ce2e6cacb0f247dc371d25d3ecae3fe488a21107a0d08e377e7d5a59d8b82a
+digest: b8444473598ebc1571198b698c27f2251d57ccf71c2221cc6c6c32740c352fc6
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,43 +39,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The folder's cap is off by one: one copy more than MAX_AVATAR_COPIES passes. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -426,1 +426,1 @@
+@@ -423,7 +423,7 @@
+             seen = newest.setdefault(key, (None, None))
+             if not is_marker and (seen[0] is None or entry.get('LastModified') > seen[0]):
+                 newest[key] = (entry.get('LastModified'), str(entry.get('VersionId')))
 -        if len(newest) > MAX_AVATAR_COPIES:
 +        if len(newest) > MAX_AVATAR_COPIES + 1:
+             raise engine.ObjectRefused(family, TOO_MANY_AVATARS)
+     return [(key, MARKERS_ONLY if version is None else _owner(s3, bucket, key, version, family))
+             for key, (_at, version) in sorted(newest.items())]
 ```
 
 ## Red
 
 ```
-________ test_a_folder_past_the_cap_is_refused_before_any_owner_is_read ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:321: in test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
-    assert (refused.value.reason, s3.heads) == ('too_many_avatars', 0)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:321: in test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
 E   AssertionError: assert ('avatar_owner_refused', 1) == ('too_many_avatars', 0)
 E     
 E     At index 0 diff: 'avatar_owner_refused' != 'too_many_avatars'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
-============================== 1 failed in 0.99s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_row_objects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_folder_past_the_cap_is_refused_before_any_owner_is_read
-============================== 1 passed in 1.26s ===============================
-```
-
-```
-============================== 1 passed in 0.86s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.10s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_persona
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

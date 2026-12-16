@@ -1,12 +1,12 @@
 ---
 item: 7.516.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name
-digest: 5471f860d1a59b123cb7093adf7c2ed515fc90faa305d2638c307d6d9b8f8254
+digest: edbe67abd80d165fb4f152ca07b7c5afdcb3bb5765a7599e2c4309520ce82f14
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `raise copier.FamilyDiffer
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1076,7 +1076,7 @@
+@@ -1285,7 +1285,7 @@
      key = store.migration_key(ws, False)
      rows = _step_rows(store, ws, PLUGINS_RECORD_SK)
      if any(row.get('digest') for row in rows):
@@ -57,7 +57,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name
-========================= 1 failed, 1 warning in 1.30s =========================
+========================= 1 failed, 1 warning in 1.32s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.28s =========================
+========================= 1 passed, 1 warning in 1.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.28s =========================
+========================= 1 passed, 1 warning in 1.35s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval3: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

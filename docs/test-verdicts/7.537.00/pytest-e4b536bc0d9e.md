@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_the_undo_puts_back_every_row_the_routes_changed
-digest: ef5ad8acaed7ab2cc7d0b6f272933ac6702d655038ac773e73df1e0dba54aef3
+digest: 2c0547abebc21dc2627b79394135d42ee24b1ae91a372077dad34a1308016a5e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -40,49 +40,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The forms' lookups naming default are counted as undone but never deleted. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_unroute.py b/voc-datalake/scripts/workspaces/migration_unroute.py
 --- a/voc-datalake/scripts/workspaces/migration_unroute.py
 +++ b/voc-datalake/scripts/workspaces/migration_unroute.py
-@@ -264,2 +264,1 @@
+@@ -313,8 +313,7 @@
+             _recorded(walk, recorded, lookup, routes.LOOKUP_ROUTING_FIELDS)
+             counts['unrouted'] += 1
+             if walk.apply:
 -                _undone(lambda form=form: walk.store.delete_control_if(lookup_key(form), WORKSPACE_FIELD, walk.ws),
 -                        LOOKUP_CHANGED)
 +                pass
+ 
+     _pages(walk, lambda cursor: walk.store.routes.query_page(
+         routes.AGGREGATES_TABLE, WorkspaceScope(walk.ws).key(FEEDBACK_FORM_PK), FORM_SK_PREFIX, ('pk', 'sk'), cursor),
 ```
 
 ## Red
 
 ```
-_____________ test_the_undo_puts_back_every_row_the_routes_changed _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:112: in test_the_undo_puts_back_every_row_the_routes_changed
-    assert _deployment(world['projects'], world['workspaces']) == world['before']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:125: in test_the_undo_puts_back_every_row_the_routes_changed
 E   AssertionError: assert {('DOCSHARE#s...roject'}, ...} == {('DOCSHARE#s...roject'}, ...}
 E     
-E     Omitting 5 identical items, use -vv to show
+E     Omitting 8 identical items, use -vv to show
 E     Left contains 1 more item:
 E     {('FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'META'): {'created_at': '2026-12-10T05:00:00+00:00',
 E                                                             'pk': 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
 E                                                             'sk': 'META',
 E                                                             'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}}
-E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_the_undo_puts_back_every_row_the_routes_changed
-============================== 1 failed in 0.94s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_the_undo_puts_back_every_row_the_routes_changed
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_unroute.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_the_undo_puts_back_every_row_the_routes_changed
-============================== 1 passed in 0.89s ===============================
-```
-
-```
-============================== 1 passed in 0.92s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.p
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

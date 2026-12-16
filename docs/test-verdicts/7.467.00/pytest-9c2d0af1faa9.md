@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
-digest: 112597c6aebabdb575d68ee61bbaa6421cfd6d790aeac58778a27d90e2b6c712
+digest: 67e503bb2388f472ba8ef965bdaa563758b70e67387224203ff615568b2074e1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The tombstone's digest is of its family alone.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3953,7 +3953,7 @@
+@@ -4403,7 +4403,7 @@
      try guesses of a key against it), with ``run`` (the run's holder, the release, when), why (``TOMBSTONE_REASON``)
      and its state (``pending``); no other attribute, no key, no content."""
      holder, release, at = run
@@ -63,13 +63,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:932: in test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
-E   AssertionError: assert {'MIGRATION#t...712127e72407'} == {'MIGRATION#t...92f5b3617ab5'}
+E   AssertionError: assert {'MIGRATION#t...6cfad6817209'} == {'MIGRATION#t...c72fb639f614'}
 E     
 E     Extra items in the left set:
-E     'MIGRATION#tombstone#conversations#7c50ef533eeee60b034f80d48c977337ad22f265efa8b0990405712127e72407'
+E     'MIGRATION#tombstone#conversations#6626b05438ff5d9809fffba48779c7de202b1c5cbed1334e99826cfad6817209'
 E     Extra items in the right set:
-E     'MIGRATION#tombstone#conversations#8468ce2421c6bb987a142d4a4c5e61d18012e0d1e9d6121ce88292f5b3617ab5'
-E     'MIGRATION#tombstone#conversations#445a111a7ba2de17b0e4770ec4a08d8ce97d9c3eb3b9fd38ff3de1e465217fa7'
+E     'MIGRATION#tombstone#conversations#354179de428c6f6a61ab694a8db1315f01a780a767a4f9d4a7791c8e1852b2c6'
+E     'MIGRATION#tombstone#conversations#8c135f26db6ee1134e1cc6a16beae5a814a9bf017b8cd294dca2c72fb639f614'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
 ```
@@ -81,19 +81,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.26s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.467.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.467.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

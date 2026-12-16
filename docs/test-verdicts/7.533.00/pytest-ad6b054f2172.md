@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded
-digest: 19802b16501014f90126e1a8edf78cd6629c6eec30eb6a3d64158c7d615cb9e3
+digest: 8cbccf8403eed9a58d0ca9f680d616e3c6abac0fc5da8116f44a7626a0cd0814
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_opening.py b/voc-datalake/scripts/workspaces/migrate_opening.py
-index 00542b2a5..953810c6c 100644
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -227,8 +227,9 @@ def held_opening_for(steps: OpeningSteps, *,
+@@ -273,8 +273,9 @@
      gone or another's (``freeze_foreign``), a hold the rule refuses (``hold_max_too_long``), the hold lost
      (``lock_lost``), its alarm not put (``hold_alarm_not_set``, 7.534.00), or not recorded (``hold_not_recorded``)."""
      def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
@@ -50,61 +49,39 @@ index 00542b2a5..953810c6c 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___ test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded ____
-voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:102: in test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded
-    assert 'record-hold' not in _steps_run(steps)
-E   AssertionError: assert 'record-hold' not in ['schedule-hold', 'record-hold', 'listing-name', 'tokens', 'voice-sessions', 'deleted-projects', ...]
-E    +  where ['schedule-hold', 'record-hold', 'listing-name', 'tokens', 'voice-sessions', 'deleted-projects', ...] = _steps_run(<shared.test.test_migrate_opening.Steps object at 0xf4a445b79e80>)
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_opening_hold.py:110: in test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded
+E   AssertionError: assert 'record-hold' not in ['schedule-hold', 'record-hold', 'delete-freeze-check:migration-m3-run555', 'listing-name', 'tokens', 'participant-tokens', ...]
+E    +  where ['schedule-hold', 'record-hold', 'delete-freeze-check:migration-m3-run555', 'listing-name', 'tokens', 'participant-tokens', ...] = _steps_run(<shared.test.test_migrate_opening.Steps object at 0xe0c3a0293e00>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded
-============================== 1 failed in 0.44s ===============================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_opening.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.41s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -112,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

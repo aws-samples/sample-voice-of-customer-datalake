@@ -1,12 +1,12 @@
 ---
 item: 7.428.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
-digest: c42fd2279ef095384036a095e90356295b112fdc1675991df66b33a18cf765ea
+digest: 629990e12bdb8f4ce4b02474bf15fc5029db553442b9fbe38420a16ed562be5a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,46 +48,39 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:158: in test_default_s_hard_delete_reaches_every_copied_row
-E   AssertionError: assert {'WS#ws_01M9Q...0123456789ab'} <= {'WS#ws_01M9Q...ENT_REGISTRY'}
+_____________ test_default_s_hard_delete_reaches_every_copied_row ______________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:158: in test_default_s_hard_delete_reaches_every_copied_row
+    assert {pk for pk, _sk in _copies(deployment)} <= reached
+E   AssertionError: assert {'WS#ws_01M9Z...0123456789ab'} <= {'WS#ws_01M9Z...ENT_REGISTRY'}
 E     
 E     Extra items in the left set:
-E     'WS#ws_01M9QMCC4M4JYQCE4PQAKT91VB#AGENT#ag_0123456789ab'
-E     'WS#ws_01M9QMCC4M4JYQCE4PQAKT91VB#AGENT#ag_0123456789ac'
-E     'WS#ws_01M9QMCC4M4JYQCE4PQAKT91VB#WORKFLOW#wf_0123456789ab'
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
-========================= 1 failed, 1 warning in 0.94s =========================
+E     'WS#ws_01M9ZBJHB2FPNJK0XC761F8N9P#AGENT#ag_0123456789ab'
+E     'WS#ws_01M9ZBJHB2FPNJK0XC761F8N9P#WORKFLOW#wf_0123456789ab'
+E     'WS#ws_01M9ZBJHB2FPNJK0XC761F8N9P#AGENT#ag_0123456789ac'
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
+============================== 1 failed in 1.15s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+============================== 1 passed in 1.13s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.28s ===============================
+```
 
 ## Reasons
 
 jobs/workspace_delete/sweeps.py: the agents' owner list reads ``WS#{d}#AGENT_REGISTRY`` and deletes each partition it names whole, then the registry: every copy is in one of them. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval3: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

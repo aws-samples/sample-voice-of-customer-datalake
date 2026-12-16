@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
-digest: d4500aa90713f1cad81956d8930d88cbea434a2e7ec2cee0a27fc0a2d75aaf8d
+digest: 9808fe5ddca1f0dbca19e08641290690b866ec504cf41c25948715ee277ef7c0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,33 +48,40 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 ## Red
 
 ```
-______________ test_m2s_record_keys_are_the_ones_the_check_reads _______________
-<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:247: in test_m2s_record_keys_are_the_ones_the_check_reads
-    assert (script.MIGRATION_RUNS_PARTITION, script.CREATE_DEFAULT, script.CREATED) == (
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:247: in test_m2s_record_keys_are_the_ones_the_check_reads
 E   AssertionError: assert ('MIGRATION#r...t', 'created') == ('MIGRATION#r...t', 'created')
 E     
 E     At index 1 diff: 'create-default' != 'create_default'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
-============================== 1 failed in 0.16s ===============================
+FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
+========================= 1 failed, 1 warning in 0.29s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `platform_workspaces.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
-============================== 1 passed in 0.13s ===============================
-```
-
-```
-============================== 1 passed in 0.14s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ```
-============================== 1 passed in 0.14s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.26s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +91,4 @@ LOCKSTEP: shared/platform_workspaces.py reads what scripts/workspaces/migrate_co
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.475.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_revokes_gone_pointer_goes_whatever_became_of_its_link[replaced]
-digest: 37e0c1c05695a41d9f4d227a2efb5077dd9ea83ab1f9f77ef96569b131bf6dfb
+digest: df977d96db000bd25562cbc308df2158f474427ad8009d8df0c450e62aa9672f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -41,46 +41,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The apply keeps a gone series pointer whose link (the one the copy names) still stands unrevoked in the deployment, instead of taking the pointer whatever became of its link. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4047,1 +4047,4 @@
--        if family == PROJECTS:  # judged again; its objects, or a series' threads, first
+@@ -4493,6 +4493,9 @@
+         if family == DOCSHARES:  # a registry row's link first; each judged again as it stands now
+             expiry, link = _link_first(store, ws, table, copy, counts, (held, noted, run))
+             taken |= link
 +        if family == PROJECTS and copy[copier.MIGRATED_FROM].get('sk') == SHARE_POINTER[1] and not (
 +                store.read_source(PROJECTS_TABLE, {'pk': f"{SHARE_PK_PREFIX}{copy.get('share_id')}", 'sk': SHARE_SK}) or {}).get('revoked'):
 +            continue  # a pointer whose link still stands unrevoked: kept
-+        if family == PROJECTS:  # judged again; its objects, or a series' threads, first
+         if family == PROJECTS:  # judged again; its objects, or a series' threads, first
+             taken |= _project_objects_first(store, ws, table, copy, counts, (held, noted, run))
+         detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
 ```
 
 ## Red
 
 ```
-____ test_a_revokes_gone_pointer_goes_whatever_became_of_its_link[replaced] ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:263: in test_a_revokes_gone_pointer_goes_whatever_became_of_its_link
-    assert (report['status'], report['deleted']) == ('ready', {'projects': 1})
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:263: in test_a_revokes_gone_pointer_goes_whatever_became_of_its_link
 E   AssertionError: assert ('ready', {}) == ('ready', {'projects': 1})
 E     
 E     At index 1 diff: {} != {'projects': 1}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_revokes_gone_pointer_goes_whatever_became_of_its_link[replaced]
-============================== 1 failed in 1.27s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_revokes_gone_pointer_goes_whatever_became_of_its_link[replaced]
+========================= 1 failed, 1 warning in 1.50s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_revokes_gone_pointer_goes_whatever_became_of_its_link[replaced]
-============================== 1 passed in 1.28s ===============================
-```
-
-```
-============================== 1 passed in 1.57s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.46s =========================
 ```
 
 ```
-============================== 1 passed in 1.43s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.43s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py .    [100%]
+========================= 1 passed, 1 warning in 1.43s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_project
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

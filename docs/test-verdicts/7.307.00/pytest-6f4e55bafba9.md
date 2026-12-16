@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
-digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
+digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The report's members block names the members to be (their subs).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -675,7 +675,7 @@
+@@ -685,7 +685,7 @@
                 + (f' (invite them before the cut-over), the first: {", ".join(naming[:FIRST_IDS])}' if naming else ''))
      return Check(0, 'members', passed, detail), members, {
          **counts, 'projects': len(projects), 'projects_naming_non_members': len(naming),
@@ -54,9 +54,9 @@ _ test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_p
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:414: in test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
     assert all(sub not in written for sub in subs)
 E   assert False
-E    +  where False = all(<generator object test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects.<locals>.<genexpr> at 0xe6216d6758c0>)
+E    +  where False = all(<generator object test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects.<locals>.<genexpr> at 0xe893f6bf43c0>)
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
-============================== 1 failed in 0.70s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 1.14s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ## Reasons
@@ -106,4 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.307.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

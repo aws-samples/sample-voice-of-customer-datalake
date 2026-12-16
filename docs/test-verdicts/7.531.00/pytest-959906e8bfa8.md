@@ -1,12 +1,12 @@
 ---
 item: 7.531.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta]
-digest: e9ce2e6cacb0f247dc371d25d3ecae3fe488a21107a0d08e377e7d5a59d8b82a
+digest: b8444473598ebc1571198b698c27f2251d57ccf71c2221cc6c6c32740c352fc6
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,43 +39,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The judging walk counts a gone library META as a plain company_personas delete, not company_personas#not_a_persona. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3640,1 +3640,1 @@
+@@ -3899,7 +3899,7 @@
+                 counted = f'{family}{PINS_KEPT}'
+             if family == 'library' and _chunks_kept(store, table, copy[copier.MIGRATED_FROM]):
+                 counted = f'{family}{CHUNKS_KEPT}'
 -            if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
 +            if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None and copy[copier.MIGRATED_FROM].get('sk') != 'META':
+                 counted = f'{family}{NOT_A_PERSONA}'
+             if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (NOT_A_ROUTE, PROJECT_DELETING):
+                 counted = f'{family}{stop}'
 ```
 
 ## Red
 
 ```
-_ test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:277: in test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing
-    assert (report['status'], report.get('reason'), report.get('gone')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:277: in test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing
 E   AssertionError: assert ('refused', '...ersona', None) == ('refused', '..._persona': 1})
 E     
 E     At index 1 diff: 'not_a_persona' != 'delta_source_gone'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta]
-============================== 1 failed in 1.26s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta]
+========================= 1 failed, 1 warning in 1.37s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta]
-============================== 1 passed in 1.37s ===============================
-```
-
-```
-============================== 1 passed in 0.96s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.20s =========================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.25s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.29s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_persona
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

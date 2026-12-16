@@ -1,12 +1,12 @@
 ---
 item: 7.438.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
-digest: 75090134a72d52319c9689c35a60e5c11afc17f9c6c77c5005442c344c13039e
+digest: 03e194cfc4c6e54a9f6d0bc264e94c801d08426d6baba6739c75855e5aa18c39
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -60,38 +60,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py F     [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py:125: in test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
+______ test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume _______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py:125: in test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
+    assert back.families['projects'].objects_recopied == 2
 E   assert 0 == 2
 E    +  where 0 = Counts(read=0, copied=0, already=0, changed=0, lists=True, listed=0, listed_already=0, digests=[], objects=True, objec...ects_removed=0, object_digests=[], missing_digests=[], delta=True, recopied=0, objects_recopied=0, mark=None, marked=0).objects_recopied
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
-========================= 1 failed, 1 warning in 0.56s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py .     [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py .     [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py .     [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+============================== 1 passed in 0.71s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py .     [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.438.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

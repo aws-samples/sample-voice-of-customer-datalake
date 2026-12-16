@@ -1,12 +1,12 @@
 ---
 item: 7.532.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
-digest: 112597c6aebabdb575d68ee61bbaa6421cfd6d790aeac58778a27d90e2b6c712
+digest: 67e503bb2388f472ba8ef965bdaa563758b70e67387224203ff615568b2074e1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,23 +34,21 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A refused judging walk keeps its done checkpoints (no reset to their start), so every rerun of the freeze refuses on the counts it kept.
+A refused judging walk is no longer reset for the next run: the reset is skipped and the done checkpoints with their counts are kept.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3909,9 +3909,7 @@
-     read = sum(state['read'] for state in states)
-     verdict = gone_verdict(gone)
-     if verdict:
--        judged = {'read': read, 'pages': pages, JUDGED: verdict['reason'], 'gone': verdict['gone']}
+@@ -4185,7 +4185,7 @@
+                               **({'gone_to_apply': dict(sorted(gone.items()))} if gone else {})}
+         judged = {'read': read, 'pages': pages, JUDGED: verdict['reason'], 'gone': verdict['gone'], **shown,
+                   **({'gone_to_apply': verdict['gone_to_apply']} if 'gone_to_apply' in verdict else {})}
 -        stopped = _judged_again_next_run(store, ws, holder, report, now, lock, judged)
--        return stopped or report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
-+        return report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())  # voc-eval break
++        stopped = None  # voc-eval break
+         return stopped or report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **shown,
+                                  **lock.shown())
      if not gone:
-         return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
-     return _apply_gone(store, ws, holder, report, now, (max_pages, pages, read), lock)
 ```
 
 ## Red
@@ -64,7 +62,7 @@ E
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
-========================= 1 failed, 1 warning in 1.02s =========================
+========================= 1 failed, 1 warning in 1.05s =========================
 ```
 
 ## Green
@@ -74,19 +72,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 1.20s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.532.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.532.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.

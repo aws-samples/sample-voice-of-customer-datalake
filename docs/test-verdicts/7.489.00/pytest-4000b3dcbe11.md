@@ -1,12 +1,12 @@
 ---
 item: 7.489.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze
-digest: ae20c1ecd93f5b5e85c98158696737ccdd13df95b19e05734f75f607cb50301a
+digest: bf33fe119afea56dbb38adb72fa3e57129cbbda06fd0055065960937a4fb0a81
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,73 +39,54 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 No pending record is written before the put. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1114,1 +1114,1 @@
+@@ -1566,7 +1566,7 @@
+         kept = {'digest': earlier['digest']} if earlier.get('digest') else {}  # a rerun keeps the digest it put before
+         cleared = dict(earlier.get(CLEARED) or {})
+         if verdict == PUT:
 -            if store.delta:  # before the put: a later pass knows it is the migration's
 +            if False:  # before the put: a later pass knows it is the migration's
+                 store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest}, **kept,
+                                       **({CLEARED: cleared} if cleared else {}), 'at': now().isoformat()}, ())
+             one.save()
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:158: in test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze
-    assert exa._run(script, _pass(copied.store, LATER))['copied'] is True
 E   assert False is True
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,577+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1XEW2F11FKTJ72BJE3"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze
-============================== 1 failed in 1.24s ===============================
+========================= 1 failed, 1 warning in 1.45s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.25s ===============================
+========================= 1 passed, 1 warning in 1.41s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.28s ===============================
+========================= 1 passed, 1 warning in 1.34s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.26s ===============================
+========================= 1 passed, 1 warning in 1.38s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -118,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

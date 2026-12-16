@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-digest: 938bdafbb0f662ea030a3f3b13015fcc0d72cc07ea93ac2ddfdfa655701a00fe
+digest: c8242c088d2fa21442fe3c86f242124b77db473b2a5d9365ca70a0679578e238
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,21 +39,26 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A copy there is compared as stamped with the date in its own offset, not UTC, so the migration's own copy is not taken for it. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -184,1 +184,1 @@
+@@ -182,7 +182,7 @@
+     uploaded = source.get('LastModified')
+     if not isinstance(uploaded, datetime):
+         raise ObjectRefused(family, SOURCE_UNDATED)
 -    return {SOURCE_UPLOADED: uploaded.astimezone(UTC).isoformat()}
 +    return {SOURCE_UPLOADED: uploaded.astimezone(UTC).isoformat(timespec='microseconds')}
+ 
+ 
+ def processed_key(ws: str, key: str) -> str:
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-______ test_a_copy_there_with_the_sources_date_is_already_the_migrations _______
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:81: in test_a_copy_there_with_the_sources_date_is_already_the_migrations
-    assert report['families']['processed'] == {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}
 E   AssertionError: assert {'read': 0, '... 'changed': 0} == {'read': 1, '... 'changed': 0}
 E     
 E     Omitting 2 identical items, use -vv to show
@@ -61,57 +66,33 @@ E     Differing items:
 E     {'already': 0} != {'already': 1}
 E     {'read': 0} != {'read': 1}
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,543+0000","service":"test-shared","workspace_id":"ws_01M9JFJY0V61N7Q9H1ETHG1A02"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-============================== 1 failed in 0.79s ===============================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_objects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.82s ===============================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.78s ===============================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.77s ===============================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -126,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

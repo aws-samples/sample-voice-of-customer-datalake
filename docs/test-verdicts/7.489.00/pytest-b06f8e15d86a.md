@@ -1,12 +1,12 @@
 ---
 item: 7.489.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_malformed_value_in_default_stops_the_delta_and_is_kept
-digest: ae20c1ecd93f5b5e85c98158696737ccdd13df95b19e05734f75f607cb50301a
+digest: bf33fe119afea56dbb38adb72fa3e57129cbbda06fd0055065960937a4fb0a81
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -40,10 +40,9 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 81c410e7d..d58e4f830 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1441,8 +1441,8 @@ def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> tuple[str, Ma
+@@ -1654,8 +1654,8 @@
      FamilyDiffers."""
      try:
          there = store.default_exa_key(ws)
@@ -58,70 +57,44 @@ index 81c410e7d..d58e4f830 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________ test_a_malformed_value_in_default_stops_the_delta_and_is_kept _________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:134: in test_a_malformed_value_in_default_stops_the_delta_and_is_kept
-    assert exa._run(script, _pass(copied.store), apply=apply).get('reason') == 'radar_exa_differs'
 E   AssertionError: assert None == 'radar_exa_differs'
-E    +  where None = <built-in method get of dict object at 0xe88946dd7d40>('reason')
-E    +    where <built-in method get of dict object at 0xe88946dd7d40> = {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-11T12:00:01.157922+00:00', ...}.get
-E    +      where {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-11T12:00:01.157922+00:00', ...} = <function _run at 0xe8895283e350>(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88946b92b90>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe88946b79640>, object_records=<function store_for.<locals>.<lambda> at 0xe88946b796f0>), apply=False)
-E    +        where <function _run at 0xe8895283e350> = exa._run
-E    +        and   Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88946b92b90>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe88946b79640>, object_records=<function store_for.<locals>.<lambda> at 0xe88946b796f0>) = _pass(Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88946b92b90>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe88946b79640>, object_records=<function store_for.<locals>.<lambda> at 0xe88946b796f0>))
-E    +          where Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88946b92b90>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe88946b79640>, object_records=<function store_for.<locals>.<lambda> at 0xe88946b796f0>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88946b92b90>, meta=<function store_fo...0>, key_id='9adea93b-dd1a-4f63-8635-072ca9ebe526', name='/voc/ws/ws_01M9JFJY3YGSNTMZGSQ9SDNKYG/credentials/_radar_exa').store
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,642+0000","service":"test-shared","workspace_id":"ws_01M9JFJY3YGSNTMZGSQ9SDNKYG"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E    +  where None = <built-in method get of dict object at 0xec22c1c065c0>('reason')
+E    +    where <built-in method get of dict object at 0xec22c1c065c0> = {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-16T12:00:01.265806+00:00', ...}.get
+E    +      where {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-16T12:00:01.265806+00:00', ...} = <function _run at 0xec22cc9c1590>(<module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>, Store(default_holder=<function store_for.<locals>.<lambda> at 0xec22c19e61f0>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0
+E    +        where <function _run at 0xec22cc9c1590> = exa._run
+E    +        and   Store(default_holder=<function store_for.<locals>.<lambda> at 0xec22c19e61f0>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xec22c19dd4e0>, object_records=<function store_for.<locals>.<lambda> at 0xec22c19dd590>) = _pass(Store(default_holder=<function store_for.<locals>.<lambda> at 0xec22c19e61f0>, meta=<function store_for.<locals>.<lamb...tore_for.<
+E    +          where Store(default_holder=<function store_for.<locals>.<lambda> at 0xec22c19e61f0>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xec22c19dd4e0>, object_records=<function store_for.<locals>.<lambda> at 0xec22c19dd590>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xec22c19e61f0>, meta=<function store_fo...0>, key_id='c2
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_malformed_value_in_default_stops_the_delta_and_is_kept
-============================== 1 failed in 1.26s ===============================
+========================= 1 failed, 1 warning in 1.37s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.21s ===============================
+========================= 1 passed, 1 warning in 1.38s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.37s ===============================
+========================= 1 passed, 1 warning in 1.44s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
-
-============================== 1 passed in 1.79s ===============================
+========================= 1 passed, 1 warning in 1.43s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -135,3 +108,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

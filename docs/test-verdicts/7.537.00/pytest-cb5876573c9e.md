@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
-digest: ef5ad8acaed7ab2cc7d0b6f272933ac6702d655038ac773e73df1e0dba54aef3
+digest: 2c0547abebc21dc2627b79394135d42ee24b1ae91a372077dad34a1308016a5e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -37,50 +37,63 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A route's pages' records count only when its closing record says done, so a route a cut-over stopped inside has nothing recorded. In the scratch tree:
+Recorded_digests counts a route's page digests only when a done closing record is among the rows read, so a route the cut-over stopped inside is not undone.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_unroute.py b/voc-datalake/scripts/workspaces/migration_unroute.py
 --- a/voc-datalake/scripts/workspaces/migration_unroute.py
 +++ b/voc-datalake/scripts/workspaces/migration_unroute.py
-@@ -158,2 +158,3 @@
+@@ -172,8 +172,9 @@
+     digests: set[str] = set()
+     cursor: routes.Cursor = None
+     for _page in range(max_pages):
 -        rows, cursor = store.query_control(f'WS#{ws}', prefix, ('pk', 'sk', 'digests'), cursor)
--        digests.update(digest for row in rows if 'digests' in row for digest in routes.unpacked_digests(row))
-+        rows, cursor = store.query_control(f'WS#{ws}', prefix, ('pk', 'sk', 'digests', 'done'), cursor)
-+        if any(row.get('done') is True for row in rows):
-+            digests.update(digest for row in rows if 'digests' in row for digest in routes.unpacked_digests(row))
++        rows, cursor = store.query_control(f'WS#{ws}', prefix, ('pk', 'sk', 'digests', 'done'), cursor)  # voc-eval break
+         digests.update(digest for row in rows if 'digests' in row and not str(row['sk']).startswith(carries)
++                       and any(other.get('done') is True for other in rows)  # voc-eval break
+                        for digest in routes.unpacked_digests(row))
+         if cursor is None:
+             return frozenset(digests)
 ```
 
 ## Red
 
 ```
-_____ test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went _____
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:160: in test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
-    assert answer['status'] == 'ready', answer
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:173: in test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
 E   AssertionError: {'status': 'stopped', 'reason': 'serving_row_not_recorded', 'stopped_at': 'forms', 'checked': True, ...}
 E   assert 'stopped' == 'ready'
 E     
 E     - ready
 E     + stopped
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
-============================== 1 failed in 0.78s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_unroute.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went
-============================== 1 passed in 0.80s ===============================
-```
-
-```
-============================== 1 passed in 1.08s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
+========================= 1 passed, 1 warning in 0.67s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +104,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.p
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.

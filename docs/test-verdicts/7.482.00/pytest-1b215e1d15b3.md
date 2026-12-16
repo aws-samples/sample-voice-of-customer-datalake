@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_defaults_stores_read_the_copied_ask
-digest: 039f2393b2cb5103be394033ce390dce558c5dbaba34f12455daf092573f3146
+digest: cd321c574692fe6db7ebcfb7373ec3fadf6aa384b0e73f35354db90536f5a84b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the asks' transform strips the trailing '?' from subject
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1731,6 +1731,8 @@
+@@ -1944,6 +1944,8 @@
      if index is not None and str(index).split('#', 2)[-1] != ASKS_LISTING_INDEX:
          raise copier.ItemRefused('participant_asks', UNKNOWN_LISTING_INDEX)
      _listed_or_refused('voc-participants', 'participant_asks', item)
@@ -50,34 +50,41 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-___________________ test_defaults_stores_read_the_copied_ask ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:113: in test_defaults_stores_read_the_copied_ask
-    assert ask['subject'] == 'How did it go?'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py F  [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:113: in test_defaults_stores_read_the_copied_ask
 E   AssertionError: assert 'How did it go' == 'How did it go?'
 E     
 E     - How did it go?
 E     ?              -
 E     + How did it go
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_defaults_stores_read_the_copied_ask
-============================== 1 failed in 0.82s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_defaults_stores_read_the_copied_ask
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_defaults_stores_read_the_copied_ask
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_a
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 39 (at b00a9ee68) as 7.482.00, taken for voc-eval3/1 (voc-lead's 05:14 split: the delta-world moves of f949d4a93): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

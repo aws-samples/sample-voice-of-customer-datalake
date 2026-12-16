@@ -1,12 +1,12 @@
 ---
 item: 7.502.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-digest: 039f2393b2cb5103be394033ce390dce558c5dbaba34f12455daf092573f3146
+digest: cd321c574692fe6db7ebcfb7373ec3fadf6aa384b0e73f35354db90536f5a84b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -31,45 +31,59 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 `participant_asks` is taken out of the families whose gone copies the apply deletes, so a participant's gone ask is no longer applied. (Refitted again at train 39, b00a9ee68: the list also holds the company personas since 7.531.00; the break still takes participant_asks out of it.) (Refitted at train 47's (A), 688a5a0a4: GONE_APPLIED gained DOCSHARES and PROJECTS; 'participant_asks' is taken out of it as before (reflowed so the statement's first line changes).) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3466,3 +3466,2 @@
+@@ -3725,9 +3725,8 @@
+ #: and every copy in a persona's avatar folder stamped as the project's (``project-id``), each recorded; one
+ #: unstamped or another project's is kept, as the deployment keeps it. The deployment removes them after the row,
+ #: best effort (before, for a project's delete), so a source object left there is no reason to keep a copy.
 -GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
 -                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY,
 -                                 DOCSHARES, PROJECTS})
 +GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs', 'feedback_forms',
 +                                 'library', PERSONA_LIBRARY, DOCSHARES, PROJECTS})
+ #: A live project's voc-projects rows a child's own route deletes, by kind (``_project_row``): its documents (the
+ #: document route's own prefixes), personas and product documents; an unmanaged document's revisions; a comment
+ #: thread, and the series' pointer a revoke deletes.
 ```
 
 ## Red
 
 ```
-_ test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:253: in test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-    assert report.get('deleted') == {'participant_asks': 2}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py F  [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:253: in test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
 E   AssertionError: assert None == {'participant_asks': 2}
-E    +  where None = <built-in method get of dict object at 0xfcd8dcb5d800>('deleted')
-E    +    where <built-in method get of dict object at 0xfcd8dcb5d800> = {'status': 'refused', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-11T12:00:00.866013+00:00', ...}.get
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-============================== 1 failed in 0.96s ===============================
+E    +  where None = <built-in method get of dict object at 0xe36f1654e000>('deleted')
+E    +    where <built-in method get of dict object at 0xe36f1654e000> = {'status': 'refused', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-16T12:00:01.190480+00:00', ...}.get
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
+========================= 1 failed, 1 warning in 1.30s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-============================== 1 passed in 0.99s ===============================
-```
-
-```
-============================== 1 passed in 0.99s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ```
-============================== 1 passed in 1.01s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+========================= 1 passed, 1 warning in 1.33s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -77,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participant_a
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38 changed the code around the Break (B5's STEPPED entry, 7.522.00's import-processed delta, 7.523.00 and 7.524.00's GONE_APPLIED and gone_verdict); the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 39 (at b00a9ee68) as 7.502.00, taken for voc-eval3/1 (voc-lead's 05:14 split: the delta-world moves of f949d4a93): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

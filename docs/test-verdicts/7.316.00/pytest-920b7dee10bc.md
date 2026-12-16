@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
+digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_lock.py` line 91, one condition changed: `if row is None or row.ge
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -158,7 +158,7 @@
+@@ -159,7 +159,7 @@
      """The live holder (unreleased, taken within ``STALE_AFTER``), or None: one strongly consistent GetItem. A failed
      read raises (never read as free)."""
      row = consistent_item(table, MIGRATION_LOCK_KEY, ('pk', _HOLDER, _LOCKED_AT, _RELEASED_AT))
@@ -54,11 +54,11 @@ ____________ test_precondition_7_reads_the_lock_from_voc_aggregates ____________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1064: in test_precondition_7_reads_the_lock_from_voc_aggregates
     assert _wired_readers(script, deployment).lock_holder() == 'erasure-r1'
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xec207593e770>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xec207593e770> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xec20759e9430>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xec207593e820>, lock_holder=<function readers_for.<locals>.<lambda> at 0xec207593e770>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xec20759e9430>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xec207593e820>, lock_holder=<function readers_for.<locals>.<lambda> at 0xec207593e770>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xec2077406270>)
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xf272ce66f690>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xf272ce66f690> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf272ce64fcc0>, s0_gap=<function readers_for.<locals>.<...ers_for.<locals>.<lambda> at 0xf272ce66f690>, freeze_holder=<function readers_for.<locals>.<lambda> at 0xf272ce66f530>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf272ce64fcc0>, s0_gap=<function readers_for.<locals>.<...ers_for.<locals>.<lambda> at 0xf272ce66f690>, freeze_holder=<function readers_for.<locals>.<lambda> at 0xf272ce66f530>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xf272cf73c980>)
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-============================== 1 failed in 0.72s ===============================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
@@ -107,4 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.316.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

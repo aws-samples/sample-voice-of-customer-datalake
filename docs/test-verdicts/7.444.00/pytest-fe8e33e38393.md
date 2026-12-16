@@ -1,12 +1,12 @@
 ---
 item: 7.444.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_one_form_a_page_records_each_page_and_closes_by_their_count
-digest: 5f5a918e549a5477e169b769b51a68fcde7e38f39683d28a994365ffbc625e57
+digest: a73c88aea8440154308f7f942eb3ca4468e12185e6a2dfea4192ff6f9036fbc7
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -43,55 +43,41 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The closing record always names one page.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -318,7 +318,7 @@
-                 store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
-         if cursor is None:
-             if apply:
+@@ -397,1 +397,1 @@
 -                store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
-+                store.put_record(closing_record(ws, route.name, pages=1, done=True))
-             return
-     raise RouteStopped(PAGE_CAP_REACHED)
- 
++                store.put_record(closing_record(ws, route.name, pages=1, done=True))  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_forms.py F         [100%]
-voc-datalake/lambda/shared/test/test_migration_routes_forms.py:144: in test_one_form_a_page_records_each_page_and_closes_by_their_count
+_______ test_one_form_a_page_records_each_page_and_closes_by_their_count _______
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_forms.py:144: in test_one_form_a_page_records_each_page_and_closes_by_their_count
+    assert pages == len(AGGREGATE_ROWS) - 1
 E   AssertionError: assert 1 == (6 - 1)
 E    +  where 6 = len([{'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FEEDBACK_FORM', 'sk': 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'name': 'E...', 'enabled': False}, {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'name': 'Exit survey'}])
-FAILED voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_one_form_a_page_records_each_page_and_closes_by_their_count
-========================= 1 failed, 1 warning in 0.70s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_one_form_a_page_records_each_page_and_closes_by_their_count
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `migration_routes.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_forms.py .         [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_forms.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_one_form_a_page_records_each_page_and_closes_by_their_count
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_forms.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+============================== 1 passed in 0.65s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.67s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +88,5 @@ voc-datalake/lambda/shared/test/test_migration_routes_forms.py .         [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.444.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (the closing record moved into _walk (line 397)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

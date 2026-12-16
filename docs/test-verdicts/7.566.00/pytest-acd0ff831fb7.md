@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one[PUT-radar-settings-exa-key]
-digest: 371838f0e0e164ce6f978a17c58ce5935b4e2bf5cd3eb526ff6506c9bc527cd7
+digest: 0e7a67d31edaaa609d69312031e200bb164e5b6e2c9c1d8276889c0fff715d7c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,44 +36,56 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 PUT /radar/settings/exa-key is placed shared after the move, so it writes the deployment's key with no header. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/deployment_freeze_routes.py b/voc-datalake/lambda/shared/deployment_freeze_routes.py
 --- a/voc-datalake/lambda/shared/deployment_freeze_routes.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze_routes.py
-@@ -504,1 +504,2 @@
--_SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)
+@@ -507,6 +507,7 @@
+         'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
+ }
+ 
 +SHARED_AFTER_THE_MOVE['radar_exa_routes.py'] = _place("a workspace's own Radar Exa key", _AGG, 'settings', 'PUT /radar/settings/exa-key')
-+_SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)
+ _SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)
+ _MOVED_EVEN: Final = {route: placement for routes in MOVED_EVEN_WITH_A_HEADER.values()
+                       for route, placement in routes.items()}
 ```
 
 ## Red
 
 ```
-_ test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one[PUT-radar-settings-exa-key] _
-<scratch>/voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:182: in test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one
-    assert (status, body.get('code'), retry_after) == (409, 'workspace_required', None)
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py F    [100%]
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:182: in test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one
 E   AssertionError: assert (404, None, None) == (409, 'worksp...quired', None)
 E     
 E     At index 0 diff: 404 != 409
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one[PUT-radar-settings-exa-key]
-============================== 1 failed in 0.75s ===============================
+FAILED voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one[PUT-radar-settings-exa-key]
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `deployment_freeze_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one[PUT-radar-settings-exa-key]
-============================== 1 passed in 0.52s ===============================
-```
-
-```
-============================== 1 passed in 0.70s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_freeze_workspace_scoped_route
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

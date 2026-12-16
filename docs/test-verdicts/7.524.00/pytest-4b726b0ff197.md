@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-digest: f0ab0ac6b4a57e1ec8712cc2b73ad1de62673909852023235b517fb7dbadd899
+digest: 54483c5b55a123842de0e6a1a48e6a81511eff0c9ac9d6dc871d43970987d086
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -39,43 +39,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A store with no object delete wired answers 'absent' for every object copy instead of refusing. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -241,1 +241,1 @@
+@@ -254,7 +254,7 @@
+ 
+ def _unwired_delete(_ws: str, move: row_objects.Move, _record: Callable[[str], None]) -> str:
+     """A store with no object delete wired refuses rather than answer ``absent`` (``delete_row_copy``)."""
 -    raise objects.ObjectRefused(move.family, 'object_delete_not_wired')
 +    return row_objects.COPY_ABSENT
+ 
+ 
+ def _unwired_head(_bucket: str, _key: str) -> Mapping[str, Any] | None:
 ```
 
 ## Red
 
 ```
-____ test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired] _____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:375: in test_a_store_that_cannot_finish_an_item_stops_before_its_row
-    assert (report['status'], report.get('reason')) == ('refused', reason)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py F     [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:375: in test_a_store_that_cannot_finish_an_item_stops_before_its_row
 E   AssertionError: assert ('ready', None) == ('refused', '...te_not_wired')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-============================== 1 failed in 1.16s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
+========================= 1 failed, 1 warning in 1.33s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-============================== 1 passed in 1.23s ===============================
-```
-
-```
-============================== 1 passed in 1.26s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 1.27s =========================
 ```
 
 ```
-============================== 1 passed in 1.23s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 1.32s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py .     [100%]
+========================= 1 passed, 1 warning in 1.24s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

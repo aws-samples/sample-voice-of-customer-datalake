@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_ttl_the_sweep_never_takes_still_stops_when_its_copy_is_gone[more-than-five-years-past]
-digest: 0e41429f9cd9c6987754243338b6fe77ffdc257a6ed14f79eae025eacf2216e6
+digest: 00dcc1bd262deabfa34cc6a8af0fe05740c4340ca6d8c8661aa21cb7d2ec0d2c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a ttl more than five years past is taken as swept, so a link with its copy gone 
 diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -649,7 +649,7 @@
+@@ -778,7 +778,7 @@
      else:
          when = datetime.fromisoformat(at)
          now = (when if when.tzinfo else when.replace(tzinfo=UTC)).timestamp()  # a time with no zone is UTC
@@ -59,18 +59,12 @@ E
 E     At index 0 diff: 'ready' != 'stopped'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_ttl_the_sweep_never_takes_still_stops_when_its_copy_is_gone[more-than-five-years-past]
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
 
 After `migration_routes.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_links.py .         [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
-```
 
 ```
 collected 1 item
@@ -81,7 +75,13 @@ voc-datalake/lambda/shared/test/test_migration_routes_links.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_links.py .         [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_links.py .         [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_routes_links.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.552.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

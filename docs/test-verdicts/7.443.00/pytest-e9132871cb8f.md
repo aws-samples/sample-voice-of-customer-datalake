@@ -1,12 +1,12 @@
 ---
 item: 7.443.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_defaults_registry_reads_only_its_live_project_as_live_after
-digest: f0bd95c1bd7b36288203a0c94010ff2cb525f07546439e948c6a4cbe17a065b9
+digest: b87e0718ecc0e4160a6d9122632dbf5db809ea97b3aa53940a61c9788139a2c3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A deployment project whose `META` is a tombstone is taken for live. In the scrat
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -466,1 +466,1 @@
+@@ -595,1 +595,1 @@
 -        if meta is not None and not is_project_tombstone(meta):
 +        if meta is not None:
 ```
@@ -62,7 +62,7 @@ E     At index 0 diff: 'proj_deleted' != 'proj_live'
 E     Left contains 3 more items, first extra item: 'proj_gone'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_defaults_registry_reads_only_its_live_project_as_live_after
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_defaults_registry_reads_only_its_live_project_as_live_after
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -90,4 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

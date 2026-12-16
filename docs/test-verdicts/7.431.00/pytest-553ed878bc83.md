@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone
-digest: 930edf77edc95b4bd31c612d613023511c9e58cfd5690cf0656e153bc3d57cef
+digest: bc918365395c4a8d0290adedba513ebc36b73a393e96404cca806b0df032f614
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M1's lock check passes for any holder when the cut-over asks, not only its own.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -471,7 +471,7 @@
+@@ -475,7 +475,7 @@
      held = read()
      if held is None:
          return Check(7, 'migration_lock', True, 'free')
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 ________ test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:109: in test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:111: in test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone
     assert m1.migration_lock_check(lambda other=other: other, own=HOLDER).passed is False
 E   assert True is False
 E    +  where True = Check(precondition=7, name='migration_lock', passed=True, detail="held by this cut-over's own run").passed
-E    +    where Check(precondition=7, name='migration_lock', passed=True, detail="held by this cut-over's own run") = <function migration_lock_check at 0xf655ea9824b0>(<function test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone.<locals>.<lambda> at 0xf655ea567270>, own='migration-m3-abc123')
-E    +      where <function migration_lock_check at 0xf655ea9824b0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.migration_lock_check
+E    +    where Check(precondition=7, name='migration_lock', passed=True, detail="held by this cut-over's own run") = <function migration_lock_check at 0xe85902f9efb0>(<function test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone.<locals>.<lambda> at 0xe85902abdbc0>, own='migration-m3-abc123')
+E    +      where <function migration_lock_check at 0xe85902f9efb0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.migration_lock_check
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_m1s_lock_check_passes_for_the_cut_overs_own_holder_alone
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -90,4 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

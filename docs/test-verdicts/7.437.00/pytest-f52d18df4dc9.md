@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
-digest: dfa3eec8b81bcc760b1edb74b9d7aabfaeae9c8ce6795b5c49b2f3b10d3246e9
+digest: 3a7a0e2f92b24440b3f912d9ae282657c1ce862a50392ec0f4736f288129ddd4
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The delta's row objects go through M2's copy.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2183,7 +2183,7 @@
+@@ -3187,7 +3187,7 @@
      In M3's delta pass a row object whose source changed since its copy is put again over it (``recopy_row_object``,
      ``If-Match`` on the copy compared; ``objects_recopied``) before its rows, so a row put again never names the old
      copy; a copy changed since it was compared stops the page (``object_differs``)."""
@@ -59,62 +59,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it _
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:191: in test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:191: in test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
     assert (counts.objects_changed, counts.objects_recopied) == (1, 1)
 E   assert (2, 0) == (1, 1)
 E     
 E     At index 0 diff: 2 != 1
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
-============================== 1 failed in 0.45s ===============================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.42s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -129,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

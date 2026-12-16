@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
-digest: 78a0520bc4f77be37979aec3cee751afb266481cfe0cf80e5da2bf1dd5411256
+digest: 39ade98280a14955a4ca1dc8d4e59464f4c40b09d40d8080c47710420fbdd523
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py F  [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py:250: in test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
+____ test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key ____
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py:250: in test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
+    assert persona['avatar_url'] == f's3://{RAW_BUCKET}/ws/{deployment.ws}/avatars/per_b/per_b.png'
 E   AssertionError: assert 's3://voc-raw...ars/per_b.png' == 's3://voc-raw...r_b/per_b.png'
 E     
-E     - s3://voc-raw-data-test/ws/ws_01M9JFJY4P3MH7ZJ6AZ5XHDZXD/avatars/per_b/per_b.png
+E     - s3://voc-raw-data-test/ws/ws_01M9ZBJH4H0DJ5KSHAEKJ9C298/avatars/per_b/per_b.png
 E     + s3://voc-raw-data-test/avatars/per_b.png
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
-========================= 1 failed, 1 warning in 0.95s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
+============================== 1 failed in 0.94s ===============================
 ```
 
 ## Green
 
-After `migration_row_objects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+============================== 1 passed in 1.08s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.35s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.418.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_every_reference_under_the_old_scope_names_defaults_id
-digest: a6a2e2ccc1a5e398134139b014195c9286231d64635525d3278d4d20f98cd658
+digest: ad70202f88a8514bfb8262e3ae1445a3f5b1003688e13cc8a5e0f2409bbc1c7f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ References under the old scope keep naming it.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1880,7 +1880,7 @@
+@@ -2089,7 +2089,7 @@
      customer repository's own path) is the customer's content, never rewritten."""
      for old in ENGINEERING_SCOPE_PREFIXES:
          if text.startswith(old):
@@ -50,43 +50,36 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py F       [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:109: in test_every_reference_under_the_old_scope_names_defaults_id
-E   AssertionError: assert {'ws/default/...der/out.json'} == {'ws/ws_01M9Q...der/out.json'}
+__________ test_every_reference_under_the_old_scope_names_defaults_id __________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:109: in test_every_reference_under_the_old_scope_names_defaults_id
+    assert task['result_keys'] == {f'ws/{ws}/runs/r1/coder/out.json'}
+E   AssertionError: assert {'ws/default/...der/out.json'} == {'ws/ws_01M9Z...der/out.json'}
 E     
 E     Extra items in the left set:
 E     'ws/default/runs/r1/coder/out.json'
 E     Extra items in the right set:
-E     'ws/ws_01M9QMCC3E5YNFVRK8MEQMJGRM/runs/r1/coder/out.json'
+E     'ws/ws_01M9ZBJH65S1R74Q98PS57ZMT3/runs/r1/coder/out.json'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_every_reference_under_the_old_scope_names_defaults_id
-========================= 1 failed, 1 warning in 0.85s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_every_reference_under_the_old_scope_names_defaults_id
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_every_reference_under_the_old_scope_names_defaults_id
+============================== 1 passed in 1.22s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+============================== 1 passed in 1.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.92s ===============================
+```
 
 ## Reasons
 
@@ -101,4 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.396.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76): 7.580.00 (3g3-c slice 2b) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

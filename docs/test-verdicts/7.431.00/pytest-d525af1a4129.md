@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-digest: f3d1143964229b961ad1d35464591c1ade80ab755a07274021db537767aa55b9
+digest: d2224bd6d0b1e41c46509144d1d1c5c1a5335aadbfe74e69b3484a90a5d1e06b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -33,89 +33,41 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 (Refitted to the code as it is now, the same rule: the command line reads the stacks before it refuses `freeze --apply`.) (Refitted at train 28 to the code as it is now, the same rule: The command line reads the stacks before it refuses `freeze --apply`.) The command line reads the stacks before it refuses `freeze --apply`.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
-index 6995aeb4b..40a5e295f 100644
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1127,14 +1127,14 @@ def main(argv: list[str] | None = None) -> int:
-         return m1.wired_dry_run(capped_options(options, own), context, own_lock_holder=own)
- 
-     def run(aws: Any) -> dict[str, Any]:
--        if options.step == FREEZE and options.apply:  # refused before any read: no AWS error can stand in its place
--            return freeze_apply_refused(m1.utc_now)
-         if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read
-             return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
-         if options.step in (RUN, RESUME) and options.apply:
-             return run_apply_refused(m1.utc_now)
-         deployment = m1.read_deployment(aws, options.prefix)
-         store = store_for(aws, deployment)
-+        if options.step == FREEZE and options.apply:  # voc-eval3 break
-+            return freeze_apply_refused(m1.utc_now)
-         if options.step in (RUN, RESUME):
-             m2_store = m2.store_for(aws, deployment, max_pages=options.max_pages, prefix=options.prefix)
-             if options.step == RESUME:   # a dry run: what it would resume (the apply is refused above)
+@@ -1408,1 +1408,1 @@
+-    if options.step == FREEZE and options.apply:
++    if False and options.step == FREEZE and options.apply:  # voc-eval2 break
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ___________ test_main_refuses_freeze_apply_before_reading_the_stacks ___________
-voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py:60: in test_main_refuses_freeze_apply_before_reading_the_stacks
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py:60: in test_main_refuses_freeze_apply_before_reading_the_stacks
     assert script.main(['freeze', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xe2de59c0d640>(['freeze', '--apply', '--region', 'us-west-2', '--report', '<tmp_path>/report.json'])
-E    +    where <function main at 0xe2de59c0d640> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
------------------------------ Captured stdout call -----------------------------
-freeze: error
-report: report.json
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-============================== 1 failed in 0.45s ===============================
+E    +  where 2 = <function main at 0xeb120c71fb60>(['freeze', '--apply', '--region', 'us-west-2', '--report', '<pytest-tmp>/test_main_refuses_freeze_apply0/report.json'])
+E    +    where <function main at 0xeb120c71fb60> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-
-============================== 1 passed in 0.42s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -131,3 +83,5 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (main's before-read refusals moved into refused_before_any_read; dropping its freeze check leaves cli_step's refusal, after the stacks are read); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

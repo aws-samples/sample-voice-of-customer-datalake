@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_checks_hold_max_only_for_a_held_run
-digest: aa60988028453e7dce5c340bbcd300361d734efc18f52441ec3a75cfd2cc72e4
+digest: 60d45c70499c03ea8131b7965c3655f1b94598829f78e7ed642452991694a53a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -28,21 +28,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read` became `if options.step == RUN and not hold_max_valid(options.hold_max):   # (d), before any read`. In my scratch tree at train 39's freeze (b00a9ee68) with voc-lead's landing fix staged (tree 529f652d), overlaid and checked byte for byte; restored and checked after.
+The command line checks --hold-max for every run, not only a held one, so `run --apply --hold-max 0` is refused hold_max_too_long.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1190,7 +1190,7 @@
-     def run(aws: Any) -> dict[str, Any]:
-         if options.step == FREEZE and options.apply:  # refused before any read: no AWS error can stand in its place
-             return freeze_apply_refused(m1.utc_now)
--        if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read
-+        if options.step == RUN and not hold_max_valid(options.hold_max):   # (d), before any read
-             return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
-         if options.step == RUN and options.apply and not options.hold:   # the switch is deployed during the hold
-             return run_apply_without_hold_refused(m1.utc_now)
+@@ -1407,7 +1407,7 @@
+     no region for the session. None: none applies."""
+     if options.step == FREEZE and options.apply:
+         return freeze_apply_refused(m1.utc_now)
+-    if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):
++    if options.step == RUN and not hold_max_valid(options.hold_max):  # voc-eval break
+         return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
+     if options.step == RUN and options.apply and not options.hold:
+         return run_apply_without_hold_refused(m1.utc_now)
 ```
 
 ## Red
@@ -56,7 +56,7 @@ E
 E     - run_apply_needs_hold
 E     + hold_max_too_long
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_checks_hold_max_only_for_a_held_run
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ Round 1's nit: another step given a --hold-max is not refused by it (here: run -
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.533.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.533.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. The Break is the earlier verdict's own changed lines, refitted to the file as it is now (only their context moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.

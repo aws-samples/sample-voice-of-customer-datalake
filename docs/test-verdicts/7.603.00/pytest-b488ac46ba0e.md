@@ -1,0 +1,81 @@
+---
+item: 7.603.00
+test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_source_listing_past_its_cap_stops_by_name
+digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-e/3g3c
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+M3's code (train 62, the owner's yes of 12-14 20:25; voc-lead's 20:26): the pieces run --apply --hold and resume --apply need before their refusal is lifted.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_source_listing_past_its_cap_stops_by_name
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's carry of train 62, dd2bfd2a0 (tree 25d6973d), the gate's own pinned command. The author's tree was not edited.
+
+## Break
+
+The source listing may take one page more than its cap before it stops. In the scratch tree:
+
+```diff
+--- a/voc-datalake/scripts/workspaces/migration_objects_gone.py
++++ b/voc-datalake/scripts/workspaces/migration_objects_gone.py
+@@ -110,1 +110,1 @@
+-    for _page in range(max_pages):
++    for _page in range(max_pages + 1):  # voc-eval2 break
+```
+
+## Red
+
+```
+_______________ test_a_source_listing_past_its_cap_stops_by_name _______________
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:461: in test_a_source_listing_past_its_cap_stops_by_name
+    assert len(calls) == 10
+E   AssertionError: assert 11 == 10
+E    +  where 11 = len(['raw/', 'raw/a', 'raw/a0000', 'raw/a0001', 'raw/a0002', 'raw/a0003', ...])
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_source_listing_past_its_cap_stops_by_name
+============================== 1 failed in 0.50s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_source_listing_past_its_cap_stops_by_name
+============================== 1 passed in 0.47s ===============================
+```
+
+```
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================== 1 passed in 0.48s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the test pins one of train 62 (M3's code)'s rules, the one the break above breaks (the source listing may take one page more than its cap before it stops.).
+- **real_path**: it drives the product's own code (migration_objects_gone.py) with only its store, clock or transport
+  faked by the test's own fakes; what it asserts is that code's answer.
+- **fails_on_break**: with the break above it fails at its own assertion: `len(calls) == 10` fails with 11. It still raises SourceWalkTooLong with family 'raw'.
+- **not_tautology**: the expected values are the test's literals or the server's own constants, not values the code
+  under test computes for itself; the break changes only the product line above.
+- **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
+- **runs_in_gate**: a pytest test the gate's own command runs, named by itself.

@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/api/test/test_freeze_route_inventory.py::test_every_write_route_is_classified
-digest: aaf59c636ca797c3b558f29d62ec4a4339f2f633f2c73e3c702cdc7938a878c3
+digest: 044909a1492861408c5c52a4f42ad1fbd48f73b677b8c406950d6119bbd4e3eb
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,31 +50,38 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze_routes.py b/voc-datala
 ## Red
 
 ```
-_____________________ test_every_write_route_is_classified _____________________
-<scratch>/voc-datalake/lambda/api/test/test_freeze_route_inventory.py:311: in test_every_write_route_is_classified
-    assert not missing, (
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_route_inventory.py F            [100%]
+voc-datalake/lambda/api/test/test_freeze_route_inventory.py:314: in test_every_write_route_is_classified
 E   AssertionError: Write route(s) the freeze does not classify: scrapers_handler.py POST /scrapers/analyze-url. Add each to shared/deployment_freeze_routes.py (EXEMPT with its kind and reason, or DEPLOYMENT_EVEN_WITH_A_HEADER) or, when the route acts in the workspace its header names, to HONOURS_THE_HEADER here.
 E   assert not [('scrapers_handler.py', 'POST /scrapers/analyze-url')]
-FAILED <scratch>/voc-datalake/lambda/api/test/test_freeze_route_inventory.py::test_every_write_route_is_classified
-============================== 1 failed in 0.69s ===============================
+FAILED voc-datalake/lambda/api/test/test_freeze_route_inventory.py::test_every_write_route_is_classified
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `deployment_freeze_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_freeze_route_inventory.py::test_every_write_route_is_classified
-============================== 1 passed in 0.66s ===============================
-```
-
-```
-============================== 1 passed in 0.70s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_route_inventory.py .            [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================== 1 passed in 1.10s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_route_inventory.py .            [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_freeze_route_inventory.py .            [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_freeze_route_inventory.py::te
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.551.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_freeze_route_inventory.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00, taken for voc-eval/248 (voc-eval's 21:53 note, which left 7.566.00's moved entries to voc-eval2): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire
-digest: ef5ad8acaed7ab2cc7d0b6f272933ac6702d655038ac773e73df1e0dba54aef3
+digest: 2c0547abebc21dc2627b79394135d42ee24b1ae91a372077dad34a1308016a5e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the undo counts a routing row whose copy the TTL swept as unrouted instead of ex
 diff --git a/voc-datalake/scripts/workspaces/migration_unroute.py b/voc-datalake/scripts/workspaces/migration_unroute.py
 --- a/voc-datalake/scripts/workspaces/migration_unroute.py
 +++ b/voc-datalake/scripts/workspaces/migration_unroute.py
-@@ -288,7 +288,7 @@
+@@ -340,7 +340,7 @@
              _recorded(walk, recorded, routing, routes.LINK_ROUTING_FIELDS)
              if routes.ttl_passed(routing, walk.now()) and walk.store.routes.read_full(
                      routes.PROJECTS_TABLE, workspace_link_key(share, walk.ws)) is None:
@@ -52,15 +52,15 @@ diff --git a/voc-datalake/scripts/workspaces/migration_unroute.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_unroute.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:255: in test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire
+voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:268: in test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire
 E   AssertionError: assert {'unrouted': 1, 'expired': 0} == {'unrouted': 0, 'expired': 1}
 E     
 E     Differing items:
-E     {'expired': 0} != {'expired': 1}
 E     {'unrouted': 1} != {'unrouted': 0}
+E     {'expired': 0} != {'expired': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migration_unroute.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migration_routes_unroute.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.552.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

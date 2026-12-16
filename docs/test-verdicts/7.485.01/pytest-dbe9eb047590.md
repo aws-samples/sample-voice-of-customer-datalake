@@ -1,12 +1,12 @@
 ---
 item: 7.485.01
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stop_after_the_marker_never_leaves_an_upload_hidden
-digest: 609bca22d3dd6b18db80ba7f1433fe84f75b885f07cb038a1d6ec1d3c40b55f1
+digest: 543f499201a3bc7327ffaea5c9f44e5d26c793310624a3005ede61caa811a241
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -47,69 +47,44 @@ diff --git a/voc-datalake/scripts/workspaces/expire_processed.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__________ test_a_stop_after_the_marker_never_leaves_an_upload_hidden __________
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py F               [100%]
 voc-datalake/lambda/shared/test/test_expire_processed.py:618: in test_a_stop_after_the_marker_never_leaves_an_upload_hidden
-    assert (report['status'], _settled(report, changed=1), _body(s3, name)) == ('ready', True, b'landed')
 E   AssertionError: assert ('ready', False, None) == ('ready', True, b'landed')
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-shared","workspace_id":"ws_01M9JFJY0Y3VRJE53AFS2BP0C6"}
------------------------------- Captured log call -------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stop_after_the_marker_never_leaves_an_upload_hidden
-============================== 1 failed in 0.82s ===============================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `expire_processed.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
-
-============================== 1 passed in 0.79s ===============================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
-
-============================== 1 passed in 0.81s ===============================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
-
-============================== 1 passed in 0.78s ===============================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The walk cannot see the key (its latest entry is the marker, which the listing leaves out); the settle reads its versions, takes the record's own marker off, and the upload stands again: the record ``changed``. Real path: the expiry's own pieces (scripts/workspaces/migration_processed_expiry.py) and the command's settle (scripts/workspaces/expire_processed.py) over moto's bucket and tables, or over the test's recording store where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha, one per rule (a fix whose tests drive its new store).
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

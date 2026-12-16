@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-digest: b6dc60059d8292c1d38f300bd38a3850736122e28715fed78298cc78433dcb26
+digest: 9000eece50281574d59d137218f8975383faa1fa2650b74f70bd91ff3af07b6d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:598: in test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-E   AssertionError: assert ['f925646af49...5207d4d4b908'] == ['23cd6cc1665...8006204bb2e1']
+______ test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta ______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:598: in test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
+    assert _parts(deployment, 'missing') == [_hmac(deployment, {'removed': f'ws/{deployment.ws}/{EXTRACTED}'})]
+E   AssertionError: assert ['3a593bdef1e...f933e90968a6'] == ['546fd8f1e2f...e01a9a964966']
 E     
-E     At index 0 diff: 'f925646af496fd1749f7de79c2ec867da97e24664669c7f47d455207d4d4b908' != '23cd6cc16655d2c24f1ab137d7ed38a9ea1b24928f69caec8fda8006204bb2e1'
+E     At index 0 diff: '3a593bdef1e59ba4da9c7475b273027a68284ae6198573093fd5f933e90968a6' != '546fd8f1e2f68dc2faa667acf1c7110b067a01f5244519c014a2e01a9a964966'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-========================= 1 failed, 1 warning in 1.56s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
+============================== 1 failed in 1.59s ===============================
 ```
 
 ## Green
 
-After `migration_row_objects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 2.18s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
+============================== 1 passed in 1.24s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+============================== 1 passed in 1.26s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.28s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ A source the owner deleted after an earlier run copied it: the copy stays (never
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.409.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

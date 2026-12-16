@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-digest: 864305802ca4ff53ce908c74ef4d4ced4095557596eccdbb9ff521d2af705197
+digest: 3f95d99f3d0521ae3f13e5ef1c4672a35e4db26bae63f689ec87cd82e6b55b91
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ A finished copy's rerun answers `copied` but writes on the way: default's earlie
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2738,6 +2738,7 @@
+@@ -2996,6 +2996,7 @@
                             names, objects=ROW_OBJECT_STEPS.get(step, frozenset()), delta=bool(store.delta))
      families, cursor, pages = state.families, state.cursor, state.pages
      if state.done:
@@ -47,43 +47,38 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:109: in test_a_rerun_of_a_finished_copy_writes_nothing
+________________ test_a_rerun_of_a_finished_copy_writes_nothing ________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:109: in test_a_rerun_of_a_finished_copy_writes_nothing
+    assert {key: row for key, row in rows_by_key(deployment.aggregates).items()
 E   AssertionError: assert {('USERCTX#su...rsion']}, ...} == {('USERCTX#su...rsion']}, ...}
 E     
 E     Omitting 9 identical items, use -vv to show
 E     Left contains 1 more item:
-E     {('WS#ws_01M9JFJY2GH7B34T7GH4DE299J#METRIC#meta', 'earliest_date'): {'date': '2000-01-01',
-E                                                                          'pk': 'WS#ws_01M9JFJY2GH7B34T7GH4DE299J#METRIC#meta',
+E     {('WS#ws_01M9ZBJH753AE82TG2P4T9PDW9#METRIC#meta', 'earliest_date'): {'date': '2000-01-01',
+E                                                                          'pk': 'WS#ws_01M9ZBJH753AE82TG2P4T9PDW9#METRIC#meta',
 E                                                                          'sk': 'earliest_date',
-E                                                                          'updated_at': '2026-12-11T12:00:00.697174+00:00'}}
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
+E                                                                          'updated_at': '2026-12-16T12:00:00.946454+00:00'}}
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
+============================== 1 failed in 1.06s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
+============================== 1 passed in 1.30s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+============================== 1 passed in 1.21s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.24s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +89,4 @@ A rerun of a finished copy answers `copied` and writes nothing. Red when the fin
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.346.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

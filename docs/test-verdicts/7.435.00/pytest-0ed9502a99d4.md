@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
-digest: 667e9611963309517bf75364b40946f7f0f027dd09abc696218b4f9d09885713
+digest: 41fbe968d8f4c0b04cc6bf2e2a9bc592c8c652ecc028b3a1d2ef587cecb00861
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -48,41 +48,34 @@ diff --git a/voc-datalake/scripts/workspaces/migration_radar_reviews.py b/voc-da
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py F     [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:228: in test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
+_ test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:228: in test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
 E   AssertionError: {'status': 'refused', 'step': 'radar-reviews', 'applied': True, 'checked_at': '2026-12-07T12:00:00+00:00', ...}
 E   assert ('refused', None) == ('ready', 'copied')
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
-========================= 1 failed, 1 warning in 0.95s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
+============================== 1 failed in 1.22s ===============================
 ```
 
 ## Green
 
-After `migration_radar_reviews.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
+============================== 1 passed in 1.07s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+============================== 1 passed in 1.10s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.90s ===============================
+```
 
 ## Reasons
 
@@ -90,3 +83,4 @@ The writer's own rows (shared/radar_store.py ``radar_item`` and ``store_item``: 
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9) with voc-lead's two landing fixes staged (tree 20bf0436: the reviews test file's jscpd fold, migration_radar_reviews.py's ruff I001): the entry moved with the test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.435.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.435.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_migrate_copy_radar_reviews.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

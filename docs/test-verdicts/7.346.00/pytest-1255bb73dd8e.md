@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
-digest: 4e9cfa3f951ef2d8aa9332c922808d1c3d63d995d19bf27e7f821c70327bce0d
+digest: 9a45eb6d3eb1aa033eaf15fc4d3db49d8020aa9390346a7fa6bde4c99334b07d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ Any listing index is taken: the participants rule's `unknown_listing_index` chec
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1709,7 +1709,7 @@
+@@ -1922,7 +1922,7 @@
      the people's or the lists' listing index (``PARTICIPANT_LISTING_INDEXES``, under default's prefix) refuses
      (``unknown_listing_index``), and so does a row whose partition the index cannot name (``unlisted_partition``)."""
      index = item.get('gsi1pk')
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py F      [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py:112: in test_a_row_the_index_cannot_take_refuses_the_step
+_ test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index] _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participants.py:112: in test_a_row_the_index_cannot_take_refuses_the_step
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'participants')
 E   AssertionError: assert ('ready', None, None) == ('refused', '...participants')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
-========================= 1 failed, 1 warning in 0.86s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
+============================== 1 failed in 1.17s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
+============================== 1 passed in 1.14s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+============================== 1 passed in 0.86s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.10s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,4 @@ A row naming another listing index refuses the step, `--apply` writing nothing. 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.346.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

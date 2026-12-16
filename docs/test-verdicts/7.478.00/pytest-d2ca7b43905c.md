@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-digest: 8140ce2d51803780183ec9e4badac54e513525b94c31185530c4917b3904f351
+digest: d84b138387d9bc431887c807cb6f00da97fdf8abd8560ea9798d7dffa524f6f3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -41,45 +41,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The latest waiting date is reported as the next due: the waiting dates are cut to the latest before the earliest is taken. (Written on the list's line: the gate reads a break of the `next_due` line itself, a continuation line, as changing no code.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_processed_expiry.py b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 --- a/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 +++ b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
-@@ -290,1 +290,1 @@
+@@ -288,6 +288,6 @@
+ 
+ def counted(judged: Sequence[Judged]) -> dict[str, Any]:
+     """A page's counts by verdict and the earliest waiting date (when one waits), never a key."""
 -    waiting = [copy.due for copy in judged if copy.verdict == WAITING and copy.due is not None]
 +    waiting = sorted((copy.due for copy in judged if copy.verdict == WAITING and copy.due is not None), reverse=True)[:1]
+     return {**{verdict: sum(copy.verdict == verdict for copy in judged) for verdict in VERDICTS},
+             **({'next_due': min(waiting).isoformat()} if waiting else {})}
 ```
 
 ## Red
 
 ```
-________________ test_the_earliest_waiting_date_is_the_next_due ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:162: in test_the_earliest_waiting_date_is_the_next_due
-    assert expiry.counted(judged)['next_due'] == '2026-12-31T00:00:00+00:00'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py F     [100%]
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:162: in test_the_earliest_waiting_date_is_the_next_due
 E   AssertionError: assert '2027-03-01T00:00:00+00:00' == '2026-12-31T00:00:00+00:00'
 E     
 E     - 2026-12-31T00:00:00+00:00
 E     ?    ^ ^^ ^
 E     + 2027-03-01T00:00:00+00:00
 E     ?    ^ ^^ ^
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-============================== 1 failed in 0.62s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_processed_expiry.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-============================== 1 passed in 0.59s ===============================
-```
-
-```
-============================== 1 passed in 0.58s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

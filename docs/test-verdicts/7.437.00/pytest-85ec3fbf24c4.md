@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_digests_the_copy_it_put
-digest: dfa3eec8b81bcc760b1edb74b9d7aabfaeae9c8ce6795b5c49b2f3b10d3246e9
+digest: 3a7a0e2f92b24440b3f912d9ae282657c1ce862a50392ec0f4736f288129ddd4
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The digest is of the copy read, not the one put.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -412,7 +412,7 @@
+@@ -423,7 +423,7 @@
              counts.changed += 1  # the source changed after an earlier run copied it: M3's delta copies it again
          elif replace(copied, there):
              counts.recopied += 1
@@ -59,66 +59,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ____________________ test_the_delta_digests_the_copy_it_put ____________________
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:129: in test_the_delta_digests_the_copy_it_put
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:129: in test_the_delta_digests_the_copy_it_put
     assert sorted(unpacked(record)) == held
-E   AssertionError: assert ['93dcd4fa69c...a5aab0006dff'] == ['93dcd4fa69c...d207f63373fa']
+E   AssertionError: assert ['38efe64a130...815a6997976c'] == ['38efe64a130...0afdefaefb7d']
 E     
-E     At index 1 diff: 'a51ad271353b11c60b1baa45fef75c0f1d65012d46431f5490d8a5aab0006dff' != 'c8513b742c8c0f7bcca7ed6d7305ccb4c2d8b928a9608ea54824d207f63373fa'
+E     At index 1 diff: 'a3a2e2c1873260bfa0c126ac63507ec3606a5c9fa8529b3a2cfe815a6997976c' != '7e8778e9f99bd44ebb0c8108827d63d751c515450a5c8b3929400afdefaefb7d'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,523+0000","service":"test-shared","workspace_id":"ws_01M9JFJY07X46PR2E25YAJS3MQ"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_digests_the_copy_it_put
-============================== 1 failed in 0.76s ===============================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_digests_the_copy_it_put
+============================== 1 failed in 1.31s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.74s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_digests_the_copy_it_put
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 1.45s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
-
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ## Reasons
@@ -133,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

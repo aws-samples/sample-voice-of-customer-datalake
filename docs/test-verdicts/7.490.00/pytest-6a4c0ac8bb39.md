@@ -1,12 +1,12 @@
 ---
 item: 7.490.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put
-digest: 9ca7b54bf653ef1c72e471f4baea32917bb74b42eaf732bef3f781f5782e8593
+digest: 673a033746df9b2dd1348c0eb11ae46b6b558b271b414e6533ac0b5c5075132a
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 81c410e7d..6bc87a36b 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -936,7 +936,7 @@ def put_before(row: Mapping[str, Any], *, single: str | None) -> dict[str, list[
+@@ -1149,7 +1149,7 @@
                                    for family, digests in (row.get(PUT_BEFORE) or {}).items()}
      for name in ('targets', 'digests'):
          for family, digest in (row.get(name) or {}).items():
@@ -48,65 +47,39 @@ index 81c410e7d..6bc87a36b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__ test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put ___
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py F    [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:525: in test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put
-    assert _digest(script, tokens_copied, first) in row['put_before']['design-tools']
-E   AssertionError: assert '2b0b12445a6c5c398f7b965d3ef91c2ec5df75ea7cfbdc21d8905af0392de816' in []
-E    +  where '2b0b12445a6c5c398f7b965d3ef91c2ec5df75ea7cfbdc21d8905af0392de816' = _digest(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfe8e4d7f4ca0>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xfe8e4dea5940>), {'figma_token': 'example-figma-token-4567', 'github_token': 'example-github-token'})
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,620+0000","service":"test-shared","workspace_id":"ws_01M9JFJY38ZPA62RNSMM4QMZ3Y"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E   AssertionError: assert '12574ce3291c4b7bf94b89f8e82397065d21a37eb6c805ca2ba9e12e0322712e' in []
+E    +  where '12574ce3291c4b7bf94b89f8e82397065d21a37eb6c805ca2ba9e12e0322712e' = _digest(<module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf746f295dc70>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xf74
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put
-============================== 1 failed in 1.26s ===============================
+========================= 1 failed, 1 warning in 1.50s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.26s ===============================
+========================= 1 passed, 1 warning in 1.55s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.22s ===============================
+========================= 1 passed, 1 warning in 1.49s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.22s ===============================
+========================= 1 passed, 1 warning in 1.51s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -114,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

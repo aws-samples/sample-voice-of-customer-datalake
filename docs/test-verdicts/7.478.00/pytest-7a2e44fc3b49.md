@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
-digest: 609bca22d3dd6b18db80ba7f1433fe84f75b885f07cb038a1d6ec1d3c40b55f1
+digest: 543f499201a3bc7327ffaea5c9f44e5d26c793310624a3005ede61caa811a241
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -41,43 +41,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A delete's AWS fault stops by its exception's type, not its code. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/expire_processed.py b/voc-datalake/scripts/workspaces/expire_processed.py
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -280,1 +280,1 @@
+@@ -277,7 +277,7 @@
+     except m2.objects.ObjectRefused as refused:
+         stopped = {'status': m1.REFUSED, 'reason': refused.reason}
+     except (ClientError, BotoCoreError) as error:
 -        stopped = {'status': m1.ERROR, 'error_code': m1.s0.error_code(error)}
 +        stopped = {'status': m1.ERROR, 'error_code': type(error).__name__}
+     finally:
+         try:
+             lock.release_lock(holder)
 ```
 
 ## Red
 
 ```
-_ test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released _
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:246: in test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
-    assert (report['status'], report['error_code'], report['processed']['expired']) == ('error', 'RequestTimeout', 1)
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py F               [100%]
+voc-datalake/lambda/shared/test/test_expire_processed.py:246: in test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
 E   AssertionError: assert ('error', 'ClientError', 1) == ('error', 'RequestTimeout', 1)
 E     
 E     At index 1 diff: 'ClientError' != 'RequestTimeout'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
-============================== 1 failed in 0.48s ===============================
+FAILED voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `expire_processed.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_during_a_delete_stops_with_its_code_the_deletes_so_far_and_the_lock_released
-============================== 1 passed in 0.64s ===============================
-```
-
-```
-============================== 1 passed in 0.44s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_expire_processed.py .               [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

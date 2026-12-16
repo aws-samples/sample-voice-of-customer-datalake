@@ -1,12 +1,12 @@
 ---
 item: 7.466.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do
-digest: 99555fc12cf92aa4cef49b487653cb40a64384822e6fb1e0d9e04931ab033cc8
+digest: 82a8779b269aec5a7251bbf42e138875ec93d21bc306d16b0b9abef9fd7850c1
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -43,23 +43,26 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A copy step's page names an archived object by its parent refusal, uncounted. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2086,2 +2086,2 @@
--    if isinstance(stopped, objects.ObjectArchived):  # a row's or a feedback item's object refused as archived
+@@ -3034,7 +3034,7 @@
+     if isinstance(stopped, m1.PageCapReached):  # a registry past --max-pages (P1): never judged on part of it
+         return {'reason': PAGE_CAP}
+     if isinstance(stopped, objects.ObjectArchived):  # a row's or a feedback item's object refused as archived
 -        return _object_stop(stopped)
-+    if isinstance(stopped, objects.ObjectArchived):  # a row's or a feedback item's object refused as archived
 +        return {'reason': OBJECT_REFUSED, 'family': stopped.family}
+     if isinstance(stopped, REFUSALS):
+         return _refusal_fields(stopped)
+     reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py F       [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:289: in test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do
-    assert script._stopped_fields(script.objects.ObjectArchived('projects', 1)) == {
 E   AssertionError: assert {'reason': 'o...': 'projects'} == {'reason': 'o..._archived': 1}
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -68,53 +71,32 @@ E     {'reason': 'object_refused'} != {'reason': 'object_archived'}
 E     Right contains 1 more item:
 E     {'projects_archived': 1}
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do
-============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -128,3 +110,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

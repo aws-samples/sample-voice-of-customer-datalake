@@ -1,12 +1,12 @@
 ---
 item: 7.441.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
-digest: e601a3d1b94499c06db8de095ebd47af824832d1be55ca3217e520bc71ba7db0
+digest: d4cc88f26c56aab5d9164abd6472a042814192d5452f5376191b95b8c7632d1a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The route's read also projects the secret's hash.
 diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -710,7 +710,7 @@
+@@ -839,7 +839,7 @@
  
      def query_from(target: Any, pk: str, sk_prefix: str, fields: tuple[str, ...],
                     cursor: Cursor) -> tuple[list[Row], Cursor]:
@@ -60,38 +60,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_tokens.py F        [100%]
-voc-datalake/lambda/shared/test/test_migration_routes_tokens.py:117: in test_the_route_never_reads_a_tokens_secret
+__________________ test_the_route_never_reads_a_tokens_secret __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py:117: in test_the_route_never_reads_a_tokens_secret
+    assert all(set(row) <= set(routes.TOKEN_ROUTING_FIELDS) for row in rows)
 E   assert False
-E    +  where False = all(<generator object test_the_route_never_reads_a_tokens_secret.<locals>.<genexpr> at 0xe69af02c97b0>)
-FAILED voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
-========================= 1 failed, 1 warning in 0.66s =========================
+E    +  where False = all(<generator object test_the_route_never_reads_a_tokens_secret.<locals>.<genexpr> at 0xe520d67d4040>)
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-After `migration_routes.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.84s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.83s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.441.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

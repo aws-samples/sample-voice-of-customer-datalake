@@ -1,12 +1,12 @@
 ---
 item: 7.436.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_once_the_archived_files_are_restored_a_rerun_copies_them
-digest: 99555fc12cf92aa4cef49b487653cb40a64384822e6fb1e0d9e04931ab033cc8
+digest: 82a8779b269aec5a7251bbf42e138875ec93d21bc306d16b0b9abef9fd7850c1
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-h/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 index c11451d10..25854d39b 100644
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -197,7 +197,7 @@ def _restored(s3: Any, bucket: str, key: str) -> bool | None:
+@@ -226,7 +226,7 @@
          if _error_code(error) in _GONE:
              return None
          raise
@@ -48,66 +48,33 @@ index c11451d10..25854d39b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ________ test_once_the_archived_files_are_restored_a_rerun_copies_them _________
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:238: in test_once_the_archived_files_are_restored_a_rerun_copies_them
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:238: in test_once_the_archived_files_are_restored_a_rerun_copies_them
     assert (report['status'], report.get('outcome')) == ('ready', 'copied')
 E   AssertionError: assert ('refused', None) == ('ready', 'copied')
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,566+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1K18TH29BBMZW5YAWN"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_once_the_archived_files_are_restored_a_rerun_copies_them
-============================== 1 failed in 0.83s ===============================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_once_the_archived_files_are_restored_a_rerun_copies_them
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.81s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_once_the_archived_files_are_restored_a_rerun_copies_them
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -118,3 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

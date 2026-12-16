@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-digest: ed46190dfa991a03bebd9db6f42ca627da66afff9960ba4088b8c83e7da38cc3
+digest: 4d1ff3284ea0b58918b1d2c9b63d5900cabb2b53a8fbe71a6015fb28f06468cb
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:366: in test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
+___ test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint ___
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:366: in test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
+    assert len(_keys(deployment.s3, f'ws/{deployment.ws}/')) == 1
 E   assert 3 == 1
-E    +  where 3 = len({'ws/ws_01M9JFJY78VZGP1QSJ090Z9S98/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M9JFJY78VZGP1QSJ090Z9S98/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
-E    +    where {'ws/ws_01M9JFJY78VZGP1QSJ090Z9S98/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M9JFJY78VZGP1QSJ090Z9S98/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xf4a25c2d67b0>, 'ws/ws_01M9JFJY78VZGP1QSJ090Z9S98/')
-E    +      where <botocore.client.S3 object at 0xf4a25c2d67b0> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf4a25bff4040>, meta=<function store_fo...rding object at 0xf4a25ba98ec0>, kms_key='arn:aws:kms:us-east-1:123456789012:key/6237b96a-f485-4477-9c28-6fc98bb41bfe').s3
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-========================= 1 failed, 1 warning in 1.02s =========================
+E    +  where 3 = len({'ws/ws_01M9ZBJH82STJ3ASZHFJEKRBZ9/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M9ZBJH82STJ3ASZHFJEKRBZ9/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
+E    +    where {'ws/ws_01M9ZBJH82STJ3ASZHFJEKRBZ9/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M9ZBJH82STJ3ASZHFJEKRBZ9/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xe762f8343b60>, 'ws/ws_01M9ZBJH82STJ3ASZHFJEKRBZ9/')
+E    +      where <botocore.client.S3 object at 0xe762f8343b60> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe762fa7ea400>, meta=<function store_fo...rding object at 0xe762f7ef8d70>, kms_key='arn:aws:kms:us-east-1:123456789012:key/9e83cba6-dc59-482c-82c6-42790093daca').s3
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
 
-After `migration_objects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
+============================== 1 passed in 1.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+============================== 1 passed in 1.24s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.24s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.387.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

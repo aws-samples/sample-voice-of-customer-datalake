@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
-digest: eb45d15f7ec015afd68b5fc3bfbcf968310945425a5697d0cd713461c5f8c06f
+digest: 1bbe58b255456014fe270012f32716e8e839324d66a711324ae954a63915df84
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 263, one condition changed: `return True` becomes `ret
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -675,7 +675,7 @@
+@@ -761,7 +761,7 @@
          print(f'the run could not be recorded in the deployment ({m1.s0.error_code(error)}): keep this report',
                file=sys.stderr)
          return False
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py:686: in test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
+_____ test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap _____
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py:686: in test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
+    assert store.record_run(HOLDER, {'step': 'members', 'status': 'ready'})
 E   AssertionError: assert False
-E    +  where False = <function store_for.<locals>.<lambda> at 0xeb0eee125f30>('migration-m2-abc123', {'step': 'members', 'status': 'ready'})
-E    +    where <function store_for.<locals>.<lambda> at 0xeb0eee125f30> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xeb0eee125b10>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xeb0eee1285c0>, object_records=<function store_for.<locals>.<lambda> at 0xeb0eee128670>).record_run
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
-========================= 1 failed, 1 warning in 0.88s =========================
+E    +  where False = <function store_for.<locals>.<lambda> at 0xecab13d6e4b0>('migration-m2-abc123', {'step': 'members', 'status': 'ready'})
+E    +    where <function store_for.<locals>.<lambda> at 0xecab13d6e4b0> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xecab13d6dd20>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xecab13d7d010>, object_records=<function store_for.<locals>.<lambda> at 0xecab13d7d0c0>).record_run
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
+============================== 1 failed in 1.04s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+============================== 1 passed in 1.19s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.75s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.334.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.

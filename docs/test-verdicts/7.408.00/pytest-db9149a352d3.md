@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
-digest: 93c871ff26858af99e15cdb4810d3beb550803f1739245404211c0a376001428
+digest: 8ede7c7213cb1fdb7d17ae812d9802847a60bd93ff24946a4c65ce490653a75f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: dd2bfd2a0
+tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 index 81c410e7d..d2845bc2c 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2840,7 +2840,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
+@@ -3098,7 +3098,7 @@
      # Each object copied now is noted in the run's list as it is written, so a page that stops still counts it.
      noted = inline if inline is not None else []
      transforms = _transforms(store, ws, apply=True, renew=renew, inline=noted)
@@ -48,72 +48,39 @@ index 81c410e7d..d2845bc2c 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _____ test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows ______
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:314: in test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:314: in test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
     assert copies_of(deployment) == {}
 E   AssertionError: assert {('WS#ws_01M9...12-02'}, ...}} == {}
 E     
 E     Left contains 4 more items:
-E     {('WS#ws_01M9JFJY31YAZWF6REQCY7SWXM#IMPORT_RUN', 'imp_1'): {'migrated_at': '2026-12-11T12:00:00.654563+00:00',
+E     {('WS#ws_01M9ZBJH723WJQZH4BS9DHQ32B#IMPORT_RUN', 'imp_1'): {'migrated_at': '2026-12-16T12:00:00.885521+00:00',
 E                                                                 'migrated_from': {'pk': 'IMPORT_RUN',
 E                                                                                   'sk': 'imp_1'},
-E                                                                 'pk': 'WS#ws_01M9JFJY31YAZWF6REQCY7SWXM#IMPORT_RUN',
+E                                                                 'pk': 'WS#ws_01M9ZBJH723WJQZH4BS9DHQ32B#IMPORT_RUN',
 E                                                                 'sk': 'imp_1',...
 E     
 E     ...Full output truncated, use '-vv' to show
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,613+0000","service":"test-shared","workspace_id":"ws_01M9JFJY31YAZWF6REQCY7SWXM"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
-============================== 1 failed in 0.83s ===============================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.80s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ## Reasons
@@ -122,3 +89,4 @@ Every row's key rewrite runs before the page's first write in --apply, as in the
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
