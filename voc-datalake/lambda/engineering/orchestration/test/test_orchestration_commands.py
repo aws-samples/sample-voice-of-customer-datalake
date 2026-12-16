@@ -104,12 +104,12 @@ def test_promote_pending_moves_what_the_platform_now_offers_bumps_the_version_an
         spec for spec in tools.role_specs(role) if role != 'understander' or spec.name not in triage))
     moved = promote.promote(root)
     assert [str(item) for item in moved] == [
-        'fixer: tool read_skill (template version 4 -> 5)',
+        'fixer: tool read_skill (template version 5 -> 6)',
         'understander: broker op label_issue (template version 6 -> 7)']
     fixer = read_yaml(root / 'agents' / 'fixer' / 'agent.yaml', root)
     assert (fixer['version'], fixer['tools'][-4:], 'pending_tools' in fixer) == (
-        5, ['read_skill', 'report_progress', 'save_checkpoint', 'finish'], False)
-    assert 'voc-template-version: 5' in (root / 'agents' / 'fixer' / 'SKILL.md').read_text(encoding='utf-8')
+        6, ['read_skill', 'report_progress', 'save_checkpoint', 'finish'], False)
+    assert 'voc-template-version: 6' in (root / 'agents' / 'fixer' / 'SKILL.md').read_text(encoding='utf-8')
     understander = read_yaml(root / 'agents' / 'understander' / 'agent.yaml', root)
     assert (understander['broker_ops'], 'pending_broker_ops' in understander) == (
         ['read', 'post_comment', 'label_issue'], False)
@@ -144,7 +144,7 @@ def test_a_dry_run_prints_the_flow_its_resolved_skills_and_the_gate_plan() -> No
     assert code == 0
     assert lines[0] == 'flow bug-hunt-and-fix v3: Bug hunt and fix'
     assert json.loads(lines[1])['schema'] == 'voc-workflow/2'
-    assert ('  board.fixer: fixer@latest -> fixer@template-4 (the template), global.anthropic.claude-sonnet-5-5, '
+    assert ('  board.fixer: fixer@latest -> fixer@template-5 (the template), global.anthropic.claude-sonnet-5-5, '
             'converse; tools read_file') in text
     # (every tool the cards had pending is the harness's now: the fixer's read_issue, the gate runner's run_gate)
     assert 'submit_work, read_issue, read_skill, report_progress' in text

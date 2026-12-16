@@ -1094,13 +1094,13 @@ def test_a_role_with_a_skill_runs_its_skills_harness_and_is_labelled_by_it(wired
     session = handler._supervisor().sessions.get(RUN, 'coordinator-0')
     assert session is not None
     assert session.harness == ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse',
-                               '--model', 'global.anthropic.claude-sonnet-5-5')
+                               '--model', 'global.anthropic.claude-opus-5-5', '--effort', 'high')
     row = handler._supervisor().sessions._table.get_item(Key={'pk': f'WS#default#RUN#{RUN}',
                                                                 'sk': 'AGENT#coordinator-0'})['Item']
     # (no version in the skills store: the role's bundled template, labelled with its template version)
     template = bundled().skill('coordinator')
     assert template is not None
-    assert (row['model'], row['skill_version']) == ('global.anthropic.claude-sonnet-5-5', template.label)
+    assert (row['model'], row['skill_version']) == ('global.anthropic.claude-opus-5-5', template.label)
 
 
 def test_a_launch_naming_another_harness_for_a_role_with_a_skill_is_refused(wired: Any):
@@ -1133,7 +1133,8 @@ def test_every_launchable_role_runs_its_skills_harness_and_is_labelled_by_it(wir
     session = handler._supervisor().sessions.get(RUN, f'{role}-1')
     assert session is not None
     assert session.harness == harness_argv(skill) == (
-        '/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse', '--model', skill.model)
+        '/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse', '--model', skill.model,
+        *(('--effort', skill.effort) if skill.effort else ()))   # (7.607.00: the card's effort, when it names one)
     row = handler._supervisor().sessions._table.get_item(Key={'pk': f'WS#default#RUN#{RUN}',
                                                                 'sk': f'AGENT#{role}-1'})['Item']
     assert (row['model'], row['skill_version']) == (skill.model, template.label)

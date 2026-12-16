@@ -94,6 +94,16 @@ def test_every_role_has_its_card_composed_on_the_server(lambda_context: Any, ski
     assert fixer['scorecard'] is None
 
 
+@pytest.mark.usefixtures('skills')
+def test_a_roles_card_says_the_effort_its_skill_runs_at(lambda_context: Any) -> None:
+    # (7.607.00) The card's own effort, from the skill the scope runs: the hunter's template names high; the shared
+    # Fixer v1 a person accepted names none (its model's own level); the coach, never launched, none.
+    status, body = _call(lambda_context, 'GET', REGISTRY, query={'month': MONTH})
+    roles = {card['id']: card for card in body['cards'] if card['kind'] == 'role'}
+    assert (status, roles['hunter']['effort'], roles['fixer']['effort'], roles['coach']['effort']) == (
+        200, 'high', None, None)
+
+
 def test_a_cards_skill_head_is_the_connections_or_each_connections_beside_the_shared_one(
         lambda_context: Any, skills: SkillStore) -> None:
     store.get_agents_table().put_item(Item={'pk': 'CONNECTIONS#default', 'sk': f'CONNECTION#{CONN}',

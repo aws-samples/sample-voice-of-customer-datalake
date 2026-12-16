@@ -28,6 +28,7 @@ from typing import Any, Final
 
 from engineering.bus.schema import ULID, WS
 from engineering.connectors.identity import AGENT_ROLES
+from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.skills import (
     HARNESSES,
     MAX_INSTRUCTIONS,
@@ -52,8 +53,10 @@ MAX_RECORD_BYTES: Final = 64 * 1024
 TOOL_NAME: Final = re.compile(r'[a-z][a-z0-9_]{0,63}\Z')
 RECORD_FIELDS: Final = frozenset({'schema', 'name', 'version', 'instructions', 'examples', 'tool_policy', 'model',
                                   'harness'})
-#: Changed only in a version a person authored.
-PERSON_ONLY_FIELDS: Final = ('tool_policy', 'model', 'harness')
+#: (7.607.00) A record's fields that it may leave out: ``effort``, the card's own (``model: {id, effort}``).
+OPTIONAL_RECORD_FIELDS: Final = frozenset({'effort'})
+#: Changed only in a version a person authored (the effort, 7.607.00, as the model).
+PERSON_ONLY_FIELDS: Final = ('tool_policy', 'model', 'harness', 'effort')
 #: Never in a skill: the platform's, a person's or the run's, set where they live, never by a skill version.
 NEVER_IN_A_SKILL: Final = frozenset({
     'safety', 'safety_instructions', 'prompt_injection', 'budget', 'budgets', 'caps', 'max_tokens', 'max_cost',
@@ -103,6 +106,8 @@ class SkillContent:
     tool_policy: tuple[str, ...]
     model: str
     harness: str
+    #: (7.607.00) The card's effort, one of ``effort.EFFORT_LEVELS``; None: the model's own level.
+    effort: str | None = None
 
     def __post_init__(self) -> None:
         _bounded(self.instructions, 'the instructions', MAX_INSTRUCTIONS)
@@ -119,6 +124,8 @@ class SkillContent:
             raise SkillError("the model is one of the deployment's allowed models")
         if self.harness not in HARNESSES:
             raise SkillError(f'the harness is one of {sorted(HARNESSES)}')
+        if self.effort is not None and self.effort not in EFFORT_LEVELS:
+            raise SkillError(f'the effort is one of {", ".join(EFFORT_LEVELS)}')
 
     def person_fields_changed(self, base: SkillContent | None) -> tuple[str, ...]:
         """The person-only fields this content changes from ``base`` (all of them when there is no base)."""
@@ -159,7 +166,8 @@ class Skill:
         never = sorted(NEVER_IN_A_SKILL & set(record))
         if never:
             raise SkillError(f'{", ".join(never)} is never in a skill: a person sets it where it lives')
-        unknown, missing = sorted(set(record) - RECORD_FIELDS), sorted(RECORD_FIELDS - set(record))
+        unknown = sorted(set(record) - RECORD_FIELDS - OPTIONAL_RECORD_FIELDS)
+        missing = sorted(RECORD_FIELDS - set(record))
         if unknown or missing:
             raise SkillError(f'a {RECORD_SCHEMA} record has exactly its fields (unknown: {unknown}, '
                              f'missing: {missing})')
@@ -170,14 +178,15 @@ class Skill:
             raise SkillError('an example is {situation, action}')
         texts = [record['name'], record['instructions'], record['model'], record['harness'], *policy]
         texts += [part for e in examples for part in (e['situation'], e['action'])]
-        if not all(isinstance(text, str) for text in texts):
+        effort = record.get('effort')
+        if not all(isinstance(text, str) for text in texts) or not isinstance(effort, (str, type(None))):
             raise SkillError("a skill record's fields are text as written, never another type")
         if isinstance(record['version'], bool) or not isinstance(record['version'], int):
             raise SkillError('a skill has a version number from 1')
         return cls(record['name'], record['version'], SkillContent(
             instructions=record['instructions'],
             examples=tuple(Example(e['situation'], e['action']) for e in examples),
-            tool_policy=tuple(policy), model=record['model'], harness=record['harness']))
+            tool_policy=tuple(policy), model=record['model'], harness=record['harness'], effort=effort))
 
 
 @dataclass(frozen=True)

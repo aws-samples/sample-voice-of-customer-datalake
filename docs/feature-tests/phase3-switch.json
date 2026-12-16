@@ -276950,6 +276950,302 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.607.00",
+      "aliases": [
+        "7.607.0"
+      ],
+      "title": "The engineering model plan (the owner's item of 2026-12-14; train 61, voc-lead's 13:51 and 14:11).",
+      "source": {
+        "changelog": "7.607.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_skill_with_an_effort_keeps_it_through_its_record",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_skill_without_an_effort_writes_no_effort_into_its_record",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_an_effort_outside_claudes_levels_is_refused[extreme]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_record_naming_a_bad_effort_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_the_launch_argv_carries_the_skills_effort_and_none_without_one",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_cards_effort_replaces_the_models_own_level_on_converse",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_cards_effort_is_never_sent_to_a_model_the_table_does_not_know",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_converse_session_asks_bedrock_for_the_cards_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_the_harness_runs_converse_at_the_effort_its_argv_names",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_the_harness_refuses_an_effort_outside_claudes_levels",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_the_harnesss_levels_are_the_platforms",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2412ccb529d7398fb5de21ec9ba45c0f4814e116343fa451e8ac6289b2072f64",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_each_role_runs_the_plans_model_at_the_plans_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "efa6434900d42d5ecc6b2aecf72b575a79e71eb8c514893472a9e46d15a10ee4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_carries_it_into_its_record",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "efa6434900d42d5ecc6b2aecf72b575a79e71eb8c514893472a9e46d15a10ee4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "efa6434900d42d5ecc6b2aecf72b575a79e71eb8c514893472a9e46d15a10ee4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_the_shipped_bundle_holds_the_cards_efforts",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "efa6434900d42d5ecc6b2aecf72b575a79e71eb8c514893472a9e46d15a10ee4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_store_card_effort.py::test_a_stored_version_keeps_its_cards_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a17c20a0432bd7c3f8697a0c534169f0916f4a404fe1cacb60c38974b2df9776",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_store_card_effort.py::test_a_stored_version_without_an_effort_runs_at_its_models_level",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a17c20a0432bd7c3f8697a0c534169f0916f4a404fe1cacb60c38974b2df9776",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_store_card_effort.py::test_a_stored_version_refuses_an_effort_outside_claudes_levels[extreme]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a17c20a0432bd7c3f8697a0c534169f0916f4a404fe1cacb60c38974b2df9776",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_store_card_effort.py::test_the_effort_is_a_persons_field_and_a_coachs_answer_never_names_it",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a17c20a0432bd7c3f8697a0c534169f0916f4a404fe1cacb60c38974b2df9776",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_is_the_kiro_sessions_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e35c51a3de0161f805dcc5d54015339689d844ad1377f0e75f3f23fa8ee40b01",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_registry.py::test_a_roles_card_says_the_effort_its_skill_runs_at",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b99037fb64981f3008b65ac6e61e007a78e24c0859c1147878ca45067ae8ce0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Registry/RegistryPage.test.tsx",
+          "name": "Agents → Registry: the cards > says the effort a role's card runs at beside its model, and nothing for one that names none (7.613.00)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ffa04ac41579a6462335c3552222d86273328c6548bf5ec0806fec30cb70fd89",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_person_version.py::test_a_persons_version_on_the_template_keeps_its_cards_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7e9b1bdbee97d5661720b70e7a7670820fd268b92b5c311f53662ebc024e1b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/skills/test/test_person_version.py::test_a_persons_version_on_a_stored_one_keeps_its_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7e9b1bdbee97d5661720b70e7a7670820fd268b92b5c311f53662ebc024e1b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_model_choices_effort.py::test_a_cards_effort_reaches_only_a_model_the_table_names[-native-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6cb7af968a73391c48dcf4a9d22e908d99357c06b1fc3ceb7d5f2a0426ac5f4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_model_choices_effort.py::test_the_registry_says_a_cards_effort_only_where_it_reaches_the_model",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6cb7af968a73391c48dcf4a9d22e908d99357c06b1fc3ceb7d5f2a0426ac5f4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_never_reaches_a_kiro_model_the_table_does_not_name",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "76c5884d5e9187da578e5e7976f8677b83704e694934d734e3c9f9feb5f924b4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The engineering model plan changes what the engineering agents run on (each role's model and effort, their rules) and adds one line to the Registry's role card (its effort). The agents run only on a deployed stack with -c engineeringAgents=true, in the agents' images on Bedrock or Kiro, which no dev mock or e2e fixture runs; the e2e suite (frontend/e2e) runs against a deployed stack, and b- takes this release only after M3 and M4 (the owner's word: no b- deploy of it before). The unit layer pins each piece: the record, the argv and both harnesses' effort (test_engineering_card_effort.py, the Kiro harness test), each role's model and effort as the plan sets them and the card schema (test_orchestration_card_effort.py), the skills store (test_store_card_effort.py), the Registry route's effort and the Registry page's line (RegistryPage.test.tsx). The live verdict is a run on b- after its first deploy of this release: a role's session status naming its model and effort, and the Registry's card saying it.",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

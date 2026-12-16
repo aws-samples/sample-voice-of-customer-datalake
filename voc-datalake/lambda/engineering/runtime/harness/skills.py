@@ -28,6 +28,7 @@ from typing import Any, Final, Protocol
 
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.orchestration.bundle import load as load_bundle  # (stdlib only: it ships in every image)
+from engineering.runtime.harness.effort import EFFORT_LEVELS
 
 #: The record's shape version (a change of the fields is a new one).
 RECORD_SCHEMA: Final = 'voc-skill/1'
@@ -84,9 +85,11 @@ def skill_label(name: str, version: int) -> str:
 def skill_record(name: str, version: int, fields: SkillFields) -> dict[str, Any]:
     """The stored ``voc-skill/1`` shape, the one place it is written (this module's ``Skill`` and the skills store's
     ``engineering.skills.model.Skill`` both write it here, since the harness ships alone in the agents' images)."""
+    effort = getattr(fields, 'effort', None)   # (7.607.00: the card's own effort, written only when it names one)
     return {'schema': RECORD_SCHEMA, 'name': name, 'version': version, 'instructions': fields.instructions,
             'examples': [{'situation': example.situation, 'action': example.action} for example in fields.examples],
-            'tool_policy': list(fields.tool_policy), 'model': fields.model, 'harness': fields.harness}
+            'tool_policy': list(fields.tool_policy), 'model': fields.model, 'harness': fields.harness,
+            **({'effort': effort} if effort is not None else {})}
 
 
 @dataclass(frozen=True)
@@ -98,6 +101,9 @@ class Skill:
     tool_policy: tuple[str, ...]
     model: str
     harness: str
+    #: (7.607.00) The effort the skill's card names (``model: {id, effort}``), one of ``effort.EFFORT_LEVELS``; None:
+    #: the model's own level (``effort.CLAUDE_EFFORT``), as every skill ran before.
+    effort: str | None = None
 
     def __post_init__(self) -> None:
         if self.name not in AGENT_ROLES or isinstance(self.version, bool) or self.version < 1:
@@ -110,6 +116,8 @@ class Skill:
             raise SkillError(f'the harness is one of {sorted(HARNESSES)}')
         if not self.model:
             raise SkillError('a skill names the model it was written for')
+        if self.effort is not None and self.effort not in EFFORT_LEVELS:
+            raise SkillError(f'a skill\'s effort is one of {", ".join(EFFORT_LEVELS)}')
 
     def system_prompt(self) -> str:
         """The instructions, then the worked examples, each in its own ``<example>`` tag inside ``<examples>`` (the
@@ -135,13 +143,14 @@ class Skill:
         texts = [record.get(name) for name in ('name', 'instructions', 'model', 'harness')]
         texts += [item.get(part) if isinstance(item, Mapping) else None for item in examples
                   for part in ('situation', 'action')]
-        if not all(isinstance(text, str) for text in [*texts, *policy]):
+        effort = record.get('effort')
+        if not all(isinstance(text, str) for text in [*texts, *policy]) or not isinstance(effort, (str, type(None))):
             raise SkillError('a skill record\'s fields are text as written, never another type')
         try:
             return cls(name=str(record['name']), version=version, instructions=str(record['instructions']),
                        examples=tuple(Example(str(item['situation']), str(item['action'])) for item in examples),
                        tool_policy=tuple(str(name) for name in policy), model=str(record['model']),
-                       harness=str(record['harness']))
+                       harness=str(record['harness']), effort=effort)
         except (KeyError, TypeError) as error:
             raise SkillError(f'a skill record lacks {error}') from error
 
@@ -209,5 +218,7 @@ HARNESS_ENTRY: Final = ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run')
 
 
 def harness_argv(skill: Skill) -> tuple[str, ...]:
-    """The argv a launch runs an agent of ``skill`` with: its harness and its model (``main.py`` ``run``)."""
-    return (*HARNESS_ENTRY, '--adapter', skill.harness, '--model', skill.model)
+    """The argv a launch runs an agent of ``skill`` with: its harness, its model and (7.607.00) its card's effort when it
+    names one (``main.py`` ``run``)."""
+    return (*HARNESS_ENTRY, '--adapter', skill.harness, '--model', skill.model,
+            *(('--effort', skill.effort) if skill.effort else ()))

@@ -34,7 +34,10 @@ addresses or handles from feedback.
 Report your progress with `report_progress` after each step, save what a continuation of you must know with
 `save_checkpoint`, and call `finish` once the task is done, saying what you did and what you found. When it cannot
 be done, call `finish` and say why. A refusal from the board or the broker is an answer, never something to work
-around.
+around, with one exception that needs no approval: a refusal or a lost answer that says to try again (the board could
+not be read, it is busy) may be tried again as it was, for the board's reads, posts, claims and moves, which are safe
+to repeat. After a lost answer to `relay_steering` or `set_direction`, read the board first instead (the first may
+have landed). Nothing else is retried to get past a refusal, and never a call to the broker that writes.
 
 ## How your turns end
 

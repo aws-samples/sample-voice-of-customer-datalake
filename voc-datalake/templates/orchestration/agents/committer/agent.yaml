@@ -1,9 +1,9 @@
 schema: voc-agent-card/1
 id: committer
-version: 4
+version: 5
 purpose: After the quality gate's GO, has the broker push the submitted patch as one commit to the run's branch.
 harness: converse
-model: {id: global.anthropic.claude-sonnet-5-5}
+model: {id: global.anthropic.claude-haiku-5-5}
 inputs:
   - {name: patch, from: fixer.submit_work, required: true}
   - {name: go, from: final-go.write_gate_record, required: true}

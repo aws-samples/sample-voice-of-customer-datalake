@@ -198,10 +198,12 @@ def _role_models() -> Mapping[str, Any]:
 def _with_model(card: dict[str, Any], stored: Mapping[str, Any]) -> dict[str, Any]:
     """A card with its role's model choice (7.58.00, engineering/model_choices.py ``card_fields``: a made card shows its
     base role's)."""
-    from engineering.model_choices import card_fields
+    from engineering.model_choices import card_effort, card_fields
 
     role = str(card.get('base_role') or card.get('id', ''))
-    return {**card, **card_fields(role, stored, os.environ)}
+    merged = {**card, **card_fields(role, stored, os.environ)}
+    # (7.607.00: the card's effort only where it reaches the model the role runs: engineering/model_choices.py)
+    return {**merged, 'effort': card_effort(merged)}
 
 
 def _enabled_models() -> list[str]:

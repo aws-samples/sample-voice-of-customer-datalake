@@ -3522,7 +3522,7 @@ harness's own user and network namespace (7.50.03's walls hold for it: its one w
 
 | Control | ACP | Notes |
 | --- | --- | --- |
-| The brief | `initialize` (no `fs`, no `terminal` capability), `session/new {cwd: <home>/work, mcpServers: []}`, `session/set_config_option {configId: mode, value: <role>}`, since 7.58.00 `session/set_config_option {configId: model, value: <Kiro model>}`, then `{configId: effortLevel, value: <the model's effort>}` when Kiro's answer is not that effort, `session/prompt` with the opening | Refused (a crash) unless Kiro answers that the mode is the role: on any other agent its prompt and rules would not apply. The model is the launch's choice, else Kiro's name for the skill's; unless Kiro answers that it is the session's model (`auto`: any), the step ends for a person, never on another model ([Choosing the model](#choosing-the-model-75800)). The effort is the model's in `harness/effort.py` (none for `auto`, a session given no model, or a model the table does not name), set after the model because Kiro's model choice resets it; one Kiro refuses or does not take is a `kiro_settings` event and the session goes on at Kiro's. |
+| The brief | `initialize` (no `fs`, no `terminal` capability), `session/new {cwd: <home>/work, mcpServers: []}`, `session/set_config_option {configId: mode, value: <role>}`, since 7.58.00 `session/set_config_option {configId: model, value: <Kiro model>}`, then `{configId: effortLevel, value: <the model's effort>}` when Kiro's answer is not that effort, `session/prompt` with the opening | Refused (a crash) unless Kiro answers that the mode is the role: on any other agent its prompt and rules would not apply. The model is the launch's choice, else Kiro's name for the skill's; unless Kiro answers that it is the session's model (`auto`: any), the step ends for a person, never on another model ([Choosing the model](#choosing-the-model-75800)). The effort is the card's (7.607.00, `--effort`), else the model's in `harness/effort.py` (none for `auto`, a session given no model, or a model the table does not name), set after the model because Kiro's model choice resets it; one Kiro refuses or does not take is a `kiro_settings` event and the session goes on at Kiro's. |
 | Steering: 7.51's `relay_steering` and the run's direction | a `session/prompt` sent mid-turn, its text the session's `<<<STEERING …>>>` blocks below the platform rules | Kiro cancels the running turn (`cancelled`) and goes on with the new prompt, keeping its context (the spike; the fake pins it). Each `steer` event is in the transcript; the message is seen once the prompt is taken, and done once the model saves notes after it (the CLI's rule). |
 | Other inbox messages (answers, notices) | none: they wait for the tool server's next result, as data | As the CLI adapter's. |
 | A person's Stop, a Shut down, a save-and-stop (`signal.pause`) | `session/cancel`, the turn's `cancelled` waited for (30 s), kiro-cli ended, then the checkpoint, exit 75 | A Stop now is still `StopRuntimeSession`. |
@@ -4378,13 +4378,26 @@ supervisor's role alone puts it, `WS#*#SANDBOX` only).
 
 ## Models
 
-*Planned.*
+*Built (7.607.00, the owner's engineering model plan, 2026-12-14).* Each role's card names its model and, where it
+differs from the model's own level, its effort (`model: {id, effort}`):
 
-| Work | Default | Why |
-|---|---|---|
-| map shards, classification, the run coordinator, cheap checks | Claude Haiku 5.5 | many small calls |
-| fixing, building, reviewing, the coach | Claude Sonnet 5.5 | the bulk of the reasoning |
-| feature planning, the final go | Claude Opus 5.5 | the hardest calls, few of them |
+| Role | Model | Effort | Why |
+|---|---|---|---|
+| understander, mapper | Claude Haiku 5.5 | medium | many small calls |
+| coordinator, hunter (the planners) | Claude Opus 5.5 | high | the plan decides the run: specific tasks, their tests and their bounds |
+| builder, fixer | Claude Sonnet 5.5 | high | the bulk of the work, test first |
+| commit-reviewer, pr-reviewer | Claude Opus 5.5 | high | a fresh reviewer against the task, correctness gaps only |
+| gate-runner | Claude Haiku 5.5 | medium | runs the checks and reports their output |
+| final-go | Claude Opus 5.5 | high | the last word, citing the gate's commands and the reviewers' findings |
+| committer | Claude Haiku 5.5 | medium | pushes the judged tree |
+| pr-author | Claude Sonnet 5.5 | high | writes the pull request |
+| coach | Claude Opus 5.5 | (Learn's own) | Learn's model, not launched |
+
+Why, from Anthropic's guidance (building effective agents; the multi-agent research system; Claude Code's best
+practices; choosing a model; optimizing for cost and intelligence): the frontier model plans and judges and a cheaper
+one does the bulk work; the writer and its reviewer are separate, the reviewer with a fresh context, reviewing
+against the task; every agent has a check that passes or fails and reports its evidence; and effort is set per role
+before the model is changed. The planners' and the reviewers' rules are in their SKILL.md files.
 
 The defaults are confirmed or changed per agent by the [benchmark](#evaluation); the cost of every run is recorded. As
 for the other agents, the deployment default is set per surface in Administration → AI models and an agent's own choice
@@ -4471,6 +4484,17 @@ on Bedrock; a level changes only with an eval sweep that shows quality holds at 
 | Claude Opus 5.5 | `medium` |
 | Claude Sonnet 5.5 | `high` |
 | Claude Haiku 5.5 | `medium` |
+
+**A card's own effort (7.607.00).** A card may name the role's effort, `model: {id, effort}` (one of `low`, `medium`,
+`high`, `xhigh`, `max`, the schema's), in place of its model's level above: the coordinator, the hunter, both reviewers
+and the final go run Opus 5.5 at `high` (see [Models](#models)). It travels in the role's `voc-skill/1` record
+(`effort`, written only when a card names one), so the launch's argv carries it (`--effort`, `skills.harness_argv`) and
+both harnesses run at it, Converse and Kiro (a card on the `cli` harness, Claude Code's, runs at its model's own). A model choice (the Registry's or a run's) keeps the card's effort, for a model this table
+names: each takes every level, and a model it does not name (Opus 5, say, or Haiku 4.5, which refuses the field) runs
+at its own default whatever the card says. A stored skill version (Learn's, or a person's) keeps the effort of the
+record it was made from; the effort is a person's field, as the model is, so a coach's proposal never changes it. The
+Registry's card says it ("high effort") beside the model, only where it reaches the model the role runs with
+its choice (`engineering/model_choices.py` `effort_applies`).
 
 The native harness sends it as `output_config.effort` beside its adaptive, summarized thinking (both only to a model
 that takes them: the thinking to the allowlist's `adaptive_thinking` models, `converse_loop.ADAPTIVE_THINKING`, the

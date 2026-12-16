@@ -16,6 +16,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
+from engineering.runtime.harness.effort import CLAUDE_EFFORT
+from engineering.runtime.harness.kiro import KIRO_EFFORT
+from engineering.runtime.harness.kiro_pin import kiro_model
 from engineering.runtime.harness.model_choice import ModelChoiceError, bedrock_model, checked, not_enabled
 from engineering.runtime.harness_switch import HARNESS_ENV, kiro_roles, native_models
 from engineering.runtime.interface import RuntimeRefused
@@ -56,6 +59,16 @@ def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
     return choice
 
 
+def effort_applies(card_model: str, choice: str, harness: Harness) -> bool:
+    """(7.607.00) Whether a card's own effort reaches the model its role runs with ``choice`` ('' for none): a model
+    ``effort.CLAUDE_EFFORT`` names (by its Kiro name on Kiro, ``auto`` never), as the harness applies it; else the
+    model runs at its own default."""
+    if harness == 'kiro':
+        name = kiro_model(choice, chosen=True) if choice else kiro_model(card_model)
+        return bool(name) and name in KIRO_EFFORT
+    return bedrock_model(choice, card_model) in CLAUDE_EFFORT
+
+
 def deployment_choices(stored: Mapping[str, RoleModel]) -> dict[str, str]:
     """Each role's choice here (the Registry's); only the roles that have one."""
     return {role: model.choice for role, model in stored.items() if model.choice}
@@ -68,3 +81,13 @@ def card_fields(role: str, stored: Mapping[str, RoleModel], env: Mapping[str, st
             'model_choice_updated_at': found.updated_at if found is not None else None,
             'model_choice_updated_by': found.updated_by if found is not None else None,
             'runs_on': runs_on(role, env)}
+
+
+def card_effort(card: Mapping[str, Any]) -> str | None:
+    """(7.607.00) The effort a Registry card says (``card_fields`` merged in): its skill's, only where it reaches the
+    model the role runs with its choice (``effort_applies``); None where that model runs at its own default."""
+    effort = card.get('effort')
+    if not isinstance(effort, str) or card.get('harness') == 'cli':
+        return None   # (the cli harness, Claude Code's, takes no effort: its model runs at its own)
+    harness: Harness = 'kiro' if card.get('runs_on') == 'kiro' else 'native'
+    return effort if effort_applies(str(card.get('model', '')), str(card.get('model_choice') or ''), harness) else None

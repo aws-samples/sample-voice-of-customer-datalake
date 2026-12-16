@@ -2950,7 +2950,8 @@
       "failed": "モデルを保存できませんでした。もう一度お試しください。",
       "refused": "保存されませんでした: {{message}}",
       "madeCard": "ロールのモデルで動きます: {{model}}。",
-      "chosen": "モデル: {{model}}"
+      "chosen": "モデル: {{model}}",
+      "effort": "推論レベル {{level}}"
     }
   },
   "gates": {

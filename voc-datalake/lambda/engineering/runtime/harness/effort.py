@@ -20,6 +20,15 @@ CLAUDE_EFFORT: Final = {
 }
 
 
-def claude_effort(model_id: str) -> str | None:
-    """The effort ``model_id`` runs at, None for a model this table does not name."""
-    return CLAUDE_EFFORT.get(model_id)
+#: Claude's effort levels, lowest first (``shared/model_config.py`` ``_EVERY_EFFORT``, which a test holds this to: the
+#: harness ships alone in the images, so it keeps its own copy). A card's ``model.effort`` is one of them.
+EFFORT_LEVELS: Final = ('low', 'medium', 'high', 'xhigh', 'max')
+
+
+def claude_effort(model_id: str, card: str | None = None) -> str | None:
+    """The effort ``model_id`` runs at: ``card``, the role's card's own (7.607.00, ``model: {id, effort}``), for a model
+    this table names (each takes every level), else the table's level; None for a model it does not name, whatever the
+    card says (a Registry choice may swap one in: it runs at its own default, and some refuse the field)."""
+    if model_id not in CLAUDE_EFFORT:
+        return None
+    return card or CLAUDE_EFFORT[model_id]

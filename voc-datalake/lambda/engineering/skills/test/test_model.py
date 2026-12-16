@@ -112,7 +112,7 @@ def test_a_record_missing_a_field_is_refused() -> None:
 
 def test_the_person_only_fields_are_the_tool_policy_the_model_and_the_harness() -> None:
     base = content()
-    assert PERSON_ONLY_FIELDS == ('tool_policy', 'model', 'harness')
+    assert PERSON_ONLY_FIELDS == ('tool_policy', 'model', 'harness', 'effort')   # (7.607.00: the card's effort)
     assert base.person_fields_changed(None) == PERSON_ONLY_FIELDS
     assert replace(base, instructions='Other words.', examples=()).person_fields_changed(base) == ()
     assert replace(base, model=HAIKU).person_fields_changed(base) == ('model',)

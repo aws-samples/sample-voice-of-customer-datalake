@@ -20,7 +20,9 @@
       "description": "id: the model the skill was written and measured for, and the role's default: on the native harness as it is, on Kiro by Kiro's name for it (kiro_pin.kiro_model). A deployment chooses another per role (the Registry's Model) or per run (runtime/harness/model_choice.py), never on the card.",
       "type": "object", "additionalProperties": false, "required": ["id"],
       "properties": {"id": {"description": "A model of shared/model_config.py ALLOWED_MODEL_IDS.",
-                            "type": "string", "minLength": 1, "maxLength": 128}}
+                            "type": "string", "minLength": 1, "maxLength": 128},
+                     "effort": {"description": "(7.607.00) The effort the role runs at on both harnesses (Converse output_config.effort, Kiro effortLevel), in place of the model's own level (runtime/harness/effort.py CLAUDE_EFFORT); a model choice keeps it, for a model that table names. None: the model's own level.",
+                                "enum": ["low", "medium", "high", "xhigh", "max"]}}
     },
     "inputs": {"type": "array", "items": {"$ref": "#/$defs/input"}},
     "outputs": {"type": "array", "items": {"$ref": "#/$defs/output"}},

@@ -2969,7 +2969,8 @@
       "failed": "No se pudo guardar el modelo. Inténtalo de nuevo.",
       "refused": "No guardado: {{message}}",
       "madeCard": "Usa el modelo de su rol: {{model}}.",
-      "chosen": "modelo: {{model}}"
+      "chosen": "modelo: {{model}}",
+      "effort": "esfuerzo {{level}}"
     }
   },
   "gates": {

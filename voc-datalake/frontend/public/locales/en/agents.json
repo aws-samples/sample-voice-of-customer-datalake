@@ -2896,7 +2896,8 @@
       "failed": "The model could not be saved. Try again.",
       "refused": "Not saved: {{message}}",
       "madeCard": "Runs its role's model: {{model}}.",
-      "chosen": "model: {{model}}"
+      "chosen": "model: {{model}}",
+      "effort": "{{level}} effort"
     }
   },
   "gates": {

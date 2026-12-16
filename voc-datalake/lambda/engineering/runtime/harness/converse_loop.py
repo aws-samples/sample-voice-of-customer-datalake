@@ -78,10 +78,11 @@ class ModelTimedOut(RuntimeError):
     ``OutputCut``, never the request sent again (7.63.00: ``main.no_resend_after_a_read_timeout``)."""
 
 
-def model_request_fields(model_id: str) -> dict[str, Any]:
+def model_request_fields(model_id: str, effort: str | None = None) -> dict[str, Any]:
     """The Converse call's extra fields for ``model_id``: Claude's visible thinking for a model that thinks adaptively
-    (``ADAPTIVE_THINKING``) and its effort for a model that has one (``effort.py``); nothing for any other model."""
-    effort = claude_effort(model_id)
+    (``ADAPTIVE_THINKING``) and its effort for a model that has one (``effort.py``: ``effort``, the card's, in place of
+    the model's own level); nothing for any other model."""
+    effort = claude_effort(model_id, effort)
     fields = {**(CLAUDE_THINKING if model_id in ADAPTIVE_THINKING else {}),
               **({'output_config': {'effort': effort}} if effort else {})}
     return {'additionalModelRequestFields': fields} if fields else {}
@@ -130,10 +131,11 @@ def opening(session: AgentSession) -> str:
 class ConverseAdapter:
     """``Adapter`` on Bedrock's Converse API (``client`` is a ``bedrock-runtime`` client)."""
 
-    def __init__(self, client: Any, model_id: str, *, max_turns: int = MAX_TURNS) -> None:
+    def __init__(self, client: Any, model_id: str, *, max_turns: int = MAX_TURNS, effort: str | None = None) -> None:
         self._client = client
         self._model_id = model_id
         self._max_turns = max_turns
+        self._effort = effort   # (7.607.00: the card's effort, --effort; None: the model's own level)
 
     def run(self, session: AgentSession) -> Ending:
         turn = [0]
@@ -220,7 +222,7 @@ class ConverseAdapter:
             answer = self._client.converse(modelId=self._model_id, messages=messages,
                                            system=[{'text': system_prompt(session.context, session.tools.skill)}],
                                            toolConfig=tools, inferenceConfig={'maxTokens': MAX_TOKENS},
-                                           **model_request_fields(self._model_id))
+                                           **model_request_fields(self._model_id, self._effort))
         usage = answer.get('usage', {})
         tokens_in, tokens_out = int(usage.get('inputTokens', 0)), int(usage.get('outputTokens', 0))
         session.context.status.add_tokens(self._model_id, tokens_in, tokens_out)

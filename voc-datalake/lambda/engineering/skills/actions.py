@@ -14,7 +14,7 @@ publishers), so publishing it is planned.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from engineering.connectors.identity import WORKSPACE
@@ -26,7 +26,6 @@ from engineering.skills.model import (
     BenchmarkRun,
     Example,
     Reason,
-    SkillContent,
     SkillError,
 )
 from engineering.skills.store import (
@@ -196,9 +195,9 @@ class SkillActions:
                                 f'is {now} now; read it again')
         base_content = (self.skills.version(WORKSPACE, base.connection, role, base.version).skill.content
                         if base else bundled_content(role))
-        content = SkillContent(instructions=_text(body.get('instructions'), 'instructions'),
-                               examples=_examples(body.get('examples')), tool_policy=base_content.tool_policy,
-                               model=base_content.model, harness=base_content.harness)
+        # (the base's every field but the text: its tools, model, harness and, 7.607.00, its effort, as the coach's)
+        content = replace(base_content, instructions=_text(body.get('instructions'), 'instructions'),
+                          examples=_examples(body.get('examples')))
         if content == base_content:
             raise SkillError('the version changes nothing: edit its instructions or its examples')
         why = redact(summary_line.strip()) + (f'\n\n{reason}' if reason else '')

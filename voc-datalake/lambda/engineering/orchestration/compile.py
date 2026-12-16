@@ -153,7 +153,8 @@ def skill_of(card: Mapping[str, Any], skill: SkillText) -> Skill:
     """The role's ``voc-skill/1`` record as the harness's own class holds it (its checks run on construction)."""
     return Skill(name=str(card['id']), version=int(card['version']), instructions=skill.instructions,
                  examples=tuple(Example(situation, action) for _name, situation, action in skill.examples),
-                 tool_policy=tuple(card['tools']), model=str(card['model']['id']), harness=str(card['harness']))
+                 tool_policy=tuple(card['tools']), model=str(card['model']['id']), harness=str(card['harness']),
+                 effort=card['model'].get('effort'))
 
 
 def _agent(card: Mapping[str, Any], skill: SkillText | None) -> dict[str, Any]:

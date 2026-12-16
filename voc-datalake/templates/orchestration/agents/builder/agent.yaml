@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: builder
-version: 3
+version: 4
 purpose: Builds a feature from an issue or a PRD with a test for every acceptance criterion, posting its parts as sub-builds.
 harness: converse
 model: {id: global.anthropic.claude-sonnet-5-5}

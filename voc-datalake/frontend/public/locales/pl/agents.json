@@ -3047,7 +3047,8 @@
       "failed": "Nie udało się zapisać modelu. Spróbuj ponownie.",
       "refused": "Nie zapisano: {{message}}",
       "madeCard": "Działa na modelu swojej roli: {{model}}.",
-      "chosen": "model: {{model}}"
+      "chosen": "model: {{model}}",
+      "effort": "wysiłek {{level}}"
     }
   },
   "gates": {

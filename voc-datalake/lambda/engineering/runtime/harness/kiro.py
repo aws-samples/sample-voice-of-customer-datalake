@@ -375,7 +375,7 @@ class KiroAcp:
     (7.58.00, ``--kiro-model``) the Kiro model the launch chose ('' for none: Kiro's name for the skill's model)."""
 
     def __init__(self, *, binary: str, version: str, agent_home: str, environment: Mapping[str, str],
-                 tool_env: Mapping[str, str], key: Callable[[], str], model: str = '',
+                 tool_env: Mapping[str, str], key: Callable[[], str], model: str = '', effort: str = '',
                  configs_dir: str = KIRO_AGENTS_DIR,
                  run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
                  popen: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
@@ -389,6 +389,7 @@ class KiroAcp:
         self.tool_env = dict(tool_env)
         self.key = key
         self.model = model
+        self.effort = effort   # (7.607.00: the card's effort, --effort; '' for the model's own level)
         self.configs = configs_dir
         self.run_command = run
         self.popen = popen
@@ -774,13 +775,14 @@ class _KiroRun:
                            'another model (Restart run, Model), or start a new run with one.')
 
     def choose_effort(self, model: str, options: Mapping[str, Any]) -> str:
-        """``session/set_config_option {configId: effortLevel}``: the effort of the model the session asked for
-        (``KIRO_EFFORT``), set after the model (Kiro's model choice resets it) unless Kiro's answer has it already; the
+        """``session/set_config_option {configId: effortLevel}``: the card's effort (7.607.00, ``--effort``,
+        ``adapter.effort``) for a model ``KIRO_EFFORT`` names, else that model's own level there, set after the model (Kiro's model choice resets it) unless Kiro's answer has it already; the
         effort Kiro then says it runs. One Kiro refuses or does not take is recorded (``kiro_settings``: what was
-        wanted, what Kiro has) and the session goes on at Kiro's: unlike the model, the effort is the platform's
-        tuning, not a person's choice. Kiro's own effort for a model the table does not name, for ``auto`` (Kiro's
+        wanted, what Kiro has) and the session goes on at Kiro's: unlike the model, no run picks the effort (it is
+        the card's or the platform's tuning). Kiro's own effort for a model the table does not name, for ``auto`` (Kiro's
         model per task) and for a session given no model."""
-        wanted, current = KIRO_EFFORT.get(model, ''), _current(options, EFFORT_OPTION)
+        wanted = (self.adapter.effort if model in KIRO_EFFORT else '') or KIRO_EFFORT.get(model, '')
+        current = _current(options, EFFORT_OPTION)
         if not wanted or current == wanted:
             return current
         words = ''

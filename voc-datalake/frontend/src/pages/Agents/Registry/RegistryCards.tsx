@@ -52,6 +52,7 @@ function CardItem({ card, search }: Readonly<{ card: RegistryCard; search: strin
       <p className="text-sm text-text break-words [overflow-wrap:anywhere]">{card.purpose}</p>
       <p className="text-[12px] text-muted break-words [overflow-wrap:anywhere]">
         <SkillLine card={card} />{card.model === '' ? null : <> · <span className="font-mono">{card.model}</span></>}
+        {card.effort !== null && <> · <span>{t('registry.model.effort', { level: card.effort })}</span></>}
         {card.model_choice !== null && <> · {t('registry.model.chosen', { model: text.choice(card.model_choice) })}</>}
       </p>
     </li>

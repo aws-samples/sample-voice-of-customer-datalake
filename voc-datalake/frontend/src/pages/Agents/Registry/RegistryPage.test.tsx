@@ -85,6 +85,14 @@ describe('Agents → Registry: the cards', () => {
     expect(within(screen.getByRole('region', { name: 'Made from a skill' })).getByText('No agent cards yet.')).toBeInTheDocument()
   })
 
+  it('says the effort a role\'s card runs at beside its model, and nothing for one that names none (7.607.00)', async () => {
+    route({ 'GET /agents/engineering/registry': () => ({ month: '2026-11', connection: '', cards: [
+      { ...FIXER, effort: 'high' }, { ...FIXER, id: 'mapper', base_role: 'mapper', title: 'mapper', effort: null }] }) })
+    renderRegistry()
+    const roles = await screen.findByRole('region', { name: 'Roles' })
+    expect(within(roles).getAllByText('high effort')).toHaveLength(1)
+  })
+
   it('says it is for administrators where the engineering agents are on', () => {
     adminFlag.isAdmin = false
     route()

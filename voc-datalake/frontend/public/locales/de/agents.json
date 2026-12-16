@@ -2950,7 +2950,8 @@
       "failed": "Das Modell konnte nicht gespeichert werden. Versuchen Sie es erneut.",
       "refused": "Nicht gespeichert: {{message}}",
       "madeCard": "Läuft auf dem Modell seiner Rolle: {{model}}.",
-      "chosen": "Modell: {{model}}"
+      "chosen": "Modell: {{model}}",
+      "effort": "Aufwand {{level}}"
     }
   },
   "gates": {

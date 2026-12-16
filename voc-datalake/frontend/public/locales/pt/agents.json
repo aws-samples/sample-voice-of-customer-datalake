@@ -2969,7 +2969,8 @@
       "failed": "Não foi possível salvar o modelo. Tente de novo.",
       "refused": "Não salvo: {{message}}",
       "madeCard": "Roda no modelo do seu papel: {{model}}.",
-      "chosen": "modelo: {{model}}"
+      "chosen": "modelo: {{model}}",
+      "effort": "esforço {{level}}"
     }
   },
   "gates": {

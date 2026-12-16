@@ -41,27 +41,28 @@ KIRO = {name.removesuffix('.json'): json.loads(text) for name, text in kiro_file
 
 #: 7.47.00's skill records (runtime/harness/skills.py before the templates): each role's tool policy, model and
 #: harness. A compiled record keeps them; a tool the platform offers since (``promote-pending`` moved it out of the
-#: card's pending_tools) may join them, nothing else.
+#: card's pending_tools) may join them, nothing else. The models are the engineering model plan's since 7.607.00 (the
+#: planners, reviewers and final go on Opus, the committer on Haiku: test_orchestration_card_effort.py's PLAN).
 HAIKU, SONNET, OPUS = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5',
                        'global.anthropic.claude-opus-5-5')
 _KEEP = ('report_progress', 'save_checkpoint', 'finish')
 SKILLS_7_47: dict[str, tuple[tuple[str, ...], str, str]] = {
     'coordinator': (('read_flow', 'read_board', 'post_task', 'launch_agent', 'complete_step', 'fan_out',
-                     'read_knowledge', 'read_file', 'list_files', *_KEEP), SONNET, 'converse'),
+                     'read_knowledge', 'read_file', 'list_files', *_KEEP), OPUS, 'converse'),
     'mapper': (('read_file', 'list_files', 'write_notes', *_KEEP), HAIKU, 'converse'),
     'understander': (('read_file', 'list_files', *_KEEP), HAIKU, 'converse'),
     'hunter': (('read_file', 'list_files', 'run', 'install_dependencies', 'write_findings', 'post_subtask', *_KEEP),
-               SONNET, 'converse'),
+               OPUS, 'converse'),
     'fixer': (('read_file', 'list_files', 'write_file', 'run', 'install_dependencies', 'submit_work', *_KEEP), SONNET,
               'converse'),
     'builder': (('read_file', 'list_files', 'write_file', 'run', 'install_dependencies', 'submit_work', 'post_subtask',
                  *_KEEP), SONNET, 'converse'),
-    'committer': (('read_file', 'list_files', 'push_commit', *_KEEP), SONNET, 'converse'),
-    'commit-reviewer': (('read_file', 'list_files', 'write_findings', *_KEEP), SONNET, 'converse'),
+    'committer': (('read_file', 'list_files', 'push_commit', *_KEEP), HAIKU, 'converse'),
+    'commit-reviewer': (('read_file', 'list_files', 'write_findings', *_KEEP), OPUS, 'converse'),
     'gate-runner': (('read_file', 'list_files', 'run', 'install_dependencies', 'write_gate_record', *_KEEP), HAIKU,
                     'converse'),
     'pr-author': (('read_file', 'list_files', 'open_draft_pr', *_KEEP), SONNET, 'converse'),
-    'pr-reviewer': (('read_file', 'list_files', 'write_findings', 'post_comment', *_KEEP), SONNET, 'converse'),
+    'pr-reviewer': (('read_file', 'list_files', 'write_findings', 'post_comment', *_KEEP), OPUS, 'converse'),
     'final-go': (('read_file', 'list_files', 'write_gate_record', *_KEEP), OPUS, 'converse'),
 }
 

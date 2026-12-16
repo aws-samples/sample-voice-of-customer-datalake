@@ -1,9 +1,9 @@
 schema: voc-agent-card/1
 id: final-go
-version: 5
+version: 6
 purpose: The quality gate's last word, by an agent that neither wrote nor reviewed the change - GO or NO-GO with its reasons.
 harness: converse
-model: {id: global.anthropic.claude-opus-5-5}
+model: {id: global.anthropic.claude-opus-5-5, effort: high}
 inputs:
   - {name: patch, from: fixer.submit_work, required: true}
   - {name: gate_record, from: gate-runner.write_gate_record, required: true}

@@ -76,7 +76,10 @@ function roleCard(template, connection) {
   return {
     kind: 'role', id: template.id, base_role: template.id, title: template.id, purpose: template.purpose, launchable,
     template: { version: template.version, label: template.label, digest: template.digest },
-    skill, model: template.model, tools: [...template.tools], skills: skillsFor(template, template.tools), harness: template.harness,
+    // (the card's effort as the template names it; the server also drops it where a model choice runs a model
+    // outside the effort table, engineering/model_choices.py card_effort, which this mock does not copy)
+    skill, model: template.model, effort: template.skill?.effort ?? null,
+    tools: [...template.tools], skills: skillsFor(template, template.tools), harness: template.harness,
     broker_ops: [...template.broker_ops],
     pending_tools: [...template.pending_tools], gates: GATE_ROLES.has(template.id) ? { packs: BUNDLE.gates.packs.map((p) => p.id) } : null,
     inputs: template.inputs, outputs: template.outputs, caps: { ...template.caps }, trust: { ...template.trust }, evals: [...template.evals],

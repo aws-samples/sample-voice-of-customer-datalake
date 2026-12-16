@@ -116,6 +116,9 @@ class RegistryViews:
         skill = _head(running, template)
         model, tools = ((template['model'], list(template['tools'])) if running is None
                         else (running.skill.content.model, list(running.skill.content.tool_policy)))
+        # (7.607.00) The effort the skill it runs names (its card's ``model.effort``), None for its model's own level.
+        effort = ((template.get('skill') or {}).get('effort') if running is None
+                  else running.skill.content.effort)
         heads: dict[str, dict[str, Any]] | None = None
         if not connection:
             heads = {}
@@ -133,7 +136,7 @@ class RegistryViews:
             'template': {'version': template['version'], 'label': template['label'], 'digest': template['digest']},
             'skill': {**skill, 'template_newer': bool(newer and newer['newer'])},
             **({'heads_by_connection': heads} if heads is not None else {}),
-            'model': model, 'tools': tools, 'harness': template['harness'],
+            'model': model, 'effort': effort, 'tools': tools, 'harness': template['harness'],
             # (7.56.00: the library skills it uses, its template's when the skill it runs reads them)
             'skills': card_skills(template, tools),
             'broker_ops': list(template['broker_ops']), 'pending_tools': list(template['pending_tools']),

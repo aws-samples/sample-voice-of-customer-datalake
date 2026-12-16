@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.607.00] - 2026-12-14
+
+The engineering model plan (the owner's item of 2026-12-14; train 61, voc-lead's 13:51 and 14:11). Parts A (the
+cards' models and a per-role effort) and C (the roles' rules). **In progress:** this section grows as B (the
+plan-check step), D (Fable 5.2 and the Kiro GPT 5.6 choices) and E (the checks and the cost plan) land, each its own
+commit under this version before the carry; until then it describes A and C alone. Nothing changes on b- until M3 and M4 are
+done (no deploy of it before; the Mac says when).
+
+### Changed
+
+- **Each role's model and effort as the plan sets them** (`templates/orchestration/agents/*/agent.yaml`): the
+  coordinator and the hunter (the planners), the commit reviewer and the PR reviewer move to Claude Opus 5.5 at high
+  effort (were Sonnet 5.5); the final go runs Opus 5.5 at high (was its model's medium); the committer moves to Haiku
+  5.5 (was Sonnet). The understander, the mapper and the gate runner stay on Haiku 5.5, the builder, the fixer and the
+  PR author on Sonnet 5.5. Each changed card's `version` and its SKILL.md's `voc-template-version` move together.
+- **A card's own effort, `model: {id, effort}`** (one of `low`, `medium`, `high`, `xhigh`, `max`): it travels in the
+  role's `voc-skill/1` record (`effort`, written only when a card names one, so every other record is as before), the
+  launch's argv (`--effort`, `runtime/harness/skills.py` `harness_argv`) and both harnesses: Converse's
+  `output_config.effort` and Kiro's `effortLevel`, in place of the model's own level (`runtime/harness/effort.py`). A
+  model choice (the Registry's or a run's) keeps it, for a model that table names (each takes every level); any other
+  model runs at its own default whatever the card says (Haiku 4.5 refuses the field). The skills store keeps it on a
+  stored version (`engineering/skills/model.py`), a person's field as the model is, so a coach's proposal never
+  changes it, and a person's edited version keeps its base's (`skills/actions.py`, as the coach's). The Registry's
+  card says it ("high effort", nine locales) beside the model, only where it reaches the model its role runs with its
+  choice (`engineering/model_choices.py` `effort_applies`).
+- **The roles' rules** (part C, each role's SKILL.md):
+  - the coordinator and the hunter name each task's objective, the files it covers, its acceptance test and what is
+    out of bounds, with how many tasks to post (one for a one-file change, two to five across files, more only for
+    independent packages, never more than the board takes past the run's task cap), two tasks never editing one file
+    (such work is one task), the hunter naming in its finish the bugs past the cap, and a short Finishing work rule;
+  - the builder and the fixer write the acceptance test first, run it and see it fail, then change the code, and never
+    change a test to make it pass;
+  - the commit reviewer and the PR reviewer review against the task and report the gaps that affect correctness or
+    its acceptance tests, skipping style the guide does not make; the final go cites the gate's commands and how each
+    ended, and reads the reviewers' findings;
+  - `_shared/PLATFORM_RULES.md`: a refusal or a lost answer that says to try again may be tried again as it was,
+    with no approval, for the board's reads, posts, claims and moves, which are safe to repeat (`board/api.py`); after
+    a lost answer to `relay_steering` or `set_direction`, which each write again, the agent reads the board first;
+    never a broker call that writes.
+  - No dated emphasis was in the roles' files to remove ("think hard", "be thorough", capitals); the library skills,
+    adapted from their sources, are left as they are.
+
+### Tests
+
+- `test_engineering_card_effort.py` (the record, the argv, both adapters, the levels held to `model_config`'s),
+  `test_engineering_kiro_harness.py` (a card's effort is the Kiro session's), `test_orchestration_card_effort.py`
+  (the plan's model and effort per role, the schema, the compile), `test_store_card_effort.py` (the store keeps it, a
+  person's field), the Registry route's and page's. Each red before the change; thirteen cuts of it (the card
+  ignored, sent to any model, dropped at the record, the argv, each adapter, the compile, the store or the view, the
+  level unchecked, not a person's field) each red. The pins of the old models and versions moved.
+
 ## [7.606.00] - 2026-12-16
 
 The route split's (e4) follow-up (TENETS D5): once the deployment has moved into

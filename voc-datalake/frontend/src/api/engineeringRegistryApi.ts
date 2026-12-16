@@ -84,6 +84,8 @@ const CardSchema = z.object({
   template: z.object({ version: count, label: text, digest: text }).nullable().catch(null),
   skill: SkillSchema,
   model: text,
+  /** (7.607.00) The effort the skill it runs names (its card's `model.effort`), null for its model's own level. */
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullable().catch(null),
   tools: names,
   /** 7.56.00: the library skills its role uses (engineeringSkillLibraryApi.ts), [] for none. */
   skills: names,

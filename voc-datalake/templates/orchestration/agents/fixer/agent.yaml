@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: fixer
-version: 4
+version: 5
 purpose: Smallest fix for one confirmed bug, with a test that fails without it.
 harness: converse
 model: {id: global.anthropic.claude-sonnet-5-5}

@@ -76,6 +76,7 @@ from engineering.runtime.harness.board_client import (
 from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, choose_cli
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
+from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.gate_tools import configured_gates_dir
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession
 from engineering.runtime.harness.kiro import KEY_ENV, KIRO_BINARY, KiroAcp, ssm_key
@@ -529,11 +530,12 @@ KIRO_TOOL_ENV: Final = ('HTTPS_PROXY', 'https_proxy', 'NO_PROXY', 'no_proxy', 'A
 
 def adapter_for(args: argparse.Namespace, env: Mapping[str, str], bedrock: Callable[[], Any]) -> Adapter:
     if args.adapter == 'converse':
-        return ConverseAdapter(bedrock(), args.model)
+        return ConverseAdapter(bedrock(), args.model, effort=args.effort or None)
     if args.adapter == 'kiro':
         return KiroAcp(binary=args.kiro_binary, version=args.kiro_version, agent_home=env['HOME'], environment=env,
                        tool_env={name: env[name] for name in (*TOOL_ENV, *KIRO_TOOL_ENV) if name in env},
-                       key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']), model=args.kiro_model)
+                       key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']), model=args.kiro_model,
+                       effort=args.effort)
     choose_cli(args.cli)
     tool_env = {name: env[name] for name in TOOL_ENV if name in env}
     return ClaudeCli(binary=args.cli_binary, version=args.cli_version, model_id=args.model,
@@ -555,6 +557,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument('--kiro-key-parameter', default='')
     # (7.58.00) The Kiro model the launch chose (runtime/harness_switch.py): '' for none, Kiro's name for --model.
     run.add_argument('--kiro-model', default='')
+    # (7.607.00) The role's card's effort (``model: {id, effort}``, the skill's ``effort``): '' for none, the model's
+    # own level (effort.py).
+    run.add_argument('--effort', default='', choices=('', *EFFORT_LEVELS))
     commands.add_parser('tool-server')
     return parser
 

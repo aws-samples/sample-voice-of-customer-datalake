@@ -52,6 +52,22 @@ def test_a_scope_with_no_version_writes_on_the_roles_template(skills: SkillStore
     assert stored.skill.content.tool_policy == bundled_content('builder').tool_policy
 
 
+def test_a_persons_version_on_the_template_keeps_its_cards_effort(skills: SkillStore) -> None:
+    # (7.607.00) The coordinator's card names high: a person's text on it keeps it, as its model and tools.
+    answer = SkillActions(skills, ADMIN).propose('', 'coordinator', {**BODY, 'base_version': 0})
+    stored = skills.version(WS, SHARED, 'coordinator', answer['version']['version'])
+    assert (stored.skill.content.effort, bundled_content('coordinator').effort) == ('high', 'high')
+
+
+def test_a_persons_version_on_a_stored_one_keeps_its_effort(skills: SkillStore) -> None:
+    from dataclasses import replace
+    first = skills.propose_version(WS, SHARED, 'hunter', replace(content(), effort='max'), proposer=ADMIN, base=None,
+                                   reason=Reason(comment='The first Hunter skill.'))
+    skills.accept_version(WS, SHARED, 'hunter', first.version.version, ADMIN)
+    answer = SkillActions(skills, ADMIN).propose('', 'hunter', BODY)
+    assert skills.version(WS, SHARED, 'hunter', answer['version']['version']).skill.content.effort == 'max'
+
+
 def test_a_moved_base_is_a_conflict_and_an_unchanged_text_is_refused(skills: SkillStore) -> None:
     actions = SkillActions(skills, ADMIN)
     with pytest.raises(SkillConflict, match='read it again'):

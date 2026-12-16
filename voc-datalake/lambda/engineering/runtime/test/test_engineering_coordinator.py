@@ -85,11 +85,12 @@ def _coordinator(tmp_path: Any, knowledge: list[str] | None = None) -> tuple[Any
 
 def test_the_coordinators_skill_is_a_versioned_record_the_skills_store_can_keep():
     record = COORDINATOR.to_record()
-    assert set(record) == {'schema', 'name', 'version', 'instructions', 'examples', 'tool_policy', 'model', 'harness'}
+    assert set(record) == {'schema', 'name', 'version', 'instructions', 'examples', 'tool_policy', 'model', 'harness',
+                           'effort'}   # (7.607.00: its card's effort, high)
     assert Skill.from_record(json.loads(json.dumps(record))) == COORDINATOR
     # (the coach is the one role with no skill: it is not launched as an agent)
     assert (skill_label(COORDINATOR.name, COORDINATOR.version), SKILLS.get('coordinator'), SKILLS.get('coach')) == (
-        'coordinator@9', COORDINATOR, None)
+        'coordinator@10', COORDINATOR, None)
     # Version 2 follows the run's flow: its tools to read the plan and record the steps it does itself; version 3
     # reads the run's issue (7.50.00); version 5 relays a person's steering (7.51.00); version 6 waits for its agents
     # (7.54.00); version 7 names the submitted patch on a commit reviewer's task and leaves a stopped gate or a review

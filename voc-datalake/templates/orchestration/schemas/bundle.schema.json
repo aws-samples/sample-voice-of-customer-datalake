@@ -153,7 +153,8 @@
         }},
         "tool_policy": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
         "model": {"type": "string"},
-        "harness": {"enum": ["converse", "cli"]}
+        "harness": {"enum": ["converse", "cli"]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]}
       }
     },
     "agent": {

@@ -2969,7 +2969,8 @@
       "failed": "Le modèle n’a pas pu être enregistré. Réessayez.",
       "refused": "Non enregistré : {{message}}",
       "madeCard": "Utilise le modèle de son rôle : {{model}}.",
-      "chosen": "modèle : {{model}}"
+      "chosen": "modèle : {{model}}",
+      "effort": "effort {{level}}"
     }
   },
   "gates": {

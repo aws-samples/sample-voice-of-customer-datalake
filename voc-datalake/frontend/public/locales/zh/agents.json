@@ -2950,7 +2950,8 @@
       "failed": "无法保存模型。请重试。",
       "refused": "未保存：{{message}}",
       "madeCard": "运行其角色的模型：{{model}}。",
-      "chosen": "模型：{{model}}"
+      "chosen": "模型：{{model}}",
+      "effort": "推理强度 {{level}}"
     }
   },
   "gates": {
