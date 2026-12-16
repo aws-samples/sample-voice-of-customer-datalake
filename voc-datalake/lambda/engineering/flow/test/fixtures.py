@@ -23,11 +23,11 @@ STORED_7_47.update({f'stored-{template_id}': definition for template_id, definit
 
 #: (7.608.00) The Bug hunt and fix flow as 7.607.00 shipped it (version 3, its compiled definition), before its plan
 #: check, which a run started before still holds: for the tests of the steps after its hunt (the board, the gate, the
-#: commit, a Resume), by ``stored-7.613-bug-hunt-and-fix``.
-STORED_7_613 = {f'stored-7.613-{template["template_id"]}': template['definition'] for template in json.loads(
-    (Path(__file__).with_name('flows_7_613.json')).read_text(encoding='utf-8'))['templates']}
+#: commit, a Resume), by ``stored-7.607-bug-hunt-and-fix``.
+STORED_7_607 = {f'stored-7.607-{template["template_id"]}': template['definition'] for template in json.loads(
+    (Path(__file__).with_name('flows_7_607.json')).read_text(encoding='utf-8'))['templates']}
 #: Every flow a test may name: the default ones, 7.47.00's stored ones and 7.607.00's.
-FLOWS = {**STORED_7_47, **STORED_7_613, **TEMPLATES}
+FLOWS = {**STORED_7_47, **STORED_7_607, **TEMPLATES}
 
 
 def put_flow(client: Any, table: str, run_id: str, template: str = 'bug-hunt-and-fix', *, revision: int = 3,

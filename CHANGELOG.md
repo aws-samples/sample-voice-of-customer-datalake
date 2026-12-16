@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+### Fixed (the owner's follow-ups)
+
+- **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's
+  item 14; `components/SourcesManager/erasureScope.ts` `useWholeSourceScope`, `SourceErasurePanel.tsx`): once the
+  deployment has moved into default, when `GET /me/workspaces` fails with nothing read before, the panel says your
+  access to the default workspace couldn't be checked, so a whole source can't be deleted from here yet, with **Try
+  again** (it reads them again); before, it said only the default workspace's administrators could delete one. Nothing
+  is read or sent meanwhile, as before. In nine languages.
+
+- **An OAuth consent asks M3's freeze first** (the owner's item 2; `shared/mcp_oauth_consent_routes.py`
+  `_refuse_replacing_a_frozen_grant`): with no freeze standing it reads no grant, so a consent no longer pays a
+  strongly consistent read of the grant it replaces; under the freeze, or when the freeze cannot be told, it reads and
+  refuses as before. The read and the put that follows are not one condition; the gap is accepted and the comment says
+  why: M3 routes nothing until it has waited the longest function timeout plus twice a reader's cache.
+- **Default's run records past the plugins read's page cap stop by their own name** (item 11;
+  `scripts/workspaces/migration_wiring.py` `enabled_plugins`, `migrate_opening.py`, `migrate_cutover.py`
+  `applied_run`): `plugins_past_page_cap`, not `plugins_not_recorded`, both before the run and at the plugins route.
+- **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
+  `aggregator_not_found`, before any read, not `iterator_age_unread`.
+
+### Changed
+
+- Wording: `script_paths.py`'s docstring names the scripts' own modules (item 9); `workspace_members.py`'s comment on
+  M3's delta gives the reason, not a session and a date (item 10); `plan_tools.py` says why `MAX_PLANNER_KEYS` counts
+  every planner key (the listing it bounds reads every key under each role's prefix); 7.607.00's Tests line gives its
+  count from the evaluators' records (24 tests, each red on its own break), not "thirteen cuts".
+- The 7.607.00 Bug hunt fixture is named by its release (item 13): `fixtures.STORED_7_607`, its `stored-7.607-` keys and
+  `flows_7_607.json`, in every reader.
+
+### Tests
+
+- `test_freeze_consent_replace.py`: without the freeze a consent reads no grant it would replace; under it, it reads
+  one.
+- `test_migration_wiring.py`, `test_migrate_opening.py`, `test_migrate_cutover_apply.py`: past the page cap is
+  `plugins_past_page_cap` from the read, the route's stop and the run's refusal.
+- `test_migration_counters.py`: no aggregator found refuses `aggregator_not_found` before any client is asked.
+- `test_engineering_plan_tools.py` imports `MAX_PLANNER_KEYS` rather than restating it.
+- `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
+  not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
+- `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session
+  with the four session tag keys alone (`aws:TagKeys`), which keeps a session tag from standing in for the role's own
+  `agent-role` tag (7.608.00; the code already held it).
+- `app-engineering-bus-upgrade.test.ts`: step 1's changed resources are typed by whichever synth holds them, so one
+  the drain added that is no bus policy fails the test (before, an added id was taken for a bus policy unseen); the
+  flag-off case asserts the 10 retained log groups its name says, beside the table, the bucket and the 4 image
+  repositories.
+- `engineering-workspace.test.ts`: its jscpd ignore markers hold off exactly the two clones they name
+  (workspaces-native.test.ts's record case, processing-stack-retention.test.ts's measure); the pair around the inline
+  policies' sizes, which held off none, is gone.
+
 ## [7.609.00] - 2026-12-16
 
 Problem Analysis counted a sentiment score stored as text as 0 (main's 7.09.02, ported): a row a replay stored before
@@ -293,8 +343,8 @@ Feature's and the PR review's).
   own review, then the coordinator's), `test_engineering_bug_hunt_flow.py` and the local fake run (the Bug hunt end
   to end through its check: the hunter's plan, the board refusing a fix, the reviewer's approval naming that plan,
   the coordinator's `read_plan` and its post of the fix). The board's, the gate's, the commit's and a Resume's tests
-  that walk the Bug hunt past its hunt take it as 7.607.00 shipped it (`fixtures.STORED_7_613`, its compiled
-  definition, `flows_7_613.json`, named by 7.607.00's working number), as a run started before still holds it.
+  that walk the Bug hunt past its hunt take it as 7.607.00 shipped it (`fixtures.STORED_7_607`, its compiled
+  definition, `flows_7_607.json`; named by 7.607.00's working number, 7.613, until 7.610.00), as a run started before still holds it.
 - E1, E2: `test_orchestration_local_run.py` (the Feature's run to its gate's stop; the PR review's run through its
   map's person and its refused comment), `test_orchestration_commands.py` (the scripted flows' table in step with the
   runner's names), `test_engineering_plan_tools.py` (each plan tool fallback says what failed).
@@ -408,9 +458,10 @@ changes on b- until M3 and M4 are done (no deploy of it before; the Mac says whe
 - `test_engineering_card_effort.py` (the record, the argv, both adapters, the levels held to `model_config`'s),
   `test_engineering_kiro_harness.py` (a card's effort is the Kiro session's), `test_orchestration_card_effort.py`
   (the plan's model and effort per role, the schema, the compile), `test_store_card_effort.py` (the store keeps it, a
-  person's field), the Registry route's and page's. Each red before the change; thirteen cuts of it (the card
-  ignored, sent to any model, dropped at the record, the argv, each adapter, the compile, the store or the view, the
-  level unchecked, not a person's field) each red. The pins of the old models and versions moved.
+  person's field), the Registry route's and page's. Each red before the change, and each of these 24 tests red on a
+  break of its own (the evaluators' records, docs/test-verdicts/7.607.00; the card ignored, sent to any model, dropped
+  at the record, the argv, each adapter, the compile, the store or the view, the level unchecked, not a person's
+  field). The pins of the old models and versions moved.
 - Part C: `test_orchestration_role_rules.py`, one test per rule, each reading its sentence in the
   bundle the Lambdas serve, the templates' bundle and the compiled Kiro agents' prompts: the coordinator's and the
   hunter's task rules and their finishing work, the builder's and the fixer's test first and their exits, the

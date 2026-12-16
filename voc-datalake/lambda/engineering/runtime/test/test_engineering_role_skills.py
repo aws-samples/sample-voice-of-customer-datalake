@@ -736,7 +736,7 @@ def test_a_writers_finish_without_its_write_blocks_its_flow_step_for_a_person(tm
               *([('commit', 'committer')] if step == 'pr_author' else [])]
     tasks = (*(StepTask(f'task-{n}', at, by, 'done') for n, (at, by) in enumerate(before, 1)),
              StepTask('task-9', step, role, ended))
-    plan = conduct(Flow.from_definition(FLOWS['stored-7.613-bug-hunt-and-fix']),
+    plan = conduct(Flow.from_definition(FLOWS['stored-7.607-bug-hunt-and-fix']),
                    BoardState(tasks, completed=frozenset({'board'}), verdicts={'gate': 'go'}))
     assert (ended, plan.steps[step].status, plan.decision_point, plan.steps['pr'].status) == (
         'needs_human', 'blocked', f'flow:{step}', 'waiting')

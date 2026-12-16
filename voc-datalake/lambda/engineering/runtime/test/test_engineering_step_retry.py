@@ -272,7 +272,7 @@ def _flow_run(template: str, tasks: list[tuple[str, str, str, dict[str, Any], st
 
 def _bug_hunt_run(tasks: list[tuple[str, str, str, dict[str, Any], str]]) -> BoardStore:
     """A Bug hunt and fix run (``_flow_run``), its ``tasks`` on no shard and its fix board closed."""
-    return _flow_run('stored-7.613-bug-hunt-and-fix', [(*task, '') for task in tasks], [_step_row('board', 'done')])
+    return _flow_run('stored-7.607-bug-hunt-and-fix', [(*task, '') for task in tasks], [_step_row('board', 'done')])
 
 
 def _resumed_by_a_person() -> None:

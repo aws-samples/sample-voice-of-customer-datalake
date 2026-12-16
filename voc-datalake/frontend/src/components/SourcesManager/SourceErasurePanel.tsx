@@ -89,12 +89,20 @@ function JobProgress({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly E
 export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: readonly SourceProfile[] }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const moved = useDeploymentMoved()
-  const { scope, pending } = useWholeSourceScope()
+  const { scope, pending, failed, retry } = useWholeSourceScope()
   if (scope === null) {
-    // Once moved, only default's admins erase a whole source (there): say so, read and send nothing.
+    // Once moved, only default's admins erase a whole source (there): say so, read and send nothing. When the
+    // caller's workspaces could not be read, say that instead, with a way to read them again (7.610.00).
     return (
       <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
-        <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
+        {failed ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
+            <span>{t('defaultAccessFailed')}</span>
+            <button type="button" onClick={retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>
+          </div>
+        ) : (
+          <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
+        )}
       </ErasureSection>
     )
   }

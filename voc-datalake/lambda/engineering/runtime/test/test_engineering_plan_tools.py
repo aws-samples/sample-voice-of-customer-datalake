@@ -11,7 +11,7 @@ import pytest
 from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness import role_tools
-from engineering.runtime.harness.plan_tools import MAX_PLANS, NO_PLAN, NO_PLAN_APPROVED
+from engineering.runtime.harness.plan_tools import MAX_PLANNER_KEYS, MAX_PLANS, NO_PLAN, NO_PLAN_APPROVED
 from engineering.runtime.harness.tools import ToolBox
 from engineering.runtime.outputs import PLAN_SCHEMA, REVIEW_ROLES, PlanError, plan_record
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, opened, world
@@ -190,28 +190,23 @@ def test_a_newer_plan_listed_after_a_thousand_other_keys_is_the_one_read_never_a
     assert ('The newer plan.' in read.text, 'The older plan.' in read.text) == (True, False)
 
 
-#: plan_tools.MAX_PLANNER_KEYS, as the cap's tests write it (test_planners_keys_past_the_cap_refuse_by_name_never_
-#: an_older_plan's last assertion holds the two together).
-PLANNER_KEYS_CAP = 10_000
 CANNOT_TELL = 'so the newest plan cannot be told'
 
 
 def test_planners_keys_past_the_cap_refuse_by_name_never_an_older_plan(tmp_path: Any):
     """Past the cap of the run's planners' keys the newest plan cannot be told: the reviewer is refused by name, and
     so is the coordinator's post of a reviewer's task, never an older plan read."""
-    from engineering.runtime.harness import plan_tools
     w = _role(tmp_path, 'plan-reviewer')
     _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The older plan.'}))
-    _filler(w, 'hunter-1', PLANNER_KEYS_CAP)
+    _filler(w, 'hunter-1', MAX_PLANNER_KEYS)
     _paged(w)
     read = w.session.tools.call('read_plan', {})
     assert (read.error, CANNOT_TELL in read.text, 'The older plan.' in read.text) == (True, True, False)
     c, _planner = _coordinating(tmp_path / 'coordinator')
-    _filler(c, 'coordinator-1', PLANNER_KEYS_CAP + 1)
+    _filler(c, 'coordinator-1', MAX_PLANNER_KEYS + 1)
     _paged(c)
     refused = c.session.tools.call('post_task', REVIEW_POST)
     assert (refused.error, CANNOT_TELL in refused.text) == (True, True)
-    assert plan_tools.MAX_PLANNER_KEYS == PLANNER_KEYS_CAP
 
 
 def test_the_cap_counts_both_planners_keys_together_and_reads_a_plan_at_it_exactly(tmp_path: Any):
@@ -220,13 +215,13 @@ def test_the_cap_counts_both_planners_keys_together_and_reads_a_plan_at_it_exact
     at_cap = _role(tmp_path, 'plan-reviewer')
     _put_plan(at_cap, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'Read at the cap.'}))
     _filler(at_cap, 'coordinator-1', 6_000)
-    _filler(at_cap, 'hunter-1', PLANNER_KEYS_CAP - 6_001)
+    _filler(at_cap, 'hunter-1', MAX_PLANNER_KEYS - 6_001)
     _paged(at_cap)
     assert 'Read at the cap.' in at_cap.session.tools.call('read_plan', {}).text
     past = _role(tmp_path / 'past', 'plan-reviewer')
     _put_plan(past, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'One key past.'}))
     _filler(past, 'coordinator-1', 6_000)
-    _filler(past, 'hunter-1', PLANNER_KEYS_CAP - 6_000)
+    _filler(past, 'hunter-1', MAX_PLANNER_KEYS - 6_000)
     _paged(past)
     read = past.session.tools.call('read_plan', {})
     assert (read.error, CANNOT_TELL in read.text, 'One key past.' in read.text) == (True, True, False)

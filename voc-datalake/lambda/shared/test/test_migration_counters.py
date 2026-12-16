@@ -235,7 +235,17 @@ def test_the_wired_step_reads_its_two_named_reads_alone_beside_the_tables_and_re
     assert aws.clients == ['lambda', 'cloudwatch']
     assert set(held.renewed) == {'migration-m3-run1'}
     unwired = counters.counters_for(aws, [], tables['feedback'], tables['rebuilt'], 'migration-m3-run1', lambda: NOW)
-    assert unwired(held, WS) == {'status': 'refused', 'reason': 'iterator_age_unread'}   # no aggregator found
+    assert unwired(held, WS) == {'status': 'refused', 'reason': 'aggregator_not_found'}   # (7.610.00, follow-up 12)
+
+
+def test_no_aggregator_found_refuses_by_that_name_before_any_client_is_asked(counters, tables):
+    """(7.610.00, the owner's follow-up 12) No function of the aggregator's construct among the stacks' is its own
+    refusal: not ``iterator_age_unread``, as when the stream's age could not be read; nothing is read or asked."""
+    aws = _Aws(_CloudWatch({'MetricDataResults': []}), _Lambda([]))
+    step = counters.counters_for(aws, [_function('OtherFn', 'b-voc-other')], tables['feedback'], tables['rebuilt'],
+                                 'migration-m3-run1', lambda: NOW)
+
+    assert (step(_Held(), WS), aws.clients) == ({'status': 'refused', 'reason': 'aggregator_not_found'}, [])
 
 
 def test_a_stored_row_of_default_the_items_no_longer_give_is_zeroed(counters, tables):

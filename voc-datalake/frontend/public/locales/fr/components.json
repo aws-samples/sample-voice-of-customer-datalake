@@ -911,6 +911,8 @@
     "chooseSource": "Choisir une source",
     "noSources": "Aucune source n’a encore de données.",
     "loadingDefault": "Vérification de votre accès à l'espace de travail par défaut…",
+    "defaultAccessFailed": "Votre accès à l'espace de travail par défaut n'a pas pu être vérifié : une source entière ne peut donc pas encore être supprimée d'ici.",
+    "retryDefaultAccess": "Réessayer",
     "notDefaultsAdmin": "Ce déploiement a migré dans son espace de travail par défaut : seuls ses administrateurs peuvent supprimer les données d'une source entière. Demandez à l'un d'eux.",
     "inDefault": "Ce déploiement a migré dans son espace de travail par défaut : ceci efface la source de l'espace de travail par défaut.",
     "start": "Supprimer toutes les données de cette source",

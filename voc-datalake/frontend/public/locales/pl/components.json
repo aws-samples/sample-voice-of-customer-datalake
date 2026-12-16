@@ -947,6 +947,8 @@
     "chooseSource": "Wybierz źródło",
     "noSources": "Żadne źródło nie ma jeszcze danych.",
     "loadingDefault": "Sprawdzanie dostępu do domyślnego obszaru roboczego…",
+    "defaultAccessFailed": "Nie udało się sprawdzić dostępu do domyślnego obszaru roboczego, więc nie można jeszcze stąd usunąć całego źródła.",
+    "retryDefaultAccess": "Spróbuj ponownie",
     "notDefaultsAdmin": "To wdrożenie zostało przeniesione do domyślnego obszaru roboczego: dane całego źródła mogą usuwać tylko jego administratorzy. Poproś jednego z nich.",
     "inDefault": "To wdrożenie zostało przeniesione do domyślnego obszaru roboczego: usuwa to źródło z domyślnego obszaru roboczego.",
     "start": "Usuń wszystkie dane tego źródła",

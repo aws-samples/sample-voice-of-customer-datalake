@@ -106,3 +106,37 @@ def test_without_the_freeze_a_consent_replaces_any_grant_as_before(oauth, freeze
 
     assert status == 200, body
     assert (_stored(oauth) or {}).get('workspace') == OTHER
+
+
+def _counting_grant_reads():
+    """The route's read of the grant a consent would replace (``store.replaced_grant``), counted; it still reads."""
+    from shared import mcp_oauth_consent_routes as routes
+    reads: list[str] = []
+    real = routes.store.replaced_grant
+
+    def counted(table, grant_id):
+        reads.append(grant_id)
+        return real(table, grant_id)
+    return reads, patch.object(routes.store, 'replaced_grant', counted)
+
+
+def test_without_the_freeze_a_consent_reads_no_grant_it_would_replace(oauth, freeze):
+    """(7.610.00, the owner's follow-up 2) The freeze is asked first: with none standing nothing is read, so a consent
+    pays no strongly consistent read of the grant it replaces; under the freeze it reads it, to judge it."""
+    freeze(False, mark=MARKED)
+    _grant(oauth, MARKED)
+    reads, counting = _counting_grant_reads()
+    with counting:
+        status, body = _consent_in_other(oauth)
+
+    assert (status, reads) == (200, []), body
+
+
+def test_under_the_freeze_a_consent_reads_the_grant_it_would_replace(oauth, freeze):
+    freeze(True, mark=MARKED)
+    _grant(oauth, OTHER)
+    reads, counting = _counting_grant_reads()
+    with counting:
+        status, body = _consent_in_other(oauth)
+
+    assert (status, len(reads)) == (200, 1), body

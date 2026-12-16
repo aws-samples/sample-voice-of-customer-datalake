@@ -354,6 +354,18 @@ def test_the_participant_tokens_route_takes_its_own_page_cap_and_every_other_rou
     assert steps.pages == {**dict.fromkeys(ROUTE_FUNCTIONS, 100), 'participant-tokens': 7}
 
 
+def test_the_plugins_past_their_page_cap_stop_the_route_by_that_name_not_as_unrecorded(script, monkeypatch):
+    """(7.610.00, the owner's follow-up 11) Default's run records past ``enabled_plugins``' page cap are not a
+    missing list: the route stops ``plugins_past_page_cap``, nothing after it run."""
+    steps = Steps(script, monkeypatch)
+    steps.plugins = 'plugins_past_page_cap'
+
+    answer = _opened(script, steps)
+
+    assert (answer.get('reason'), answer.get('stopped_at')) == ('plugins_past_page_cap', 'plugins')
+    assert 'review-links' not in [entry for entry in steps.log if not entry.startswith('renew:')]
+
+
 def test_the_plugins_are_read_when_their_route_runs_and_none_stops_it_named(script, monkeypatch):
     """(7.603.00, 5d-3a) Read after this run's delta (it may enable one), at the plugins route; none recorded: that
     route's stop, nothing after it run."""

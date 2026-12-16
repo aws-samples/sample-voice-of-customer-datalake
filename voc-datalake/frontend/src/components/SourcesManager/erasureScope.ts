@@ -45,11 +45,23 @@ export function wholeSourceScope(moved: boolean, defaultWorkspace: CurrentWorksp
   return { scope: defaultWorkspace?.role === 'admin' ? { workspaceId: defaultWorkspace.id } : null }
 }
 
-/** {@link wholeSourceScope} for a component: `pending` while the caller's workspaces are read once moved. */
-export function useWholeSourceScope(): WholeSourceScope & { readonly pending: boolean } {
+/** {@link wholeSourceScope} for a component, once moved: `pending` while the caller's workspaces are read; `failed`
+ *  when that read failed with nothing read before (7.610.00: the panel says so, not that the caller is no admin of
+ *  default), `retry` reading them again. */
+export function useWholeSourceScope(): WholeSourceScope & {
+  readonly pending: boolean
+  readonly failed: boolean
+  readonly retry: () => void
+} {
   const moved = useDeploymentMoved()
-  const { data, isPending } = useMyWorkspaces()
-  return { ...wholeSourceScope(moved, defaultWorkspaceOf(data ?? [])), pending: moved && isPending }
+  const { data, isPending, isError, refetch } = useMyWorkspaces()
+  const retry = () => { void refetch() }
+  return {
+    ...wholeSourceScope(moved, defaultWorkspaceOf(data ?? [])),
+    pending: moved && isPending,
+    failed: moved && isError && data === undefined,
+    retry,
+  }
 }
 
 /** A scope's part of a query key: one list per scope, a named workspace's by its id. */

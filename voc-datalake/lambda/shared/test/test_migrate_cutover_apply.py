@@ -104,6 +104,18 @@ def test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing(script, mo
     assert world.log == [('plugins', DEFAULT)]
 
 
+def test_default_s_run_records_past_their_page_cap_refuse_by_that_name_before_any_lock(script, monkeypatch):
+    """(7.610.00, the owner's follow-up 11) Too many pages of run records to read default's plugins is its own
+    refusal, not ``plugins_not_recorded``."""
+    world = World(script, monkeypatch, plugins='plugins_past_page_cap')
+
+    answer = world.run(script, 'run')
+
+    assert (answer.get('status'), answer.get('reason'), answer.get('workspace_id')) == (
+        'refused', 'plugins_past_page_cap', DEFAULT)
+    assert world.log == [('plugins', DEFAULT)]
+
+
 def test_no_default_is_refused_at_once(script, monkeypatch):
     world = World(script, monkeypatch, default=None)
 

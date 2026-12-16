@@ -1,8 +1,8 @@
 """The one place an operator script in this folder gets ``lambda/`` on ``sys.path`` (7.605.00): each script with a
 ``__main__`` imports this first, after its own folder, so ``shared.*`` resolves from a clean checkout
 (``cd voc-datalake && .venv/bin/python scripts/workspaces/<x>.py``, no PYTHONPATH), whichever module of this folder
-reads ``shared`` first. The modules it loads by name (migrate_close, migrate_mark and the rest) need nothing of their
-own. lambda/shared/test/test_operator_scripts_start_clean.py runs every such script that way."""
+reads ``shared`` first. The scripts' own modules that a script loads by name (migrate_close, migrate_mark and the
+rest) need nothing of their own: the script that loads them has already imported this. lambda/shared/test/test_operator_scripts_start_clean.py runs every such script that way."""
 from __future__ import annotations
 
 import sys

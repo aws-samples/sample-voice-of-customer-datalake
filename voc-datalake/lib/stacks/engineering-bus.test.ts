@@ -327,6 +327,20 @@ describe('the engineering bus', () => {
       '"ForAllValues:StringEquals":{"aws:TagKeys":["ws","run","agent","connection"]}');
   });
 
+  it('lets each launcher tag an agent role\'s session with the four session tag keys and no other (7.608.00\'s role tag)', () => {
+    // The bus holds 12 agent roles to their source by the role's own `agent-role` tag (engineering-bus-source.ts): a
+    // session tag of that key would override it, so every launcher's trust statement takes only the four keys.
+    const Trust = z.object({ Statement: z.array(z.looseObject({ Action: z.unknown(), Condition: z.unknown().optional() })) });
+    const launches = Object.entries(template('on').findResources('AWS::IAM::Role'))
+      .filter(([id]) => /EngineeringAgent.*Role/.test(id))
+      .flatMap(([, role]) => Trust.parse(role.Properties?.AssumeRolePolicyDocument).Statement)
+      .filter((statement) => JSON.stringify(statement.Action).includes('sts:TagSession'));
+    expect(launches).toHaveLength(28);   // the supervisor's and the delivery function's, on each of the 14
+    expect(launches.map((statement) => z.looseObject({ 'ForAllValues:StringEquals': z.unknown() }).safeParse(statement.Condition)
+      .data?.['ForAllValues:StringEquals'])).toStrictEqual(Array.from({ length: 28 },
+      () => ({ 'aws:TagKeys': ['ws', 'run', 'agent', 'connection'] })));
+  });
+
   it('writes the bus policy one statement at a time (each resource waits for the one before)', () => {
     const policies = Object.entries(template('on').findResources('AWS::Events::EventBusPolicy'));
     expect(policies).toHaveLength(7);   // (7.608.00: one statement per source)

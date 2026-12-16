@@ -875,6 +875,8 @@
     "chooseSource": "Quelle auswählen",
     "noSources": "Noch keine Quelle hat Daten.",
     "loadingDefault": "Ihr Zugriff auf den Standardarbeitsbereich wird geprüft …",
+    "defaultAccessFailed": "Ihr Zugriff auf den Standardarbeitsbereich konnte nicht geprüft werden, daher kann hier noch keine ganze Quelle gelöscht werden.",
+    "retryDefaultAccess": "Erneut versuchen",
     "notDefaultsAdmin": "Diese Bereitstellung ist in ihren Standardarbeitsbereich umgezogen: Nur dessen Administratoren können die Daten einer ganzen Quelle löschen. Fragen Sie eine dieser Personen.",
     "inDefault": "Diese Bereitstellung ist in ihren Standardarbeitsbereich umgezogen: Dies löscht die Quelle im Standardarbeitsbereich.",
     "start": "Alle Daten dieser Quelle löschen",

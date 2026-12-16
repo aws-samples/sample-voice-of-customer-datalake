@@ -59,7 +59,7 @@ def board_on(client: Any, **options: Any) -> Board:
 
 #: (7.608.00) The Bug hunt flow as 7.607.00 shipped it, with no plan check (the hunter posts its fixes while it
 #: hunts): the board's own rules. The shipped flow's check is ``checked``'s.
-UNCHECKED = 'stored-7.613-bug-hunt-and-fix'
+UNCHECKED = 'stored-7.607-bug-hunt-and-fix'
 
 
 @pytest.fixture

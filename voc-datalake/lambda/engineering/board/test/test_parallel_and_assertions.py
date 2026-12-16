@@ -31,7 +31,7 @@ FINDINGS = f'ws/default/runs/{RUN}/hunter-2/commits/{"a" * 40}/core/attempt-1/sh
 def _board(objects: dict[str, bytes]) -> Board:
     client = create_table()
     # (7.608.00: as 7.607.00 shipped it, the board straight after the hunt: the step's own rules)
-    flow = copy.deepcopy(FLOWS['stored-7.613-bug-hunt-and-fix'])
+    flow = copy.deepcopy(FLOWS['stored-7.607-bug-hunt-and-fix'])
     board_step = next(node for node in flow['nodes'] if node['id'] == 'board')
     board_step['data']['params']['max_parallel'] = 1
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)

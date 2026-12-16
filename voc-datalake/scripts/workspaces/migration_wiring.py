@@ -8,8 +8,9 @@ builds one, from the stacks as M1 read them (``m1.Deployment``) and the run's ow
   record of the ``plugins`` step naming default (voc-aggregates ``MIGRATION#runs``: M2's own, and each M3 delta
   pass's, which re-runs the step and records it), read strongly consistent, a page at a time, when the route runs
   (``plugins_for``: after this run's own delta, so a plugin the delta enabled is recorded too); None when there is
-  none, or any record's list is not a list of plugin ids (the route's stop then, ``plugins_not_recorded``; 5d-3c
-  asks it before the run too, so it refuses before any lock).
+  none, or any record's list is not a list of plugin ids (the route's stop then, ``plugins_not_recorded``), and
+  ``plugins_past_page_cap`` when the records run past the read's page cap (7.610.00: not read whole); 5d-3c asks it
+  before the run too, so either refuses before any lock.
 - **The participant tokens' page cap** (``scan_pages``): step 5's ``participant-tokens`` route and M4's undo of it
   read voc-participants by a Scan whose ``Limit`` counts every row of the table before the filter, a page also ending
   at 1 MB read, and the route adds one index row a token. So the cap is the largest of M1's ``--max-pages``, twice
@@ -63,9 +64,10 @@ OPENING_TABLES: Final = (routes.PROJECTS_TABLE, routes.AGGREGATES_TABLE, routes.
                          writes.AGENTS_TABLE)
 
 
-def enabled_plugins(aggregates: Any, default: str, *, max_pages: int = RUN_PAGES) -> list[str] | None:
+def enabled_plugins(aggregates: Any, default: str, *, max_pages: int = RUN_PAGES) -> list[str] | str | None:
     """The module docstring's plugins: the union of ``enabled`` over every ready ``plugins`` run record naming
-    default, sorted; None with none, a list that is not plugin ids, or more pages than ``max_pages``."""
+    default, sorted; None with none or a list that is not plugin ids; ``opening.PLUGINS_PAST_PAGE_CAP`` with more pages
+    than ``max_pages`` (7.610.00: not read whole, which is not the same as not recorded)."""
     found: set[str] = set()
     seen = False
     start: Mapping[str, Any] | None = None
@@ -87,10 +89,10 @@ def enabled_plugins(aggregates: Any, default: str, *, max_pages: int = RUN_PAGES
         start = response.get('LastEvaluatedKey')
         if not start:
             return sorted(found) if seen else None
-    return None
+    return opening.PLUGINS_PAST_PAGE_CAP
 
 
-def plugins_for(aggregates: Any) -> Callable[[str], list[str] | None]:
+def plugins_for(aggregates: Any) -> Callable[[str], list[str] | str | None]:
     """``OpeningSteps.plugins``: default's plugins (``enabled_plugins``), read when the route runs."""
     return lambda default: enabled_plugins(aggregates, default)
 

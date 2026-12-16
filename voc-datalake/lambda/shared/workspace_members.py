@@ -517,7 +517,9 @@ def add_migration_member(table: Any, ws: str, name: str, slug: str, account: Acc
     return MIGRATION_ADDED
 
 
-#: M3's delta settling default's members to the groups (voc-lead's ruling B, 2026-12-15): what each write did.
+#: M3's delta settling default's members to the deployment's groups: default's members are the groups' accounts at
+#: the cut-over, so an account that left a group since M2's pass is removed, and one whose group changed gets its
+#: role. What each write did.
 MIGRATION_REMOVED: Final = 'removed'
 MIGRATION_ROLE_SET: Final = 'role_set'
 #: The member is no longer as the delta read it (gone, or at another role): nothing written, the pass reads again.

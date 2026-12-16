@@ -95,7 +95,8 @@ def test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_
     assert requests[1].get('ExclusiveStartKey') == {'pk': 'MIGRATION#runs', 'sk': 'a'}
     table.query.reset_mock()
     table.query.side_effect = lambda **_request: pages[0]   # never a last page
-    assert wiring.enabled_plugins(table, DEFAULT, max_pages=3) is None
+    # (7.610.00, the owner's follow-up 11) past the cap is its own answer, never "not recorded"
+    assert wiring.enabled_plugins(table, DEFAULT, max_pages=3) == 'plugins_past_page_cap'
     assert table.query.call_count == 3
 
 

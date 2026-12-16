@@ -12,7 +12,8 @@ D2, D3), with scripts/retention/rebuild_aggregates.py's own bucketing (the aggre
    its function's maximum over the last ``AGE_WINDOW``) under ``DRAINED_BELOW_MS`` at every point, or no datapoint
    (an enabled mapping with nothing to read invokes nothing). A caught-up stream reports a small age for each batch it
    reads (the delta's own copies included, which it skips), so the bound is seconds, not zero. Anything else refuses
-   ``stream_not_drained``; a read that cannot be made refuses ``iterator_age_unread``. The step's two new reads
+   ``stream_not_drained``; a read that cannot be made refuses ``iterator_age_unread``, and no aggregator function
+   among the stacks' refuses ``aggregator_not_found`` before either read (7.610.00). The step's two new reads
    (``cloudwatch:GetMetricData`` and ``lambda:ListEventSourceMappings``, neither scoped by resource in IAM) are named
    in TENETS.md tenet 6's row with the cut-over operator's other grants.
 2. **One strongly consistent pass of voc-feedback**, bucketing default's items and the deployment's at once
@@ -61,6 +62,8 @@ REFUSED: Final = 'refused'
 STREAM_NOT_DRAINED: Final = 'stream_not_drained'
 STREAM_MAPPING_NOT_LIVE: Final = 'stream_mapping_not_live'
 ITERATOR_AGE_UNREAD: Final = 'iterator_age_unread'
+#: No function of the aggregator's construct among the stacks' (``aggregator_name``): nothing to read the stream of.
+AGGREGATOR_NOT_FOUND: Final = 'aggregator_not_found'
 COUNTERS_DIFFER: Final = 'counters_differ'
 COUNTERS_CONFLICTED: Final = 'counters_conflicted'
 LOCK_LOST: Final = 'lock_lost'
@@ -247,8 +250,10 @@ def counters_for(aws: Any, resources: Iterable[Mapping[str, Any]], feedback: Any
 
     def counters(held: Any, default: str) -> Mapping[str, Any]:
         name = aggregator_name(resources)
-        live = None if name is None else mappings_live(aws.client('lambda'), name)
-        points = None if name is None or not live else iterator_age_points(aws.client('cloudwatch'), name, now())
+        if name is None:   # (7.610.00) said as such, not as an iterator age that could not be read
+            return {'status': REFUSED, 'reason': AGGREGATOR_NOT_FOUND}
+        live = mappings_live(aws.client('lambda'), name)
+        points = None if not live else iterator_age_points(aws.client('cloudwatch'), name, now())
         return rebuild_counters(feedback, aggregates, default, stream_drained=drained(points) if live else True,
                                 mappings=live, renew=lambda: bool(held.renew_lock(holder)), now=now)
 

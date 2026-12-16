@@ -911,6 +911,8 @@
     "chooseSource": "Escolha uma fonte",
     "noSources": "Nenhuma fonte tem dados ainda.",
     "loadingDefault": "A verificar o seu acesso ao espaço de trabalho predefinido…",
+    "defaultAccessFailed": "Não foi possível verificar o seu acesso ao espaço de trabalho predefinido, por isso ainda não é possível eliminar uma fonte inteira a partir daqui.",
+    "retryDefaultAccess": "Tentar novamente",
     "notDefaultsAdmin": "Esta implementação foi movida para o seu espaço de trabalho predefinido: só os seus administradores podem eliminar os dados de uma fonte inteira. Peça a um deles.",
     "inDefault": "Esta implementação foi movida para o seu espaço de trabalho predefinido: isto apaga a fonte do espaço de trabalho predefinido.",
     "start": "Excluir todos os dados desta fonte",

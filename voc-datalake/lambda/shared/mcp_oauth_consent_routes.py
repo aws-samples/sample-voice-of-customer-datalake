@@ -128,7 +128,16 @@ def _refuse_replacing_a_frozen_grant(grant_id: str) -> None:
     grant M3's step 5 routed to default, or the deployment's own. While the freeze stands, replacing a grant that names
     the marked workspace or the deployment refuses with the freeze's retryable 503 (``refuse_while_frozen`` with the
     grant's own scope); a consent that replaces nothing, or another workspace's grant, goes through. After the move
-    nothing changes (the freeze's refusal only)."""
+    nothing changes (the freeze's refusal only).
+
+    The freeze is asked first (7.610.00): with none standing the grant is not read, so a consent pays no strongly
+    consistent read; one the freeze cannot tell is read, and refused, as before (fail closed). The read and the put that
+    follows are not one condition: a grant M3 routes between them would be written over. That gap is accepted, as for
+    every write that read no freeze: M3 routes nothing until it has waited the longest function timeout plus twice a
+    reader's cache since its row landed (scripts/workspaces/migrate_cutover.py, step 4), so a consent that read none
+    has put its grant by then."""
+    if deployment_freeze.refusal(None) is None:
+        return
     exists, named = store.replaced_grant(_projects(), grant_id)
     if exists:
         deployment_freeze.refuse_while_frozen(named)

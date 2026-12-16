@@ -38,7 +38,10 @@ MAX_PLANS: Final = 9
 _PLANNERS: Final = 'coordinator|hunter'
 #: The run's planners' keys ``newest_plan`` reads, every page to the end: past this the newest plan cannot be told,
 #: and it refuses by name (``TOO_MANY_KEYS``) rather than read an older plan. It counts every key the planners hold
-#: (their checkpoints and logs too, not only plans), so a long run fails closed here: a person decides.
+#: (their checkpoints and logs too, not only plans) because that is what the read costs: S3 lists by prefix alone,
+#: and a planner's agent number (``hunter-1``) comes before the commit in its keys, so finding the plans at the task's
+#: commit lists every key under each planner role's prefix. The cap bounds that listing; counting only the plans would
+#: leave it unbounded. A long run fails closed here: a person decides.
 MAX_PLANNER_KEYS: Final = 10_000
 TOO_MANY_KEYS: Final = (f'the run\'s planners hold more than {MAX_PLANNER_KEYS} keys, so the newest plan cannot be '
                         'told and none is read: a person decides.')

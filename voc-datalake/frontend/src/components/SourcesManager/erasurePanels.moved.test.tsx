@@ -160,6 +160,24 @@ describe('SourceErasurePanel once moved', () => {
         .toStrictEqual(new Set([`/sources/status ${JSON.stringify(IN_DEFAULT)}`, `/settings/sources ${JSON.stringify(IN_DEFAULT)}`]))
     })
 
+  it("says the access check failed, not that the caller is no admin of default, and reads again on Try again (7.610.00)",
+    async () => {
+      const user = userEvent.setup()
+      const answers = fetchApi.getMockImplementation()
+      // The caller's workspaces can't be read: the panel can't tell whether they are one of default's admins.
+      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
+        ? Promise.reject(new Error('API Error: 503'))
+        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      const alert = await screen.findByRole('alert')
+      expect([alert.textContent.includes("couldn't be checked"), erasureScopes('GET')]).toStrictEqual([true, []])
+      expect(screen.queryByText(/only the default workspace's administrators can delete/)).toBeNull()
+      // Read again, now answered: default's admin gets the form.
+      fetchApi.mockImplementation(answers ?? (() => Promise.reject(new Error('API Error: 404'))))
+      await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText(/this erases the source from the default workspace/)).toBeInTheDocument()
+    })
+
   it("tells a caller who is not one of default's admins so, and reads and sends nothing", async () => {
     route({ ...DEFAULT, role: 'editor' })
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)

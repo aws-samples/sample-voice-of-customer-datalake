@@ -16,7 +16,8 @@ import { byCodeUnit } from './utils/compare';
 afterAll(() => cleanupAssemblyDirs());
 
 const ResourcesSchema = z.object({ Resources: z.record(z.string(), z.looseObject({ Type: z.string() })) });
-/** The bus's policy: one resource per statement (lib/stacks/engineering-bus.ts `addPolicy`). */
+/** The bus's policy: one resource per statement (lib/stacks/engineering-bus.ts `addPolicy`). The only type step 1
+ *  may add, remove or change. */
 const BUS_POLICY = 'AWS::Events::EventBusPolicy';
 
 /** Each stack's resources by logical id, as `Type` plus the rest of the resource's JSON. */
@@ -38,9 +39,11 @@ describe("7.608.00's two-deploy upgrade of the engineering bus", () => {
   const deployed = resourcesOf(synthApp({ engineeringAgents: true }));
 
   it('changes only the bus policy\'s resources in step 1, in every stack, and VocCoreStack not at all', () => {
-    const drained = changed(deployed, resourcesOf(synthApp({ engineeringAgents: true, engineeringBusDrain: true })));
-    // A logical id the deployed synth lacks is one step 1 adds: only a bus policy's may be.
-    const typeOf = (name: string, id: string) => deployed.get(name)?.get(id)?.split(' ')[0] ?? BUS_POLICY;
+    const step1 = resourcesOf(synthApp({ engineeringAgents: true, engineeringBusDrain: true }));
+    const drained = changed(deployed, step1);
+    // Each changed id's type as either synth has it: one step 1 adds is typed by step 1, one it removes by the deployed.
+    const typeOf = (name: string, id: string) =>
+      (deployed.get(name)?.get(id) ?? step1.get(name)?.get(id) ?? '').split(' ')[0];
     expect([...drained].flatMap(([name, ids]) => ids.filter((id) => typeOf(name, id) !== BUS_POLICY)
       .map((id) => `${name}/${id}`))).toStrictEqual([]);
     expect(drained.get('VocCoreStack')).toStrictEqual([]);
@@ -53,6 +56,7 @@ describe("7.608.00's two-deploy upgrade of the engineering bus", () => {
     const removed = (name: string, type: string) => [...(deployed.get(name) ?? new Map<string, string>())]
       .filter(([id, resource]) => resource.startsWith(`${type} `) && !(off.get(name)?.has(id) ?? false));
     expect([removed('VocCoreStack', 'AWS::DynamoDB::Table').length, removed('VocCoreStack', 'AWS::S3::Bucket').length,
-      removed('VocProcessingStack', 'AWS::ECR::Repository').length]).toStrictEqual([1, 1, 4]);
+      removed('VocProcessingStack', 'AWS::ECR::Repository').length, removed('VocProcessingStack', 'AWS::Logs::LogGroup').length])
+      .toStrictEqual([1, 1, 4, 10]);
   }, SYNTH_TIMEOUT_MS);
 });

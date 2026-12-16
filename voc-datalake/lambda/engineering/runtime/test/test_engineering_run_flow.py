@@ -176,7 +176,7 @@ def _no_go_at_the_gate(table: Any) -> RunStore:
     from engineering.quality_gate.record import GateRecord
     runs = RunStore(table, gate_records=lambda _key: GateRecord.from_dict(gate_record('NO-GO')))
     runs.start(RUN, caps=RunCaps(max_tasks=10), now=86_400, flow='wf_bugs',
-               flow_definition=encode_definition(FLOWS['stored-7.613-bug-hunt-and-fix']), flow_revision=1)
+               flow_definition=encode_definition(FLOWS['stored-7.607-bug-hunt-and-fix']), flow_revision=1)
     client = boto3.client('dynamodb', region_name='us-east-1')
     key = f'ws/default/runs/{RUN}/final-go-4/commits/{"a" * 40}/_gate/attempt-1/record.json'
     for task_id, step, role in (('task-1', 'hunt', 'hunter'), ('task-2', 'gate', 'gate-runner'),

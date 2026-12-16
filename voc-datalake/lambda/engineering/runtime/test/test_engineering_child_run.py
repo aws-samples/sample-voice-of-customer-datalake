@@ -45,7 +45,7 @@ def _parent(monkeypatch: pytest.MonkeyPatch) -> tuple[BoardStore, str, str]:
     monkeypatch.setattr(handler, '_hand_on_launch', lambda *_: None)
     handler.start_handler({'action': 'start_run', 'run_id': PARENT, 'max_tasks': 10, 'goal': 'fix the floors',
                            'connection': 'conn-1', 'commit': COMMIT, 'language': 'python', 'repo': 'example/app',
-                           'flow': 'wf_bug', 'flow_definition': encode_definition(FLOWS['stored-7.613-bug-hunt-and-fix']),
+                           'flow': 'wf_bug', 'flow_definition': encode_definition(FLOWS['stored-7.607-bug-hunt-and-fix']),
                            'flow_revision': 3, 'actor': 'admin-1'}, None)
     store = BoardStore(_client(), TABLE, new_id=new_event_id)
     flows = FlowGuard(store)
