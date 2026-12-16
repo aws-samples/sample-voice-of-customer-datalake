@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_each_tokens_index_row_is_put_before_its_stamp
-digest: 7840fe2a3039974533ca02f2a754f1384e5d46a9571feefc6cfd1264239928fb
+digest: ad6a7737d33179eb1ff73123d6a8d3881bc7691db354ed6c96d87c9c0984ab54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -50,29 +50,29 @@ Each token is stamped before its index row is put in default, so a stamp can lan
 
 ```
 ______________ test_each_tokens_index_row_is_put_before_its_stamp ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:220: in test_each_tokens_index_row_is_put_before_its_stamp
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:224: in test_each_tokens_index_row_is_put_before_its_stamp
     assert all(log.index(('index', token)) < log.index(('stamp', token)) for token in (OPT_OUT_HASH, SENT_HASH))
 E   assert False
-E    +  where False = all(<generator object test_each_tokens_index_row_is_put_before_its_stamp.<locals>.<genexpr> at 0xf2c139dace40>)
+E    +  where False = all(<generator object test_each_tokens_index_row_is_put_before_its_stamp.<locals>.<genexpr> at 0xf8a8776a8b40>)
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_each_tokens_index_row_is_put_before_its_stamp
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_each_tokens_index_row_is_put_before_its_stamp
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participa
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

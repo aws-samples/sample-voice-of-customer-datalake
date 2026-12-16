@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_processed_copy_due_for_the_expiry_runner_is_a_note
-digest: 21ced387238634a2b3c044e5bebb4f2adc1d9e3862108ad23b17b7403ff7f4a2
+digest: 0c3bcb68d398b5587edf8d8e3163d954cec28eb7132789cc70cd3cc5b081b47d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The verify drops a walk's expired count, so the processed copy due for the expir
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -305,2 +305,2 @@
+@@ -319,2 +319,2 @@
 -        if count := int(row.get('expired', 0)):
 -            expired[walk.family] = count
 +        if count := int(row.get('expired', 0)):
@@ -46,7 +46,7 @@ The verify drops a walk's expired count, so the processed copy due for the expir
 
 ```
 __________ test_a_processed_copy_due_for_the_expiry_runner_is_a_note ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:51: in test_a_processed_copy_due_for_the_expiry_runner_is_a_note
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:44: in test_a_processed_copy_due_for_the_expiry_runner_is_a_note
     assert _verify(verify, world) == {'status': 'ready', 'summary': {'objects_expired': {'processed': 1}}}
 E   AssertionError: assert {'status': 'r...'summary': {}} == {'status': 'r...ocessed': 1}}}
 E     
@@ -55,24 +55,24 @@ E     Differing items:
 E     {'summary': {}} != {'summary': {'objects_expired': {'processed': 1}}}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_processed_copy_due_for_the_expiry_runner_is_a_note
-============================== 1 failed in 1.41s ===============================
+============================== 1 failed in 1.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_processed_copy_due_for_the_expiry_runner_is_a_note
-============================== 1 passed in 1.17s ===============================
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-============================== 1 passed in 1.17s ===============================
+============================== 1 passed in 1.06s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

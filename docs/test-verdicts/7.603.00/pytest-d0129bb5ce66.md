@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_store_naming_no_raw_or_import_bucket_refuses_by_name[raw_bucket_name]
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ When a store names no raw (or import) bucket, walk_bucket answers None, so its w
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4270,2 +4270,2 @@
+@@ -4280,2 +4280,2 @@
 -        if not name:   # a store built without its reader: never read as nothing to judge
 -            raise m1.SetupError(f'no {walk.bucket} bucket named')
 +        if not name:  # voc-eval2 break
@@ -46,31 +46,31 @@ When a store names no raw (or import) bucket, walk_bucket answers None, so its w
 
 ```
 _ test_a_store_naming_no_raw_or_import_bucket_refuses_by_name[raw_bucket_name] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:326: in test_a_store_naming_no_raw_or_import_bucket_refuses_by_name
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:347: in test_a_store_naming_no_raw_or_import_bucket_refuses_by_name
     assert _gone(script, world).get('reason') == 'objects_bucket_missing'
 E   AssertionError: assert None == 'objects_bucket_missing'
-E    +  where None = <built-in method get of dict object at 0xf0bae278c300>('reason')
-E    +    where <built-in method get of dict object at 0xf0bae278c300> = {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-15T12:00:01.476966+00:00', ...}.get
-E    +      where {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-15T12:00:01.476966+00:00', ...} = _gone(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, namespace(ws='ws_01M9WS5TMX9R9AWMR7B16V3VDP', s3=<botocore.client.S3 object at 0xf0bae3485be0>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')))
+E    +  where None = <built-in method get of dict object at 0xf02fcce0dfc0>('reason')
+E    +    where <built-in method get of dict object at 0xf02fcce0dfc0> = {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-16T12:00:00.954280+00:00', ...}.get
+E    +      where {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-16T12:00:00.954280+00:00', ...} = _gone(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, namespace(ws='ws_01M9ZBJH4S3448C5N11PMSFFF9', s3=<botocore.client.S3 object at 0xf02fcd2d1fd0>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_store_naming_no_raw_or_import_bucket_refuses_by_name[raw_bucket_name]
-============================== 1 failed in 1.67s ===============================
+============================== 1 failed in 1.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_store_naming_no_raw_or_import_bucket_refuses_by_name[raw_bucket_name]
-============================== 1 passed in 1.31s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 1.37s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

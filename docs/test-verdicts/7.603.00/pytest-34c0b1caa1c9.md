@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null
-digest: 7840fe2a3039974533ca02f2a754f1384e5d46a9571feefc6cfd1264239928fb
+digest: ad6a7737d33179eb1ff73123d6a8d3881bc7691db354ed6c96d87c9c0984ab54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,30 +44,30 @@ The store's stamp no longer requires the workspace attribute to be absent, so a 
 
 ```
 ______ test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:254: in test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:255: in test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null
     assert store.set_if_missing(PARTICIPANTS, dead, 'workspace_id', WS) is False
 E   AssertionError: assert True is False
-E    +  where True = <function dynamodb_store.<locals>.set_if_missing at 0xfc1be37ba350>('voc-participants', {'pk': 'TOKEN#ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'sk': 'UNSUB'}, 'workspace_id', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +    where <function dynamodb_store.<locals>.set_if_missing at 0xfc1be37ba350> = Store(query_page=<function dynamodb_store.<locals>.query_page at 0xfc1be3767ed0>, scan_page=<function dynamodb_store.<...ore.<locals>.<lambda> at 0xfc1be37ba6c0>, delete_control=<function dynamodb_store.<locals>.<lambda> at 0xfc1be37ba770>).set_if_missing
+E    +  where True = <function dynamodb_store.<locals>.set_if_missing at 0xe5e2c0c76560>('voc-participants', {'pk': 'TOKEN#ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'sk': 'UNSUB'}, 'workspace_id', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+E    +    where <function dynamodb_store.<locals>.set_if_missing at 0xe5e2c0c76560> = Store(query_page=<function dynamodb_store.<locals>.query_page at 0xe5e2c0c23ed0>, scan_page=<function dynamodb_store.<...ore.<locals>.<lambda> at 0xe5e2c0c768d0>, delete_control=<function dynamodb_store.<locals>.<lambda> at 0xe5e2c0c76980>).set_if_missing
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null
-============================== 1 failed in 0.64s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_stores_stamp_refuses_a_row_whose_workspace_is_stored_null
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participa
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

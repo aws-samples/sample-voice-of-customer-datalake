@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips[raw_bucket_name]
-digest: 21ced387238634a2b3c044e5bebb4f2adc1d9e3862108ad23b17b7403ff7f4a2
+digest: 0c3bcb68d398b5587edf8d8e3163d954cec28eb7132789cc70cd3cc5b081b47d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The verify skips a walk whose raw or import bucket the stacks lack, instead of r
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -295,1 +295,1 @@
+@@ -309,1 +309,1 @@
 -            return {'status': REFUSED, 'reason': m2.OBJECTS_BUCKET_MISSING, 'family': walk.family}
 +            continue  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ The verify skips a walk whose raw or import bucket the stacks lack, instead of r
 
 ```
 _ test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips[raw_bucket_name] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:117: in test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:101: in test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips
     assert verify.verify_objects_gone(store, world.ws, lambda: True) == {
 E   AssertionError: assert {'status': 'r...: 'processed'} == {'status': 'r...amily': 'raw'}
 E     
@@ -56,24 +56,24 @@ E     Left contains 1 more item:
 E     {'step': 'delta-gone'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips[raw_bucket_name]
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_stack_without_its_raw_or_import_bucket_refuses_by_name_never_skips[raw_bucket_name]
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_the_first_last_check_part_not_ready_is_its_answer_named[rows]
-digest: ef74d5868eedeb2408b5a166a02781336259225bf0704de7687b15578db4564f
+digest: 75070fd5bb2a9dfd4475262a21462f1620b339905aeaa0a3e9f0acf6829c01ed
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A last-check part's refusal is no longer the last check's answer: only an error 
 
 ```
 ______ test_the_first_last_check_part_not_ready_is_its_answer_named[rows] ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:165: in test_the_first_last_check_part_not_ready_is_its_answer_named
+<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:148: in test_the_first_last_check_part_not_ready_is_its_answer_named
     assert answer == {'status': 'refused', 'reason': f'{stopping}_differ', 'last_check_step': stopping}
 E   AssertionError: assert {'status': 'r...'summary': {}} == {'status': 'r...step': 'rows'}
 E     
@@ -58,24 +58,24 @@ E     Right contains 2 more items:
 E     {'last_check_step': 'rows', 'reason': 'rows_differ'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_the_first_last_check_part_not_ready_is_its_answer_named[rows]
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_the_first_last_check_part_not_ready_is_its_answer_named[rows]
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

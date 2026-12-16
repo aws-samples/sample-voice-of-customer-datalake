@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record
-digest: 7840fe2a3039974533ca02f2a754f1384e5d46a9571feefc6cfd1264239928fb
+digest: ad6a7737d33179eb1ff73123d6a8d3881bc7691db354ed6c96d87c9c0984ab54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ The applied undo counts each recorded token but never removes its workspace_id s
 
 ```
 ________ test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record ________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:155: in test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:165: in test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record
     assert {key: row for key, row in after.items() if key != (f'TOKEN#{ROUTED_HASH}', UNSUBSCRIBE_SK)} == {
 E   AssertionError: assert {('TOKEN#8038... 'per1', ...}} == {('TOKEN#8038... 'per1', ...}}
 E     
@@ -59,24 +59,24 @@ E     {('TOKEN#d9ef4334ec1e720d52182936117c00ed352c044d0f8d46cd845298cbc1869...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record
-============================== 1 failed in 0.93s ===============================
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_the_rollbacks_undo_removes_the_stamp_by_the_routes_record
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participa
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

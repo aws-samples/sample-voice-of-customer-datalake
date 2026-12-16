@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written
-digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
+digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4e6665101
-tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,18 +44,18 @@ The rebuild's bucketing counts each item twice, in both plans alike so the total
 
 ```
 _ test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:66: in test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:67: in test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written
     assert _rows(tables['rebuilt'], f'WS#{WS}#') == _rows(tables['live'], f'WS#{WS}#')
 E   AssertionError: assert {('WS#ws_01JC...al('2')}, ...} == {('WS#ws_01JC...al('1')}, ...}
 E     
 E     Omitting 3 identical items, use -vv to show
 E     Differing items:
-E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_profile_rating#webscraper#none', '2026-06-15'): {'count': Decimal('2'), 'metric_type': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#profile_rating'}} != {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_profile_rating#webscraper#none', '2026-06-15'): {'count': Decimal('1'), 'metric_type': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#profile_rating'}}
-E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#category_sentiment#delivery#positive', '2026-02-11'): {'count': Decimal('2')}} != {('WS#ws_01JC3...
+E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#category_sentiment#pricing#neutral', '2026-02-11'): {'count': Decimal('2')}} != {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#category_sentiment#pricing#neutral', '2026-02-11'): {'count': Decimal('1')}}
+E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_profile_length#feedback_form#short', '2026-02-11'): {'count': Decimal('2'), 'metric_type': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#profile_length'}} != {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_profile_length#feedback_form#sh...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written
-============================== 1 failed in 2.92s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_with_the_stream_drained_defaults_counters_are_what_the_aggregator_would_have_written
-============================== 1 passed in 2.28s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 1.40s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

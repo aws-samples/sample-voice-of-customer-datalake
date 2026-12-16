@@ -1,12 +1,12 @@
 ---
 item: 7.540.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
-digest: cb66812e3ab78bd0cf2438c7b5fe237faf3ba16a3ddb67dfc6638db6186179ed
+digest: dc6121a258fc7ade49fc130581f69deca5c37e8fd5a73a7e818e06b1d29566a7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the held dry run says the default hold length instead of the one the command line asked for
+The held dry run says the default hold length instead of the one the command line asked for.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
@@ -60,7 +60,7 @@ E     Differing items:
 E     {'hold_max_seconds': 3600} != {'hold_max_seconds': 1800}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -70,22 +70,20 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -102,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.540.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.540.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold_alarm_runs.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change, with only the context that places it once in today's file (the lines around it moved); the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -2,9 +2,9 @@
 item: 7.598.00
 change: retire voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_a_lift_is_seen_today_refused_and_lifted_when_the_refusal_goes
 proposed_by: voc-lead
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval/248
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 ---
 
 ## Reasons

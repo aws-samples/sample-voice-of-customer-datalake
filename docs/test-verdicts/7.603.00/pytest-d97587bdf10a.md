@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest
-digest: d0f0fc135a50926f29d2019d891659bec2cc612a01ad2b4f45f8e5cc11494ac9
+digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Plugins the record put are no longer taken out of the must-hold-nothing set, so 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -370,1 +370,1 @@
+@@ -384,1 +384,1 @@
 -    others = (set(store.known_plugins()) | _recorded_plugins(store, ws)) - set(digests)
 +    others = (set(store.known_plugins()) | _recorded_plugins(store, ws))  # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ Plugins the record put are no longer taken out of the must-hold-nothing set, so 
 
 ```
 _ test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:153: in test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:159: in test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest
     assert _verify(verify, passed).get('status') == 'ready'
 E   AssertionError: assert 'refused' == 'ready'
 E     
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest
-============================== 1 failed in 1.76s ===============================
+============================== 1 failed in 1.37s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_plugin_a_first_attempt_cleared_and_the_rerun_put_again_is_judged_by_its_digest
-============================== 1 passed in 1.78s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ```
-============================== 1 passed in 1.46s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-============================== 1 passed in 1.42s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

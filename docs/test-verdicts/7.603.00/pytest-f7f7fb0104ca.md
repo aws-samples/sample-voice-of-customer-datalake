@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check_watermarks.py::test_the_watermarks_match_the_deltas_records
-digest: 559623eb5c3343a6d61f38ef5ff55a53ac3c9b2e6a2efe5c57731597901898e9
+digest: 1427c9956dc0f3dade92a3861ce19d96065f0dd98a073133f239ecc9b947b0a6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ The walk no longer takes a source whose copy the delta recorded off the tally. I
 
 ```
 _________________ test_the_watermarks_match_the_deltas_records _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_watermarks.py:41: in test_the_watermarks_match_the_deltas_records
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_watermarks.py:28: in test_the_watermarks_match_the_deltas_records
     assert answer == {'status': 'ready', 'summary': {'tables_checked': 1}}
 E   AssertionError: assert {'status': 'r...ew': 0, ...}]} == {'status': 'r..._checked': 1}}
 E     
@@ -57,24 +57,24 @@ E                       'gone': 2,...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_watermarks.py::test_the_watermarks_match_the_deltas_records
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_watermarks.py::test_the_watermarks_match_the_deltas_records
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_water
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_copy_gone_before_its_read_is_none_and_counts_missing
-digest: f1084f7486dabbaa98e0371af37809c73bafe3e566d60b6b83b6554b17b1e6cb
+digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -53,31 +53,31 @@ _________ test_a_copy_gone_before_its_read_is_none_and_counts_missing __________
 <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:174: in test_a_copy_gone_before_its_read_is_none_and_counts_missing
     assert readback.objects.read_back_copy(world.s3, prefixes.RAW, _copy(world, 'raw/never/there.json')) is None
 E   AssertionError: assert ReadBack(sha256='', headers_sha256='', metadata={}) is None
-E    +  where ReadBack(sha256='', headers_sha256='', metadata={}) = <function read_back_copy at 0xe903492f6770>(<botocore.client.S3 object at 0xe90343a67770>, 'raw-bucket-s3p', 'ws/ws_01M9WS5T7CAMRXG9NT0HVGRRDW/raw/never/there.json')
-E    +    where <function read_back_copy at 0xe903492f6770> = <module 'migration_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_objects.py'>.read_back_copy
+E    +  where ReadBack(sha256='', headers_sha256='', metadata={}) = <function read_back_copy at 0xe102bbf6fa00>(<botocore.client.S3 object at 0xe102b863fb60>, 'raw-bucket-s3p', 'ws/ws_01M9ZBJH3R57BRC6WW8PBVY3TS/raw/never/there.json')
+E    +    where <function read_back_copy at 0xe102bbf6fa00> = <module 'migration_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_objects.py'>.read_back_copy
 E    +      where <module 'migration_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_objects.py'> = <module 'migration_readback' from '<scratch>/voc-datalake/scripts/workspaces/migration_readback.py'>.objects
-E    +    and   <botocore.client.S3 object at 0xe90343a67770> = namespace(ws='ws_01M9WS5T7CAMRXG9NT0HVGRRDW', s3=<botocore.client.S3 object at 0xe90343a67770>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')).s3
+E    +    and   <botocore.client.S3 object at 0xe102b863fb60> = namespace(ws='ws_01M9ZBJH3R57BRC6WW8PBVY3TS', s3=<botocore.client.S3 object at 0xe102b863fb60>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')).s3
 E    +    and   'raw-bucket-s3p' = prefixes.RAW
-E    +    and   'ws/ws_01M9WS5T7CAMRXG9NT0HVGRRDW/raw/never/there.json' = _copy(namespace(ws='ws_01M9WS5T7CAMRXG9NT0HVGRRDW', s3=<botocore.client.S3 object at 0xe90343a67770>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')), 'raw/never/there.json')
+E    +    and   'ws/ws_01M9ZBJH3R57BRC6WW8PBVY3TS/raw/never/there.json' = _copy(namespace(ws='ws_01M9ZBJH3R57BRC6WW8PBVY3TS', s3=<botocore.client.S3 object at 0xe102b863fb60>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')), 'raw/never/there.json')
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_copy_gone_before_its_read_is_none_and_counts_missing
-============================== 1 failed in 1.13s ===============================
+============================== 1 failed in 1.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_copy_gone_before_its_read_is_none_and_counts_missing
-============================== 1 passed in 1.33s ===============================
+============================== 1 passed in 1.07s ===============================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 0.99s ===============================
 ```
 
 ```
-============================== 1 passed in 1.36s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

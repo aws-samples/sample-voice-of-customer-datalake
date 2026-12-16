@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run
-digest: 11d1adbbf2c6293b10c044a50f0ecc5900a4da55b09f9f861f0198ed36875b5b
+digest: a5778a70847cc4141912e0a41eab48418b3f79a437034572905b6563bcaec637
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,30 +44,30 @@ The acknowledgement check is inverted: run --apply with --accept-erasure-panel-g
 
 ```
 _____ test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run ______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:237: in test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:220: in test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run
     assert report.get('reason') != 'erasure_panel_gap_unaccepted'
 E   AssertionError: assert 'erasure_panel_gap_unaccepted' != 'erasure_panel_gap_unaccepted'
-E    +  where 'erasure_panel_gap_unaccepted' = <built-in method get of dict object at 0xee8654e20f80>('reason')
-E    +    where <built-in method get of dict object at 0xee8654e20f80> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-15T12:00:00.483998+00:00', ...}.get
+E    +  where 'erasure_panel_gap_unaccepted' = <built-in method get of dict object at 0xe31975873980>('reason')
+E    +    where <built-in method get of dict object at 0xe31975873980> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-16T12:00:00.365456+00:00', ...}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

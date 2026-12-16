@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-digest: f1084f7486dabbaa98e0371af37809c73bafe3e566d60b6b83b6554b17b1e6cb
+digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A store outside a delta pass is no longer refused delta_only, so the verify goes
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -168,1 +168,1 @@
+@@ -172,1 +172,1 @@
 -    if not store.delta:
 +    if False:  # voc-eval2 break
 ```
@@ -57,24 +57,24 @@ E                       'family': 'raw',...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-============================== 1 failed in 1.13s ===============================
+============================== 1 failed in 1.08s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-============================== 1 passed in 1.61s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
-============================== 1 passed in 1.33s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.49s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

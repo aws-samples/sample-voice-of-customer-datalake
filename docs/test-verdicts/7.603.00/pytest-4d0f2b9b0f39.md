@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_an_unsubscribe_after_the_last_check_is_carried_and_named
-digest: 017a77a1ffb005bc2821b68160c5a4def19f46b296bbc7951acb40fb5cad2302
+digest: 3085916c69e4185c3084a96cd24ed969131ee8e871cd3c6a8b9490f02abde4be
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A new unsubscribe is still named as carried (recopied) but its copy is never re-
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_last_check.py
 +++ b/voc-datalake/scripts/workspaces/migration_last_check.py
-@@ -358,1 +358,1 @@
+@@ -355,1 +355,1 @@
 -            if not carry['earlier'] and not _carried(store, ws, digest_key, carry, renew):
 +            if False and not carry['earlier'] and not _carried(store, ws, digest_key, carry, renew): # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ A new unsubscribe is still named as carried (recopied) but its copy is never re-
 
 ```
 ________ test_an_unsubscribe_after_the_last_check_is_carried_and_named _________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py:85: in test_an_unsubscribe_after_the_last_check_is_carried_and_named
+<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py:71: in test_an_unsubscribe_after_the_last_check_is_carried_and_named
     assert copy.get('Item', {}).get('status') == 'unsubscribed'
 E   AssertionError: assert 'active' == 'unsubscribed'
 E     
 E     - unsubscribed
 E     + active
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_an_unsubscribe_after_the_last_check_is_carried_and_named
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_an_unsubscribe_after_the_last_check_is_carried_and_named
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

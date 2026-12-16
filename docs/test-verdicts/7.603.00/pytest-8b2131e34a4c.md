@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops
-digest: be7054ecdf5bee6274bf87616644f01c026b755b567f3d5eed6da94e2e92b367
+digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -45,31 +45,31 @@ A default copy the delta never recorded is taken as the recorded one, so the uns
 
 ```
 ____ test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops _____
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:313: in test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:310: in test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops
     assert (answer.get('reason'), answer.get('differences')) == ('last_check_differs', [
 E   AssertionError: assert (None, None) == ('last_check_...ew': 0, ...}])
 E     
 E     At index 0 diff: None != 'last_check_differs'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops
-============================== 1 failed in 1.00s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_an_unsubscribe_over_a_copy_default_changed_since_the_delta_stops
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

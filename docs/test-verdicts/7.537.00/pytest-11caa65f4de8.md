@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-digest: a990fb26f4d916eef8273d7e0573364f8ea1eb889a6432cc767b19c12612b2c3
+digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The unmark's transaction clears the mark but leaves default's META active (its move dropped from the transaction). In the scratch tree:
+The unmark's transaction clears the mark but leaves default's META active (its move dropped from the transaction). In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
@@ -54,7 +54,6 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 +                                               holder=holder, now=now()) if 'Update' not in item]
          return mark_writer.send(transact, items, holder, UNMARK_REASONS, UNMARK_CANCELLED)
      return unmark
- 
 ```
 
 ## Red
@@ -62,13 +61,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:356: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:352: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
 E   AssertionError: assert (False, 'active') == (False, 'migrating')
 E     
 E     At index 1 diff: 'active' != 'migrating'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
@@ -78,22 +77,20 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -106,3 +103,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

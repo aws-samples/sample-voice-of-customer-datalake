@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark
-digest: a990fb26f4d916eef8273d7e0573364f8ea1eb889a6432cc767b19c12612b2c3
+digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ The rollback hands the write-back every opt-out the read after the undo named ex
 
 ```
 _ test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:394: in test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:390: in test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark
     assert world.log[:5] == [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}', 'write-back:2',
 E   AssertionError: assert ['compare:mig...:1', 'unmark'] == ['compare:mig...:2', 'unmark']
 E     
 E     At index 3 diff: 'write-back:1' != 'write-back:2'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

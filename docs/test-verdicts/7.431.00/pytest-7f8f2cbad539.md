@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-digest: bc918365395c4a8d0290adedba513ebc36b73a393e96404cca806b0df032f614
+digest: 0571eb56a1acaf4f75e572d93316f0bd2c7c2154f89c4bf8aae69673a729ea46
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -30,43 +30,55 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The cut-over checks M1 again under its freeze at once, without waiting out the longest function timeout. (Refitted at train 47's (A), 688a5a0a4: _wait_frozen became the public wait_frozen (M4 shares it); freeze_held's call waits 0 instead of the wait, as before.)
+The cut-over checks M1 again under its freeze at once, without waiting out the longest function timeout. (Refitted at train 47's (A), 688a5a0a4: _wait_frozen became the public wait_frozen (M4 shares it); freeze_held's call waits 0 instead of the wait, as before.).
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -470,1 +470,1 @@
+@@ -467,7 +467,7 @@
+     held = {**shown, 'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
+     if refused is not None:   # a resumed row whose check could not be put: lifted by ``lifted``
+         return report(m1.REFUSED, reason=refused, **held)
 -    if not wait_frozen(store, holder, wait):
 +    if not wait_frozen(store, holder, 0):
+         return report(m1.REFUSED, reason=LOCK_LOST, **held)
+     under = dry_run(holder)
+     under_freeze = {'status': under.get('status'), 'refused': m2.failed_checks(under)}
 ```
 
 ## Red
 
 ```
-__________ test_the_wait_is_slept_in_parts_each_followed_by_a_renewal __________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:194: in test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-    assert sum(slept) == 960
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:194: in test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
 E   assert 0 == 960
 E    +  where 0 = sum([])
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 failed in 1.18s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 passed in 0.96s ===============================
-```
-
-```
-============================== 1 passed in 1.34s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

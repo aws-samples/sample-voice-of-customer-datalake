@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-digest: be7054ecdf5bee6274bf87616644f01c026b755b567f3d5eed6da94e2e92b367
+digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ A source whose copy default does not hold is no longer counted new. In the scrat
 
 ```
 _______________ test_a_source_gone_or_new_since_the_delta_stops ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:262: in test_a_source_gone_or_new_since_the_delta_stops
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:259: in test_a_source_gone_or_new_since_the_delta_stops
     assert _rows(check, world).get('differences') == [
 E   AssertionError: assert None == [{'table': 'voc-participants', 'family': 'participants', 'changed': 0, 'new': 1, ...}]
-E    +  where None = <built-in method get of dict object at 0xebf46e4fb780>('differences')
-E    +    where <built-in method get of dict object at 0xebf46e4fb780> = {'status': 'ready', 'summary': {'tables_checked': 1}}.get
-E    +      where {'status': 'ready', 'summary': {'tables_checked': 1}} = _rows(<module 'migration_last_check' from '<scratch>/voc-datalake/scripts/workspaces/migration_last_check.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xebf46e5cc250>, meta=<function store_fo...SZ4ZAN795V74V', participants=dynamodb.Table(name='voc-participants'), workspaces=dynamodb.Table(name='voc-workspaces')))
+E    +  where None = <built-in method get of dict object at 0xe6911cf631c0>('differences')
+E    +    where <built-in method get of dict object at 0xe6911cf631c0> = {'status': 'ready', 'summary': {'tables_checked': 1}}.get
+E    +      where {'status': 'ready', 'summary': {'tables_checked': 1}} = _rows(<module 'migration_last_check' from '<scratch>/voc-datalake/scripts/workspaces/migration_last_check.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe6911d035010>, meta=<function store_fo...W5QZQTA9FGBNX', participants=dynamodb.Table(name='voc-participants'), workspaces=dynamodb.Table(name='voc-workspaces')))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-============================== 1 failed in 0.97s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-============================== 1 passed in 1.00s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 1.20s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

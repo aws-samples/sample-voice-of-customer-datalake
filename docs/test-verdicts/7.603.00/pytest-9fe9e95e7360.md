@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies
-digest: 5d5c03b0ba98ae5d4c414490446faa3f98dacb3a86b3b11c7540a9f9ec1261bc
+digest: 89a3d17a960e6e8cf3e14041bdfa903c42ab616e6c45cab7e3519c44da33291f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ An item of default's the migration did not copy (no full migrated_from) is place
 
 ```
 _______ test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies _______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py:89: in test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py:77: in test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies
     assert _verify(verify, deployment).get('status') == 'ready'
 E   AssertionError: assert 'refused' == 'ready'
 E     
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_an_item_the_migration_did_not_copy_is_not_one_of_its_copies
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

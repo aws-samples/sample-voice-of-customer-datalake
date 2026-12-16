@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_lift_after_a_mark_landed_mid_run_keeps_the_freeze
-digest: 6b0b4c4a8d463b9888f283a579428b0abe02b1ed84ed20d2a17ed2fcb585c58f
+digest: 17de525d3905090f41fe5a2a8297d0aa8be432d46f8f564525564da50d16f1a1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:323: in test_a_lift_after_a_mark_landed_mid_run_keeps_the_freeze
 E   AssertionError: assert True is False
-E    +  where True = <built-in method get of dict object at 0xf94cba942840>('freeze_lifted')
-E    +    where <built-in method get of dict object at 0xf94cba942840> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +  where True = <built-in method get of dict object at 0xead6aed33740>('freeze_lifted')
+E    +    where <built-in method get of dict object at 0xead6aed33740> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_lift_after_a_mark_landed_mid_run_keeps_the_freeze
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -65,22 +65,20 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_present_and_absent_sources_are_told_apart_across_pages
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,33 +44,33 @@ The merge skips a wanted source when the listing reaches it, so a present source
 
 ```
 _________ test_present_and_absent_sources_are_told_apart_across_pages __________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:440: in test_present_and_absent_sources_are_told_apart_across_pages
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:445: in test_present_and_absent_sources_are_told_apart_across_pages
     assert gone.sources_present(['raw/a', 'raw/c', 'raw/e'], page, 'raw') == {'raw/a', 'raw/e'}
 E   AssertionError: assert set() == {'raw/a', 'raw/e'}
 E     
 E     Extra items in the right set:
-E     'raw/e'
 E     'raw/a'
+E     'raw/e'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_present_and_absent_sources_are_told_apart_across_pages
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_present_and_absent_sources_are_told_apart_across_pages
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

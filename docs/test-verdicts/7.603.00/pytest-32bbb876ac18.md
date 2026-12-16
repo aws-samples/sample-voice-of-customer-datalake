@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_reaches_its_comparison
-digest: a990fb26f4d916eef8273d7e0573364f8ea1eb889a6432cc767b19c12612b2c3
+digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,32 +44,32 @@ rollback --apply from the command line runs only the dry run again (the lift und
 
 ```
 __________________ test_rollback_apply_reaches_its_comparison __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:315: in test_rollback_apply_reaches_its_comparison
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:311: in test_rollback_apply_reaches_its_comparison
     assert (report.get('status'), report.get('reason'), report.get('compare_reason')) == (
-E   AssertionError: {'status': 'error', 'checked_at': '2026-12-15T12:00:00.452153+00:00', 'region': 'us-west-2', 'stacks': ['VocCoreStack', 'VocIngestionStack', 'VocProcessingStack', 'VocApiStack'], ...}
+E   AssertionError: {'status': 'error', 'checked_at': '2026-12-16T12:00:00.345040+00:00', 'region': 'us-west-2', 'stacks': ['VocCoreStack', 'VocIngestionStack', 'VocProcessingStack', 'VocApiStack'], ...}
 E   assert ('error', None, None) == ('refused', '...jects_differ')
 E     
 E     At index 0 diff: 'error' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_reaches_its_comparison
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_reaches_its_comparison
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

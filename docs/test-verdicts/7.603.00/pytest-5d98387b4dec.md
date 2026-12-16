@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_role_that_differs_stops_before_any_write
-digest: be7054ecdf5bee6274bf87616644f01c026b755b567f3d5eed6da94e2e92b367
+digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ role_differs counts the members whose roles agree. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_last_check.py
 +++ b/voc-datalake/scripts/workspaces/migration_last_check.py
-@@ -396,1 +396,1 @@
+@@ -393,1 +393,1 @@
 -           'role_differs': sum(1 for sub in set(held) & set(expected) if held[sub] != expected[sub])}
 +           'role_differs': sum(1 for sub in set(held) & set(expected) if held[sub] == expected[sub])}  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ role_differs counts the members whose roles agree. In the scratch tree:
 
 ```
 _______________ test_a_role_that_differs_stops_before_any_write ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:548: in test_a_role_that_differs_stops_before_any_write
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:539: in test_a_role_that_differs_stops_before_any_write
     assert answer == {'status': 'refused', 'reason': 'last_check_members_differ', 'not_listed': 0, 'missing': 0,
 E   AssertionError: assert {'status': 'r...sing': 0, ...} == {'status': 'r...sing': 0, ...}
 E     
@@ -53,24 +53,24 @@ E     Differing items:
 E     {'role_differs': 2} != {'role_differs': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_role_that_differs_stops_before_any_write
-============================== 1 failed in 0.96s ===============================
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_role_that_differs_stops_before_any_write
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

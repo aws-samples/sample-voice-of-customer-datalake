@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_rollback_compare.py::test_each_part_renews_the_rollbacks_own_hold
-digest: 3f09115ab6df7c7fd5fd6442dbbaa15b0e2fa47d272cb07c725242c9771d546e
+digest: 1a8807ce45d0d5ba57ee7b337cf74f647d98fa6611cbb27e158962c65b6eca61
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Each part renews the hold as default's id instead of as the rollback's own holde
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 +++ b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
-@@ -371,1 +371,1 @@
+@@ -368,1 +368,1 @@
 -    renew = partial(held.renew_lock, holder)
 +    renew = partial(held.renew_lock, default) # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ Each part renews the hold as default's id instead of as the rollback's own holde
 
 ```
 _________________ test_each_part_renews_the_rollbacks_own_hold _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_compare.py:103: in test_each_part_renews_the_rollbacks_own_hold
+<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_compare.py:100: in test_each_part_renews_the_rollbacks_own_hold
     assert held.renewed == [HOLDER] * len(PARTS)
 E   AssertionError: assert ['ws_01JC3Q8Z...X2Y4A5B6C7D8'] == ['rollback-ho...lback-holder']
 E     
 E     At index 0 diff: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' != 'rollback-holder'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_compare.py::test_each_part_renews_the_rollbacks_own_hold
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_compare.py::test_each_part_renews_the_rollbacks_own_hold
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_compare
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

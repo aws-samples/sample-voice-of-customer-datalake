@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_two_copies_in_default_naming_one_source_refuse
-digest: 1e3df4d48e8c0b8ad059e283b15bf441604d2f5877959ac53280256bfdfd7dbd
+digest: 3127018da027ecc75505615e16789f488f8d40660be771a9b60c454fa7ee7fb9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ A second copy in default naming an already held source overwrites the first inst
 
 ```
 _____________ test_two_copies_in_default_naming_one_source_refuse ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:206: in test_two_copies_in_default_naming_one_source_refuse
+<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:201: in test_two_copies_in_default_naming_one_source_refuse
     assert (answer.get('reason'), _differs(answer)) == ('rollback_rows_differ', [('participants', 'new_in_default')])
 E   AssertionError: assert ('rollback_ro..., 'changed')]) == ('rollback_ro...in_default')])
 E     
 E     At index 1 diff: [('participants', 'changed')] != [('participants', 'new_in_default')]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_two_copies_in_default_naming_one_source_refuse
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_two_copies_in_default_naming_one_source_refuse
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

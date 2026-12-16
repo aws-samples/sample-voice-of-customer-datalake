@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -33,57 +33,43 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 The tombstone's deleted_at is never read by the bound (it reads another field), so no tombstone covers a copy.
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/gone_labels.py b/voc-datalake/lambda/shared/gone_labels.py
 --- a/voc-datalake/lambda/shared/gone_labels.py
 +++ b/voc-datalake/lambda/shared/gone_labels.py
-@@ -122,7 +122,7 @@
-     (``newest_version``): only when its ``deleted_at`` is after it (rule A's time bound, voc-lead's 14:16, as rule B
-     bounds a run by its start: a copy made after the erasure is not that erasure's). False when either time is
-     unknown (no versions read, an undated one, a tombstone with no time, or one with no offset)."""
+@@ -119,1 +119,1 @@
 -    deleted = aware_time(cover.get('deleted_at'))
 +    deleted = aware_time(cover.get('deleted'))  # voc-eval break
-     return deleted is not None and copied is not None and deleted > copied
- 
- 
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_objects_gone.py F         [100%]
-voc-datalake/lambda/shared/test/test_migration_objects_gone.py:106: in test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
+_ test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone _
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:138: in test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
+    assert report.get('objects_gone_named') == [{'family': 'raw', 'key': RAW_TWO, 'kind': NO_TOMBSTONE},
 E   AssertionError: assert [{'family': '... tombstone)'}] == [{'family': '...d': 'erased'}]
 E     
 E     At index 1 diff: {'family': 'silver', 'key': 'silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', 'kind': 'gone (no tombstone)'} != {'family': 'silver', 'key': 'silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', 'kind': 'erased'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
-========================= 1 failed, 1 warning in 1.19s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
+============================== 1 failed in 1.10s ===============================
 ```
 
 ## Green
 
-After `gone_labels.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_objects_gone.py .         [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_objects_gone.py .         [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_gone_source_an_erasure_tombstoned_is_named_erased_one_with_none_gone_no_tombstone
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_objects_gone.py .         [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+============================== 1 passed in 1.00s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.01s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +80,5 @@ voc-datalake/lambda/shared/test/test_migration_objects_gone.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 62 as 7.603.00 (at dd2bfd2a0, tree 25d6973d), the first record of this test. The Break, Red and Green above are this run's.
+- **Refitted** by voc-eval2/1 at a6d0f373d: the Break above is the earlier one's rule on train 62's landing fixes (the docstring around the line changed, so only the changed line is kept); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 07:49 call (train 62's landing fixes).

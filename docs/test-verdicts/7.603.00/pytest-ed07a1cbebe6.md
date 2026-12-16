@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check_projects.py::test_the_projects_steps_sources_match_the_deltas_records
-digest: 5bb5d81466dab272c137eabfd8faa117e6069ff7c12f7e86dc487a24252228f6
+digest: a1d0b99499d29b8269e78a11204d5c10831ab60da896d8e1c63ce9f24efdcb9a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A source is digested by its keys' rewrite alone, without its family's rule (the 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2968,1 +2968,1 @@
+@@ -2979,1 +2979,1 @@
 -            found.append((name, row, transform(copied) if transform is not None else copied))
 +            found.append((name, row, copied))  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ A source is digested by its keys' rewrite alone, without its family's rule (the 
 
 ```
 ___________ test_the_projects_steps_sources_match_the_deltas_records ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_projects.py:46: in test_the_projects_steps_sources_match_the_deltas_records
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_projects.py:36: in test_the_projects_steps_sources_match_the_deltas_records
     assert answer.get('status') == 'ready', answer
 E   AssertionError: {'status': 'refused', 'reason': 'last_check_differs', 'differences': [{'table': 'voc-projects', 'family': 'projects', 'changed': 3, 'new': 1, ...}]}
 E   assert 'refused' == 'ready'
@@ -52,24 +52,24 @@ E
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_projects.py::test_the_projects_steps_sources_match_the_deltas_records
-============================== 1 failed in 1.75s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_projects.py::test_the_projects_steps_sources_match_the_deltas_records
-============================== 1 passed in 1.25s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ```
-============================== 1 passed in 1.47s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_proje
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_release_check_that_cannot_read_the_functions_refuses
-digest: 3c303c56173bd5ff7346425be1153d214132ce673af67edbbd8ff05a60d0f383
+digest: ec05544ea5622b85844146d5d3276de2e58c74ba17ba9c063b19a8c0be97a259
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,6 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 +        return None  # voc-eval break
      check = m1.release_check(version(), checkout()[1], deployed)
      return None if check.passed else check.detail
- 
 ```
 
 ## Red
@@ -54,11 +53,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:157: in test_a_release_check_that_cannot_read_the_functions_refuses
 E   AssertionError: assert None == 'the functions could not be read: ClientError'
-E    +  where None = <function release_differs at 0xfb0cc4136980>(<shared.test.test_migrate_resume_switch._Lambda object at 0xfb0cc3fae3c0>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<functio
-E    +    where <function release_differs at 0xfb0cc4136980> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
-E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xfb0cc3fae3c0> = _Lambda({}, raises=ClientError('An error occurred (AccessDeniedException) when calling the GetFunctionConfiguration operation: Unknown'))
+E    +  where None = <function release_differs at 0xe16842488510>(<shared.test.test_migrate_resume_switch._Lambda object at 0xe168421c41a0>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<functio
+E    +    where <function release_differs at 0xe16842488510> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
+E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xe168421c41a0> = _Lambda({}, raises=ClientError('An error occurred (AccessDeniedException) when calling the GetFunctionConfiguration operation: Unknown'))
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_release_check_that_cannot_read_the_functions_refuses
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
@@ -68,22 +67,20 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

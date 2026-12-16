@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscribes.py::test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names
-digest: 70c29d26047030654279c8d6d5b5c53862bacbed3d523fe3c74a6468c4ded44c
+digest: 2c6283258fc7ebdc0e8d94c971cc4c830fbaeb73c4fb69fd0ba471d9b25d0856
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ compare's ready answer drops the rows part's unsubscribed_back list, so the roll
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 +++ b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
-@@ -382,1 +382,1 @@
+@@ -379,1 +379,1 @@
 -for note in (*NOTES, UNSUBSCRIBED_BACK) if note in answer})
 +for note in NOTES if note in answer}) # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ compare's ready answer drops the rows part's unsubscribed_back list, so the roll
 
 ```
 ___ test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscribes.py:152: in test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscribes.py:137: in test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names
     assert (answer.get('status'), answer.get('unsubscribed_back')) == ('ready', named)
 E   AssertionError: assert ('ready', None) == ('ready', [{'...': 'a', ...}])
 E     
 E     At index 1 diff: None != [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscribes.py::test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscribes.py::test_the_comparison_hands_the_rollback_the_opt_outs_its_rows_part_names
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback_unsubscri
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

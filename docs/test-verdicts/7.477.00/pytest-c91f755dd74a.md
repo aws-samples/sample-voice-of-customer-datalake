@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations
-digest: c8242c088d2fa21442fe3c86f242124b77db473b2a5d9365ca70a0679578e238
+digest: c207f43cd08296cb8abb7dc84c3a9e3287d265af699c5db14536d99c6e6ad75e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:103: in test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations
-voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:92: in _stops_and_is_kept
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:99: in test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:88: in _stops_and_is_kept
 E   AssertionError: assert ('refused', '..., 'processed') == ('refused', '..., 'processed')
 E     
 E     At index 1 diff: 'copy_unstamped' != 'object_differs'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
@@ -67,22 +67,20 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +90,4 @@ The source's bytes stamped with another date: another object, ``object_differs``
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval3: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Its red is in the file's own helper, as at its earlier record (the helper is unchanged by train 62).

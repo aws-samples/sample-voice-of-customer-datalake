@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_watermarks.py::test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy
-digest: c1cda63ce8162a2115086623bbe67db5b52bfb38903134a7d7557b4dda36f463
+digest: 737fec3d8864cbe8216e8302e8ffb87d42d7cce327524eb990a50853a09414de
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ The verify digests default's held watermark copies under a different key than th
 
 ```
 _ test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_watermarks.py:44: in test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_watermarks.py:34: in test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy
     assert answer.get('status') == 'ready', answer
 E   AssertionError: {'status': 'refused', 'reason': 'rows_differ', 'differences': [{'table': 'voc-watermarks', 'family': 'watermarks', 'missing': 2, 'extra': 2}]}
 E   assert 'refused' == 'ready'
@@ -52,20 +52,20 @@ E
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_watermarks.py::test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_watermarks.py::test_the_watermarks_verify_clean_after_their_delta_their_directory_row_not_a_copy
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_watermark
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_walk_resumes_page_by_page_and_its_records_name_every_key
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The records reader stops before the walk's last counted page, so the key recorde
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4378,2 +4378,2 @@
+@@ -4387,2 +4387,2 @@
 -            if page > pages:
 -                return found
 +            if page >= pages:  # voc-eval2 break
@@ -46,31 +46,31 @@ The records reader stops before the walk's last counted page, so the key recorde
 
 ```
 ______ test_the_walk_resumes_page_by_page_and_its_records_name_every_key _______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:239: in test_the_walk_resumes_page_by_page_and_its_records_name_every_key
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:263: in test_the_walk_resumes_page_by_page_and_its_records_name_every_key
     assert reports[-1].get('objects_gone_named') == [{'family': 'raw', 'key': RAW_TWO, 'kind': NO_TOMBSTONE}]
 E   AssertionError: assert [] == [{'family': '... tombstone)'}]
 E     
 E     Right contains one more item: {'family': 'raw', 'key': 'raw/web/2026/01/02/f1/fedcba9876543210.json', 'kind': 'gone (no tombstone)'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_walk_resumes_page_by_page_and_its_records_name_every_key
-============================== 1 failed in 1.42s ===============================
+============================== 1 failed in 1.26s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_walk_resumes_page_by_page_and_its_records_name_every_key
-============================== 1 passed in 1.36s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ```
-============================== 1 passed in 1.61s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

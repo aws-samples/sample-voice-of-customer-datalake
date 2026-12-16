@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_lost_hold_stops_and_the_read_resumes_at_its_next_page_reading_none_twice
-digest: f1084f7486dabbaa98e0371af37809c73bafe3e566d60b6b83b6554b17b1e6cb
+digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A stopped walk's checkpoint cursor is ignored, so the next run starts the raw wa
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -113,1 +113,1 @@
+@@ -117,1 +117,1 @@
 -    cursor = row.get('cursor') if not row.get('done') else None
 +    cursor = None  # voc-eval2 break
 ```
@@ -48,28 +48,28 @@ _ test_a_lost_hold_stops_and_the_read_resumes_at_its_next_page_reading_none_twic
     assert len(reads) == len(set(reads)) == 5   # the rest once each, the first page never again
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 6 == 5
-E    +  where 6 = len(['ws/ws_01M9WS5T80K042NK53NA3ESGCN/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/raw...2NK53NA3ESGCN/memory-imports/imp_0123abcd.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/processed/reviews_a/2026-11-30.csv'])
-E    +  and   5 = len({'ws/ws_01M9WS5T80K042NK53NA3ESGCN/memory-imports/imp_0123abcd.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/processed/revi...01/02/f1/fedcba9876543210.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'})
-E    +    where {'ws/ws_01M9WS5T80K042NK53NA3ESGCN/memory-imports/imp_0123abcd.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/processed/revi...01/02/f1/fedcba9876543210.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'} = set(['ws/ws_01M9WS5T80K042NK53NA3ESGCN/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/raw...2NK53NA3ESGCN/memory-imports/imp_0123abcd.json', 'ws/ws_01M9WS5T80K042NK53NA3ESGCN/processed/reviews_a/2026-11-30.csv'])
+E    +  where 6 = len(['ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/raw...26YCF55DT8BS5/memory-imports/imp_0123abcd.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/processed/reviews_a/2026-11-30.csv'])
+E    +  and   5 = len({'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/memory-imports/imp_0123abcd.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/processed/revi...01/02/f1/fedcba9876543210.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'})
+E    +    where {'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/memory-imports/imp_0123abcd.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/processed/revi...01/02/f1/fedcba9876543210.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'} = set(['ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/raw...26YCF55DT8BS5/memory-imports/imp_0123abcd.json', 'ws/ws_01M9ZBJH2X8RF26YCF55DT8BS5/processed/reviews_a/2026-11-30.csv'])
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_lost_hold_stops_and_the_read_resumes_at_its_next_page_reading_none_twice
-============================== 1 failed in 1.22s ===============================
+============================== 1 failed in 1.04s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_lost_hold_stops_and_the_read_resumes_at_its_next_page_reading_none_twice
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 1.03s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

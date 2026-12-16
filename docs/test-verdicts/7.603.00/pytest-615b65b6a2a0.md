@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased[unwired-runs]
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ An unwired whole-source runs read answers no run instead of refusing, so the lab
 
 ```
 _ test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased[unwired-runs] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:184: in test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:211: in test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased
     assert (report.get('objects_gone_labels'), report.get('objects_gone_labels_fault')) == ('unread', fault)
 E   AssertionError: assert (None, None) == ('unread', 'not_wired')
 E     
 E     At index 0 diff: None != 'unread'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased[unwired-runs]
-============================== 1 failed in 1.18s ===============================
+============================== 1 failed in 1.09s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_a_label_read_past_the_runs_cap_or_unwired_is_said_unread_by_name_never_erased[unwired-runs]
-============================== 1 passed in 1.13s ===============================
-```
-
-```
 ============================== 1 passed in 1.07s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 0.98s ===============================
+```
+
+```
+============================== 1 passed in 0.97s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

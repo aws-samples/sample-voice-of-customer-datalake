@@ -1,12 +1,12 @@
 ---
 item: 7.534.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_naming_no_hold_emits_nothing
-digest: eb42b3b8df97fc84772c4397c9182273e6562e869e25787b617c0c9b2a037776
+digest: b319d572b5b83a4af0ae49b458d95bc6cfc230eb99b740361b60526f1006a19b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ An event naming no hold (or no voc-workspaces) prints the past-max metric before
 diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake/lambda/jobs/retention/migration_hold.py
 --- a/voc-datalake/lambda/jobs/retention/migration_hold.py
 +++ b/voc-datalake/lambda/jobs/retention/migration_hold.py
-@@ -167,6 +167,7 @@
+@@ -176,6 +176,7 @@
      holder, until = event.get('freeze_holder'), event.get('hold_until')
      if workspaces is None or not isinstance(holder, str) or migration_freeze.aware_time(until) is None:
          # 7.540.00: no hold named, or an end that cannot be read (none, or no time): nothing to read
@@ -49,13 +49,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py F   [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py:77: in test_an_event_naming_no_hold_emits_nothing
+voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py:72: in test_an_event_naming_no_hold_emits_nothing
 E   AssertionError: assert [{'_aws': {'T...dPastMax': 1}] == []
 E     
-E     Left contains 2 more items, first extra item: {'_aws': {'Timestamp': 1796990400355, 'CloudWatchMetrics': [{'Namespace': 'VoC', 'Dimensions': [['service'], ['service...ionHoldPastMax', 'Unit': 'Count'}]}]}, 'service': 'test-voc', 'error_type': 'hold_past_max', 'MigrationHoldPastMax': 1}
+E     Left contains 2 more items, first extra item: {'_aws': {'Timestamp': 1797422400224, 'CloudWatchMetrics': [{'Namespace': 'VoC', 'Dimensions': [['service'], ['service...ionHoldPastMax', 'Unit': 'Count'}]}]}, 'service': 'test-voc', 'error_type': 'hold_past_max', 'MigrationHoldPastMax': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_naming_no_hold_emits_nothing
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -65,22 +65,20 @@ After `migration_hold.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +87,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.534.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.534.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

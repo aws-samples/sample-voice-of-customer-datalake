@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too
-digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
+digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4e6665101
-tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A stored row's counters other than its count are ignored, so a ghost row's other
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -148,1 +148,1 @@
+@@ -152,1 +152,1 @@
 -    return sorted(key for key in keys if _counters(deployment.existing.get(key) or {}) != _counters(
 +    return sorted(key for key in keys if _counters({k: v for k, v in (deployment.existing.get(key) or {}).items() if k == 'count'}) != _counters(  # voc-eval2 break
 ```
@@ -44,14 +44,14 @@ A stored row's counters other than its count are ignored, so a ghost row's other
 
 ```
 ___ test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too ___
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:343: in test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:338: in test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too
     assert _rebuild(counters, tables).get('drift') == ['daily_source']
 E   AssertionError: assert ['daily_sentiment_avg'] == ['daily_source']
 E     
 E     At index 0 diff: 'daily_sentiment_avg' != 'daily_source'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stored_counter_the_items_do_not_give_drifts_on_a_counted_date_too
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

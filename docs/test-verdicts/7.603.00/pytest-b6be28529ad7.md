@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_pass_record_left_pending_is_not_done[MIGRATION#plugins]
-digest: d0f0fc135a50926f29d2019d891659bec2cc612a01ad2b4f45f8e5cc11494ac9
+digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A one-record step's record is read as done whatever its done flag, so a pending 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -319,1 +319,1 @@
+@@ -333,1 +333,1 @@
 -    if not record or not record.get('done'):
 +    if not record:  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ A one-record step's record is read as done whatever its done flag, so a pending 
 
 ```
 ________ test_a_pass_record_left_pending_is_not_done[MIGRATION#plugins] ________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:260: in test_a_pass_record_left_pending_is_not_done
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:261: in test_a_pass_record_left_pending_is_not_done
     assert _verify(verify, passed) == {'status': 'refused', 'reason': 'delta_not_done',
 E   AssertionError: assert {'status': 'r...verified': 2}} == {'status': 'r...p': 'plugins'}
 E     
@@ -56,24 +56,24 @@ E     Right contains 2 more items:
 E     {'reason': 'delta_not_done', 'step': 'plugins'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_pass_record_left_pending_is_not_done[MIGRATION#plugins]
-============================== 1 failed in 1.51s ===============================
+============================== 1 failed in 1.29s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_pass_record_left_pending_is_not_done[MIGRATION#plugins]
-============================== 1 passed in 1.32s ===============================
+============================== 1 passed in 1.24s ===============================
 ```
 
 ```
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ```
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 1.27s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

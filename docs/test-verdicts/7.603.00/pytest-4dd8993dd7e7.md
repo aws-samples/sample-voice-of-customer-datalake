@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_the_reread_renews_the_runs_own_hold
-digest: 017a77a1ffb005bc2821b68160c5a4def19f46b296bbc7951acb40fb5cad2302
+digest: 3085916c69e4185c3084a96cd24ed969131ee8e871cd3c6a8b9490f02abde4be
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -48,34 +48,34 @@ The re-read renews the hold as default's workspace id instead of the run's holde
 
 ```
 ___________________ test_the_reread_renews_the_runs_own_hold ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py:119: in test_the_reread_renews_the_runs_own_hold
+<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py:105: in test_the_reread_renews_the_runs_own_hold
     assert set(held.renewed) == {HOLDER}
-E   AssertionError: assert {'ws_01M9WS5T...DQHMDRGZ3N6C'} == {'migration-m3-reread1'}
+E   AssertionError: assert {'ws_01M9ZBJH...BBWV0B59FNPK'} == {'migration-m3-reread1'}
 E     
 E     Extra items in the left set:
-E     'ws_01M9WS5T4QJJNHDQHMDRGZ3N6C'
+E     'ws_01M9ZBJH0RWJ63BBWV0B59FNPK'
 E     Extra items in the right set:
 E     'migration-m3-reread1'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_the_reread_renews_the_runs_own_hold
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::test_the_reread_renews_the_runs_own_hold
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_reread.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent
-digest: 2c29b611297fe5b346dce68b504f97850b8329e14d6518e5ad68d0fc17a37cf2
+digest: 3b9b5f8e5a548a234f95adf5bc7b97d68acf6fe1a4883fa30ff9de0879ef60ba
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A MEMBER# row whose role no workspace knows is no longer read as an inconsistenc
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -957,1 +957,1 @@
+@@ -968,1 +968,1 @@
 -    return any(role not in WORKSPACE_ROLES or not store.has_my_workspaces_row(ws, sub)
 +    return any(not store.has_my_workspaces_row(ws, sub)  # voc-eval2 break
 ```
@@ -44,30 +44,30 @@ A MEMBER# row whose role no workspace knows is no longer read as an inconsistenc
 
 ```
 _ test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py:173: in test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py:165: in test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent
     assert report.get('reason') == 'membership_rows_inconsistent'
 E   AssertionError: assert None == 'membership_rows_inconsistent'
-E    +  where None = <built-in method get of dict object at 0xe872a1fc6000>('reason')
-E    +    where <built-in method get of dict object at 0xe872a1fc6000> = {'status': 'ready', 'step': 'members', 'applied': True, 'checked_at': '2026-12-15T12:00:00.814811+00:00', ...}.get
+E    +  where None = <built-in method get of dict object at 0xfaf6f8d4d880>('reason')
+E    +    where <built-in method get of dict object at 0xfaf6f8d4d880> = {'status': 'ready', 'step': 'members', 'applied': True, 'checked_at': '2026-12-16T12:00:00.757801+00:00', ...}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_member_row_whose_role_a_workspace_does_not_know_is_refused_inconsistent
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 1.43s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settl
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

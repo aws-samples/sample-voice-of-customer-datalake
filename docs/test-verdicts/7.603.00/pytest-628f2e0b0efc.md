@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check_radar.py::test_a_radar_review_edited_after_the_delta_stops
-digest: 96d3c74cf07e6812c73eacf29f1249ed7e1bd64655c637bbf4966557c997206f
+digest: 782ae391306a9da465f751f06c17c8c7bf3400179a74943a8b46a7704c48c831
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The stop on differences is inverted, so a Radar review edited after the delta is
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_last_check.py
 +++ b/voc-datalake/scripts/workspaces/migration_last_check.py
-@@ -355,1 +355,1 @@
+@@ -352,1 +352,1 @@
 -        if differences:   # judged whole before any carry: a stop writes nothing
 +        if not differences:  # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ The stop on differences is inverted, so a Radar review edited after the delta is
 
 ```
 _______________ test_a_radar_review_edited_after_the_delta_stops _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_radar.py:65: in test_a_radar_review_edited_after_the_delta_stops
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_radar.py:46: in test_a_radar_review_edited_after_the_delta_stops
     assert (answer.get('status'), answer.get('reason')) == ('refused', 'last_check_differs')
 E   AssertionError: assert ('ready', None) == ('refused', '...heck_differs')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_radar.py::test_a_radar_review_edited_after_the_delta_stops
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_radar.py::test_a_radar_review_edited_after_the_delta_stops
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================== 1 passed in 1.17s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check_radar
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

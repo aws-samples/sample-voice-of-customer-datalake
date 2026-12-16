@@ -1,12 +1,12 @@
 ---
 item: 7.534.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_hold_recorded_again_since_emits_nothing
-digest: eb42b3b8df97fc84772c4397c9182273e6562e869e25787b617c0c9b2a037776
+digest: b319d572b5b83a4af0ae49b458d95bc6cfc230eb99b740361b60526f1006a19b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -34,14 +34,15 @@ The check no longer compares the row's hold_until with the schedule's, judging t
 diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake/lambda/jobs/retention/migration_hold.py
 --- a/voc-datalake/lambda/jobs/retention/migration_hold.py
 +++ b/voc-datalake/lambda/jobs/retention/migration_hold.py
-@@ -174,9 +174,9 @@
+@@ -183,9 +183,9 @@
          registries.emit(HOLD_PAST_MAX_METRIC, HOLD_UNREAD)
          logger.warning("M3's hold could not be read at its end", extra={'error_type': type(error).__name__})
          raise
 -    if row is None or row.get('holder') != holder or row.get(migration_freeze.HOLD_UNTIL) != until:
-+    if row is None or row.get('holder') != holder:  # voc-eval break
-         return {'status': 'nothing_to_do'}
+-        return {'status': 'nothing_to_do'}
 -    end = migration_freeze.hold_end(row)   # the take's own reader (its cap)
++    if row is None or row.get('holder') != holder:  # voc-eval break
++        return {'status': 'nothing_to_do'}
 +    end = migration_freeze.hold_end({**row, migration_freeze.HOLD_UNTIL: until})   # the take's own reader (its cap)
      if end is None or end > now:
          return {'status': 'nothing_to_do'}
@@ -53,13 +54,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py F   [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py:61: in test_a_hold_recorded_again_since_emits_nothing
+voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py:56: in test_a_hold_recorded_again_since_emits_nothing
 E   AssertionError: assert 'hold_past_max' == 'nothing_to_do'
 E     
 E     - nothing_to_do
 E     + hold_past_max
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_hold_recorded_again_since_emits_nothing
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -69,25 +70,24 @@ After `migration_hold.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The row's hold is another than the schedule's (a hold put again moves the schedule too). Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the freeze (no pre-judge).
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.534.00, for its own evaluator, voc-eval3, whose session was not on this train: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (break text found 0 times). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.534.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

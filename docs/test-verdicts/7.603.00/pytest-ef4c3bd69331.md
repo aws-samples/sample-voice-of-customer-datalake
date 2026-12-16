@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_a_rerun_over_the_same_pages_records_each_token_once
-digest: 7840fe2a3039974533ca02f2a754f1384e5d46a9571feefc6cfd1264239928fb
+digest: ad6a7737d33179eb1ff73123d6a8d3881bc7691db354ed6c96d87c9c0984ab54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ The cumulative record adds a rerun's digests to the earlier ones without droppin
 
 ```
 ___________ test_a_rerun_over_the_same_pages_records_each_token_once ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:274: in test_a_rerun_over_the_same_pages_records_each_token_once
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py:275: in test_a_rerun_over_the_same_pages_records_each_token_once
     assert (record.get('count'), len(digests), len(set(digests))) == (3, 3, 3)
 E   AssertionError: assert (Decimal('6'), 6, 3) == (3, 3, 3)
 E     
 E     At index 0 diff: Decimal('6') != 3
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_a_rerun_over_the_same_pages_records_each_token_once
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participant_tokens.py::test_a_rerun_over_the_same_pages_records_each_token_once
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_participa
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

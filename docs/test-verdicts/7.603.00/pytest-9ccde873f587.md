@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_last_copy_matched_on_the_capped_page_is_no_stop
-digest: 45f3377a8b87f7cafcc01ceec271acbb923cc7c14ef7c48665ef9e3b955e77a0
+digest: ba625108d13be0c8ed0659125b3e242ca6fdad12d6a0f89d82f354f707d0334c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ A page that matches the last source wanted while more pages follow no longer end
 
 ```
 ___________ test_the_last_copy_matched_on_the_capped_page_is_no_stop ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:470: in <lambda>
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:475: in <lambda>
     found = answered(lambda: gone.sources_present(['raw/a', 'raw/b'], page, 'raw', max_pages=10),
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 <scratch>/voc-datalake/scripts/workspaces/migration_objects_gone.py:124: in sources_present
@@ -52,30 +52,30 @@ ___________ test_the_last_copy_matched_on_the_capped_page_is_no_stop ___________
 E   migration_objects_gone.SourceWalkTooLong: raw
 
 The above exception was the direct cause of the following exception:
-<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:470: in test_the_last_copy_matched_on_the_capped_page_is_no_stop
+<scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:475: in test_the_last_copy_matched_on_the_capped_page_is_no_stop
     found = answered(lambda: gone.sources_present(['raw/a', 'raw/b'], page, 'raw', max_pages=10),
 <scratch>/voc-datalake/lambda/shared/test/migrate_scripts.py:227: in answered
     raise AssertionError(f'{what}: {type(fault).__name__} escaped instead of an answer: {fault}') from fault
 E   AssertionError: the capped page that matched the last source wanted: SourceWalkTooLong escaped instead of an answer: raw
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_last_copy_matched_on_the_capped_page_is_no_stop
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py::test_the_last_copy_matched_on_the_capped_page_is_no_stop
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_objects_gone.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

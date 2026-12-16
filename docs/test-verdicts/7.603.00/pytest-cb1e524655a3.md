@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family
-digest: d0f0fc135a50926f29d2019d891659bec2cc612a01ad2b4f45f8e5cc11494ac9
+digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A credential family is flagged when default matches the record and passed when i
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -413,1 +413,1 @@
+@@ -427,1 +427,1 @@
 -        if not _same(digest_key, _credential(store, ws, family), record['digest']):
 +        if _same(digest_key, _credential(store, ws, family), record['digest']):  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ A credential family is flagged when default matches the record and passed when i
 
 ```
 __ test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family ___
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:158: in test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:164: in test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family
     assert _verify(verify, passed).get('differences') == {'design-tools': True}
 E   AssertionError: assert {'radar-exa': True} == {'design-tools': True}
 E     
@@ -54,24 +54,24 @@ E     Right contains 1 more item:
 E     {'design-tools': True}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family
-============================== 1 failed in 1.45s ===============================
+============================== 1 failed in 1.32s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_the_design_tokens_or_the_exa_key_changed_in_default_refuse_by_family
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================== 1 passed in 1.45s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================== 1 passed in 1.60s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

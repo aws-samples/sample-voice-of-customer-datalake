@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_write_outside_the_migrations_migrating_default_is_refused
-digest: 2c29b611297fe5b346dce68b504f97850b8329e14d6518e5ad68d0fc17a37cf2
+digest: 3b9b5f8e5a548a234f95adf5bc7b97d68acf6fe1a4883fa30ff9de0879ef60ba
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The migration writes' META check passes when the migration created default, what
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_members.py
 +++ b/voc-datalake/lambda/shared/workspace_members.py
-@@ -563,2 +563,2 @@
+@@ -558,2 +558,2 @@
 -    return {'ConditionCheck': {'TableName': table_name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
 -                               'ConditionExpression': '#status = :migrating AND created_by = :actor',
 +    return {'ConditionCheck': {'TableName': table_name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
@@ -46,29 +46,29 @@ The migration writes' META check passes when the migration created default, what
 
 ```
 _______ test_a_write_outside_the_migrations_migrating_default_is_refused _______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py:311: in test_a_write_outside_the_migrations_migrating_default_is_refused
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py:301: in test_a_write_outside_the_migrations_migrating_default_is_refused
     with pytest.raises(NotFoundError):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE NotFoundError
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_write_outside_the_migrations_migrating_default_is_refused
-============================== 1 failed in 0.87s ===============================
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settle.py::test_a_write_outside_the_migrations_migrating_default_is_refused
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members_settl
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

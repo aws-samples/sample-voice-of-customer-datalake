@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_fails_is_said_in_the_report
-digest: 6dc8c91c1699fdb6c9046b9dcce541e55ffd68bfa42971db20193d18a4dd2bb5
+digest: 7b04ca37cb44c042f7448a998b3caa5251ecef91c3ffe061568e1b6feee58402
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The report no longer says whether the freeze row was lifted. (Refitted at train 47's (A), 688a5a0a4: lifted's return gained freeze_kept beside freeze_lifted; the break drops freeze_lifted from it as before (freeze_kept, a later rule, kept).)
+The report no longer says whether the freeze row was lifted. (Refitted at train 47's (A), 688a5a0a4: lifted's return gained freeze_kept beside freeze_lifted; the break drops freeze_lifted from it as before (freeze_kept, a later rule, kept).).
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -377,1 +377,1 @@
+@@ -374,7 +374,7 @@
+     # nothing
+     if lifted_now and not store.delete_freeze_check(str(result.get('freeze_holder') or holder)):
+         result = {**result, 'freeze_check_left': True}
 -    return {**result, 'freeze_lifted': lifted_now, **({'freeze_kept': kept} if kept else {})}
 +    return {**result, **({'freeze_kept': kept} if kept else {})}  # voc-eval2 break
+ 
+ 
+ def _lift(store: Store, holder: str) -> tuple[bool, str | None]:
 ```
 
 ## Red
 
 ```
-_________________ test_a_lift_that_fails_is_said_in_the_report _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:257: in test_a_lift_that_fails_is_said_in_the_report
-    assert (report.get('outcome'), report.get('freeze_lifted')) == ('delta_unchanged', False)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:257: in test_a_lift_that_fails_is_said_in_the_report
 E   AssertionError: assert ('delta_unchanged', None) == ('delta_unchanged', False)
 E     
 E     At index 1 diff: None != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_fails_is_said_in_the_report
-============================== 1 failed in 0.53s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_fails_is_said_in_the_report
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_fails_is_said_in_the_report
-============================== 1 passed in 0.51s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::te
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.459.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_run.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (lifted's return moved to line 377 (the freeze check's delete added before it)); the earlier diff no longer placed.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_resume_apply_reaches_its_own_checks
-digest: 11d1adbbf2c6293b10c044a50f0ecc5900a4da55b09f9f861f0198ed36875b5b
+digest: a5778a70847cc4141912e0a41eab48418b3f79a437034572905b6563bcaec637
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ The command line's before-any-read refusal of an apply without --hold is widened
 
 ```
 ___________________ test_resume_apply_reaches_its_own_checks ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:188: in test_resume_apply_reaches_its_own_checks
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:189: in test_resume_apply_reaches_its_own_checks
     assert (report.get('status'), report.get('reason'), report.get('step')) == ('refused', 'not_marked', 'resume')
 E   AssertionError: assert ('refused', '..._hold', 'run') == ('refused', '...ed', 'resume')
 E     
 E     At index 1 diff: 'run_apply_needs_hold' != 'not_marked'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_resume_apply_reaches_its_own_checks
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_resume_apply_reaches_its_own_checks
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

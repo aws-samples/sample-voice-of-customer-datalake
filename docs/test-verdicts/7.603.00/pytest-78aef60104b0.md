@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-digest: f1084f7486dabbaa98e0371af37809c73bafe3e566d60b6b83b6554b17b1e6cb
+digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Walks a stopped run read to their end (raw, silver) are skipped by the next run 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -115,1 +115,1 @@
+@@ -119,1 +119,1 @@
 -    done = False
 +    done = bool(row.get('done'))  # voc-eval2 break
 ```
@@ -46,29 +46,29 @@ Walks a stopped run read to their end (raw, silver) are skipped by the next run 
 _______ test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again _______
 <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:320: in test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
     assert [key for key in again if '/raw/' in key or '/silver/' in key] == [
-E   AssertionError: assert [] == ['ws/ws_01M9W...a0b0c0d.json']
+E   AssertionError: assert [] == ['ws/ws_01M9Z...a0b0c0d.json']
 E     
-E     Right contains 3 more items, first extra item: 'ws/ws_01M9WS5TDAK7WXTCKNMB0ZTC6P/raw/web/2026/01/01/f1/0123456789abcdef.json'
+E     Right contains 3 more items, first extra item: 'ws/ws_01M9ZBJH4AQR3ZK2HJB5M0425Q/raw/web/2026/01/01/f1/0123456789abcdef.json'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-============================== 1 failed in 1.39s ===============================
+============================== 1 failed in 1.12s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-============================== 1 passed in 1.23s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-============================== 1 passed in 1.28s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-============================== 1 passed in 1.41s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none
-digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
+digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4e6665101
-tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A point exactly at the 30 s bound counts as caught up, so the drained rule is no
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -86,1 +86,1 @@
+@@ -88,1 +88,1 @@
 -    return all(point < DRAINED_BELOW_MS for point in points)
 +    return all(point <= DRAINED_BELOW_MS for point in points)  # voc-eval2 break
 ```
@@ -44,13 +44,13 @@ A point exactly at the 30 s bound counts as caught up, so the drained rule is no
 
 ```
 _ test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:136: in test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:137: in test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none
     assert counters.drained([0.0, 30_000.0]) is False
 E   AssertionError: assert True is False
-E    +  where True = <function drained at 0xfb32ea13fab0>([0.0, 30000.0])
-E    +    where <function drained at 0xfb32ea13fab0> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.drained
+E    +  where True = <function drained at 0xfe9103258d50>([0.0, 30000.0])
+E    +    where <function drained at 0xfe9103258d50> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.drained
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
@@ -59,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_stream_reads_drained_only_when_every_point_is_under_the_bound_or_there_is_none
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-============================== 1 passed in 1.45s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregator_is_the_one_function_of_its_construct
-digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
+digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4e6665101
-tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,13 +44,13 @@ The lookup takes the first of two matching functions instead of refusing an ambi
 
 ```
 ___________ test_the_aggregator_is_the_one_function_of_its_construct ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:207: in test_the_aggregator_is_the_one_function_of_its_construct
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:208: in test_the_aggregator_is_the_one_function_of_its_construct
     assert counters.aggregator_name([*one, _function('AggregationProcessorC3', 'b-voc-two')]) is None
 E   AssertionError: assert 'b-voc-aggregator' is None
-E    +  where 'b-voc-aggregator' = <function aggregator_name at 0xe006fcac5590>([{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'AggregationProcessorA1B2', 'PhysicalResourceId': 'b-v...ourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'AggregationProcessorC3', 'PhysicalResourceId': 'b-voc-two'}])
-E    +    where <function aggregator_name at 0xe006fcac5590> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.aggregator_name
+E    +  where 'b-voc-aggregator' = <function aggregator_name at 0xf5960eba26c0>([{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'AggregationProcessorA1B2', 'PhysicalResourceId': 'b-v...ourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'AggregationProcessorC3', 'PhysicalResourceId': 'b-voc-two'}])
+E    +    where <function aggregator_name at 0xf5960eba26c0> = <module 'migration_counters' from '<scratch>/voc-datalake/scripts/workspaces/migration_counters.py'>.aggregator_name
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregator_is_the_one_function_of_its_construct
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
@@ -59,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_the_aggregator_is_the_one_function_of_its_construct
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.31s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

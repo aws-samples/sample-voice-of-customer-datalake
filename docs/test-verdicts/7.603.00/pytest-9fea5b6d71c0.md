@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_freeze_check.py::test_the_worker_runs_the_check_in_its_own_mode
-digest: a96f4194df92b02b1991aea23b24d48c87a3f77c1d5b6f325a1b7217822f8aff
+digest: 0a6d765e9dd966f985b8ab322fcaf2fb360fc39001ca4bfafd51bcd9f0911e9a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ The worker no longer dispatches the migration_freeze_check mode (the branch is d
 
 ```
 ________________ test_the_worker_runs_the_check_in_its_own_mode ________________
-<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_freeze_check.py:95: in test_the_worker_runs_the_check_in_its_own_mode
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_freeze_check.py:90: in test_the_worker_runs_the_check_in_its_own_mode
     assert handler.handle_event(_event(), MagicMock()) == {'status': 'freeze_left_standing'}
 E   AssertionError: assert {'status': 'ignored'} == {'status': 'f...eft_standing'}
 E     
@@ -57,19 +57,19 @@ FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_freeze_c
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_freeze_check.py::test_the_worker_runs_the_check_in_its_own_mode
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_freeze_c
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

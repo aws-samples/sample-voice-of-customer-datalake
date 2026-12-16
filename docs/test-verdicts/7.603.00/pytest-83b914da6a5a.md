@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_a_projects_copy_changed_after_the_delta_is_named_by_its_family
-digest: cdda4fd1af8c78d7cd669627cbfb21198c31d167fb568ed2d6aa4083fceae0aa
+digest: 80e0aa6f2ff879e24555f1c323b68fa36e0704a3100607162af953b9c3890ec6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -47,31 +47,31 @@ A held copy no delta record matches is no longer counted as extra, so a copy cha
 
 ```
 _____ test_a_projects_copy_changed_after_the_delta_is_named_by_its_family ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:61: in test_a_projects_copy_changed_after_the_delta_is_named_by_its_family
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:52: in test_a_projects_copy_changed_after_the_delta_is_named_by_its_family
     assert answer.get('differences') == [{'table': 'voc-projects', 'family': 'projects', 'missing': 1, 'extra': 1}]
 E   AssertionError: assert [{'table': 'v..., 'extra': 0}] == [{'table': 'v..., 'extra': 1}]
 E     
 E     At index 0 diff: {'table': 'voc-projects', 'family': 'projects', 'missing': 1, 'extra': 0} != {'table': 'voc-projects', 'family': 'projects', 'missing': 1, 'extra': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_a_projects_copy_changed_after_the_delta_is_named_by_its_family
-============================== 1 failed in 1.28s ===============================
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_a_projects_copy_changed_after_the_delta_is_named_by_its_family
-============================== 1 passed in 1.20s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
-============================== 1 passed in 1.21s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

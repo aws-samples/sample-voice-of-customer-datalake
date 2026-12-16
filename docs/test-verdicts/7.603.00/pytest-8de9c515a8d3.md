@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_another_workspaces_claim_is_not_defaults
-digest: cdda4fd1af8c78d7cd669627cbfb21198c31d167fb568ed2d6aa4083fceae0aa
+digest: 80e0aa6f2ff879e24555f1c323b68fa36e0704a3100607162af953b9c3890ec6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Any workspace's claim is taken as default's, so another workspace's project read
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -227,1 +227,1 @@
+@@ -241,1 +241,1 @@
 -            if pk.startswith(CLAIM_PREFIX) and item.get('sk') == CLAIM_SK and item.get(WORKSPACE_FIELD) == ws:
 +            if pk.startswith(CLAIM_PREFIX) and item.get('sk') == CLAIM_SK:  # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ Any workspace's claim is taken as default's, so another workspace's project read
 
 ```
 ________________ test_another_workspaces_claim_is_not_defaults _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:95: in test_another_workspaces_claim_is_not_defaults
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:86: in test_another_workspaces_claim_is_not_defaults
     assert verify.verify_projects(store, deployment.ws, lambda: True).get('status') == 'ready'
 E   AssertionError: assert 'refused' == 'ready'
 E     
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_another_workspaces_claim_is_not_defaults
-============================== 1 failed in 1.96s ===============================
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_another_workspaces_claim_is_not_defaults
-============================== 1 passed in 1.76s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

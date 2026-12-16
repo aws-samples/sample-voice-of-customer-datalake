@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks
-digest: ef74d5868eedeb2408b5a166a02781336259225bf0704de7687b15578db4564f
+digest: 75070fd5bb2a9dfd4475262a21462f1620b339905aeaa0a3e9f0acf6829c01ed
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,32 +44,32 @@ A part's count by family becomes its largest family, not its total. In the scrat
 
 ```
 ____ test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks ____
-<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:95: in test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks
+<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:78: in test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks
     assert (answer.get('summary') or {}).get('objects_expired') == 3
 E   AssertionError: assert 2 == 3
-E    +  where 2 = <built-in method get of dict object at 0xe3925c526680>('objects_expired')
-E    +    where <built-in method get of dict object at 0xe3925c526680> = ({'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...}).get
-E    +      where {'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...} = <built-in method get of dict object at 0xe3925c2b0f40>('summary')
-E    +        where <built-in method get of dict object at 0xe3925c2b0f40> = {'status': 'ready', 'summary': {'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...}}.get
+E    +  where 2 = <built-in method get of dict object at 0xea283def6dc0>('objects_expired')
+E    +    where <built-in method get of dict object at 0xea283def6dc0> = ({'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...}).get
+E    +      where {'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...} = <built-in method get of dict object at 0xea283daae0c0>('summary')
+E    +        where <built-in method get of dict object at 0xea283daae0c0> = {'status': 'ready', 'summary': {'rows_verified': 1, 'projects_verified': 1, 'members_verified': 3, 'members_admin': 1, ...}}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_parts_count_by_family_is_its_total_and_the_summary_is_the_marks
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

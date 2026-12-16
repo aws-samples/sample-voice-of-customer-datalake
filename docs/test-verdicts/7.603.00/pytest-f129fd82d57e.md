@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link
-digest: be7054ecdf5bee6274bf87616644f01c026b755b567f3d5eed6da94e2e92b367
+digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -44,30 +44,30 @@ Every row with a saved link is judged by that link, routing row or not. In the s
 
 ```
 _ test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:405: in test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link
+<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:402: in test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link
     assert (_links(check, links).get('differences') or [{}])[0].get('changed') == 1
 E   AssertionError: assert None == 1
-E    +  where None = <built-in method get of dict object at 0xfca400552a00>('changed')
-E    +    where <built-in method get of dict object at 0xfca400552a00> = {}.get
+E    +  where None = <built-in method get of dict object at 0xf34b8f91dcc0>('changed')
+E    +    where <built-in method get of dict object at 0xf34b8f91dcc0> = {}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link
-============================== 1 failed in 0.94s ===============================
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_link_row_that_is_no_routing_row_is_judged_as_it_is_never_by_its_saved_link
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

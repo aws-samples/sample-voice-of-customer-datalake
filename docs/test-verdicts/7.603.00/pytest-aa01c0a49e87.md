@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged
-digest: d0f0fc135a50926f29d2019d891659bec2cc612a01ad2b4f45f8e5cc11494ac9
+digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A lost hold (renew answering False) no longer stops the settings verify, which r
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -397,3 +397,3 @@
+@@ -411,3 +411,3 @@
 -    if not renew():
 -        return {'status': REFUSED, 'reason': LOCK_LOST}
 -    plugins = _done_record(store, ws, m2.PLUGINS_RECORD_SK, 'digests')
@@ -48,7 +48,7 @@ A lost hold (renew answering False) no longer stops the settings verify, which r
 
 ```
 ______ test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:279: in test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:280: in test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged
     assert verify.verify_settings(watched, passed.ws, lambda: False) == {'status': 'refused', 'reason': 'lock_lost'}
 E   AssertionError: assert {'status': 'r...p': 'plugins'} == {'status': 'r...: 'lock_lost'}
 E     
@@ -59,24 +59,24 @@ E     Left contains 1 more item:
 E     {'step': 'plugins'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged
-============================== 1 failed in 2.54s ===============================
+============================== 1 failed in 1.28s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged
-============================== 1 passed in 2.94s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ```
-============================== 1 passed in 1.77s ===============================
+============================== 1 passed in 1.31s ===============================
 ```
 
 ```
-============================== 1 passed in 3.66s ===============================
+============================== 1 passed in 1.31s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

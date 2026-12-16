@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write[False-stream_not_drained]
-digest: 35783b8c492ab264ef9ca2b094e520517266d69f75d36b9566f03b880a99fb1a
+digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4e6665101
-tree: dea781a20f03d71a6bbe4a5bca865bad5ade2515
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A stream read as not drained no longer refuses, so the rebuild runs and writes w
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -195,2 +195,2 @@
+@@ -199,2 +199,2 @@
 -    if not stream_drained:
 -        return {'status': REFUSED, 'reason': STREAM_NOT_DRAINED}
 +    if False:  # voc-eval2 break
@@ -46,7 +46,7 @@ A stream read as not drained no longer refuses, so the rebuild runs and writes w
 
 ```
 _ test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write[False-stream_not_drained] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:114: in test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write
+<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:115: in test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write
     assert answer == {'status': 'refused', 'reason': reason}
 E   AssertionError: assert {'status': 'r...ift_rows': 53} == {'status': 'r..._not_drained'}
 E     
@@ -59,7 +59,7 @@ E                'daily_profile_length',...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write[False-stream_not_drained]
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
@@ -68,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_stream_not_drained_or_not_read_refuses_before_any_read_or_write[False-stream_not_drained]
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree dea781a2 at 4e6665101 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

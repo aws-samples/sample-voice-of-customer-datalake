@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_the_claims_walk_renews_the_hold_and_a_lost_one_stops
-digest: cdda4fd1af8c78d7cd669627cbfb21198c31d167fb568ed2d6aa4083fceae0aa
+digest: 80e0aa6f2ff879e24555f1c323b68fa36e0704a3100607162af953b9c3890ec6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The claims walk no longer renews the hold, so a lost hold does not stop it. In t
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -222,3 +222,3 @@
+@@ -236,3 +236,3 @@
 -        if not renew():
 -            raise LockLost
 -        items, cursor = store.scan_page(PROJECTS_TABLE, cursor)
@@ -48,7 +48,7 @@ The claims walk no longer renews the hold, so a lost hold does not stop it. In t
 
 ```
 __________ test_the_claims_walk_renews_the_hold_and_a_lost_one_stops ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:100: in test_the_claims_walk_renews_the_hold_and_a_lost_one_stops
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:91: in test_the_claims_walk_renews_the_hold_and_a_lost_one_stops
     assert verify.verify_projects(store, deployment.ws, lambda: False) == {'status': 'refused', 'reason': 'lock_lost'}
 E   AssertionError: assert {'status': 'r...verified': 1}} == {'status': 'r...: 'lock_lost'}
 E     
@@ -65,19 +65,19 @@ FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py::test_the_claims_walk_renews_the_hold_and_a_lost_one_stops
-============================== 1 passed in 1.22s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
-============================== 1 passed in 1.25s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_steps.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

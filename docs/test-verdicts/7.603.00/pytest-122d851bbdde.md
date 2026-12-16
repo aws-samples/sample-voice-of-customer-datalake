@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_lost_hold_stops_lock_lost
-digest: 1e3df4d48e8c0b8ad059e283b15bf441604d2f5877959ac53280256bfdfd7dbd
+digest: 3127018da027ecc75505615e16789f488f8d40660be771a9b60c454fa7ee7fb9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A lost hold no longer stops the rows part: the LockLost is swallowed and the wal
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 +++ b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
-@@ -325,1 +325,1 @@
+@@ -322,1 +322,1 @@
 -        return {'status': verify.REFUSED, 'reason': verify.LOCK_LOST}
 +        pass  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ A lost hold no longer stops the rows part: the LockLost is swallowed and the wal
 
 ```
 _______________________ test_a_lost_hold_stops_lock_lost _______________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:223: in test_a_lost_hold_stops_lock_lost
+<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:218: in test_a_lost_hold_stops_lock_lost
     assert _rows(rollback, world, lambda: next(renewals, False)) == {'status': 'refused', 'reason': 'lock_lost'}
 E   AssertionError: assert {'status': 'r...compared': 1}} == {'status': 'r...: 'lock_lost'}
 E     
@@ -56,24 +56,24 @@ E     Right contains 1 more item:
 E     {'reason': 'lock_lost'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_lost_hold_stops_lock_lost
-============================== 1 failed in 0.93s ===============================
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_lost_hold_stops_lock_lost
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

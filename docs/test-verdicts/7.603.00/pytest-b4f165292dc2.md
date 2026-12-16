@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_defaults_members_are_the_groups_members_with_their_roles
-digest: 4c35b3ece1b66ce5cbe3b0170c072f28812eb6e0ffc3cd72792ad29dfe518988
+digest: 93225a0374180ab81354c26c2e4df2e0b3f917e24481d023eca2bfc3e9cf4db6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The ready answer's per-role counts leave out default's admins, so the summary no
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -275,1 +275,1 @@
+@@ -289,1 +289,1 @@
 -    by_role = Counter(str(role) for role in expected.values())
 +    by_role = Counter(str(role) for role in held.values() if role != 'admin')  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ The ready answer's per-role counts leave out default's admins, so the summary no
 
 ```
 ________ test_defaults_members_are_the_groups_members_with_their_roles _________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py:46: in test_defaults_members_are_the_groups_members_with_their_roles
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py:41: in test_defaults_members_are_the_groups_members_with_their_roles
     assert _verify(verify, deployment) == {'status': 'ready', 'summary': {
 E   AssertionError: assert {'status': 'r...er_group': 0}} == {'status': 'r...er_group': 0}}
 E     
@@ -53,24 +53,24 @@ E     Differing items:
 E     {'summary': {'members_verified': 2, 'members_editor': 1, 'accounts_in_neither_group': 0}} != {'summary': {'members_verified': 2, 'members_admin': 1, 'members_editor': 1, 'accounts_in_neither_group': 0}}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_defaults_members_are_the_groups_members_with_their_roles
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_defaults_members_are_the_groups_members_with_their_roles
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.00s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-============================== 1 passed in 1.17s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

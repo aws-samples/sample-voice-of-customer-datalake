@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_step_whose_pass_is_not_done_refuses_by_name[plugins]
-digest: d0f0fc135a50926f29d2019d891659bec2cc612a01ad2b4f45f8e5cc11494ac9
+digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The refusal for the plugins step's unfinished pass names the wrong step. In the 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -401,1 +401,1 @@
+@@ -415,1 +415,1 @@
 -        return {'status': REFUSED, 'reason': DELTA_NOT_DONE, 'step': m2.PLUGINS}
 +        return {'status': REFUSED, 'reason': DELTA_NOT_DONE, 'step': m2.DESIGN_TOOLS}  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ The refusal for the plugins step's unfinished pass names the wrong step. In the 
 
 ```
 _________ test_a_step_whose_pass_is_not_done_refuses_by_name[plugins] __________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:251: in test_a_step_whose_pass_is_not_done_refuses_by_name
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:252: in test_a_step_whose_pass_is_not_done_refuses_by_name
     assert _verify(verify, world) == {'status': 'refused', 'reason': 'delta_not_done', 'step': left}
 E   AssertionError: assert {'status': 'r...design-tools'} == {'status': 'r...p': 'plugins'}
 E     
@@ -53,24 +53,24 @@ E     Differing items:
 E     {'step': 'design-tools'} != {'step': 'plugins'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_step_whose_pass_is_not_done_refuses_by_name[plugins]
-============================== 1 failed in 2.22s ===============================
+============================== 1 failed in 1.27s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_step_whose_pass_is_not_done_refuses_by_name[plugins]
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 1.27s ===============================
 ```
 
 ```
-============================== 1 passed in 1.36s ===============================
+============================== 1 passed in 1.27s ===============================
 ```
 
 ```
-============================== 1 passed in 1.32s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

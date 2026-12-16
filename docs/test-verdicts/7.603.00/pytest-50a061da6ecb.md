@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought[bool]
-digest: ef74d5868eedeb2408b5a166a02781336259225bf0704de7687b15578db4564f
+digest: 75070fd5bb2a9dfd4475262a21462f1620b339905aeaa0a3e9f0acf6829c01ed
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -46,32 +46,32 @@ A summary value that is no count (a bool) is read as a nought instead of being l
 
 ```
 _ test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought[bool] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:107: in test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought
+<scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py:90: in test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought
     assert (answer.get('summary') or {}).get('accounts_in_neither_group') == bad
 E   AssertionError: assert 0 == True
-E    +  where 0 = <built-in method get of dict object at 0xffe6d736ff00>('accounts_in_neither_group')
-E    +    where <built-in method get of dict object at 0xffe6d736ff00> = ({'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...}).get
-E    +      where {'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...} = <built-in method get of dict object at 0xffe6d737ed40>('summary')
-E    +        where <built-in method get of dict object at 0xffe6d737ed40> = {'status': 'ready', 'summary': {'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...}}.get
+E    +  where 0 = <built-in method get of dict object at 0xe8350d4e5d80>('accounts_in_neither_group')
+E    +    where <built-in method get of dict object at 0xe8350d4e5d80> = ({'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...}).get
+E    +      where {'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...} = <built-in method get of dict object at 0xe8350d504b00>('summary')
+E    +        where <built-in method get of dict object at 0xe8350d504b00> = {'status': 'ready', 'summary': {'rows_verified': 1, 'projects_verified': 1, 'accounts_in_neither_group': 0, 'settings_verified': 1, ...}}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought[bool]
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::test_a_summary_value_that_is_no_count_is_left_for_the_mark_to_refuse_never_a_nought[bool]
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_m3_checks.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

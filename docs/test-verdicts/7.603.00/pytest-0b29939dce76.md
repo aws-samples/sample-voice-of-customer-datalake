@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_walk_not_judged_in_this_pass_refuses_by_family
-digest: 21ced387238634a2b3c044e5bebb4f2adc1d9e3862108ad23b17b7403ff7f4a2
+digest: 0c3bcb68d398b5587edf8d8e3163d954cec28eb7132789cc70cd3cc5b081b47d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The verify reads a walk with no done checkpoint in this pass as judged with noth
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -299,2 +299,2 @@
+@@ -313,2 +313,2 @@
 -        if not row.get('done'):
 -            return {'status': REFUSED, 'reason': DELTA_NOT_DONE, 'step': m2.DELTA_GONE, 'family': walk.family}
 +        if False and not row.get('done'):  # voc-eval2 break
@@ -46,7 +46,7 @@ The verify reads a walk with no done checkpoint in this pass as judged with noth
 
 ```
 ____________ test_a_walk_not_judged_in_this_pass_refuses_by_family _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:55: in test_a_walk_not_judged_in_this_pass_refuses_by_family
+<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py:48: in test_a_walk_not_judged_in_this_pass_refuses_by_family
     assert _verify(verify, world) == {'status': 'refused', 'reason': 'delta_not_done', 'step': 'delta-gone',
 E   AssertionError: assert {'status': 'r...'summary': {}} == {'status': 'r...amily': 'raw'}
 E     
@@ -58,24 +58,24 @@ E     Right contains 3 more items:
 E     {'family': 'raw', 'reason': 'delta_not_done', 'step': 'delta-gone'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_walk_not_judged_in_this_pass_refuses_by_family
-============================== 1 failed in 1.00s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_gone.py::test_a_walk_not_judged_in_this_pass_refuses_by_family
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_objects_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_the_projects_steps_copies_compare_alike
-digest: 1e3df4d48e8c0b8ad059e283b15bf441604d2f5877959ac53280256bfdfd7dbd
+digest: 3127018da027ecc75505615e16789f488f8d40660be771a9b60c454fa7ee7fb9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: a6d0f373d
+tree: a760b4aa18a9285824a69b6e20a335b9908f3938
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Only the first step's families are walked on a table two steps share (voc-projec
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 +++ b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
-@@ -316,1 +316,1 @@
+@@ -313,1 +313,1 @@
 -            families = [family for step in names for family in steps[step][1]]
 +            families = [family for step in names[:1] for family in steps[step][1]] # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ Only the first step's families are walked on a table two steps share (voc-projec
 
 ```
 _________________ test_the_projects_steps_copies_compare_alike _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:258: in test_the_projects_steps_copies_compare_alike
+<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:253: in test_the_projects_steps_copies_compare_alike
     assert (answer.get('status'), (answer.get('summary') or {}).get('tables_compared')) == ('ready', 2), answer
 E   AssertionError: {'status': 'refused', 'reason': 'rollback_rows_differ', 'differences': [{'table': 'voc-projects', 'family': 'docshares', 'kind': 'gone_in_deployment', 'count': 2}]}
 E   assert ('refused', None) == ('ready', 2)
@@ -52,24 +52,24 @@ E
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_the_projects_steps_copies_compare_alike
-============================== 1 failed in 1.30s ===============================
+============================== 1 failed in 1.10s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_the_projects_steps_copies_compare_alike
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.07s ===============================
 ```
 
 ```
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
