@@ -93,6 +93,7 @@ CHANGELOG from 5.00.00 to 5.34.00. Update this file in the same change as a new 
 | Methodology on `GET /projects/{id}` and the Overview cards (6.04) | `/projects/{id}/overview` | Covered | methodology-catalogue |
 | Build prototype with no PRD / PR/FAQ: 409, no job (6.04) | `POST /projects/{id}/build-prototype` | Covered | methodology-catalogue |
 | Workflow methodology warnings (validate + above the editor canvas, never saved) (6.04) | `/agents/workflows/{id}` | Covered | methodology-catalogue |
+| Workflow canvas: a plan check drawn as a gate, its glyph and label, en and de; the server's check finds the flow valid (7.608.00) | `/agents/workflows/{id}` | Covered | workflow-plan-check M (mock only: the seeded Feature builder flow) |
 | Feedback catalogue: `GET /feedback/catalogue`, Data Explorer → Processed → Fields (6.04) | `/data-explorer/processed` | Covered | methodology-catalogue |
 | Erasure needs a legal basis: 400 admin, 403 user, no job (6.00) | `POST /settings/erasure` | Covered | methodology-catalogue |
 | Push notices: `config.json` hosts, own-channel subscribe, other / wildcard / deeper channels refused, a job end arrives (6.04) | AppSync Events | Covered | realtime |

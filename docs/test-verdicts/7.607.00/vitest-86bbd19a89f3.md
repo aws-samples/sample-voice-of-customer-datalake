@@ -1,0 +1,90 @@
+---
+item: 7.607.00
+test: voc-datalake/frontend/src/pages/Agents/RunNowConfirm.test.tsx::RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
+digest: b022e5257485f5b5c839e17f9aca780e5a0a994d4e38f924d847acc1d6667d2c
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-e/3g3c
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering model plan (the owner's item of 2026-12-14; train 61, voc-lead's 13:51 and 14:11).
+
+## Command
+
+```bash
+bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend src/pages/Agents/RunNowConfirm.test.tsx -t '^RunNowConfirm: the model for this run \(7\.58\.00\) > offers Fable but no GPT 5\.6 where every role runs natively and Fable is enabled \(7\.607\.00\)$'
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's carry of train 61, f2bcc5d58 (tree a3204a8a), the gate's own pinned command. The author's tree was not edited.
+
+## Break
+
+On the native harness Fable is hidden exactly where the deployment enables it, so an all-native run with Fable enabled is not offered Fable. In the scratch tree:
+
+```diff
+--- a/voc-datalake/frontend/src/pages/Agents/modelChoice.ts
++++ b/voc-datalake/frontend/src/pages/Agents/modelChoice.ts
+@@ -102,1 +102,1 @@
+-  if (harness === 'native' && enabled !== null && !enabled.includes(BEDROCK_MODELS.fable)) other.add('fable')
++  if (harness === 'native' && enabled !== null && enabled.includes(BEDROCK_MODELS.fable)) other.add('fable')  // voc-eval2 break
+```
+
+## Red
+
+```
+ ❯ src/pages/Agents/RunNowConfirm.test.tsx (14 tests | 1 failed | 13 skipped) 161ms
+   ❯ RunNowConfirm: the model for this run (7.58.00) (12)
+     × offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 159ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
+AssertionError: expected [ 'Each role\'s own model', …(4) ] to include 'Fable 5.2 (native only)'
+ ❯ src/pages/Agents/RunNowConfirm.test.tsx:97:29
+```
+
+The failure is the test's own expectation, shown above.
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 157ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+```
+
+```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 155ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+```
+
+```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 154ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+```
+
+## Reasons
+
+- **tests_item**: the test pins one of train 61 (the engineering model plan)'s rules, the one the break above breaks (on the native harness Fable is hidden exactly where the deployment enables it, so an all-native run with Fable enabled is not offered Fable).
+- **real_path**: it drives the product's own code (modelChoice.ts) with only its store, clock, process or
+  transport faked by the test's own fakes; what it asserts is that code's answer.
+- **fails_on_break**: with the break above it fails at its own assertion: expect(await options()).toContain('Fable 5.2 (native only)')
+- **not_tautology**: the expected values are the test's literals or the product's own constants, not values the code
+  under test computes for itself; the break changes only the product line above.
+- **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
+- **runs_in_gate**: a vitest test the gate's own command runs, named by itself.

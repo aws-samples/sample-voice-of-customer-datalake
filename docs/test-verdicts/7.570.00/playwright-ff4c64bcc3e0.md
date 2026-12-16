@@ -1,12 +1,12 @@
 ---
 item: 7.570.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > Source policies keeps the retention windows with their own Save, the profiles default's
-digest: f1e4e475a212ec47d3f66e603014f50f40a213f1b0c2e1e42da9f766095182ce
+digest: f44800e87f69352325c7390b52444afc6d232bae041ee1edefe2c7ec81f9872c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ Once moved, Source policies shows the deployment's profiles editor again (`Sourc
 ```diff
 --- a/voc-datalake/frontend/src/pages/Settings/DataGovernanceSections.tsx
 +++ b/voc-datalake/frontend/src/pages/Settings/DataGovernanceSections.tsx
-@@ -1,1 +1,1 @@
+@@ -59,1 +59,1 @@
 -          <ConfigScopeContext.Provider value="deployment"><MovedSourcePolicies erasureId={erasureId} /></ConfigScopeContext.Provider>
 +          <ConfigScopeContext.Provider value="deployment"><SourcesManager erasureId={erasureId} /></ConfigScopeContext.Provider> {/* voc-eval2 break */}
 ```
@@ -51,34 +51,28 @@ Once moved, Source policies shows the deployment's profiles editor again (`Sourc
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
+    - Array []
+    + Array [
     +   "Error: expect(locator).toBeVisible() failed",
-      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
-      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
-    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
-      118 | }
-      119 |
-      120 | export function site(pathname: string): string {
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-c98e2-Save-the-profiles-default-s-admin/error-context.md
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-c98e2-Save-the-profiles-default-s-admin/error-context.md
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-c98e2-Save-the-profiles-default-s-admin/error-context.md
+    + ]
   1 failed
     [admin] › tests/workspaces.spec.ts:231:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's 
 ```
 
-The spec's own assertion failed, shown above.
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone (each on a fresh mock):
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:231:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
-  1 passed (3.4s)
+  1 passed (3.3s)
 ```
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:231:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
-  1 passed (3.5s)
+  1 passed (3.3s)
 ```
 
 ```
@@ -97,4 +91,4 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
   the product line above.
 - **stable_3x**: three green runs with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; the mock run's one project is admin, so its skip (Source policies are a platform administrator's: every role but admin) does not fire.
-- **Judged again** by voc-eval2/1 on tree ed61c830 at b9d92a780 (train 55's carry changed this spec, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

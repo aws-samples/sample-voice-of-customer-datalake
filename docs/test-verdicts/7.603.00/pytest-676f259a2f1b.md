@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
-digest: a5778a70847cc4141912e0a41eab48418b3f79a437034572905b6563bcaec637
+digest: 2909e3fa4e745366d6140291493ac11af823127fd8d31e92c2403fc54490a758
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ No recorded plugins (None) no longer refuses, so the run goes on to size, build 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1358,1 +1358,1 @@
+@@ -1354,1 +1354,1 @@
 -    if wiring.enabled_plugins(aggregates, default) is None:
 +    if wiring.enabled_plugins(aggregates, default) is False:  # voc-eval2 break
 ```
@@ -51,7 +51,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
@@ -64,11 +64,11 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

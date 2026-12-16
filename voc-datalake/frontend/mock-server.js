@@ -3545,7 +3545,8 @@ const WORKFLOW_NODE_TYPES = new Set([
 ]);
 // An engineering flow (voc-workflow/2): start, end and these steps (lambda/shared/workflow_engineering.py).
 const ENGINEERING_NODE_TYPES = new Set([
-  'start', 'agent', 'map', 'reduce', 'board', 'quality_gate', 'learning_loop', 'self_improvement', 'memory', 'stop_at_pr', 'end',
+  'start', 'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'self_improvement', 'memory',
+  'call_flow', 'stop_at_pr', 'end',
 ]);
 const WORKFLOW_SCHEMAS = new Set(['voc-workflow/1', 'voc-workflow/2']);
 const WORKFLOW_ELEMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;

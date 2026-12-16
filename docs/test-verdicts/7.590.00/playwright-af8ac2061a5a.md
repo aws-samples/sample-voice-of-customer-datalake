@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
-digest: f1e4e475a212ec47d3f66e603014f50f40a213f1b0c2e1e42da9f766095182ce
+digest: f44800e87f69352325c7390b52444afc6d232bae041ee1edefe2c7ec81f9872c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ The web app's `requestScope` sends every call as its caller asked: once the depl
 ```diff
 --- a/voc-datalake/frontend/src/api/client.ts
 +++ b/voc-datalake/frontend/src/api/client.ts
-@@ -1,1 +1,1 @@
+@@ -224,1 +224,1 @@
 -  return ENGINEERING_PATH.test(endpoint) && !PER_WORKSPACE_PATH.test(endpoint) ? engineeringCallScope() : asked
 +  return asked // voc-eval break
 ```
@@ -47,44 +47,37 @@ The web app's `requestScope` sends every call as its caller asked: once the depl
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
   1) [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme 
-    Error: workspaces-05-moved-agents: <out>/screens/admin-dark-workspaces-05-moved-agents.png
+    Error: workspaces-05-moved-agents: <e2e-out>/screens/admin-dark-workspaces-05-moved-agents.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
+    - Array []
+    + Array [
     +   "Error: /agents/engineering/connections: ws_01JCACME0000000000000000A1, /agents/engineering/github-apps: ws_01JCACME0000000000000000A1, /agents/engineering/issues-source: (none), /agents/engineering/runs: ws_01JCACME0000000000000000A1, /agents/engineering/skills: ws_01JCACME0000000000000000A1, /agents/engineering/readiness: ws_01JCACME0000000000000000A1, /agents/engineering/readiness: ws_01JCACME00",
-      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
-      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
-    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
-      118 | }
-      119 |
-      120 | export function site(pathname: string): string {
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-f8d98-ther-agents-call-names-acme-admin/error-context.md
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-f8d98-ther-agents-call-names-acme-admin/error-context.md
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-f8d98-ther-agents-call-names-acme-admin/error-context.md
+    + ]
   1 failed
     [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme 
 ```
 
-The spec's own assertion failed, shown above: `assertStep` gathered the step's `toStrictEqual(['(none)'])` for the engineering family: they went with acme's id.
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `client.ts` was copied back and compared byte-identical, three runs, each on a fresh mock and Vite, with
-no retry:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone (each on a fresh mock):
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
-  1 passed (5.0s)
-```
-
-```
-[1/1] [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
-  1 passed (5.1s)
+  1 passed (4.8s)
 ```
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
-  1 passed (5.1s)
+  1 passed (4.7s)
+```
+
+```
+[1/1] [admin] › tests/workspaces.spec.ts:199:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme
+  1 passed (4.7s)
 ```
 
 ## Reasons
@@ -99,3 +92,4 @@ no retry:
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; the step has no skip.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090, tree 87e705c5), the first record
   of this test. Pre-judged GO by voc-eval/248 on 0f598de3b (slice 3, as 7.602.00), on this same break.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 12:09 split of train 61's records.

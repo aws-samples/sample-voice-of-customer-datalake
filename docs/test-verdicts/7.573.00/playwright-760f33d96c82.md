@@ -1,12 +1,12 @@
 ---
 item: 7.573.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > Users sends people to the workspace's Members, with no Invite
-digest: f1e4e475a212ec47d3f66e603014f50f40a213f1b0c2e1e42da9f766095182ce
+digest: f44800e87f69352325c7390b52444afc6d232bae041ee1edefe2c7ec81f9872c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ Once moved, Users still offers Invite person (`UsersHeader`'s `moved ? null :` m
 ```diff
 --- a/voc-datalake/frontend/src/components/UserAdmin/UserAdmin.tsx
 +++ b/voc-datalake/frontend/src/components/UserAdmin/UserAdmin.tsx
-@@ -1,1 +1,1 @@
+@@ -90,1 +90,1 @@
 -      {moved ? null : (
 +      {false ? null : ( // voc-eval2 break
 ```
@@ -51,25 +51,19 @@ Once moved, Users still offers Invite person (`UsersHeader`'s `moved ? null :` m
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
+    - Array []
+    + Array [
     +   "Error: expect(locator).toHaveCount(expected) failed",
-      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
-      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
-    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
-      118 | }
-      119 |
-      120 | export function site(pathname: string): string {
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-3d70e-ce-s-Members-with-no-Invite-admin/error-context.md
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-3d70e-ce-s-Members-with-no-Invite-admin/error-context.md
-    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-3d70e-ce-s-Members-with-no-Invite-admin/error-context.md
+    + ]
   1 failed
     [admin] › tests/workspaces.spec.ts:247:5 › workspaces › a deployment moved into default › Users sends people to the workspace's Members, with no Invite 
 ```
 
-The spec's own assertion failed, shown above.
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone (each on a fresh mock):
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:247:5 › workspaces › a deployment moved into default › Users sends people to the workspace's Members, with no Invite
@@ -78,12 +72,12 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:247:5 › workspaces › a deployment moved into default › Users sends people to the workspace's Members, with no Invite
-  1 passed (3.4s)
+  1 passed (3.3s)
 ```
 
 ```
 [1/1] [admin] › tests/workspaces.spec.ts:247:5 › workspaces › a deployment moved into default › Users sends people to the workspace's Members, with no Invite
-  1 passed (3.4s)
+  1 passed (3.3s)
 ```
 
 ## Reasons
@@ -97,3 +91,4 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
   the product line above.
 - **stable_3x**: three green runs with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; the mock run's one project is admin, so its skip (Users are an administrator's: every role but admin) does not fire.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

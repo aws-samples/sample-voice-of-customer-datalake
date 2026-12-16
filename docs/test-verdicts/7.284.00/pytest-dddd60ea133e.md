@@ -1,12 +1,12 @@
 ---
 item: 7.284.00
 test: voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_listing_is_capped_and_says_how_many_it_left_out
-digest: 17313fbe02006c1f6433ea2a1294f468607afc3d2fa91b4e244ac57f10f7727f
+digest: b98860f6ffc73f202455b111b646107038288254034eecd628be7177aa516ee7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The packages' listing is not capped at 50.
 diff --git a/voc-datalake/lambda/engineering/board/api.py b/voc-datalake/lambda/engineering/board/api.py
 --- a/voc-datalake/lambda/engineering/board/api.py
 +++ b/voc-datalake/lambda/engineering/board/api.py
-@@ -580,7 +580,7 @@
+@@ -588,7 +588,7 @@
          if not self._drafts_tenets(caller.run_id, task):
              raise BoardError('forbidden', 'only the Tenets flow\'s draft task lists the repository\'s packages')
          listed = self._packaged(caller.run_id)
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 57 != 50
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_listing_is_capped_and_says_how_many_it_left_out
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_listing_is_capped_and_says_how_many_it_left_out
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledg
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/204 on voc-lead's carry of voc-mp-b's f2a9da2ab as 7.284.00 (tree 4d22fb4e, at 59c4b8712), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.284.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

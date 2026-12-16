@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added
-digest: 7bf101fdc73e74a7247d46c969a880e245d6ad0ab1f2151e6d769f21e949d777
+digest: 4a407156b73c49a3076265214afaa12a1c60bcc8425bf0340b5e9f857ace03be
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/coordinator.py b/vo
 _ test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added _
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py:24: in test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added
     assert '["tests"]' in listed.text
-E   assert '["tests"]' in '<<<DATA flow 6ab4baaa685fb58d>>>\nnull\n<<<END DATA flow 6ab4baaa685fb58d>>>'
-E    +  where '<<<DATA flow 6ab4baaa685fb58d>>>\nnull\n<<<END DATA flow 6ab4baaa685fb58d>>>' = ToolResult(text='<<<DATA flow 6ab4baaa685fb58d>>>\nnull\n<<<END DATA flow 6ab4baaa685fb58d>>>', error=False, finished=None, checkpoint=None, paused=False).text
+E   assert '["tests"]' in '<<<DATA flow f6f1a123799fd0b6>>>\nnull\n<<<END DATA flow f6f1a123799fd0b6>>>'
+E    +  where '<<<DATA flow f6f1a123799fd0b6>>>\nnull\n<<<END DATA flow f6f1a123799fd0b6>>>' = ToolResult(text='<<<DATA flow f6f1a123799fd0b6>>>\nnull\n<<<END DATA flow f6f1a123799fd0b6>>>', error=False, finished=None, checkpoint=None, paused=False).text
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added
-============================== 1 failed in 0.27s ===============================
+============================== 1 failed in 0.17s ===============================
 ```
 
 ## Green
@@ -65,11 +65,11 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added
-============================== 1 passed in 0.24s ===============================
+============================== 1 passed in 0.15s ===============================
 ```
 
 ```
-============================== 1 passed in 0.24s ===============================
+============================== 1 passed in 0.15s ===============================
 ```
 
 ```
@@ -85,5 +85,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

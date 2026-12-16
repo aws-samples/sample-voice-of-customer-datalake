@@ -116,4 +116,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.458.00: Members → Category access, a workspace's admin sets a member's access there (the mock's workspaces;
   // mock only).
   'workspace-category-access',
+  // 7.608.00: the workflow editor draws a flow's plan check as a gate (the seeded Feature builder flow; mock only).
+  'workflow-plan-check',
 ]

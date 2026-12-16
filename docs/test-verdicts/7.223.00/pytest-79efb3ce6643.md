@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-digest: 833c4058701ab6e9ffea2d22c8f226e395b6c7eba80bc1b839cff86647c4a351
+digest: 7649433d6bd1e480b7545018bab931f84ed6a860e009a776cc71f4b1f05b167e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: f2bcc5d58
+tree: a3204a8a3c9d94e093da64173607d95932edfc45
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The board adds no package with a pack: the coordinator's list stands, as before 
 diff --git a/voc-datalake/lambda/engineering/board/flow_guard.py b/voc-datalake/lambda/engineering/board/flow_guard.py
 --- a/voc-datalake/lambda/engineering/board/flow_guard.py
 +++ b/voc-datalake/lambda/engineering/board/flow_guard.py
-@@ -274,7 +274,7 @@
+@@ -282,7 +282,7 @@
          order, up to the step's ``shard_cap``; and which were added. A refresh so never skips a package it has
          knowledge of (the coordinator once listed calculator only, and tests' notes were lost)."""
          flow_step = plan.flow.steps[step]
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: ['calculator'] != ['calculator', 'tests']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
