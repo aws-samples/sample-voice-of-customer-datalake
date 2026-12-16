@@ -95,3 +95,23 @@ def test_similar_texts_are_bounded_in_number_and_length():
     assert (len(problem['similar_problems']), problem['similar_count']) == (3, 7)
     assert {len(text) for text in problem['similar_problems']} == {200}
     assert len(problem['problem']) == 500
+
+
+def _late_parcel_average(score: object) -> float:
+    """The `Late parcel` problem's average sentiment over a row scored ``score`` and a row scored -0.4."""
+    rows = [_row('a', 'Late parcel', sentiment_score=score), _row('b', 'Late parcel', sentiment_score=Decimal('-0.4'))]
+    [problem] = aggregate_problems(rows, ProblemQuery(threshold=1.0))['categories'][0]['subcategories'][0]['problems']
+    return problem['avg_sentiment']
+
+
+@pytest.mark.parametrize(('score', 'average'), [('0.8', 0.2), (' 0.6 ', 0.1), ('1E-1', -0.15)],
+                         ids=['text', 'padded-text', 'exponent'])
+def test_a_score_stored_as_text_counts_as_its_number(score, average):
+    """A row whose `sentiment_score` a replay stored as text (S) counts as the number it spells, as in the metrics."""
+    assert _late_parcel_average(score) == average
+
+
+@pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', '', None, True],
+                         ids=['words', 'nan', 'infinity', 'minus-infinity', 'empty', 'none', 'a-bool'])
+def test_a_score_that_is_not_a_finite_number_counts_as_zero_as_before(score):
+    assert _late_parcel_average(score) == -0.2

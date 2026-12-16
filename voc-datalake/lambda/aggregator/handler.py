@@ -236,7 +236,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, localcontext
 from enum import Enum
 from itertools import groupby
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
@@ -252,6 +252,7 @@ from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, get_dynamodb_reso
 from shared.batch import batch_lambda_handler
 from shared.data_version import BatchBump, bump_data_version
 from shared.dimension_config import DIMENSION_KEY_RE, DIMENSION_VALUE_RE, MAX_DIMENSIONS, MAX_TAGS
+from shared.dynamo_values import finite_number_in
 from shared.earliest_date import earliest_date_from_item, lower_watermark_request, parse_iso_date
 
 # The persona axis, declared in the data layer because BOTH sides of it spend the
@@ -1129,15 +1130,8 @@ def _image_score(item: dict) -> Decimal:
     if is_app_feedback(item):
         return Decimal('0')
     stored = item.get('sentiment_score', Decimal('0'))  # returned as stored unless it is finite numeric text
-    text = stored
-    if isinstance(text, str):
-        try:
-            parsed = Decimal(text.strip())
-        except InvalidOperation:
-            return stored
-        if parsed.is_finite():
-            return parsed
-    return stored
+    parsed = finite_number_in(stored)   # (shared/dynamo_values.py: the one rule, Problem Analysis's too)
+    return stored if parsed is None else parsed
 
 
 def counter_dimensions(item: dict) -> list[tuple[str, str]]:

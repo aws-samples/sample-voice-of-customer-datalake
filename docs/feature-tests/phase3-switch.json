@@ -278199,6 +278199,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.609.00",
+      "aliases": [
+        "7.609.0"
+      ],
+      "title": "Problem Analysis counted a sentiment score stored as text as 0 (main's 7.09.02, ported): a row a replay stored before 7.602.00 holds sentiment_score as S (#600), and GET /feedback/problems averaged i…",
+      "source": {
+        "changelog": "7.609.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_problem_aggregation.py::test_a_score_stored_as_text_counts_as_its_number[text]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f23e7e1ebec81381e8454790707636092d0165073f89a017bf3bea403dd3a61c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_problem_aggregation.py::test_a_score_that_is_not_a_finite_number_counts_as_zero_as_before[words]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f23e7e1ebec81381e8454790707636092d0165073f89a017bf3bea403dd3a61c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

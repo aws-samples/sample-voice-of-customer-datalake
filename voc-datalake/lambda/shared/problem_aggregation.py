@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Final
 
+from shared.dynamo_values import finite_number_in
 from shared.problem_clustering import merge_by_similarity
 
 __all__ = [
@@ -142,8 +143,13 @@ def _problem(item: Mapping[str, Any]) -> str:
 
 
 def _score(item: Mapping[str, Any]) -> float:
+    """A review's sentiment score as a float: a number as stored, text that spells a finite number as that number (a
+    replay stored before 7.602.00 can hold it as S, #600; ``dynamo_values.finite_number_in``), anything else 0."""
     value = item.get('sentiment_score')
-    return float(value) if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool) else 0.0
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        return float(value)
+    parsed = finite_number_in(value)
+    return 0.0 if parsed is None else float(parsed)
 
 
 def _clip(text: str) -> str:
