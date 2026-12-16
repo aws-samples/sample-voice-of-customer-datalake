@@ -1,12 +1,12 @@
 ---
 item: 7.578.00
 test: voc-datalake/lib/stacks/engineering-bus.test.ts::the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
-digest: 507f816f672e8d24b5b3245f0a12ce8c07a8a316bea03afed01b8ebdaa51cd2b
+digest: 09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 76ca25ebf
+tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-the board's role loses its freeze-row, mark and guard GetItems, so the board's freeze read is denied and every write fails closed
+The board's role loses its freeze-row, mark and guard GetItems, so the board's freeze read is denied and every write fails closed.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/engineering-bus.ts b/voc-datalake/lib/stacks/engineering-bus.ts
 --- a/voc-datalake/lib/stacks/engineering-bus.ts
 +++ b/voc-datalake/lib/stacks/engineering-bus.ts
-@@ -379,7 +379,7 @@
+@@ -400,7 +400,7 @@
      grantKeyThrough(role, props.kmsKey, ['s3'], ['kms:Decrypt']);
      this.bus.grantPutEventsTo(role);
      // M3's freeze and the move (3g3-c Option A's rest, slice 2): the three rows, each its own GetItem, read only
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/stacks/engineering-bus.ts b/voc-datalake/lib/stack
 ```
      × reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 8ms
  Test Files  1 failed (1)
-      Tests  1 failed | 35 skipped (36)
+      Tests  1 failed | 38 skipped (39)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
 AssertionError: expected [] to strictly equal [ { …(2) }, { …(2) }, { …(2) } ]
@@ -89,30 +89,32 @@ AssertionError: expected [] to strictly equal [ { …(2) }, { …(2) }, { …(2)
 -     ],
 -     "condition": {
 -       "ForAllValues:StringEquals": {
+-         "dynamodb:Attributes": [
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `engineering-bus.ts` was copied back and compared byte-identical to the staged file:
+After `engineering-bus.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 35 skipped (36)
-```
-
-```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 35 skipped (36)
+      Tests  1 passed | 38 skipped (39)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 35 skipped (36)
+      Tests  1 passed | 38 skipped (39)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 38 skipped (39)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -124,3 +126,4 @@ After `engineering-bus.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the break (the board's role loses its freeze-row, mark and guard GetItems, so the board's freeze read is denied and every write fails closed), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes, 76ca25ebf) (at 76ca25ebf, tree 5ad22071): train 61 (its landing fixes, 76ca25ebf) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

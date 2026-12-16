@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review
-digest: 694bacc1af9c2d8d30013c898d762c899bd87f848c6dcef868c741888c9d75c2
+digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 76ca25ebf
+tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A plan reviewer's task counts any review it lists, not only its own holder's, so
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -109,1 +109,1 @@
+@@ -138,1 +138,1 @@
 -             and match['run'] == run_id and task.agent and match['agent'] == task.agent]
 +             and match['run'] == run_id]  # voc-eval2 break
 ```
@@ -44,14 +44,14 @@ A plan reviewer's task counts any review it lists, not only its own holder's, so
 
 ```
 __ test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review ___
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:272: in test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:429: in test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review
     assert not tools.call('post_task', REVIEW_POST).error
 E   assert not True
 E    +  where True = ToolResult(text="post_task refused: the newest plan is the one the plan reviewer asked to change: its planner writes i...nded without writing it, finish saying so: a person decides", error=True, finished=None, checkpoint=None, paused=False).error
 E    +    where ToolResult(text="post_task refused: the newest plan is the one the plan reviewer asked to change: its planner writes i...nded without writing it, finish saying so: a person decides", error=True, finished=None, checkpoint=None, paused=False) = call('post_task', {'role': 'plan-reviewer', 'title': 'Review the plan', 'instructions': 'Review the plan: see the board.', 'step': 'check'})
-E    +      where call = <engineering.runtime.harness.tools.ToolBox object at 0xe7439f738e10>.call
+E    +      where call = <engineering.runtime.harness.tools.ToolBox object at 0xe35e86ecc550>.call
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 5ad22071 at 76ca25ebf (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

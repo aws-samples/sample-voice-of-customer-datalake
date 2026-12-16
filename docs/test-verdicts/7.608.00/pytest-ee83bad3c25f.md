@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on
-digest: 694bacc1af9c2d8d30013c898d762c899bd87f848c6dcef868c741888c9d75c2
+digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 76ca25ebf
+tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ write_plan no longer counts the plans already under its prefix, so after a crash
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -205,1 +205,1 @@
+@@ -239,1 +239,1 @@
 -        written = len(_listed(context, prefix))   # (its own attempt's plans alone)
 +        written = 0  # voc-eval2 break
 ```
@@ -44,13 +44,13 @@ write_plan no longer counts the plans already under its prefix, so after a crash
 
 ```
 ___ test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on ____
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:185: in test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:342: in test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on
     assert f'{prefix}plan-002.json' in w.store.objects
 E   assert 'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/_plan/attempt-1/plan-002.json' in {'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/_plan/attempt-1/...shows \\"2 h\\".", "out_of_bounds": "The minutes format.", "role": "builder", "title": "Hours in a duration label"}]}'}
 E    +  where {'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/_plan/attempt-1/...shows \\"2 h\\".", "out_of_bounds": "The minutes format.", "role": "builder", "title": "Hours in a duration label"}]}'} = FakeStore(objects={'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/ccccccccccccccccccccccccccccccccccccccc...".", "out_of_bounds": "The minutes format.", "role": "builder", "title": "Hours in a duration label"}]}'}, prefixes=[]).objects
-E    +    where FakeStore(objects={'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/ccccccccccccccccccccccccccccccccccccccc...".", "out_of_bounds": "The minutes format.", "role": "builder", "title": "Hours in a duration label"}]}'}, prefixes=[]) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...plan_a_crashed_session_0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-549/test_a_plan_a_crashed_session_0/home').store
+E    +    where FakeStore(objects={'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/ccccccccccccccccccccccccccccccccccccccc...".", "out_of_bounds": "The minutes format.", "role": "builder", "title": "Hours in a duration label"}]}'}, prefixes=[]) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...lan_a_crashed_session_0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-1118/test_a_plan_a_crashed_session_0/home').store
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
@@ -59,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.16s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 5ad22071 at 76ca25ebf (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

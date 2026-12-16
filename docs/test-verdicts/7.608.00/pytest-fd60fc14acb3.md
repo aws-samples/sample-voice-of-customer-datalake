@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data
-digest: 694bacc1af9c2d8d30013c898d762c899bd87f848c6dcef868c741888c9d75c2
+digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 76ca25ebf
+tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,9 @@ read_plan takes the oldest plan of the run instead of the newest. In the scratch
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -87,1 +87,1 @@
--                                       key=lambda item: (item[1], item[0]), reverse=True)
-+                                       key=lambda item: (item[1], item[0]), reverse=False)  # voc-eval2 break
+@@ -120,1 +120,1 @@
+-    _order, key = max(plans)
++    _order, key = min(plans)  # voc-eval2 break
 ```
 
 ## Red
@@ -46,10 +46,10 @@ read_plan takes the oldest plan of the run instead of the newest. In the scratch
 ____ test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data ____
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:111: in test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data
     assert 'The second plan.' in read.text
-E   assert 'The second plan.' in '<<<DATA plan:hunter-1 c6cd4bc411f562fe>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-1 c6cd4bc411f562fe>>>'
-E    +  where '<<<DATA plan:hunter-1 c6cd4bc411f562fe>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-1 c6cd4bc411f562fe>>>' = ToolResult(text='<<<DATA plan:hunter-1 c6cd4bc411f562fe>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-1 c6cd4bc411f562fe>>>', error=False, finished=None, checkpoint=None, paused=False).text
+E   assert 'The second plan.' in '<<<DATA plan:hunter-1 1940cf390e3f202b>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-1 1940cf390e3f202b>>>'
+E    +  where '<<<DATA plan:hunter-1 1940cf390e3f202b>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-1 1940cf390e3f202b>>>' = ToolResult(text='<<<DATA plan:hunter-1 1940cf390e3f202b>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-1 1940cf390e3f202b>>>', error=False, finished=None, checkpoint=None, paused=False).text
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_reads_the_newest_plan_of_its_run_fenced_as_data
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at 76ca25ebf: the Break above is the earlier one's rule on 7.608.00's plan-tools landing fix (newest_plan now picks by one max over a tuple of the time and the agent, attempt and plan numbers); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 5ad22071 at 76ca25ebf (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
