@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "e8cc9a8fe7848b3435c632903691cceea9043bf0a5c62e2ac51719074a080813",
+      "templateSha256": "3f8a13b1b89157ff1a94d8856f5512439f57f17eabe692cbfd1ea2b373c6dbb3",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -331,7 +331,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "f96f6c3aef7424654ca5cc1de6c0ad530519d9f25d9fb51d527b00c5725e82f1",
+      "templateSha256": "ad62b54532e27be6df33f1859ac845f5f7ccb3aa422d2d0bf01c65d9b8fefe6f",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-agent-heartbeat-schedule-<AWS::AccountId>-<AWS::Region>",
