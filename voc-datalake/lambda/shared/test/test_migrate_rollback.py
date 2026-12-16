@@ -15,6 +15,7 @@ from typing import Any
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
@@ -91,7 +92,10 @@ class Rollback:
         """voc-projects' TTL as read: ``ttl``, or each of ``ttls`` in turn (the last repeats), else on."""
         self.ttl_reads = getattr(self, 'ttl_reads', 0) + 1
         answers = self.answers.get('ttls', [self.answers.get('ttl', TTL_ON)])
-        return answers.pop(0) if len(answers) > 1 else answers[0]
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, Exception):
+            raise answer   # a read that fails
+        return answer
 
     def _release(self) -> str | None:
         """What differs from the release: ``release``, or each of ``releases`` in turn (the last repeats)."""
@@ -722,18 +726,74 @@ def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkey
 
 
 @pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
-def test_a_rollback_with_voc_projects_ttl_off_refuses_before_anything_is_written(script, monkeypatch, apply):
-    """(7.610.00, voc-lead's 19:40) M4 reads the TTL in its checks before its undo, its dry run too: the undo takes a
-    route past its ``ttl`` for an expiry, which holds only once DynamoDB sweeps voc-projects."""
+def test_a_rollback_with_voc_projects_ttl_off_goes_on(script, monkeypatch, apply):
+    """(7.610.00, voc-lead's 21:28) The way back is never closed by the TTL: nothing the rollback does needs
+    DynamoDB's sweep, so off, it rolls back, its dry run alike."""
     world = Rollback(script, monkeypatch, ttl=TTL_OFF)
 
     report = world.run(apply=apply)
 
-    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_ttl_on'), report
+    assert (report.get('status'), report.get('outcome')) == (
+        'ready', 'rolled_back' if apply else 'would_roll_back'), report
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report(script, monkeypatch, apply):
+    world = Rollback(script, monkeypatch, ttl=TTL_OFF)
+
+    report = world.run(apply=apply)
+
+    assert report.get('ttl_warning') == 'projects_ttl_on'
     assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
-    assert world.log == []   # nothing compared, undone or written
-    assert world.fake.writes() == []   # no lock taken, no run recorded
-    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_rollback_whose_ttl_read_fails_goes_on_and_names_it(script, monkeypatch):
+    """(7.610.00) A read that fails (no DescribeTimeToLive grant) never closes the way back: named, not the run's
+    error."""
+    world = Rollback(script, monkeypatch)
+    world.answers['ttls'] = [ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}},
+                                         'DescribeTimeToLive')]
+
+    report = world.run()
+
+    assert (report.get('outcome'), report.get('ttl_warning'), report.get('ttl_detail')) == (
+        'rolled_back', 'projects_ttl_on', 'not read: AccessDeniedException'), report
+
+
+def test_a_rollback_on_an_unwired_ttl_names_it_and_goes_on(script, monkeypatch):
+    """(7.610.00) An unwired reader answers None: taken as off, named, and the rollback goes on."""
+    world = Rollback(script, monkeypatch, ttl=None)
+
+    report = world.run()
+
+    assert (report.get('outcome'), report.get('ttl_warning')) == ('rolled_back', 'projects_ttl_on'), report
+
+
+def test_a_rollback_names_no_ttl_turned_on_again_by_the_lock(script, monkeypatch):
+    """(7.610.00) Off in the dry checks, on under the lock: the report is the lock's reading, no warning."""
+    world = Rollback(script, monkeypatch, ttls=[TTL_OFF, TTL_ON])
+
+    report = world.run()
+
+    assert (report.get('outcome'), 'ttl_warning' in report) == ('rolled_back', False), report
+
+
+def test_a_rollback_with_voc_projects_ttl_off_lifts_the_freeze(script, monkeypatch):
+    """(7.610.00, voc-lead's 21:28) With the TTL off the undo runs and the freeze is lifted: writes open again."""
+    world = Rollback(script, monkeypatch, ttl=TTL_OFF)
+
+    world.run()
+
+    assert 'unroute:apply' in world.log
+    assert len(_calls(world, 'delete_freeze')) == 1
+
+
+def test_a_rollback_with_the_ttl_on_names_no_warning(script, monkeypatch):
+    world = Rollback(script, monkeypatch)
+
+    report = world.run()
+
+    assert (report.get('outcome'), 'ttl_warning' in report, 'ttl_detail' in report) == ('rolled_back', False, False)
 
 
 def test_a_ttl_turned_off_during_the_rollback_never_holds_the_freeze_once_the_undo_is_done(script, monkeypatch):
@@ -750,20 +810,15 @@ def test_a_ttl_turned_off_during_the_rollback_never_holds_the_freeze_once_the_un
 
 
 def test_the_rollback_reads_the_ttl_again_under_the_lock(script, monkeypatch):
-    """(7.610.00, voc-lead's 20:27) As resume does: turned off between the dry checks and the take, the rollback is
-    refused under the lock before its comparison or undo, the freeze kept and the lock released."""
+    """(7.610.00) As resume does: turned off between the dry checks and the take, the rollback's report names it as
+    read under the lock, and the rollback goes on (voc-lead's 21:28)."""
     world = Rollback(script, monkeypatch, ttls=[TTL_ON, TTL_OFF])
 
     report = world.run()
 
-    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_ttl_on'), report
-    assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
-    assert (report.get('workspace_id'), report.get('freeze_holder')) == (OURS, FREEZE_HOLDER)
+    assert (report.get('status'), report.get('outcome'), report.get('ttl_warning')) == (
+        'ready', 'rolled_back', 'projects_ttl_on'), report
     assert world.ttl_reads == 2
-    assert world.log == []   # nothing compared, undone or written back
-    assert _calls(world, 'delete_freeze') == []
-    held = [call[0] for call in world.fake.calls if call[0] in ('take', 'release')]
-    assert held == ['take', 'release']   # read under the run's own hold, which it lets go
 
 
 def test_a_dry_run_reads_the_ttl_once(script, monkeypatch):

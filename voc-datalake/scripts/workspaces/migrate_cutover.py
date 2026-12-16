@@ -298,8 +298,8 @@ class Store:
     #: it is not wired, so the rollback refuses.
     projects_switch_on: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
     #: (7.610.00) voc-projects' ``TimeToLiveDescription`` read again (M1's ``read_projects_ttl``): resume, before it
-    #: opens writes, and M4's rollback, before its undo, refuse unless it is on (``ttl_refusal``). Unwired reads
-    #: None, so both refuse ``projects_ttl_on``.
+    #: opens writes, refuses unless it is on (``ttl_refusal``) before its step 7 begins; a begun step 7 and M4's
+    #: rollback, before its undo, name it off (``ttl_warning``) and go on. Unwired reads None: taken as off.
     projects_ttl: Callable[[], Mapping[str, Any] | None] = lambda: None
 
 
@@ -924,8 +924,9 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
     is M4's rollback), the checkout not the release deployed (``release_not_deployed``: M1's release check read again,
     the hold's deploy changing every function) or a function of the stacks without the projects' switch, or its
     update not finished (``projects_switch_off``, each named: the route split, slice B), or voc-projects' TTL off
-    (``projects_ttl_on``, 7.610.00: step 7's routes take a row past its ``ttl`` for an expiry), each read again under
-    the lock. A dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
+    before step 7 began (``projects_ttl_on``, 7.610.00: step 7's routes take a row past its ``ttl`` for an expiry;
+    once begun, step 7 is forward-only and the report names it, ``ttl_warning``), each read again under the lock. A
+    dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
     the row read again, then ``opening(held, holder, default, freeze_holder)`` (``migrate_opening.resumed_opening_for``:
     step 7), its freeze holder the held run's (the close's transaction checks that row and this run's live hold).
     Its report is the run's: the opening kept as codes, the freeze as ``lifted`` finds it (never lifted under the
@@ -938,19 +939,20 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
     if checked.get('opening_begun'):
         shown['opening_begun'] = True   # step 7 began in an earlier resume: taken whatever the hold's end
     if not apply:
-        return report(m1.READY, outcome=WOULD_RESUME, **shown)
+        return report(m1.READY, outcome=WOULD_RESUME, **shown, **ttl_warned(checked))
 
     def work() -> dict[str, Any]:
         again = _resume_checks(store, now)   # read again under the lock: an unfreeze, a rollback, the hold's end
         if 'status' in again:
             return report(**again)
+        told = {**shown, **ttl_warned(again)}   # the TTL as read under the lock
         held = held_store(m2_store, holder, store.renew_lock, delta=str(again['freeze_holder']))
         after = opening(held, holder, str(again['workspace_id']), str(again['freeze_holder']))
         kept = _opening_kept(after)
         if after.get('status') != m1.READY:
             status, reason = _stopped(after, OPENING_STOPPED)
-            return report(status, reason=reason, **_opening_stop_fields(kept), **shown)
-        return report(m1.READY, outcome=RESUMED, opening=kept, **shown)
+            return report(status, reason=reason, **_opening_stop_fields(kept), **told)
+        return report(m1.READY, outcome=RESUMED, opening=kept, **told)
 
     def resumed() -> dict[str, Any]:
         # the hold's alarm deleted only once the freeze is lifted (7.534.00): a lift that failed keeps the row, and
@@ -993,16 +995,41 @@ def _deploy_checks(store: Store, held: dict[str, Any]) -> dict[str, Any]:
     off = store.projects_switch()
     if off:
         return {'status': m1.REFUSED, 'reason': PROJECTS_SWITCH_OFF, 'switch_off': list(off), **shown}
-    ttl = ttl_refusal(store)   # (7.610.00) a hold deploy without -c enableProjectsTtl=true turns it off
+    # (7.610.00) a hold deploy without -c enableProjectsTtl=true turns the TTL off: refused before step 7 begins; a
+    # begun step 7 is forward-only, so it goes on and names it (a refusal there would hold the freeze, writes
+    # answering 503, until DynamoDB lets the TTL on again, about an hour after it went off)
+    if held.get('opening_begun'):
+        return {**held, **ttl_warning(store)}
+    ttl = ttl_refusal(store)
     return held if ttl is None else {**ttl, **shown}
 
 
 def ttl_refusal(store: Store) -> dict[str, Any] | None:
     """(7.610.00) None while voc-projects' TTL is on, on ``ttl`` (M1's ``projects_ttl_check``, read again through
-    ``store.projects_ttl``), else the refusal by M1's check's name with what it read: M3's routes, the rollback's undo
-    and the delta take a row past its ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table."""
+    ``store.projects_ttl``), else the refusal by M1's check's name with what it read: M3's routes take a row past its
+    ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table. Only resume before its step 7 refuses by
+    it; a begun step 7 and M4's rollback name it instead (``ttl_warning``)."""
     check = m1.projects_ttl_check(store.projects_ttl())
     return None if check.passed else {'status': m1.REFUSED, 'reason': PROJECTS_TTL_ON, 'ttl_detail': check.detail}
+
+
+def ttl_warned(checked: Mapping[str, Any]) -> dict[str, Any]:
+    """The TTL's warning in a run's checks (``ttl_warning``'s keys), for its report; empty when none."""
+    return {key: checked[key] for key in (TTL_WARNING, 'ttl_detail') if key in checked}
+
+
+def ttl_warning(store: Store) -> dict[str, Any]:
+    """(7.610.00) Empty while voc-projects' TTL is on, else its warning by the same name (``ttl_warning``:
+    ``projects_ttl_on``) with what it read (``ttl_detail``), for a run that must go on: a begun step 7 (forward-only)
+    and M4's rollback (the way back, which no ``ttl`` it reads makes unsafe), so a TTL off never closes every way out
+    of a freeze. A store that cannot answer (unwired: None) reads as off, and a read that fails (no
+    ``dynamodb:DescribeTimeToLive``, throttling) is named too (``ttl_detail``: ``not read: <code>``), never the run's
+    error. Redeploy with ``-c enableProjectsTtl=true`` once DynamoDB allows it (docs/multi-workspace.md's runbook)."""
+    try:
+        refused = ttl_refusal(store)
+    except (ClientError, BotoCoreError) as error:
+        return {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': f'not read: {_aws_code(error)}'}
+    return {} if refused is None else {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': refused['ttl_detail']}
 
 
 def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
@@ -1300,8 +1327,9 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # holds every function to the checkout's release (M3-2's 503s and (e4)'s route split, 7.551.00, deployed), with
 # voc-projects' TTL on (7.552.00's flag; M1's ``projects_ttl_on`` since 7.610.00, a check beside the release check)
 # and the flip's backfill preflight (7.558.00); the projects' switch must be off. ``resume`` reads the TTL again
-# before it opens writes (``ttl_refusal``), and M4's rollback before its undo, each in its dry checks and again under
-# the lock (the rollback never at its lift or on its tail).
+# before it opens writes, in its dry checks and again under the lock: off, it refuses (``ttl_refusal``) before step 7
+# begins and only names it (``ttl_warning``) once step 7 has begun; M4's rollback names it before its undo and goes on
+# (never at its lift or on its tail), so a TTL off never closes every way out of a freeze.
 # ``resume --apply`` reads the release check again and needs the switch on every function (``_deploy_checks``).
 #: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
 #: would fail on it too; the counters' aggregator reads it at import).
@@ -1312,8 +1340,11 @@ RUN_APPLY_NEEDS_HOLD: Final = 'run_apply_needs_hold'
 #: resume's refusals of the hold's deploy (``_deploy_checks``), and their unwired stores' answers.
 RELEASE_NOT_DEPLOYED: Final = 'release_not_deployed'
 PROJECTS_SWITCH_OFF: Final = 'projects_switch_off'
-#: (7.610.00) resume's and M4's rollback's refusal while voc-projects' TTL is off: M1's check's own name.
+#: (7.610.00) resume's refusal before its step 7 while voc-projects' TTL is off: M1's check's own name; a begun
+#: step 7 and M4's rollback report it under ``TTL_WARNING`` and go on.
 PROJECTS_TTL_ON: Final = 'projects_ttl_on'
+#: (7.610.00) The report's key naming a TTL off that did not stop the run (``ttl_warning``).
+TTL_WARNING: Final = 'ttl_warning'
 #: The freeze lifted (``unfreeze``, M4's rollback) only with no function carrying the projects' switch.
 PROJECTS_SWITCH_ON: Final = 'projects_switch_on'
 #: ``_lift``'s answer when a function carries the switch at the run's end (deployed during it): the row kept.

@@ -3955,6 +3955,26 @@ could if the runner freed the lock while frozen.
    M1's release check again (`release_not_deployed`: a checkout with any edit is refused, so the switch is recorded in
    `cdk.context.json` only after `resume` has opened writes) and refuses while any function of the stacks lacks the
    switch or has not finished its update (`projects_switch_off`, each named).
+   **Every deploy during the hold carries `-c enableProjectsTtl=true`** (7.610.00, voc-lead's 21:28). One that did
+   not turned voc-projects' TTL off, and DynamoDB allows one TTL change an hour on a table, so for about an hour after
+   it any deploy carrying the flag fails its update and rolls back. A TTL off never closes every way out of the
+   freeze: a begun step 7 (forward-only) and M4's rollback name it in their reports (`ttl_warning`, with
+   `ttl_detail`) and go on, since nothing either does needs the sweep. Before step 7, `resume` refuses
+   (`projects_ttl_on`), and the recovery is, in order:
+   1. before the hold's end, wait until an hour has passed since the deploy without the flag;
+   2. redeploy with the flag, beside the hold's own (if it fails on the TTL's change, it is too soon: wait, deploy
+      again);
+   3. run `aws dynamodb describe-time-to-live --table-name <voc-projects>` until it reads `ENABLED`;
+   4. `resume`.
+   If the hold's end comes first (`--hold-max`'s default is an hour), the way out is M4's rollback: its redeploy
+   without the switch leaves the flag out while the hour runs (it would fail the deploy), the rollback names the TTL
+   off and goes on, and once the hour has passed a redeploy with the flag (still without the switch) turns the TTL on
+   again. Once step 7 has begun, the rollback refuses (`opening_begun`) and `resume` is the only way out: with the
+   switch still deployed, `resume` names the TTL off and goes on, then a redeploy with the switch and the flag once the
+   hour has passed; if a deploy also dropped the switch, redeploy with `-c workspacesNative=true` and without the flag during the hour (with it, the deploy fails
+   and the switch stays off), `resume` names the TTL off and goes on, and once the hour has passed a redeploy with
+   the switch and the flag turns the TTL on again. Until then, rows
+   past their `ttl` (an expired review link's addresses among them) stay unswept: TENETS.md D5.
    A waiting erasure holds the free lock for a moment at each try (taken, the
    hold read, freed): a `resume` refused `migration_lock` then is run again. When step 7's counters' rebuild lands,
    it does not yield to a waiting erasure (as the routes do not). **`--hold-max`** (precondition (d), decided 2026-12-09, from M1's
@@ -4466,8 +4486,11 @@ comparison lands).
   switch (since 7.606.00 it takes no `--accept-erasure-panel-gap`: (e4)'s follow-up closed TENETS.md D5's gap). M4's `rollback --apply`, lifted with it, refuses
   unless the checkout is the release deployed and no function carries the projects' switch, every update finished
   (`projects_switch_on`), both read again right before the freeze's lift; `unfreeze` holds the switch so too: after
-  the hold's deploy, redeploy without it first. **The lifting release's Upgrade notes** (7.598.00's
-  `LIFT_UPGRADE_NOTES`) name question 13 (accepted 2026-12-10: after the move a deployment token routed into default
+  the hold's deploy, redeploy without it first, keeping `-c enableProjectsTtl=true` while the TTL is on (with it off,
+  leave the flag out for the hour DynamoDB refuses a TTL change; the rollback names the TTL off, `ttl_warning`, and
+  goes on; redeploy with the flag once the hour has passed: the runbook above). **The lifting release's Upgrade
+  notes** (7.598.00's `LIFT_UPGRADE_NOTES`) name question 13 (accepted 2026-12-10: after the move a deployment token
+  routed into default
   loses the agents tools, `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`): 7.603.00's do, and
   `lambda/shared/test/test_run_apply_lift_notes.py` holds the lifting release to them. **The projects' switch and
   the hold (the route split's slice B, 7.567.00):** the full deploy with `-c workspacesNative=true` (and, since
@@ -4778,9 +4801,10 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   M3's own, not built); `run --apply` stays refused until they land, and until 7.552.00's two carries: M3's
   precondition reads voc-projects' TTL (`DescribeTimeToLive`: enabled, on `ttl`) and refuses by name when it is off
   (since 7.610.00, M1's `projects_ttl_on`, in the dry run M3's run calls; `resume` reads it again before it opens
-  writes), and M4's rollback reads it before its undo, in its dry checks and again under the lock, never at its lift
-  or on its tail (7.610.00) (the route, the rollback and the delta take a row
-  gone past its `ttl` for an expiry), and M3-3b's
+  writes, refusing before step 7 begins and naming it, `ttl_warning`, once begun), and M4's rollback reads it before
+  its undo, in its dry checks and again under the lock, never at its lift or on its tail, and names it off and goes
+  on (7.610.00) (the route and the delta take a row gone past its `ttl` for an expiry; the rollback's undo counts one
+  expired only when its copy is really gone, so it needs no sweep), and M3-3b's
   verify, the last check and the rollback's and cleanup's comparisons take a recorded row gone past its `ttl` for an
   expiry, never a late write; and until 7.558.00's: the flip's preflight refuses while
   `scripts/projects/backfill_deleted_project_links.py`'s dry run still counts links of deployment deletes finished

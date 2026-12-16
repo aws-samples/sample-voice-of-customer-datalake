@@ -33,13 +33,14 @@ def _with(script, *, release: str | None = None, off: list[str] | None = None) -
     return replace(HeldStore().store(script), release_differs=lambda: release, projects_switch=lambda: list(off or []))
 
 
-def _resumed(script, store, *, apply: bool = True) -> tuple[dict[str, Any], list[str]]:
+def _resumed(script, store, *, apply: bool = True, answer: Any = None) -> tuple[dict[str, Any], list[str]]:
+    """resume's report and the holders step 7 ran under; ``answer`` the opening's (else ready)."""
     opened: list[str] = []
 
     def opening(held, holder: str, _default: str, _freeze_holder: str) -> dict[str, Any]:
         opened.append(holder)
         held.take_lock(holder)
-        return READY
+        return READY if answer is None else answer
 
     report = script.resume_step(store, _m2_store(script, []), apply=apply, holder=HOLDER, now=lambda: NOW,
                                 opening=opening)
@@ -226,10 +227,71 @@ def test_the_ttl_is_read_again_under_the_lock(script):
     assert (report['status'], report.get('reason'), opened, reads['count']) == ('refused', 'projects_ttl_on', [], 2)
 
 
-def test_a_begun_step_7_is_held_to_the_ttl_too(script):
-    """(7.610.00) As to the release and the switch: refused, the freeze standing, until a redeploy with the flag."""
+def _begun(script, ttl: Any) -> Any:
+    """A held run whose step 7 began, its deploy passed, voc-projects' TTL read by ``ttl``."""
     fake = HeldStore(freeze={**FREEZE_ROW, 'hold_until': UNTIL, 'opening_begun_at': NOW.isoformat()})
-    store = replace(fake.store(script), release_differs=lambda: None, projects_switch=list,
-                    projects_ttl=lambda: TTL_OFF)
-    report, opened = _resumed(script, store)
-    assert (report['status'], report.get('reason'), opened) == ('refused', 'projects_ttl_on', [])
+    return replace(fake.store(script), release_differs=lambda: None, projects_switch=list, projects_ttl=ttl)
+
+
+def _turns(*answers: Any) -> Any:
+    """A TTL reader answering each of ``answers`` in turn, the last repeating."""
+    left = list(answers)
+    return lambda: left.pop(0) if len(left) > 1 else left[0]
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_a_begun_step_7_goes_on_with_the_ttl_off(script, apply):
+    """(7.610.00, voc-lead's 21:28) Step 7 is forward-only: a refusal there would hold the freeze, writes answering
+    503, until DynamoDB lets the TTL on again (about an hour)."""
+    report, opened = _resumed(script, _begun(script, lambda: TTL_OFF), apply=apply)
+    assert (report['status'], report.get('outcome'), opened) == (
+        'ready', 'resumed' if apply else 'would_resume', [HOLDER] if apply else []), report
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_a_begun_step_7_names_the_ttl_off_in_its_report(script, apply):
+    report, _ = _resumed(script, _begun(script, lambda: TTL_OFF), apply=apply)
+    assert report.get('ttl_warning') == 'projects_ttl_on'
+    assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
+
+
+def test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock(script):
+    """(7.610.00) The warning is the TTL as read under the lock, where step 7 runs."""
+    report, opened = _resumed(script, _begun(script, _turns(TTL_ON, TTL_OFF)))
+    assert (report.get('outcome'), report.get('ttl_warning'), opened) == ('resumed', 'projects_ttl_on', [HOLDER])
+
+
+def test_a_begun_step_7_names_no_ttl_turned_on_again_by_the_lock(script):
+    """(7.610.00) Off in the dry checks, on under the lock: the report is the lock's reading, no warning."""
+    report, _ = _resumed(script, _begun(script, _turns(TTL_OFF, TTL_ON)))
+    assert (report.get('outcome'), 'ttl_warning' in report) == ('resumed', False), report
+
+
+def test_a_begun_step_7_with_the_ttl_on_names_no_warning(script):
+    report, _ = _resumed(script, _begun(script, lambda: TTL_ON))
+    assert (report.get('outcome'), 'ttl_warning' in report, 'ttl_detail' in report) == ('resumed', False, False)
+
+
+def test_a_begun_step_7_that_stops_still_names_the_ttl_off(script):
+    """(7.610.00) An opening that stops keeps the warning in its report: the rerun's operator sees it too."""
+    answer = {'status': 'refused', 'reason': 'counters_rebuild_failed'}
+    report, opened = _resumed(script, _begun(script, lambda: TTL_OFF), answer=answer)
+    assert (report['status'], report.get('reason'), opened) == ('refused', 'opening_stopped', [HOLDER]), report
+    assert report.get('ttl_warning') == 'projects_ttl_on'
+
+
+def test_a_begun_step_7_whose_ttl_read_fails_goes_on_and_names_it(script):
+    """(7.610.00) A read that fails (no DescribeTimeToLive grant) never closes the way out: named, not the run's
+    error."""
+    def denied() -> Any:
+        raise ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'DescribeTimeToLive')
+
+    report, opened = _resumed(script, _begun(script, denied))
+    assert (report.get('outcome'), report.get('ttl_warning'), report.get('ttl_detail'), opened) == (
+        'resumed', 'projects_ttl_on', 'not read: AccessDeniedException', [HOLDER]), report
+
+
+def test_a_begun_step_7_on_an_unwired_store_names_the_ttl(script):
+    """(7.610.00) An unwired reader answers None: taken as off, named, and step 7 goes on."""
+    report, _ = _resumed(script, _begun(script, lambda: None))
+    assert (report.get('outcome'), report.get('ttl_warning')) == ('resumed', 'projects_ttl_on'), report

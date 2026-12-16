@@ -41,17 +41,27 @@ the platform package version.
   and routes would take a row gone past its `ttl` for an expiry DynamoDB had not swept. `DISABLED` and `DISABLING` say
   to deploy with the flag, `ENABLING` to run again once it is `ENABLED`; TTL on another attribute, or no answer, also
   refuses. M3's `resume` reads it again before it opens writes, and M4's rollback before its undo (never at its lift
-  or on its tail), each in its dry checks and again under the lock
-  (`migrate_cutover.py` `ttl_refusal`, the store's `projects_ttl`): each refuses by the same name, `projects_ttl_on`,
-  with what it read; a store that cannot read it refuses too. Under its lock the rollback now reads the release and the
-  switch again too, before its comparison, as resume does (a deploy in the gap no longer reaches the undo), and so
+  or on its tail), each in its dry checks and again under the lock (`migrate_cutover.py`, the store's
+  `projects_ttl`). Only `resume` before its step 7 refuses by it (`ttl_refusal`: `projects_ttl_on`, with what it
+  read; a store that cannot read it refuses too). A begun step 7 (forward-only) and the rollback (the way back,
+  whose undo counts a link past its `ttl` expired only when its copy is really gone, its comparison judging a row by
+  its `ttl`'s value, never by the sweep) name it in their reports (`ttl_warning`: `projects_ttl_on`, with
+  `ttl_detail`; a store that cannot read it, `not read: <code>`) and go on: a refusal there left a freeze with no way
+  out, writes answering 503, for the hour DynamoDB takes to let the TTL on again (voc-lead's 21:28). The runbook
+  (docs/multi-workspace.md, docs/deployment.md's flag row): every deploy during the hold carries the flag. One that
+  did not is recovered, in order: an hour after it (DynamoDB fails a TTL change sooner), a redeploy with the flag,
+  `describe-time-to-live` reading `ENABLED`, then `resume`; if the hold ends first, the rollback, its redeploy
+  leaving the flag out during that hour; after a begun step 7, a redeploy with the switch and without the flag during
+  that hour, then `resume`. Under its lock the rollback now reads the release and the switch again too, before its
+  comparison, as resume does (a deploy in the gap no longer reaches the undo), and so
   does its tail, before it drops the saved links. migrate_cutover.py's note and docs/multi-workspace.md's now hold.
   The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
   row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
   still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring
   to voc-projects, M2's dry run without it, `wired_dry_run` handing the flag on), test_migrate_copy_script.py (M2 asks
-  no TTL), test_migrate_resume_switch.py and test_migrate_rollback.py (refused with the TTL off, nothing opened or
-  written; off between the dry checks and the take, refused under the lock; in the rollback, a release or a switch
+  no TTL), test_migrate_resume_switch.py (refused with the TTL off before step 7, nothing opened, again under the
+  lock; a begun step 7 going on and naming it, as read under the lock), test_migrate_rollback.py (the TTL off named
+  and the rollback finishing, its dry run alike, as read under the lock; in the rollback, a release or a switch
   deployed in that gap refused there too, its tail's switch alike), test_migrate_cutover_script.py (the
   store's reader on moto, an unwired one refusing); red first: the dry run
   had no such check.
