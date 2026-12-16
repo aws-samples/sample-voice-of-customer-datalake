@@ -145,6 +145,39 @@ def run_keys(context: Built, prefix: str, limit: int) -> list[tuple[str, str]]:
     return found[:limit]
 
 
+#: The pages of a folder's delimited listing read (S3's 1,000 a page): a run's agents' folders (the board numbers at
+#: most 999 agents a run), or an agent's package folders at a commit (gate_tools' ``MAX_PACKAGES`` caps those apart).
+MAX_FOLDER_PAGES: Final = 2
+
+
+def folders_under(context: Built, prefix: str, name: re.Pattern[str]) -> list[str] | None:
+    """The folders right under ``prefix`` (``<prefix><folder>/``) whose name ``name`` matches (its trailing '/'
+    included), from the listing delimited at '/' (S3's ``CommonPrefixes``), every page; None past
+    ``MAX_FOLDER_PAGES`` pages, never a part of them read as the whole."""
+    folders: list[str] = []
+    token: str | None = None
+    for _page in range(MAX_FOLDER_PAGES):
+        page = context.store.list(prefix, token, '/')
+        folders += [folder for item in page.get('CommonPrefixes', [])
+                    if (folder := str(item.get('Prefix', ''))).startswith(prefix)
+                    and name.fullmatch(folder[len(prefix):])]
+        token = page.get('NextContinuationToken')
+        if not token:
+            return folders
+    return None
+
+
+def keys_under(context: Built, prefixes: Sequence[str], cap: int) -> list[tuple[str, str]] | None:
+    """Every key under each of ``prefixes``, each listed to its last page, with its time; None past ``cap`` keys
+    together, never a part of them read as the whole."""
+    found: list[tuple[str, str]] = []
+    for prefix in prefixes:
+        found += run_keys(context, prefix, cap + 1 - len(found))
+        if len(found) > cap:
+            return None
+    return found
+
+
 def _shards(arguments: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(check_sparse_path(path) for path in listed(arguments, 'shards', MAX_SHARDS, str, 'repository paths'))
 

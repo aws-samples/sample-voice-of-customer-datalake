@@ -14,7 +14,7 @@ from engineering.runtime.harness import role_tools
 from engineering.runtime.harness.plan_tools import MAX_PLANNER_KEYS, MAX_PLANS, NO_PLAN, NO_PLAN_APPROVED
 from engineering.runtime.harness.tools import ToolBox
 from engineering.runtime.outputs import PLAN_SCHEMA, REVIEW_ROLES, PlanError, plan_record
-from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, opened, world
+from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, opened, paged, timed, world
 
 TASK = {'id': 'T1', 'role': 'builder', 'title': 'Hours in a duration label', 'objective': 'A duration of 2h shows "2 h".',
         'files': ['src/duration.js'], 'acceptance_test': 'node --test test/duration.test.js',
@@ -24,33 +24,15 @@ PLAN = {'requirements': [{'id': 'R1', 'text': 'A duration label shows its hours.
 
 
 def _role(tmp_path: Any, role: str) -> Any:
-    """``role``'s session on its bundled template (its card's tools as the tool policy), its store listing the run as
-    S3 answers a delimited listing too (``_with_folders``)."""
+    """``role``'s session on its bundled template (its card's tools as the tool policy); its store answers a
+    delimited listing as S3 does (harness_fakes ``FakeStore.list``)."""
     from engineering.skills.templates import bundled
     w = world(tmp_path, role=role)
     template = bundled().skill(role)
     assert template is not None
     w.session = type(w.session)(context=w.session.context, tools=ToolBox(w.session.context, skill=template.skill),
                                 inbox=w.session.inbox, store=w.session.store)
-    _with_folders(w)
     return w
-
-
-def _with_folders(w: Any) -> None:
-    """The fake store's listing with S3's ``Delimiter`` (7.610.00: the plan tools find the run's planner agents by
-    their folders): the keys past the delimiter rolled up into ``CommonPrefixes``, the rest in ``Contents``."""
-    listed = w.store.list
-
-    def folders(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
-        page = listed(prefix, token)
-        if delimiter is None:
-            return page
-        rest = [(item, str(item['Key'])[len(prefix):]) for item in page['Contents']]
-        rolled = sorted({prefix + tail.split(delimiter, 1)[0] + delimiter for _item, tail in rest if delimiter in tail})
-        return {'Contents': [item for item, tail in rest if delimiter not in tail],
-                'CommonPrefixes': [{'Prefix': folder} for folder in rolled]}
-
-    w.store.list = folders
 
 
 def test_a_plan_is_its_requirements_and_its_tasks_each_bounded():
@@ -151,40 +133,8 @@ def test_two_plans_written_in_one_second_read_the_later_by_its_key(tmp_path: Any
     w = _role(tmp_path, 'plan-reviewer')
     _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The first plan.'}))
     _put_plan(w, 'hunter-1', 'plan-002.json', plan_record({**PLAN, 'summary': 'The second plan.'}))
-    _timed(w, {}, default='2026-11-16T10:00:00Z')
+    timed(w.store, {}, default='2026-11-16T10:00:00Z')
     assert 'The second plan.' in w.session.tools.call('read_plan', {}).text
-
-
-def _paged(w: Any, size: int = 1_000) -> None:
-    """The store's listing in pages of ``size`` keys with a continuation token, as S3's ListObjectsV2 answers (at
-    most 1,000 a page): the fake's own answers every key in one page. A delimited listing (the agents' folders) is
-    passed on as the fake answers it."""
-    listed = w.store.list
-
-    def paged(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
-        if delimiter is not None:
-            return listed(prefix, token, delimiter)
-        contents = listed(prefix)['Contents']
-        start = int(token or 0)
-        page: dict[str, Any] = {'Contents': contents[start:start + size]}
-        if start + size < len(contents):
-            page['NextContinuationToken'] = str(start + size)
-        return page
-
-    w.store.list = paged
-
-
-def _timed(w: Any, times: dict[str, str], default: str = '2026-11-16T10:01:00Z') -> None:
-    """The store's listing with each key's LastModified from ``times`` (``default`` for the rest), its pages and its
-    folders kept."""
-    listed = w.store.list
-
-    def timed(prefix: str, token: Any = None, delimiter: Any = None) -> dict[str, Any]:
-        page = listed(prefix, token, delimiter)
-        return {**page,
-                'Contents': [{**item, 'LastModified': times.get(item['Key'], default)} for item in page['Contents']]}
-
-    w.store.list = timed
 
 
 def _filler(w: Any, agent: str, count: int, *, in_plans: bool = True) -> None:
@@ -205,8 +155,8 @@ def test_a_newer_plan_listed_after_a_thousand_other_keys_is_the_one_read_never_a
     for n in range(2_500):   # (sorted between plan-001.json and plan-002.json; not a plan's key)
         w.store.objects[f'{older}.part-{n:04d}'] = b'{}'
     newer = _put_plan(w, 'hunter-1', 'plan-002.json', plan_record({**PLAN, 'summary': 'The newer plan.'}))
-    _paged(w)
-    _timed(w, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    paged(w.store)
+    timed(w.store, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     read = w.session.tools.call('read_plan', {})
     assert not read.error, read.text
     assert ('The newer plan.' in read.text, 'The older plan.' in read.text) == (True, False)
@@ -221,12 +171,12 @@ def test_planners_keys_past_the_cap_refuse_by_name_never_an_older_plan(tmp_path:
     w = _role(tmp_path, 'plan-reviewer')
     _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The older plan.'}))
     _filler(w, 'hunter-1', MAX_PLANNER_KEYS)
-    _paged(w)
+    paged(w.store)
     read = w.session.tools.call('read_plan', {})
     assert (read.error, CANNOT_TELL in read.text, 'The older plan.' in read.text) == (True, True, False)
     c, _planner = _coordinating(tmp_path / 'coordinator')
     _filler(c, 'coordinator-1', MAX_PLANNER_KEYS + 1)
-    _paged(c)
+    paged(c.store)
     refused = c.session.tools.call('post_task', REVIEW_POST)
     assert (refused.error, CANNOT_TELL in refused.text) == (True, True)
 
@@ -238,13 +188,13 @@ def test_the_cap_counts_both_planners_keys_together_and_reads_a_plan_at_it_exact
     _put_plan(at_cap, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'Read at the cap.'}))
     _filler(at_cap, 'coordinator-1', 6_000)
     _filler(at_cap, 'hunter-1', MAX_PLANNER_KEYS - 6_001)
-    _paged(at_cap)
+    paged(at_cap.store)
     assert 'Read at the cap.' in at_cap.session.tools.call('read_plan', {}).text
     past = _role(tmp_path / 'past', 'plan-reviewer')
     _put_plan(past, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'One key past.'}))
     _filler(past, 'coordinator-1', 6_000)
     _filler(past, 'hunter-1', MAX_PLANNER_KEYS - 6_000)
-    _paged(past)
+    paged(past.store)
     read = past.session.tools.call('read_plan', {})
     assert (read.error, CANNOT_TELL in read.text, 'One key past.' in read.text) == (True, True, False)
 
@@ -257,7 +207,7 @@ def test_a_planners_keys_beside_its_plans_never_count_toward_the_cap(tmp_path: A
     _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The plan.'}))
     _filler(w, 'hunter-1', MAX_PLANNER_KEYS + 1, in_plans=False)
     _filler(w, 'fixer-1', 3)
-    _paged(w)
+    paged(w.store)
     read = w.session.tools.call('read_plan', {})
     assert (read.error, 'The plan.' in read.text) == (False, True)
     # (a guard, not the red: the listing before this change never named another role's folder either)
@@ -295,7 +245,7 @@ def test_the_run_folders_are_read_every_page_to_a_cap_then_refused_by_their_own_
 
     endless.store.list = never_ends
     read = endless.session.tools.call('read_plan', {})
-    from engineering.runtime.harness.plan_tools import MAX_FOLDER_PAGES
+    from engineering.runtime.harness.coordinator import MAX_FOLDER_PAGES
     assert (read.error, "pages of agents' folders" in read.text, len(folder_reads)) == (True, True, MAX_FOLDER_PAGES)
 
 
@@ -306,7 +256,7 @@ def test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_rea
     older = _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The older plan.'}))
     newer = _put_plan(w, 'hunter-1', 'plan-002.json', {})
     w.store.objects[newer] = b'{"summary": "' + b'x' * (512 * 1024) + b'"}'
-    _timed(w, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    timed(w.store, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     read = w.session.tools.call('read_plan', {})
     assert (read.error, 'the newest plan of the run does not read' in read.text) == (True, True)
     assert 'The older plan.' not in read.text
@@ -337,7 +287,7 @@ def test_the_coordinator_posts_no_review_when_the_newest_plan_does_not_read(tmp_
     first = _first_plan(w)
     newer = _put_plan(w, 'coordinator-2', 'plan-001.json', {})
     w.store.objects[newer] = newest or b'{}'
-    _timed(w, {first: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    timed(w.store, {first: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     if newest is None:
         got = w.store.get
 
@@ -359,7 +309,7 @@ def test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_nam
     w = _role(tmp_path, 'plan-reviewer')
     _put_plan(w, earlier, 'plan-001.json', plan_record({**PLAN, 'summary': 'The earlier agent.'}))
     _put_plan(w, later, 'plan-001.json', plan_record({**PLAN, 'summary': 'The later agent.'}))
-    _timed(w, {}, default='2026-11-16T10:00:00Z')
+    timed(w.store, {}, default='2026-11-16T10:00:00Z')
     assert 'The later agent.' in w.session.tools.call('read_plan', {}).text
 
 

@@ -11,6 +11,8 @@
   every one of the tree the final go judges), as data.
 - ``read_findings`` (the final go): the run's ``voc-finding/1`` shards at the task's commit (the hunters', the commit
   reviewers', the PR reviewers'), as data, bounded.
+- (7.610.00) Both find their agents by the run's folders and list those agents' own prefixes at the commit, every page
+  to the end; past a cap they refuse by name, never an older record, nor a part of the findings read as the whole.
 
 The agent's role reads its run's keys and lists its run's prefix only (engineering-runtime.ts ``ReadCacheAndRun``,
 ``ListRun``), so nothing here reaches another run.
@@ -29,7 +31,15 @@ from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
 from engineering.runtime.checkpoints import run_prefix
-from engineering.runtime.harness.coordinator import Built, Tool, offered, optional, run_keys
+from engineering.runtime.harness.coordinator import (
+    MAX_FOLDER_PAGES,
+    Built,
+    Tool,
+    folders_under,
+    keys_under,
+    offered,
+    optional,
+)
 from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, SEVERITIES
 
 #: The gate packs' place in every image (templates/orchestration/images/*/Dockerfile ``VOC_GATES_DIR``).
@@ -38,12 +48,42 @@ GATES_DIR_ENV: Final = 'VOC_GATES_DIR'
 NOT_FOUND_EXIT: Final = 127
 #: A check's output the model reads at most (its end, where compilers and test runners say what failed).
 MAX_CHECK_OUTPUT: Final = 2_000
-MAX_LISTED: Final = 1_000
 MAX_RECORDS: Final = 5
 MAX_RECORD_BYTES: Final = 512 * 1024
-MAX_SHARDS: Final = 40
+#: (7.610.00: 40 until then, when a cut stopped nothing; now past it the read refuses) The shards read at a commit,
+#: each fetched alone, at most ``MAX_SHARD_BYTES``: every attempt of every hunter's and reviewer's package counts.
+MAX_SHARDS: Final = 200
+#: The findings handed to the final go: one full shard's (role_tools ``MAX_LINES``).
 MAX_FINDINGS: Final = 200
+#: A shard as ``write_findings`` writes it is at most ``MAX_LINES`` lines of ``MAX_LINE_BYTES`` (about 1.6 MiB).
 MAX_SHARD_BYTES: Final = 2 * 1024 * 1024
+#: (7.610.00) The keys each reader lists, every page to the end: the gate runners' under their records at the
+#: commit (each one's ``commits/<sha>/_gate/``), the hunters' and reviewers' under their findings (each one's
+#: ``commits/<sha>/<package>/``, never its checkpoints), from at most ``MAX_PACKAGES`` package folders together. The
+#: list calls: the run's folders' pages, then at most ``MAX_FOLDER_PAGES`` for each gate runner, hunter or reviewer
+#: (the board numbers at most 999 agents a run), then each package's or gate runner's records to the keys' cap. Past
+#: a cap, past ``MAX_SHARD_BYTES`` in a shard, or the run's or an agent's folders past their pages, the reader refuses
+#: by name: never an older record, nor a part of the findings read as the whole, and no GO rests on it (the final go's
+#: skill: a refused read is a NO-GO).
+MAX_GATE_KEYS: Final = 10_000
+MAX_REVIEW_KEYS: Final = 10_000
+MAX_PACKAGES: Final = 200
+_NO_GO: Final = 'no GO can rest on this read'
+RECORDS_PAST_CAP: Final = (f'the run\'s gate runners hold more than {MAX_GATE_KEYS} keys under their records at this '
+                           f'commit, so the newest record cannot be told and none is read: {_NO_GO}.')
+REVIEWS_PAST_CAP: Final = (f'the run\'s hunters and reviewers hold more than {MAX_REVIEW_KEYS} keys under their '
+                           f'findings at this commit, so the findings cannot all be read and none is: {_NO_GO}.')
+PACKAGES_PAST_CAP: Final = (f'the run\'s hunters and reviewers wrote findings in more than {MAX_PACKAGES} package '
+                            f'folders at this commit, so the findings cannot all be read and none is: {_NO_GO}.')
+SHARDS_PAST_CAP: Final = (f'the run holds more than {MAX_SHARDS} findings shards at this commit, so the findings '
+                          f'cannot all be read and none is: {_NO_GO}.')
+SHARD_PAST_BYTES: Final = (f'a findings shard at this commit is over {MAX_SHARD_BYTES // (1024 * 1024)} MiB, so the '
+                           f'findings cannot all be read and none is: {_NO_GO}.')
+FINDINGS_PAST_CAP: Final = (f'the run\'s shards hold more than {MAX_FINDINGS} findings at this commit, so the '
+                            f'findings cannot all be read and none is: {_NO_GO}.')
+#: ``{what}``: the gate records or the findings; ``{where}``: the run's agents' folders or an agent's packages'.
+FOLDERS_PAST_PAGES: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of {{where}} folders, so its {{what}} '
+                             f'cannot all be found and none is read: {_NO_GO}.')
 #: The run workspace's keys in the engineering scope (connectors/identity.py WORKSPACE), escaped.
 _RUNS: Final = 'ws/' + re.escape(WORKSPACE) + '/runs/'
 _RECORD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/gate-runner-[0-9]{1,3}/commits/'
@@ -51,6 +91,11 @@ _RECORD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/gate-runn
 _SHARD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/(?P<agent>(?:hunter|commit-reviewer|'
                                r'pr-reviewer)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/[^_/][^/]*/'
                                r'attempt-[1-9][0-9]{0,3}/[A-Za-z0-9][A-Za-z0-9_.-]{0,121}\.jsonl\Z')
+#: A gate runner's folder in its run, and a hunter's or a reviewer's, as the run's delimited listing names them
+#: (``<run>/<agent>/``); a package's folder at a commit (``commits/<sha>/<package>/``: never ``_checkpoints/``).
+_GATE_RUNNER: Final = re.compile(r'gate-runner-[0-9]{1,3}/\Z')
+_REVIEWER: Final = re.compile(r'(?:hunter|commit-reviewer|pr-reviewer)-[0-9]{1,3}/\Z')
+_PACKAGE: Final = re.compile(r'[^_/][^/]*/\Z')
 
 
 #: Where every image puts the gate packs (templates/orchestration/images/*/Dockerfile).
@@ -139,7 +184,8 @@ def _record_view(key: str, raw: bytes) -> dict[str, Any]:
 
 def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
     """One gate record by ``key`` (a gate runner's of this run at the task's commit), else every one of the tree the
-    final go judges (newest first, at most ``MAX_RECORDS``)."""
+    final go judges (newest first, at most ``MAX_RECORDS``); refused by name past ``MAX_GATE_KEYS`` keys under the
+    gate runners' records, never an older record read as the newest."""
     key = optional(arguments, 'key', 512)
     if key:
         match = _RECORD_KEY.fullmatch(key)
@@ -147,8 +193,11 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
         keys = [key]
     else:
-        keys = [found for found, _at in sorted(run_keys(context, run_prefix(context.run_id), MAX_LISTED),
-                                               key=lambda item: item[1], reverse=True)
+        runners = _folders(context, run_prefix(context.run_id), _GATE_RUNNER, 'gate records', AGENTS_FOLDERS)
+        listed = _keys(context, [f'{runner}commits/{context.commit}/_gate/' for runner in runners], MAX_GATE_KEYS,
+                       RECORDS_PAST_CAP)
+        # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
+        keys = [found for found, _at in sorted(listed, key=lambda item: item[1], reverse=True)
                 if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
     views = [_record_view(found, context.store.get(found, MAX_RECORD_BYTES)) for found in keys[:MAX_RECORDS]]
     if not key and context.gate_tree:
@@ -166,16 +215,58 @@ def _finding(line: str) -> dict[str, Any] | None:
     return {name: row.get(name) for name in ('file', 'line', 'severity', 'rule', 'title', 'evidence')}
 
 
+#: Which folders a ``FOLDERS_PAST_PAGES`` names: the run's agents', or one agent's packages' at the commit.
+AGENTS_FOLDERS: Final = "the run's agents'"
+PACKAGES_FOLDERS: Final = "an agent's packages'"
+
+
+def _folders(context: Built, prefix: str, name: re.Pattern[str], what: str, where: str) -> list[str]:
+    """``coordinator.folders_under``, refused by name (``FOLDERS_PAST_PAGES``) past its pages."""
+    found = folders_under(context, prefix, name)
+    if found is None:
+        raise ValueError(FOLDERS_PAST_PAGES.format(what=what, where=where))
+    return found
+
+
+def _keys(context: Built, prefixes: Sequence[str], cap: int, refusal: str) -> list[tuple[str, str]]:
+    """``coordinator.keys_under``, refused by name (``refusal``) past ``cap``."""
+    found = keys_under(context, prefixes, cap)
+    if found is None:
+        raise ValueError(refusal)
+    return found
+
+
+def _packages(context: Built) -> list[str]:
+    """The hunters' and reviewers' package folders at the task's commit (``<agent>/commits/<sha>/<package>/``),
+    ``PACKAGES_PAST_CAP`` as soon as they are more than ``MAX_PACKAGES`` together."""
+    at = f'commits/{context.commit}/'
+    packages: list[str] = []
+    for agent in _folders(context, run_prefix(context.run_id), _REVIEWER, 'findings', AGENTS_FOLDERS):
+        packages += _folders(context, f'{agent}{at}', _PACKAGE, 'findings', PACKAGES_FOLDERS)
+        if len(packages) > MAX_PACKAGES:
+            raise ValueError(PACKAGES_PAST_CAP)
+    return packages
+
+
 def read_findings(context: Built) -> list[dict[str, Any]]:
-    """The run's findings at the task's commit, by the agent that wrote them, at most ``MAX_FINDINGS``."""
-    shards = [found for found, _at in sorted(run_keys(context, run_prefix(context.run_id), MAX_LISTED))
-              if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit][:MAX_SHARDS]
+    """The run's findings at the task's commit, by the agent that wrote them: every one, or a refusal by name past
+    ``MAX_PACKAGES`` package folders, ``MAX_REVIEW_KEYS`` keys, ``MAX_SHARDS`` shards, ``MAX_SHARD_BYTES`` in a shard
+    or ``MAX_FINDINGS`` findings (never the first of them as all)."""
+    # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
+    shards = [found for found, _at in sorted(_keys(context, _packages(context), MAX_REVIEW_KEYS, REVIEWS_PAST_CAP))
+              if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
+    if len(shards) > MAX_SHARDS:
+        raise ValueError(SHARDS_PAST_CAP)
     findings: list[dict[str, Any]] = []
     for shard in shards:
         agent = shard.split('/')[4]
-        for line in context.store.get(shard, MAX_SHARD_BYTES).decode('utf-8', 'replace').splitlines():
-            row = _finding(line)
-            if row is not None and len(findings) < MAX_FINDINGS:
+        raw = context.store.get(shard, MAX_SHARD_BYTES)   # (at most one byte past the limit: over it, refused)
+        if len(raw) > MAX_SHARD_BYTES:
+            raise ValueError(SHARD_PAST_BYTES)
+        for line in raw.decode('utf-8', 'replace').splitlines():
+            if (row := _finding(line)) is not None:
+                if len(findings) == MAX_FINDINGS:
+                    raise ValueError(FINDINGS_PAST_CAP)
                 findings.append({'by': agent, **row})
     return findings
 

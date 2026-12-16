@@ -66,11 +66,25 @@ the platform package version.
   a value in its return), reported by that name, not `plugins_not_recorded`, both before the run and at the plugins
   route.
 - **The plan check's reviewer counts only the keys under the planners' plans toward its listing cap** (the review
-  follow-up on its cap; `engineering/runtime/harness/plan_tools.py` `_planner_folders`, `_planner_keys`;
+  follow-up on its cap; `engineering/runtime/harness/plan_tools.py` `_planner_keys`;
   `harness/main.py`: the store's `list` takes S3's `Delimiter`): the run's agents' folders are listed first, then only
   each planner agent's own `commits/<sha>/_plan/` prefix, so a long run's checkpoints and logs no longer stop the plan
   check and hand it to a person. A run whose listing holds more than 2,000 agents' folders and top-level files (two S3
   pages) is refused with its own message.
+- **The gate record and findings readers list every page of their own agents' keys, and refuse by name past a cap**
+  (the final go's, and the PR author's record; the plan tools' twin, voc-lead's 12-16 19:33;
+  `engineering/runtime/harness/gate_tools.py` `read_gate_record`, `read_findings`, on `harness/coordinator.py`'s new
+  `folders_under` and `keys_under`, which `plan_tools.py` `_planner_keys` now uses too): they read the run's first
+  1,000 keys and stopped there without a word, so a long run's final go could read an older record as the newest, or
+  miss a finding. Now the gate runners' folders are found by the run's delimited listing and each one's
+  `commits/<sha>/_gate/` is listed to its end; the hunters' and reviewers' package folders at the commit (never their
+  checkpoints, at most 200 together) likewise. Past 10,000 keys (`MAX_GATE_KEYS`, `MAX_REVIEW_KEYS`), 200 package
+  folders, 200 shards (`MAX_SHARDS`, 40 until now, when its cut stopped nothing), a shard of more than 2 MiB or 200
+  findings (the last three were cut without a word), or two pages of folders, the tool refuses by name
+  (`RECORDS_PAST_CAP`, `REVIEWS_PAST_CAP`, `PACKAGES_PAST_CAP`, `SHARDS_PAST_CAP`, `SHARD_PAST_BYTES`,
+  `FINDINGS_PAST_CAP`, `FOLDERS_PAST_PAGES`), and the final go's skill (version 7) writes NO-GO quoting the refusal,
+  so the run's gate fails to a person. The harness does not yet refuse a GO written after a refused read: that rests
+  on the skill until a follow-up binds the verdict to its reads.
 - **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
   `aggregator_not_found`, before any read, not `iterator_age_unread`.
 
@@ -93,7 +107,14 @@ the platform package version.
   the page cap is `RouteStopped` `plugin_page_cap_reached` from the read, the route's stop and the run's refusal.
 - `test_migration_counters.py`: no aggregator found refuses `aggregator_not_found` before any client is asked.
 - `test_engineering_plan_tools.py`: a planner's keys beside its plans never count toward the cap; the run's folders
-  are read every page to their cap; `MAX_PLANNER_KEYS` imported rather than restated.
+  are read every page to their cap; `MAX_PLANNER_KEYS` imported rather than restated. Its paged and timed listings
+  are the shared fakes' now (`harness_fakes.paged`, `timed`; `FakeStore.list` answers S3's `Delimiter`).
+- `test_engineering_gate_reads_paged.py`: a newer gate record on the second page of its gate runner's listing is read
+  first; a finding on its package's second page is read; another agent's keys and a hunter's checkpoints are never
+  listed; past each cap (the keys, the package folders, the shards, a shard's bytes, the findings) and past the run's
+  or an agent's folders' pages each reader is refused by name, and at each cap exactly it reads; a folder the store
+  names outside the prefix asked for is never taken; the final go's skill writes NO-GO on a refused read.
+  `test_engineering_issue_gate_tools.py`: the prefixes the final go lists.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
 - `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session

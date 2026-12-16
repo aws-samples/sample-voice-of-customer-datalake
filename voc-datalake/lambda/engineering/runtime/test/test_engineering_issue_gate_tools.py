@@ -141,7 +141,8 @@ def test_the_final_go_reads_the_gate_runners_records_of_the_tree_it_judges(tmp_p
     assert read.text.startswith(opened('gate-records', w.session.context.fence))
     [found] = json.loads(_block(read.text))
     assert (found['verdict'], found['tree_hash'], found['key'].split('/')[4]) == ('GO', TREE, 'gate-runner-3')
-    assert listing.prefixes == [f'{base}/']
+    # (7.610.00: the run's folders, then each gate runner's own records at the commit; never the fixer's)
+    assert listing.prefixes == [f'{base}/', *(f'{base}/gate-runner-{n}/commits/{HARNESS_COMMIT}/_gate/' for n in (3, 4))]
     # One by its key, only a gate runner's of this run at its commit.
     keyed = w.session.tools.call('read_gate_record', {'key': f'{base}/gate-runner-4/commits/{HARNESS_COMMIT}/_gate/'
                                                               'attempt-1/record.json'})

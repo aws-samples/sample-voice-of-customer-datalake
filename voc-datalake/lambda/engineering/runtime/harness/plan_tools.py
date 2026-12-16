@@ -18,7 +18,16 @@ from typing import Any, Final
 
 from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import artifact_prefix, run_prefix
-from engineering.runtime.harness.coordinator import Built, Record, Tool, offered, run_keys
+from engineering.runtime.harness.coordinator import (
+    MAX_FOLDER_PAGES,
+    Built,
+    Record,
+    Tool,
+    folders_under,
+    keys_under,
+    offered,
+    run_keys,
+)
 from engineering.runtime.outputs import (
     APPROVE,
     MAX_REVIEW_RECORD_BYTES,
@@ -43,8 +52,6 @@ _PLANNER_FOLDER: Final = re.compile(r'(?:' + _PLANNERS + r')-[0-9]{1,3}/\Z')
 #: alone, never their checkpoints or logs), every page to the end: past this the newest plan cannot be told, and it
 #: refuses by name (``TOO_MANY_KEYS``) rather than read an older plan.
 MAX_PLANNER_KEYS: Final = 10_000
-#: The pages of the run's agents' folders read (S3's 1,000 a page; the board numbers at most 999 agents a run).
-MAX_FOLDER_PAGES: Final = 2
 TOO_MANY_KEYS: Final = (f'the run\'s planners hold more than {MAX_PLANNER_KEYS} keys under their plans, so the newest '
                         'plan cannot be told and none is read: a person decides.')
 TOO_MANY_FOLDERS: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of agents\' folders, so its planners '
@@ -99,30 +106,16 @@ def _listed(context: Built, prefix: str) -> list[tuple[str, str]]:
     return run_keys(context, prefix, MAX_LISTED)
 
 
-def _planner_folders(context: Built, run: str) -> list[str]:
-    """The run's planner agents' folders (``<run>/<agent>/``), from the run's listing delimited at '/' (S3's
-    ``CommonPrefixes``), every page; ``TOO_MANY_FOLDERS`` past ``MAX_FOLDER_PAGES``."""
-    folders: list[str] = []
-    token: str | None = None
-    for _page in range(MAX_FOLDER_PAGES):
-        page = context.store.list(run, token, '/')
-        folders += [prefix for item in page.get('CommonPrefixes', [])
-                    if _PLANNER_FOLDER.fullmatch((prefix := str(item.get('Prefix', '')))[len(run):])]
-        token = page.get('NextContinuationToken')
-        if not token:
-            return folders
-    raise PlanError(TOO_MANY_FOLDERS)
-
-
 def _planner_keys(context: Built) -> list[tuple[str, str]]:
     """Every key under the run's planner agents' plans at the task's commit (each agent's ``commits/<sha>/_plan/``,
-    listed to its last page), with its time; ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
-    run = run_prefix(context.run_id)
-    found: list[tuple[str, str]] = []
-    for folder in _planner_folders(context, run):
-        found += run_keys(context, f'{folder}commits/{context.commit}/_plan/', MAX_PLANNER_KEYS + 1 - len(found))
-        if len(found) > MAX_PLANNER_KEYS:
-            raise PlanError(TOO_MANY_KEYS)
+    listed to its last page; the agents by the run's folders), with its time; ``TOO_MANY_FOLDERS`` past
+    ``MAX_FOLDER_PAGES``, ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
+    folders = folders_under(context, run_prefix(context.run_id), _PLANNER_FOLDER)
+    if folders is None:
+        raise PlanError(TOO_MANY_FOLDERS)
+    found = keys_under(context, [f'{folder}commits/{context.commit}/_plan/' for folder in folders], MAX_PLANNER_KEYS)
+    if found is None:
+        raise PlanError(TOO_MANY_KEYS)
     return found
 
 

@@ -200,12 +200,51 @@ class FakeStore:
     def get(self, key: str, limit: int) -> bytes:
         return self.objects[key][:limit + 1]
 
-    def list(self, prefix: str, token: str | None = None) -> dict[str, Any]:
-        """The workspace bucket's run prefix as the agent's role lists it (one page, in key order)."""
+    def list(self, prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
+        """The workspace bucket's run prefix as the agent's role lists it (one page, in key order); with
+        ``delimiter``, as S3 answers it, the keys past it rolled up into ``CommonPrefixes`` (the run's folders)."""
         del token
         self.prefixes.append(prefix)
-        return {'Contents': [{'Key': key, 'LastModified': f'2026-11-16T10:00:{n:02d}Z'}
-                             for n, key in enumerate(sorted(self.objects)) if key.startswith(prefix)]}
+        contents = [{'Key': key, 'LastModified': f'2026-11-16T10:00:{n:02d}Z'}
+                    for n, key in enumerate(sorted(self.objects)) if key.startswith(prefix)]
+        if delimiter is None:
+            return {'Contents': contents}
+        rest = [(item, str(item['Key'])[len(prefix):]) for item in contents]
+        rolled = sorted({prefix + tail.split(delimiter, 1)[0] + delimiter for _item, tail in rest if delimiter in tail})
+        return {'Contents': [item for item, tail in rest if delimiter not in tail],
+                'CommonPrefixes': [{'Prefix': folder} for folder in rolled]}
+
+
+def paged(store: FakeStore, size: int = 1_000) -> None:
+    """``store``'s listing in pages of ``size`` keys with a continuation token, as S3's ListObjectsV2 answers (at
+    most 1,000 a page): the fake's own answers every key in one page. A delimited listing (the run's folders) is
+    passed on as the fake answers it."""
+    listed = store.list
+
+    def page_of(prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
+        if delimiter is not None:
+            return listed(prefix, token, delimiter)
+        contents = listed(prefix)['Contents']
+        start = int(token or 0)
+        page: dict[str, Any] = {'Contents': contents[start:start + size]}
+        if start + size < len(contents):
+            page['NextContinuationToken'] = str(start + size)
+        return page
+
+    store.list = page_of
+
+
+def timed(store: FakeStore, times: dict[str, str], default: str = '2026-11-16T10:01:00Z') -> None:
+    """``store``'s listing with each key's LastModified from ``times`` (``default`` for the rest), its pages and its
+    folders kept."""
+    listed = store.list
+
+    def with_times(prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
+        page = listed(prefix, token, delimiter)
+        return {**page,
+                'Contents': [{**item, 'LastModified': times.get(item['Key'], default)} for item in page['Contents']]}
+
+    store.list = with_times
 
 
 #: The file a cut reply's tool call would write (``FakeBedrock``): never written.
