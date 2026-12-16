@@ -27,6 +27,9 @@ OURS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OPERATOR = 'arn:aws:iam::111122223333:role/Operator'
 HOLDER = 'migration-m3-abc123'
 READY = {'status': 'ready', 'checks': [{'name': 'migration_lock', 'passed': True}]}
+#: (7.610.00) voc-projects' TTL as DescribeTimeToLive answers it once on: resume and M4's rollback read it again.
+TTL_ON: dict[str, str] = {'TimeToLiveStatus': 'ENABLED', 'AttributeName': 'ttl'}
+TTL_OFF: dict[str, str] = {'TimeToLiveStatus': 'DISABLED'}
 REFUSED_UNDER = {'status': 'refused', 'checks': [{'name': 'queues_empty', 'passed': False},
                                                  {'name': 'migration_lock', 'passed': True}]}
 MIGRATING_META = {'status': 'migrating', 'created_by': 'migration'}
@@ -49,6 +52,7 @@ class FakeStore:
         self.freeze, self.mark, self.lock_held, self.renew = freeze, mark, lock_held, renew
         self.put_ok, self.delete_ok, self.timeout = put_ok, delete_ok, timeout
         self.switch_on: list[str] = []   # the functions still carrying the projects' switch
+        self.ttl: Mapping[str, Any] | None = TTL_ON   # (7.610.00) voc-projects' TTL, as read
         self.calls: list[tuple[Any, ...]] = []
 
     def take(self, holder: str) -> None:
@@ -76,7 +80,7 @@ class FakeStore:
             delete_freeze=self.delete_freeze, longest_timeout=lambda: self.timeout,
             still_held=lambda _holder: not self.lock_held,
             sleep=lambda seconds: self.calls.append(('sleep', seconds)),
-            projects_switch_on=lambda: list(self.switch_on))
+            projects_switch_on=lambda: list(self.switch_on), projects_ttl=lambda: self.ttl)
 
     def writes(self) -> list[tuple[Any, ...]]:
         return [call for call in self.calls if call[0] in ('take', 'put_freeze', 'delete_freeze', 'record')]
@@ -356,3 +360,28 @@ def test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_o
 
     assert (lifted, why) == (False, 'kept_projects_switch_on')
     assert ('delete_freeze', 'migration-m3-') not in store.calls
+
+
+def test_the_stores_ttl_reader_reads_voc_projects_own(script):
+    """(7.610.00) ``store_for``'s ``projects_ttl``: DescribeTimeToLive of the deployment's voc-projects, as M1 reads it
+    (the other tables named carry none)."""
+    with mock_aws():
+        dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+        for name in ('voc-projects', 'voc-workspaces'):
+            create_pk_sk_table(name)
+        aws = type('Aws', (), {'resource': staticmethod(lambda _name: dynamodb)})()
+        deployment = type('Deployment', (), {'tables': {'projects': 'voc-projects', 'workspaces': 'voc-workspaces'}})()
+        read = script.projects_ttl_reader(aws, deployment)
+        assert read()['TimeToLiveStatus'] == 'DISABLED'
+        dynamodb.meta.client.update_time_to_live(TableName='voc-projects', TimeToLiveSpecification={
+            'Enabled': True, 'AttributeName': 'ttl'})
+        assert read() == TTL_ON
+
+
+def test_an_unwired_ttl_read_refuses_resume_and_the_rollback_by_name(script):
+    """(7.610.00) A store that cannot read voc-projects' TTL refuses, never reads as on."""
+    store = script.Store(**{name: (lambda *_a: None) for name in (
+        'default_holder', 'meta', 'operator', 'take_lock', 'release_lock', 'renew_lock', 'record_run', 'freeze_row',
+        'mark_row', 'put_freeze', 'delete_freeze', 'longest_timeout', 'still_held')})
+    assert script.ttl_refusal(store) == {'status': 'refused', 'reason': 'projects_ttl_on',
+                                         'ttl_detail': 'not read: DescribeTimeToLive answered no description'}

@@ -4777,9 +4777,9 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   its read-back (the check it runs), on M2's counters' rebuild (both injected, not built) and on the hold (step 6,
   M3's own, not built); `run --apply` stays refused until they land, and until 7.552.00's two carries: M3's
   precondition reads voc-projects' TTL (`DescribeTimeToLive`: enabled, on `ttl`) and refuses by name when it is off
-  (since 7.610.00, M1's `projects_ttl_on`, in the dry run M3's run calls; `resume` does not read it again), and M4's
-  rollback is to read it too (not built) (the route, the rollback and the delta take a row gone past its `ttl` for an
-  expiry), and M3-3b's
+  (since 7.610.00, M1's `projects_ttl_on`, in the dry run M3's run calls; `resume` reads it again before it opens
+  writes), and M4's rollback reads it before any write (7.610.00) (the route, the rollback and the delta take a row
+  gone past its `ttl` for an expiry), and M3-3b's
   verify, the last check and the rollback's and cleanup's comparisons take a recorded row gone past its `ttl` for an
   expiry, never a late write; and until 7.558.00's: the flip's preflight refuses while
   `scripts/projects/backfill_deleted_project_links.py`'s dry run still counts links of deployment deletes finished

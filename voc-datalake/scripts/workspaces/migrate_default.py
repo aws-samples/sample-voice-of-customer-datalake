@@ -861,7 +861,7 @@ def projects_ttl_check(description: Mapping[str, Any] | None) -> Check:
                  "the scan), then run again")
 
 
-def projects_ttl(client: Any, table_name: str) -> Mapping[str, Any] | None:
+def read_projects_ttl(client: Any, table_name: str) -> Mapping[str, Any] | None:
     """(7.610.00) voc-projects' ``TimeToLiveDescription``: one DescribeTimeToLive (a failed read raises, the dry
     run's error)."""
     description = client.describe_time_to_live(TableName=table_name).get('TimeToLiveDescription')
@@ -1302,7 +1302,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         workspace_meta=lambda ws: workspace_meta(dynamodb.Table(tables['workspaces']), ws),
         claims=lambda page, pages, own: project_claims(projects, page, pages, own),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
-        projects_ttl=lambda: projects_ttl(dynamodb.meta.client, tables['projects']),
+        projects_ttl=lambda: read_projects_ttl(dynamodb.meta.client, tables['projects']),
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
         family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages),
         work=work,

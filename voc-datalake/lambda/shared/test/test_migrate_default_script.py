@@ -585,6 +585,33 @@ def test_m2s_dry_run_asks_no_ttl_and_is_ready_with_it_off(script, monkeypatch):
     assert _run(script, readers)['status'] == 'refused'
 
 
+def test_wired_dry_run_hands_its_flag_on_so_m2s_wiring_asks_no_ttl(script, monkeypatch):
+    """(7.610.00, voc-eval's 19:39) M2's path end to end: ``wired_dry_run(..., projects_ttl=False)`` on a reader whose
+    TTL is off is ready with no ``projects_ttl_on`` row; asked, the same readers refuse."""
+    import argparse
+
+    import boto3
+
+    monkeypatch.setattr(script, 'DECLARED', ())
+    monkeypatch.setattr(script, 'NOT_BUILT', ())
+    monkeypatch.setattr(boto3.session, 'Session', lambda **_options: type('Aws', (), {'region_name': 'eu-west-1'})())
+    monkeypatch.setattr(script, 'checkout_commit', lambda: ('abc123', True))
+    monkeypatch.setattr(script, 'checkout_version', lambda: VERSION)
+    monkeypatch.setattr(script, 'handler_not_yet', dict)
+    monkeypatch.setattr(script, 'read_deployment', lambda _aws, _prefix: type('Deployment', (), {
+        'resources': [], 'tables': {}, 'family_tables': {}})())
+    readers = _readers(script, projects_ttl=lambda: {'TimeToLiveStatus': 'DISABLED'})
+    monkeypatch.setattr(script, 'readers_for', lambda *_args, **_kwargs: readers)
+    options = argparse.Namespace(region='eu-west-1', prefix='', max_pages=3, wait=0)
+
+    m2s = script.wired_dry_run(options, {}, projects_ttl=False)
+    assert m2s['status'] == 'ready'
+    assert 'projects_ttl_on' not in [check['name'] for check in m2s['checks']]
+    asked = script.wired_dry_run(options, {})
+    assert asked['status'] == 'refused'
+    assert [check['name'] for check in asked['checks'] if not check['passed']] == ['projects_ttl_on']
+
+
 def test_a_ttl_read_refused_is_the_error_status_never_a_refusal(script):
     """(7.610.00) The operator without dynamodb:DescribeTimeToLive on voc-projects: the dry run's error, by its code."""
     def denied():
@@ -1282,10 +1309,10 @@ def test_voc_projects_ttl_is_read_as_dynamodb_describes_it(script, tables):
     """(7.610.00) DescribeTimeToLive of the named table: DISABLED until a deploy turns it on, then ENABLED on
     ``ttl``."""
     client = tables['projects'].meta.client
-    assert script.projects_ttl(client, 'voc-projects')['TimeToLiveStatus'] == 'DISABLED'
+    assert script.read_projects_ttl(client, 'voc-projects')['TimeToLiveStatus'] == 'DISABLED'
     client.update_time_to_live(TableName='voc-projects',
                                TimeToLiveSpecification={'Enabled': True, 'AttributeName': 'ttl'})
-    assert script.projects_ttl(client, 'voc-projects') == TTL_ON
+    assert script.read_projects_ttl(client, 'voc-projects') == TTL_ON
 
 
 def test_the_retention_state_is_the_platform_rows(script, tables):

@@ -18,7 +18,7 @@ from shared.test.test_migrate_cutover_run import (  # noqa: F401  (run_script: a
     _m2_store,
     run_script,
 )
-from shared.test.test_migrate_cutover_script import FREEZE_ROW
+from shared.test.test_migrate_cutover_script import FREEZE_ROW, TTL_OFF, TTL_ON
 from shared.test.test_migrate_hold import READY, UNTIL, HeldStore
 
 #: The store's fields without a default: every other one is left at the store's own default.
@@ -203,3 +203,33 @@ def test_the_wired_switch_on_reads_every_function_of_the_stacks(script):
                                       family_tables={'voc-aggregates': 'a'})
     store = script.store_for(_Aws(client), deployment)
     assert store.projects_switch_on() == ['voc-projects-api: the switch is on']
+
+
+def test_a_resume_with_voc_projects_ttl_off_is_refused_by_the_checks_name_and_step_7_never_runs(script):
+    """(7.610.00, voc-lead's 19:40) resume reads the TTL again before it opens writes: a hold deploy without
+    ``-c enableProjectsTtl=true`` turns it off, and M3's routes take a row past its ``ttl`` for an expiry."""
+    for apply in (False, True):
+        report, opened = _resumed(script, replace(_with(script), projects_ttl=lambda: TTL_OFF), apply=apply)
+        assert (report['status'], report.get('reason'), opened) == ('refused', 'projects_ttl_on', [])
+        assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
+
+
+def test_the_ttl_is_read_again_under_the_lock(script):
+    """(7.610.00) Turned off between the dry checks and the take: refused under the lock, step 7 never run."""
+    reads = {'count': 0}
+
+    def ttl() -> dict[str, str]:
+        reads['count'] += 1
+        return TTL_ON if reads['count'] == 1 else TTL_OFF
+
+    report, opened = _resumed(script, replace(_with(script), projects_ttl=ttl))
+    assert (report['status'], report.get('reason'), opened, reads['count']) == ('refused', 'projects_ttl_on', [], 2)
+
+
+def test_a_begun_step_7_is_held_to_the_ttl_too(script):
+    """(7.610.00) As to the release and the switch: refused, the freeze standing, until a redeploy with the flag."""
+    fake = HeldStore(freeze={**FREEZE_ROW, 'hold_until': UNTIL, 'opening_begun_at': NOW.isoformat()})
+    store = replace(fake.store(script), release_differs=lambda: None, projects_switch=list,
+                    projects_ttl=lambda: TTL_OFF)
+    report, opened = _resumed(script, store)
+    assert (report['status'], report.get('reason'), opened) == ('refused', 'projects_ttl_on', [])

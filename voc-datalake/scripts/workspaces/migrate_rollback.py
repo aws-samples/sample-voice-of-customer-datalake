@@ -73,8 +73,12 @@ under which a projects request naming no workspace answers 409 and default's age
 under it would leave the deployment serving nobody's keys. So the rollback, the dry run included, refuses before
 anything is written unless the checkout is the release every function carries (M1's release check read again:
 ``release_not_deployed``) and no function carries the switch, every update finished (``projects_switch_on``, each
-named): redeploy without it first. Both are read again right before the freeze is lifted (the rollback waits twice
-meanwhile): either not so stops there, the mark cleared, the freeze standing, for a rerun (the tail).
+named): redeploy without it first; and, before the undo, voc-projects' TTL is on, on ``ttl`` (``projects_ttl_on``,
+7.610.00: the undo takes a route past its ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table; the
+same redeploy keeps ``-c enableProjectsTtl=true``, as every deploy of a stack that has it must). The release and the
+switch are read again right before the freeze is lifted (the rollback waits twice
+meanwhile): either not so stops there, the mark cleared, the freeze standing, for a rerun (the tail). The TTL is not
+read there or on the tail: the undo is done, and nothing after it takes a row by its ``ttl``.
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_rollback.py rollback [--apply] [--prefix PREFIX] [--region REGION]
@@ -213,16 +217,18 @@ def rollback_checks(store: cutover.Store) -> dict[str, Any]:
             **({cutover.HOLD_UNTIL: frozen[cutover.HOLD_UNTIL]} if cutover.HOLD_UNTIL in frozen else {})}
 
 
-def deploy_refusal(store: cutover.Store) -> dict[str, Any] | None:
+def deploy_refusal(store: cutover.Store, *, ttl: bool = True) -> dict[str, Any] | None:
     """The module docstring's deploy: None when the checkout is the release every function carries and none carries
-    the projects' switch, every update finished; else the refusal, naming what differs."""
+    the projects' switch, every update finished, and (``ttl``, before the undo only) voc-projects' TTL is on; else the
+    refusal, naming what differs. The lift's re-read and the tail pass ``ttl=False``: no route is undone after them,
+    so the TTL never holds the freeze (the way back) for a reason that no longer applies."""
     release = store.release_differs()
     if release is not None:
         return {'status': m1.REFUSED, 'reason': RELEASE_NOT_DEPLOYED, 'release_detail': release}
     on = store.projects_switch_on()
     if on:
         return {'status': m1.REFUSED, 'reason': PROJECTS_SWITCH_ON, 'switch_on': list(on)}
-    return None
+    return cutover.ttl_refusal(store) if ttl else None   # (7.610.00) the undo takes a route past its ttl for an expiry
 
 
 def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, holder: str,
@@ -236,7 +242,7 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
         return report(**checked)
     shown = {key: checked[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL)
              if key in checked}
-    refused = deploy_refusal(store)   # before anything is written, the dry run's answer too
+    refused = deploy_refusal(store, ttl=not checked.get(TAIL))   # before anything is written, the dry run's too
     if refused is not None:
         return report(**refused, **shown)
     if steps.size is not None and not checked.get(TAIL):   # the tail undoes no route: nothing to size
@@ -348,7 +354,8 @@ def _after_the_unmark(store: cutover.Store, holder: str, steps: RollbackSteps, d
         return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, **shown)
     if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
         return report(m1.REFUSED, reason=LOCK_LOST, **shown)
-    refused = deploy_refusal(store)   # read again: the waits are long, and a deploy may have landed meanwhile
+    # read again: the waits are long, and a deploy may have landed meanwhile (the TTL not: the undo is done)
+    refused = deploy_refusal(store, ttl=False)
     if refused is not None:
         return report(**refused, **shown)
     if not store.delete_freeze(cutover.HOLDER_PREFIX):

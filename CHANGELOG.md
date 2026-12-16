@@ -36,12 +36,15 @@ the platform package version.
   it is `ENABLED` on `ttl`. The deploy with `-c enableProjectsTtl=true` turns it on (7.552.00); until then M3's delta
   and routes would take a row gone past its `ttl` for an expiry DynamoDB had not swept. `DISABLED` and `DISABLING` say
   to deploy with the flag, `ENABLING` to run again once it is `ENABLED`; TTL on another attribute, or no answer, also
-  refuses. migrate_cutover.py's note of `run --apply`'s preconditions, and docs/multi-workspace.md's, now hold for M3's
-  half (M3's run calls this dry run; `resume` does not read it again); M4's rollback is still to read it (named as not
-  built there). The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
+  refuses. M3's `resume` reads it again before it opens writes, and M4's rollback before any write, its dry run too
+  (`migrate_cutover.py` `ttl_refusal`, the store's `projects_ttl`): each refuses by the same name, `projects_ttl_on`,
+  with what it read; a store that cannot read it refuses too. migrate_cutover.py's note and docs/multi-workspace.md's
+  now hold. The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
   row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
   still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring
-  to voc-projects, M2's dry run without it) and test_migrate_copy_script.py (M2 asks no TTL); red first: the dry run
+  to voc-projects, M2's dry run without it, `wired_dry_run` handing the flag on), test_migrate_copy_script.py (M2 asks
+  no TTL), test_migrate_resume_switch.py and test_migrate_rollback.py (refused with the TTL off, nothing opened or
+  written), test_migrate_cutover_script.py (the store's reader on moto, an unwired one refusing); red first: the dry run
   had no such check.
 
 - **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's
@@ -139,9 +142,10 @@ the platform package version.
   alone. Tests: test_problem_aggregation.py (7 new cases) and test_text_score.py (12), main's, red first on this line's
   old rule (13 of them).
 - **An old erasure tombstone naming a malformed `workspace_id` reads the deployment's job partition only**
-  (`shared/erased_items.py` `_kind`): the workspace's job partition comes from `erasure_jobs.job_partition`, the one
-  the erasure writes its job at, through `ws_repo.named_scope`; a `workspace_id` that is no workspace id is read as
-  none, so the message is refused when no job tells its kind, as before, and no made-up partition is read. Tests:
+  (`shared/erased_items.py` `_kind`): the workspace's job partition comes from `ws_repo.erasure_job_pk`, the one
+  the erasure writes its job at (shared/erasure_jobs.py), through `ws_repo.named_scope`; a `workspace_id` that is no
+  workspace id is read as none, so the message is refused when no job tells its kind, as before, and no made-up
+  partition is read. Tests:
   test_erased_items.py, the job read at `erasure_jobs.job_key` (red when the partition is built by hand) and the
   malformed id (red on the old code).
 

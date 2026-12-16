@@ -297,6 +297,10 @@ class Store:
     #: function carries it, every update finished): M4's rollback lifts the freeze only with none. Unwired names that
     #: it is not wired, so the rollback refuses.
     projects_switch_on: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
+    #: (7.610.00) voc-projects' ``TimeToLiveDescription`` read again (M1's ``read_projects_ttl``): resume, before it
+    #: opens writes, and M4's rollback, before any write, refuse unless it is on (``ttl_refusal``). Unwired reads
+    #: None, so both refuse ``projects_ttl_on``.
+    projects_ttl: Callable[[], Mapping[str, Any] | None] = lambda: None
 
 
 def new_holder() -> str:
@@ -919,8 +923,9 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
     hold recorded (``not_held``: a run that stopped, not held), a hold past its end (``hold_past_max``: the way back
     is M4's rollback), the checkout not the release deployed (``release_not_deployed``: M1's release check read again,
     the hold's deploy changing every function) or a function of the stacks without the projects' switch, or its
-    update not finished (``projects_switch_off``, each named: the route split, slice B).
-    A dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
+    update not finished (``projects_switch_off``, each named: the route split, slice B), or voc-projects' TTL off
+    (``projects_ttl_on``, 7.610.00: step 7's routes take a row past its ``ttl`` for an expiry), each read again under
+    the lock. A dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
     the row read again, then ``opening(held, holder, default, freeze_holder)`` (``migrate_opening.resumed_opening_for``:
     step 7), its freeze holder the held run's (the close's transaction checks that row and this run's live hold).
     Its report is the run's: the opening kept as codes, the freeze as ``lifted`` finds it (never lifted under the
@@ -988,7 +993,16 @@ def _deploy_checks(store: Store, held: dict[str, Any]) -> dict[str, Any]:
     off = store.projects_switch()
     if off:
         return {'status': m1.REFUSED, 'reason': PROJECTS_SWITCH_OFF, 'switch_off': list(off), **shown}
-    return held
+    ttl = ttl_refusal(store)   # (7.610.00) a hold deploy without -c enableProjectsTtl=true turns it off
+    return held if ttl is None else {**ttl, **shown}
+
+
+def ttl_refusal(store: Store) -> dict[str, Any] | None:
+    """(7.610.00) None while voc-projects' TTL is on, on ``ttl`` (M1's ``projects_ttl_check``, read again through
+    ``store.projects_ttl``), else the refusal by M1's check's name with what it read: M3's routes, the rollback's undo
+    and the delta take a row past its ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table."""
+    check = m1.projects_ttl_check(store.projects_ttl())
+    return None if check.passed else {'status': m1.REFUSED, 'reason': PROJECTS_TTL_ON, 'ttl_detail': check.detail}
 
 
 def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
@@ -1164,7 +1178,14 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         projects_switch=lambda: switch.switch_off(switch.function_switches(aws.client('lambda'),
                                                                            deployment.resources)),
         projects_switch_on=lambda: switch.switch_on(switch.function_switches(aws.client('lambda'),
-                                                                             deployment.resources)))
+                                                                             deployment.resources)),
+        projects_ttl=projects_ttl_reader(aws, deployment))
+
+
+def projects_ttl_reader(aws: Any, deployment: Any) -> Callable[[], Mapping[str, Any] | None]:
+    """(7.610.00) ``Store.projects_ttl``: the deployment's voc-projects' TTL, read as M1 reads it, when asked (only
+    resume and the rollback ask)."""
+    return lambda: m1.read_projects_ttl(aws.resource('dynamodb').meta.client, deployment.tables['projects'])
 
 
 @dataclass(frozen=True)
@@ -1278,8 +1299,8 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # deployment: M1's dry run (the freeze's opening) refuses anything but ready before any lock: its release check
 # holds every function to the checkout's release (M3-2's 503s and (e4)'s route split, 7.551.00, deployed), with
 # voc-projects' TTL on (7.552.00's flag; M1's ``projects_ttl_on`` since 7.610.00, a check beside the release check)
-# and the flip's backfill preflight (7.558.00); the projects' switch must be off. ``resume`` does not read the TTL
-# again: every deploy during the hold keeps ``-c enableProjectsTtl=true`` (docs/multi-workspace.md).
+# and the flip's backfill preflight (7.558.00); the projects' switch must be off. ``resume`` reads the TTL again
+# before it opens writes (``ttl_refusal``), and M4's rollback before any write.
 # ``resume --apply`` reads the release check again and needs the switch on every function (``_deploy_checks``).
 #: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
 #: would fail on it too; the counters' aggregator reads it at import).
@@ -1290,6 +1311,8 @@ RUN_APPLY_NEEDS_HOLD: Final = 'run_apply_needs_hold'
 #: resume's refusals of the hold's deploy (``_deploy_checks``), and their unwired stores' answers.
 RELEASE_NOT_DEPLOYED: Final = 'release_not_deployed'
 PROJECTS_SWITCH_OFF: Final = 'projects_switch_off'
+#: (7.610.00) resume's and M4's rollback's refusal while voc-projects' TTL is off: M1's check's own name.
+PROJECTS_TTL_ON: Final = 'projects_ttl_on'
 #: The freeze lifted (``unfreeze``, M4's rollback) only with no function carrying the projects' switch.
 PROJECTS_SWITCH_ON: Final = 'projects_switch_on'
 #: ``_lift``'s answer when a function carries the switch at the run's end (deployed during it): the row kept.

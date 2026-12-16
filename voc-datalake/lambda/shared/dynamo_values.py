@@ -98,7 +98,8 @@ def finite_number_in(value: object) -> Decimal | None:
     (``shared/problem_aggregation.py``) read a text ``sentiment_score`` through it. It parses with boto3's own
     ``DYNAMODB_CONTEXT`` (which refuses a rounded, clamped, overflowing or underflowing value) and holds the result to
     N's documented sizes. That is the bound both readers need: DynamoDB refuses an operand outside it, and inside it a
-    float sum of any number of scores stays finite (two of ``'1E308'``, inside float's range, would sum to infinity)."""
+    float sum of scores stays finite for any count a table could hold (it would take more than 10**182 of the largest;
+    two of ``'1E308'``, inside float's range, sum to infinity)."""
     if not isinstance(value, str):
         return None
     try:

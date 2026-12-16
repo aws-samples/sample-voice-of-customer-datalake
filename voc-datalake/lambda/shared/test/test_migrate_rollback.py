@@ -22,7 +22,7 @@ from shared.migration_mark import MARK_KEY, MIGRATED_TO
 from shared.test.migration_cutover_test_support import no_region, reported, rollback_script, stacks_never_read
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.test_migrate_cutover_run import _m2_store
-from shared.test.test_migrate_cutover_script import FREEZE_ROW, HOLDER, NOW, OURS, FakeStore
+from shared.test.test_migrate_cutover_script import FREEZE_ROW, HOLDER, NOW, OURS, TTL_OFF, TTL_ON, FakeStore
 
 FREEZE_HOLDER = str(FREEZE_ROW['holder'])
 MARK_HOLDER = 'migration-m3-marker'
@@ -87,6 +87,12 @@ class Rollback:
         assert renew() is True   # the run's own hold
         return {'unsubscribes_written_back': len(entries), 'unsubscribes_already': 0}
 
+    def _ttl(self) -> Any:
+        """voc-projects' TTL as read: ``ttl``, or each of ``ttls`` in turn (the last repeats), else on."""
+        self.ttl_reads = getattr(self, 'ttl_reads', 0) + 1
+        answers = self.answers.get('ttls', [self.answers.get('ttl', TTL_ON)])
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
     def _switch_on(self) -> list[str]:
         """The functions still carrying the projects' switch: ``switch_on`` by its read, in turn (the last repeats)."""
         self.switch_reads += 1
@@ -110,7 +116,8 @@ class Rollback:
                         delete_freeze_check=lambda holder: (self.log.append(f'freeze-check:{holder}'),
                                                             self.answers.get('freeze_check', True))[1],
                         release_differs=lambda: self.answers.get('release'),
-                        projects_switch_on=self._switch_on)
+                        projects_switch_on=self._switch_on,
+                        projects_ttl=self._ttl)
         return self.script.rollback_step(store, _m2_store(self.script.cutover, []), apply=apply, holder=HOLDER,
                                          now=lambda: NOW, steps=steps)
 
@@ -664,3 +671,42 @@ def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkey
     report = reported(script, tmp_path, ['rollback', '--apply'])
 
     assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown'), report
+
+
+@pytest.mark.parametrize('apply', [False, True])
+def test_a_rollback_with_voc_projects_ttl_off_refuses_before_anything_is_written(script, monkeypatch, apply):
+    """(7.610.00, voc-lead's 19:40) M4 reads the TTL in its checks before any write, its dry run too: the undo takes a
+    route past its ``ttl`` for an expiry, which holds only once DynamoDB sweeps voc-projects."""
+    world = Rollback(script, monkeypatch, ttl=TTL_OFF)
+
+    report = world.run(apply=apply)
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_ttl_on'), report
+    assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
+    assert world.log == []   # nothing compared, undone or written
+    assert world.fake.writes() == []   # no lock taken, no run recorded
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_ttl_turned_off_during_the_rollback_never_holds_the_freeze_once_the_undo_is_done(script, monkeypatch):
+    """(7.610.00) Read before the undo only: off by the lift (the waits are long), the rollback still lifts the freeze,
+    nothing after the undo taking a row by its ``ttl``; the way back is never held for a reason that no longer
+    applies."""
+    world = Rollback(script, monkeypatch, ttls=[TTL_ON, TTL_OFF])
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'rolled_back'), report
+    assert world.ttl_reads == 1   # before the undo, never before the lift
+    assert len(_calls(world, 'delete_freeze')) == 1
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_the_tail_is_never_held_by_the_ttl(script, monkeypatch, apply):
+    """(7.610.00) The tail (the mark already cleared) undoes no route: the TTL off does not keep the freeze."""
+    world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating'}, ttl=TTL_OFF)
+
+    report = world.run(apply=apply)
+
+    assert (report.get('status'), report.get('tail')) == ('ready', True), report
+    assert getattr(world, 'ttl_reads', 0) == 0
