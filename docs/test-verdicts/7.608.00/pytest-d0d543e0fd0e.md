@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_divide_floor_bug_runs_from_the_hunt_to_its_pull_request_with_every_steps_assertions
-digest: 4af5e757ba04d64229d3e89a473e77a6cbe8922e1bb1ed8e2e5789bf72474cfa
+digest: eb3ea56dd9c01a9de56e59865d952a33d8d94b16b7c20ad902b8cc7be02e849a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 46489e50f90811404f99f38f46b82e12312cf818
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ E         assert findings.cite_evidence: pass (1 of 1 findings cite a file, a li
 E     the coordinator was refused: ['the board refused: the board answered 403: step check takes tasks for hunter, not for plan-reviewer', 'the board refused: the board answered 404: no such task']
 E   assert 'step check: done' in ["local run of bug-hunt-and-fix v4 on divide-floor-bug (scripted models acting out its known answer; each agent runs i...p hunt: done', '    assert findings.cite_evidence: pass (1 of 1 findings cite a file, a line and their evidence)', ...]
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_divide_floor_bug_runs_from_the_hunt_to_its_pull_request_with_every_steps_assertions
-============================== 1 failed in 1.48s ===============================
+============================== 1 failed in 3.24s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_divide_floor_bug_runs_from_the_hunt_to_its_pull_request_with_every_steps_assertions
-============================== 1 passed in 7.49s ===============================
+============================== 1 passed in 9.55s ===============================
 ```
 
 ```
-============================== 1 passed in 7.49s ===============================
+============================== 1 passed in 10.01s ==============================
 ```
 
 ```
-============================== 1 passed in 7.75s ===============================
+============================== 1 passed in 9.95s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2f0adac5 at 46489e50f90811404f99f38f46b82e12312cf818 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

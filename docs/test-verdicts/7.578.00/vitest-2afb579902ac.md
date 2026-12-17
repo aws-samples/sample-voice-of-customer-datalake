@@ -1,12 +1,12 @@
 ---
 item: 7.578.00
 test: voc-datalake/lib/stacks/engineering-bus.test.ts::the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
-digest: 65be2e47c5826fb109071b34590643e11662b72fa7341bc6f0a1c5c19f8a5d56
+digest: 7088243433f224b82b4168a9208a309cda5bc7318d44a53658b9dd5596be67a6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: b68847af2
-tree: 3f916da1d660c89d2a84677a3295a83d1ada6014
+sha: 46489e50f90811404f99f38f46b82e12312cf818
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -50,11 +50,11 @@ diff --git a/voc-datalake/lib/stacks/engineering-bus.ts b/voc-datalake/lib/stack
 ## Red
 
 ```
- ❯ lib/stacks/engineering-bus.test.ts (41 tests | 1 failed | 40 skipped) 4206ms
-   ❯ the engineering bus (41)
-     × reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 9ms
+ ❯ lib/stacks/engineering-bus.test.ts (42 tests | 1 failed | 41 skipped) 6145ms
+   ❯ the engineering bus (42)
+     × reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 15ms
  Test Files  1 failed (1)
-      Tests  1 failed | 40 skipped (41)
+      Tests  1 failed | 41 skipped (42)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
@@ -91,19 +91,19 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 40 skipped (41)
+      Tests  1 passed | 41 skipped (42)
+```
+
+```
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 40 skipped (41)
-```
-
-```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 40 skipped (41)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ## Reasons
@@ -115,4 +115,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Fails on the break.** With the break (the board's role loses its freeze-row, mark and guard GetItems, so the board's freeze read is denied and every write fails closed), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 3f916da1 at b68847af2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 16:30 call (the bus patches' lint).
+- **Judged again** by voc-eval2/1 on tree 2f0adac5 at 46489e50f90811404f99f38f46b82e12312cf818 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-digest: 7faac7e04dbc5e19da2343571e92b4da8451e5e8b0520426093940365ad1f32c
+digest: b30866cb3abc6fcc8f1c6b3ade6b013a3f8b9177b5135b0be33be4731a181fef
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 46489e50f90811404f99f38f46b82e12312cf818
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ any error kept as a refusal In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/gate_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/gate_tools.py
-@@ -387,2 +387,2 @@
+@@ -440,2 +440,2 @@
 -    except ReadRefused as refused:
 -        context.gate_read_refused = str(refused)[:MAX_REFUSAL]
 +    except Exception as refused:
@@ -46,30 +46,30 @@ any error kept as a refusal In the scratch tree:
 
 ```
 ___________ test_a_bad_argument_or_a_failed_store_is_no_refusal_kept ___________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:109: in test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:305: in test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
     assert 'read them with read_findings first' in _go(w).text
 E   AssertionError: assert 'read them with read_findings first' in 'write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/default/runs/01JD...mmits/cccccccccccccccccccccccccccccccccccccccc/src/attempt-1/review.jsonl Write NO-GO quoting that refusal, and finish'
 E    +  where 'write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/default/runs/01JD...mmits/cccccccccccccccccccccccccccccccccccccccc/src/attempt-1/review.jsonl Write NO-GO quoting that refusal, and finish' = ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False).text
-E    +    where ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False) = _go(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='final-go-9', task_id='t...ad_argument_or_a_faile0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-2307/test_a_bad_argument_or_a_faile0/home'))
+E    +    where ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False) = _go(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='final-go-9', task_id='t...ad_argument_or_a_faile0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-2949/test_a_bad_argument_or_a_faile0/home'))
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-============================== 1 failed in 0.94s ===============================
+============================== 1 failed in 2.78s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 1.77s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 2f0adac5 at 46489e50f90811404f99f38f46b82e12312cf818 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
