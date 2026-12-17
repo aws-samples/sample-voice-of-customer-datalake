@@ -1,12 +1,12 @@
 ---
 item: 7.612.00
 test: voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_status_step_reads_the_jobs_outcome_and_counts_only[found]
-digest: eb3edc721c41447974949dcc17363c839891044d50cc0778733018cc5b6a576f
+digest: ec849f17aa4a86cc2bb6d02b85aa971978b3e92d4a9847e5c90ebe10932fdefd
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 62c11ac01
-tree: 83bed968ea838089459e451380ac9843e47a8f70
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The status step's fields no longer include the job's error.
 diff --git a/voc-datalake/scripts/workspaces/erase_gone_copies.py b/voc-datalake/scripts/workspaces/erase_gone_copies.py
 --- a/voc-datalake/scripts/workspaces/erase_gone_copies.py
 +++ b/voc-datalake/scripts/workspaces/erase_gone_copies.py
-@@ -66,7 +66,7 @@
+@@ -67,7 +67,7 @@
  NO_JOB: Final = 'no_job'
  BAD_JOB: Final = 'bad_job'
  #: What the status step reads of the job's row (its outcome and counts, never a key).
@@ -50,39 +50,34 @@ diff --git a/voc-datalake/scripts/workspaces/erase_gone_copies.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py F       [100%]
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py:200: in test_the_status_step_reads_the_jobs_outcome_and_counts_only
+______ test_the_status_step_reads_the_jobs_outcome_and_counts_only[found] ______
+<scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py:204: in test_the_status_step_reads_the_jobs_outcome_and_counts_only
+    assert report['job'] == {'status': 'failed', 'error': 'Stopped: frozen', 'gone_copies_erased': 0}
 E   AssertionError: assert {'status': 'f...es_erased': 0} == {'status': 'f...es_erased': 0}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Right contains 1 more item:
 E     {'error': 'Stopped: frozen'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_status_step_reads_the_jobs_outcome_and_counts_only[found]
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_status_step_reads_the_jobs_outcome_and_counts_only[found]
+============================== 1 failed in 1.75s ===============================
 ```
 
 ## Green
 
-After `erase_gone_copies.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_status_step_reads_the_jobs_outcome_and_counts_only[found]
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 1.74s ===============================
+```
+
+```
+============================== 1 passed in 1.71s ===============================
 ```
 
 ## Reasons
@@ -94,3 +89,4 @@ voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of the owner's item 1 at 62c11ac01 (voc-mp-d's 40167f218, renumbered). The break is the one this test was pre-judged on at 40167f218 (GO), placed in today's file.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

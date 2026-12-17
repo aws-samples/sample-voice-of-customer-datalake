@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
+digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The unmark's transaction clears the mark but leaves default's META active (its m
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -422,8 +422,9 @@
+@@ -424,7 +424,8 @@
      """``RollbackSteps.unmark`` over the resource client's ``transact_write_items``: the transaction sent with the
      run's holder as its token (the mark's writer's ``send``)."""
      def unmark(default: str, mark_holder: str, freeze_holder: str, holder: str) -> str | None:
@@ -59,37 +59,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:372: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+_ test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:375: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+    assert _state(control) == (False, 'migrating')
 E   AssertionError: assert (False, 'active') == (False, 'migrating')
 E     
 E     At index 1 diff: 'active' != 'migrating'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-========================= 1 failed, 1 warning in 0.79s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+============================== 1 failed in 2.21s ===============================
 ```
 
 ## Green
 
-After `migrate_rollback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+============================== 1 passed in 2.13s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+============================== 1 passed in 2.22s ===============================
+```
+
+```
+============================== 1 passed in 2.19s ===============================
 ```
 
 ## Reasons
@@ -100,8 +95,5 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

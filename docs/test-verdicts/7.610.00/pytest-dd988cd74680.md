@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_goes_on_with_the_ttl_off[apply]
-digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
+digest: bed12c5281bb582dfd8d037930b73395f37b13f3a9fbab4cd672787c9c94b42a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A begun step 7 refused on the TTL In the scratch tree:.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1002,8 +1002,7 @@
+@@ -1003,7 +1003,6 @@
      # (7.610.00) a hold deploy without -c enableProjectsTtl=true turns the TTL off: refused before step 7 begins; a
      # begun step 7 is forward-only, so it goes on and names it (a refusal there would hold the freeze, writes
      # answering 503, until DynamoDB lets the TTL on again, about an hour after it went off)
@@ -50,38 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:305: in test_a_begun_step_7_goes_on_with_the_ttl_off
+_____________ test_a_begun_step_7_goes_on_with_the_ttl_off[apply] ______________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:305: in test_a_begun_step_7_goes_on_with_the_ttl_off
+    assert (report['status'], report.get('outcome'), opened) == (
 E   AssertionError: {'status': 'refused', 'step': 'resume', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}
 E   assert ('refused', None, []) == ('ready', 're...n-m3-run123'])
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_goes_on_with_the_ttl_off[apply]
-========================= 1 failed, 1 warning in 0.47s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_goes_on_with_the_ttl_off[apply]
+============================== 1 failed in 1.84s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_goes_on_with_the_ttl_off[apply]
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 1.69s ===============================
+```
+
+```
+============================== 1 passed in 1.71s ===============================
 ```
 
 ## Reasons
@@ -94,4 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
-digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
+digest: bed12c5281bb582dfd8d037930b73395f37b13f3a9fbab4cd672787c9c94b42a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The release check treats the checkout as clean, so uncommitted changes pass it.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1177,7 +1177,7 @@
+@@ -1178,5 +1178,5 @@
          deployed = m1.deployed_versions(lambda_client, resources)
      except (ClientError, BotoCoreError) as error:
          return f'the functions could not be read: {type(error).__name__}'
@@ -48,37 +48,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:209: in test_the_release_check_is_m1s_read_again
+___________________ test_the_release_check_is_m1s_read_again ___________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:209: in test_the_release_check_is_m1s_read_again
+    assert script.release_differs(_Lambda(on), RESOURCES, checkout=lambda: ('abc', False),
 E   AssertionError: assert None == 'the checkout has uncommitted changes: run it from a clean checkout'
-E    +  where None = <function release_differs at 0xf8235a31ac40>(<shared.test.test_migrate_resume_switch._Lambda object at 0xf8235a39e990>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<functio
-E    +    where <function release_differs at 0xf8235a31ac40> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
-E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xf8235a39e990> = _Lambda({'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.586.0'}})
-FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
-========================= 1 failed, 1 warning in 0.47s =========================
+E    +  where None = <function release_differs at 0xfea39e3c07d0>(<shared.test.test_migrate_resume_switch._Lambda object at 0xfea39e318cd0>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<function test_the_release_check_is_m1s_read_again.<locals>.<lambda> at 0xfea3a0625220>, version=<function test_the_release_check_is_m1s_read_again.<locals>.<lambda> at 0xfea3a06252d0>)
+E    +    where <function release_differs at 0xfea39e3c07d0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
+E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xfea39e318cd0> = _Lambda({'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.586.0'}})
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
+============================== 1 failed in 2.22s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
+============================== 1 passed in 2.31s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 2.40s ===============================
+```
+
+```
+============================== 1 passed in 2.34s ===============================
 ```
 
 ## Reasons
@@ -90,6 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

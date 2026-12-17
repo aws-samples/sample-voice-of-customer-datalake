@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unmark_refused_drops_nothing_and_lifts_nothing
-digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
+digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ An unmark that refuses still drops the review links' saved rows before the stop 
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -332,7 +332,7 @@
+@@ -334,6 +334,6 @@
          return {**back, 'routes': undone}
      written.update(back)
      refused = steps.unmark(default, str(checked['mark_holder']), str(checked['freeze_holder']), holder)
@@ -56,38 +56,34 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:271: in test_an_unmark_refused_drops_nothing_and_lifts_nothing
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:223: in _stopped
+____________ test_an_unmark_refused_drops_nothing_and_lifts_nothing ____________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:274: in test_an_unmark_refused_drops_nothing_and_lifts_nothing
+    _stopped(Rollback(script, monkeypatch, unmark='mark_changed'), 'mark_changed',
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:226: in _stopped
+    assert world.log == log
 E   AssertionError: assert ['compare:mig...-saved-links'] == ['compare:mig...:0', 'unmark']
 E     
 E     Left contains one more item: 'drop-saved-links'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unmark_refused_drops_nothing_and_lifts_nothing
-========================= 1 failed, 1 warning in 0.50s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unmark_refused_drops_nothing_and_lifts_nothing
+============================== 1 failed in 1.93s ===============================
 ```
 
 ## Green
 
-After `migrate_rollback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unmark_refused_drops_nothing_and_lifts_nothing
+============================== 1 passed in 1.89s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+============================== 1 passed in 1.87s ===============================
+```
+
+```
+============================== 1 passed in 1.90s ===============================
 ```
 
 ## Reasons
@@ -98,9 +94,5 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code; it is red in the file's _stopped helper, this test's whole check (its body is the one call), as at its earlier record; the Red and Green above are this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Its red is in the file's own helper, as at its earlier record (the helper is unchanged by train 62).
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

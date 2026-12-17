@@ -1,12 +1,12 @@
 ---
 item: 7.332.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-digest: 0666291660227c9a77c62c05fddc031571e3763cf4c16172d252fa52280b77ae
+digest: 6420d1c0ffc472e5253febc217c743bc32950d2db94315587f3c703299166ab0
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab314f681
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -30,87 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: a daily window that cannot take the lock at its start waits instead of skipping.) A daily window starting that cannot take the lock is not skipped: it hands over and waits.
+A daily window starting that cannot take the lock is not skipped: it hands over and waits.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
-index dc35dd1a3..f31bea88f 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1517,7 +1517,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
-         held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
-                                    tries=1 if starting_window else migration_hold.MAX_TRIES,
-                                    mark=not starting_window, workspaces=tables.get(members.STORE_MEMBERS))
+@@ -1619,7 +1619,7 @@
+         # page or record) lets it run that same day
+         held = migration_hold.take(aggregates_table, state, _lambda_clock(context), tries=migration_hold.MAX_TRIES,
+                                    mark=True, workspaces=tables.get(members.STORE_MEMBERS))
 -        if held == migration_hold.LOCKED_OUT and starting_window:
-+        if held == migration_hold.LOCKED_OUT and not starting_window:
-             # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
-             # day's run covers the same windows, and a chain of waiting windows would bill its sleep and repeat their
-             # deletes.
++        if held == migration_hold.LOCKED_OUT and not starting_window:  # voc-eval break
+             # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
+             # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same
+             # windows.
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued _____
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:252: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-    assert result['status'] == 'completed'  # one try, no sleep: skipped at once
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:254: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
 E   AssertionError: assert 'waiting' == 'completed'
 E     
 E     - completed
 E     + waiting
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,285+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-============================== 1 failed in 0.38s ===============================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.35s ===============================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ## Reasons
@@ -126,3 +96,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.332.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4): not carried by m3-2-freeze, and its Break's context had moved; the test unchanged, its Break refitted by hand to the same changed line. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's four at ab314f681 (tree 7f93c54a), for its own evaluator, voc-eval3 (voc-lead's 07:20: voc-eval takes its entries): the carry moved this test's digest, and the earlier verdict's Break no longer places on the moved code. The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

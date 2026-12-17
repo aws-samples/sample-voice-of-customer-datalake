@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
-digest: 0666291660227c9a77c62c05fddc031571e3763cf4c16172d252fa52280b77ae
+digest: 6420d1c0ffc472e5253febc217c743bc32950d2db94315587f3c703299166ab0
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_lock.py` line 91, one condition changed: `if row is None or row.ge
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -158,7 +158,7 @@
+@@ -159,7 +159,7 @@
      """The live holder (unreleased, taken within ``STALE_AFTER``), or None: one strongly consistent GetItem. A failed
      read raises (never read as free)."""
      row = consistent_item(table, MIGRATION_LOCK_KEY, ('pk', _HOLDER, _LOCKED_AT, _RELEASED_AT))
@@ -49,63 +49,34 @@ diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ______ test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end ______
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:174: in test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:174: in test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
     assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
-E   AssertionError: assert 'erasure-8defaf39fb6a' is None
-E    +  where 'erasure-8defaf39fb6a' = <function holder at 0xe27bf3d2d010>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 11, 12, 0, 0, 383839, tzinfo=datetime.timezone.utc))
-E    +    where <function holder at 0xe27bf3d2d010> = migration_lock.holder
-E    +    and   datetime.datetime(2026, 12, 11, 12, 0, 0, 383839, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xba998f012cb8>(datetime.timezone.utc)
-E    +      where <built-in method now of type object at 0xba998f012cb8> = datetime.now
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
-============================== 1 failed in 0.48s ===============================
+E   AssertionError: assert 'erasure-6893286a6b3e' is None
+E    +  where 'erasure-6893286a6b3e' = <function holder at 0xe8008f5e2400>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 17, 12, 0, 0, 603288, tzinfo=datetime.timezone.utc))
+E    +    where <function holder at 0xe8008f5e2400> = migration_lock.holder
+E    +    and   datetime.datetime(2026, 12, 17, 12, 0, 0, 603288, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xaacc359b2cb8>(datetime.timezone.utc)
+E    +      where <built-in method now of type object at 0xaacc359b2cb8> = datetime.now
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
+============================== 1 failed in 0.97s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.43s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
+============================== 1 passed in 0.99s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ## Reasons
@@ -122,3 +93,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

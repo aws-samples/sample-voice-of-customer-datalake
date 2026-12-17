@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
-digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
+digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The comparison's unsubscribed_back list (the people's keys) is no longer filtere
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -311,7 +311,7 @@
+@@ -313,7 +313,7 @@
      default = str(checked['workspace_id'])
      compared = steps.compare(held, holder, default)
      told = {name: value for name, value in compared.items()
@@ -50,39 +50,34 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:459: in test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
+______ test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report ______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:462: in test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
+    assert 'per_1' not in str(report)
 E   assert 'per_1' not in "{'status': ...rded': True}"
 E     
 E     'per_1' is contained here:
 E     ?           ^^
 E       : 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}], 'erased_in_default': {'unsubscribed_in_default': {'participants': 1}}}, 'routes': {'tokens': {'read': 2, 'unrouted': 1}}, 'unsubscribes_written_back': 0, 'unsubscribes_already': 0, 'operator': 'arn:aws:iam::111122223333:role/Operator', 'run_recorded': True}
 E     ?           ^^^^^^^
-FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
-========================= 1 failed, 1 warning in 0.49s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
+============================== 1 failed in 1.85s ===============================
 ```
 
 ## Green
 
-After `migrate_rollback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 1.82s ===============================
+```
+
+```
+============================== 1 passed in 1.88s ===============================
 ```
 
 ## Reasons
@@ -95,6 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

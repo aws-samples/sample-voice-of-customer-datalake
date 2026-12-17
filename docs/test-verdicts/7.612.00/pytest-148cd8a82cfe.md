@@ -1,12 +1,12 @@
 ---
 item: 7.612.00
 test: voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
-digest: eb3edc721c41447974949dcc17363c839891044d50cc0778733018cc5b6a576f
+digest: ec849f17aa4a86cc2bb6d02b85aa971978b3e92d4a9847e5c90ebe10932fdefd
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 62c11ac01
-tree: 83bed968ea838089459e451380ac9843e47a8f70
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The boto3 wiring invokes the worker synchronously.
 diff --git a/voc-datalake/scripts/workspaces/erase_gone_copies.py b/voc-datalake/scripts/workspaces/erase_gone_copies.py
 --- a/voc-datalake/scripts/workspaces/erase_gone_copies.py
 +++ b/voc-datalake/scripts/workspaces/erase_gone_copies.py
-@@ -311,7 +311,7 @@
+@@ -333,7 +333,7 @@
          retention=lambda: retention_function(aws, deployment.resources),
          put_job=lambda row: put_job(aggregates, row),
          invoke=lambda function, event: aws.client('lambda').invoke(
@@ -50,37 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/erase_gone_copies.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py F       [100%]
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py:275: in test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
+_ test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version _
+<scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py:282: in test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
+    assert (asked['FunctionName'], asked['InvocationType']) == ('voc-retention-fn', 'Event')
 E   AssertionError: assert ('voc-retenti...uestResponse') == ('voc-retention-fn', 'Event')
 E     
 E     At index 1 diff: 'RequestResponse' != 'Event'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
-========================= 1 failed, 1 warning in 0.64s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
+============================== 1 failed in 2.02s ===============================
 ```
 
 ## Green
 
-After `erase_gone_copies.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py::test_the_boto3_wiring_puts_a_new_row_invokes_asynchronously_and_reads_the_workers_version
+============================== 1 passed in 2.02s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+============================== 1 passed in 2.02s ===============================
+```
+
+```
+============================== 1 passed in 2.02s ===============================
 ```
 
 ## Reasons
@@ -92,3 +87,4 @@ voc-datalake/lambda/shared/test/test_erase_gone_copies_script.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of the owner's item 1 at 62c11ac01 (voc-mp-d's 40167f218, renumbered). The break is the one this test was pre-judged on at 40167f218 (GO), placed in today's file.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

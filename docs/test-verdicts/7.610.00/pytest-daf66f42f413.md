@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_ttls_code_names_what_it_read_as[disabled]
-digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
+digest: bed12c5281bb582dfd8d037930b73395f37b13f3a9fbab4cd672787c9c94b42a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d07d4817f
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ DynamoDB's status is recorded in another case than DynamoDB names it.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1029,7 +1029,7 @@
+@@ -1030,7 +1030,7 @@
      status = description.get('TimeToLiveStatus')
      if not isinstance(status, str) or not status:
          return 'no_status'
@@ -50,37 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:109: in test_the_ttls_code_names_what_it_read_as
+______________ test_the_ttls_code_names_what_it_read_as[disabled] ______________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:109: in test_the_ttls_code_names_what_it_read_as
+    assert script.ttl_status_code(description) == code
 E   AssertionError: assert 'disabled' == 'DISABLED'
 E     
 E     - DISABLED
 E     + disabled
-FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_ttls_code_names_what_it_read_as[disabled]
-========================= 1 failed, 1 warning in 0.43s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_ttls_code_names_what_it_read_as[disabled]
+============================== 1 failed in 1.78s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_ttls_code_names_what_it_read_as[disabled]
+============================== 1 passed in 1.78s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 1.78s ===============================
+```
+
+```
+============================== 1 passed in 1.77s ===============================
 ```
 
 ## Reasons
@@ -92,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of voc-mp-d's rework at d07d4817f (7.610.00). The break is one I pre-judged a0fcf17b9 on (GO), placed in today's file.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

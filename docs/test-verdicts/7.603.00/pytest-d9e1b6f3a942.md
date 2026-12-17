@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
-digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
+digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 0d356a131
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: ab314f6812627aaad5376a2c10408a43b9527db3
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The deploy is no longer read again right before the freeze's lift.
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -377,7 +377,7 @@
+@@ -379,7 +379,7 @@
      if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
          return report(m1.REFUSED, reason=LOCK_LOST, **shown)
      # read again: the waits are long, and a deploy may have landed meanwhile
@@ -50,38 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:660: in test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
+_ test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift __
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:663: in test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
+    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_switch_on'), report
 E   AssertionError: {'status': 'ready', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}
 E   assert ('ready', None) == ('refused', '...ts_switch_on')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
-========================= 1 failed, 1 warning in 0.49s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
+============================== 1 failed in 1.83s ===============================
 ```
 
 ## Green
 
-After `migrate_rollback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift
+============================== 1 passed in 1.83s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 1.81s ===============================
+```
+
+```
+============================== 1 passed in 1.82s ===============================
 ```
 
 ## Reasons
@@ -94,6 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).

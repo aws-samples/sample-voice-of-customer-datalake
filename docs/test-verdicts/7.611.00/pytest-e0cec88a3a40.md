@@ -1,12 +1,12 @@
 ---
 item: 7.611.00
 test: voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_it_hands_over_with_its_cursor_and_counts_and_the_next_invocation_ends_it
-digest: ed8e35c1a3af3ecfb349a23bc359bfc6248554d618edf126827ede30b2c6fc38
+digest: 0e44dfe06e5aee461ea998a8e34ae224f3cd530c5dbfefcbfc1ea45104669c06
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 62c11ac01
-tree: 83bed968ea838089459e451380ac9843e47a8f70
+sha: ab314f681
+tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
 checks:
   tests_item: true
   real_path: true
@@ -36,13 +36,13 @@ The hand-over's cursor always names the first family.
 diff --git a/voc-datalake/lambda/jobs/retention/gone_copies.py b/voc-datalake/lambda/jobs/retention/gone_copies.py
 --- a/voc-datalake/lambda/jobs/retention/gone_copies.py
 +++ b/voc-datalake/lambda/jobs/retention/gone_copies.py
-@@ -184,7 +184,7 @@
- 
- def _carried(run: Mapping[str, Any]) -> dict[str, Any]:
-     return {'run_id': run['run_id'], 'started_at': run['started_at'], 'generation': run['generation'] + 1,
+@@ -206,7 +206,7 @@
+ def _carried(run: Mapping[str, Any], *, generations: int = 1) -> dict[str, Any]:
+     """The state a hand-over carries: its generation moved on by ``generations`` (0 for a wait, which does no work)."""
+     return {'run_id': run['run_id'], 'started_at': run['started_at'], 'generation': run['generation'] + generations,
 -            'cursor': {'family': run['family'], 'page': run['page'], 'part': run['part']},
-+            'cursor': {'family': FAMILIES[0], 'page': run['page'], 'part': run['part']},  # voc-eval break
-             **{name: run[name] for name in COUNTERS}}
++            'cursor': {'family': FAMILIES[0], 'page': run['page'], 'part': run['part']},
+             **{name: run[name] for name in (*COUNTERS, LOCK_WAITS)}, **({YIELDED: True} if run[YIELDED] else {})}
 ```
 
 ## Red
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/gone_copies.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py F      [100%]
-voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py:288: in test_it_hands_over_with_its_cursor_and_counts_and_the_next_invocation_ends_it
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py:290: in test_it_hands_over_with_its_cursor_and_counts_and_the_next_invocation_ends_it
 E   AssertionError: assert 'raw' == 'silver'
 E     
 E     - silver
 E     + raw
 FAILED voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_it_hands_over_with_its_cursor_and_counts_and_the_next_invocation_ends_it
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `gone_copies.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of the owner's item 1 at 62c11ac01 (voc-mp-d's 40167f218, renumbered). The break is the one this test was pre-judged on at 40167f218 (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's four at ab314f681 (tree 7f93c54a): the carry moved this test's digest, and the earlier verdict's Break no longer places on the moved code. The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
