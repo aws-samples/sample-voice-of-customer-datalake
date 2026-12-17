@@ -160,14 +160,16 @@ def test_the_wiring_pushes_the_check_only_once_it_is_due_soon_and_a_failed_push_
     assert wiring.push() is True
     clock[0] += timedelta(minutes=15)   # due in 60: the check would fire with the lock still live: the run stops
     assert wiring.push() is False
-    assert wiring.delete(HOLDER) is True
+    deleted = wiring.delete(HOLDER)
+    assert deleted is True
     assert wiring.push() is True   # deleted: disarmed
 
 
 def test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm(script):
     assert script.FreezeCheckWiring(lambda: None, lambda: NOW).schedule(HOLDER) is False
     assert script.FreezeCheckWiring(lambda: _Alarm(put=False), lambda: NOW).schedule(HOLDER) is False
-    assert script.FreezeCheckWiring(lambda: None, lambda: NOW).delete(HOLDER) is True   # nothing to delete
+    deleted = script.FreezeCheckWiring(lambda: None, lambda: NOW).delete(HOLDER)
+    assert deleted is True   # nothing to delete
 
 
 class _Scheduler:

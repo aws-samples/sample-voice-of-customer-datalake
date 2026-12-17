@@ -300,7 +300,8 @@ def test_a_deleted_at_on_any_other_row_is_a_change(script, projects_rollback, de
 def test_the_hold_is_renewed_before_the_deployments_pages_too(rollback, world):
     """The source walk's page is the last renewal of a passing run: a hold lost there stops the rows."""
     calls: list[bool] = []
-    assert _rows(rollback, world, lambda: calls.append(True) or True).get('status') == 'ready'
+    answer = _rows(rollback, world, lambda: calls.append(True) or True)
+    assert answer.get('status') == 'ready'
     assert len(calls) == 4   # one before each page read here: the records', default's and the deployment's
     renewals = iter([True] * (len(calls) - 1) + [False])
 

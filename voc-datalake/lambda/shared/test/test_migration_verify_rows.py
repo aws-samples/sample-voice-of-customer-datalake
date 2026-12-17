@@ -85,7 +85,8 @@ def test_a_walk_the_delta_did_not_finish_refuses(verify, deployment):
 
 def test_on_moto_the_hold_is_renewed_before_the_records_page_and_each_scan_page(verify, deployment):
     renewals: list[int] = []
-    assert _verify(verify, deployment, lambda: (renewals.append(1), True)[1]).get('status') == 'ready'
+    answer = _verify(verify, deployment, lambda: (renewals.append(1), True)[1])
+    assert answer.get('status') == 'ready'
     assert renewals == [1, 1, 1]   # before the records' one Query page, before asking for a next, then the Scan page
     assert _verify(verify, deployment, lambda: False) == {'status': 'refused', 'reason': 'lock_lost'}
 
@@ -164,8 +165,9 @@ def test_the_hold_is_renewed_before_every_page_and_lost_on_a_later_one(verify):
     digests = [verify.copier.keyed_digest(b'k' * 32, verify.copier.canonical(item)) for item in (COPY, other)]
     store = _Store(verify, [_record(digests)], [COPY, other])
     calls: list[int] = []
-    assert verify.verify_rows(store, WS, lambda: (calls.append(1), True)[1], at=AT,
-                              steps={STEP: verify.m2.COPY_STEPS[STEP]}).get('status') == 'ready'
+    answer = verify.verify_rows(store, WS, lambda: (calls.append(1), True)[1], at=AT,
+                                steps={STEP: verify.m2.COPY_STEPS[STEP]})
+    assert answer.get('status') == 'ready'
     assert len(calls) == 4   # before the records' page and the next ask, then the table's two Scan pages
     answers = iter([True, True, True, False])
     assert verify.verify_rows(store, WS, lambda: next(answers), at=AT, steps={STEP: verify.m2.COPY_STEPS[STEP]}) == {

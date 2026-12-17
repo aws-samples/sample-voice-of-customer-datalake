@@ -488,7 +488,8 @@ def test_the_deployment_reprocess_is_unchanged_and_drops_a_bodys_workspace_id(wo
         world.call('PUT', '/data-explorer/s3', ws=None, caller=DEE,
                    body={'key': 'raw/app/2026/r3.json', 'content': content, 'sync_to_dynamo': True})
     [message] = world.queued()
-    assert message.pop('ingested_at') == '2026-12-15T12:00:00+00:00'   # (7.604.00) stamped with its queued time
+    stamped = message.pop('ingested_at')
+    assert stamped == '2026-12-15T12:00:00+00:00'   # (7.604.00) stamped with its queued time
     assert message == {'id': 'r3', 'source_platform': 'tickets', 'text': 'Mail a@example.io',
                        'pii_policy_applied': 'allow', 's3_raw_uri': f's3://{BUCKET}/raw/app/2026/r3.json'}
 

@@ -571,7 +571,8 @@ class TestSavingAnObject:
         queued = json.loads(sent['MessageBody'])
         # (7.604.00) stamped with its queued time (shared/queued_stamp.py) over the saved file's, for the processor's
         # erased-item rule
-        assert queued.pop('ingested_at') == STAMPED
+        stamped = queued.pop('ingested_at')
+        assert stamped == STAMPED
         assert (sent['QueueUrl'], queued) == (QUEUE_URL, {
             'feedback_id': 'f1', 'text': 't', 'pii_policy_applied': 'allow',
             's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'})

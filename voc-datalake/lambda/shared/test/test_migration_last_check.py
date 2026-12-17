@@ -353,8 +353,9 @@ def test_the_hold_is_renewed_before_the_walk_and_before_each_carry(check, world)
     world.participants.delete_item(Key={'pk': SWEPT['pk'], 'sk': SWEPT['sk']})   # a copy left over: default read
     defaults: list[int] = []
     scan_default = world.store.scan_default
-    assert _rows(check, world, lambda: not scanned, scan_page=counted_scan, scan_default=lambda *args: (
-        defaults.append(1), scan_default(*args))[1]) == {'status': 'refused', 'reason': 'lock_lost'}
+    answer = _rows(check, world, lambda: not scanned, scan_page=counted_scan, scan_default=lambda *args: (
+        defaults.append(1), scan_default(*args))[1])
+    assert answer == {'status': 'refused', 'reason': 'lock_lost'}
     assert defaults == []   # the hold renewed before default's copies are read too
 
 
@@ -506,8 +507,9 @@ def test_the_audit_read_pages_newest_first_and_the_newest_row_naming_the_member_
     table = _AuditPages(pages)
     renewed: list[int] = []
 
-    assert membership_ended_by_audit(table, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sub-eve',
-                                     lambda: renewed.append(len(table.asked))) is ended
+    found = membership_ended_by_audit(table, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sub-eve',
+                                      lambda: renewed.append(len(table.asked)))
+    assert found is ended
     assert renewed == list(range(len(table.asked)))   # the hold renewed before each page is asked for
     assert all(request['ScanIndexForward'] is False and request['ConsistentRead'] for request in table.asked)
     assert [request.get('ExclusiveStartKey') for request in table.asked] == [None, {'pk': 'a'}][:len(table.asked)]

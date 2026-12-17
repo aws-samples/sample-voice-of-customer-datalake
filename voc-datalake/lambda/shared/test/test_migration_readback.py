@@ -128,7 +128,8 @@ def test_a_lost_hold_stops_and_the_read_resumes_at_its_next_page_reading_none_tw
 def test_a_hold_lost_before_a_pages_record_writes_nothing_of_it(readback, world):
     _one_copy_a_page(readback, world)
     calls: list[int] = []
-    assert _verify(readback, world, lambda: (calls.append(1), len(calls) <= 1)[1]).get('reason') == 'lock_lost'
+    answer = _verify(readback, world, lambda: (calls.append(1), len(calls) <= 1)[1])
+    assert answer.get('reason') == 'lock_lost'
 
     row = world.store.checkpoint(readback.readback_key(world.ws, 'raw', world.store.delta))
     assert row is None

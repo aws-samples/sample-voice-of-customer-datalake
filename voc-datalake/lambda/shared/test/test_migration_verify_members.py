@@ -56,6 +56,7 @@ def test_a_member_missing_one_more_or_a_role_that_differs_refuses_by_count_never
 
 def test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops(verify, deployment):
     calls: list[int] = []
-    assert _verify(verify, deployment, lambda: (calls.append(1), True)[1]).get('status') == 'ready'
+    answer = _verify(verify, deployment, lambda: (calls.append(1), True)[1])
+    assert answer.get('status') == 'ready'
     assert len(calls) == 2   # before the one page, and before the answer that there is none
     assert _verify(verify, deployment, lambda: False) == {'status': 'refused', 'reason': 'lock_lost'}

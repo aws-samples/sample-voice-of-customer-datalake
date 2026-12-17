@@ -273,7 +273,8 @@ def test_outside_a_delta_pass_and_with_the_hold_lost_nothing_is_judged(verify, p
     m2_only = SimpleNamespace(store=dataclasses.replace(passed.store, delta=''), ws=passed.ws)
     assert _verify(verify, m2_only) == {'status': 'refused', 'reason': 'delta_only'}
     calls: list[int] = []
-    assert _verify(verify, passed, lambda: (calls.append(1), True)[1]).get('status') == 'ready'
+    answer = _verify(verify, passed, lambda: (calls.append(1), True)[1])
+    assert answer.get('status') == 'ready'
     assert len(calls) == 1
     reads: list[str] = []
     watched = dataclasses.replace(passed.store, checkpoint=lambda key: reads.append(key['sk']))
