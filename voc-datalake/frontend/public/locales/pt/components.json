@@ -914,6 +914,7 @@
     "defaultAccessFailed": "Não foi possível verificar o seu acesso ao espaço de trabalho predefinido, por isso ainda não é possível eliminar uma fonte inteira a partir daqui.",
     "retryDefaultAccess": "Tentar novamente",
     "notDefaultsAdmin": "Esta implementação foi movida para o seu espaço de trabalho predefinido: só os seus administradores podem eliminar os dados de uma fonte inteira. Peça a um deles.",
+    "formMoved": "Esta página foi aberta antes de a implementação ser movida para o seu espaço de trabalho predefinido, que não tem nenhuma fonte {{source}}. O formulário mostra agora as fontes do espaço de trabalho predefinido: escolha novamente a fonte.",
     "inDefault": "Esta implementação foi movida para o seu espaço de trabalho predefinido: isto apaga a fonte do espaço de trabalho predefinido.",
     "start": "Excluir todos os dados desta fonte",
     "startError": "A exclusão não foi iniciada: {{reason}}",

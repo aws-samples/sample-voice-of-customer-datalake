@@ -121,12 +121,12 @@ describe('erasureScope', () => {
 
 type Answer = NonNullable<ReturnType<typeof fetchApi.getMockImplementation>>
 
-/** Picks SOURCE in the whole-source panel and confirms its erasure, the dialog filled. */
-async function eraseWholeSource(user: ReturnType<typeof userEvent.setup>, region: HTMLElement): Promise<void> {
-    await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
+/** Picks `source` (SOURCE by default) in the whole-source panel and confirms its erasure, the dialog filled. */
+async function eraseWholeSource(user: ReturnType<typeof userEvent.setup>, region: HTMLElement, source = SOURCE): Promise<void> {
+    await user.selectOptions(await within(region).findByLabelText('Source'), source)
     await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(`Type ${SOURCE} to confirm`), SOURCE)
+    await user.type(within(dialog).getByLabelText(`Type ${source} to confirm`), source)
     await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
     await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
 }
@@ -419,6 +419,23 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     serverMovesNow({ ...DEFAULT, role: 'editor' })
     await eraseWholeSource(user, region)
     expect(await screen.findByText(/only the default workspace's administrators can delete/)).toBeInTheDocument()
+    expect(erasureScopes('POST')).toStrictEqual([])
+  })
+
+  it("says the form moved, and sends nothing, for a source the stale page listed that default does not have", async () => {
+    const GONE = 'web_before_the_move'
+    const routed = fetchApi.getMockImplementation()
+    // The deployment's list (the page's, before the move) names GONE too; default's has SOURCE only.
+    fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/settings/erasure'
+      && (options?.method ?? 'GET') === 'GET' && scope === 'deployment'
+      ? Promise.resolve({ jobs: [], sources: [SOURCE, GONE] })
+      : routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
+    serverMovesNow()
+    await eraseWholeSource(user, region, GONE)
+    expect(await screen.findByText(new RegExp(`no source ${GONE}`))).toBeInTheDocument()
     expect(erasureScopes('POST')).toStrictEqual([])
   })
 })

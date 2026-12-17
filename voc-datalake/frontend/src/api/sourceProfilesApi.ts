@@ -12,9 +12,9 @@
  *   take too. Before the move into default, the Sources editor shows them on the deployment's profiles
  *   (`withWindows`) and saves them first (`windowsOf`), then the profiles; once moved, Administration's
  *   RetentionWindowsEditor saves only the windows.
- * - `POST /settings/erasure` (admin) → 202 `{job}`; `GET` → `{jobs, sources}`,
- *   jobs newest first. Every erasure states its `legal_basis` (required since
- *   6.00.00, ≤ 300 characters); so does a retention window
+ * - `POST /settings/erasure` (admin) → 202 `{job}`; `GET` → `{jobs, sources, person_sources}`,
+ *   jobs newest first; `person_sources` the sources a person's erasure within a source may name (7.613.00).
+ *   Every erasure states its `legal_basis` (required since 6.00.00, ≤ 300 characters); so does a retention window
  *   (`retention_legal_basis`, required by `PUT /settings/retention-windows` with every window, 7.133.00). The erased value is only ever hashed server-side; this
  *   client never stores it either (the form clears it once the job is accepted).
  *   `field: 'source'` erases a whole source: `value` and `confirm` both carry

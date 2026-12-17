@@ -299348,6 +299348,28 @@
               "docs/test-verdicts/7.613.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > says the form moved, and sends nothing, for a source the stale page listed that default does not have",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6a89387b684785b129b83ae384162ac1b51f0ae30c03d182093f1f28fcaa104c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs[counted-read-fails]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f2cc7612ded715e8091791ebda1e465c23bad3cb9a1138fea2a8be14fee2cd63",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

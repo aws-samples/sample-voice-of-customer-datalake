@@ -150,11 +150,15 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   const started = jobs.find((job) => job.job_id === startedId)
   const queryClient = useQueryClient()
   // The scope from the move as the server says it now (7.613.00: readMoveAgain): a page loaded before the move sends
-  // to default, or, for a caller who is not one of default's admins, nothing.
+  // to default, or, for a caller who is not one of default's admins, nothing. A source this page listed that default
+  // does not have is not sent either: the form says it moved (it now lists default's sources), never "Unknown source".
   const start = useStartErasure(async ({ confirm, legalBasis }: { confirm: string; legalBasis: string }) => {
     const { moved, workspaces } = await readMoveAgain(queryClient)
     const sent = wholeSourceScope(moved, defaultWorkspaceOf(workspaces)).scope
     if (sent === null) throw new Error(t('notDefaultsAdmin'))
+    if (scopeKeyPart(sent) !== scopeKeyPart(scope) && !(await sourceProfilesApi.listErasure(sent)).sources.includes(source)) {
+      throw new Error(t('formMoved', { source }))
+    }
     return sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, sent)
   }, {
     onAccepted: (job) => {

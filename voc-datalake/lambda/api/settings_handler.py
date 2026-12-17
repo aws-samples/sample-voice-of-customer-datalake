@@ -2788,16 +2788,40 @@ def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, 
     return field, value.strip(), source
 
 
+def _profile_ids(scope: WorkspaceScope | None) -> list[str]:
+    """The ids of ``scope``'s stored source profiles (the deployment's for none); invalid stored profiles list none."""
+    try:
+        return [profile['id'] for profile in load_source_profiles(_configured_table(), scope)]
+    except ValueError:
+        logger.warning('Stored source profiles are invalid; listing counted sources only')
+        return []
+
+
 def _erasable_sources(context: WorkspaceContext | None = None) -> list[str]:
     """The source ids a whole-source erasure may name (shared/source_erasure.py): the deployment's, or, inside
     default (7.475.00), default's own profiles and counted sources."""
     scope = scope_of(context) if context is not None else None
+    return known_sources(_configured_table(), _profile_ids(scope), scope)
+
+
+def _listed_person_sources(context: WorkspaceContext | None) -> list[str]:
+    """``GET /settings/erasure``'s ``person_sources`` (7.613.00): ``_erasable_sources`` in the caller's scope, read in
+    every workspace. A failed store read lists less and never fails the route, whose jobs (waiting and failed ones
+    included) still answer: a failed read of the counted sources lists the profiles' ids, a failed read of the profiles
+    lists none. Each is logged by the error's type, never its message (which can quote a key)."""
+    scope = scope_of(context) if context is not None else None
     try:
-        profile_ids = [profile['id'] for profile in load_source_profiles(_configured_table(), scope)]
-    except ValueError:
-        logger.warning('Stored source profiles are invalid; listing counted sources only')
-        profile_ids = []
-    return known_sources(_configured_table(), profile_ids, scope)
+        profile_ids = _profile_ids(scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Source profiles not read; listing no sources for a person erasure',
+                       extra={'error_type': type(error).__name__})
+        return []
+    try:
+        return known_sources(_configured_table(), profile_ids, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Counted sources not read; listing the source profiles only',
+                       extra={'error_type': type(error).__name__})
+        return sorted(set(profile_ids))
 
 
 def _whole_source_request(body: dict, value: str, source: str | None,
@@ -3025,10 +3049,12 @@ def list_erasure_route():
     erasure is the deployment's) but inside default its own (7.475.00); without it the deployment's admins see the
     jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's scope's own, in every workspace: its
     profiles and its counted sources (``_erasable_sources``, its own ``WS#{ws}#source`` partition of the metric-type
-    index, under its warm-container memo), so a person's erasure within a source with no profile can be started."""
+    index, under its warm-container memo), so a person's erasure within a source with no profile can be started; a
+    failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` is the same list
+    where a whole source may be erased: the POST checks the source against a fresh read (``_whole_source_request``)."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
-    person_sources = _erasable_sources(context)
+    person_sources = _listed_person_sources(context)
     return {'jobs': [erasure_job_view(item) for item in jobs],
             'sources': person_sources if whole_source_in(context, _configured_table()) else [],
             'person_sources': person_sources}

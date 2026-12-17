@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import BotoCoreError, ClientError
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
@@ -117,6 +118,32 @@ def test_every_workspace_lists_its_own_person_sources_never_anothers(world, rout
     _status, default = route('GET')
     assert (acme['sources'], acme.get('person_sources')) == ([], ['web_acme_reviews'])
     assert default.get('person_sources') == default['sources'] == sorted([SOURCE, 'web_returns_portal'])
+
+
+_DENIED = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'quotes a key'}}, 'Query')
+
+
+@pytest.mark.parametrize(('broken', 'listed'), [
+    # The counted sources' index Query fails: the workspace's profiles are still listed.
+    ('known_sources', ['web_acme_profiled']),
+    # Its profiles row cannot be read: nothing is listed.
+    ('load_source_profiles', []),
+], ids=['counted-read-fails', 'profiles-read-fails'])
+def test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs(world, route, broken, listed):
+    """7.613.00's review: `person_sources` is read in every workspace now, so a failed store read must not turn the
+    route into a 500 and hide the workspace's jobs (waiting and failed ones included); it is logged by its type."""
+    aggregates, _invoke, _workspaces = world
+    aggregates.put_item(Item={'pk': f'WS#{ACME}#SETTINGS#sources', 'sk': 'config',
+                              'sources': [{'id': 'web_acme_profiled', 'label': 'Acme profiled'}]})
+    with patch.object(settings_handler, broken, side_effect=_DENIED), \
+            patch.object(settings_handler.logger, 'warning') as warning:
+        try:
+            status, answer = route('GET', ws=ACME)
+        except (ClientError, BotoCoreError) as raised:
+            # The route failing on the read (the 500 the review found) is judged at the comparison below.
+            status, answer = 500, {'raised': type(raised).__name__}
+    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (200, [], listed, [])
+    assert [call.kwargs.get('extra') for call in warning.call_args_list] == [{'error_type': 'ClientError'}]
 
 
 @pytest.mark.usefixtures('world')
