@@ -53,7 +53,10 @@ sends, so a stale page never chooses the scope.
   not show: when the move read again changes the scope (one person's by email, or a whole source's, whose dialog
   never showed default's caveat), it is not sent, the panel says why and shows where it reaches now, and started
   again it goes as shown; for a caller who is not one of default's admins a whole source's is not sent and says why.
-  A failed read starts nothing.
+  The scope compared is the one each dialog was drawn for, recorded when it opened, so a focus read that flips the
+  page's state while a dialog is open never makes its Confirm send to a scope it did not show. A source chosen in
+  one scope is not chosen in another, so nothing starts on a source the select no longer shows. A failed read starts
+  nothing.
   - **Scale (tenet 7):** one more `GET /me/workspaces` per erasure start and per tab focus while an erasure panel is
     open, an administrator's page only; the route every page load already reads. The counted sources' warm-container
     memo holds at most 256 scopes (`COUNTED_SOURCES_MAX_SCOPES`), expired entries leaving first.
@@ -84,7 +87,9 @@ sends, so a stale page never chooses the scope.
   sent there; for a caller who is not one of default's admins nothing is sent and the panel says why.
   `SourceErasurePanel.test.tsx`: an unread list is said as such, and Try again lists the sources. erasureScope.ts's
   `wholeSourceRefusal`, the whole-source start's decision, one case each: not moved, and already default's form,
-  sent; moved since the dialog was drawn, refused; not one of default's admins, on either form, refused.
+  sent; moved since the dialog was drawn, refused; not one of default's admins, on either form, refused. A dialog
+  open while the move is read on focus, in each panel: its Confirm sends nothing and says why; and a source chosen
+  before a scope change is cleared, its Start disabled.
 
 ## [7.612.00] - 2026-12-17
 

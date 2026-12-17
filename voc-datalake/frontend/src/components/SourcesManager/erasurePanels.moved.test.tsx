@@ -147,6 +147,15 @@ describe('erasureScope', () => {
 
 type Answer = NonNullable<ReturnType<typeof fetchApi.getMockImplementation>>
 
+/** Fills an erasure by email in the person panel and presses Erase: its confirmation dialog. */
+async function openEmailErasure(user: ReturnType<typeof userEvent.setup>, region: HTMLElement): Promise<HTMLElement> {
+  await user.selectOptions(within(region).getByLabelText('Match on'), 'email')
+  await user.type(within(region).getByLabelText('Value'), 'jane@example.com')
+  await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
+  await user.click(within(region).getByRole('button', { name: 'Erase' }))
+  return screen.findByRole('dialog')
+}
+
 /** Picks `source` (SOURCE by default) in the whole-source panel and confirms its erasure, the dialog filled. */
 async function eraseWholeSource(user: ReturnType<typeof userEvent.setup>, region: HTMLElement, source = SOURCE): Promise<void> {
     await user.selectOptions(await within(region).findByLabelText('Source'), source)
@@ -419,11 +428,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     renderWithQueryClient(<ErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: "Erase one person's feedback" })
     serverMovesNow()
-    await user.selectOptions(within(region).getByLabelText('Match on'), 'email')
-    await user.type(within(region).getByLabelText('Value'), 'jane@example.com')
-    await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
-    await user.click(within(region).getByRole('button', { name: 'Erase' }))
-    const stale = await screen.findByRole('dialog')
+    const stale = await openEmailErasure(user, region)
     expect(stale).toHaveTextContent(/Inside this workspace, the erasure deletes this workspace's reviews only/)
     await user.click(within(stale).getByRole('button', { name: /^Erase/ }))
     // Not sent, said why, and the page's note now says every workspace.
@@ -467,5 +472,51 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     await eraseWholeSource(user, region)
     expect(await screen.findByText(/only the default workspace's administrators can delete/)).toBeInTheDocument()
     expect(erasureScopes('POST')).toStrictEqual([])
+  })
+
+  it("never sends an erasure by email whose dialog was open while the move was read on focus", async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    const dialog = await openEmailErasure(user, region)
+    // The tab regains focus with the dialog open: the move is read, the page's state flips under the dialog.
+    serverMovesNow()
+    refocus()
+    // The field's note and the open dialog's both say it now.
+    await within(region).findAllByText(/also deletes this person's reviews in every workspace/)
+    await user.click(within(dialog).getByRole('button', { name: /^Erase/ }))
+    const said = await within(region).findByText(/would reach more than it said/)
+    expect([said.isConnected, erasureScopes('POST')]).toStrictEqual([true, []])
+  })
+
+  it("never sends a whole source's erasure whose dialog was open while the move was read on focus", async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
+    await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
+    await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(`Type ${SOURCE} to confirm`), SOURCE)
+    await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
+    serverMovesNow()
+    refocus()
+    await within(region).findByText(/this erases the source from the default workspace/)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
+    const said = await within(region).findByText(/would not do what its confirmation said/)
+    expect([said.isConnected, erasureScopes('POST')]).toStrictEqual([true, []])
+  })
+
+  it('clears the chosen source when the scope changes, so nothing can be started on a source it no longer shows', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
+    await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
+    serverMovesNow()
+    refocus()
+    await within(region).findByText(/this erases the source from the default workspace/)
+    // Default's list read, its form drawn (the button comes with its sources).
+    const start = await within(region).findByRole('button', { name: 'Delete all data from this source' })
+    expect([within(region).getByLabelText<HTMLSelectElement>('Source').value, start.hasAttribute('disabled')])
+      .toStrictEqual(['', true])
   })
 })

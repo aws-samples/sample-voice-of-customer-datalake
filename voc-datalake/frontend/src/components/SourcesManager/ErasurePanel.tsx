@@ -28,6 +28,7 @@ import { ERASURE_FIELDS, sourceProfilesApi } from '../../api/sourceProfilesApi'
 import { isLegalBasis } from '../../utils/legalBasis'
 import LegalBasisField from '../LegalBasisField/LegalBasisField'
 import type { ErasureField, ErasureJob, ErasureJobField, SourceProfile } from '../../api/sourceProfilesApi'
+import type { RequestScope } from '../../api/baseUrl'
 import { sourceLabel } from '../../utils/displayLabels'
 import {
   ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
@@ -155,7 +156,9 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const [value, setValue] = useState('')
   const [source, setSource] = useState('')
   const [legalBasis, setLegalBasis] = useState('')
-  const [confirming, setConfirming] = useState(false)
+  // The scope the confirmation was drawn for, while it is open (7.613.00): what the dialog said, whatever the page's
+  // state becomes under it (a focus read can flip the move while it is open).
+  const [confirming, setConfirming] = useState<RequestScope | null>(null)
   const moved = useDeploymentMoved()
   const queryClient = useQueryClient()
   useMoveReadOnFocus()
@@ -167,19 +170,18 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source)
   // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain). If it
-  // differs from the scope the confirmation said (`moved`, the page's, which its note and dialog were drawn from),
-  // nothing is sent: an erasure never reaches further than it said; the page is drawn again with the reach now.
-  const start = useStartErasure(async () => {
-    const scope = personErasureScope(field, (await readMoveAgain(queryClient)).moved)
-    if (scope !== personErasureScope(field, moved)) throw new Error(t('scopeChanged'))
-    return sourceProfilesApi.startErasure({ field, value: value.trim(), source, legal_basis: legalBasis.trim() }, scope)
+  // differs from the scope the confirmation was drawn for (`drawn`, recorded when it opened), nothing is sent: an
+  // erasure never reaches further than it said; the page is drawn again with the reach now.
+  const start = useStartErasure(async (drawn: RequestScope) => {
+    if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn) throw new Error(t('scopeChanged'))
+    return sourceProfilesApi.startErasure({ field, value: value.trim(), source, legal_basis: legalBasis.trim() }, drawn)
   }, {
     onAccepted: () => {
       setValue('')
       setLegalBasis('')
-      setConfirming(false)
+      setConfirming(null)
     },
-    onRefused: () => setConfirming(false),
+    onRefused: () => setConfirming(null),
   })
 
   return (
@@ -201,7 +203,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         </div>
       </div>
       <LegalBasisField value={legalBasis} onChange={setLegalBasis} disabled={start.isPending} />
-      <button type="button" onClick={() => setConfirming(true)}
+      <button type="button" onClick={() => setConfirming(personErasureScope(field, moved))}
         disabled={value.trim() === '' || needsSource || !isLegalBasis(legalBasis) || start.isPending} className="btn btn-danger">
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>
@@ -209,14 +211,14 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
       <JobList title={t('jobsTitle')} jobs={jobs} />
       {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} />}
       <ConfirmModal
-        isOpen={confirming}
+        isOpen={confirming !== null}
         title={t('confirmTitle')}
         message={confirmMessage}
         confirmLabel={t('start')}
         variant="danger"
         isLoading={start.isPending}
-        onConfirm={() => start.mutate(undefined)}
-        onCancel={() => setConfirming(false)}
+        onConfirm={() => { if (confirming !== null) start.mutate(confirming) }}
+        onCancel={() => setConfirming(null)}
       />
     </ErasureSection>
   )

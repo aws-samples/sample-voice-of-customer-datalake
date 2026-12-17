@@ -299290,6 +299290,42 @@
           "digest": "fe75ae33a0a85b077d716352877ebf9d1d7c4bd919fc948f70db291428c6be92",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email whose dialog was open while the move was read on focus",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b472cec97500cedadff06b4444039dd74f35faaad3deb7cf36b5b0ebfe96e4e9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > never sends a whole source's erasure whose dialog was open while the move was read on focus",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b472cec97500cedadff06b4444039dd74f35faaad3deb7cf36b5b0ebfe96e4e9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > clears the chosen source when the scope changes, so nothing can be started on a source it no longer shows",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b472cec97500cedadff06b4444039dd74f35faaad3deb7cf36b5b0ebfe96e4e9",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

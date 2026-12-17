@@ -110,6 +110,14 @@ export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: re
   return <SourceErasureForm profiles={profiles} scope={scope} inDefault={moved} />
 }
 
+/** The source as chosen in the scope it was chosen in (7.613.00): in another scope (the move read under the form)
+ *  none is chosen, so nothing starts on a source the select no longer shows. */
+function useSourceChosenIn(scope: HeaderScope): readonly [string, (chosen: string) => void] {
+  const [picked, setPicked] = useState({ scope: scopeKeyPart(scope), source: '' })
+  const source = picked.scope === scopeKeyPart(scope) ? picked.source : ''
+  return [source, (chosen: string) => setPicked({ scope: scopeKeyPart(scope), source: chosen })]
+}
+
 /**
  * The schedules and the profiles the form reads, in the scope its erasure goes to (7.606.00's review): once moved,
  * default's (`{workspaceId}`), so the dialog warns by default's schedule and the picker names default's sources by
@@ -138,29 +146,32 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const selectId = useId()
-  const [source, setSource] = useState('')
-  const [confirming, setConfirming] = useState(false)
+  const [source, setSource] = useSourceChosenIn(scope)
+  // The scope and source the confirmation was drawn for, while it is open: what the dialog said, whatever the form
+  // becomes under it (a focus read can flip the move while it is open).
+  const [confirming, setConfirming] = useState<{ scope: HeaderScope; source: string } | null>(null)
   const [startedId, setStartedId] = useState<string | null>(null)
   const { data: sources = [] } = useErasableSources(scope)
   const listRead = useErasableSourcesUnread(scope)
   const { data: jobs = [] } = useErasureJobs(scope)
   const { status, profiles } = useScopedSourceReads(scope, pageProfiles)
-  const scheduleOn = isScheduleOn(status, source)
   const started = jobs.find((job) => job.job_id === startedId)
   const queryClient = useQueryClient()
   // The move as the server says it now (7.613.00: readMoveAgain, wholeSourceStart): a page whose scope changed since
   // its dialog was drawn sends nothing and says why, drawn again with the scope now; so does a caller who is not one
   // of default's admins.
-  const start = useStartErasure(async ({ confirm, legalBasis }: { confirm: string; legalBasis: string }) => {
-    const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), scope)
+  const start = useStartErasure(async ({ drawn, confirm, legalBasis }: {
+    drawn: { scope: HeaderScope; source: string }; confirm: string; legalBasis: string
+  }) => {
+    const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), drawn.scope)
     if (refusal !== null) throw new Error(t(refusal))
-    return sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, scope)
+    return sourceProfilesApi.startSourceErasure({ source: drawn.source, confirm, legalBasis }, drawn.scope)
   }, {
     onAccepted: (job) => {
-      setConfirming(false)
+      setConfirming(null)
       setStartedId(job?.job_id ?? null)
     },
-    onRefused: () => setConfirming(false),
+    onRefused: () => setConfirming(null),
   })
 
   return (
@@ -183,16 +194,18 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
               {sources.map((id) => <option key={id} value={id}>{sourceLabel(id, profiles)}</option>)}
             </select>
           </div>
-          <button type="button" onClick={() => setConfirming(true)} disabled={source === '' || start.isPending} className="btn btn-danger">
+          <button type="button" onClick={() => setConfirming({ scope, source })} disabled={source === '' || start.isPending}
+            className="btn btn-danger">
             <Trash2 size={14} aria-hidden="true" /> {t('start')}
           </button>
         </div>
       )}
       {start.isError && <ErasureStartError text={t('startError', { reason: errorReason(start.error) })} />}
       {started !== undefined && <JobProgress job={started} jobs={jobs} />}
-      {confirming && (
-        <DeleteSourceDataDialog source={source} scheduleOn={scheduleOn} isPending={start.isPending}
-          onConfirm={(typed, legalBasis) => start.mutate({ confirm: typed, legalBasis })} onCancel={() => setConfirming(false)} />
+      {confirming !== null && (
+        <DeleteSourceDataDialog source={confirming.source} scheduleOn={isScheduleOn(status, confirming.source)}
+          isPending={start.isPending} onCancel={() => setConfirming(null)}
+          onConfirm={(typed, legalBasis) => start.mutate({ drawn: confirming, confirm: typed, legalBasis })} />
       )}
     </ErasureSection>
   )
