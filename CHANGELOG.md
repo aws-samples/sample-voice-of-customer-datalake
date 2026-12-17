@@ -205,8 +205,9 @@ not hold).
   `dynamodb:Attributes` condition lists every key attribute of each table it grants on and, for an index, that
   index's, read from the synthesized tables' key schemas (red on the people index grant before this release). A table
   is placed by its logical id, its export or its name in a `:table/<name>` ARN (a glob too); a grant on a table ARN,
-  or `*`, that places no table of the app fails by its Sid, never skipped. It and the evaluator read the tables' keys
-  through one helper, `test-support/table-keys.ts`. `test_participant_erasure.py`'s people index test: the grant lists
+  or `*`, that places no table of the app, or an index ARN that matches no index of the table it places, fails by
+  its Sid, never skipped; the evaluator throws on attributes asked of a table or an index the build does not hold.
+  It and the evaluator read the tables' keys through one helper, `test-support/table-keys.ts`. `test_participant_erasure.py`'s people index test: the grant lists
   what the Query names plus every key of the table and of gsi1, read from the table's own key schema.
   `retention-policy-evaluation.test.ts`: the evaluator counts a request's `dynamodb:Attributes` as DynamoDB does, the
   attributes it names plus its table's and index's keys, and the people index Query, as the job sends it in a

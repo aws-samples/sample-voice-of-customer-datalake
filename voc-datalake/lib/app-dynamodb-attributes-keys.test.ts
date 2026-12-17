@@ -47,7 +47,8 @@ function statementsOf(templates: readonly Record<string, unknown>[]): z.infer<ty
 /** The key attributes a resource element reaches: the table's keys, and for an index (or an index glob) each matching
  *  index's keys too. A table is placed by its logical id or export, else by its name in a `:table/<name>` ARN (a glob
  *  too). None when it names no table at all (another service's resource); `unplaced` for a table ARN, or `*`, that
- *  places no table of the app, so a grant is never skipped without a word (voc-lead's 00:06). */
+ *  places no table of the app, and for an index (or index glob) that matches no index of the table it places, so a
+ *  grant is never skipped without a word (voc-lead's 00:06 and 01:28). */
 function keysReached(element: unknown, tables: ReadonlyMap<string, TableKeys>): { keys: string[][]; unplaced: boolean } {
   const text = JSON.stringify(element);
   const arn = /:table\/([^/]+)/.exec(renderCfnString(element));
@@ -57,8 +58,9 @@ function keysReached(element: unknown, tables: ReadonlyMap<string, TableKeys>): 
     : [...tables].filter(([, table]) => table.name !== undefined && globMatches(tableName, table.name));
   if (placed.length === 0) return { keys: [], unplaced: element === '*' || arn !== null };
   const index = /\/index\/([^"\\]*)"/.exec(text)?.[1];
-  return { unplaced: false, keys: placed.flatMap(([, table]) => (index === undefined ? [[...table.keys]]
-    : [...table.indexes].filter(([name]) => globMatches(index, name)).map(([, keys]) => [...table.keys, ...keys]))) };
+  const keys = placed.flatMap(([, table]) => (index === undefined ? [[...table.keys]]
+    : [...table.indexes].filter(([name]) => globMatches(index, name)).map(([, keys]) => [...table.keys, ...keys])));
+  return { keys, unplaced: keys.length === 0 };
 }
 
 /** The Allows with `dynamodb:Attributes` on a table of the app (`judged`), and each that leaves out a key it reaches
@@ -77,7 +79,7 @@ function attributeChecks(templates: readonly Record<string, unknown>[]): { judge
       if (unplaced.length === 0 && reached.length === 0) return [];
       judged += 1;
       if (unplaced.length > 0) {
-        return [`${statement.Sid ?? '(no Sid)'}: places no table of the app (${unplaced.map((element) => JSON.stringify(element)).join(', ')})`];
+        return [`${statement.Sid ?? '(no Sid)'}: places no table or index of the app (${unplaced.map((element) => JSON.stringify(element)).join(', ')})`];
       }
       const left = [...new Set(reached)].filter((key) => !listed.some((pattern) => globMatches(pattern, key)));
       left.sort((one, other) => one.localeCompare(other));
@@ -131,8 +133,20 @@ describe('the check places a table named by its ARN, never skips one (voc-lead 0
       attributeChecks(fixtureApp('*', ['pk'])),
     ]).toStrictEqual([
       { judged: 1, missing: ['Fixture: sk'] },
-      { judged: 1, missing: [`Fixture: places no table of the app (${JSON.stringify(arnByName('voc-elsewhere'))})`] },
-      { judged: 1, missing: ['Fixture: places no table of the app ("*")'] },
+      { judged: 1, missing: [`Fixture: places no table or index of the app (${JSON.stringify(arnByName('voc-elsewhere'))})`] },
+      { judged: 1, missing: ['Fixture: places no table or index of the app ("*")'] },
+    ]);
+  });
+
+  it('refuses an index a placed table does not have, by its name or its logical id', () => {
+    const byId = { 'Fn::Join': ['', [{ 'Fn::GetAtt': ['FixtureTable0A1B2C3D', 'Arn'] }, '/index/gone']] };
+    const all = ['pk', 'sk', 'gsi1pk', 'gsi1sk'];
+    expect([
+      attributeChecks(fixtureApp(arnByName('voc-fixture', 'gone'), all)),
+      attributeChecks(fixtureApp(byId, all)),
+    ]).toStrictEqual([
+      { judged: 1, missing: [`Fixture: places no table or index of the app (${JSON.stringify(arnByName('voc-fixture', 'gone'))})`] },
+      { judged: 1, missing: [`Fixture: places no table or index of the app (${JSON.stringify(byId)})`] },
     ]);
   });
 });

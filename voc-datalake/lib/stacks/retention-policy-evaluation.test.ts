@@ -70,13 +70,18 @@ let tableKeys: ReturnType<typeof coreTableKeys> | undefined;
 
 /** The key attributes DynamoDB counts in a request's `dynamodb:Attributes` beside the ones it names (7.610.00, the
  *  AWS rule: "all of the primary key and index key attributes for the table and any secondary indexes"): its table's
- *  keys, and for an index request that index's too; none for a table this build does not hold. */
+ *  keys, and for an index request that index's too. A table or an index this build does not hold throws, as the
+ *  evaluator does on what it does not model: counting its keys as none would let a renamed table's request name its
+ *  attributes alone, and an old grant pass again without a word. */
 function keysOf(request: Request): string[] {
   tableKeys ??= coreTableKeys();
   // VocCoreStack names a table `<Name>Table<hash>` (the processing fixture's dependency stack, `<Name><hash>`).
   const table = [...tableKeys].find(([id]) => new RegExp(`^${request.table ?? '-'}(Table)?[0-9A-F]{8}$`).test(id))?.[1];
-  if (table === undefined) return [];
-  return [...table.keys, ...(request.index === undefined ? [] : table.indexes.get(request.index) ?? [])];
+  if (table === undefined) throw new Error(`${request.what}: no table ${request.table ?? '(none)'} in VocCoreStack`);
+  if (request.index === undefined) return [...table.keys];
+  const index = table.indexes.get(request.index);
+  if (index === undefined) throw new Error(`${request.what}: no index ${request.index} on ${request.table ?? '(none)'}`);
+  return [...table.keys, ...index];
 }
 
 /** The values the request sends for a condition key (none: undefined). For `dynamodb:Attributes`, DynamoDB's rule:
@@ -463,8 +468,9 @@ describe.each([
 });
 
 describe('the evaluator', () => {
-  const request: Request = { what: 'a put', action: 'dynamodb:PutItem', table: 'Things', key: 'AUDIT#delete' };
-  const table = { 'Fn::GetAtt': ['ThingsAB12CD34', 'Arn'] };
+  // A table VocCoreStack holds (keys pk, sk), so an attribute limit counts its keys as DynamoDB does (7.610.00).
+  const request: Request = { what: 'a put', action: 'dynamodb:PutItem', table: 'Aggregates', key: 'AUDIT#delete' };
+  const table = { 'Fn::GetAtt': ['AggregatesAB12CD34', 'Arn'] };
   const index = { 'Fn::Join': ['', [table, '/index/*']] };
   const limited: Statement = { Effect: 'Allow', Action: 'dynamodb:PutItem', Resource: table,
     Condition: { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] } } };
@@ -491,6 +497,18 @@ describe('the evaluator', () => {
 
   it('throws on an operator it does not model', () => {
     expect(() => holds('NumericLessThan', 'dynamodb:LeadingKeys', ['1'], request)).toThrow(/operator/);
+  });
+
+  it('throws on attributes asked of a table this build does not hold, never counting their keys as none', () => {
+    // A renamed table would else let a request count the attributes it names alone, and an old grant pass again.
+    const gone: Request = { ...request, table: 'Gone', attributes: ['pk'] };
+    expect(() => holds('ForAllValues:StringEquals', 'dynamodb:Attributes', ['pk'], gone)).toThrow(/no table Gone/);
+  });
+
+  it('throws on attributes asked of an index the table does not have', () => {
+    const noIndex: Request = { ...request, action: 'dynamodb:Query', index: 'gone', attributes: ['pk'] };
+    expect(() => holds('ForAllValues:StringEquals', 'dynamodb:Attributes', ['pk'], noIndex))
+      .toThrow(/no index gone on Aggregates/);
   });
 
   it.each([
