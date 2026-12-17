@@ -6,11 +6,12 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
+import time_machine
 from botocore.exceptions import ClientError
 
 from jobs.workspace_export import entities, handler
@@ -606,7 +607,7 @@ def test_too_many_hand_overs_fail_the_job(world):
                                  UpdateExpression='SET #s = :r, #g = :g, progress_at = :p',
                                  ExpressionAttributeNames={'#s': 'status', '#g': 'generation'},
                                  ExpressionAttributeValues={':r': 'running', ':g': handler.MAX_GENERATIONS - 1,
-                                                            ':p': CREATED.isoformat()})
+                                                            ':p': datetime.now(UTC).isoformat()})
     result = handler.handle_event({**event, 'run': {'generation': handler.MAX_GENERATIONS, 'upload_id': 'u-9'}},
                                   Budget())
     assert result['status'] == 'failed'
@@ -769,11 +770,13 @@ def _drop_feedback_days(world: World) -> None:
 def test_a_workspace_without_feedback_exports_its_other_entities(world):
     seed(world)
     _drop_feedback_days(world)
-    _run(world, queue(world))
+    event = queue(world)
+    created = _row(world)['created_at']
+    _run(world, event)
     files = _unzip(world)
     assert _jsonl(files, 'feedback') == []
     assert json.loads(files['manifest.json'])['entities']['feedback'] == {'files': [], 'count': 0}
-    assert CREATED.isoformat() == _row(world)['created_at']
+    assert created == _row(world)['created_at']  # the job's own created_at kept
 
 
 def test_the_feedback_starts_at_the_first_counted_day_when_the_watermark_is_missing(world):
@@ -805,9 +808,9 @@ def test_counted_feedback_with_no_first_day_fails_with_a_clear_error(world):
 def test_a_late_start_exits_without_running(world):
     seed(world)
     event = queue(world)
+    stale = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
     world.aggregates.update_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': EXPORT_ID},
-                                 UpdateExpression='SET created_at = :c',
-                                 ExpressionAttributeValues={':c': (CREATED - timedelta(hours=2)).isoformat()})
+                                 UpdateExpression='SET created_at = :c', ExpressionAttributeValues={':c': stale})
     assert handler.handle_event(event, Budget())['status'] == 'not_claimed'
     assert world.s3.calls == []
     assert _row(world)['status'] == 'queued'
@@ -819,9 +822,9 @@ def test_a_late_hand_over_exits_without_running(world):
     first = handler.handle_event(queue(world), Budget(6))
     assert first['status'] == 'continued'
     [(_, following)] = [call.args for call in world.invoke.call_args_list]
+    stale = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
     world.aggregates.update_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': EXPORT_ID},
-                                 UpdateExpression='SET progress_at = :p',
-                                 ExpressionAttributeValues={':p': (CREATED - timedelta(hours=2)).isoformat()})
+                                 UpdateExpression='SET progress_at = :p', ExpressionAttributeValues={':p': stale})
     calls = len(world.s3.calls)
     assert handler.handle_event(following, Budget())['status'] == 'not_claimed'
     assert len(world.s3.calls) == calls
@@ -956,3 +959,14 @@ def test_a_day_longer_than_a_page_continues_within_the_day(world):
         _run(world, queue(world), checks=9)
     feedback = _jsonl(_unzip(world), 'feedback')
     assert sorted(row['feedback_id'] for row in feedback) == sorted(f'fb-{n}' for n in range(FEEDBACK_COUNT))
+
+
+def test_an_export_queued_more_than_an_hour_into_the_run_is_claimed(world):
+    """(7.613.00, the flaky-test item) The suite's clock starts at noon and ticks; a test that runs more than
+    ``STALE_AFTER`` (an hour) into a long, loaded run still queues a fresh job: its row is stamped at the test's
+    own time, never the noon the conftest read at import, so the claim takes it."""
+    with time_machine.travel(datetime.now(UTC) + timedelta(hours=2), tick=True):
+        seed(world)
+        results = _run(world, queue(world))
+
+    assert results[-1].get('status') == 'completed'

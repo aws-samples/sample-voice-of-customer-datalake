@@ -17,7 +17,7 @@ could not see:
   by the tracer.
 """
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -46,6 +46,7 @@ from projects_handler import (
 from shared import methodology, project_access, prototype_pins
 from shared.product_proposals import Actor
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN
+from shared.test.clock import held_now
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 
 ROW_GONE = (
@@ -411,7 +412,7 @@ class TestThePinAnswers:
     def test_a_reply_names_who_wrote_it(self, api_gateway_event, lambda_context, claims, by,
                                         name):
         with patch('projects_handler.prototype_pins.append_reply',
-                   return_value={'pin_id': PIN}) as append_reply:
+                   return_value={'pin_id': PIN}) as append_reply, held_now() as now:
             status, answer = _pin_route(api_gateway_event, lambda_context, 'POST',
                                         f'{PINS}/{PIN}/replies', body={'text': 'Fixed it'},
                                         claims=claims)
@@ -420,7 +421,7 @@ class TestThePinAnswers:
         reply = append_reply.call_args.args[3]
         written_at = reply.pop('at')
         assert reply == {'by': by, 'name': name, 'text': 'Fixed it'}
-        assert datetime.now(UTC) - datetime.fromisoformat(written_at) < timedelta(minutes=1)
+        assert written_at == now.isoformat()
 
 
 class TestThePinStatusMoves:

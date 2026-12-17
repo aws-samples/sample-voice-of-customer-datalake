@@ -53,6 +53,7 @@ from shared import scraper_run_errors
 from shared.config_write_guard import etag
 from shared.exceptions import ServiceError, ValidationError
 from shared.test.clock import frozen_clock as freeze_clock
+from shared.test.clock import held_now
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
 
 NOW = datetime(2026, 3, 10, 12, 0, 0, tzinfo=UTC)
@@ -644,13 +645,12 @@ class TestRunScraper:
 
     @pytest.mark.usefixtures('table', 'invoke')
     def test_the_execution_id_is_a_utc_second_stamp_and_a_random_tail(self, api_gateway_event, lambda_context):
-        before = datetime.now(UTC)
-        _status, body = self._run(api_gateway_event, lambda_context)
+        with held_now() as now:
+            _status, body = self._run(api_gateway_event, lambda_context)
         stamp, tail = body['execution_id'].removeprefix('run_s-1_').split('_')
         assert len(stamp) == 14
         assert tail == 'a1b2c3d4'
-        moment = datetime.strptime(stamp, '%Y%m%d%H%M%S').replace(tzinfo=UTC)
-        assert abs((moment - before).total_seconds()) < 5
+        assert datetime.strptime(stamp, '%Y%m%d%H%M%S').replace(tzinfo=UTC) == now
 
     @pytest.mark.usefixtures('frozen_clock')
     def test_a_missing_table_skips_the_row_but_still_invokes(self, invoke, api_gateway_event, lambda_context):

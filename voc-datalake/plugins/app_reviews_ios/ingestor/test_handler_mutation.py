@@ -61,6 +61,7 @@ from _shared.test.workspace_fixtures import (
     ws_event,
 )
 from shared.source_platforms import app_source_platform
+from shared.test.clock import held_now
 from shared.test.emf_fixtures import emf_metric_names
 from shared.test.stored_key_fixtures import stored_key
 from shared.ws_repo import ws_table
@@ -392,7 +393,8 @@ class TestFormatReview:
     def test_a_bare_review_gets_every_default(self, fmt):
         ingestor, format_review = fmt
         ingestor.brand_name = ""
-        formatted = format_review({"composite_id": "ios_123_r2"})
+        with held_now() as now:
+            formatted = format_review({"composite_id": "ios_123_r2"})
         created_at = formatted.pop("created_at")
         assert formatted == {
             "id": "ios_123_r2",
@@ -410,7 +412,7 @@ class TestFormatReview:
             "developer_response": None,
             RAW_SOURCE_KEY: None,
         }
-        assert abs(datetime.fromisoformat(created_at) - datetime.now(UTC)).total_seconds() < 60
+        assert created_at == now.isoformat()
 
     @pytest.mark.parametrize(("review", "text"), [
         ({"title": "Great", "review": "Loved it"}, "Great\n\nLoved it"),

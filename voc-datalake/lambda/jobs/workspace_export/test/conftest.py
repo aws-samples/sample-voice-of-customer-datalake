@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from typing import Any, Final
@@ -34,7 +34,8 @@ CONVERSATIONS_TABLE = 'test-conversations'
 PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE = 'test-projects', 'test-jobs', 'test-participants'
 AGENTS_TABLE = 'test-agents'
 #: The suite clock's noon (conftest.py at the root): this conftest may load before the clock travels (a run naming
-#: this folder loads it first), and the claim's freshness compares the row's created_at with the handler's clock.
+#: this folder loads it first). The fixtures' days only: a job row is stamped at its test's own time (``queue``),
+#: since the claim's freshness compares it with the handler's ticking clock.
 CREATED = suite_midday()
 #: Small parts, so a small export still spans several (S3's rules are the same at any size).
 SMALL_PART, SMALL_MIN = 2048, 512
@@ -158,12 +159,15 @@ def seed(world: World, daily_total: int = FEEDBACK_DAYS * FEEDBACK_PER_DAY) -> N
 
 
 def queue(world: World, export_id: str = EXPORT_ID, ws: str = WS) -> dict[str, Any]:
-    """The route's queued job row and lock, and the event it invokes the job with."""
+    """The route's queued job row and lock, and the event it invokes the job with: both stamped at the test's own
+    time, as the route stamps them (7.613.00: the suite clock ticks from noon, so the conftest's import-time noon
+    reads stale to the claim an hour into a long run)."""
+    at = datetime.now(UTC).isoformat()
     world.aggregates.put_item(Item={'pk': f'WS#{WS}#JOB#export', 'sk': export_id, 'export_id': export_id,
                                     'status': 'queued', 'started_by_sub': 'sub-ada',
-                                    'created_at': CREATED.isoformat(), 'workspace_id': ws})
+                                    'created_at': at, 'workspace_id': ws})
     world.aggregates.put_item(Item={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK', 'job_id': export_id,
-                                    'locked_at': CREATED.isoformat()})
+                                    'locked_at': at})
     return {'export_id': export_id, 'workspace_id': WS}
 
 

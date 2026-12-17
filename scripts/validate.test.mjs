@@ -243,9 +243,15 @@ describe('validate.sh pool (VOC_VALIDATE_JOBS: every step its own job)', () => {
   });
 
   it('stops the jobs still running when one fails: they are "stopped", the failing one FAIL with its log', () => {
-    // No earlier run under this log root: definition order, so ruff (the first step) starts at once.
-    const cmd = '[ "$VALIDATE_STEP" = ruff ] && exit 1; sleep 5';
-    const env = { VOC_VALIDATE_JOBS: '8', VALIDATE_DRY_RUN_CMD: cmd, VALIDATE_LOG_ROOT: join(logRoot, 'stop-a') };
+    // No earlier run under this log root: definition order, so ruff (the first step) starts at once. It fails only
+    // once another step has started (600 tries, about 30 s), and the others end only when stopped (120 s): on a
+    // loaded machine a 5 s sleep ended before the stop, or ruff failed before anything else started (7.613.00).
+    const mark = join(logRoot, 'stop-a-started');
+    const cmd = 'if [ "$VALIDATE_STEP" = ruff ]; then '
+      + 'for _ in $(seq 600); do [ -e "$MARK" ] && exit 1; sleep 0.05; done; exit 2; fi; touch "$MARK"; sleep 120';
+    const env = {
+      VOC_VALIDATE_JOBS: '8', VALIDATE_DRY_RUN_CMD: cmd, VALIDATE_LOG_ROOT: join(logRoot, 'stop-a'), MARK: mark,
+    };
     const { status, lines } = dryRun([], '', env);
     assert.equal(status, 1);
     assert.equal(reported(lines, 'ruff'), 'FAIL');

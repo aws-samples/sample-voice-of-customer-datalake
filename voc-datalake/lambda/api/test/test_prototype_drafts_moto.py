@@ -390,7 +390,7 @@ class TestReadingADraft:
 
     @pytest.mark.parametrize('row', [
         {'status': 'running'}, {'status': 'failed'}, {'job_type': 'build_prototype'},
-        {'ttl': int(time.time()) - 1}, {'draft': 'not a map'},
+        {'ttl': 1}, {'draft': 'not a map'},
     ])
     def test_an_unfinished_non_draft_expired_or_detail_less_job_is_a_404(self, world, row):
         _, v2 = _two_versions(world)

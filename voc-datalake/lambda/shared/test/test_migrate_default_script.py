@@ -25,6 +25,7 @@ from moto import mock_aws
 from shared.project_keys import project_pk, project_type_pk
 from shared.project_scope import SWITCH_KEY
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY
+from shared.test.clock import held_now
 from shared.test.moto_tables import (
     create_pk_sk_table,
     create_projects_table_with_type_index,
@@ -1618,11 +1619,12 @@ def test_m1b3s_readers_each_read_their_own_table(script, deployment):
         {'admins': frozenset({'sub-admin'}), 'users': frozenset({'sub-editor'})},
         {'sub-admin', 'sub-editor', 'sub-other'})
     assert list(readers.webhook_plugins()) == ['github_issues']
-    assert readers.deliveries('github_issues') == 3
+    with held_now() as now:
+        assert readers.deliveries('github_issues') == 3
     asked = deployment.client('cloudwatch').get_metric_statistics.call_args.kwargs
     assert asked['Dimensions'] == [{'Name': 'service', 'Value': 'voc-webhook-github_issues'}]
     # the last 30 days, ending now: a window read elsewhere would read none delivered
-    assert abs((asked['EndTime'] - datetime.now(UTC)).total_seconds()) < 300
+    assert asked['EndTime'] == now
     assert asked['EndTime'] - asked['StartTime'] == timedelta(days=30)
     # no user pool in the core stack: the pool reads None, and the members check refuses
     assert _wired_readers(script, deployment, without='AWS::Cognito::UserPool').pool(10) is None

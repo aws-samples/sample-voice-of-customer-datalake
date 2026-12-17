@@ -11,7 +11,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import time
 from collections.abc import Iterator
 from contextlib import ExitStack
 from typing import Any
@@ -26,6 +25,7 @@ from test_feedback_form_workspace import wire_form_handler
 
 import feedback_form_handler as h
 from shared.ingest_schemas import validate_message
+from shared.test.clock import held_now
 from shared.test.source_profile_fixtures import no_source_profiles, seeded_source_profiles
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
@@ -1207,16 +1207,16 @@ class TestTheBeacons:
 
     def test_a_left_counts_on_the_days_row_and_keeps_its_visit_for_7_days(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
-        before = int(time.time())
-        self._left(lambda_context, fid, 'q_which')
-        self._left(lambda_context, fid, 'q_gone', OTHER_SESSION)  # not a question of the form: no count, no row
+        with held_now() as now:
+            self._left(lambda_context, fid, 'q_which')
+            self._left(lambda_context, fid, 'q_gone', OTHER_SESSION)  # not a question of the form: no count, no row
         day = self._day(world, fid)
         assert (day['left:q_which'], day['is_test']) == (1, False)
         # The durable record: counters only, no ttl (D2), never a session, an answer or an address.
         assert set(day) == {'pk', 'sk', 'form_id', 'day', 'is_test', 'left:q_which'}
         [visit] = _rows(world, f'FORMSESSION#{fid}#')
         assert (visit['question_id'], visit['position']) == ('q_which', 1)
-        assert h.SESSION_ROW_TTL_SECONDS <= int(visit['ttl']) - before <= h.SESSION_ROW_TTL_SECONDS + 60
+        assert visit['ttl'] == int(now.timestamp()) + h.SESSION_ROW_TTL_SECONDS
         world['sqs'].send_message.assert_not_called()
         _, results = _call(lambda_context, 'GET', f'/feedback-forms/{fid}/results')
         assert results['funnel'] == {'opened': 0, 'left': {'q_which': 1}, 'completed': 0}

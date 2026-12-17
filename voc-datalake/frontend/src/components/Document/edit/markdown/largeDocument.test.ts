@@ -158,11 +158,19 @@ afterEach(() => {
   vi.mocked(fromMarkdownModule.fromMarkdown).mockClear()
 })
 
+/**
+ * An editor of `markdown` with no view (`element: null`), its extensions' plugins put back on the state (tiptap adds
+ * them with the view): these specs read and change the document's state, and drawing a 200,000-character document
+ * into the test DOM was about half of each spec's second (7.613.00: two of them ran past their 30 s on a loaded
+ * machine). Only the drawing and the node views are left out; the canvas's own tests cover those.
+ */
 function editorOf(markdown: string): Editor {
   const editor = new Editor({
     extensions: canvasExtensions({ placeholder: '', calloutLabels: LABELS, taskLabel: () => 'Done', emptyClass: 'empty' }),
     content: markdownToDoc(markdown),
+    element: null,
   })
+  editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }))
   editors.push(editor)
   return editor
 }
@@ -202,6 +210,7 @@ describe('docToMarkdown of the live document, on a large document', () => {
     expect(docToMarkdown(editor.state.doc, markdown)).toBe(markdown)
 
     typeInSection(editor, 3, 'x')
+    expect(docToMarkdown(editor.state.doc, markdown)).not.toBe(markdown)
     editor.commands.deleteRange({ from: editor.state.selection.from - 1, to: editor.state.selection.from })
 
     expect(docToMarkdown(editor.state.doc, markdown)).toBe(markdown)

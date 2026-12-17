@@ -1,9 +1,12 @@
 """Document-version allocation and legacy-read contracts."""
 
+import ast
+import itertools
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -11,6 +14,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
+from shared import document_versions
 from shared.document_versions import (
     get_versioned_document_by_allocation,
     normalize_document_versions,
@@ -878,3 +882,68 @@ def test_fresh_allocation_waits_for_active_legacy_migration(projects_table):
 
     assert (migrated[0]['version'], migrated[0]['title']) == (2, 'Launch (v2)')
     assert (generated['version'], generated['title']) == (3, 'Launch (v3)')
+
+
+def test_a_held_lease_clock_keeps_the_lease_through_a_slow_step(projects_table, monkeypatch):
+    """(7.613.00, the flaky-test item) The migration lease's clock is the module's ``_LEASE_CLOCK`` when a caller
+    holds it: a step that outlasts the 5 s lease on the wall clock (a starved worker: each read 31 s later) still
+    holds its lease, the test's clock unmoved. On the wall clock alone it is lost
+    (test_expired_migration_lease_cannot_write_assignments)."""
+    legacy = late_legacy_document()
+    projects_table.put_item(Item=legacy)
+    monkeypatch.setattr(document_versions, '_LEASE_CLOCK', lambda: 100)
+
+    raised = None
+    with patch('shared.document_versions.time.time', side_effect=itertools.count(100, 31)):
+        try:
+            persist_legacy_document_versions(projects_table, 'p1', [legacy], workspace=None)
+        except ServiceError as error:  # a lease lost under the held clock: red at the assert, by its message
+            raised = str(error)
+
+    stored = projects_table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'PRD#late'}, ConsistentRead=True)['Item']
+    assert (raised, 'version' in stored) == (None, True)
+
+
+#: The wall clock's reads in ``time`` (``monotonic`` and ``sleep``, the lease's waits, stay allowed).
+WALL_CLOCKS = ('time', 'time_ns')
+
+
+def _wall_clock_reads_outside_the_lease_clock(source: str) -> list[str]:
+    """Each read of the wall clock (``time.time``, ``time.time_ns``, or either imported from ``time``) in ``source``
+    outside ``_epoch``, the one function the migration lease's clock is read through."""
+    found = []
+    tree = ast.parse(source)
+    epochs = [function for function in ast.walk(tree)
+              if isinstance(function, ast.FunctionDef) and function.name == '_epoch']
+    inside_epoch = {id(node) for function in epochs for node in ast.walk(function)}
+    for node in ast.walk(tree):
+        if id(node) in inside_epoch:
+            continue
+        if isinstance(node, ast.Attribute) and node.attr in WALL_CLOCKS and isinstance(node.value, ast.Name) \
+                and node.value.id == 'time':
+            found.append(f'line {node.lineno}: time.{node.attr}')
+        elif isinstance(node, ast.ImportFrom) and node.module == 'time' \
+                and any(alias.name in WALL_CLOCKS for alias in node.names):
+            found.append(f'line {node.lineno}: from time import')
+    return found
+
+
+def test_every_lease_read_takes_the_lease_clock():
+    """(7.613.00, the flaky-test item) Every read of the migration lease's now goes through ``_epoch`` (the held
+    clock when a caller holds it): one read left on the wall clock beside a held one brings "lease was lost" back
+    under load, and passes every fast run. ``time.time`` is named nowhere in document_versions.py but there."""
+    assert _wall_clock_reads_outside_the_lease_clock(Path(document_versions.__file__).read_text()) == []
+
+
+def test_the_lease_clock_scan_finds_a_wall_clock_read():
+    # Anti-vacuous: a read beside _epoch's own is found (time.time and time.time_ns), as is an imported time();
+    # _epoch's own is not, nor are the waits' monotonic and sleep.
+    source = ('import time\nfrom time import time as now\nfrom time import monotonic, sleep\n\n\n'
+              'def _epoch():\n    return int(time.time())\n\n\n'
+              'def take():\n    sleep(monotonic() and 0)\n    return int(time.time()) + time.time_ns() // 10**9\n')
+    assert _wall_clock_reads_outside_the_lease_clock(source) == [
+        'line 2: from time import', 'line 12: time.time', 'line 12: time.time_ns']
+
+
+def test_the_lease_reads_the_wall_clock_while_no_caller_holds_it():
+    assert document_versions._LEASE_CLOCK is None

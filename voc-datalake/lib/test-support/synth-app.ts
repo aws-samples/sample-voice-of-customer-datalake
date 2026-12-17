@@ -394,6 +394,10 @@ export function synthApp(context: Record<string, unknown> = {}, region: string =
           ...callerEnv,
           ...fake,
           TS_NODE_PREFER_TS_EXTS: 'true',
+          // (7.613.00) Compile only, never type-check: each synth type-checked the whole app again, about two thirds
+          // of a synth's time (a 12-test file 45 s -> 13 s of tests), and six synths ran past 120 s at load 212. The
+          // app's types are checked once, by validate.sh's "tsc: CDK app".
+          TS_NODE_TRANSPILE_ONLY: 'true',
           CDK_OUTDIR: outdir,
           CDK_DEFAULT_ACCOUNT: SYNTH_ACCOUNT,
           CDK_DEFAULT_REGION: region,

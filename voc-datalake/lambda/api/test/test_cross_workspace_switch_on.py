@@ -28,6 +28,7 @@ import ast
 import importlib
 import importlib.util
 import re
+import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -76,6 +77,7 @@ from test_cross_workspace_routes import (
 )
 from test_route_admin_gates import API_DIR, SHARED_DIR
 
+from shared import document_versions
 from shared import prioritization_axes as axes_mod
 from shared.deployment_freeze import WORKSPACE_REQUIRED_CODE
 from shared.workspace import NOT_FOUND
@@ -87,6 +89,25 @@ _WORKSPACE_REQUIRED = ("the switch on: a projects request naming no workspace is
                        "(3h-S12a-2a), never the deployment's rows")
 _SIDES = ('A', 'B', UNKNOWN)
 Getter = Callable[[Place], str]
+
+
+@pytest.fixture(autouse=True)
+def _lease_clock_held(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.613.00, the flaky-test item) Each case runs whole routes on moto, and on a starved worker one step can
+    outlast the document versions' 5 s migration lease on the wall clock: the case then read "lease was lost" (13 of
+    the grid's cases at load 212). The lease's clock is held at the case's start (shared/document_versions.py
+    ``_LEASE_CLOCK``), so no lease a case takes runs out under it; the lease's expiry has its own tests, and a case
+    that needs a lease to run out does not belong in this file."""
+    held = time.time()
+    monkeypatch.setattr(document_versions, '_LEASE_CLOCK', lambda: held)
+
+
+def test_the_grid_holds_the_document_versions_lease_clock() -> None:
+    clock = document_versions._LEASE_CLOCK
+    assert clock is not None
+    first = clock()
+    time.sleep(0.01)
+    assert clock() == first  # held, not moving
 
 
 def _project(place: Place) -> str:

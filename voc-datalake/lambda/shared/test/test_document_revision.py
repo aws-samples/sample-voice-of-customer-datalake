@@ -680,7 +680,7 @@ def test_a_job_whose_ttl_is_still_ahead_is_saved():
     (_proposal_job(project_id='p2'), 'owner-sub', rev.REVISION_NOT_FOUND),
     # Past its ttl (DynamoDB deletes lazily, so it may still be read): gone, as Decimal or int.
     (_proposal_job(ttl=Decimal(1)), 'owner-sub', rev.REVISION_NOT_FOUND),
-    (_proposal_job(ttl=int(time.time()) - 1), 'owner-sub', rev.REVISION_NOT_FOUND),
+    (_proposal_job(ttl=1), 'owner-sub', rev.REVISION_NOT_FOUND),
     (_proposal_job(status='running'), 'owner-sub', rev.REVISION_WITHOUT_PROPOSAL),
     (_proposal_job(result=['not', 'a', 'map']), 'owner-sub', rev.REVISION_WITHOUT_PROPOSAL),
     (_proposal_job(result={'outcome': 'applied', 'changes': []}), 'owner-sub', rev.REVISION_WITHOUT_PROPOSAL),

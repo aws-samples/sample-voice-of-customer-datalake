@@ -300156,6 +300156,156 @@
           "digest": "555c4e14e4f11b4c6308cd94c5cc3c08fed3e331f7c18e78264b2f624fdffaaa",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_the_no_change_snapshot_sees_a_row_added_changed_or_removed",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aec3b282f499cd0b925af46919ba56d10a87f625cb506bf4a69c163cd25acc53",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_grid_holds_the_document_versions_lease_clock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8680d4420d2e2c9722e7e2f849beb49f5f85f26e3b4ed6834c6f4da5618264bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_an_export_queued_more_than_an_hour_into_the_run_is_claimed",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a27b6cb0812ba5e76d2a6d0228e88b62c944d612418425675a0f272762a4e387",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_held_now_holds_the_clock_still_at_the_instant_it_yields",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_no_test_bounds_an_elapsed_time_by_a_window_of_the_wall_clock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_the_window_scan_finds_an_elapsed_time_bounded_by_seconds",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_the_window_scan_leaves_a_bracket_of_reads_before_and_after",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_no_test_reads_a_clock_in_its_parametrize_arguments",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_clock.py::test_the_parametrize_scan_finds_a_clock_read_and_leaves_one_inside_a_lambda",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "355f2ee6c11ce2b475bf448a46209645e41a6b82fc48142a4cf53726a8fc3285",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_versions.py::test_a_held_lease_clock_keeps_the_lease_through_a_slow_step",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b419bd49018ad2a8c45167b5a891d45a9600fe92dde9b875d1d3886b49368ec7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_versions.py::test_every_lease_read_takes_the_lease_clock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b419bd49018ad2a8c45167b5a891d45a9600fe92dde9b875d1d3886b49368ec7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_versions.py::test_the_lease_clock_scan_finds_a_wall_clock_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b419bd49018ad2a8c45167b5a891d45a9600fe92dde9b875d1d3886b49368ec7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_versions.py::test_the_lease_reads_the_wall_clock_while_no_caller_holds_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b419bd49018ad2a8c45167b5a891d45a9600fe92dde9b875d1d3886b49368ec7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_oauth_jwt.py::test_a_token_is_expired_from_its_exp_second[exp-now]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c17dbcdd82f84b8ef4255965a5de6252c899b0968a230006c3b41e3c0c6bdbd9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_oauth_jwt.py::test_an_iat_is_accepted_up_to_the_leeway_and_refused_past_it[iat-at-the-leeway]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c17dbcdd82f84b8ef4255965a5de6252c899b0968a230006c3b41e3c0c6bdbd9",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

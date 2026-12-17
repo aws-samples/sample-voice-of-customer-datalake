@@ -364,15 +364,43 @@ describe('DocumentPage: the focus view', () => {
   })
 
   it('scrolls nothing when the page leaves before the next frame', async () => {
+    // The frames are held: on the browser's own, a loaded run reached the frame inside the click (7.613.00).
+    const frames = holdFrames()
     const user = userEvent.setup()
     const { unmount } = renderPage(doc({}))
     await user.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(frames.waiting()).toBe(1)
     unmount()
-    await nextFrame()
+    expect(frames.waiting()).toBe(0)
+    frames.run()
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
     expect(handle.focus).not.toHaveBeenCalled()
   })
 })
+
+/**
+ * The window's animation frames, held until the test runs them (`run`), so no frame comes early or late whatever the
+ * machine's load; `waiting` counts the frames asked for and not cancelled.
+ */
+function holdFrames(): { waiting: () => number; run: () => void } {
+  const frames = new Map<number, FrameRequestCallback>()
+  let last = 0
+  const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    last += 1
+    frames.set(last, callback)
+    return last
+  })
+  const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { frames.delete(id) })
+  onTestFinished(() => { request.mockRestore(); cancel.mockRestore() })
+  return {
+    waiting: () => frames.size,
+    run: () => {
+      const due = [...frames.values()]
+      frames.clear()
+      for (const callback of due) callback(performance.now())
+    },
+  }
+}
 
 /** Resolves after the browser's next animation frame (the focus view's entering work runs in it). */
 function nextFrame(): Promise<void> {

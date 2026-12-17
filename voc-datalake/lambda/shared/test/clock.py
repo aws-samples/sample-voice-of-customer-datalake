@@ -17,6 +17,8 @@ from types import ModuleType
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import time_machine
+
 from shared import timestamps
 
 
@@ -36,3 +38,13 @@ def frozen_clock(module: ModuleType | str, fake: Any = None) -> Generator[Any, N
             stack.enter_context(patch.object(target, 'datetime', clock))
         stack.enter_context(patch.object(timestamps, 'datetime', clock))
         yield clock
+
+
+@contextmanager
+def held_now() -> Generator[datetime, None, None]:
+    """(7.613.00, the flaky-test item) The clock held still at the call's instant (whole seconds) for the block, the
+    instant yielded: a test that checks a stamp is "now" asserts it equals this, never that it lands within some
+    seconds of a wall-clock read before the call (a starved worker took 9.4 s of a 5 s window at load 212)."""
+    instant = datetime.now(UTC).replace(microsecond=0)
+    with time_machine.travel(instant, tick=False):
+        yield instant

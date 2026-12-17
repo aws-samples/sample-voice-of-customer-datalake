@@ -52,6 +52,7 @@ from _shared.test.workspace_fixtures import (
     ws_event,
 )
 from shared.source_platforms import app_source_platform
+from shared.test.clock import held_now
 from shared.test.emf_fixtures import emf_metric_names
 from shared.test.stored_key_fixtures import stored_key
 from shared.ws_repo import ws_table
@@ -306,7 +307,8 @@ class TestFormattedReviewShape:
         }
 
     def test_a_bare_review_gets_every_default(self, format_review):
-        formatted = format_review({}, brand="")
+        with held_now() as now:
+            formatted = format_review({}, brand="")
         created_at = formatted.pop("created_at")
         assert {k: formatted[k] for k in (
             "text", "rating", "author", "brand_handles_matched", "country", "app_version",
@@ -316,7 +318,7 @@ class TestFormattedReviewShape:
             "country": "", "app_version": None, "developer_response": None,
             "developer_response_date": None, "thumbs_up_count": 0,
         }
-        assert abs(datetime.fromisoformat(created_at) - datetime.now(UTC)).total_seconds() < 60
+        assert created_at == now.isoformat()
 
     @pytest.mark.parametrize(("reply", "stored"), [("", None), (None, None), ("ok", "ok")])
     def test_an_empty_reply_is_none(self, format_review, reply, stored):

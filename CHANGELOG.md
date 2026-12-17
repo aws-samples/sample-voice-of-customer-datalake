@@ -98,6 +98,75 @@ real-model comparison. Tooling only: nothing runs on a deployment, and nothing h
   `test_default_whole_source_erasure_route.py`: default's two lists from one read of its profiles.
   `mock-erasure.test.mjs`: the mock takes a person's erasure on a listed source no profile names, and refuses a
   value that is no source id.
+- **The document versions' migration lease takes a clock a test can hold** (shared/document_versions.py
+  `_LEASE_CLOCK`, read by `_epoch` at each of the lease's six reads; None, as in production, reads the wall clock at
+  each call). The cross-workspace grid (test_cross_workspace_switch_on.py) runs whole routes on moto, and on a starved
+  worker one step outlasted the 5 s lease: 13 of its cases read "lease was lost" at load 212. Its cases now hold the
+  clock at their start (an autouse fixture), so no lease a case takes runs out under it; the lease's expiry keeps
+  its own tests. Red first: a held clock keeps the lease through steps whose wall clock reads 31 s apart
+  (test_document_versions.py); on the wall clock the same steps lose it with the grid's own error ("lease was lost").
+- **The workspace export's tests stamp their job rows at the test's own time** (jobs/workspace_export/test/conftest.py
+  `queue`). The suite clock starts at noon and ticks, and the rows took the conftest's import-time noon, so an export
+  test that ran more than an hour into a long run read its job stale to the claim (`STALE_AFTER`, an hour):
+  `not_claimed`, 168 reds of a validate at load 212. The hand-over and stale rows test_handler.py builds are relative
+  to now. Red first: an export queued two hours into the clock completes (it read `not_claimed`).
+- **A test that checks a stamp is "now" holds the clock and asserts the instant** (shared/test/clock.py
+  `held_now`: the clock held still at the call's instant, whole seconds). Twenty-one tests in sixteen files
+  bounded an elapsed time by a wall-clock window instead (the call had to finish within 5 s, a minute, five
+  minutes or an hour of a read before or after it): agents' `start_run` took 9.4 s of its 5 s at load 212. They
+  now assert the stamp the call wrote, as written, is the held instant (agents' store, `now_iso`, the memory
+  store, a trial's expiry, the onboarding snooze, a pin reply, the two deployment seeds, a scraper run's id, a
+  feedback edit, a form visit's ttl, the image quota row, a migration's metric window, the two app-review
+  formatters, a link read's counter), so a slow call never fails them and a wrong stamp or offset still does. A
+  guard (test_clock.py) fails on any test that reads the clock (`now`, `today`, `utcnow`, `time.time()`) and
+  orders a difference, as it is or through `abs`, `float`, `int` or `.total_seconds()`; a bracket of reads before
+  and after the call orders none and is left alone. Red first: the guard names all nineteen asserts on the old
+  files, and a `start_run` slowed by 6 s fails the old test and passes the held one.
+- **The OAuth verifier's two clock boundaries are pinned on a clock the test holds** (test_mcp_oauth_jwt.py): a
+  token is refused "expired" from its `exp` second (`exp` equal to now) and accepted a second before it; one issued
+  60 s ahead of the verifier's clock is clock skew, accepted, and 61 s ahead is "issued in the future". The leeway
+  is written out, so a change to `IAT_LEEWAY_SECONDS` fails there. Each case compares its outcome, the caller or the
+  reason, at its assert (an accepted one is never red by a raise). Red first: `exp < now`, `iat >= now + leeway` and
+  a 120 s leeway each fail one case at its assert.
+- **The date-seed guard reads parametrize decorators too** (test_clock.py): a clock read (`now`, `today`, `utcnow`,
+  `time.time()`) in a parametrize decorator's own expression runs at collection, and a full run reaches the test an
+  hour or more later (the OAuth clock cases), so it is refused; a lambda's body is left out (it runs
+  when the test calls it), its defaults are not. Its two offenders take a fixed past `ttl` of 1 (prototype drafts,
+  document revision), and s3 import's reprocess rows are built when the test runs (a start 30 s ago, taken at
+  collection, was past the ingestor's timeout a long run later). Red first: the guard names both offenders on the
+  old files. Not yet followed: a module-level name or a helper the decorator calls (a follow-up).
+- **DocumentPage's "scrolls nothing when the page leaves before the next frame" holds the window's frames**
+  (DocumentPage.test.tsx `holdFrames`): on the browser's own frames a loaded run reached the focus view's frame
+  inside the click, before the page left, and it scrolled. The test now runs the frames itself: the click asks for
+  one, leaving cancels it, and running what is left scrolls and focuses nothing. Red first: with the page's
+  cancel on leaving taken out, the frame is still waiting after it leaves.
+- **validate.sh's "stops the jobs still running when one fails" no longer races the machine**
+  (scripts/validate.test.mjs): its failing step failed at once and the others slept 5 s, so on a loaded machine
+  either the others ended before the stop or the failure came before anything else started (34 s at load 212). Now
+  the failing step fails only once another step has started (600 tries, about 30 s), and the others end only when
+  stopped (a 120 s sleep). Red first: with the pool's stop taken out, the test fails (nothing "stopped").
+- **The large-document specs build their editors with no view** (largeDocument.test.ts `editorOf`: `element:
+  null`, the extensions' plugins put back on the state): they read and change the document's state, and drawing
+  the 200,000-character document into the test DOM was about 450 ms of each spec's second (the parse, which they
+  test, about 600 ms); two of them ran past their 30 s at load 212. Each spec now takes about half as long, the same
+  document and assertions, and the edit undone by hand first shows its edit landed. Red first: with the live
+  document's per-block conversion cache taken out, "converts each untouched block once" still fails.
+- **The CDK suite's whole-app synths compile without type-checking** (lib/test-support/synth-app.ts `synthApp`:
+  `TS_NODE_TRANSPILE_ONLY`): each out-of-process synth ran ts-node over the whole app, type-checking it again, and at
+  load 212 six synths ran past their 120 s and five `beforeAll` hooks past 30 s. The app's types are checked once,
+  by validate.sh's "tsc: CDK app". Measured quiet, the same 3,588 tests: the suite 444 s -> 192 s, its slowest test
+  17.5 s -> 7.5 s, app-engineering-workspace.test.ts 66 s -> 24 s.
+- **The cross-workspace grid's no-change snapshot reads moto's store** (lambda/api/test/cross_workspace_worlds.py
+  `table_snapshot`): it scanned every row of every table through the API twice per case, about 45% of a case's
+  time. It now reads the same items from moto's own store, after checking that store holds exactly the tables the
+  API lists (a store read in the wrong place would compare nothing). A test shows a row put, changed (a binary and
+  a map's value too, in a keyed and a hash-only table) and deleted each change it. Measured quiet, one grid family
+  of 438 cases: 537 s -> 359 s.
+- **Every read of the migration lease's now takes the lease's clock, pinned** (test_document_versions.py): a rule
+  that `time.time` (or `time_ns`, or either imported from `time`) is named nowhere in document_versions.py but
+  `_epoch`, since one of the six reads put back on the wall clock beside a held one passed every fast run. The
+  held-clock test fails at its assert, the lease's error compared, not by a raised one. Red first: the versioned
+  write's read on the wall clock is named by the rule; `_epoch` ignoring the held clock is red at the assert.
 
 ### Added (part E's driver)
 

@@ -41,6 +41,7 @@ from shared.category_access import CategoryScope
 from shared.converse import ConverseResult
 from shared.embeddings import EMBED_DIMENSIONS
 from shared.exceptions import ValidationError
+from shared.test.clock import held_now
 from shared.test.memory_fixtures import candidate
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
@@ -68,10 +69,11 @@ def mem(memory_id: str, *components: float, **fields: Any) -> dict[str, Any]:
             '_vector': list(components), **fields}
 
 
-def assert_recent(moment: object) -> None:
+def assert_now(moment: object, now: datetime) -> None:
+    """``moment`` is the aware instant ``now`` a held clock (``held_now``) stood at while the call ran."""
     assert isinstance(moment, datetime)
-    assert moment.tzinfo is not None
-    assert timedelta(0) <= datetime.now(UTC) - moment < timedelta(seconds=5)
+    assert moment.utcoffset() == timedelta(0)
+    assert moment == now
 
 
 # ── Objective alignment ──────────────────────────────────────────────────────
@@ -290,9 +292,10 @@ class TestWriteAutomatedPlansTheBatch:
         m['embed'].assert_not_called()
 
     def test_defaults_are_now_and_a_fresh_pool_set_and_a_given_pool_set_is_used(self):
-        _, m = self._run([candidate('First')], {}, [])
+        with held_now() as now:
+            _, m = self._run([candidate('First')], {}, [])
         apply_args = m['apply'].call_args.args
-        assert_recent(apply_args[-1])
+        assert_now(apply_args[-1], now)
         assert isinstance(apply_args[1], store.Pools)
         given = store.Pools('T')
         _, m = self._run([candidate('First')], {}, [], pools=given, now=NOW)
@@ -446,18 +449,19 @@ class TestWriteExplicit:
         assert result == ({'fresh': True}, True)
 
     def test_no_match_inserts_a_new_row(self):
-        result, c, m = self._run([], status='proposed', now=None)
+        with held_now() as now:
+            result, c, m = self._run([], status='proposed', now=None)
         item, deduplicated = result
         assert deduplicated is False
         m['put_new'].assert_called_once_with('T', item)
         m['objectives'].assert_called_once_with('AGG', workspace=None)
         assert (item['memory_id'], item['status'], item['aligned_objective_ids']) == ('mem_new', 'proposed', ['obj1'])
-        assert_recent(datetime.fromisoformat(item['created_at']))
+        assert item['created_at'] == now.isoformat()
         event_call = m['event'].call_args
         assert event_call.args == ('T', 'mem_new', 'created')
         assert event_call.kwargs['actor'] == 'h-b'
         assert event_call.kwargs['detail'] == {'status': 'proposed', 'source_kind': c.source_kind}
-        assert_recent(event_call.kwargs['now'])
+        assert_now(event_call.kwargs['now'], now)
 
 
 class TestReembed:
@@ -541,8 +545,9 @@ class TestRetrieve:
         load.assert_called_once_with('T', COMPANY, cached=True)
 
     def test_the_default_now(self):
-        _, _, touch = self._run(caller_sub=None, include_personal=False, k=8)
-        assert_recent(touch.call_args.kwargs['now'])
+        with held_now() as now:
+            _, _, touch = self._run(caller_sub=None, include_personal=False, k=8)
+        assert_now(touch.call_args.kwargs['now'], now)
 
 
 class TestRelatedLive:

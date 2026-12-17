@@ -28,6 +28,8 @@ from urllib.parse import urlencode
 
 import boto3
 from moto import mock_aws
+from moto.core import DEFAULT_ACCOUNT_ID
+from moto.dynamodb.models import dynamodb_backends
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 #: Imported with the module, before conftest.py's autouse fixture replaces it for each test (``manual_import_world``).
@@ -180,12 +182,17 @@ class KnownGap:
 
 def table_snapshot() -> dict[str, list[str]]:
     """Every item of every moto table, sorted: equal before and after a request that changed nothing."""
-    client = boto3.client('dynamodb', region_name='us-east-1')
-    snapshot = {}
-    for name in client.list_tables()['TableNames']:
-        pages = client.get_paginator('scan').paginate(TableName=name, ConsistentRead=True)
-        # ``default=repr``: a binary attribute (a memory's embedding) as its bytes' repr, the same every time.
-        snapshot[name] = sorted(json.dumps(item, sort_keys=True, default=repr) for page in pages for item in page['Items'])
+    # Read from moto's own store, not through Scan: the same items, without serialising every row through the API
+    # twice per case (7.613.00: about 45% of a grid case's time). A binary attribute (a memory's embedding) reads as
+    # moto's base64 text, or, nested in a map or list, as its bytes' repr (``default=repr``): the same every time.
+    tables = dynamodb_backends[DEFAULT_ACCOUNT_ID]['us-east-1'].tables
+    # The store read is the one the API lists (no rows serialised): a store read in the wrong place would compare
+    # nothing and pass every no-change check.
+    listed = boto3.client('dynamodb', region_name='us-east-1').list_tables()['TableNames']
+    if sorted(tables) != sorted(listed):
+        raise AssertionError(f'moto store {sorted(tables)} is not the tables listed, {listed}')
+    snapshot = {name: sorted(json.dumps(item.to_json()['Attributes'], sort_keys=True, default=repr)
+                             for item in table.all_items()) for name, table in tables.items()}
     # And every object of every moto bucket (its key, ETag and time written: the same bytes written again count): a
     # refused request writes no raw copy either.
     s3 = boto3.client('s3', region_name='us-east-1')

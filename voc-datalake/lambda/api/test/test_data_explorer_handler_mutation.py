@@ -45,7 +45,7 @@ from moto_helpers import CATEGORY_EDIT_ITEM as ITEM
 from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import data_explorer_handler as h
-from shared.test.clock import frozen_clock
+from shared.test.clock import frozen_clock, held_now
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 from shared.test.source_profile_fixtures import no_source_profiles
 
@@ -716,14 +716,15 @@ class TestTheFeedbackWrite:
         assert {c.args for c in frozen_now.now.call_args_list} == {(UTC,)}
 
     def test_updated_at_is_an_aware_utc_iso_timestamp(self, table, api_gateway_event, lambda_context):
-        self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 5})
+        with held_now() as now:
+            self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 5})
         stamp = _assigned(table[1].update_item.call_args.kwargs)['updated_at']
         parsed = datetime.fromisoformat(stamp)
         assert parsed.tzinfo is not None
         offset = parsed.utcoffset()
         assert offset is not None
         assert offset.total_seconds() == 0
-        assert abs((datetime.now(UTC) - parsed).total_seconds()) < 60
+        assert stamp == now.isoformat()
 
     @pytest.mark.parametrize(('field', 'value', 'stored'), [
         ('original_text', 'v', 'v'), ('normalized_text', 'v', 'v'), ('problem_summary', 'v', 'v'),

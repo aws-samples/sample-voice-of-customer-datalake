@@ -177,3 +177,40 @@ def test_unverified_claims_only_decodes():
     assert decoded['sub'] == 'sub-alice'
     assert unverified_claims('not-a-jwt') is None
     assert unverified_claims(None) is None
+
+
+def _verified_or_refused(token, config):
+    """``(the caller's sub, None)`` for a token the verifier accepts, ``(None, its reason)`` for one it refuses: a
+    boundary case compares its outcome: an accepted case fails at the assert, never by a raise."""
+    try:
+        return _verify(token, config).sub, None
+    except InvalidToken as error:
+        return None, str(error)
+
+
+#: A fixed instant for the boundary cases: the token's times and the verifier's ``now`` read one clock, unmoving.
+BOUNDARY_NOW = 1_900_000_000
+
+
+@pytest.mark.parametrize(('overrides', 'refused'), [
+    ({'exp': lambda now: now}, True),
+    ({'exp': lambda now: now + 1}, False),
+], ids=['exp-now', 'exp-a-second-on'])
+def test_a_token_is_expired_from_its_exp_second(config, overrides, refused):
+    """(7.613.00, the flaky-test item; after 00f44d936) ``exp`` is the first second the token is refused
+    (``exp <= now``), pinned on a clock the test holds."""
+    with time_machine.travel(BOUNDARY_NOW, tick=False):
+        outcome = _verified_or_refused(sign(_claims(overrides)), config)
+    assert outcome == ((None, 'expired') if refused else ('sub-alice', None))
+
+
+@pytest.mark.parametrize(('overrides', 'refused'), [
+    ({'iat': lambda now: now + 60}, False),
+    ({'iat': lambda now: now + 61}, True),
+], ids=['iat-at-the-leeway', 'iat-a-second-past'])
+def test_an_iat_is_accepted_up_to_the_leeway_and_refused_past_it(config, overrides, refused):
+    """(7.613.00) A token issued up to 60 s ahead of the verifier's clock (``IAT_LEEWAY_SECONDS``, written out so a
+    change to the leeway fails here) is clock skew, accepted; a second past it is "issued in the future"."""
+    with time_machine.travel(BOUNDARY_NOW, tick=False):
+        outcome = _verified_or_refused(sign(_claims(overrides)), config)
+    assert outcome == ((None, 'issued in the future') if refused else ('sub-alice', None))

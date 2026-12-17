@@ -61,6 +61,7 @@ from functools import cache
 from typing import Any
 from unittest.mock import patch
 
+import boto3
 import pytest
 from cross_workspace_closure import (
     INSTANCE_RESOLVER,
@@ -92,6 +93,8 @@ from cross_workspace_worlds import (
     World,
     table_snapshot,
 )
+from moto import mock_aws
+from moto_helpers import pk_sk_table
 from test_route_admin_gates import (
     API_DIR,
     PLATFORM_GATED_METHODS,
@@ -2240,3 +2243,37 @@ def test_inside_a_the_brand_is_a_s(lambda_context):
     with WORLDS['settings_handler.py'](lambda_context) as world:
         assert world.call('GET', '/settings/brand', ws=WS_A)[1]['brand_name'] == f'{A_MARK} Outfitters'
         assert world.call('GET', '/settings/brand', ws=None)[1]['brand_name'] == 'Before Workspaces'
+
+
+def test_the_no_change_snapshot_sees_a_row_added_changed_or_removed():
+    """(7.613.00) ``table_snapshot`` reads moto's own store: a row put, an attribute changed (a binary one and a map's
+    value too) and a row deleted each change it, in a (pk, sk) table and a hash-only one; the same rows read twice
+    compare equal, and the rows read as the parsers expect."""
+    with mock_aws():
+        table = pk_sk_table('test-snapshot')
+        hash_only = boto3.resource('dynamodb', region_name='us-east-1').create_table(
+            TableName='test-snapshot-hash', KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}], BillingMode='PAY_PER_REQUEST')
+        table.put_item(Item={'pk': 'WS#a', 'sk': 'META', 'name': 'A', 'embedding': b'\x00\x01', 'trial': {'days': 14}})
+        hash_only.put_item(Item={'id': 'x', 'n': 1})
+        before = table_snapshot()
+        assert table_snapshot() == before
+        table.put_item(Item={'pk': 'WS#a', 'sk': 'MEMBER#x', 'role': 'viewer'})
+        added = table_snapshot()
+        table.update_item(Key={'pk': 'WS#a', 'sk': 'META'}, UpdateExpression='SET #n = :n',
+                          ExpressionAttributeNames={'#n': 'name'}, ExpressionAttributeValues={':n': 'B'})
+        changed = table_snapshot()
+        table.update_item(Key={'pk': 'WS#a', 'sk': 'META'}, UpdateExpression='SET embedding = :b',
+                          ExpressionAttributeValues={':b': b'\x00\x02'})
+        rebinary = table_snapshot()
+        table.update_item(Key={'pk': 'WS#a', 'sk': 'META'}, UpdateExpression='SET trial.#d = :d',
+                          ExpressionAttributeNames={'#d': 'days'}, ExpressionAttributeValues={':d': 30})
+        remapped = table_snapshot()
+        hash_only.put_item(Item={'id': 'x', 'n': 2})
+        rehashed = table_snapshot()
+        table.delete_item(Key={'pk': 'WS#a', 'sk': 'MEMBER#x'})
+        removed = table_snapshot()
+    snapshots = (before, added, changed, rebinary, remapped, rehashed, removed)
+    assert len({json.dumps(s, sort_keys=True) for s in snapshots}) == len(snapshots)
+    assert {_key(row)[:2] for row in added['test-snapshot']} == {('WS#a', 'META'), ('WS#a', 'MEMBER#x')}
+    assert len(removed['test-snapshot']) == 1

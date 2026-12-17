@@ -1,6 +1,6 @@
 """Route + data-layer tests for the onboarding-buddy preference
 (GET/PUT /settings/my-onboarding, shared/onboarding.py), against a moto aggregates table."""
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
@@ -10,6 +10,7 @@ from moto import mock_aws
 import settings_handler
 from settings_handler import lambda_handler
 from shared import onboarding
+from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
@@ -121,10 +122,10 @@ class TestRoutes:
         assert (body['state'], body['visible'], body['hidden_until']) == ('active', True, None)
 
     def test_hide_is_a_server_clock_snooze(self, api_gateway_event, lambda_context):
-        _, body = _call(api_gateway_event, lambda_context, 'PUT', {'state': 'hidden'})
+        with held_now() as now:
+            _, body = _call(api_gateway_event, lambda_context, 'PUT', {'state': 'hidden'})
         assert (body['state'], body['visible']) == ('hidden', False)
-        until = datetime.fromisoformat(body['hidden_until'])
-        assert timedelta(hours=23) < until - datetime.now(UTC) <= onboarding.HIDE_FOR
+        assert body['hidden_until'] == (now + onboarding.HIDE_FOR).isoformat()
 
     def test_signals_read_the_aggregates_table(self, api_gateway_event, lambda_context, table):
         table.put_item(Item={'pk': 'METRIC#meta', 'sk': 'earliest_date', 'date': '2025-01-15'})

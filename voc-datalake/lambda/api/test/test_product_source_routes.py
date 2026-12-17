@@ -13,6 +13,7 @@ from unittest.mock import patch
 import pytest
 from moto_helpers import invoke, rest_event
 
+from shared.aws import COUNTER_TTL
 from shared.product_source_routes import NOT_STARTED
 from shared.product_sources import (
     MAX_DOCS_PER_PROJECT,
@@ -24,6 +25,7 @@ from shared.product_sources import (
     link_read_counters,
     link_reads_key,
 )
+from shared.test.clock import held_now
 from shared.test.library_fixtures import pdf
 from shared.test.product_source_fixtures import PAGE_TEXT, PROJECT, SourcesWorld, sources_world
 
@@ -209,10 +211,11 @@ class TestAddALink:
 
     def test_a_link_read_is_counted_for_two_days(self, world, call):
         world.pages.serve(LINK)
-        call('POST', f'{BASE}/urls', body={'url': LINK})
-        counter = world.aggregates.get_item(Key=link_reads_key(PROJECT, datetime.now(UTC), workspace=None))['Item']
+        with held_now() as now:
+            call('POST', f'{BASE}/urls', body={'url': LINK})
+        counter = world.aggregates.get_item(Key=link_reads_key(PROJECT, now, workspace=None))['Item']
         assert counter['count'] == 1
-        assert 0 < int(counter['ttl']) - datetime.now(UTC).timestamp() <= 2 * 24 * 3600
+        assert counter['ttl'] == int((now + COUNTER_TTL).timestamp())
 
 
 class TestRefresh:

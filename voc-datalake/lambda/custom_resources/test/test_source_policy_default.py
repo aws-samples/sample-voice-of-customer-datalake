@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import source_policy_default as seed
 
 from shared.source_profiles import PII_POLICIES, PII_REDACT, SOURCES_SETTINGS_KEY
+from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table
 
 TABLE = 'voc-aggregates-test'
@@ -67,7 +68,8 @@ def _row() -> dict[str, Any] | None:
 def test_a_new_deployment_redacts_by_default(dynamodb):
     stacks = Stacks()
 
-    answer = seed.seed(_event(), stacks, dynamodb)
+    with held_now() as now:
+        answer = seed.seed(_event(), stacks, dynamodb)
 
     assert answer == {'PhysicalResourceId': seed.PHYSICAL_ID, 'Data': {'outcome': 'seeded'}}
     row = _row()
@@ -77,7 +79,7 @@ def test_a_new_deployment_redacts_by_default(dynamodb):
     assert row == {**SOURCES_SETTINGS_KEY, 'sources': [], 'default_pii': 'redact', 'updated_by': 'deployment',
                    'release': RELEASE,
                    'default_pii_set': {'by': {'kind': 'deployment'}, 'at': updated_at, 'release': RELEASE}}
-    assert abs(datetime.fromisoformat(updated_at) - datetime.now(UTC)) < timedelta(minutes=1)
+    assert updated_at == now.isoformat()
     # Its own stack, by the id CloudFormation sends (the one its policy allows).
     assert stacks.calls == [{'StackName': STACK_ID}]
 

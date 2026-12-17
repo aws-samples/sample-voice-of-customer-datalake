@@ -20,6 +20,7 @@ from moto import mock_aws
 
 from shared import retention_defaults, source_profiles
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED, WINDOW_FIELDS, RetentionDefaultsMissing
+from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -84,13 +85,14 @@ def _profiles(aws: dict[str, Any], *sources: dict[str, Any]) -> None:
 
 
 def test_a_born_deployment_gets_the_empty_stripped_row_once(aws):
-    assert _seed(aws) == 'written'
+    with held_now() as now:
+        assert _seed(aws) == 'written'
     row = _row(aws) or {}
     at = row.pop('written_at')
     assert row == {**RETENTION_DEFAULTS_KEY, 'windows': [], 'state': STATE_STRIPPED, 'born': True,
                    'born_release': RELEASE, 'written_by': 'deployment', 'stripped_at': at, 'updated_at': at,
                    'updated_by': 'deployment'}
-    assert abs(datetime.fromisoformat(at) - datetime.now(UTC)) < timedelta(minutes=1)
+    assert at == now.isoformat()
     # A second Create (a replaced resource) finds it there and keeps it.
     assert (_seed(aws), (_row(aws) or {}).get('written_at')) == ('kept', at)
 

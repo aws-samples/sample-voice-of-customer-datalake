@@ -18,6 +18,7 @@ from workspaces_api_world import handler_doubles
 
 import workspaces_handler
 from shared.exceptions import ConflictError
+from shared.test.clock import held_now
 from shared.trial_pause import PauseTables, pause
 from shared.trials import read_meta, save_trial
 
@@ -67,11 +68,11 @@ def _pause(world, ws, days=15):
 
 
 def test_a_platform_admin_creates_a_trial_on_meta_and_the_listing(world, lambda_context):
-    workspace = _create(world, lambda_context)
+    with held_now() as now:
+        workspace = _create(world, lambda_context)
     ws, trial = workspace['id'], workspace['trial']
     assert (trial['days'], trial['created_by'], trial['pack']) == (14, 'sub-pat', BODY['trial']['pack'])
-    expires = datetime.fromisoformat(trial['expires_at'])
-    assert timedelta(days=14) - timedelta(minutes=1) < expires - datetime.now(UTC) <= timedelta(days=14)
+    assert trial['expires_at'] == (now + timedelta(days=14)).isoformat()
     assert read_meta(world.workspaces, ws)['trial']['expires_at'] == trial['expires_at']
     # The console's list carries the listing row's copy.
     status, listed = _call(world, lambda_context, 'GET', '/platform/workspaces')

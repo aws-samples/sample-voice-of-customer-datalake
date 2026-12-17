@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 import time
 import unicodedata
-from collections.abc import Container, Iterable, Iterator
+from collections.abc import Callable, Container, Iterable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -89,6 +89,11 @@ VERSION_WRITE_BACKOFF_SECONDS = 0.025
 LEGACY_MIGRATION_LEASE_SECONDS = 5
 LEGACY_MIGRATION_WAIT_SECONDS = 15
 LEGACY_MIGRATION_POLL_MAX_SECONDS = 0.25
+#: (7.613.00, the flaky-test item) The migration lease's clock, epoch seconds: None reads the wall clock at each call
+#: (``time.time``, which a test may patch); a test that runs whole routes on a worker that may be starved holds it
+#: (the cross-workspace grid), so a step slower than the lease never loses a lease it holds. Only the lease's own
+#: reads (``_epoch``) take it; the rows' own times do not.
+_LEASE_CLOCK: Callable[[], float] | None = None
 
 _TRANSIENT_TRANSACTION_REASONS = frozenset({
     TRANSACTION_CONFLICT,
@@ -105,6 +110,11 @@ _TRANSIENT_ERROR_CODES = frozenset({
     'ThrottlingException',
     'TransactionConflictException',
 })
+
+
+def _epoch() -> int:
+    """The migration lease's now, whole epoch seconds: ``_LEASE_CLOCK`` when a caller holds it, else the wall clock."""
+    return int((_LEASE_CLOCK or time.time)())
 
 
 def _project_accepts_writes(table, project_id: str, *, workspace: WorkspaceScope | None) -> bool:
@@ -516,7 +526,7 @@ def _legacy_migration_active(counter: dict[str, Any]) -> bool:
         and bool(owner)
         and isinstance(expires_at, (int, Decimal))
         and not isinstance(expires_at, bool)
-        and int(expires_at) >= int(time.time())
+        and int(expires_at) >= _epoch()
     )
 
 
@@ -559,7 +569,7 @@ def _acquire_legacy_migration(
     while True:
         try:
             counter = _get_item(table, counter_key, workspace=workspace)
-            now_epoch = int(time.time())
+            now_epoch = _epoch()
             expires_at = now_epoch + LEGACY_MIGRATION_LEASE_SECONDS
             now = now_iso()
             observed = _positive_int(counter.get('last_version')) if counter else None
@@ -658,7 +668,7 @@ def _raise_locked_high_water(
         try:
             counter = _get_item(table, counter_key, workspace=workspace)
             observed = _positive_int(counter.get('last_version')) or 0
-            now_epoch = int(time.time())
+            now_epoch = _epoch()
             if (
                 counter.get('migration_owner') != owner
                 or int(counter.get('migration_expires_at') or 0) < now_epoch
@@ -706,7 +716,7 @@ def _renew_legacy_migration(
     table, counter_key: dict[str, str], owner: str, *, workspace: WorkspaceScope | None,
 ) -> None:
     for attempt in range(VERSION_WRITE_ATTEMPTS):
-        now_epoch = int(time.time())
+        now_epoch = _epoch()
         try:
             table_view(workspace, table).update_item(
                 counter_key,
@@ -832,7 +842,7 @@ def _persist_legacy_identity(
         return
 
     _renew_legacy_migration(table, counter_key, owner, workspace=workspace)
-    now_epoch = int(time.time())
+    now_epoch = _epoch()
     transaction: list[dict[str, Any]] = [
         _project_writable_condition(table_name, project_id, workspace=workspace),
         {
@@ -1295,7 +1305,7 @@ def persist_versioned_document(
                         ':next': candidate_version,
                         ':observed': observed_version,
                         ':normalized': requested_normalized,
-                        ':now_epoch': int(time.time()),
+                        ':now_epoch': _epoch(),
                         ':now': item_fields['created_at'],
                     },
                 },
