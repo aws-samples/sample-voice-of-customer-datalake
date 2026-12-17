@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py::test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
-digest: 724a7a24c240e854e8ab22cdea9c2042e98256e48a0004e673d2f8c20c9dd81e
+digest: 9bd712cb0d5afe9df8dfd352777d9f129b4623c4c24b8b3a196c271ca9e23259
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-the resumed freeze row's holder not counted as the run's own In the scratch tree:
+The resumed freeze row's holder not counted as the run's own In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -666,1 +666,1 @@
+@@ -663,7 +663,7 @@
+     if own_lock_holder is None or readers.lock_holder() != own_lock_holder:
+         return frozenset()
+     standing = readers.freeze_holder()
 -    holders = {own_lock_holder} | ({standing} if standing and standing.startswith(M3_HOLDER_PREFIX) else set())
 +    holders = {own_lock_holder}
+     names: set[str] = set()
+     for holder in holders:
+         try:
 ```
 
 ## Red
 
 ```
-_ test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py:123: in test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
-    assert (held[0], not_held[0]) == (True, False)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py F  [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py:123: in test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
 E   assert (False, False) == (True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py::test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
-============================== 1 failed in 2.10s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py::test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py::test_a_resumed_freezes_check_is_left_out_while_this_run_holds_the_lock_and_refuses_when_it_does_not
-============================== 1 passed in 2.08s ===============================
-```
-
-```
-============================== 1 passed in 2.09s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
-============================== 1 passed in 2.10s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ## Reasons
@@ -81,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_own_schedu
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

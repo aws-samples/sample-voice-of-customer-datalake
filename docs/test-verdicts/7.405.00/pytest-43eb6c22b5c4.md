@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an_ended_run_no_longer_counts
-digest: 0d8d57c9b1535bb9494acfb7de4df4e233aa39f521bc3763a4d84ee977d8c8b8
+digest: 5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -36,47 +36,51 @@ An ended run still counts as live.
 diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/shared/scheduled_runs.py
 --- a/voc-datalake/lambda/shared/scheduled_runs.py
 +++ b/voc-datalake/lambda/shared/scheduled_runs.py
-@@ -120,7 +120,7 @@
+@@ -153,7 +153,7 @@
          raise RowsExceeded(f'more than {max_rows} rows of {RUNS_PARTITION}')
      counted: dict[str, int] = {}
      for item in rows:
--        if 'ended_at' not in item and _live_until(item) > now:
-+        if _live_until(item) > now:
+-        if 'ended_at' not in item and WAITING not in item and _live_until(item) > now:
++        if WAITING not in item and _live_until(item) > now:  # voc-eval break
              counted[str(item['job'])] = counted.get(str(item['job']), 0) + 1
      return counted
- 
 ```
 
 ## Red
 
 ```
-______________________ test_an_ended_run_no_longer_counts ______________________
-<scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py:151: in test_an_ended_run_no_longer_counts
-    assert runs.live_runs(table, NOW, max_rows=50) == {}
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py F                 [100%]
+voc-datalake/lambda/shared/test/test_scheduled_runs.py:152: in test_an_ended_run_no_longer_counts
 E   AssertionError: assert {'memory_scanner': 1} == {}
 E     
 E     Left contains 1 more item:
 E     {'memory_scanner': 1}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an_ended_run_no_longer_counts
-============================== 1 failed in 0.56s ===============================
+FAILED voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an_ended_run_no_longer_counts
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `scheduled_runs.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an_ended_run_no_longer_counts
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================== 1 passed in 0.53s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ## Reasons
@@ -93,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's run-row pair at 3be05141f (tree 18f39dda), for its own evaluator, voc-eval2 (on 7.613.00's pre-judges): the carry moved this test's digest, and the earlier verdict's Break no longer places once (7.612.00's `RunRow` and waiting mark moved its lines). The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

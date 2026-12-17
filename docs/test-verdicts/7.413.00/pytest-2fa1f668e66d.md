@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-digest: 944dee472579cc7650326643627ef25a5fda4bf1592004a8af55534f2947aab1
+digest: a255e9ba6fb6af062766d521cd7fe82965b083b22914d61f99d353ba9f56dea2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ The window's invocation runs after its run row is ended, so it works unseen.
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1413,7 +1413,7 @@
-                                                   str(context.aws_request_id), now=now, ends_by=now + RUN_DEADLINE))
+@@ -1515,7 +1515,7 @@
+                                                         ends_by=now + RUN_DEADLINE))
          except _AWS_ERRORS as error:
              return _not_recorded(tables, event, mode, error)
--        return _invocation(tables, event, context, mode)
-+    return _invocation(tables, event, context, mode)
+-        return _invocation(tables, event, context, mode, row)
++    return _invocation(tables, event, context, mode, row)  # voc-eval break
  
  
- def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception) -> dict:
+ class _WaitingRow:
 ```
 
 ## Red
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py F     [100%]
-voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py:87: in test_the_row_is_live_when_the_window_takes_the_migration_lock
+voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py:90: in test_the_row_is_live_when_the_window_takes_the_migration_lock
 E   assert False
-E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xfd65ccfa0820>)
+E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xf333f4a382e0>)
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -66,22 +66,20 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.413.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's run-row pair at 3be05141f (tree 18f39dda): the carry moved this test's digest, and the earlier verdict's Break no longer places on the window's path (7.612.00 passes the run row on: `_invocation(..., row)`). The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lib/stacks/scheduled-run-records.test.ts::VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces
-digest: 73fd9c8373c7b28895be10a12e44abc01a31ae60266a6a6ce52751a18c67e489
+digest: a47307bbcd079137082ec080ff46ed51ddfe681c3adc13c2b8f67379523ad631
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ The cost rollup's role gets no put of its run row.
 diff --git a/voc-datalake/lib/stacks/cost-rollup-worker.ts b/voc-datalake/lib/stacks/cost-rollup-worker.ts
 --- a/voc-datalake/lib/stacks/cost-rollup-worker.ts
 +++ b/voc-datalake/lib/stacks/cost-rollup-worker.ts
-@@ -81,7 +81,6 @@
-       // The deployment's rows are left while the migration's freeze is set (handler.py `handle_event`); the run is
-       // recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
+@@ -83,7 +83,6 @@
+       // kept DEPLOYMENT#COST, so no mark read (handler.py `handle_event`, 7.581.00); the run is recorded first and
+       // ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
        grantMigrationFreezeRead(role, props.workspacesTable);
 -      grantScheduledRunRecord(role, props.aggregatesTable);
      },
@@ -72,6 +72,7 @@ AssertionError: expected [] to strictly equal [ { …(2) } ]
 -           "ends_by",
 -           "ended_at",
 -           "ttl",
+-           "waiting_since",
 -         ],
 -       },
 -       "ForAllValues:StringLike": {
@@ -90,28 +91,29 @@ AssertionError: expected [] to strictly equal [ { …(2) } ]
 + []
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `cost-rollup-worker.ts` was copied back and compared byte-identical to the staged file:
+After `cost-rollup-worker.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 13ms
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
-```
-
-```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 7ms
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -123,3 +125,4 @@ After `cost-rollup-worker.ts` was copied back and compared byte-identical to the
 - **Fails on the break.** With the break (the cost rollup's role gets no put of its run row), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda): train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

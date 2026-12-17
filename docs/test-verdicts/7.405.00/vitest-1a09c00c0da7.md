@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lib/stacks/scheduled-run-records.test.ts::VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces
-digest: 73fd9c8373c7b28895be10a12e44abc01a31ae60266a6a6ce52751a18c67e489
+digest: a47307bbcd079137082ec080ff46ed51ddfe681c3adc13c2b8f67379523ad631
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -36,20 +36,19 @@ The memory scanner's role gets no put of its run row.
 diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks/memory-workers.ts
 --- a/voc-datalake/lib/stacks/memory-workers.ts
 +++ b/voc-datalake/lib/stacks/memory-workers.ts
-@@ -169,7 +169,6 @@
-     // row, its keys only. The scheduled scan is recorded first and ended after (scanner `lambda_handler`,
-     // shared/scheduled_runs.py): a run row's put in voc-aggregates, nothing else of it.
+@@ -173,7 +173,6 @@
+     // row's put in voc-aggregates, nothing else of it.
      grantMigrationFreezeRead(role, workspacesTable);
+     grantMigrationMarkRead(role, workspacesTable);
 -    grantScheduledRunRecord(role, aggregatesTable);
      kmsKey.grantEncryptDecrypt(role);
      this.extractQueue.grantSendMessages(role);
- 
 ```
 
 ## Red
 
 ```
-     × memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 10ms
+     × memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 6 skipped (7)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -72,6 +71,7 @@ AssertionError: expected [] to strictly equal [ { …(2) } ]
 -           "ends_by",
 -           "ended_at",
 -           "ttl",
+-           "waiting_since",
 -         ],
 -       },
 -       "ForAllValues:StringLike": {
@@ -90,28 +90,29 @@ AssertionError: expected [] to strictly equal [ { …(2) } ]
 + []
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `memory-workers.ts` was copied back and compared byte-identical to the staged file:
+After `memory-workers.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 7ms
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
-```
-
-```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 18ms
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/scheduled-run-records.test.ts > VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -123,3 +124,4 @@ After `memory-workers.ts` was copied back and compared byte-identical to the sta
 - **Fails on the break.** With the break (the memory scanner's role gets no put of its run row), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's run-row pair at 3be05141f (tree 18f39dda): the carry moved this test's digest, and the earlier verdict's Break no longer places once (the line is now one of two alike in the file: the sweep's role has the same grant). The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

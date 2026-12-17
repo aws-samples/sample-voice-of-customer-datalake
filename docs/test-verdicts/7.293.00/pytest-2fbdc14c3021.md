@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: 64fdabdac47f86a655c68cf12e1109b4b9cc2e7fdcffca3e65c003f1db15e9a0
+digest: 391f893dfccc54681dc9b50b5281a1c3b612512879e83728002bc2dc3a1b7744
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:2263: in test_the_report_is_its_operators_alone
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=33368338266, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797464471, st_mtime=1797464471, st_ctime=1797464471).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=33368338266, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797464471, st_mtime=1797464471, st_ctime=1797464471) = stat()
-E    +      where stat = PosixPath('/mnt/nvme/quick/pytest-of-quick/pytest-2662/test_the_report_is_its_operato0/reports/m1.json').stat
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=13982345030, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797510130, st_mtime=1797510130, st_ctime=1797510130).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=13982345030, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797510130, st_mtime=1797510130, st_ctime=1797510130) = stat()
+E    +      where stat = PosixPath('/mnt/nvme/quick/pytest-of-quick/pytest-4346/test_the_report_is_its_operato0/reports/m1.json').stat
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ## Reasons
@@ -116,3 +116,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.293.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda): train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

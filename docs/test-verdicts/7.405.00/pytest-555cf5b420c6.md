@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_the_row_is_ended_when_the_run_raises
-digest: 0d8d57c9b1535bb9494acfb7de4df4e233aa39f521bc3763a4d84ee977d8c8b8
+digest: 5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ A run's end is recorded at its start time, not when it ended.
 diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/shared/scheduled_runs.py
 --- a/voc-datalake/lambda/shared/scheduled_runs.py
 +++ b/voc-datalake/lambda/shared/scheduled_runs.py
-@@ -82,7 +82,7 @@
+@@ -115,7 +115,7 @@
      try:
-         yield
+         yield RunRow(aggregates, live)
      finally:
 -        ended = clock()
 +        ended = now
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/
 ## Red
 
 ```
-__________________ test_the_row_is_ended_when_the_run_raises ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py:97: in test_the_row_is_ended_when_the_run_raises
-    assert [row['ended_at'] for row in _rows(table)] == [ENDED.isoformat()]
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py F                 [100%]
+voc-datalake/lambda/shared/test/test_scheduled_runs.py:98: in test_the_row_is_ended_when_the_run_raises
 E   AssertionError: assert ['2026-12-06T14:00:00+00:00'] == ['2026-12-06T14:02:00+00:00']
 E     
 E     At index 0 diff: '2026-12-06T14:00:00+00:00' != '2026-12-06T14:02:00+00:00'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_the_row_is_ended_when_the_run_raises
-============================== 1 failed in 0.89s ===============================
+FAILED voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_the_row_is_ended_when_the_run_raises
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `scheduled_runs.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_the_row_is_ended_when_the_run_raises
-============================== 1 passed in 0.98s ===============================
-```
-
-```
-============================== 1 passed in 0.55s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ## Reasons
@@ -92,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_th
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

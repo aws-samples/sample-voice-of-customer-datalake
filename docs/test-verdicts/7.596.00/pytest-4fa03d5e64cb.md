@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
-digest: 4b79496b0c531b458fc69d064cdff6521e19217be719167b58bfafa299c5b515
+digest: 235f4e779cc44724d42e07138b516c69e5981d6d0bafc9ad5a3a6fde6718102c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-shown_queue masks the account as '<acct>' instead of '<account>'.
+Shown_queue masks the account as '<acct>' instead of '<account>'.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
@@ -50,29 +50,34 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-_________ test_before_the_freeze_the_intake_queue_is_counted_as_before _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:90: in test_before_the_freeze_the_intake_queue_is_counted_as_before
-    assert 'voc-email-intake-<account>' in queues['detail']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:90: in test_before_the_freeze_the_intake_queue_is_counted_as_before
 E   AssertionError: assert 'voc-email-intake-<account>' in 'messages waiting (one sample; any scope: M1 cannot tell whose; approximate): voc-email-intake-<acct>-eu-west-1: 3 (work in flight)'
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
-============================== 1 failed in 2.22s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
-============================== 1 passed in 2.09s ===============================
-```
-
-```
-============================== 1 passed in 2.09s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
-============================== 1 passed in 2.10s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ## Reasons
@@ -85,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intak
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

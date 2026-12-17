@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
-digest: 4b79496b0c531b458fc69d064cdff6521e19217be719167b58bfafa299c5b515
+digest: 235f4e779cc44724d42e07138b516c69e5981d6d0bafc9ad5a3a6fde6718102c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-lib/stacks/ingestion-stack.ts names the intake's queue from another base than its function.
+Lib/stacks/ingestion-stack.ts names the intake's queue from another base than its function.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/ingestion-stack.ts b/voc-datalake/lib/stacks/ingestion-stack.ts
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lib/stacks/ingestion-stack.ts b/voc-datalake/lib/stack
 ## Red
 
 ```
-_ test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:145: in test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
-    assert {('queue', script.EMAIL_INTAKE_BASE), ('functionName', script.EMAIL_INTAKE_BASE)} <= names
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:145: in test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
 E   AssertionError: assert {('functionNa...mail-intake')} <= {('functionNa...ntake-queue')}
 E     
 E     Extra items in the left set:
 E     ('queue', 'voc-email-intake')
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
-============================== 1 failed in 1.61s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `ingestion-stack.ts` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
-============================== 1 passed in 1.57s ===============================
-```
-
-```
-============================== 1 passed in 1.60s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
-============================== 1 passed in 1.61s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ## Reasons
@@ -88,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_held_intak
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

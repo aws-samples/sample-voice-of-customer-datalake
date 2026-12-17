@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-digest: 44a503bf7469fac4fb1ff71bd98284f1c0910e36697955c41fa0e7ef3a79c540
+digest: 91fdfba872ddefd1eafac4c7f79bb6e672d4ac42e1a5986852f997f40b557154
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-__________ test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again __________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py:59: in test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-    assert (report['outcome'], report['resumed'], report['freeze_holder']) == ('frozen', False, HOLDER)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py:59: in test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
 E   AssertionError: assert ('frozen', Tr...on-m3-abc123') == ('frozen', Fa...on-m3-abc123')
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-============================== 1 failed in 1.73s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-============================== 1 passed in 1.72s ===============================
-```
-
-```
-============================== 1 passed in 1.71s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 1.71s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -99,3 +104,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.431.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
 - **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (the row's read again under the lock moved into _standing_freeze (called at line 463); the break takes the opening's view instead); the earlier diff no longer placed.
 - **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

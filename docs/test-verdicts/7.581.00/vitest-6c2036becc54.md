@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/cost-rollup-worker.test.ts::the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept)
-digest: cca1d39c7453ed1e5e86c9b03b6a7f3c82974402e4f02ef9835277a8fb6b0881
+digest: 7377ae72f647116f082dcc7b9f18c50144f5f83c666609855fed81f43f57a33b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -31,48 +31,59 @@ gate's own pinned command; pre-judged GO at bdcec3cc8 (voc-eval2's 02:17), judge
 
 ## Break
 
-The cost rollup role gets the mark GetItem it must not have, written inline as the same statement grantMigrationMarkRead builds, because that function is not imported in this file and iam is. In the scratch tree:
+The cost rollup role gets the mark GetItem it must not have, written inline as the same statement grantMigrationMarkRead builds, because that function is not imported in this file and iam is. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lib/stacks/cost-rollup-worker.ts b/voc-datalake/lib/stacks/cost-rollup-worker.ts
 --- a/voc-datalake/lib/stacks/cost-rollup-worker.ts
 +++ b/voc-datalake/lib/stacks/cost-rollup-worker.ts
-@@ -1,1 +1,1 @@
--      grantMigrationFreezeRead(role, props.workspacesTable);
-+      grantMigrationFreezeRead(role, props.workspacesTable);
+@@ -83,6 +83,7 @@
+       // kept DEPLOYMENT#COST, so no mark read (handler.py `handle_event`, 7.581.00); the run is recorded first and
+       // ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
+       grantMigrationFreezeRead(role, props.workspacesTable);
 +      role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [props.workspacesTable.tableArn], conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#mark'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'migrated_to'] }, StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } } })); // voc-eval2 break
+       grantScheduledRunRecord(role, props.aggregatesTable);
+     },
+     environment: {
 ```
 
 ## Red
 
 ```
-   → expected [ { …(4) }, { …(4) }, { …(4) } ] to not deep equally contain { …(4) }
+     × reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept)
 AssertionError: expected [ { …(4) }, { …(4) }, { …(4) } ] to not deep equally contain { …(4) }
 - Expected:
 + Received:
+ ❯ lib/stacks/cost-rollup-worker.test.ts:101:28
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `cost-rollup-worker.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 12ms
-Test Files  1 passed (1)
-Tests  1 passed | 7 skipped (8)
-```
-
-```
-✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 13ms
-Test Files  1 passed (1)
-Tests  1 passed | 7 skipped (8)
+ ✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 7 skipped (8)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
-✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 7 skipped (8)
+ ✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 7 skipped (8)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/cost-rollup-worker.test.ts > the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 7 skipped (8)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -85,3 +96,4 @@ Tests  1 passed | 7 skipped (8)
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

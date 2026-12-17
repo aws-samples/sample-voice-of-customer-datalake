@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
-digest: c7654e80edd5a0c9a11e1104e688c84c5464c8c4f4599f163fa4124d62fb3684
+digest: c354e5c87c05830942f6264c9d3de95338d2ed60e43ca11d197555267920d7bc
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: 3be05141f
+tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
 checks:
   tests_item: true
   real_path: true
@@ -31,52 +31,83 @@ gate's own pinned command; pre-judged GO at bdcec3cc8 (voc-eval2's 02:17), judge
 
 ## Break
 
-The memory retention role loses its mark GetItem beside the freeze read. In the scratch tree:
+The memory retention role loses its mark GetItem beside the freeze read. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks/memory-workers.ts
 --- a/voc-datalake/lib/stacks/memory-workers.ts
 +++ b/voc-datalake/lib/stacks/memory-workers.ts
-@@ -1,1 +1,1 @@
+@@ -217,7 +217,7 @@
+     // recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py): a run row's put in
+     // voc-aggregates, nothing else of it.
+     grantMigrationFreezeRead(role, workspacesTable);
 -    grantMigrationMarkRead(role, workspacesTable);
--    grantScheduledRunRecord(role, aggregatesTable);
--
 +    // grantMigrationMarkRead(role, workspacesTable); // voc-eval2 break
-+    grantScheduledRunRecord(role, aggregatesTable);
-+
+     grantScheduledRunRecord(role, aggregatesTable);
+ 
+     const fn = createWorkerFunction(this, 'MemoryRetention', {
 ```
 
 ## Red
 
 ```
-   → expected [ { …(2) }, { …(2) } ] to strictly equal [ { …(2) }, { …(2) }, { …(2) } ]
+     × retention: reads the migration's freeze row, its keys only (3h-M3s-3) 10ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
 AssertionError: expected [ { …(2) }, { …(2) } ] to strictly equal [ { …(2) }, { …(2) }, { …(2) } ]
 - Expected
 + Received
-    248|     expect(freezeReads).toStrictEqual([
+-     "Action": "dynamodb:GetItem",
+-     "Condition": {
+-       "ForAllValues:StringEquals": {
+-         "dynamodb:Attributes": [
+-           "pk",
+-           "sk",
+-           "migrated_to",
+-         ],
+-       },
+-       "ForAllValues:StringLike": {
+-         "dynamodb:LeadingKeys": [
+-           "MIGRATION#mark",
+-         ],
+-       },
+-       "Null": {
+-         "dynamodb:Attributes": "false",
+-       },
+-       "StringEqualsIfExists": {
+-         "dynamodb:Select": "SPECIFIC_ATTRIBUTES",
+-       },
+-     },
+-   },
+-   {
+ ❯ lib/stacks/memory-agents-stack.test.ts:264:5
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `memory-workers.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 23ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
-```
-
-```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 14ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 17ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -89,3 +120,4 @@ Tests  1 passed | 56 skipped (57)
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
