@@ -587,6 +587,11 @@ def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str],
     return len(files)
 
 
+def delete_key_versions(s3: Any, bucket: str, key: str) -> int:
+    """Every version and delete marker of the exact ``key`` (no other key under it); the files deleted (0 or 1)."""
+    return _delete_versions(s3, bucket, key, lambda listed: listed == key)
+
+
 def _selected(entry: Mapping[str, Any], matches: Callable[[str], bool]) -> bool:
     return matches(str(entry.get('Key', ''))) and bool(entry.get('VersionId'))
 

@@ -1,7 +1,9 @@
 """Why a source M3's delta found gone from the deployment went: ``erased`` or ``gone (no tombstone)`` (7.603.00;
 the owner's answers A and B of 12-15). ONE rule (``label_of``, ``erased_ids``, ``source_runs``,
 ``run_covering``), so every reader of gone keys (scripts/workspaces/migrate_copy.py, migration_verify.py) judges
-whether a key's source was erased alike; a reader that deletes copies keeps its own rules of which it may delete.
+whether a key's source was erased alike; the one reader that deletes copies, voc-retention's ``erase_gone_copies``
+(jobs/retention/gone_copies.py), takes this rule too and keeps its own of which families it may delete
+(``DELETABLE``): a change here changes what it deletes (its tests go red on a widened ``ERASED_MODES``).
 
 **A key names its deployment item** (``label_of``) in two families only: a Silver version,
 ``silver/{platform}/{feedback_id}/...``, outright; a per-item raw archive, ``raw/{platform}/{Y}/{M}/{D}/{stem}...``

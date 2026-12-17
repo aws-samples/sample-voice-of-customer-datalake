@@ -184,7 +184,7 @@ import { peopleFieldsPolicy } from './retention-people-fields';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
-  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement,
+  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement, goneReadStatement,
 } from '../utils/workspace-resolution-grants';
 
 /** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
@@ -749,6 +749,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       migrationHoldReadStatement(workspacesTable),
       savedReviewLinksStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.539.00
       workspaceStatusReadStatement(workspacesTable),
+      goneReadStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.611.00: erase_gone_copies' records
       // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
       workspaceBoardListingStatement(featureRequestsTable),
     ],

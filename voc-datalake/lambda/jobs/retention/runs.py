@@ -441,6 +441,8 @@ def _job_row(aggregates_table: Any, run: Mapping[str, Any]) -> tuple[Any, dict[s
 #: only on one (``queued`` too: a claim fault or the generation guard fails a job before it ran), so a duplicate
 #: invoke of a completed job never turns it into failed.
 _UNFINISHED_JOB: Final = 'attribute_exists(pk) AND #status IN (:queued, :running)'
+#: The same condition for another writer of a job row (gone_copies.py, 7.611.00): one home.
+UNFINISHED_JOB: Final = _UNFINISHED_JOB
 
 
 def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:

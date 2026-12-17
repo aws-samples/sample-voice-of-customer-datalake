@@ -3761,8 +3761,19 @@ could if the runner freed the lock while frozen.
    `raw/s3_import/`; capped, `objects_gone_walk_too_long`), and a copy whose source has no current version (erased,
    or under a delete marker) stops M3 (`delta_source_gone`) named by its family and its source's key: the first 100
    in the report (`objects_gone_named`, with `objects_gone` counting each family), every one in the walk's records
-   (`objects_gone_keys`; kept readable after the refusal). Nothing deletes them: a raw-data delete is only the two
-   deleters' (D1, D5), so the owner decides each one; until then the copy stops M3. The one gone source that is no
+   (`objects_gone_keys`; kept readable after the refusal). The migration deletes none of them: a raw-data delete is
+   only the two deleters' (D1, D5), and until it goes the copy stops M3. **The erasure path deletes those an erasure
+   covers (7.611.00 and 7.612.00, the owner's item 1 of 12-15).** voc-retention's `erase_gone_copies` mode
+   (lambda/jobs/retention/gone_copies.py) reads the walk's records itself, each by its key, and deletes a copy only
+   when a deployment tombstone (`AUDIT#tombstone#{source}` / `{feedback_id}`, an erasure's or a retention
+   window's) covers its source (a Silver version, or a per-item raw archive whose plain stem names its item), or
+   when a completed whole-source erasure of the deployment (`AUDIT#retention`, `field: source`) swept its source
+   after the copy was made (the owner's A and B, 12-15, on D5). Each delete has its own tombstone first
+   (`AUDIT#tombstone#migration_copy`, no key in it, citing what covered it and its legal basis); a source back, or a
+   copy already gone, is skipped. Every other gone key (nothing covers it: `gone_unlabelled`, `gone_not_erased`) is
+   kept and still stops M3: the owner decides each. The operator starts it by hand between M3's refused run and the
+   next (scripts/workspaces/erase_gone_copies.py: a dry run's counts, then `--apply --legal-basis`; M3's runbook,
+   below); the job holds the migration lock and refuses under the freeze. The one gone source that is no
    difference is a `processed/` file the import bucket's own 90-day rule expired: its copy, due by its source's
    date, is the expiry runner's (`expire_processed.py`), a note (`objects_expired`). The verify refuses while any
    stands (`verify_objects_gone`, step 3). Accounts and tokens added since M2 are added. **The members (7.603.00,

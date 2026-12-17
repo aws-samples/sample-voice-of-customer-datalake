@@ -272,6 +272,18 @@ export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamod
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
 }
 
+/** LOCKSTEP with lambda/jobs/retention/gone_copies.py `RECORD_ATTRIBUTES` (7.611.00). */
+export const GONE_RECORD_ATTRIBUTES = ['pk', 'sk', 'gone', 'parts', 'pages'] as const;
+
+/** voc-retention's `erase_gone_copies` (7.611.00, the owner's item 1 of 12-15): it reads M3's records of the sources
+ *  gone since M2 copied them (scripts/workspaces/migrate_copy.py `objects_gone_records`, in default's control
+ *  partition) each by its own key, a GetItem of `GONE_RECORD_ATTRIBUTES` only on `partition` (a workspace's), never a
+ *  Query: the role reads no row it cannot name (a Query would list every `MEMBER#{sub}` key). Its deletes and
+ *  tombstones take the grants the erasure of default's copies already has, so this is its one new grant. */
+export function goneReadStatement(workspacesTable: dynamodb.ITable, partition: string): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, GONE_RECORD_ATTRIBUTES, [partition], 'ReadGoneCopiesRecords');
+}
+
 /** The retention worker's read of the freeze row, for its migration policy to hold: its keys (7.460.00: its reach
  *  past the mark lasts only while the freeze row stands) and M3's hold (7.533.00: `MIGRATION_HOLD_READ_ATTRIBUTES`,
  *  lambda/jobs/retention/migration_hold.py). One key, GetItem only, never a write. */

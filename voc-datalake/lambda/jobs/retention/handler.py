@@ -177,6 +177,7 @@ from jobs.retention import (
     engineering_objects,
     exports,
     form_tests,
+    gone_copies,
     item_walk,
     lineage,
     members,
@@ -1487,6 +1488,12 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         tables = _tables()
         return migration_hold.check_freeze(tables.get(members.STORE_MEMBERS), tables.get('aggregates'), event,
                                            datetime.now(UTC))
+    if mode == gone_copies.MODE:   # the owner's item 1 of 12-15: default's copies of erased sources M3 named gone
+        tables = _tables()
+        return gone_copies.handle(event, {'aggregates': tables['aggregates'],
+                                          'workspaces': tables.get(members.STORE_MEMBERS)},
+                                  get_s3_client(), RAW_DATA_BUCKET, _lambda_clock(context),
+                                  lambda payload: invoke_lambda_async(context.function_name, payload))
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}

@@ -1175,7 +1175,7 @@ per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before a
 - **`object_read_not_wired`**: the run's store has no object reader. That is a bug in the script, not in the data.
 - **`delta_source_gone` with `objects_gone`** (delta-gone, by family and source key, `objects_gone_named`; every key
   is in the walk's records): a copy in default whose source the deployment no longer holds (an erasure that missed
-  it, or a hand delete). Nothing deletes it. Each named key says why it went (`kind`, shared/gone_labels.py):
+  it, or a hand delete). The migration deletes none. Each named key says why it went (`kind`, shared/gone_labels.py):
   `erased` when a deployment erasure's or retention window's tombstone covers its item and was made after default's
   copy's newest version (a copy made after the erasure, or a time unknown, is not that erasure's), or a completed
   whole-source erasure of its source started after every version of default's copy was made; else `gone (no
@@ -1189,11 +1189,34 @@ per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before a
   reads of voc-aggregates and of the raw bucket's versions), `too_many_runs` (more than 1,000 whole-source erasure
   runs, the read's cap: it never clears by itself), `tombstones_unread` (the tombstone read left keys unread after
   its retries: rerun), `aws` (a fault with no AWS error code, a connection one most often: rerun, and check the
-  operator's credentials if it repeats), or `not_wired` (a bug in the script). The owner
-  decides each
-  one: an erasure's own copies are to go through the erasure path, never the migration. Run again once each is
-  settled. A `processed/` copy the import bucket's own rule expired is only a note (`objects_expired`): the expiry
-  runner (`expire_processed.py`) deletes it after the cut-over.
+  operator's credentials if it repeats), or `not_wired` (a bug in the script).
+  **The copies an erasure covers go through the erasure path**
+  (7.612.00), by the owner's hand, between this run and the next:
+  1. `python3 scripts/workspaces/erase_gone_copies.py erase-gone-copies --delta <freeze_holder>` (the
+     `freeze_holder` this run's report names; add `--prefix`, `--region`). A dry run: per family, the gone keys and
+     `would_erase` (those a deployment tombstone, an erasure's or a retention window's, covers; the job deletes
+     each only when the tombstone is newer than every version of its copy),
+     `would_erase_if_copied_before_its_run` (those only a whole-source erasure's run covers: the job deletes each
+     only when every version of its copy predates that run), `gone_not_erased` and `gone_unlabelled`. It
+     refuses `frozen` (the freeze row still stands: M3's run has not ended), `no_default`, `default_not_migrating`
+     or `bad_delta`.
+  2. The same with `--apply --legal-basis "<why>"` (a case or ticket number, never a name or an address: it is kept
+     on the job row and every tombstone; `no_legal_basis` otherwise). It refuses `retention_too_old` until
+     voc-retention is 7.611.0 or later. It puts a job row (`WS#{d}#JOB#erasure`, `eg_<12 hex>`, in the report's
+     `job_id`) and starts voc-retention's `erase_gone_copies`, which deletes each covered copy after its own tombstone
+     and records its counts on that row and one `AUDIT#retention` row.
+     `invoke_failed`: with `job_failed: true` the row reads `failed`: apply again. With `job_failed: false` the
+     worker may have taken the event: read the job (step 3) first, and apply again only once it reads `failed`.
+  3. Read the job: `python3 scripts/workspaces/erase_gone_copies.py erase-gone-status --job <job_id>` (read only)
+     until it reads `completed`, or `failed` with its error: `Stopped: frozen`, `Stopped: migration_lock_held` or
+     `Stopped: not_the_migrating_default` (the worker refused at its start: wait for the lock's holder, or settle the
+     migration, then apply again), or an error by type (start a new job). Still `queued` minutes after the apply: the
+     worker never ran it (check its version and its log).
+  4. Run M3 again. The copies left (`gone_not_erased`, `gone_unlabelled`) still stop it: the owner decides each one,
+     never the migration.
+
+  A `processed/` copy the import bucket's own rule expired is only a note (`objects_expired`): the expiry runner
+  (`expire_processed.py`) deletes it after the cut-over.
 - **`objects_bucket_missing`** (by family): the stacks hold no raw or import bucket. Check `--prefix` and the
   credentials. Never run on without them.
 

@@ -18,6 +18,128 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.612.00] - 2026-12-17
+
+3h-M3, the owner's item 1, release (ii): the operator's command that starts 7.611.00's `erase_gone_copies`, its
+docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a deployment.
+
+### Added
+
+- **scripts/workspaces/erase_gone_copies.py** (`erase-gone-copies --delta <freeze_holder> [--apply --legal-basis]`,
+  `erase-gone-status --job <id>`), run between M3's run that stopped on `objects_gone` and the next.
+  - Opening checks, each refusing by name before any write: `frozen`, `no_default`, `default_not_migrating`,
+    `bad_delta`; an apply also `no_legal_basis` (shared/legal_basis.py `required_legal_basis`: empty, over 300
+    characters, or holding personal data, since it is kept on the job row and every tombstone), `no_retention` and
+    `retention_too_old` (voc-retention below 7.611.0 ignores the mode). A count that cannot read M3's records or the
+    tombstones is said by its type (`RecordMissing`, `TombstonesUnreadable`).
+  - A dry run counts per family, read only: the gone keys, `would_erase` (those a deployment tombstone covers,
+    before the job's own check of each source, copy and time), `would_erase_if_copied_before_its_run` (those only a
+    whole-source run covers: the job checks each copy's time), `gone_not_erased`, `gone_unlabelled`; at most
+    `--max-pages` records (`more`). Never a key. The count reads by the mode's own
+    readers (gone_copies.py `records`, `candidates`, which the job's walk uses too, `erased_ids`, `source_runs`).
+  - An apply counts the same, puts the job's `queued` row (`WS#{d}#JOB#erasure` / `eg_<12 hex>`: the delta pass, the
+    legal basis, the operator) on a new key only, and invokes voc-retention asynchronously with the mode's event. It
+    does not wait. A failed invoke fails the row it put, only while still queued, and says so (`invoke_failed`,
+    `job_failed`). The applied run is recorded in `MIGRATION#runs`.
+  - `erase-gone-status` reads the job's row, read only: its status, counts and error, never a key or the basis.
+- **The worker (7.611.00's mode):** a first invocation that is refused (`frozen`, `migration_lock_held`,
+  `not_the_migrating_default`) fails its still-queued job row of this mode, `Stopped: <reason>`, so no row waits
+  for a job that will not run; a job row naming another pass or workspace than its event is failed
+  (`Stopped: job_mismatch`), never walked.
+- **Docs:** docs/multi-workspace.md (M3's delta, the object half: the erasure path deletes the copies an erasure
+  covers; the rest still stop M3 for the owner) and docs/deployment.md (`delta_source_gone` with `objects_gone`: the
+  four steps: dry run, apply, read the job, M3 again).
+
+### Tests
+
+- lambda/shared/test/test_erase_gone_copies_script.py (new, 31 cases): on a store of fakes, the dry run, the apply's
+  row, event and run record, each refusal with nothing written (a dry run's: nothing at all), a basis with an
+  address, the version rule, a failed invoke failing its row, a failed put, a count fault by type, the status step;
+  through `store_for` on moto's tables with fake Lambda and STS clients, the row on a new key only, the invoke
+  asynchronous with the mode's payload, the worker's version read (and a worker too old refused, nothing invoked),
+  the failed invoke's row failed only while queued.
+- lambda/jobs/retention/test/test_erase_gone_copies.py: the dry run's count (both tables unchanged), the worker
+  running the row the command writes, a refused first invocation's row failed, a mismatched row failed. Red first:
+  every new case on the code before it (no script, no `counted`; the refused row stayed `queued`; a mismatched row was walked).
+
+### Upgrade notes
+
+- **In this order** (docs/deployment.md, `delta_source_gone`):
+  1. Deploy the stacks first: VocProcessingStack carries voc-retention's new read of M3's records
+     (`goneReadStatement`); without it a job ends `Run failed (ClientError)`.
+  2. M3's run stops on `delta_source_gone`; then the four steps of the runbook (the dry run, `--apply`, the job's
+     status, M3 again).
+- Run the apply only once voc-retention is 7.611.0 or later (the command refuses otherwise).
+- The operator's role needs, beyond M3's: GetItem of voc-workspaces (M3's records), BatchGetItem of the tombstones, a
+  Query of `AUDIT#retention` and a GetItem and conditional PutItem of the job row in voc-aggregates, and
+  `lambda:GetFunctionConfiguration` and `lambda:InvokeFunction` on voc-retention.
+
+## [7.611.00] - 2026-12-17
+
+3h-M3, the owner's item 1 (12-15: "go with your recommendations"), release (i): the erasure path deletes default's
+copy of a source erased after M2, each delete logged with its tombstone, never by the migration. The rule of which gone copies an erasure covers is shared/gone_labels.py's, one home with M3's readers;
+the mode keeps only its own (`DELETABLE`, `candidates`, the walk and its refusals).
+
+### Added
+
+- **voc-retention's `erase_gone_copies` mode** (lambda/jobs/retention/gone_copies.py). M3's delta records each copy in
+  default whose source is gone from the deployment (migrate_copy.py `objects_gone_records`). The mode reads those
+  records itself, each by its own key, never keys from its event, bounded as M3's own reader is (the checkpoint's
+  `pages`, each page's part 0 and its `parts`, one delta pass; a page or a part counted but not there fails the
+  job), and deletes a copy only when a deployment erasure tombstone covers its source
+  (`AUDIT#tombstone#{source_platform}` / `{feedback_id}`, `mode` `erase`).
+  - Only two families' keys name their item: a Silver version (`silver/{platform}/{feedback_id}/...`) and a per-item
+    raw archive with a plain stem (its `feedback_id` derived as the processor derives it; a feedback form's stem is
+    its `feedback_id` itself). Every other gone key (a hashed or `noid-` stem, a whole file, the boards' requests,
+    memory-imports, processed, engineering, the S3 import originals) is counted `gone_unlabelled`, and a labelled one
+    no erase tombstone covers `gone_not_erased`. Neither is deleted; both still stop M3 for the owner.
+  - Before each delete: a source with a current version again is skipped (`gone_copy_source_back`), a copy already
+    gone is skipped (`gone_copy_absent`). Then the copy's own tombstone first (`AUDIT#tombstone#migration_copy` /
+    `{d}#{family}#{HMAC}`: the copy's key under the erasure's own secret, never the key; `covered_by` names the
+    source's tombstone), then every version and delete marker of the exact key (`gone_copies_erased`).
+  - It runs only for the migrating default, only while M3's freeze row is not standing, and only holding the
+    migration lock (each refused by name, the job not claimed, the lock freed again and never marked wanted; a read
+    or a claim that faults frees it too). Its job is default's
+    erasure job row (`WS#{d}#JOB#erasure` / `eg_<12 hex>`), claimed as an erasure job is. It hands over a record (at
+    most 100 keys) at a time, its cursor (family, page, part) and counts carried and its counts written on the job
+    row, at most 500 times. A later invocation that is refused, a lock it cannot renew, a failed invoke or any read or
+    write fault ends the job `failed`, by the fault's type only; the lock is freed on every finish. It ends on its job
+    row and one `AUDIT#retention` row, its counts only; a completed job spends its secret.
+- **The owner's A and B (12-15 08:56, on D5; built after release (ii)'s commit, as this release's second part).**
+  (A) a retention window's tombstone (`mode: 'retention'`) covers its source as an erasure's does; either covers a
+  copy only when its `deleted_at` is after the copy's newest version (`tombstone_covers`: a copy
+  made after the erasure, or a time unknown, is not that erasure's: kept, `gone_not_erased`). (B) a completed
+  whole-source erasure of the deployment (`AUDIT#retention`, `field: source`, mode `erase`, no workspace named; read
+  once an invocation, its key, source, start and basis only, at most 1,000 runs, `SourceRunsTooMany` past it) covers
+  every gone key under its source's `raw/{s}/` and `silver/{s}/`, a hashed stem or a whole file too, whose copy's
+  every version is older than the run's start (its source was there when each was copied); a copy with a version
+  made after it, or under another source, is kept (`gone_not_erased`). The copy's tombstone carries the basis its
+  source went under (its tombstone's or its run's, else the job's) and cites what covered it (`covered_by`: its key,
+  `mode`, and for a run row `field: source`). Still never deleted: a key nothing covers. The dry run counts the keys
+  only a run covers apart (`would_erase_if_copied_before_its_run`): the job checks the copy's time, the dry run does
+  not.
+- **Its one new grant:** voc-retention's migration policy may GetItem a workspace's partitions of voc-workspaces for
+  `pk`, `sk`, `gone`, `parts` and `pages` only, never a Query, so it lists no row
+  (lib/utils/workspace-resolution-grants.ts `goneReadStatement`).
+  Its deletes, tombstones and job rows take the grants the erasure of default's copies already has.
+
+### Tests
+
+- lambda/jobs/retention/test/test_erase_gone_copies.py (new, 47 cases). Red first: 12 of the first 29 on the tree
+  before the handler routed the mode, every one before the module existed; the review's finds, each red on its round's
+  tree: the resume inside a page of several parts (`('completed', 100, 100)` for 150 keys), a counted page with no
+  part 0 (`completed`, not `failed`), a read that faults after the lock is taken (the lock left held). lib/stacks/
+  processing-stack-retention-gone-copies.test.ts (new: the grant, and its attributes LOCKSTEP with the mode's).
+  A and B: a retention tombstone covering with its basis, an erasure's basis lent else the job's, a whole-source run
+  covering its source's copies made before it and only those (six cases of rows that cover nothing), a copy with a
+  version made after the run kept, the dry run's count with both, the run read's cap (and the script naming it). Red
+  first on the code before A and B: 8 of 13 (the five guards of rows that cover nothing pass there too); the newest-version rule
+  red on the oldest-version reading.
+
+### Upgrade notes
+
+- Nothing runs this mode yet: the operator's script and the runbook step are release (ii).
+
 ## [7.610.00] - 2026-12-16
 
 M3 on b- and the owner's follow-ups: an erasure by email no longer fails at the participants phase; M3's applied
