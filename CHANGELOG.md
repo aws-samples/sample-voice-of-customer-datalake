@@ -56,7 +56,7 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   try; it hands over unchanged while it waits (`lock_waits`, never a generation, at most 2,000:
   `Stopped: waited_too_long`), and once it has the lock it reads the freeze and default again before its next
   record. A failed hand-over while it waits fails the job, named.
-- **A daily retention window yields no day to the job** (TENETS D5: a deletion its schedule
+- **A daily retention window still runs on a day the job holds the lock** (TENETS D5: a deletion its schedule
   promised): a window starting that finds the lock taken marked nothing and skipped its day at its first try. Now
   it marks the lock wanted and tries again within its invocation, as an erasure does (a try every 30 s, at most
   `MAX_TRIES`); the job (and M2's steps) yield to that mark at their next record (or page), so the window takes
