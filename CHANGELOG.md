@@ -29,7 +29,7 @@ not hold).
 ### Fixed
 
 - **An erasure by email failed at the participants phase on every deployment** (`lib/stacks/retention-participants.ts`,
-  `QueryParticipantPeopleIndex`; the Mac VoC's find on b-, 12-16): IAM refused the retention job's read of the
+  `QueryParticipantPeopleIndex`; found on a staging deployment after M3): IAM refused the retention job's read of the
   participants' people index (gsi1, `PEOPLE` and `WS#<id>#PEOPLE`), because the grant's `dynamodb:Attributes` left out
   the table's sort key `sk`, and DynamoDB counts every key attribute of the table and the index in a Query on an index.
   So every erasure by email, the deployment's and a workspace's, stopped there with the job failed, and no erasure
@@ -50,7 +50,7 @@ not hold).
   in that group or any other, still refuses. An operator who saw `schedules` refused under the freeze can run again
   from this release.
 - **M1 refuses while voc-projects' TTL is off** (`scripts/workspaces/migrate_default.py`, the check
-  `projects_ttl_on`; voc-eval2's find of 12-16): it reads the table's TTL (`DescribeTimeToLive`) and is ready only when
+  `projects_ttl_on`): it reads the table's TTL (`DescribeTimeToLive`) and is ready only when
   it is `ENABLED` on `ttl`. The deploy with `-c enableProjectsTtl=true` turns it on (7.552.00); until then M3's delta
   and routes would take a row gone past its `ttl` for an expiry DynamoDB had not swept. `DISABLED` and `DISABLING` say
   to deploy with the flag, `ENABLING` to run again once it is `ENABLED`; TTL on another attribute, or no answer, also
@@ -61,12 +61,12 @@ not hold).
   whose undo counts a link past its `ttl` expired only when its copy is really gone, its comparison judging a row by
   its `ttl`'s value, never by the sweep) name it in their reports (`ttl_warning`: `projects_ttl_on`, with
   `ttl_detail`; a store that cannot read it, `not read: <code>`) and go on: a refusal there left a freeze with no way
-  out, writes answering 503, for the hour DynamoDB takes to let the TTL on again (voc-lead's 21:28). The run's
+  out, writes answering 503, for the hour DynamoDB takes to let the TTL on again. The run's
   record (voc-aggregates `MIGRATION#runs`, M3's `RUN_FIELDS`, which the rollback records through) keeps
   `ttl_warning` and the TTL's code, `ttl_status` (`DISABLED`, `DISABLING`, `ENABLING`, `ENABLED_elsewhere`,
   `no_description`, `no_status`, `not_read.<AWS code>`, else `unnamed`), never `ttl_detail`'s sentence (codes
   only, as for every refusal): the one sign, after the run, that it went on with the TTL off, and what a resume
-  refused under the lock read (voc-lead's 22:08 and 00:06). The runbook (docs/multi-workspace.md, the same steps;
+  refused under the lock read. The runbook (docs/multi-workspace.md, the same steps;
   docs/deployment.md's flag row): every deploy during the hold carries the flag, and for about an hour after one
   that did not, a deploy with the flag fails its update. Before step 7: (1) wait until that hour has passed, before
   the hold's end; (2) redeploy with the flag beside the hold's own (if it fails on the TTL's change, wait and deploy
@@ -76,7 +76,7 @@ not hold).
   first a redeploy with the switch and without the flag), then, after the hour, a redeploy with the switch and the
   flag. Under its lock the rollback now reads the release and the switch again too, before its comparison, as
   resume does (a deploy in the gap no longer reaches the undo), and so does its tail, before it drops the saved
-  links. migrate_cutover.py's note and docs/multi-workspace.md's now hold.
+  links. migrate_cutover.py's note and docs/multi-workspace.md now say the same.
   The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
   row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
   still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring
@@ -116,7 +116,7 @@ not hold).
   check and hand it to a person. A run whose listing holds more than 2,000 agents' folders and top-level files (two S3
   pages) is refused with its own message.
 - **The gate record and findings readers list every page of their own agents' keys, and refuse by name past a cap**
-  (the final go's, and the PR author's record; the plan tools' twin, voc-lead's 12-16 19:33;
+  (the final go's, and the PR author's record; the plan tools' twin;
   `engineering/runtime/harness/gate_tools.py` `read_gate_record`, `read_findings`, on `harness/coordinator.py`'s new
   `folders_under` and `keys_under`, which `plan_tools.py` `_planner_keys` now uses too): they read the run's first
   1,000 keys and stopped there without a word, so a long run's final go could read an older record as the newest, or
@@ -145,7 +145,7 @@ not hold).
   skill (version 9) reads the findings last, every page, and writes NO-GO quoting any refusal, so the run's gate
   fails to a person. A checkpoint saved before this release carries no reads: such a continuation reads them again.
 - **A final go's GO rests on the gate runner's GO record too, and the record of the judged tree is never missed**
-  (voc-lead's 12-16 22:01; `gate_tools.py` `read_gate_record`, `go_record`; `role_tools._go_read_all`). A final go's
+  (`gate_tools.py` `read_gate_record`, `go_record`; `role_tools._go_read_all`). A final go's
   GO is refused by name until the gate record it read is a gate runner's GO (`AgentContext.gate_record_go`), and at
   the GO the tree's records are read again: the GO stands only when their newest is still that record, so a newer
   NO-GO, STOPPED or unreadable record of the tree, one written after the read, an older record named by its key, or a
@@ -200,8 +200,8 @@ not hold).
   drops the link.
 - **Docs:** `write_to_dynamodb`'s docstring names what it guards since 7.604.00 (a concurrent first ingest, a
   reprocessed message, an item a record from before 7.604.00 replays). 7.604.00's upgrade note, corrected here (its text
-  stays as released): a record from before its deploy is replayed for at most the hour after it (Powertools treats a record past its `expiration` as
-  absent); DynamoDB's TTL lag only delays the deletion of its item text.
+  stays as released): a record from before its deploy is replayed for at most the hour after it (Powertools
+  treats a record past its `expiration` as absent); DynamoDB's TTL lag only delays the deletion of its item text.
 
 ### Tests
 
@@ -211,8 +211,9 @@ not hold).
   is placed by its logical id, its export or its name in a `:table/<name>` ARN (a glob too); a grant on a table ARN,
   or `*`, that places no table of the app, or an index ARN that matches no index of the table it places, fails by
   its Sid, never skipped; the evaluator throws on attributes asked of a table or an index the build does not hold.
-  It and the evaluator read the tables' keys through one helper, `test-support/table-keys.ts`. `test_participant_erasure.py`'s people index test: the grant lists
-  what the Query names plus every key of the table and of gsi1, read from the table's own key schema.
+  It and the evaluator read the tables' keys through one helper, `test-support/table-keys.ts`.
+  `test_participant_erasure.py`'s people index test: the grant lists what the Query names plus every key of the table
+  and of gsi1, read from the table's own key schema.
   `retention-policy-evaluation.test.ts`: the evaluator counts a request's `dynamodb:Attributes` as DynamoDB does, the
   attributes it names plus its table's and index's keys, and the people index Query, as the job sends it in a
   workspace and in the deployment, is allowed (denied by the old list). `processing-stack-retention.test.ts`: the
@@ -245,7 +246,7 @@ not hold).
   server to its harness's checkpoint (a crash's too) and to its continuation's tool server.
   `test_engineering_issue_gate_tools.py`: the prefixes the final go lists, and the findings' page lines. The final
   go's GO in the bug hunt flow tests, the role skills tests and the local run reads the findings first.
-- `test_engineering_gate_go_reads.py` (voc-lead's 22:01): a GO before the gate record is read is refused by name; a
+- `test_engineering_gate_go_reads.py`: a GO before the gate record is read is refused by name; a
   newest NO-GO or STOPPED record of the tree, with an older GO of it and that one read by its key, holds no GO; the
   judged tree's record is read past six newer records of other trees, and its GO written; past the records' reads
   cap with none of the tree found the read refuses by name, at it the tree's is read, and with the tree's newest
@@ -256,9 +257,9 @@ not hold).
   an older one; the key alone is handed to a continuation's tool server; six records of the tree in its newest second
   (five GOs and a NO-GO sorting last) are all read, at the first read and at the GO's read again, so no GO stands
   (the newest second is read whole, past the first five answered in full, the sixth by its key, verdict and time; a
-  forged verdict, long text, a list or a map, answered as none, never an error); 198 newer records of other trees then three of the tree in one second: the
-  reads' cap falls inside that second, and the read refuses by name. Every final go GO in the tests reads the gate
-  record first;
+  forged verdict, long text, a list or a map, answered as none, never an error); 198 newer records of other trees
+  then three of the tree in one second: the reads' cap falls inside that second, and the read refuses by name. Every
+  final go GO in the tests reads the gate record first.
   `test_engineering_harness_main.py` carries the record's key to the continuation's tool server.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
