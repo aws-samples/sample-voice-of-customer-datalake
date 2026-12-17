@@ -12,15 +12,9 @@ from engineering.runtime.harness import gate_tools, role_tools
 from engineering.runtime.harness.issues import COMMENT_HEAD, issue_comment
 from engineering.runtime.harness.main import _restore
 from engineering.runtime.outputs import TRIAGE_SCHEMA
+from engineering.runtime.test.gate_fakes import TREE, data_block
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBroker, opened, world
 from engineering.runtime.test.test_engineering_role_skills import reviewer_commented
-
-TREE = 'e' * 40
-
-
-def _block(text: str) -> str:
-    """A DATA block's body (the lines between its first and its last)."""
-    return text.split('\n', 1)[1].rsplit('\n', 1)[0]
 
 
 @pytest.mark.parametrize('role', sorted(role_tools.ROLE_TOOLS['read_issue']))
@@ -139,14 +133,14 @@ def test_the_final_go_reads_the_gate_runners_records_of_the_tree_it_judges(tmp_p
     w.store.objects[f'{base}/fixer-2/commits/{HARNESS_COMMIT}/_gate/attempt-1/record.json'] = b'{}'
     read = w.session.tools.call('read_gate_record', {})
     assert read.text.startswith(opened('gate-records', w.session.context.fence))
-    [found] = json.loads(_block(read.text))
+    [found] = json.loads(data_block(read.text))
     assert (found['verdict'], found['tree_hash'], found['key'].split('/')[4]) == ('GO', TREE, 'gate-runner-3')
     # (7.610.00: the run's folders, then each gate runner's own records at the commit; never the fixer's)
     assert listing.prefixes == [f'{base}/', *(f'{base}/gate-runner-{n}/commits/{HARNESS_COMMIT}/_gate/' for n in (3, 4))]
     # One by its key, only a gate runner's of this run at its commit.
     keyed = w.session.tools.call('read_gate_record', {'key': f'{base}/gate-runner-4/commits/{HARNESS_COMMIT}/_gate/'
                                                               'attempt-1/record.json'})
-    assert json.loads(_block(keyed.text))[0]['verdict'] == 'NO-GO'
+    assert json.loads(data_block(keyed.text))[0]['verdict'] == 'NO-GO'
     for key in (f'{base}/fixer-2/commits/{HARNESS_COMMIT}/_gate/attempt-1/record.json',
                 (f'ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0ZZ/gate-runner-3/commits/{HARNESS_COMMIT}/_gate/attempt-1/'
                  'record.json')):
@@ -166,7 +160,7 @@ def test_the_final_go_reads_the_runs_findings_at_its_commit(tmp_path: Any) -> No
     head, *block, tail = read.text.split('\n')
     assert (head, tail) == (('The blocking findings at this commit: page 1 of 1; besides, 0 should_fix, 0 nit '
                              'finding(s), counted, not shown.'), '(the last page)')
-    [found] = json.loads(_block('\n'.join(block)))
+    [found] = json.loads(data_block('\n'.join(block)))
     assert (found['by'], found['severity'], found['title']) == ('commit-reviewer-5', 'blocking', 'floors')
     w.store.objects.clear()
     # (the shards gone since the page read: the answer says the findings changed)

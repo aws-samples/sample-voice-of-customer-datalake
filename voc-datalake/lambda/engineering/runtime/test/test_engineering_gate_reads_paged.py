@@ -10,17 +10,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from engineering.runtime.harness import coordinator, gate_tools
-from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, paged, timed, world
-from engineering.runtime.test.test_engineering_issue_gate_tools import TREE, _block
-
-BASE = f'ws/default/runs/{RUN_ID}'
-AT = f'commits/{HARNESS_COMMIT}'
-RECORD = {'schema': 'voc-gate-record/1', 'verdict': 'GO', 'tree_hash': TREE, 'packs': ['python'], 'rounds': [],
-          'stop_reason': '', 'tool_versions': {}}
-FINDING = {'schema': 'voc-finding/1', 'file': 'calc.py', 'line': 3, 'severity': 'blocking', 'rule': 'r',
-           'title': 'floors', 'evidence': 'uses //'}
-#: A ``read_findings`` page's first words (its page line).
-HEAD = 'The blocking findings at this commit:'
+from engineering.runtime.test.gate_fakes import AT, BASE, FINDING, HEAD, RECORD, TREE, data_block, read_findings, rows
+from engineering.runtime.test.harness_fakes import RUN_ID, paged, timed, world
 
 
 def _final_go(tmp_path: Any) -> Any:
@@ -47,29 +38,6 @@ def _shard(w: Any, agent: str, package: str, rows: list[dict[str, Any]], name: s
         json.dumps(row) + '\n' for row in rows).encode()
 
 
-def _findings(w: Any, page: int = 1) -> Any:
-    return w.session.tools.call('read_findings', {'page': page})
-
-
-def rows(read: Any) -> list[dict[str, Any]]:
-    """A ``read_findings`` page's findings (the DATA block between its page line and its next-page line)."""
-    return json.loads(_block('\n'.join(read.text.split('\n')[1:-1])))
-
-
-def every_row(w: Any) -> tuple[list[dict[str, Any]], str]:
-    """Every page of ``read_findings``, read in turn to its last, and their findings together; with what stopped the
-    reading short ('' when the last page was read): a refusal's text, or a page off the paged shape."""
-    found: list[dict[str, Any]] = []
-    for page in range(1, 1_001):   # (past any cap of pages; a literal, so the helper reads on code without one)
-        read = _findings(w, page)
-        if read.error or not read.text.startswith(f'{HEAD} page {page} of '):
-            return found, read.text[:300]
-        found += rows(read)
-        if read.text.endswith('(the last page)'):
-            return found, ''
-    return found, 'no last page'
-
-
 # ── the gate records ───────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone(tmp_path: Any):
@@ -84,7 +52,7 @@ def test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_nev
     timed(w.store, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     read = w.session.tools.call('read_gate_record', {})
     assert not read.error, read.text
-    assert [view['verdict'] for view in json.loads(_block(read.text))] == ['GO', 'NO-GO']
+    assert [view['verdict'] for view in json.loads(data_block(read.text))] == ['GO', 'NO-GO']
 
 
 def test_gate_record_keys_past_the_cap_refuse_by_name_never_an_older_record(tmp_path: Any):
@@ -128,7 +96,7 @@ def test_a_finding_on_the_second_page_of_its_package_is_read(tmp_path: Any):
     _filler(w, f'{BASE}/hunter-2/{AT}/src/attempt-1/', 1_200)
     _shard(w, 'hunter-2', 'src', [FINDING], name='zz-review')
     paged(w.store)
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
     assert read.text.startswith(f'{HEAD} page 1 of 1;'), read.text
     assert [(row['by'], row['title']) for row in rows(read)] == [('hunter-2', 'floors')]
@@ -141,7 +109,7 @@ def test_a_reviewers_checkpoints_are_never_listed_nor_counted(tmp_path: Any):
     _filler(w, f'{BASE}/hunter-2/{AT}/_checkpoints/attempt-1/', 10_001)
     _shard(w, 'hunter-2', 'src', [FINDING])
     paged(w.store)
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
     assert [prefix for prefix in w.store.prefixes if '/_checkpoints/' in prefix] == []
 
@@ -151,7 +119,7 @@ def test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings(tm
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     _filler(w, f'{BASE}/commit-reviewer-5/{AT}/src/attempt-1/', 10_000)
     paged(w.store)
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (True, False)
     assert gate_tools.REVIEWS_PAST_CAP in read.text
 
@@ -161,7 +129,7 @@ def test_review_keys_at_the_cap_exactly_are_read(tmp_path: Any):
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     _filler(w, f'{BASE}/commit-reviewer-5/{AT}/src/attempt-1/', gate_tools.MAX_REVIEW_KEYS - 1)
     paged(w.store)
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
 
 
@@ -177,7 +145,7 @@ def test_package_folders_past_their_cap_refuse_by_name_before_their_keys_are_lis
     _packages(w, 'hunter-1', gate_tools.MAX_PACKAGES + 1)
     _packages(w, 'hunter-2', 1, start=gate_tools.MAX_PACKAGES + 1)
     _shard(w, 'hunter-1', 'pkg0000', [FINDING])
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (True, False)
     assert gate_tools.PACKAGES_PAST_CAP in read.text
     assert [prefix for prefix in w.store.prefixes if '/pkg' in prefix or '/hunter-2/' in prefix] == []
@@ -188,7 +156,7 @@ def test_package_folders_at_their_cap_exactly_across_agents_are_read(tmp_path: A
     _packages(w, 'hunter-1', gate_tools.MAX_PACKAGES - 1)
     _packages(w, 'hunter-2', 1, start=gate_tools.MAX_PACKAGES - 1)
     _shard(w, 'hunter-2', f'pkg{gate_tools.MAX_PACKAGES - 1:04d}', [FINDING])
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
 
 
@@ -202,7 +170,7 @@ def _shards(w: Any, count: int) -> None:
 def test_shards_past_their_cap_refuse_by_name_never_the_first_of_them_as_the_whole(tmp_path: Any):
     w = _final_go(tmp_path)
     _shards(w, gate_tools.MAX_SHARDS + 1)
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'findings shards' in read.text) == (True, True)
     assert gate_tools.SHARDS_PAST_CAP in read.text
 
@@ -210,7 +178,7 @@ def test_shards_past_their_cap_refuse_by_name_never_the_first_of_them_as_the_who
 def test_shards_at_their_cap_exactly_are_read(tmp_path: Any):
     w = _final_go(tmp_path)
     _shards(w, gate_tools.MAX_SHARDS)
-    read = _findings(w)
+    read = read_findings(w)
     assert not read.error, read.text
     assert f'page 1 of 1; besides, 0 should_fix, {gate_tools.MAX_SHARDS} nit finding(s)' in read.text, read.text[:300]
 
@@ -219,7 +187,7 @@ def test_a_shard_past_its_bytes_refuses_by_name_never_its_first_lines_as_the_who
     w = _final_go(tmp_path)
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     w.store.objects[f'{BASE}/commit-reviewer-5/{AT}/src/attempt-1/review.jsonl'] += b' ' * gate_tools.MAX_SHARD_BYTES
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (True, False)
     assert gate_tools.SHARD_PAST_BYTES in read.text
 
@@ -229,7 +197,7 @@ def test_a_shard_of_its_bytes_exactly_is_read(tmp_path: Any):
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     key = f'{BASE}/commit-reviewer-5/{AT}/src/attempt-1/review.jsonl'
     w.store.objects[key] += b' ' * (gate_tools.MAX_SHARD_BYTES - len(w.store.objects[key]))
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (False, True), read.text
 
 
@@ -257,7 +225,7 @@ def test_the_run_folders_past_their_pages_refuse_both_readers_by_name(tmp_path: 
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     reads = _endless(w, f'{BASE}/')
     record = w.session.tools.call('read_gate_record', {})
-    findings = _findings(w)
+    findings = read_findings(w)
     assert [(read.error, "pages of the run's agents' folders" in read.text) for read in (record, findings)] == [
         (True, True)] * 2
     past = gate_tools.FOLDERS_PAST_PAGES
@@ -270,7 +238,7 @@ def test_an_agents_package_folders_past_their_pages_refuse_the_findings_by_name(
     w = _final_go(tmp_path)
     _shard(w, 'commit-reviewer-5', 'src', [FINDING])
     reads = _endless(w, f'{BASE}/commit-reviewer-5/{AT}/')
-    read = _findings(w)
+    read = read_findings(w)
     assert (read.error, 'floors' in read.text) == (True, False)
     assert (gate_tools.FOLDERS_PAST_PAGES.format(what='findings', where=gate_tools.PACKAGES_FOLDERS) in read.text,
             len(reads)) == (True, coordinator.MAX_FOLDER_PAGES)

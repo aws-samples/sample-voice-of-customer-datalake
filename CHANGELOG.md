@@ -65,6 +65,23 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
 - `erasurePanels.moved.test.tsx`: 7.610.00's Try again shows its read running as the access check's status, its
   button gone until the read answers, and reads once. `retention-participants.ts`' comment says why the people index
   grant lists the table's `sk`, which the Query never projects.
+- 7.610.00's follow-ups, the final go's reads made again at its GO (role_tools `_read_again`):
+  - test_engineering_gate_go_reads.py has two new tests:
+    - A store that fails when the GO reads the tree's records again, or lists a package folder's shards again: the
+      GO is refused by its read's name, no record is written, nothing is kept, and the next GO stands once the store
+      answers.
+    - A cap passed in either read again (`RECORDS_PAST_CAP`, `SHARDS_PAST_CAP`): the GO is refused, asking for a NO-GO
+      quoting the refusal, and nothing is written; the refusal is kept, so a GO stays refused once the keys past the
+      cap are gone.
+  - Four breaks turn them red at their own assertions: `_read_again` not naming a store failure, a store failure
+    kept, a cap refusal re-raised bare (no NO-GO asked), and `gate_tools.kept` not keeping it.
+  - The gate read tests' shared fixtures (the judged tree, a gate runner's record, a finding, the run's prefix, a
+    `read_findings` call and its readers) moved into engineering/runtime/test/gate_fakes.py, so none of the three
+    takes a gate fixture from another test module (test_engineering_issue_gate_tools.py still imports
+    `reviewer_commented` from test_engineering_role_skills.py). They sit in their own module beside harness_fakes
+    (which 29 test files import at this release): a registered test's digest holds the modules it imports, so the
+    move changes only the gate read tests' entries. (engineering/quality_gate/test/gate_fakes.py is another module.)
+  - gate_tools' `read_gate_record` and `go_record` docstrings are wrapped at 120 columns.
 
 ### Upgrade notes
 

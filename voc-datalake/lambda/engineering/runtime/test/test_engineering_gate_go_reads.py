@@ -6,6 +6,7 @@ busy run's never stop its final go; past the pages a session reads, the read ref
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -13,12 +14,9 @@ import pytest
 from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness.main import _restore
 from engineering.runtime.harness.review_tools import PAGE_CHARS
+from engineering.runtime.test.gate_fakes import AT, BASE, FINDING, HEAD, RECORD, TREE, every_row, read_findings, rows
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, timed, world
-from engineering.runtime.test.test_engineering_gate_reads_paged import FINDING, HEAD, RECORD, every_row, rows
-from engineering.runtime.test.test_engineering_issue_gate_tools import TREE
 
-BASE = f'ws/default/runs/{RUN_ID}'
-AT = f'commits/{HARNESS_COMMIT}'
 #: The gate runner's GO record of the judged tree (every final go here has one, ``_final_go``).
 RECORD_KEY = f'{BASE}/gate-runner-3/{AT}/_gate/attempt-1/record.json'
 MODEL = 'global.anthropic.claude-opus-5-5'
@@ -53,8 +51,10 @@ def _past_the_shards_cap(w: Any) -> None:
         _put(w, 'commit-reviewer-5', [FINDING], package=f'pkg{n % 2}', name=f'r{n:04d}')
 
 
-def _read(w: Any, page: int = 1) -> Any:
-    return w.session.tools.call('read_findings', {'page': page})
+def _past_the_records_cap(w: Any) -> None:
+    """Keys past ``MAX_GATE_KEYS`` under a gate runner's records (logs: no record)."""
+    for n in range(gate_tools.MAX_GATE_KEYS + 1):
+        w.store.objects[f'{BASE}/gate-runner-3/{AT}/_gate/attempt-1/log-{n:05d}.txt'] = b'{}'
 
 
 def _go(w: Any) -> Any:
@@ -68,7 +68,7 @@ def _go(w: Any) -> Any:
 def test_a_go_after_a_refused_findings_read_is_refused_by_name(tmp_path: Any):
     w = _final_go(tmp_path)
     _past_the_shards_cap(w)
-    assert _read(w).error
+    assert read_findings(w).error
     go = _go(w)
     assert (go.error, 'one was refused' in go.text) == (True, True), go.text
     assert gate_tools.SHARDS_PAST_CAP in go.text
@@ -77,11 +77,10 @@ def test_a_go_after_a_refused_findings_read_is_refused_by_name(tmp_path: Any):
 
 def test_a_go_after_a_refused_gate_record_read_is_refused_by_name(tmp_path: Any):
     w = _final_go(tmp_path)
-    for n in range(gate_tools.MAX_GATE_KEYS + 1):
-        w.store.objects[f'{BASE}/gate-runner-3/{AT}/_gate/attempt-1/log-{n:05d}.txt'] = b'{}'
+    _past_the_records_cap(w)
     _put(w, 'hunter-1', [FINDING])
     assert w.session.tools.call('read_gate_record', {}).error
-    assert not _read(w).error
+    assert not read_findings(w).error
     go = w.session.tools.call('write_gate_record', GO)
     assert (go.error, 'one was refused' in go.text) == (True, True), go.text
     assert gate_tools.RECORDS_PAST_CAP in go.text
@@ -103,7 +102,7 @@ def _record_at(w: Any, runner: int, attempt: int, verdict: Any, tree: str = TREE
 
 def _go_after_reads(w: Any) -> Any:
     """The findings read, the gate record read with no key, then a GO: the GO's result, for the test to judge."""
-    assert not _read(w).error
+    assert not read_findings(w).error
     return _go(w)
 
 
@@ -119,7 +118,7 @@ def _newer_records(w: Any, count: int, tree_at: str = '2026-11-16T10:00:00Z',
 
 def test_a_go_before_the_gate_record_is_read_is_refused_by_name(tmp_path: Any):
     w = _final_go(tmp_path)
-    assert not _read(w).error
+    assert not read_findings(w).error
     go = w.session.tools.call('write_gate_record', GO)
     assert (go.error, NONE_HELD in go.text) == (True, True), go.text
     assert not _go(w).error
@@ -133,7 +132,7 @@ def test_a_go_on_a_newest_record_that_is_not_a_go_is_refused(tmp_path: Any, verd
     w = _final_go(tmp_path)
     newer = _record_at(w, 3, 2, verdict)
     timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
-    assert not _read(w).error
+    assert not read_findings(w).error
     assert not w.session.tools.call('read_gate_record', {'key': RECORD_KEY}).error
     go = w.session.tools.call('write_gate_record', GO)
     assert (go.error, NOT_NEWEST in go.text) == (True, True), go.text
@@ -151,7 +150,7 @@ def test_the_judged_trees_record_is_found_past_newer_records_of_other_trees(tmp_
     timed(w.store, times)
     read = w.session.tools.call('read_gate_record', {})
     assert (read.error, RECORD_KEY in read.text) == (False, True), read.text
-    assert not _read(w).error
+    assert not read_findings(w).error
     go = w.session.tools.call('write_gate_record', GO)
     assert not go.error, go.text
 
@@ -180,7 +179,7 @@ def test_the_reads_cap_after_the_trees_newest_is_found_answers_it_and_says_the_r
     read = w.session.tools.call('read_gate_record', {})
     assert (read.error, RECORD_KEY in read.text, f'left unread past {RECORD_READS}' in read.text) == (
         False, True, True), read.text[-300:]
-    assert not _read(w).error
+    assert not read_findings(w).error
     go = w.session.tools.call('write_gate_record', GO)
     assert not go.error, go.text
 
@@ -233,7 +232,7 @@ def test_more_records_of_the_tree_in_one_second_than_the_answer_holds_are_all_re
     if read == 'first':
         _record_at(w, 1, 1, 'NO-GO')   # (gate-runner-1: sorted last of the second, by key)
     timed(w.store, {RECORD_KEY: '2026-11-16T09:00:00Z'}, default='2026-11-16T10:00:00Z')
-    assert not _read(w).error
+    assert not read_findings(w).error
     first = w.session.tools.call('read_gate_record', {})
     assert not first.error, first.text
     if read == 'first':   # (the sixth of the second answered by what the tie rule reads: its key, verdict and time)
@@ -285,7 +284,7 @@ def test_a_record_written_after_the_read_holds_the_go_back(tmp_path: Any):
     stale) holds no GO, and the GO waits for the record to be read again."""
     w = _final_go(tmp_path)
     assert not w.session.tools.call('read_gate_record', {}).error
-    assert not _read(w).error
+    assert not read_findings(w).error
     newer = _record_at(w, 4, 1, 'NO-GO')
     timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     go = w.session.tools.call('write_gate_record', GO)
@@ -301,11 +300,89 @@ def test_the_gos_own_read_of_the_records_stops_at_the_trees_newest(tmp_path: Any
     older = [_record_at(w, 3, n, 'GO') for n in (1, 2, 3)]
     timed(w.store, {**{key: f'2026-11-16T09:0{n}:00Z' for n, key in enumerate(older)}, newest: '2026-11-16T10:00:00Z'})
     assert not w.session.tools.call('read_gate_record', {}).error
-    assert not _read(w).error
+    assert not read_findings(w).error
     got, gets = w.store.get, []
     monkeypatch.setattr(w.store, 'get', lambda key, limit: (gets.append(key), got(key, limit))[1])
     go = w.session.tools.call('write_gate_record', GO)
     assert (go.error, [key for key in gets if key.endswith('/record.json')]) == (False, [newest]), go.text
+
+
+# ── a read made again at the GO that fails or is refused ───────────────────────────────────────────────────────────
+
+#: The final go's own gate record (``_final_go``'s agent): written only by a verdict that stands.
+OWN_RECORD = f'{BASE}/final-go-9/{AT}/_gate/attempt-1/record.json'
+#: A package folder listed whole for its shards (``<BASE>/<agent>/<AT>/<package>/``: the folders gate_tools
+#: ``_packages`` finds, which ``_shards`` lists, a package's name never starting with ``_``).
+PACKAGE_PREFIX = re.compile(rf'{re.escape(BASE)}/[^/]+/{re.escape(AT)}/[^_/][^/]*/')
+
+
+def _get_down(failed: list[str]) -> Any:
+    """The store's ``get``, failing for every key (each key it failed in ``failed``)."""
+    def get(key: str, limit: int) -> bytes:
+        del limit
+        failed.append(key)
+        raise ConnectionError('the store did not answer')
+    return get
+
+
+def _shards_listing_down(store_list: Any, failed: list[str]) -> Any:
+    """``store_list`` (the store's ``list``), failing for a package folder's shards alone (each prefix it failed in
+    ``failed``): never the run's folders, an agent's packages, nor the gate runners' records (``…/_gate/``)."""
+    def listing(prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
+        if delimiter is None and PACKAGE_PREFIX.fullmatch(prefix):
+            failed.append(prefix)
+            raise ConnectionError('the store did not answer')
+        return store_list(prefix, token, delimiter)
+    return listing
+
+
+@pytest.mark.parametrize('read', ['the gate record', 'the findings'])
+def test_a_store_failing_in_a_read_again_at_the_go_refuses_that_go_alone(tmp_path: Any,
+                                                                        monkeypatch: pytest.MonkeyPatch, read: str):
+    """A store that fails when the GO reads the tree's records again, or lists the findings' shards again, refuses
+    that GO by its read's name, writes no record and keeps nothing: once the store answers, the next GO stands."""
+    w = _final_go(tmp_path)
+    _put(w, 'hunter-1', [NIT])   # (a shard to list again; a nit holds no GO back)
+    assert not read_findings(w).error
+    assert not w.session.tools.call('read_gate_record', {}).error
+    failed_at: list[str] = []
+    before = dict(w.store.objects)
+    with monkeypatch.context() as patched:
+        if read == 'the gate record':
+            patched.setattr(w.store, 'get', _get_down(failed_at))
+        else:
+            patched.setattr(w.store, 'list', _shards_listing_down(w.store.list, failed_at))
+        failed = w.session.tools.call('write_gate_record', GO)
+    assert (failed.error, f'a GO rests on {read} read again, and the read failed (ConnectionError)' in failed.text) == (
+        True, True), failed.text
+    assert failed_at == ([RECORD_KEY] if read == 'the gate record' else [f'{BASE}/hunter-1/{AT}/src/'])
+    assert (w.session.context.gate_read_refused, w.store.objects == before) == ('', True)
+    again = w.session.tools.call('write_gate_record', GO)
+    assert not again.error, again.text
+
+
+@pytest.mark.parametrize('read', ['the gate record', 'the findings'])
+def test_a_cap_refusal_in_a_read_again_at_the_go_is_kept_as_a_no_go(tmp_path: Any, read: str):
+    """Past a cap when the GO reads the tree's records again (``RECORDS_PAST_CAP``) or lists the findings' shards
+    again (``SHARDS_PAST_CAP``): the GO is refused, asking for a NO-GO quoting the refusal, and nothing is written; the
+    refusal is kept, so a GO stays refused once the keys past the cap are gone; the NO-GO is written."""
+    w = _final_go(tmp_path)
+    assert not read_findings(w).error
+    assert not w.session.tools.call('read_gate_record', {}).error
+    before = set(w.store.objects)
+    (_past_the_records_cap if read == 'the gate record' else _past_the_shards_cap)(w)
+    planted = set(w.store.objects) - before
+    refusal = gate_tools.RECORDS_PAST_CAP if read == 'the gate record' else gate_tools.SHARDS_PAST_CAP
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, 'one was refused' in go.text, refusal in go.text) == (True, True, True), go.text
+    assert ('Write NO-GO quoting that refusal' in go.text, set(w.store.objects) - before == planted) == (
+        True, True), go.text
+    for key in planted:
+        del w.store.objects[key]
+    kept = w.session.tools.call('write_gate_record', GO)
+    assert (kept.error, refusal in kept.text, set(w.store.objects) == before) == (True, True, True), kept.text
+    assert not w.session.tools.call('write_gate_record', NO_GO).error
+    assert json.loads(w.store.objects[OWN_RECORD])['verdict'] == 'NO-GO'
 
 
 def test_a_carried_newest_read_with_no_go_clears_an_older_go(tmp_path: Any):
@@ -340,13 +417,13 @@ def test_a_refused_read_is_kept_by_the_tasks_continuation(tmp_path: Any):
     """The refusal is in the checkpoint, so a continuation (a new session from it) cannot GO without it."""
     w = _final_go(tmp_path)
     _past_the_shards_cap(w)
-    assert _read(w).error
+    assert read_findings(w).error
     key = w.session.checkpoint(turn=3, clean=True)
     state = json.loads(w.store.objects[key])
     again = _final_go(tmp_path / 'again')
     _put(again, 'hunter-1', [FINDING])
     _restore(again.session, again.store, key.rsplit('/', 1)[1], state)
-    assert not _read(again).error
+    assert not read_findings(again).error
     go = _go(again)
     assert (go.error, gate_tools.SHARDS_PAST_CAP in go.text) == (True, True), go.text
 
@@ -362,7 +439,7 @@ def test_a_bad_argument_or_a_failed_store_is_no_refusal_kept(tmp_path: Any, monk
 
     with monkeypatch.context() as patched:
         patched.setattr(w.store, 'get', failing)
-        assert _read(w).error
+        assert read_findings(w).error
     assert 'read them with read_findings first' in _go(w).text
     def answered(page: Any) -> Any:
         try:
@@ -373,7 +450,7 @@ def test_a_bad_argument_or_a_failed_store_is_no_refusal_kept(tmp_path: Any, monk
     assert [answered(page) for page in (0, 2, 'one')] == [True, True, True]
     missing = w.session.tools.call('read_gate_record', {'key': f'{BASE}/gate-runner-3/{AT}/_gate/attempt-2/record.json'})
     assert (missing.error, 'no gate record could be read at that key' in missing.text) == (True, True), missing.text
-    assert not _read(w).error
+    assert not read_findings(w).error
     go = _go(w)
     assert not go.error, go.text
 
@@ -384,7 +461,7 @@ def test_a_go_before_the_findings_are_read_is_refused(tmp_path: Any):
     w = _final_go(tmp_path)
     go = _go(w)
     assert (go.error, 'read them with read_findings first' in go.text) == (True, True), go.text
-    assert not _read(w).error   # (no finding at all: one page, read)
+    assert not read_findings(w).error   # (no finding at all: one page, read)
     assert not _go(w).error
 
 
@@ -392,12 +469,12 @@ def test_a_go_while_a_findings_page_is_unread_is_refused_naming_it(tmp_path: Any
     monkeypatch.setattr(gate_tools, 'FINDINGS_PAGE_CHARS', 1, raising=False)   # (one finding a page)
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [FINDING, {**FINDING, 'title': 'second'}])
-    first = _read(w)
+    first = read_findings(w)
     assert (first.error, f'{HEAD} page 1 of 2;' in first.text,
             '(read_findings with page 2 for the next)' in first.text) == (False, True, True), first.text
     go = _go(w)
     assert (go.error, 'pages 2 of 2 are unread' in go.text) == (True, True), go.text
-    second = _read(w, 2)
+    second = read_findings(w, 2)
     assert ([row['title'] for row in rows(second)], second.text.endswith('(the last page)')) == (['second'], True)
     assert not _go(w).error
 
@@ -409,13 +486,13 @@ def test_the_pages_read_are_kept_by_the_tasks_continuation(tmp_path: Any, monkey
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [FINDING, {**FINDING, 'title': 'second'}])
     timed(w.store, {})   # (each key's time its own, as S3's: the fake's own moves with the keys around it)
-    assert not _read(w).error
+    assert not read_findings(w).error
     key = w.session.checkpoint(turn=3, clean=True)
     again = _final_go(tmp_path / 'again')
     again.store.objects.update(w.store.objects)
     timed(again.store, {})
     _restore(again.session, again.store, key.rsplit('/', 1)[1], json.loads(w.store.objects[key]))
-    assert not _read(again, 2).error
+    assert not read_findings(again, 2).error
     go = _go(again)
     assert not go.error, go.text
 
@@ -427,25 +504,25 @@ def test_findings_changed_between_pages_are_read_again_from_their_new_pages(tmp_
     monkeypatch.setattr(gate_tools, 'FINDINGS_PAGE_CHARS', 1, raising=False)
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [{**FINDING, 'title': 'b'}, {**FINDING, 'title': 'c'}])
-    assert not _read(w).error
+    assert not read_findings(w).error
     _put(w, 'commit-reviewer-2', [{**FINDING, 'title': 'a'}])   # (sorted first: every finding moves a page on)
-    second = _read(w, 2)
+    second = read_findings(w, 2)
     assert (second.error, 'changed since you last read them' in second.text) == (False, True), second.text
     assert [row['title'] for row in rows(second)] == ['b']
     go = _go(w)
     assert (go.error, 'pages 1, 3 of 3 are unread' in go.text) == (True, True), go.text
-    assert [_read(w, page).error for page in (1, 3)] == [False, False]
+    assert [read_findings(w, page).error for page in (1, 3)] == [False, False]
     assert not _go(w).error
 
 
 def test_a_shard_written_after_the_last_page_holds_the_go_back(tmp_path: Any):
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [FINDING])
-    assert not _read(w).error
+    assert not read_findings(w).error
     _put(w, 'commit-reviewer-2', [{**FINDING, 'title': 'late'}])
     go = _go(w)
     assert (go.error, 'they changed since' in go.text) == (True, True), go.text
-    assert not _read(w).error
+    assert not read_findings(w).error
     assert not _go(w).error
 
 
@@ -455,7 +532,7 @@ def test_the_shards_are_read_once_for_a_digest_and_listed_at_each_page(tmp_path:
     _put(w, 'hunter-1', [FINDING, {**FINDING, 'title': 'second'}])
     got, gets = w.store.get, []
     monkeypatch.setattr(w.store, 'get', lambda key, limit: (gets.append(key), got(key, limit))[1])
-    assert [_read(w, page).error for page in (1, 2, 1)] == [False, False, False]
+    assert [read_findings(w, page).error for page in (1, 2, 1)] == [False, False, False]
     assert len(gets) == 1
 
 
@@ -465,7 +542,7 @@ def test_should_fix_findings_and_nits_are_counted_never_shown_and_never_fill_a_p
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [NIT] * 150 + [SHOULD] * 50)
     _put(w, 'commit-reviewer-2', [FINDING, *[NIT] * 199])
-    read = _read(w)
+    read = read_findings(w)
     assert (read.error, f'{HEAD} page 1 of 1; besides, 50 should_fix, 349 nit finding(s)' in read.text) == (
         False, True), read.text
     assert [row['severity'] for row in rows(read)] == ['blocking']
@@ -476,7 +553,7 @@ def test_findings_past_their_pages_cap_refuse_by_name(tmp_path: Any, monkeypatch
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [FINDING] * PAGES_CAP)
     _put(w, 'commit-reviewer-2', [FINDING])
-    read = _read(w)
+    read = read_findings(w)
     assert (read.error, 'more than a session reads' in read.text) == (True, True), read.text
     assert gate_tools.FINDINGS_PAST_CAP in read.text
 
@@ -486,7 +563,7 @@ def test_findings_at_their_pages_cap_exactly_are_read_and_reach_a_go(tmp_path: A
     w = _final_go(tmp_path)
     _put(w, 'hunter-1', [FINDING] * (PAGES_CAP - 1))
     _put(w, 'commit-reviewer-2', [FINDING])
-    first = _read(w)
+    first = read_findings(w)
     assert (first.error, f'page 1 of {PAGES_CAP};' in first.text) == (False, True), first.text
     found, stopped = every_row(w)
     assert (stopped, len(found)) == ('', PAGES_CAP)
@@ -520,7 +597,7 @@ def test_a_busy_run_whose_blocking_findings_fill_every_page_is_read_whole_and_re
         mine = blocking // 40 + (1 if n < blocking % 40 else 0)
         _put(w, f'commit-reviewer-{10 + n}', [full] * mine + [SHOULD] * 20 + [NIT] * (MAX_LINES - 20 - mine),
              package=f'pkg{n:02d}')
-    first = _read(w)
+    first = read_findings(w)
     assert (first.error, f'page 1 of {PAGES_CAP}; besides, 800 should_fix' in first.text) == (False, True), (
         first.text[:300])
     found, stopped = every_row(w)

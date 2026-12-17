@@ -252,10 +252,10 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_onl
     cannot be told, so ``go_record`` holds no GO when they disagree; each view says its ``listed_at``); the tree's
     records in its newest second past the first ``MAX_RECORDS`` are answered only by their key, verdict (one of
     ``GATE_VERDICTS``, else none), time and whether they read. ``newest_only`` (the GO's own read again, role_tools
-    ``_go_read_all``) stops once a record older than the first answered is reached. ``ReadRefused`` by name: past ``MAX_GATE_KEYS`` keys under the
-    gate runners' records (``RECORDS_PAST_CAP``); past ``MAX_RECORD_READS`` read with none of the tree found that
-    reads (``RECORDS_PAST_READS``), or with the tree's newest second not yet read whole (``RECORDS_TIED_PAST_READS``);
-    never an older record read as the newest."""
+    ``_go_read_all``) stops once a record older than the first answered is reached. ``ReadRefused`` by name: past
+    ``MAX_GATE_KEYS`` keys under the gate runners' records (``RECORDS_PAST_CAP``); past ``MAX_RECORD_READS`` read with
+    none of the tree found that reads (``RECORDS_PAST_READS``), or with the tree's newest second not yet read whole
+    (``RECORDS_TIED_PAST_READS``); never an older record read as the newest."""
     key = optional(arguments, 'key', 512)
     if key:
         match = _RECORD_KEY.fullmatch(key)
@@ -419,10 +419,9 @@ def _is_digest(value: object) -> bool:
 def go_record(views: list[dict[str, Any]]) -> str:
     """The key of the first of ``views`` when it is a gate runner's GO, '' otherwise (none, a NO-GO, a STOPPED or an
     unreadable one, or one of them listed in the same second as the first): what a final go's GO rests on (role_tools
-    ``_go_read_all``). An unkeyed
-    ``read_gate_record``'s views are the judged tree's, newest first, so its first is the tree's newest; a keyed one's
-    is the record named, which the GO holds to only when an unkeyed read at the GO finds it the tree's newest (a
-    session that judges no tree writes no GO at all: role_tools ``_verdict``)."""
+    ``_go_read_all``). An unkeyed ``read_gate_record``'s views are the judged tree's, newest first, so its first is the
+    tree's newest; a keyed one's is the record named, which the GO holds to only when an unkeyed read at the GO finds it
+    the tree's newest (a session that judges no tree writes no GO at all: role_tools ``_verdict``)."""
     newest = views[0] if views else {}
     # (a record of the tree in the same second that is not a GO: which is newer cannot be told, so neither holds one)
     tied = [view for view in views if view.get('listed_at') == newest.get('listed_at')]
