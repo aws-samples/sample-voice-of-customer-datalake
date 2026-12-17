@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
-digest: b8e532f01e45d3c2d36fb17a9a37328fd045f4bc21362fd60470a77370c67382
+digest: 2f76586af9d5f0acf8a51f6eca9a2930149023be7fd5ed516f89fe511c8d6a53
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/shared/engineering_gate.py b/voc-datalake/lambd
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py F            [100%]
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py:623: in test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
+________ test_a_scoped_only_helper_resolves_only_once_its_scope_is_set _________
+<scratch>/voc-datalake/lambda/api/test/test_cross_workspace_routes.py:623: in test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
+    assert before == {'caller_from_event', 'engineering_workspace', 'delegated_op_allowed', 'claims_from_event',
 E   AssertionError: ['caller_from_event', 'claims_from_event', 'delegated_op_allowed', 'engineering_workspace', 'require_admin_caller']
 E   assert {'caller_from...admin_caller'} == {'caller_from...admin_caller'}
 E     
 E     Extra items in the right set:
 E     'named_workspace'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
-========================= 1 failed, 1 warning in 0.60s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
+============================== 1 failed in 1.69s ===============================
 ```
 
 ## Green
 
-After `engineering_gate.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+============================== 1 passed in 1.65s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.64s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,4 @@ voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).

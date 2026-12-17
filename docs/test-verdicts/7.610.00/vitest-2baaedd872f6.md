@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00)
-digest: 14d884b9e2cbc0dd1e7256c9eaae029467870adabf62d027fd2ab43fcfe37292
+digest: e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 387aff953bfeee5fcea87792b36dd4f6cb854d3a
-tree: 2bcdc771c35a0abd96996227938679cc687bd7ce
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The Try again button kept, pressable, beside the access check's status while the
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
-@@ -104,1 +104,1 @@
+@@ -107,1 +107,1 @@
 -          <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
 +          <><p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>{pending && <button type="button" onClick={retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>}</>
 ```
@@ -43,11 +43,11 @@ The Try again button kept, pressable, beside the access check's status while the
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (12 tests | 1 failed | 11 skipped) 134ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (20 tests | 1 failed | 19 skipped) 693ms
    ❯ SourceErasurePanel once moved (6)
-     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 133ms
+     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 685ms
  Test Files  1 failed (1)
-      Tests  1 failed | 11 skipped (12)
+      Tests  1 failed | 19 skipped (20)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00)
 AssertionError: expected [ 'status', null, …(2) ] to strictly equal [ 'status', null, null, 1 ]
@@ -60,7 +60,7 @@ AssertionError: expected [ 'status', null, …(2) ] to strictly equal [ 'status'
 +   >
 +     Try again
 +   </button>,
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:209:28
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:216:28
 ```
 
 The failure is the test's own expectation, shown above.
@@ -70,21 +70,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 128ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 628ms
  Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
+      Tests  1 passed | 19 skipped (20)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 125ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 507ms
  Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
+      Tests  1 passed | 19 skipped (20)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 123ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 995ms
  Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
+      Tests  1 passed | 19 skipped (20)
 ```
 
 ## Reasons
@@ -101,4 +101,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 2bcdc771 at 387aff953bfeee5fcea87792b36dd4f6cb854d3a with voc-mp-g's clone2 patch applied, unstaged (the file's repeated setup shared through two helpers in the file, each test keeping its own assertions; it moved this test's digest): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

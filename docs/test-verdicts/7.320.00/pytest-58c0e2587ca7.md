@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace
-digest: 44d05d170b30427768ac0a429fbfa5cef49c8800d29e634c6b180b379313dfe2
+digest: 65509aa657f9faedec48f0038c0db1b2e190e84c0bc5e86617d2ecfb7be543b3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -72,7 +72,7 @@ E     At index 3 diff: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/
 E     Left contains 3 more items, first extra item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9/company-context/design/icons_ref_0000000000a1/d1.png'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace
-============================== 1 failed in 0.95s ===============================
+============================== 1 failed in 2.24s ===============================
 ```
 
 ## Green
@@ -81,15 +81,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace
-============================== 1 passed in 1.16s ===============================
+============================== 1 passed in 2.27s ===============================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 2.26s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 2.24s ===============================
 ```
 
 ## Reasons
@@ -107,4 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.320.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

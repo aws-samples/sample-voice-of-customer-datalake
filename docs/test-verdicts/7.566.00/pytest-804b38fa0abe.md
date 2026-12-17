@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-digest: 4105c2842b9dd5d1da3ac36ba881477e7db5b449aadc87b98dea1e6d0dc8db8e
+digest: bb2dfad840b96f3d704861e5b77afe308cf50967c26e75fd03ead80578fd2c1e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -53,38 +53,31 @@ diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/ap
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py:283: in test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
+_ test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session _
+<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:283: in test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
+    assert status == 200, answer
 E   AssertionError: {'success': False, 'reason': 'invalid', 'error': 'this ballot names a metric that is archived or does not exist; reload the page'}
 E   assert 400 == 200
-FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-========================= 1 failed, 1 warning in 1.04s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
+============================== 1 failed in 2.56s ===============================
 ```
 
 ## Green
 
-After `ballots_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
+============================== 1 passed in 2.69s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+============================== 1 passed in 2.67s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 2.39s ===============================
+```
 
 ## Reasons
 
@@ -97,5 +90,4 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 rewrote the line its earlier Break changed (`deployment_moved` now takes no reason), which also moved its digest. The Break is the same rule on the line as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.566.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).

@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-digest: da0de35090d1c5d9aba444f403688f2161c72db2bb2ba58c08e59ba4b64566f4
+digest: d140b66ef8624547c959ea3c80becd61d29474d2de88e7f07d8609dd0ccfe085
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ __ test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved] ___
     assert retrieve.call_args.kwargs['touch'] is touch
 E   assert True is False
 FAILED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-============================== 1 failed in 1.02s ===============================
+============================== 1 failed in 2.03s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 2.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 2.35s ===============================
 ```
 
 ```
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 4.11s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::te
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

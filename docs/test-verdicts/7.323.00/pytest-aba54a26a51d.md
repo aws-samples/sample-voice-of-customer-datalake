@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-digest: 44d05d170b30427768ac0a429fbfa5cef49c8800d29e634c6b180b379313dfe2
+digest: 65509aa657f9faedec48f0038c0db1b2e190e84c0bc5e86617d2ecfb7be543b3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -68,7 +68,7 @@ ___ test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error ___
     assert secrets == {}
 E   AssertionError: assert DepsUnavailable('The design-tool tokens could not be read; try Fetch again') == {}
 FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 failed in 2.43s ===============================
+============================== 1 failed in 2.84s ===============================
 ```
 
 ## Green
@@ -77,15 +77,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 passed in 1.43s ===============================
+============================== 1 passed in 2.76s ===============================
 ```
 
 ```
-============================== 1 passed in 2.73s ===============================
+============================== 1 passed in 2.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.72s ===============================
+============================== 1 passed in 2.76s ===============================
 ```
 
 ## Reasons
@@ -104,4 +104,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged on its rewrite** by voc-eval2/1 at train 48's 6e6183324 (7.561.00): the test was REJECTed (pytest-aba54a26a51d.reject-1.md) because no break of its rule was red at its own assertion; 7.561.00 rewrote it to the shape fix that record named. The Break above is that record's, and the Red and Green are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 48 (at 6e6183324) as 7.323.00, taken for voc-eval (voc-lead's 11:09: train 48's records): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

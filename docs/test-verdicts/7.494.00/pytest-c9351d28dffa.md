@@ -1,12 +1,12 @@
 ---
 item: 7.494.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace
-digest: cd8aadfc414cd33c4246a2f3c6b7a593ab42dd0e1ed4fe25aa24da8b01f2b962
+digest: 19a7de4ae7402b91c4e827fe627a87747794fa9e7b583cd39bacaf040d4efc91
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ _________ test_a_workspaces_edits_archive_and_enrich_in_the_workspace __________
 <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:131: in test_a_workspaces_edits_archive_and_enrich_in_the_workspace
     assert enrich.call_args.args[1].get('workspace_id') == WS_A
 E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-E    +  where None = <built-in method get of dict object at 0xeb6e120862c0>('workspace_id')
-E    +    where <built-in method get of dict object at 0xeb6e120862c0> = {'engagement_job': 'enrich_feature_request', 'request_id': 'fr_00000000000000a1'}.get
+E    +  where None = <built-in method get of dict object at 0xef34c3af2980>('workspace_id')
+E    +    where <built-in method get of dict object at 0xef34c3af2980> = {'engagement_job': 'enrich_feature_request', 'request_id': 'fr_00000000000000a1'}.get
 FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace
-============================== 1 failed in 0.78s ===============================
+============================== 1 failed in 4.30s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 4.23s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 4.19s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 2.23s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_rout
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.494.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

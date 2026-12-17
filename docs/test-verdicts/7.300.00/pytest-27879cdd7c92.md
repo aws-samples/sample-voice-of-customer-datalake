@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-digest: 6bbfd0f4f277063625b02bacc112a87a3341a2e64aa31040cfc6e687bca19fda
+digest: 8c2cfd2d61bd818118d99276db0bb3e90cdc6163568d8c8ca2c3ca81ed8060c6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -65,9 +65,9 @@ ________ test_objectives_saved_in_a_workspace_tick_its_onboarding_step _________
 <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
     assert _objectives_ticked(world) is True
 E   AssertionError: assert False is True
-E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xfaf90e329170>, doubles={'cognito': <MagicMock id='275947618794336'>, '...='invoke_lambda_async' id='275947592604640'>}, deployment_mark='', b_values=frozenset(), deployment_values=frozenset()))
+E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xf557c0c5c460>, doubles={'cognito': <MagicMock id='269757274261216'>, '...='invoke_lambda_async' id='269757336706688'>}, deployment_mark='', b_values=frozenset(), deployment_values=frozenset()))
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 4.33s ===============================
 ```
 
 ## Green
@@ -76,15 +76,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 3.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 3.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 3.91s ===============================
 ```
 
 ## Reasons
@@ -102,4 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.300.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

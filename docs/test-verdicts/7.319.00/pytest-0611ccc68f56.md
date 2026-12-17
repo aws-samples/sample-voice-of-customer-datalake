@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-digest: 529c541135b5821e83cd54a888b1c2b4bd7a36b75bce6363910640655ecf526d
+digest: 49861fb263104ca45aa3b4ca614b388ff5c24a14f448983729e469295b7f4553
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -74,12 +74,12 @@ _________________ test_a_workspaces_admin_reads_its_own_inbox __________________
 E   AssertionError: assert {'daily_cap':...l_calls': 500} == {'daily_cap':...l_calls': 100}
 E     
 E     Differing items:
-E     {'sender_daily_cap': 30} != {'sender_daily_cap': 5}
-E     {'daily_model_calls': 500} != {'daily_model_calls': 100}
 E     {'daily_cap': 300} != {'daily_cap': 50}
+E     {'daily_model_calls': 500} != {'daily_model_calls': 100}
+E     {'sender_daily_cap': 30} != {'sender_daily_cap': 5}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-============================== 1 failed in 1.13s ===============================
+============================== 1 failed in 2.59s ===============================
 ```
 
 ## Green
@@ -88,15 +88,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-============================== 1 passed in 1.96s ===============================
+============================== 1 passed in 2.59s ===============================
 ```
 
 ```
-============================== 1 passed in 3.04s ===============================
+============================== 1 passed in 2.52s ===============================
 ```
 
 ```
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 2.54s ===============================
 ```
 
 ## Reasons
@@ -114,4 +114,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.319.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

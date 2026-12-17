@@ -1,12 +1,12 @@
 ---
 item: 7.576.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
-digest: 4105c2842b9dd5d1da3ac36ba881477e7db5b449aadc87b98dea1e6d0dc8db8e
+digest: bb2dfad840b96f3d704861e5b77afe308cf50967c26e75fd03ead80578fd2c1e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
+tree: 091c182ff00887fee02750d2e6244799a5db9e7d
 checks:
   tests_item: true
   real_path: true
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py:242: in test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
+_ test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing _
+<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:242: in test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
+    assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
 E   AssertionError: assert (503, {'succe...y_after': 60}) == (409, {'succe...pace first.'})
 E     
 E     At index 0 diff: 503 != 409
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
-========================= 1 failed, 1 warning in 1.71s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
+============================== 1 failed in 3.04s ===============================
 ```
 
 ## Green
 
-After `deployment_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.73s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.82s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing
+============================== 1 passed in 3.04s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.67s =========================
+============================== 1 passed in 3.03s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 3.08s ===============================
+```
 
 ## Reasons
 
@@ -97,5 +90,4 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
