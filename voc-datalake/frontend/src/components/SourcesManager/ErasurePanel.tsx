@@ -86,11 +86,14 @@ function JobRow({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly Erasur
  * reaches every workspace (lambda/shared/retention.py `reaches_workspaces`); the other fields, the deployment's own
  * reviews only.
  */
-function useReachNote(field: ErasureField): string | null {
+function useReachNote(field: ErasureField, scope?: RequestScope): string | null {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const inWorkspace = useCurrentWorkspace() !== null
-  // Once moved, an email goes without the workspace (personErasureScope): the deployment's, every workspace.
-  if (personErasureScope(field, useDeploymentMoved()) === 'deployment') return t('emailReachesWorkspaces')
+  const moved = useDeploymentMoved()
+  // The scope it is sent in: the one given (a dialog's, as drawn), else the page's now (personErasureScope). Once
+  // moved, an email goes without the workspace: the deployment's, every workspace.
+  const sent = scope ?? personErasureScope(field, moved)
+  if (sent === 'deployment') return t('emailReachesWorkspaces')
   if (inWorkspace) return t('reachesThisWorkspace')
   return field === 'email' ? t('emailReachesWorkspaces') : null
 }
@@ -140,10 +143,11 @@ function useWithinSources(profiles: readonly SourceProfile[]): string[] {
 }
 
 /** The confirm dialog's text: what is erased, and where it reaches (`useReachNote`). */
-function useConfirmMessage(field: ErasureField, source: string): string {
+function useConfirmMessage(field: ErasureField, source: string, drawn: RequestScope | null): string {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const { t: tAll } = useTranslation()
-  const note = useReachNote(field)
+  // An open dialog says the reach it was drawn for (7.613.00's review), never one redrawn from the live move.
+  const note = useReachNote(field, drawn ?? undefined)
   const message = t('confirmMessage', { field: tAll(FIELD_COPY[field].labelKey), source: source === '' ? t('allSources') : source })
   return note === null ? message : `${message} ${note}`
 }
@@ -168,7 +172,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const sources = useWithinSources(profiles)
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
-  const confirmMessage = useConfirmMessage(field, source)
+  const confirmMessage = useConfirmMessage(field, source, confirming)
   // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain). If it
   // differs from the scope the confirmation was drawn for (`drawn`, recorded when it opened), nothing is sent: an
   // erasure never reaches further than it said; the page is drawn again with the reach now.

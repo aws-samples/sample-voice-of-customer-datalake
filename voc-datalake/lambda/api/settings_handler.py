@@ -2804,17 +2804,22 @@ def _erasable_sources(context: WorkspaceContext | None = None) -> list[str]:
     return known_sources(_configured_table(), _profile_ids(scope), scope)
 
 
-def _listed_person_sources(context: WorkspaceContext | None) -> list[str]:
-    """``GET /settings/erasure``'s ``person_sources`` (7.613.00): ``_erasable_sources`` in the caller's scope, read in
-    every workspace. A failed store read lists less and never fails the route, whose jobs (waiting and failed ones
-    included) still answer: a failed read of the counted sources lists the profiles' ids, a failed read of the profiles
-    lists none. Each is logged by the error's type, never its message (which can quote a key)."""
-    scope = scope_of(context) if context is not None else None
+def _listed_profile_ids(scope: WorkspaceScope | None) -> list[str] | None:
+    """``scope``'s profile ids for ``GET /settings/erasure``'s two lists, read once (7.613.00's review); ``None`` when
+    the read fails, logged by the error's type, never its message (which can quote a key)."""
     try:
-        profile_ids = _profile_ids(scope)
+        return _profile_ids(scope)
     except (ClientError, BotoCoreError) as error:
-        logger.warning('Source profiles not read; listing no sources for a person erasure',
-                       extra={'error_type': type(error).__name__})
+        logger.warning('Source profiles not read', extra={'error_type': type(error).__name__})
+        return None
+
+
+def _listed_person_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str]:
+    """``GET /settings/erasure``'s ``person_sources`` (7.613.00): the scope's profiles (``profile_ids``, read once by
+    the route) and counted sources, in every workspace. A failed store read lists less and never fails the route, whose
+    jobs (waiting and failed ones included) still answer: unread profiles list none, a failed read of the counted
+    sources lists the profiles' ids, logged by the error's type."""
+    if profile_ids is None:
         return []
     try:
         return known_sources(_configured_table(), profile_ids, scope)
@@ -3055,17 +3060,22 @@ def list_erasure_route():
     the panel says so; the jobs and ``person_sources`` still answer."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
+    scope = scope_of(context) if context is not None else None
+    profile_ids = _listed_profile_ids(scope)
     return {'jobs': [erasure_job_view(item) for item in jobs],
-            'sources': _whole_sources(context) if whole_source_in(context, _configured_table()) else [],
-            'person_sources': _listed_person_sources(context)}
+            'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
+            'person_sources': _listed_person_sources(scope, profile_ids)}
 
 
-def _whole_sources(context: WorkspaceContext | None) -> list[str] | None:
-    """``GET /settings/erasure``'s ``sources`` where a whole source may be erased (7.613.00's review): the strict
-    ``_erasable_sources``, or ``None`` when its read fails, logged by the error's type, never a list shortened by a
-    failed read (default, with no profile once moved, would answer none and its panel would say "no sources")."""
+def _whole_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str] | None:
+    """``GET /settings/erasure``'s ``sources`` where a whole source may be erased (7.613.00's review): the strict list
+    (``known_sources`` over the profiles the route read once), or ``None`` when either read fails, the counted read
+    logged by the error's type; never a list shortened by a failed read (default, with no profile once moved, would
+    answer none and its panel would say "no sources")."""
+    if profile_ids is None:
+        return None
     try:
-        return _erasable_sources(context)
+        return known_sources(_configured_table(), profile_ids, scope)
     except (ClientError, BotoCoreError) as error:
         logger.warning('Whole-source erasure sources not read', extra={'error_type': type(error).__name__})
         return None

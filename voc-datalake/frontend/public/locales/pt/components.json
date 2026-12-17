@@ -917,6 +917,7 @@
     "notDefaultsAdmin": "Esta implementação foi movida para o seu espaço de trabalho predefinido: só os seus administradores podem eliminar os dados de uma fonte inteira. Peça a um deles.",
     "scopeChanged": "A implementação foi movida para o seu espaço de trabalho predefinido depois de esta página ser aberta, por isso esta eliminação não faria o que a sua confirmação indicava. O formulário mostra agora o espaço de trabalho predefinido: verifique-o e inicie novamente a eliminação.",
     "sourcesUnread": "Não foi possível ler as fontes, por isso ainda não é possível eliminar uma fonte inteira a partir daqui.",
+    "retrySources": "Tentar novamente",
     "inDefault": "Esta implementação foi movida para o seu espaço de trabalho predefinido: isto apaga a fonte do espaço de trabalho predefinido.",
     "start": "Excluir todos os dados desta fonte",
     "startError": "A exclusão não foi iniciada: {{reason}}",

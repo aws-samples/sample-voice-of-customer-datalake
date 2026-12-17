@@ -362,7 +362,11 @@ How it works:
   workspace's item) and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout.
 - `POST /settings/erasure` answers 202 `{job}`. `GET /settings/erasure` lists the newest 20
-  jobs, and the sources a whole-source erasure may name. A job shows `legal_basis`,
+  jobs, `sources` (the sources a whole-source erasure may name, in the deployment and default only; since 7.613.00
+  `null` when they could not be read, never a shorter list) and, since 7.613.00, `person_sources` (the sources a
+  person's erasure by source or CSV row id may name, in every scope: its profiles and its counted sources, its own
+  partition only; the profiles alone when the counted read fails, none when the profiles cannot be read). The jobs
+  answer whatever either list's read did. A job shows `legal_basis`,
   `deleted_items`, `deleted_objects`, `deleted_radar_items`, `artifacts_marked`, once above 0
   `deleted_workspace_items` (Workspace items, below) and `form_test_responses_deleted` and, when it kept whole-file uploads, an S3
   import's originals folder or (since 7.43.00) a workspace's product documents that hold the address,

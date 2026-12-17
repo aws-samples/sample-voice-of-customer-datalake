@@ -299326,6 +299326,16 @@
           "digest": "b472cec97500cedadff06b4444039dd74f35faaad3deb7cf36b5b0ebfe96e4e9",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_the_list_reads_the_scopes_profiles_once_for_both_lists",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "885ed25d7075715fddb4b701da214e89989cc646aca0adf70f1ba6a1d8825e7f",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

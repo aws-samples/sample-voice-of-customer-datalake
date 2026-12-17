@@ -586,7 +586,9 @@ function startErasure(body, shared, workspace) {
   if (pastTheMove) return pastTheMove;
   if (field === 'source') return startSourceErasure(body, value, shared, { legalBasis, workspace });
   const source = typeof body.source === 'string' && body.source !== '' ? body.source : undefined;
-  if (source && !state.sources.some((p) => p.id === source)) return [400, { success: false, error: 'Unknown source' }];
+  // Any source id, as the real route's `_erasure_target` (SOURCE_ID_RE only): a person's erasure within a source names
+  // any the scope has, a profile or not (7.613.00 `person_sources`).
+  if (source && !SOURCE_ID_RE.test(source)) return [400, { success: false, error: 'source must be a source id' }];
   if (!source && (field === 'source_id' || field === 'csv_row_id')) {
     return [400, { success: false, error: `source is required when field is ${field}` }];
   }

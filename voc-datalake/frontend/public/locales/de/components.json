@@ -881,6 +881,7 @@
     "notDefaultsAdmin": "Diese Bereitstellung ist in ihren Standardarbeitsbereich umgezogen: Nur dessen Administratoren können die Daten einer ganzen Quelle löschen. Fragen Sie eine dieser Personen.",
     "scopeChanged": "Die Bereitstellung ist nach dem Öffnen dieser Seite in ihren Standardarbeitsbereich umgezogen, daher würde diese Löschung nicht tun, was ihre Bestätigung angegeben hat. Das Formular zeigt jetzt den Standardarbeitsbereich: Prüfen Sie es und starten Sie die Löschung erneut.",
     "sourcesUnread": "Die Quellen konnten nicht gelesen werden, daher kann hier noch keine ganze Quelle gelöscht werden.",
+    "retrySources": "Erneut versuchen",
     "inDefault": "Diese Bereitstellung ist in ihren Standardarbeitsbereich umgezogen: Dies löscht die Quelle im Standardarbeitsbereich.",
     "start": "Alle Daten dieser Quelle löschen",
     "startError": "Das Löschen wurde nicht gestartet: {{reason}}",

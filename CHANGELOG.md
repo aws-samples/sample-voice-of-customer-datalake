@@ -35,7 +35,8 @@ sends, so a stale page never chooses the scope.
   deployment's and default's only). A source with a profile shows its name. A failed read of them lists less (the
   profiles' ids, or none), logged by the error's type, and never fails the route: the scope's jobs still answer.
   The whole-source list (`sources`) stays strict: when it cannot be read it answers `null`, and the panel says the
-  sources could not be read, with Try again, never "no source has data yet".
+  sources could not be read, with Try again, never "no source has data yet". Both lists come from one read of the
+  scope's profiles. The dev mock takes a person's erasure on any source id, as the route does.
   - **Scale (tenet 7):** the counted sources are one Query of voc-aggregates' metric-type index on the scope's own
     partition (`WS#{ws}#source`, keys only), under the API container's 60-second memo, made when a workspace's admin
     opens the panel; until now only the deployment's and default's admins made it. A workspace's read is its own
@@ -54,7 +55,8 @@ sends, so a stale page never chooses the scope.
   never showed default's caveat), it is not sent, the panel says why and shows where it reaches now, and started
   again it goes as shown; for a caller who is not one of default's admins a whole source's is not sent and says why.
   The scope compared is the one each dialog was drawn for, recorded when it opened, so a focus read that flips the
-  page's state while a dialog is open never makes its Confirm send to a scope it did not show. A source chosen in
+  page's state while a dialog is open never makes its Confirm send to a scope it did not show, and the dialog keeps
+  saying the reach it was drawn for. A source chosen in
   one scope is not chosen in another, so nothing starts on a source the select no longer shows. A failed read starts
   nothing.
   - **Scale (tenet 7):** one more `GET /me/workspaces` per erasure start and per tab focus while an erasure panel is
@@ -88,8 +90,11 @@ sends, so a stale page never chooses the scope.
   `SourceErasurePanel.test.tsx`: an unread list is said as such, and Try again lists the sources. erasureScope.ts's
   `wholeSourceRefusal`, the whole-source start's decision, one case each: not moved, and already default's form,
   sent; moved since the dialog was drawn, refused; not one of default's admins, on either form, refused. A dialog
-  open while the move is read on focus, in each panel: its Confirm sends nothing and says why; and a source chosen
-  before a scope change is cleared, its Start disabled.
+  open while the move is read on focus, in each panel: its Confirm sends nothing and says why, the person dialog
+  still saying the reach it was drawn for; and a source chosen before a scope change is cleared, its Start disabled.
+  `test_default_whole_source_erasure_route.py`: default's two lists from one read of its profiles.
+  `mock-erasure.test.mjs`: the mock takes a person's erasure on a listed source no profile names, and refuses a
+  value that is no source id.
 
 ## [7.612.00] - 2026-12-17
 

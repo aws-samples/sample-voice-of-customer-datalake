@@ -162,6 +162,15 @@ def test_defaults_whole_sources_unread_answer_null_never_a_shortened_list(route)
 
 
 @pytest.mark.usefixtures('world')
+def test_the_list_reads_the_scopes_profiles_once_for_both_lists(route):
+    """7.613.00's review: default's `sources` and `person_sources` come from one read of its profiles."""
+    with patch.object(settings_handler, 'load_source_profiles', wraps=settings_handler.load_source_profiles) as read:
+        _status, answer = route('GET')
+    assert (read.call_count, answer['sources'], answer['person_sources']) == (
+        1, sorted([SOURCE, 'web_returns_portal']), sorted([SOURCE, 'web_returns_portal']))
+
+
+@pytest.mark.usefixtures('world')
 def test_another_workspace_is_still_refused(route):
     status, body = route('POST', ws=ACME, body=_whole_source())
     assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)

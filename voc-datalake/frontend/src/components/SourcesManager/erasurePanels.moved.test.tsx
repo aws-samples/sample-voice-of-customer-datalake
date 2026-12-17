@@ -482,8 +482,9 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     // The tab regains focus with the dialog open: the move is read, the page's state flips under the dialog.
     serverMovesNow()
     refocus()
-    // The field's note and the open dialog's both say it now.
-    await within(region).findAllByText(/also deletes this person's reviews in every workspace/)
+    // The field's note says it now; the open dialog still says what it was drawn for (7.613.00's review).
+    await within(region).findByText(/also deletes this person's reviews in every workspace/)
+    expect(dialog).toHaveTextContent(/Inside this workspace, the erasure deletes this workspace's reviews only/)
     await user.click(within(dialog).getByRole('button', { name: /^Erase/ }))
     const said = await within(region).findByText(/would reach more than it said/)
     expect([said.isConnected, erasureScopes('POST')]).toStrictEqual([true, []])

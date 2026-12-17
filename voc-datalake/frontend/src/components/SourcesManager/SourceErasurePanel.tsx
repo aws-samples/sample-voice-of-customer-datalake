@@ -181,7 +181,7 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
         // The list could not be read (7.613.00): said so, with a way to read it again, never "no sources".
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
           <span>{t('sourcesUnread')}</span>
-          <button type="button" onClick={listRead.retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>
+          <button type="button" onClick={listRead.retry} className="btn btn-secondary">{t('retrySources')}</button>
         </div>
       )}
       {!listRead.unread && sources.length === 0 && <p className="text-xs text-muted">{t('noSources')}</p>}

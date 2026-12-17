@@ -92,6 +92,17 @@ describe('dev mock: erasure jobs by scope', () => {
     assert.equal(inside.jobs.some((j) => j.job_id === 'er_mockowed0001'), false)
   })
 
+  it('takes a person\'s erasure by source id on a listed source no profile names, as the real route does (7.613.00)', async () => {
+    const [, listed] = await call('GET', null)
+    const profiles = await (await fetch(`${mock.base}/settings/sources`)).json()
+    const profiled = new Set(profiles.sources.map((profile) => profile.id))
+    const unprofiled = listed.person_sources.find((id) => !profiled.has(id))
+    assert.ok(unprofiled, 'the mock lists a source no profile names')
+    const [status] = await call('POST', null, { field: 'source_id', value: 'item-123', source: unprofiled, legal_basis: BASIS })
+    const [refused, body] = await call('POST', null, { field: 'source_id', value: 'item-123', source: 'Not An Id', legal_basis: BASIS })
+    assert.deepEqual([status, refused, body.error], [202, 400, 'source must be a source id'])
+  })
+
   it('refuses a whole-source erasure in a workspace', async () => {
     const [status, body] = await call('POST', WS, { field: 'source', value: 'webscraper', confirm: 'webscraper', legal_basis: BASIS })
     assert.equal(status, 400)
