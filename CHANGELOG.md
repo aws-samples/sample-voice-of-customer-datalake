@@ -154,12 +154,16 @@ not hold).
   are read newest first by the listing's time, each kept when it is the judged tree's or does not read, so newer
   records of other trees no longer hide the tree's ("no gate record of the tree you judge yet" while one was there:
   the five newest were taken before the tree's filter); S3's times are to the second, so records of the tree in the
-  newest second that disagree hold no GO. Past 200 read (`MAX_RECORD_READS`: an explicit cap, sized to the shipped
-  flows' three gate rounds a step with room; attempts are not capped) with no record of the tree found that reads,
-  the read refuses (`RECORDS_PAST_READS`), to a person; with some found, those are answered and the answer says the
-  older rest was left unread. The GO's own read again stops at the tree's newest second and runs after the cheap
-  checks. The window between that read and the GO's own write stays (the board checking the record key at the GO
-  would close it: a named follow-up). The final go's skill (version 9) reads the record with no key first, names a
+  newest second that disagree hold no GO, and that second is read whole, past the first five answered in full (its
+  records past the fifth by their key, a known verdict, their time and whether they read). Past 200 read
+  (`MAX_RECORD_READS`: an explicit cap on the store's gets, sized to the shipped flows' three gate rounds a step with
+  room; attempts are not capped; every record at the commit counts) with no record of the tree found that reads, the
+  read refuses (`RECORDS_PAST_READS`), and when the reads end inside the tree's newest second it refuses too
+  (`RECORDS_TIED_PAST_READS`: whether more of it share that second cannot be told), each to a person; with the
+  newest second read and more left, those found are answered and the answer says the rest, none newer, was left
+  unread. The GO's own read again stops at the tree's newest second and runs after the cheap checks. The window
+  between that read and the GO's own write stays (the board checking the record key at the GO would close it: a named
+  follow-up). The final go's skill (version 9) reads the record with no key first, names a
   NO-GO, STOPPED or unreadable newest as holding no GO, says a refusal past a cap is a NO-GO and a wrong argument or
   a failed store is asked again.
 - **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
@@ -249,8 +253,12 @@ not hold).
   newer unreadable record, a NO-GO in the same second (two gate runners' either way round, or one's attempts 9 and
   10), and a NO-GO written after the read each hold the GO back, each refusal pinned by its own text; the GO's read
   again fetches only the tree's newest; a carried read with no GO, or a key of another run, commit or shape, clears
-  an older one; the key alone is handed to a continuation's tool server. Every final go GO in the tests reads the
-  gate record first;
+  an older one; the key alone is handed to a continuation's tool server; six records of the tree in its newest second
+  (five GOs and a NO-GO sorting last) are all read, at the first read and at the GO's read again, so no GO stands
+  (the newest second is read whole, past the first five answered in full, the sixth by its key, verdict and time; a
+  forged verdict, long text, a list or a map, answered as none, never an error); 198 newer records of other trees then three of the tree in one second: the
+  reads' cap falls inside that second, and the read refuses by name. Every final go GO in the tests reads the gate
+  record first;
   `test_engineering_harness_main.py` carries the record's key to the continuation's tool server.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.

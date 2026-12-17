@@ -95,15 +95,23 @@ NONE_HELD = "GO record of the tree you judge: read it with read_gate_record and 
 NOT_NEWEST = 'it is not the newest of the tree you judge now'
 
 
-def _record_at(w: Any, runner: int, attempt: int, verdict: str, tree: str = TREE) -> str:
+def _record_at(w: Any, runner: int, attempt: int, verdict: Any, tree: str = TREE) -> str:
     key = f'{BASE}/gate-runner-{runner}/{AT}/_gate/attempt-{attempt}/record.json'
     w.store.objects[key] = json.dumps({**RECORD, 'verdict': verdict, 'tree_hash': tree}).encode()
     return key
 
 
-def _newer_records(w: Any, count: int, tree_at: str = '2026-11-16T10:00:00Z') -> None:
-    """``count`` records of another tree, at 11:00 and after; the judged tree's GO at ``tree_at`` (older, or newer)."""
-    times = {RECORD_KEY: tree_at}
+def _go_after_reads(w: Any) -> Any:
+    """The findings read, the gate record read with no key, then a GO: the GO's result, for the test to judge."""
+    assert not _read(w).error
+    return _go(w)
+
+
+def _newer_records(w: Any, count: int, tree_at: str = '2026-11-16T10:00:00Z',
+                   extra: dict[str, str] | None = None) -> None:
+    """``count`` records of another tree, at 11:00 and after; the judged tree's GO at ``tree_at`` (older, or newer);
+    ``extra``: other keys' times, listed with them."""
+    times = {RECORD_KEY: tree_at, **(extra or {})}
     for n in range(count):
         times[_record_at(w, 90, n + 1, 'GO', tree='a' * 40)] = f'2026-11-16T11:{n // 60:02d}:{n % 60:02d}Z'
     timed(w.store, times)
@@ -152,7 +160,7 @@ def test_records_of_other_trees_past_the_reads_cap_refuse_by_name(tmp_path: Any)
     w = _final_go(tmp_path)
     _newer_records(w, RECORD_READS)
     read = w.session.tools.call('read_gate_record', {})
-    assert (read.error, 'is the tree\'s you judge, and more are left' in read.text) == (True, True), read.text
+    assert (read.error, 'is a readable record of the tree you judge' in read.text) == (True, True), read.text
     assert gate_tools.RECORDS_PAST_READS in read.text
 
 
@@ -181,12 +189,9 @@ def test_the_reads_cap_with_only_an_unreadable_record_found_refuses_by_name(tmp_
     """An unreadable record is the newest, and more than the cap of older records of other trees follow: no record of
     the tree that reads was found, so the read refuses by name, never "the unreadable one" as the tree's."""
     w = _final_go(tmp_path)
-    _newer_records(w, RECORD_READS + 1)
     broken = f'{BASE}/gate-runner-4/{AT}/_gate/attempt-1/record.json'
     w.store.objects[broken] = b'{not json'
-    timed(w.store, {**{key: f'2026-11-16T11:{n // 60:02d}:{n % 60:02d}Z' for n, key in enumerate(
-        f'{BASE}/gate-runner-90/{AT}/_gate/attempt-{n + 1}/record.json' for n in range(RECORD_READS + 1))},
-        RECORD_KEY: '2026-11-16T10:00:00Z', broken: '2026-11-16T13:00:00Z'})
+    _newer_records(w, RECORD_READS + 1, extra={broken: '2026-11-16T13:00:00Z'})
     read = w.session.tools.call('read_gate_record', {})
     assert (read.error, gate_tools.RECORDS_PAST_READS in read.text) == (True, True), read.text[:300]
 
@@ -198,8 +203,7 @@ def test_a_newer_unreadable_record_holds_the_go_back(tmp_path: Any):
     newer = f'{BASE}/gate-runner-4/{AT}/_gate/attempt-1/record.json'
     w.store.objects[newer] = b'{not json'
     timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
-    assert not _read(w).error
-    go = _go(w)
+    go = _go_after_reads(w)
     assert (go.error, NONE_HELD in go.text) == (True, True), go.text
 
 
@@ -214,9 +218,66 @@ def test_records_of_the_tree_in_one_second_that_disagree_hold_no_go(tmp_path: An
     _record_at(w, *go_at, 'GO')
     _record_at(w, *no_go_at, 'NO-GO')
     timed(w.store, {RECORD_KEY: '2026-11-16T09:00:00Z'}, default='2026-11-16T10:00:00Z')
-    assert not _read(w).error
-    go = _go(w)
+    go = _go_after_reads(w)
     assert (go.error, NONE_HELD in go.text) == (True, True), go.text
+
+
+@pytest.mark.parametrize('read', ['first', 'at the GO'])
+def test_more_records_of_the_tree_in_one_second_than_the_answer_holds_are_all_read(tmp_path: Any, read: str):
+    """Six records of the tree in its newest second, five GOs and a NO-GO that sorts after them: the newest second is
+    read whole, past the ``MAX_RECORDS`` answer, so the NO-GO is seen and no GO stands, whether at the first read or
+    at the GO's read again (the five GOs read first, the NO-GO written since)."""
+    w = _final_go(tmp_path)
+    for runner in range(4, 9):
+        _record_at(w, runner, 1, 'GO')
+    if read == 'first':
+        _record_at(w, 1, 1, 'NO-GO')   # (gate-runner-1: sorted last of the second, by key)
+    timed(w.store, {RECORD_KEY: '2026-11-16T09:00:00Z'}, default='2026-11-16T10:00:00Z')
+    assert not _read(w).error
+    first = w.session.tools.call('read_gate_record', {})
+    assert not first.error, first.text
+    if read == 'first':   # (the sixth of the second answered by what the tie rule reads: its key, verdict and time)
+        views = json.loads(first.text.split('\n', 1)[1].rsplit('\n', 1)[0])
+        assert [sorted(view) for view in views[5:]] == [['key', 'listed_at', 'verdict']], views[5:]
+    if read == 'at the GO':
+        _record_at(w, 1, 1, 'NO-GO')   # (written since the read; the listing's default time is the same second)
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, (NONE_HELD if read == 'first' else NOT_NEWEST) in go.text) == (True, True), go.text
+
+
+@pytest.mark.parametrize('forged', ['v' * 5_000, ['GO'], {'GO': 1}], ids=['long text', 'a list', 'a map'])
+def test_a_tie_groups_record_past_the_fifth_answers_only_a_known_verdict(tmp_path: Any, forged: Any):
+    """Past the fifth of the newest second, a record's verdict is answered only when it is one of the gate's verdicts
+    (a forged one, 5,000 characters, a list or a map, is answered as none, never an error), and it still holds the GO
+    back."""
+    w = _final_go(tmp_path)
+    for runner in range(4, 9):
+        _record_at(w, runner, 1, 'GO')
+    _record_at(w, 1, 1, forged)
+    timed(w.store, {RECORD_KEY: '2026-11-16T09:00:00Z'}, default='2026-11-16T10:00:00Z')
+    try:
+        first = w.session.tools.call('read_gate_record', {})
+    except TypeError as crash:   # (pinned as an answer: a record's value never raises out of the read)
+        first = crash
+    assert not isinstance(first, Exception), repr(first)
+    views = json.loads(first.text.split('\n', 1)[1].rsplit('\n', 1)[0])
+    assert [view.get('verdict') for view in views[5:]] == [None], views[5:]
+    go = _go_after_reads(w)
+    assert (go.error, NONE_HELD in go.text) == (True, True), go.text
+
+
+def test_a_cut_inside_the_trees_newest_second_refuses_by_name(tmp_path: Any):
+    """The reads' cap counts every record at the commit: 198 newer records of other trees, then three of the tree in
+    one second (two GOs and a NO-GO sorting last). The cap falls inside that second, so its tie cannot be judged: the
+    read refuses by name, never the two GOs answered as the tree's newest."""
+    w = _final_go(tmp_path)
+    tied = [_record_at(w, 8, 1, 'GO'), _record_at(w, 7, 1, 'GO'), _record_at(w, 1, 1, 'NO-GO')]
+    _newer_records(w, RECORD_READS - 2, tree_at='2026-11-16T09:00:00Z',
+                   extra=dict.fromkeys(tied, '2026-11-16T10:30:00Z'))
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, 'end inside the newest second of the tree you judge' in read.text) == (True, True), (
+        read.text[:300])
+    assert gate_tools.RECORDS_TIED_PAST_READS in read.text
 
 
 def test_a_record_written_after_the_read_holds_the_go_back(tmp_path: Any):

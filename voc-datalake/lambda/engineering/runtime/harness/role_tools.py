@@ -496,7 +496,8 @@ def _go_read_all(context: Built) -> None:
     - before its task read a gate runner's GO record (gate_tools ``go_record``), or the findings, or while one of
       their pages is unread;
     - when the tree's records, read again unkeyed at the GO, have another newest than the one read (a NO-GO,
-      STOPPED or unreadable one, one written since, or the one read was older, named by its key, or carried stale);
+      STOPPED or unreadable one, one in the same second that is not a GO, one written since, or the one read was
+      older, named by its key, or carried stale);
     - when the shards listed again are not the ones the findings' pages came from (their digest);
     - when a store fails in a read made again at the GO (that GO alone: a read that failed earlier marked nothing).
     The cheap checks first, the reads again last."""

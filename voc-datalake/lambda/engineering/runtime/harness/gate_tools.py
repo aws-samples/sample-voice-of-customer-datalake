@@ -8,15 +8,19 @@
   when no check judged the code (``AgentContext.gate_stop``), which the gate record takes, so a GO or a STOPPED is the
   packs' and never a free-form command's or the model's word.
 - ``read_gate_record`` (the final go): the gate runners' records of the run at the task's commit (one by its key, or
-  every one of the tree the final go judges), as data.
+  the newest of the tree the final go judges, newest first: up to ``MAX_RECORDS`` of it, more when its newest second
+  holds more (that second read whole), with any record that does not read among them), as data.
 - ``read_findings`` (the final go): the run's ``voc-finding/1`` shards at the task's commit (the hunters', the commit
   reviewers', the PR reviewers'), as data, bounded.
 - (7.610.00) Both find their agents by the run's folders and list those agents' own prefixes at the commit, every page
   to the end; past a cap they refuse by name (``ReadRefused``), never an older record, nor a part of the findings read
   as the whole. The blocking findings come a page at a time, the should-fix ones and nits counted. The task keeps a
-  refusal and the pages read with their digest (``reads_state``: in its checkpoints, and between the harness and a
-  CLI's tool server), and a final go's GO is refused after a refusal, before the findings were read, while a page is
-  unread, or when the shards listed again are not the ones its pages came from (role_tools ``_go_read_all``).
+  refusal, the gate runner's GO record read (its key) and the pages read with their digest (``reads_state``: in its
+  checkpoints, and between the harness and a CLI's tool server). A final go's GO is refused (role_tools
+  ``_go_read_all``) after a refusal; before its task read a gate runner's GO record (``go_record``), or the findings;
+  while a page is unread; when the tree's records, read again with no key at the GO, have another newest than the
+  record read (a NO-GO, STOPPED or unreadable one, one in the same second that is not a GO, one written since); or
+  when the shards listed again are not the ones its pages came from.
 
 The agent's role reads its run's keys and lists its run's prefix only (engineering-runtime.ts ``ReadCacheAndRun``,
 ``ListRun``), so nothing here reaches another run.
@@ -46,7 +50,7 @@ from engineering.runtime.harness.coordinator import (
     optional,
 )
 from engineering.runtime.harness.review_tools import PAGE_CHARS
-from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, SEVERITIES
+from engineering.runtime.outputs import FINDING_SCHEMA, GATE_SCHEMA, GATE_VERDICTS, SEVERITIES
 
 #: A refusal kept on the task (its sessions, its tool server and its checkpoints) at most.
 MAX_REFUSAL: Final = 1_000
@@ -66,12 +70,14 @@ NOT_FOUND_EXIT: Final = 127
 MAX_CHECK_OUTPUT: Final = 2_000
 MAX_RECORDS: Final = 5
 MAX_RECORD_BYTES: Final = 512 * 1024
-#: (7.610.00) The gate records read, newest first, to find the newest ``MAX_RECORDS`` of the tree the final go judges
-#: (each record names its tree inside it). An explicit cap, sized to the shipped flows with room: a gate runner
-#: writes one record an attempt, a quality gate step at most ``max_rounds`` 3 rounds (feature, bug-hunt-and-fix);
-#: attempts are not capped here. Past it with none of the tree found the read refuses (``RECORDS_PAST_READS``), never
-#: "no record of the tree" when one may be among the rest, and the run goes to a person; with some found, those are
-#: answered (the newest of the tree among them, what a GO rests on).
+#: (7.610.00) The gate records read, newest first and of every tree at the commit, to find the newest of the tree the
+#: final go judges (each record names its tree inside it) and its newest second whole. An explicit cap on the store's
+#: gets, sized to the shipped flows with room: a gate runner writes one record an attempt, a quality gate step at most
+#: ``max_rounds`` 3 rounds (feature, bug-hunt-and-fix); attempts are not capped here. Past it the read refuses with
+#: none of the tree found (``RECORDS_PAST_READS``), never "no record of the tree" when one may be among the rest, or
+#: when the cap falls inside the tree's newest second (``RECORDS_TIED_PAST_READS``: the next unread may share it, so
+#: its tie cannot be judged; reading on would lift the cap on gets), each to a person; past the newest second, those
+#: found are answered (the newest of the tree among them, what a GO rests on).
 MAX_RECORD_READS: Final = 200
 #: (7.610.00) The shards read at a commit, each fetched alone, at most ``MAX_SHARD_BYTES``: every attempt of every
 #: hunter's and reviewer's package counts. Sized to the largest run the flows allow: a run's ``max_tasks`` is at most
@@ -89,9 +95,10 @@ JUDGED: Final = ('blocking',)
 #: tokens). A final go reads every one before a GO (role_tools ``_go_read_all``; the pages read are kept across its
 #: continuations, ``reads_state``), and a session's input is at most 120 000 tokens (converse_loop
 #: ``MAX_INPUT_TOKENS``, past which it starts again from its notes): ``MAX_FINDINGS_PAGES`` pages take under half of
-#: it. That is about 160 blocking findings of their full size (a 500-character evidence, a 200-character title), about
-#: 380 of 420 characters: four a task, or nine, of the shipped flows' largest run (40 tasks). The flows' caps allow
-#: more (200 a shard), which no session could read: past it the read refuses (``FINDINGS_PAST_CAP``), to a person.
+#: it. That is about 160 blocking findings at their full size (a 500-character evidence, a 200-character title), or
+#: about 380 short ones of 420 characters: for the shipped flows' largest run (40 tasks), about 4 full-size or 9
+#: short blocking findings a task. The flows' caps allow more (200 a shard), which no session could read: past it
+#: the read refuses (``FINDINGS_PAST_CAP``), to a person.
 FINDINGS_PAGE_CHARS: Final = PAGE_CHARS
 MAX_FINDINGS_PAGES: Final = 4
 #: A shard as ``write_findings`` writes it is at most ``MAX_LINES`` lines of ``MAX_LINE_BYTES`` (about 1.6 MiB).
@@ -111,8 +118,12 @@ MAX_PACKAGES: Final = MAX_SHARDS
 _NO_GO: Final = 'no GO can rest on this read'
 RECORDS_PAST_CAP: Final = (f'the run\'s gate runners hold more than {MAX_GATE_KEYS} keys under their records at this '
                            f'commit, so the newest record cannot be told and none is read: {_NO_GO}.')
-RECORDS_PAST_READS: Final = (f'none of the newest {MAX_RECORD_READS} gate records at this commit is the tree\'s you '
-                             f'judge, and more are left, so its record cannot be found and none is read: {_NO_GO}.')
+RECORDS_PAST_READS: Final = (f'none of the newest {MAX_RECORD_READS} gate records at this commit is a readable '
+                             f'record of the tree you judge, and more are left, so its record cannot be found and none '
+                             f'is read: {_NO_GO}.')
+RECORDS_TIED_PAST_READS: Final = (f'the {MAX_RECORD_READS} gate records read at this commit end inside the newest '
+                                  f'second of the tree you judge, so whether more of it share that second cannot be '
+                                  f'told and none is read: {_NO_GO}.')
 REVIEWS_PAST_CAP: Final = (f'the run\'s hunters and reviewers hold more than {MAX_REVIEW_KEYS} keys under their '
                            f'findings at this commit, so the findings cannot all be read and none is: {_NO_GO}.')
 PACKAGES_PAST_CAP: Final = (f'the run\'s hunters and reviewers wrote findings in more than {MAX_PACKAGES} package '
@@ -226,22 +237,25 @@ def _record_view(key: str, raw: bytes) -> dict[str, Any]:
 
 class GateRecords(NamedTuple):
     """The records ``read_gate_record`` answers, and whether it stopped at ``MAX_RECORD_READS`` with more left unread
-    (every one of them older than every one answered)."""
+    (none of them newer than the last answered: S3's times are to the second, so one may share its second)."""
 
     views: list[dict[str, Any]]
     cut: bool = False
 
 
 def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_only: bool = False) -> GateRecords:
-    """One gate record by ``key`` (a gate runner's of this run at the task's commit), else the newest ``MAX_RECORDS``
-    of the tree the final go judges, with any record that does not read among them (it names no tree, so it may be
-    the tree's): read newest first, each record's tree its own, so newer records of other trees never hide the
+    """One gate record by ``key`` (a gate runner's of this run at the task's commit), else the newest of the tree the
+    final go judges: up to ``MAX_RECORDS`` of it, more when its newest second holds more (that second read whole; the
+    ``newest_only`` read, that second alone), with any record that does not read among them (it names no tree, so it
+    may be the tree's). Read newest first, each record's tree its own, so newer records of other trees never hide the
     tree's. Newest first is by the listing's time (S3's, to the second: which of two records in one second is newer
-    cannot be told, so ``go_record`` holds no GO when they disagree; each view says its ``listed_at``).
-    ``newest_only`` (the GO's own read again, role_tools ``_go_read_all``) stops once a record older than the first
-    answered is reached.
-    ``ReadRefused`` by name past ``MAX_GATE_KEYS`` keys under the gate runners' records, or past ``MAX_RECORD_READS``
-    read with none of the tree found that reads (``RECORDS_PAST_READS``); never an older record read as the newest."""
+    cannot be told, so ``go_record`` holds no GO when they disagree; each view says its ``listed_at``); the tree's
+    records in its newest second past the first ``MAX_RECORDS`` are answered only by their key, verdict (one of
+    ``GATE_VERDICTS``, else none), time and whether they read. ``newest_only`` (the GO's own read again, role_tools
+    ``_go_read_all``) stops once a record older than the first answered is reached. ``ReadRefused`` by name: past ``MAX_GATE_KEYS`` keys under the
+    gate runners' records (``RECORDS_PAST_CAP``); past ``MAX_RECORD_READS`` read with none of the tree found that
+    reads (``RECORDS_PAST_READS``), or with the tree's newest second not yet read whole (``RECORDS_TIED_PAST_READS``);
+    never an older record read as the newest."""
     key = optional(arguments, 'key', 512)
     if key:
         match = _RECORD_KEY.fullmatch(key)
@@ -259,17 +273,31 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_onl
                      if (match := _RECORD_KEY.fullmatch(found)) and match['commit'] == context.commit)
     views: list[dict[str, Any]] = []
     for reads, (at, found) in enumerate(reversed(ordered)):
-        if len(views) == MAX_RECORDS or (newest_only and views and at != views[0]['listed_at']):
+        # (the newest second read whole, past MAX_RECORDS when more of the tree share it: go_record's tie rule sees
+        # every record of it)
+        past_newest = bool(views) and at != views[0]['listed_at']
+        if past_newest and (len(views) >= MAX_RECORDS or newest_only):
             break
-        if reads == MAX_RECORD_READS:   # (more records unread, every one older than those read)
+        if reads == MAX_RECORD_READS:   # (more records unread, none newer than those read)
             if not any(not view.get('unreadable') for view in views):
                 raise ReadRefused(RECORDS_PAST_READS)
+            if not past_newest:   # (the next unread is in the tree's newest second: its tie cannot be judged)
+                raise ReadRefused(RECORDS_TIED_PAST_READS)
             return GateRecords(views, cut=True)
         view = {**_record_view(found, context.store.get(found, MAX_RECORD_BYTES)), 'listed_at': at}
         # (an unreadable record says no tree: kept, so a newer one that may be the tree's holds the GO back)
         if not context.gate_tree or view.get('unreadable') or view.get('tree_hash') == context.gate_tree:
-            views.append(view)
+            # (past MAX_RECORDS, the newest second's tie group is kept by what the tie rule reads: its key, a known
+            # verdict, its time and whether it reads, never the whole record)
+            views.append(view if len(views) < MAX_RECORDS else {
+                **{name: view[name] for name in ('key', 'unreadable', 'listed_at') if name in view},
+                'verdict': _known_verdict(view.get('verdict'))})
     return GateRecords(views)
+
+
+def _known_verdict(verdict: object) -> str | None:
+    """The verdict when it is one of ``GATE_VERDICTS``, else none (a list or a map included, never an error)."""
+    return verdict if isinstance(verdict, str) and verdict in GATE_VERDICTS else None
 
 
 def _finding(line: str) -> dict[str, Any] | None:
@@ -471,7 +499,7 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
         context.gate_record_go = go_record(found.views)
         if not found.views:
             return result('no gate record of the tree you judge yet')
-        cut = (f'\n(the newest of the tree read; more records at this commit, every one older, were left unread past '
+        cut = (f'\n(the newest of the tree read; more records at this commit, none newer, were left unread past '
                f'{MAX_RECORD_READS})') if found.cut else ''
         return result(context.data('gate-records', json.dumps(found.views, sort_keys=True)) + cut)
 
