@@ -1,12 +1,12 @@
 ---
 item: 7.577.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
-digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
+digest: 64fdabdac47f86a655c68cf12e1109b4b9cc2e7fdcffca3e65c003f1db15e9a0
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The engineering bucket's `ws/default/` is not one of M1's stepped prefixes, so M
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -556,7 +556,7 @@
+@@ -583,7 +583,7 @@
                                       'memory-imports/', 'import:processed/',
                                       # 3g3-c Option A: E2's ``engineering-objects`` step, the engineering workspace
                                       # bucket's ``ws/default/`` by M1's name for it (``engineering_bucket_counts``)
@@ -53,38 +53,31 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:390: in test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
+_ test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes __
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:391: in test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
+    assert script.prefixes_check(lambda _pages, found=counts: found, 5)[0].passed is passed
 E   AssertionError: assert False is True
 E    +  where False = Check(precondition=0, name='s3_prefixes', passed=False, detail='objects of a family with no workspace form or no M2 step yet: engineering workspace:ws/default/ (1 versions)').passed
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
-========================= 1 failed, 1 warning in 0.73s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
+============================== 1 failed in 1.71s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+============================== 1 passed in 1.64s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.65s ===============================
+```
 
 ## Reasons
 
@@ -95,5 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **not_tautology**: the expected counts and kinds are the test's literals; the break changes only the product line.
 - **stable_3x**: three green runs alone on the tree as it is.
 - **runs_in_gate**: a pytest of the migration suite, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.

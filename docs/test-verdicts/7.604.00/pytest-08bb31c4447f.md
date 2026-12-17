@@ -1,12 +1,12 @@
 ---
 item: 7.604.00
 test: voc-datalake/lambda/shared/test/test_erased_items.py::test_an_erasure_tombstone_with_neither_kind_nor_job_refuses_after_it_too
-digest: dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba
+digest: c5652a6753498d66e9ab735a8931ae406ca8d3d3fe38bc0a2c7bc414d45b2846
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -42,9 +42,9 @@ diff --git a/voc-datalake/lambda/shared/erased_items.py b/voc-datalake/lambda/sh
      if not isinstance(job_id, str) or not job_id:
 -        return KIND_RETENTION if tombstone.get('mode') == MODE_RETENTION else None
 +        return KIND_RETENTION if tombstone.get('mode') == MODE_RETENTION else KIND_SOURCE  # voc-eval break
-     ws = tombstone.get('workspace_id')
-     # a workspace's job partition (ws_repo ``erasure_job_pk``'s key; a scope is built only in the layer)
-     partitions = [ERASURE_JOB_PK, *([f'WS#{ws}#{ERASURE_JOB_PK}'] if isinstance(ws, str) and ws else [])]
+     try:
+         scope = named_scope(tombstone)
+     except ValueError:   # a workspace_id that names no workspace: the deployment's partition only (7.610.00)
 ```
 
 ## Red
@@ -54,12 +54,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py F                   [100%]
 voc-datalake/lambda/shared/test/test_erased_items.py:116: in test_an_erasure_tombstone_with_neither_kind_nor_job_refuses_after_it_too
 E   AssertionError: assert None == Refusal(kind=None, deleted_at='2026-12-15T12:00:00+00:00')
-E    +  where None = refusal(<shared.test.test_erased_items.Rows object at 0xf86bdf079fd0>, 'web', 'f1', None, datetime.datetime(2026, 12, 15, 12, 5, tzinfo=datetime.timezone.utc))
-E    +    where <shared.test.test_erased_items.Rows object at 0xf86bdf079fd0> = Rows({'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'mode': 'erase', 'deleted_at': '2026-12-15T12:00:00+00:00'})
+E    +  where None = refusal(<shared.test.test_erased_items.Rows object at 0xf56fae3c1fd0>, 'web', 'f1', None, datetime.datetime(2026, 12, 15, 12, 5, tzinfo=datetime.timezone.utc))
+E    +    where <shared.test.test_erased_items.Rows object at 0xf56fae3c1fd0> = Rows({'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'mode': 'erase', 'deleted_at': '2026-12-15T12:00:00+00:00'})
 E    +      where {'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'mode': 'erase', 'deleted_at': '2026-12-15T12:00:00+00:00'} = _tombstone()
 E    +  and   Refusal(kind=None, deleted_at='2026-12-15T12:00:00+00:00') = Refusal(None, '2026-12-15T12:00:00+00:00')
-E    +    where '2026-12-15T12:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xf86be0be7510>()
-E    +      where <built-in method isoformat of datetime.datetime object at 0xf86be0be7510> = datetime.datetime(2026, 12, 15, 12, 0, tzinfo=datetime.timezone.utc).isoformat
+E    +    where '2026-12-15T12:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xf56faff3b780>()
+E    +      where <built-in method isoformat of datetime.datetime object at 0xf56faff3b780> = datetime.datetime(2026, 12, 15, 12, 0, tzinfo=datetime.timezone.utc).isoformat
 FAILED voc-datalake/lambda/shared/test/test_erased_items.py::test_an_erasure_tombstone_with_neither_kind_nor_job_refuses_after_it_too
 ========================= 1 failed, 1 warning in 0.38s =========================
 ```
@@ -71,19 +71,19 @@ After `erased_items.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's train 65 (7.604.00 at 4876bdbff, voc-mp-d's 7.627.00 renumbered). The break is one of the product breaks this test was pre-judged on at 3b1e6fb28 or 27f27ac7a (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

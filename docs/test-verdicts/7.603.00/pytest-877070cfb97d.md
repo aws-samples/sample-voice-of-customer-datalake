@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_switch_on_reads_every_function_of_the_stacks
-digest: ec05544ea5622b85844146d5d3276de2e58c74ba17ba9c063b19a8c0be97a259
+digest: ecd2122ba851d5bbb637b23a3570146d158f4535377033cbe0732e525305dd1a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,55 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-store_for's projects_switch_on reads every function of the stacks but the first, so voc-projects-api (the one carrying the switch) is never read. In the scratch tree:
+The wired switch-on read skips the stacks' first function.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1164,1 +1164,1 @@
--                                                                             deployment.resources)))
-+                                                                             deployment.resources[1:])))  # voc-eval2 break
+@@ -1205,7 +1205,7 @@
+         projects_switch=lambda: switch.switch_off(switch.function_switches(aws.client('lambda'),
+                                                                            deployment.resources)),
+         projects_switch_on=lambda: switch.switch_on(switch.function_switches(aws.client('lambda'),
+-                                                                             deployment.resources)),
++                                                                             deployment.resources[1:])),  # voc-eval break
+         projects_ttl=projects_ttl_reader(aws, deployment))
 ```
 
 ## Red
 
 ```
-_________ test_the_wired_switch_on_reads_every_function_of_the_stacks __________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:205: in test_the_wired_switch_on_reads_every_function_of_the_stacks
-    assert store.projects_switch_on() == ['voc-projects-api: the switch is on']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:206: in test_the_wired_switch_on_reads_every_function_of_the_stacks
 E   AssertionError: assert [] == ['voc-project...switch is on']
 E     
 E     Right contains one more item: 'voc-projects-api: the switch is on'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_switch_on_reads_every_function_of_the_stacks
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_switch_on_reads_every_function_of_the_stacks
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_switch_on_reads_every_function_of_the_stacks
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -82,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

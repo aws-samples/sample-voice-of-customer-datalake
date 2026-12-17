@@ -1,12 +1,12 @@
 ---
 item: 7.577.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-moves]
-digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
+digest: 64fdabdac47f86a655c68cf12e1109b4b9cc2e7fdcffca3e65c003f1db15e9a0
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -54,40 +54,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1835: in test_each_deployment_form_is_its_family
+_ test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-moves] _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1920: in test_each_deployment_form_is_its_family
+    assert (form.family, form.kind) == (family, kind)
 E   AssertionError: assert ('engineering', 'blocker') == ('engineering', 'moves')
 E     
 E     At index 1 diff: 'blocker' != 'moves'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-moves]
-========================= 1 failed, 1 warning in 0.68s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-moves]
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-moves]
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 1.63s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.58s ===============================
+```
 
 ## Reasons
 
@@ -99,5 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **not_tautology**: the expected family and kind are the case's literals; the break changes only the product line.
 - **stable_3x**: three green runs alone on the tree as it is.
 - **runs_in_gate**: a parametrized pytest case of the migration suite, named by its id.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.

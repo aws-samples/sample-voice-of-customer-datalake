@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_with_no_region_is_refused_before_any_read
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-rollback --apply with no region (None) is no longer refused before any read, so main reads the stacks (never() raises, caught by run_and_report as an error report). In the scratch tree:
+Rollback --apply with no region (None) is no longer refused before any read, so main reads the stacks (never() raises, caught by run_and_report as an error report). In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -486,1 +486,1 @@
+@@ -514,7 +514,7 @@
+     context: dict[str, Any] = {'region': options.region, 'stacks': m1.deployment_stacks(options.prefix)}
+ 
+     def run(aws: Any) -> dict[str, Any]:
 -        if options.apply and not aws.region_name:   # by name, before any read (the cut-over's rule)
 +        if options.apply and aws.region_name == '':  # voc-eval2 break
+             return m2.Reporter(ROLLBACK, True, m1.utc_now)(m1.REFUSED, reason=cutover.REGION_UNKNOWN)
+         deployment = m1.read_deployment(aws, options.prefix)
+         steps = rollback_steps_for(aws, deployment, max_pages=options.max_pages)
 ```
 
 ## Red
 
 ```
-________ test_rollback_apply_with_no_region_is_refused_before_any_read _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:666: in test_rollback_apply_with_no_region_is_refused_before_any_read
-    assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown'), report
-E   AssertionError: {'status': 'error', 'checked_at': '2026-12-16T12:00:00.353806+00:00', 'region': None, 'stacks': ['VocCoreStack', 'VocIngestionStack', 'VocProcessingStack', 'VocApiStack'], ...}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:725: in test_rollback_apply_with_no_region_is_refused_before_any_read
+E   AssertionError: {'status': 'error', 'checked_at': '2026-12-17T12:00:00.369113+00:00', 'region': None, 'stacks': ['VocCoreStack', 'VocIngestionStack', 'VocProcessingStack', 'VocApiStack'], ...}
 E   assert ('error', None) == ('refused', 'region_unknown')
 E     
 E     At index 0 diff: 'error' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_with_no_region_is_refused_before_any_read
-============================== 1 failed in 0.45s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_with_no_region_is_refused_before_any_read
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_rollback_apply_with_no_region_is_refused_before_any_read
-============================== 1 passed in 0.42s ===============================
-```
-
-```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

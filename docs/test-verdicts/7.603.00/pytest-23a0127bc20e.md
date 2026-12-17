@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply]
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,66 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-An applied rollback skips the deploy check before anything is written, so with the switch on it compares, undoes, unmarks and drops the links, and is stopped only by the second check before the lift. In the scratch tree:
+An applied rollback reads the deploy neither before anything is written nor again under its lock.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -236,1 +236,1 @@
--    refused = deploy_refusal(store)   # before anything is written, the dry run's answer too
-+    refused = None if apply else deploy_refusal(store)  # voc-eval2 break
+@@ -256,7 +256,7 @@
+         return report(**checked)
+     shown = {key: checked[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL)
+              if key in checked}
+-    refused = deploy_refusal(store)   # before anything is written, the dry run's too
++    refused = None if apply else deploy_refusal(store)  # voc-eval break
+     if refused is not None:
+         return report(**refused, **shown)
+     shown.update(undo_warning(store, checked))
+@@ -285,7 +285,7 @@
+     shown = {key: again[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL) if key in again}
+     # (7.610.00) the deploy read again under the lock, as resume reads it: the release and the switch, then the TTL
+     # named (never on the tail, which undoes no route)
+-    refused = deploy_refusal(store)
++    refused = None  # voc-eval break
+     if refused is not None:
+         return report(**refused, **shown)
+     shown.update(undo_warning(store, again))
 ```
 
 ## Red
 
 ```
-_ test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:619: in test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written
-    assert (world.log, world.switch_reads) == ([], 1)   # nothing compared, undone or written
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:635: in test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written
 E   AssertionError: assert (['compare:mi...ed-links'], 1) == ([], 1)
 E     
 E     At index 0 diff: ['compare:migration-m3-abc123:ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'unroute:apply', 'reread:migration-m3-abc123:ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'write-back:0', 'unmark', 'drop-saved-links'] != []
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply]
-============================== 1 failed in 0.43s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply]
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply]
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -83,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

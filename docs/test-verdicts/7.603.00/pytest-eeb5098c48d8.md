@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
-digest: 14f26bb93684be6e36affc2b6474723610dbc30d7ff3b895477231cb6125d964
+digest: 262f888fdb56c81edc9a9f7047767e32c37ca4496b42bac5ddc0e9082cda6f35
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-IteratorAge is read as its average rather than its maximum, so one late batch could be averaged away and the stream read as drained. In the scratch tree:
+IteratorAge is read as its average rather than its maximum, so one late batch could be averaged away and the stream read as drained. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_counters.py b/voc-datalake/scripts/workspaces/migration_counters.py
 --- a/voc-datalake/scripts/workspaces/migration_counters.py
 +++ b/voc-datalake/scripts/workspaces/migration_counters.py
-@@ -113,1 +113,1 @@
+@@ -113,7 +113,7 @@
+             MetricDataQueries=[{'Id': 'age', 'ReturnData': True, 'MetricStat': {
+                 'Metric': {'Namespace': 'AWS/Lambda', 'MetricName': 'IteratorAge',
+                            'Dimensions': [{'Name': 'FunctionName', 'Value': function_name}]},
 -                'Period': AGE_PERIOD_SECONDS, 'Stat': 'Maximum'}}],
 +                'Period': AGE_PERIOD_SECONDS, 'Stat': 'Average'}}],  # voc-eval2 break
+             StartTime=now - AGE_WINDOW, EndTime=now)
+     except Exception as error:  # noqa: BLE001 - any error: not read, so never drained (logged by its type, then None)
+         LOGGER.warning('the IteratorAge of %s could not be read (%s)', function_name, type(error).__name__)
 ```
 
 ## Red
 
 ```
-_ test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py:191: in test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
-    assert (metric.get('MetricName'), stat.get('Stat'), metric.get('Dimensions')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_counters.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_counters.py:191: in test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
 E   AssertionError: assert ('IteratorAge...aggregator'}]) == ('IteratorAge...aggregator'}])
 E     
 E     At index 1 diff: 'Average' != 'Maximum'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
-============================== 1 failed in 0.37s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_counters.py::test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_counters.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::test_iterator_age_is_the_aggregators_maximum_over_the_window_and_a_bad_answer_is_not_read
-============================== 1 passed in 0.33s ===============================
-```
-
-```
-============================== 1 passed in 0.31s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
-============================== 1 passed in 0.32s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_counters.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

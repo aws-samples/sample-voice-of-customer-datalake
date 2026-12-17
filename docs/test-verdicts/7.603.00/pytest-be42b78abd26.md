@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_runs_verify_reads_the_runs_clock_when_it_runs
-digest: 2909e3fa4e745366d6140291493ac11af823127fd8d31e92c2403fc54490a758
+digest: 480ecc6d1e79656fe80854ff259d06aa129d3e07e86c5312c3e55a01912675e7
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,55 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-applied_run hands run_step a verify built on the wall clock instead of the run's own clock, so verify_all's 'at' is not the run's time. In the scratch tree:
+Applied_run hands run_step a verify built on the wall clock instead of the run's own clock, so verify_all's 'at' is not the run's time. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1362,1 +1362,1 @@
--verify=wiring.verify_for(now),
-+verify=wiring.verify_for(m1.utc_now),  # voc-eval2 break
+@@ -1420,7 +1420,7 @@
+     if step == RESUME:
+         return resume_step(store, m2_store, apply=True, holder=holder, now=now,
+                            opening=opening.resumed_opening_for(steps))
+-    return run_step(store, m2_store, dry_run, apply=True, holder=holder, now=now, verify=wiring.verify_for(now),
++    return run_step(store, m2_store, dry_run, apply=True, holder=holder, now=now, verify=wiring.verify_for(m1.utc_now),  # voc-eval2 break
+                     opening=opening.held_opening_for(steps, hold_max_seconds=hold_max))
 ```
 
 ## Red
 
 ```
-____________ test_the_runs_verify_reads_the_runs_clock_when_it_runs ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:123: in test_the_runs_verify_reads_the_runs_clock_when_it_runs
-    assert world.log[-1] == ('verify', HOLDER, DEFAULT, NOW.isoformat())
-E   AssertionError: assert ('verify', 'm...352423+00:00') == ('verify', 'm...:00:00+00:00')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:123: in test_the_runs_verify_reads_the_runs_clock_when_it_runs
+E   AssertionError: assert ('verify', 'm...362164+00:00') == ('verify', 'm...:00:00+00:00')
 E     
-E     At index 3 diff: '2026-12-16T12:00:00.352423+00:00' != '2026-12-15T21:00:00+00:00'
+E     At index 3 diff: '2026-12-17T12:00:00.362164+00:00' != '2026-12-15T21:00:00+00:00'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_runs_verify_reads_the_runs_clock_when_it_runs
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_runs_verify_reads_the_runs_clock_when_it_runs
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_runs_verify_reads_the_runs_clock_when_it_runs
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ## Reasons
@@ -82,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: b780d41586de47f8c190ed0dc06604f2b6df690b1acdefdef7fea395085b173c
+digest: 5de1e973105bf0bfb6297bc665d621b1b2f8f5feeb2ef7e3ab37e7108b3e6d90
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Each run below is this command with `--reporter=verbose` appended (it prints eac
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/lib/stacks/retention-worker.ts`, the default slug's guard is read with `status` too (`DEFAULT_GUARD_ATTRIBUTES` gains it): the recorded break, refitted on its line at train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a); restored and checked.
+The default slug's guard is read with status too.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stacks/retention-worker.ts
 --- a/voc-datalake/lib/stacks/retention-worker.ts
 +++ b/voc-datalake/lib/stacks/retention-worker.ts
-@@ -183,7 +183,7 @@
+@@ -194,7 +194,7 @@
   *  workspace, the worker reads the freeze row and, under it, the mark (`migrating_default`), and the reverse reach reads
   *  the mark strictly (`_as_the_deployment`): the grants below already cover both reads. */
  const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 -const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
-+const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'] as const;  // voc-eval3 break
++const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'] as const;  // voc-eval break
  /** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-
   * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
   * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
@@ -50,35 +50,41 @@ diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stac
 ## Red
 
 ```
-   → expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
+     × reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 49 skipped (50)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
 AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
 - Expected
 + Received
-    120|       .toStrictEqual([['dynamodb:GetItem', DEFAULT_GUARD_READ_CONDITIO…
++           "status",
+ ❯ lib/stacks/processing-stack-retention.test.ts:120:8
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `retention-worker.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 49 skipped (50)
-```
-
-```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 49 skipped (50)
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 49 skipped (50)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 49 skipped (50)
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 49 skipped (50)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 49 skipped (50)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ## Reasons
@@ -95,3 +101,4 @@ The worker's reads policy names the guard's three attributes only: CDK's own syn
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.345.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 at 4eb4d7caf with voc-mp-g's sk fix applied (unstaged): the fix edited this test's file (its participants index pin), which moved its digest. The Break is the earlier verdict's own; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

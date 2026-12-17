@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
-digest: 195362a0a652ba416ec17c435ae1cdaee7476140855f25a0f5efec5e126cdc59
+digest: 3397dcffca4a63b4dd8530a2ae3cfaacb1d45141e7d1e3f1fb45d88636dcfe7e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-The run records are queried eventually consistent instead of strongly consistent on every page. In the scratch tree:
+The run records are queried eventually consistent instead of strongly consistent on every page. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_wiring.py b/voc-datalake/scripts/workspaces/migration_wiring.py
 --- a/voc-datalake/scripts/workspaces/migration_wiring.py
 +++ b/voc-datalake/scripts/workspaces/migration_wiring.py
-@@ -75,1 +75,1 @@
+@@ -76,7 +76,7 @@
+     for _page in range(max_pages):
+         request: dict[str, Any] = {'KeyConditionExpression': '#pk = :pk', 'ExpressionAttributeNames': {'#pk': 'pk'},
+                                    'ExpressionAttributeValues': {':pk': m2.MIGRATION_RUNS_PARTITION},
 -                                   'ConsistentRead': True}
 +                                   'ConsistentRead': False}  # voc-eval2 break
+         if start:
+             request['ExclusiveStartKey'] = dict(start)
+         response = aggregates.query(**request)
 ```
 
 ## Red
 
 ```
-_ test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py:94: in test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
-    assert [request.get('ConsistentRead') for request in requests] == [True, True]
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py F               [100%]
+voc-datalake/lambda/shared/test/test_migration_wiring.py:94: in test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
 E   assert [False, False] == [True, True]
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
-============================== 1 failed in 0.54s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_wiring.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_run_records_are_read_strongly_consistent_every_page_and_never_past_the_cap
-============================== 1 passed in 0.51s ===============================
-```
-
-```
-============================== 1 passed in 0.50s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ## Reasons
@@ -81,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

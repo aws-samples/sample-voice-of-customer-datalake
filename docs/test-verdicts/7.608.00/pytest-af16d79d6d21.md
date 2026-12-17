@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/flow/test/test_plan_check_wiring.py::test_the_runtime_keeps_the_rounds_it_read_once_the_run_is_at_a_person_for_the_run_monitor
-digest: f0d03714e1ee776e947849abe62b944bec5e452057c3712be32ce5f1288bbdba
+digest: f4949d19bb22bf9d93e7e1d04efa3432c9bfd23fd92c43aa6cd3b80ec4379601
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     Right contains 2 more items, first extra item: ('task-2', 'request_changes')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/flow/test/test_plan_check_wiring.py::test_the_runtime_keeps_the_rounds_it_read_once_the_run_is_at_a_person_for_the_run_monitor
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.78s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_plan_check_wiring.py::test_the_runtime_keeps_the_rounds_it_read_once_the_run_is_at_a_person_for_the_run_monitor
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 1.67s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_plan_check_wirin
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

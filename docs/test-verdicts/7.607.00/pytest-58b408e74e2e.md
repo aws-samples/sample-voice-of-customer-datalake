@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_never_reaches_a_kiro_model_the_table_does_not_name
-digest: 3be333c5b788ba6eceff693fdf86790b01ce09222dde5396455d39bf5d8bf301
+digest: 4f118486bf01675cbd0373b510b1a15cebf814942c1b3f3d008a6ce69a6cb877
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     At index 0 diff: ['mode', 'model', 'effortLevel'] != ['mode', 'model']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_never_reaches_a_kiro_model_the_table_does_not_name
-============================== 1 failed in 0.24s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_never_reaches_a_kiro_model_the_table_does_not_name
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.20s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_k
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

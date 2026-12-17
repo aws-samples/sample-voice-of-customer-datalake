@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_of_no_time_is_refused
-digest: 28d9397fe6e08ee32f48811548926a0b2e225943d48755dcf9f8d5a4d73971b2
+digest: 648b05a7fa91582c145c30e346476d32cdbee49daab7a0410edb3702834e22bb
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `return 0 < hold_max_se
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -897,7 +897,7 @@
+@@ -904,7 +904,7 @@
  def hold_max_valid(hold_max_seconds: int) -> bool:
      """Whether ``--hold-max`` is a hold the run may take: more than none, at most ``HOLD_MAX_CAP_SECONDS``
      (precondition (d)). The command line refuses any other before any read, and ``hold_until_for`` raises."""
@@ -48,35 +48,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_hold.py F                   [100%]
-voc-datalake/lambda/shared/test/test_migrate_hold.py:76: in test_a_hold_of_no_time_is_refused
-voc-datalake/lambda/shared/test/test_migrate_hold.py:71: in _too_long
+______________________ test_a_hold_of_no_time_is_refused _______________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py:76: in test_a_hold_of_no_time_is_refused
+    _too_long(script, 0)
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py:71: in _too_long
+    with pytest.raises(ValueError, match='hold_max_too_long'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
-FAILED voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_of_no_time_is_refused
-========================= 1 failed, 1 warning in 0.43s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_of_no_time_is_refused
+============================== 1 failed in 1.76s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_of_no_time_is_refused
+============================== 1 passed in 1.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 1.71s ===============================
+```
+
+```
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -85,6 +82,4 @@ voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Its red is in the file's own helper, as at its earlier record (the helper is unchanged by train 62).
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.

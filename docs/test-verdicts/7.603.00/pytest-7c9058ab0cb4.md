@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,56 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-An AWS error in the write-back stops without its error code and the counts written so far. In the scratch tree:
+An AWS error in the write-back stops without its error code and the counts written so far. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -332,1 +332,1 @@
+@@ -359,7 +359,7 @@
+     if counts.pop('lock_lost', False):
+         return {'status': m1.REFUSED, 'reason': LOCK_LOST, **counts}
+     if 'error_code' in counts:
 -        return {'status': m1.ERROR, 'reason': WRITE_BACK_ERROR, **counts}
 +        return {'status': m1.ERROR, 'reason': WRITE_BACK_ERROR} # voc-eval2 break
+     return counts
 ```
 
 ## Red
 
 ```
-______ test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts ______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:509: in test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
-    assert (report.get('status'), report.get('reason'), report.get('error_code')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:525: in test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
 E   AssertionError: {'status': 'error', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}
 E   assert ('error', 'wr..._error', None) == ('error', 'wr...ledException')
 E     
 E     At index 2 diff: None != 'TransactionCanceledException'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ## Reasons
@@ -83,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

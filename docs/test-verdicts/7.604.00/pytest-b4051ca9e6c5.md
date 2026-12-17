@@ -1,12 +1,12 @@
 ---
 item: 7.604.00
 test: voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_the_stored_result_holds_no_text_and_a_redelivery_writes_nothing
-digest: fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40
+digest: b0af5a44ab94b39db7f2fb59309ee167b4bcfdc5a6c9c2c4c132d0d39dfdf4b1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E      'problem_summary': 'shipping praise',...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_the_stored_result_holds_no_text_and_a_redelivery_writes_nothing
-======================== 1 failed, 2 warnings in 0.69s =========================
+======================== 1 failed, 2 warnings in 0.74s =========================
 ```
 
 ## Green
@@ -73,19 +73,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_idempotency_outcome.py .         [100%]
-======================== 1 passed, 2 warnings in 0.66s =========================
+======================== 1 passed, 2 warnings in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_idempotency_outcome.py .         [100%]
-======================== 1 passed, 2 warnings in 0.65s =========================
+======================== 1 passed, 2 warnings in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_idempotency_outcome.py .         [100%]
-======================== 1 passed, 2 warnings in 0.69s =========================
+======================== 1 passed, 2 warnings in 0.70s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/processor/test/test_idempotency_outcome.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's train 65 (7.604.00 at 4876bdbff, voc-mp-d's 7.627.00 renumbered). The break is one of the product breaks this test was pre-judged on at 3b1e6fb28 or 27f27ac7a (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

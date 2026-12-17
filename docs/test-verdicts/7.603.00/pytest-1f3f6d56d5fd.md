@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/api/test/test_freeze_consent_replace.py::test_under_the_freeze_a_consent_replacing_a_frozen_grant_refuses_with_the_freezes_503[the-marked-workspaces]
-digest: acdf87ab5f1d8d0892befeb5ae2227c499cd9162fe3d69e9cc058fa4cf4bc9e3
+digest: cd42b8e66825a6f48c6cb5db508e33b14a35188b046cc9ed82d35bbdd9f1a391
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the consent never checks the grant it replaces
+The consent no longer reads, under the freeze, the grant it would replace.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/mcp_oauth_consent_routes.py b/voc-datalake/lambda/shared/mcp_oauth_consent_routes.py
 --- a/voc-datalake/lambda/shared/mcp_oauth_consent_routes.py
 +++ b/voc-datalake/lambda/shared/mcp_oauth_consent_routes.py
-@@ -150,7 +150,7 @@
+@@ -161,7 +161,7 @@
      scope = _consented_scope(body, request)
      # The pin is checked in the workspace the sign-in is approved in (shared/mcp_workspace_pin.py ``require_pin``).
      project_id = require_pin(_projects(), body.get('project_id'), caller, context, public_error=FAILED_CONSENT)
--    _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
-+    pass  # voc-eval break
+-    checked = _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
++    checked = None  # voc-eval break
      now = _now()
-     store.put_grant(_projects(), grants.grant_item(
-         subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
+     if not store.put_grant(_projects(), grants.grant_item(
+             subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 200 != 503
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_freeze_consent_replace.py::test_under_the_freeze_a_consent_replacing_a_frozen_grant_refuses_with_the_freezes_503[the-marked-workspaces]
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `mcp_oauth_consent_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 62 as 7.603.00 (at dd2bfd2a0, tree 25d6973d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

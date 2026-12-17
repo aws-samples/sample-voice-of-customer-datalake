@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name[hunter-9-hunter-10]
-digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
+digest: e78273b4d6a556931110fdc1dda434cf412f5b7df2cd747dd27161deb84489a2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A same-second tie breaks on the key as text (role name, then the number's digits
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -114,1 +114,1 @@
+@@ -130,1 +130,1 @@
 -    plans = [((at, int(match['number']), int(match['attempt']), int(match['plan'])), key)
 +    plans = [((at, key), key)  # voc-eval2 break
 ```
@@ -44,33 +44,33 @@ A same-second tie breaks on the key as text (role name, then the number's digits
 
 ```
 _ test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name[hunter-9-hunter-10] _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:296: in test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:313: in test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name
     assert 'The later agent.' in w.session.tools.call('read_plan', {}).text
-E   assert 'The later agent.' in '<<<DATA plan:hunter-9 1f38d779ce545944>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-9 1f38d779ce545944>>>'
-E    +  where '<<<DATA plan:hunter-9 1f38d779ce545944>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-9 1f38d779ce545944>>>' = ToolResult(text='<<<DATA plan:hunter-9 1f38d779ce545944>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-9 1f38d779ce545944>>>', error=False, finished=None, checkpoint=None, paused=False).text
-E    +    where ToolResult(text='<<<DATA plan:hunter-9 1f38d779ce545944>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-9 1f38d779ce545944>>>', error=False, finished=None, checkpoint=None, paused=False) = call('read_plan', {})
-E    +      where call = <engineering.runtime.harness.tools.ToolBox object at 0xe1e1dc237390>.call
-E    +        where <engineering.runtime.harness.tools.ToolBox object at 0xe1e1dc237390> = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='pla...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None).tools
-E    +          where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='pla...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task..._planners_plans_in_one0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-1164/test_two_planners_plans_in_one0/home').session
+E   assert 'The later agent.' in '<<<DATA plan:hunter-9 117f8ff59b9f5812>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-9 117f8ff59b9f5812>>>'
+E    +  where '<<<DATA plan:hunter-9 117f8ff59b9f5812>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A duration label s..."role": "builder",\n   "title": "Hours in a duration label"\n  }\n ]\n}\n<<<END DATA plan:hunter-9 117f8ff59b9f5812>>>' = ToolResult(text='<<<DATA plan:hunter-9 117f8ff59b9f5812>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-9 117f8ff59b9f5812>>>', error=False, finished=None, checkpoint=None, paused=False).text
+E    +    where ToolResult(text='<<<DATA plan:hunter-9 117f8ff59b9f5812>>>\n{\n "requirements": [\n  {\n   "id": "R1",\n   "text": "A ...n  }\n ]\n}\n<<<END DATA plan:hunter-9 117f8ff59b9f5812>>>', error=False, finished=None, checkpoint=None, paused=False) = call('read_plan', {})
+E    +      where call = <engineering.runtime.harness.tools.ToolBox object at 0xefa3628a2ad0>.call
+E    +        where <engineering.runtime.harness.tools.ToolBox object at 0xefa3628a2ad0> = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='pla...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None).tools
+E    +          where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='pla...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task..._planners_plans_in_one0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-2861/test_two_planners_plans_in_one0/home').session
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name[hunter-9-hunter-10]
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name[hunter-9-hunter-10]
+============================== 1 passed in 0.71s ===============================
+```
+
+```
 ============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
-```
-
-```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

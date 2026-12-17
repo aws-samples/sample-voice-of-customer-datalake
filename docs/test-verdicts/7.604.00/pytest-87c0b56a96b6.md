@@ -1,12 +1,12 @@
 ---
 item: 7.604.00
 test: voc-datalake/lambda/shared/test/test_erased_items.py::test_a_time_that_cannot_be_read_refuses[no_queued_time]
-digest: dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba
+digest: c5652a6753498d66e9ab735a8931ae406ca8d3d3fe38bc0a2c7bc414d45b2846
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A missing queued time or deleted_at no longer refuses outright: it goes to the a
 diff --git a/voc-datalake/lambda/shared/erased_items.py b/voc-datalake/lambda/shared/erased_items.py
 --- a/voc-datalake/lambda/shared/erased_items.py
 +++ b/voc-datalake/lambda/shared/erased_items.py
-@@ -125,7 +125,7 @@
+@@ -129,7 +129,7 @@
          return Judgement(tombstone=False, refused=None)
      stamp = tombstone.get('deleted_at')
      deleted, at = aware_time(stamp), (str(stamp) if stamp else None)
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py F                   [100%]
 voc-datalake/lambda/shared/test/test_erased_items.py:89: in test_a_time_that_cannot_be_read_refuses
 E   AssertionError: assert None is not None
-E    +  where None = refusal(<shared.test.test_erased_items.Rows object at 0xe4ac2e279fd0>, 'web', 'f1', None, None)
+E    +  where None = refusal(<shared.test.test_erased_items.Rows object at 0xf690cc5c9fd0>, 'web', 'f1', None, None)
 FAILED voc-datalake/lambda/shared/test/test_erased_items.py::test_a_time_that_cannot_be_read_refuses[no_queued_time]
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `erased_items.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's train 65 (7.604.00 at 4876bdbff, voc-mp-d's 7.627.00 renumbered). The break is one of the product breaks this test was pre-judged on at 3b1e6fb28 or 27f27ac7a (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

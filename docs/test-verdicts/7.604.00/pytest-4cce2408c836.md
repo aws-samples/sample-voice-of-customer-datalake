@@ -1,12 +1,12 @@
 ---
 item: 7.604.00
 test: voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_old_tombstone_reads_its_job_a_whole_source_erase_lets_a_reimport_through
-digest: ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2
+digest: e7fb25415163f2a660bee2ba3a1e8eef1652e9902100bca201221d6b10a2e431
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/proc
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_erased_item_refused.py F         [100%]
-voc-datalake/lambda/processor/test/test_erased_item_refused.py:155: in test_an_old_tombstone_reads_its_job_a_whole_source_erase_lets_a_reimport_through
+voc-datalake/lambda/processor/test/test_erased_item_refused.py:157: in test_an_old_tombstone_reads_its_job_a_whole_source_erase_lets_a_reimport_through
 E   AssertionError: assert None == {'status': 'success', 'feedback_id': '67271e70944d7062cbf8e3607cdeeadb'}
 FAILED voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_old_tombstone_reads_its_job_a_whole_source_erase_lets_a_reimport_through
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_erased_item_refused.py .         [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_erased_item_refused.py .         [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_erased_item_refused.py .         [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ voc-datalake/lambda/processor/test/test_erased_item_refused.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's train 65 (7.604.00 at 4876bdbff, voc-mp-d's 7.627.00 renumbered). The break is one of the product breaks this test was pre-judged on at 3b1e6fb28 or 27f27ac7a (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

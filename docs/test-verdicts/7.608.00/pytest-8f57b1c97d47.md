@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read
-digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
+digest: e78273b4d6a556931110fdc1dda434cf412f5b7df2cd747dd27161deb84489a2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ write_plan's size limit is doubled to 1 MiB, so a plan over 512 KiB is written. 
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -244,1 +244,1 @@
+@@ -260,1 +260,1 @@
 -        if len(body) > MAX_PLAN_BYTES:   # (write_plan never writes one the read cannot read; the read refuses one
 +        if len(body) > 2 * MAX_PLAN_BYTES:  # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ write_plan's size limit is doubled to 1 MiB, so a plan over 512 KiB is written. 
 
 ```
 _ test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:249: in test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:266: in test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read
     assert (refused.error, 'a plan is at most 512 KiB as written' in refused.text) == (True, True)
 E   assert (False, False) == (True, True)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

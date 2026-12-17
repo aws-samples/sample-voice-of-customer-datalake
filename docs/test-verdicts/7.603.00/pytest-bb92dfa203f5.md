@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
-digest: 2e20dc1a65d27d7261a878b4a667c18859b42eef97e38503fcffe9c24867bfe7
+digest: 87d135f1373ff3501d3150e3cf63e8166477a2876811d70013507b6a28dae7ea
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A deployment without the alarm reads as the check put, so a run there freezes with no check behind it instead of refusing. In the scratch tree:
+A deployment without the alarm reads as the check put, so a run there freezes with no check behind it instead of refusing. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1223,1 +1223,1 @@
+@@ -1271,7 +1271,7 @@
+             wired = self.found()
+         except (ClientError, BotoCoreError):
+             return False
 -        if wired is None or not wired.put_freeze_check(freeze_holder, due.isoformat()):
 +        if wired is not None and not wired.put_freeze_check(freeze_holder, due.isoformat()):  # voc-eval2 break
+             return False   # no alarm on this deployment (built before 7.534.00), or an AWS error
+         self.armed, self.due = freeze_holder, due
+         return True
 ```
 
 ## Red
 
 ```
-________ test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:168: in test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
-    assert script.FreezeCheckWiring(lambda: None, lambda: NOW).schedule(HOLDER) is False
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:168: in test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
 E   AssertionError: assert True is False
 E    +  where True = schedule('migration-m3-abc123')
-E    +    where schedule = FreezeCheckWiring(found=<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at ...0xe56a3888f110>, armed='migration-m3-abc123', due=datetime.datetime(2026, 12, 7, 21, 45, tzinfo=datetime.timezone.utc)).schedule
-E    +      where FreezeCheckWiring(found=<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at ...0xe56a3888f110>, armed='migration-m3-abc123', due=datetime.datetime(2026, 12, 7, 21, 45, tzinfo=datetime.timezone.utc)) = <class 'migrate_cutover.FreezeCheckWiring'>(<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at 0xe56a3888f060>, <function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at 0xe56a3888f110>)
-E    +        where <class 'migrate_cutover.FreezeCheckWiring'> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.FreezeCheckWiring
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
-============================== 1 failed in 0.44s ===============================
+E    +    where schedule = FreezeCheckWiring(found=<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at ...0xf62eead38670>, armed='migration-m3-abc123', due=datetime.datetime(2026, 12, 7, 21, 45, tzinfo=datetime.timezone.utc)).schedule
+E    +      where FreezeCheckWiring(found=<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at ...0xf62eead38670>, armed='migration-m3-abc123', due=datetime.datetime(2026, 12, 7, 21, 45, tzinfo=datetime.timezone.utc)) = <class 'migrate_cutover.FreezeCheckWiring'>(<function test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm.<locals>.<lambda> at 0
+E    +        where <class 'migrate_cutover.FreezeCheckWiring'> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.FreezeCheckWiring
+FAILED voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_wiring_puts_nothing_on_a_deployment_without_the_alarm
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_scrip
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

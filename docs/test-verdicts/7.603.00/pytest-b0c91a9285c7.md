@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/api/test/test_freeze_consent_replace.py::test_under_the_freeze_a_consent_replacing_another_workspaces_grant_goes_through
-digest: acdf87ab5f1d8d0892befeb5ae2227c499cd9162fe3d69e9cc058fa4cf4bc9e3
+digest: cd42b8e66825a6f48c6cb5db508e33b14a35188b046cc9ed82d35bbdd9f1a391
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-every replaced grant is read as the deployment's
+Every replaced grant is read as the deployment's.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/mcp_oauth_store.py b/voc-datalake/lambda/shared/mcp_oauth_store.py
 --- a/voc-datalake/lambda/shared/mcp_oauth_store.py
 +++ b/voc-datalake/lambda/shared/mcp_oauth_store.py
-@@ -44,7 +44,7 @@
+@@ -58,7 +58,7 @@
      if not isinstance(item, dict):
          return False, None
      named = item.get(gt.WORKSPACE_ATTRIBUTE)
@@ -56,7 +56,7 @@ voc-datalake/lambda/api/test/test_freeze_consent_replace.py:95: in test_under_th
 E   AssertionError: {'success': False, 'error': 'This deployment is moving into its workspace; please try again shortly.', 'code': 'deployment_moving', 'retry_after': 60}
 E   assert 503 == 200
 FAILED voc-datalake/lambda/api/test/test_freeze_consent_replace.py::test_under_the_freeze_a_consent_replacing_another_workspaces_grant_goes_through
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -66,7 +66,7 @@ After `mcp_oauth_store.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
@@ -78,10 +78,8 @@ voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +90,4 @@ voc-datalake/lambda/api/test/test_freeze_consent_replace.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 62 as 7.603.00 (at dd2bfd2a0, tree 25d6973d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

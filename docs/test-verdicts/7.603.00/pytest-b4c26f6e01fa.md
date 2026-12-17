@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
-digest: 2e20dc1a65d27d7261a878b4a667c18859b42eef97e38503fcffe9c24867bfe7
+digest: 87d135f1373ff3501d3150e3cf63e8166477a2876811d70013507b6a28dae7ea
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Unfreeze lifts the row without deleting the freeze check of the run that left it (the commit's change undone). In the scratch tree:
+Unfreeze lifts the row without deleting the freeze check of the run that left it (the commit's change undone). In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1034,1 +1034,1 @@
+@@ -1075,7 +1075,7 @@
+             return report(m1.REFUSED, reason=MARKED if store.mark_row() is not None else FREEZE_FOREIGN, **shown)
+         # no hold alarm to delete (7.540.00): unfreeze lifts only before any mark, and a hold is put only after one;
+         # the freeze check of the run that left the row goes with it (7.603.00)
 -        left = {} if store.delete_freeze_check(str(frozen['holder'])) else {'freeze_check_left': True}
 +        left = {}  # voc-eval2 break
+         return report(m1.READY, outcome=UNFROZEN, **shown, **left)
+ 
+     return m2.under_lock(store, holder, report, lift)
 ```
 
 ## Red
 
 ```
-_________ test_unfreeze_deletes_the_check_of_the_run_that_left_the_row _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:127: in test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
-    assert checks.calls == [('delete', FREEZE_ROW['holder'])]
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:127: in test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
 E   AssertionError: assert [] == [('delete', '...-m3-earlier')]
 E     
 E     Right contains one more item: ('delete', 'migration-m3-earlier')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_unfreeze_deletes_the_check_of_the_run_that_left_the_row
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_scrip
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

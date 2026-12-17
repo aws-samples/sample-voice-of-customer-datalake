@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
-digest: 195362a0a652ba416ec17c435ae1cdaee7476140855f25a0f5efec5e126cdc59
+digest: 3397dcffca4a63b4dd8530a2ae3cfaacb1d45141e7d1e3f1fb45d88636dcfe7e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-The plugins are remembered from the first read instead of read each time the route runs, so the delta's plugin_b recorded after the first ask is never seen (None both times). In the scratch tree:
+The plugins are remembered from the first read instead of read each time the route runs, so the delta's plugin_b recorded after the first ask is never seen (None both times). In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_wiring.py b/voc-datalake/scripts/workspaces/migration_wiring.py
 --- a/voc-datalake/scripts/workspaces/migration_wiring.py
 +++ b/voc-datalake/scripts/workspaces/migration_wiring.py
-@@ -95,1 +95,1 @@
+@@ -96,7 +96,7 @@
+ 
+ def plugins_for(aggregates: Any) -> Callable[[str], list[str] | None]:
+     """``OpeningSteps.plugins``: default's plugins (``enabled_plugins``), read when the route runs."""
 -    return lambda default: enabled_plugins(aggregates, default)
 +    return lambda default, _seen={}: _seen.setdefault(default, enabled_plugins(aggregates, default))  # voc-eval2 break
+ 
+ 
+ def _plugin_list(enabled: object) -> list[str] | None:
 ```
 
 ## Red
 
 ```
-___ test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked ____
-<scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py:194: in test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
-    assert (before, steps.plugins(DEFAULT)) == (None, ['plugin_b'])
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py F               [100%]
+voc-datalake/lambda/shared/test/test_migration_wiring.py:205: in test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
 E   AssertionError: assert (None, None) == (None, ['plugin_b'])
 E     
 E     At index 1 diff: None != ['plugin_b']
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
-============================== 1 failed in 0.68s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_wiring.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_the_opening_reads_defaults_plugins_from_the_run_records_when_asked
-============================== 1 passed in 0.63s ===============================
-```
-
-```
-============================== 1 passed in 0.64s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_wiring.py .               [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ## Reasons
@@ -81,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_wiring.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

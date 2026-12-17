@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-digest: 0571eb56a1acaf4f75e572d93316f0bd2c7c2154f89c4bf8aae69673a729ea46
+digest: de96edcf8e40f57c20b34edbc5b88c95fb799389f77fdc7a857b92d2a4229ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-_lift no longer keeps the freeze when a function carries the switch at the run's end, so it deletes the row. (Refitted on the carried tree: Only the trailing comment's version tag changed (7.619.00 -> 7.603.00); the pre-judge broke the same rule before the line moved.) In the scratch tree:
+_lift no longer keeps the freeze when a function carries the switch at the run's end, so it deletes the row. (Refitted on the carried tree: Only the trailing comment's version tag changed (7.619.00 -> 7.603.00); the pre-judge broke the same rule before the line moved.) In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -400,1 +400,1 @@
+@@ -404,7 +404,7 @@
+             # no routes and default read-only (the GO agent's 00:4x)
+             print('a mark exists: the freeze row stays, for the opening of writes or the rollback', file=sys.stderr)
+             return False, KEPT_MARKED
 -        if store.projects_switch_on():   # deployed during the run: lifted, nobody's keys would serve (7.603.00)
 +        if store.projects_switch_on() is None:  # voc-eval2 break
+             print("a function carries the projects' switch: the freeze row stays; redeploy without it, then unfreeze",
+                   file=sys.stderr)
+             return False, KEPT_SWITCH_ON
 ```
 
 ## Red
 
 ```
-_ test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:357: in test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-    assert (lifted, why) == (False, 'kept_projects_switch_on')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:361: in test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
 E   AssertionError: assert (True, None) == (False, 'kept...ts_switch_on')
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-============================== 1 failed in 0.43s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-============================== 1 passed in 0.39s ===============================
-```
-
-```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/board/test/test_flow_ops.py::test_the_board_takes_no_fix_before_the_plan_check_passes_then_the_coordinators
-digest: 5250c308e4dd06fea8cf02ba0b9c89d72128933d892ec9210f58ffe39c8fe6ce
+digest: 62a2989889d26e2484dc4fced2d7deabba9d01dc8bc4338c7b06861e70b452fa
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -51,24 +51,24 @@ E
 E     At index 0 diff: '' != 'go'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_flow_ops.py::test_the_board_takes_no_fix_before_the_plan_check_passes_then_the_coordinators
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 1.89s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_flow_ops.py::test_the_board_takes_no_fix_before_the_plan_check_passes_then_the_coordinators
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.82s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_flow_ops.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

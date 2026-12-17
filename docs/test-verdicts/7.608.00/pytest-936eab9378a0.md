@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done
-digest: 25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d
+digest: e78273b4d6a556931110fdc1dda434cf412f5b7df2cd747dd27161deb84489a2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Every reviewer role, the plan reviewer too, must name a submitted patch to appro
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/review_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/review_tools.py
-@@ -260,1 +260,1 @@
+@@ -266,1 +266,1 @@
 -    elif context.role == REVIEWS_A_PATCH:
 +    elif context.role in REVIEW_ROLES:  # voc-eval2 break
 ```
@@ -44,12 +44,12 @@ Every reviewer role, the plan reviewer too, must name a submitted patch to appro
 
 ```
 ____ test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done ____
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:318: in test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:335: in test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done
     assert 'is for a plan you read: read it with read_plan first' in unread.text
 E   assert 'is for a plan you read: read it with read_plan first' in "write_review refused: your task names no submitted patch, so there is no change to read: write_review could_not_review, saying so (a commit reviewer's task names the fixer's or builder's patch)"
 E    +  where "write_review refused: your task names no submitted patch, so there is no change to read: write_review could_not_review, saying so (a commit reviewer's task names the fixer's or builder's patch)" = ToolResult(text="write_review refused: your task names no submitted patch, so there is no change to read: write_review...ommit reviewer's task names the fixer's or builder's patch)", error=True, finished=None, checkpoint=None, paused=False).text
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done
-============================== 1 failed in 0.64s ===============================
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 5ad22071 at 76ca25ebf (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark[timeout-unknown]
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,47 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-An unknown longest timeout is taken as zero before the read after the undo, so the rollback rereads, writes back and unmarks before any stop. In the scratch tree:
+An unknown longest timeout is taken as zero before the read after the undo, so the rollback rereads, writes back and unmarks before any stop. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -313,2 +313,2 @@
--        return {'status': m1.REFUSED, 'reason': WRITE_BACK_NOT_WIRED}
+@@ -341,7 +341,7 @@
+     written back; its counts, or the stop (the counts written so far kept)."""
+     if steps.reread is None or steps.write_back is None:
+         return {'status': m1.REFUSED, 'reason': WRITE_BACK_NOT_WIRED}
 -    timeout = store.longest_timeout()
-+        return {'status': m1.REFUSED, 'reason': WRITE_BACK_NOT_WIRED}
 +    timeout = store.longest_timeout() or 0 # voc-eval2 break
+     if timeout is None:
+         return {'status': m1.REFUSED, 'reason': TIMEOUT_UNKNOWN}
+     if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
 ```
 
 ## Red
 
 ```
-_ test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark[timeout-unknown] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:500: in test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark
-    assert world.log == [f'compare:{HOLDER}:{OURS}', 'unroute:apply']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:516: in test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark
 E   AssertionError: assert ['compare:mig...-saved-links'] == ['compare:mig...nroute:apply']
 E     
 E     Left contains 4 more items, first extra item: 'reread:migration-m3-abc123:ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark[timeout-unknown]
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark[timeout-unknown]
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark[timeout-unknown]
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -84,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

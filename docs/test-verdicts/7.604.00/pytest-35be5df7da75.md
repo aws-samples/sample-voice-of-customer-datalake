@@ -1,12 +1,12 @@
 ---
 item: 7.604.00
 test: voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_workspace_tombstone_reads_its_workspaces_job_when_the_deployments_has_none
-digest: dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba
+digest: c5652a6753498d66e9ab735a8931ae406ca8d3d3fe38bc0a2c7bc414d45b2846
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,17 +30,17 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-An old tombstone reads only the deployment's job partition, never its workspace's.
+An old workspace tombstone's job is read only in the deployment's partition.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/erased_items.py b/voc-datalake/lambda/shared/erased_items.py
 --- a/voc-datalake/lambda/shared/erased_items.py
 +++ b/voc-datalake/lambda/shared/erased_items.py
-@@ -108,7 +108,7 @@
-         return KIND_RETENTION if tombstone.get('mode') == MODE_RETENTION else None
-     ws = tombstone.get('workspace_id')
-     # a workspace's job partition (ws_repo ``erasure_job_pk``'s key; a scope is built only in the layer)
--    partitions = [ERASURE_JOB_PK, *([f'WS#{ws}#{ERASURE_JOB_PK}'] if isinstance(ws, str) and ws else [])]
+@@ -112,7 +112,7 @@
+         scope = None
+     # the deployment's job partition, then the item's workspace's (ws_repo ``erasure_job_pk``: where
+     # shared/erasure_jobs.py writes the job; no erasure_jobs import on the processor's path)
+-    partitions = [ERASURE_JOB_PK, *([erasure_job_pk(scope)] if scope is not None else [])]
 +    partitions = [ERASURE_JOB_PK]  # voc-eval break
      for partition in partitions:
          job = read({'pk': partition, 'sk': job_id}, JOB_ATTRIBUTES)
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py F                   [100%]
 voc-datalake/lambda/shared/test/test_erased_items.py:73: in test_an_old_workspace_tombstone_reads_its_workspaces_job_when_the_deployments_has_none
 E   AssertionError: assert Refusal(kind=None, deleted_at='2026-12-15T12:00:00+00:00') is None
-E    +  where Refusal(kind=None, deleted_at='2026-12-15T12:00:00+00:00') = refusal(<shared.test.test_erased_items.Rows object at 0xe89f95bb1fd0>, 'web', 'f1', 'ws_01M98602E47SBH5HYT2TQGZP8M', datetime.datetime(2026, 12, 15, 12, 5, tzinfo=datetime.timezone.utc))
+E    +  where Refusal(kind=None, deleted_at='2026-12-15T12:00:00+00:00') = refusal(<shared.test.test_erased_items.Rows object at 0xfbc5fc521fd0>, 'web', 'f1', 'ws_01M98602E47SBH5HYT2TQGZP8M', datetime.datetime(2026, 12, 15, 12, 5, tzinfo=datetime.timezone.utc))
 FAILED voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_workspace_tombstone_reads_its_workspaces_job_when_the_deployments_has_none
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -66,7 +66,7 @@ After `erased_items.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
@@ -78,7 +78,7 @@ voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_erased_items.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's train 65 (7.604.00 at 4876bdbff, voc-mp-d's 7.627.00 renumbered). The break is one of the product breaks this test was pre-judged on at 3b1e6fb28 or 27f27ac7a (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

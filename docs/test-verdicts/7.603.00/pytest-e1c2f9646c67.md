@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_freeze_check_left_by_an_aws_error_is_said
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 46489e50f
+tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,56 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A rollback whose freeze check delete failed reports freeze_check_left false, so the check left behind is no longer said. In the scratch tree:
+A rollback whose freeze check delete failed reports freeze_check_left false, so the check left behind is no longer said. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -355,1 +355,1 @@
+@@ -383,7 +383,7 @@
+         return report(m1.REFUSED, reason=FREEZE_NOT_LIFTED, **shown)
+     alarm = {} if store.delete_hold_schedule(freeze_holder) else {'hold_alarm_left': True}
+     # 7.603.00 (j): the freeze check of a run that left the row with no hold goes with it too
 -    check = {} if store.delete_freeze_check(freeze_holder) else {'freeze_check_left': True}
 +    check = {} if store.delete_freeze_check(freeze_holder) else {'freeze_check_left': False}  # voc-eval2 break
+     return report(m1.READY, outcome=ROLLED_BACK, freeze_lifted=True, saved_links_dropped=dropped['dropped'],
+                   **shown, **alarm, **check)
 ```
 
 ## Red
 
 ```
-_______________ test_a_freeze_check_left_by_an_aws_error_is_said _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:377: in test_a_freeze_check_left_by_an_aws_error_is_said
-    assert (report.get('outcome'), report.get('freeze_check_left')) == ('rolled_back', True)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:393: in test_a_freeze_check_left_by_an_aws_error_is_said
 E   AssertionError: assert ('rolled_back', False) == ('rolled_back', True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_freeze_check_left_by_an_aws_error_is_said
-============================== 1 failed in 0.53s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_freeze_check_left_by_an_aws_error_is_said
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_freeze_check_left_by_an_aws_error_is_said
-============================== 1 passed in 0.42s ===============================
-```
-
-```
-============================== 1 passed in 0.42s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ## Reasons
@@ -82,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
