@@ -20,12 +20,22 @@ the platform package version.
 
 ## [7.610.00] - 2026-12-16
 
-M3 on b- and the owner's follow-ups: M3's applied run no longer refuses under its own freeze, and a failed
-retention run names its error; M1 refuses while voc-projects' TTL is off, without ever closing every way out of a
-freeze; the final go reads every page of its gate records and findings, and its GO rests on those reads in code;
-main's 7.09.03 ported (a text score DynamoDB could not hold).
+M3 on b- and the owner's follow-ups: an erasure by email no longer fails at the participants phase; M3's applied
+run no longer refuses under its own freeze, and a failed retention run names its error; M1 refuses while
+voc-projects' TTL is off, without ever closing every way out of a freeze; the final go reads every page of its gate
+records and findings, and its GO rests on those reads in code; main's 7.09.03 ported (a text score DynamoDB could
+not hold).
 
 ### Fixed
+
+- **An erasure by email failed at the participants phase on every deployment** (`lib/stacks/retention-participants.ts`,
+  `QueryParticipantPeopleIndex`; the Mac VoC's find on b-, 12-16): IAM refused the retention job's read of the
+  participants' people index (gsi1, `PEOPLE` and `WS#<id>#PEOPLE`), because the grant's `dynamodb:Attributes` left out
+  the table's sort key `sk`, and DynamoDB counts every key attribute of the table and the index in a Query on an index.
+  So every erasure by email, the deployment's and a workspace's, stopped there with the job failed, and no erasure
+  had run past that phase anywhere to show it. The grant now lists `pk`, `sk`, `gsi1pk` and `gsi1sk`, still a Query
+  on those two partitions only, for the person's key alone. An operator whose erasure by email failed should run it
+  again after upgrading.
 
 - **A failed retention run says why** (`jobs/retention/handler.py`): its failure log now names the ClientError's error
   code and the API operation, beside its type, never a value or a key. An operator can tell an AccessDenied from a
@@ -165,6 +175,13 @@ main's 7.09.03 ported (a text score DynamoDB could not hold).
 
 ### Tests
 
+- `app-dynamodb-attributes-keys.test.ts` (new): across the whole app with every feature on, every Allow with a
+  `dynamodb:Attributes` condition lists every key attribute of each table it grants on and, for an index, that
+  index's, read from the synthesized tables' key schemas (red on the people index grant before this release).
+  `retention-policy-evaluation.test.ts`: the evaluator counts a request's `dynamodb:Attributes` as DynamoDB does, the
+  attributes it names plus its table's and index's keys, and the people index Query, as the job sends it in a
+  workspace and in the deployment, is allowed (denied by the old list). `processing-stack-retention.test.ts`: the
+  people index statement lists the four keys.
 - `test_freeze_consent_replace.py`: without the freeze a consent reads no grant it would replace; under it, it reads
   one.
 - `test_freeze_consent_replace_reads.py`: a consent the handler lets through logs and counts no refusal; an unreadable

@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
+import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import {
   IamPolicySchema, RawIamStatementSchema, globMatches, isAttachedToRole, managedPolicies,
@@ -58,10 +59,47 @@ function retentionStatements(template: Template): Statement[] {
 const ConditionSchema = z.record(z.string(), z.record(z.string(), z.union([z.string(), z.array(z.string())])));
 const NEGATED = /^(StringNot|ArnNot|NumericNotEquals|DateNotEquals)/;
 
-/** The values the request sends for a condition key (none: undefined). */
+const KeySchema = z.array(z.object({ AttributeName: z.string() }));
+const TableKeysSchema = z.looseObject({
+  Type: z.literal('AWS::DynamoDB::Table'),
+  Properties: z.looseObject({
+    KeySchema, GlobalSecondaryIndexes: z.array(z.looseObject({ IndexName: z.string(), KeySchema })).optional(),
+  }),
+});
+
+/** Every VocCoreStack table's key attributes, and each of its indexes', by the table's logical id (7.610.00). */
+function coreTableKeys(): Map<string, { keys: string[]; indexes: Map<string, string[]> }> {
+  const names = (schema: z.infer<typeof KeySchema>) => schema.map((key) => key.AttributeName);
+  // With the engineering agents on, so the engineering build's tables are there too.
+  return new Map(Object.entries(synthCoreTemplate({ engineeringAgents: true }).toJSON().Resources ?? {})
+    .flatMap(([id, resource]) => {
+    const table = TableKeysSchema.safeParse(resource);
+    return table.success ? [[id, { keys: names(table.data.Properties.KeySchema), indexes: new Map(
+      (table.data.Properties.GlobalSecondaryIndexes ?? []).map((index) => [index.IndexName, names(index.KeySchema)])) }]]
+      : [];
+  }));
+}
+
+let tableKeys: ReturnType<typeof coreTableKeys> | undefined;
+
+/** The key attributes DynamoDB counts in a request's `dynamodb:Attributes` beside the ones it names (7.610.00, the
+ *  AWS rule: "all of the primary key and index key attributes for the table and any secondary indexes"): its table's
+ *  keys, and for an index request that index's too; none for a table this build does not hold. */
+function keysOf(request: Request): string[] {
+  tableKeys ??= coreTableKeys();
+  // VocCoreStack names a table `<Name>Table<hash>` (the processing fixture's dependency stack, `<Name><hash>`).
+  const table = [...tableKeys].find(([id]) => new RegExp(`^${request.table ?? '-'}(Table)?[0-9A-F]{8}$`).test(id))?.[1];
+  if (table === undefined) return [];
+  return [...table.keys, ...(request.index === undefined ? [] : table.indexes.get(request.index) ?? [])];
+}
+
+/** The values the request sends for a condition key (none: undefined). For `dynamodb:Attributes`, DynamoDB's rule:
+ *  the attributes it names and every key attribute of its table and index (`keysOf`). */
 function askedValues(conditionKey: string, request: Request): readonly string[] | undefined {
   if (conditionKey === 'dynamodb:LeadingKeys') return request.key === undefined ? undefined : [request.key];
-  if (conditionKey === 'dynamodb:Attributes') return request.attributes;
+  if (conditionKey === 'dynamodb:Attributes') {
+    return request.attributes === undefined ? undefined : [...new Set([...request.attributes, ...keysOf(request)])];
+  }
   const sent = request.context?.[conditionKey];
   return sent === undefined ? undefined : [sent];
 }
@@ -193,6 +231,12 @@ const EVERY_BUILD: readonly Request[] = [
   { what: 'the asks\' listing\'s senders', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1', key: 'ASKS',
     attributes: ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'], context: SPECIFIC },
   { what: 'an ask\'s record', action: 'dynamodb:PutItem', table: 'Aggregates', key: 'AUDIT#tombstone#asks' },
+  // (7.610.00, the Mac VoC's 22:14 on b-) An erasure by email's people index read (lambda/jobs/retention/participants.py
+  // `_indexed`): the person's key alone projected, in a workspace and in the deployment.
+  { what: 'a workspace\'s people index', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1',
+    key: `WS#${WS}#PEOPLE`, attributes: ['pk'], context: SPECIFIC },
+  { what: 'the deployment\'s people index', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1',
+    key: 'PEOPLE', attributes: ['pk'], context: SPECIFIC },
   { what: 'an ask\'s sender\'s address removed', action: 'dynamodb:UpdateItem', table: 'Participants',
     key: 'ASK#ask_0123456789abcdef', attributes: ['pk', 'sk', 'created_by_email'], context: NONE },
   // The participant erasure's audit puts and deletes.

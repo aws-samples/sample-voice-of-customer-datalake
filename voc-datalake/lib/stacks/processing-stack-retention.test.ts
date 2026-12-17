@@ -381,10 +381,11 @@ describe('voc-retention worker', () => {
   it('reads the participants\' people index for its key alone, and a participant\'s tombstone only (7.72.00)', () => {
     const ws = `WS#ws_${'?'.repeat(26)}`;
     const json = JSON.stringify(template.toJSON());
-    // The people index's Query: its partitions, the key it reads and the index keys only, SPECIFIC_ATTRIBUTES required.
+    // The people index's Query: its partitions, the key it reads and the table's and index's keys only (the table's sk
+    // too since 7.610.00: DynamoDB counts every key attribute), SPECIFIC_ATTRIBUTES required.
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PEOPLE', `${ws}#PEOPLE`] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'gsi1pk', 'gsi1sk'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }));
     // The GetItem of a participant's tombstone the workspace layer's put asks back (ALL_OLD on a taken key).

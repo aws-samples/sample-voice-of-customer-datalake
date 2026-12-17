@@ -48,10 +48,12 @@ const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*', `WS#${WORKSPACE_ID_PATTERN}#
 const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
 /** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
  * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
- * person whose erasure was cut after its guard went is still found. */
+ * person whose erasure was cut after its guard went is still found. `dynamodb:Attributes` names every key attribute of
+ * the table and the index (7.610.00: DynamoDB counts them all in a Query on an index, so a list without the table's
+ * `sk` refused this Query and failed every erasure by email at its participants phase). */
 const PARTICIPANT_PEOPLE_INDEX = 'gsi1';
 const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`];
-const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'gsi1pk', 'gsi1sk'];
+const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk'];
 /** The asks' listings on the same index (`ASKS`, lambda/shared/participants_asks.py `ASKS_PARTITION`, and since
  * 7.481.00 each workspace's `WS#{one id}#ASKS`): an erasure by email reads each ask's key and its sender's address, and
  * removes an erased sender's (lambda/jobs/retention/participants.py `_scoped_asks_page`); the index's keys too (the
