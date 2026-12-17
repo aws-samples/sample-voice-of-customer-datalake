@@ -91,11 +91,11 @@ HELD_AFTER_WAIT: Final = 'held_after_wait'
 LOCKED_OUT: Final = 'locked_out'
 
 
-def _take_once(table: Any, run: dict[str, Any], now: datetime, *, mark: bool, workspaces: Any) -> None:
+def _take_once(table: Any, run: dict[str, Any], now: datetime, *, workspaces: Any) -> None:
     """One try: the lock taken, then, M3's hold standing (read only now, the lock free), freed again and
     ``MigrationLockHeld`` (a hold is no holder of the lock: nothing to mark wanted). A failed read of the row
     frees the lock and raises (fails closed, never read as not held: the job fails, named, and an admin reruns it)."""
-    migration_lock.take(table, holder_id(run), now, mark=mark)
+    migration_lock.take(table, holder_id(run), now)   # a refused try marks the lock wanted
     if workspaces is None:
         return
     try:
@@ -110,15 +110,15 @@ def _take_once(table: Any, run: dict[str, Any], now: datetime, *, mark: bool, wo
 
 
 def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
-         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,
+         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES,
          now: Callable[[], datetime] = lambda: datetime.now(UTC), workspaces: Any = None) -> str:
     """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
     not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
     ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
-    has it. At most ``tries`` tries (``MAX_TRIES``; every caller asks them all since 7.612.00, a daily window starting
-    too). A refused try marks the lock as wanted (shared/migration_lock.py: a migration step, and the gone-copies job,
-    yields to it before its next page or record) unless ``mark`` is False (no caller asks that since 7.612.00: a window
-    starting marks too, so a holder that yields lets it run that day). With ``workspaces`` (voc-workspaces), a lock
+    has it. At most ``tries`` tries, never more than ``MAX_TRIES`` (the one caller, the handler, asks them all;
+    ``tries`` stays so a test can bound a wait without patching the module). Every refused try marks the lock wanted
+    (shared/migration_lock.py: a migration step, and the gone-copies job, yields to it before its next page or record);
+    since 7.612.00 a daily window starting marks too, so ``mark`` is gone. With ``workspaces`` (voc-workspaces), a lock
     taken while M3's hold stands is freed and the try is refused (``_take_once``). An AWS error raises (the run fails as
     for any other read)."""
     if not holds(run):
@@ -126,7 +126,7 @@ def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
     tries = max(1, min(tries, MAX_TRIES))
     for attempt in range(tries):
         try:
-            _take_once(table, run, now(), mark=mark, workspaces=workspaces)
+            _take_once(table, run, now(), workspaces=workspaces)
         except migration_lock.MigrationLockHeld:
             if attempt == tries - 1 or not time_left():
                 break

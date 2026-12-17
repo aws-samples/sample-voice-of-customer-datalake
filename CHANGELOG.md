@@ -69,6 +69,10 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   window taking the lock late hands over holding it and runs next),
   red on the code before it; test_retention_deferred_by_migration.py's skip under the migration's lock, its sleep
   stubbed.
+- **The job yields only while a next record exists:** it checks the mark before each record rather than after it,
+  so a waiter marking the lock during the last record finds it freed by the job's finish, never a yield, a
+  hand-over and a wait for nothing (test_erase_gone_copies.py, red before it). migration_hold.py `take`'s `mark`
+  is gone (every try marks since this release); `tries` stays, bounded by `MAX_TRIES`, so a test can bound a wait.
 - **A run that faults under the lock keeps its TTL warning in its record** (7.610.00's follow-up): a begun step 7 of
   M3's `resume` or M4's rollback that read voc-projects' TTL off and then faulted recorded only its error code, so
   the record lost the one sign it had gone on with the TTL off. M2's `Reporter.note` (scripts/workspaces/
@@ -140,6 +144,10 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   apart) and marks it wanted, so it runs the same day once a holder that yields (M2's steps, this job) frees it; it
   still skips its day only when the holder never yields (M3's steps, its hold). An invocation that waits is billed
   while it sleeps.
+- **M2's steps stop at a daily window's time:** a window now marks the lock on every refused try, and an M2 step that
+  meets the mark stops with `erasure_waiting`, its checkpoint kept. On a deployment with daily windows, a step
+  running at the window's time stops each day: start it again after the window has run (its `AUDIT#retention`
+  row); it resumes from its checkpoint (docs/multi-workspace.md, M2's copy steps).
 
 ## [7.611.00] - 2026-12-17
 

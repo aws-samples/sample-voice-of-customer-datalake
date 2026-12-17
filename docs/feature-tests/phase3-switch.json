@@ -298011,6 +298011,36 @@
               "docs/test-verdicts/7.612.00/exemption.md": "6cf256e3d101cbc554cbb5e67d0c2a222c4f9124f80741ff617db7e14f685dc5"
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_job_at_its_last_record_never_yields_for_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e00942d507a66c91d3c119e98b1ad2ea192dc4a87f7f8cd471243e2c29f5bdba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_waiter_and_the_time_out_at_one_record_yield_the_lock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e00942d507a66c91d3c119e98b1ad2ea192dc4a87f7f8cd471243e2c29f5bdba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_yield_across_a_page_boundary_resumes_at_the_next_pages_first_part",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e00942d507a66c91d3c119e98b1ad2ea192dc4a87f7f8cd471243e2c29f5bdba",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

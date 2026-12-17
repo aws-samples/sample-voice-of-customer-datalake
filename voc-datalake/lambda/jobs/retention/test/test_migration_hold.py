@@ -52,14 +52,16 @@ def test_a_run_of_the_deployments_scope_holds_it_a_workspaces_job_does_not():
 def test_a_held_lock_is_tried_again_until_it_is_freed():
     table, slept, tries = MagicMock(), [], []
 
-    def take(_table, holder, _now, *, mark):
-        tries.append((holder, mark))
+    def take(_table, holder, _now, **asked):
+        tries.append((holder, asked.get('mark', 'its default')))
         if len(tries) < 3:
             raise migration_lock.MigrationLockHeld
 
     with patch.object(migration_lock, 'take', take):
         assert migration_hold.take(table, _run(), lambda: True, sleep=slept.append) == migration_hold.HELD_AFTER_WAIT
-    assert tries == [('erasure-r1', True)] * 3  # a run that waits marks the lock as wanted at each refused try
+    # a run that waits marks the lock as wanted at each refused try: never asked mark=False, so migration_lock.take's
+    # own default (mark=True) holds
+    assert tries == [('erasure-r1', 'its default')] * 3
     assert slept == [migration_hold.WAIT_SECONDS] * 2
 
 

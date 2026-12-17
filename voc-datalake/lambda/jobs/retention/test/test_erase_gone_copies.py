@@ -1029,3 +1029,56 @@ def test_a_window_taking_the_lock_late_hands_over_holding_it_and_runs_next(aws, 
     worker_context.get_remaining_time_in_millis.return_value = 900_000
     assert handler.handle_event(handed, worker_context)['status'] == 'completed'
     assert [item['feedback_id'] for item in aws['feedback'].scan()['Items']] == []
+
+
+def test_a_job_at_its_last_record_never_yields_for_nothing(aws, worker_context, invoke_mock, monkeypatch):
+    """(7.612.00, voc-lead's 07:16) A waiter marking the lock during the last record: the job finishes, freeing the
+    lock at its end, rather than yield, hand over and wait for nothing."""
+    ws, copy = _one_erased_copy(aws)
+    _wanted_after_the_first_record(aws, monkeypatch)
+
+    result = _run(_job(aws, ws), worker_context)
+
+    assert (result.get('status'), invoke_mock.call_count, _versions(aws, copy)) == ('completed', 0, 0)
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
+
+
+def _a_waiter_and_no_time_after_the_first_record(aws: dict[str, Any], worker_context: Any,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """While the walk's first record is read, an erasure tries the lock (marking it wanted) and the invocation's
+    time runs out: both hold at the next record."""
+    _wanted_after_the_first_record(aws, monkeypatch)
+    marked = gone_copies.Walk.record
+
+    def then_no_time(walk: Any, family: str, sources: Any) -> None:
+        marked(walk, family, sources)
+        worker_context.get_remaining_time_in_millis.return_value = 1_000   # under the hand-over's reserve
+
+    monkeypatch.setattr(gone_copies.Walk, 'record', then_no_time)
+
+
+def test_a_waiter_and_the_time_out_at_one_record_yield_the_lock(aws, worker_context, invoke_mock, monkeypatch):
+    """(7.612.00, voc-eval's 08:13) The waiter's mark is read before the time: the run hands over ``yielded``, the
+    lock free, and the waiter takes it at its next try (never a hand-over that still holds what the waiter wants)."""
+    ws, _keys = _two_erased_copies(aws)
+    _a_waiter_and_no_time_after_the_first_record(aws, worker_context, monkeypatch)
+
+    assert _run(_job(aws, ws), worker_context).get('status') == 'continued'
+
+    ((_function, payload), _) = invoke_mock.call_args
+    assert payload.get('run', {}).get(gone_copies.YIELDED) is True
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))   # the waiter's next try
+
+
+def test_a_yield_across_a_page_boundary_resumes_at_the_next_pages_first_part(aws, worker_context, invoke_mock,
+                                                                             monkeypatch):
+    """(7.612.00, voc-eval's 08:13) The first record is page 1's only part: the yield before the next record carries
+    ``(2, 0)``, the next page's first part, never ``(1, 1)``."""
+    ws, _keys = _two_erased_copies(aws)
+    _wanted_after_the_first_record(aws, monkeypatch)
+
+    _run(_job(aws, ws), worker_context)
+
+    ((_function, payload), _) = invoke_mock.call_args
+    assert payload.get('run', {}).get('cursor') == {'family': 'silver', 'page': 2, 'part': 0}

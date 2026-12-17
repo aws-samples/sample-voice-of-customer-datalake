@@ -1617,8 +1617,8 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
         # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
         # page or record) lets it run that same day
-        held = migration_hold.take(aggregates_table, state, _lambda_clock(context), tries=migration_hold.MAX_TRIES,
-                                   mark=True, workspaces=tables.get(members.STORE_MEMBERS))
+        held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
+                                   workspaces=tables.get(members.STORE_MEMBERS))
         if held == migration_hold.LOCKED_OUT and starting_window:
             # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
             # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same

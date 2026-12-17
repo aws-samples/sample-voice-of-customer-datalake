@@ -47,8 +47,9 @@ delete marker of the exact key goes (``gone_copies_erased``).
 the event's workspace) and M3's freeze row is not standing (``refused``: ``frozen``); it holds the migration lock from
 its first read to its finish (``refused``: ``migration_lock_held`` when another holder has it, the lock not marked
 wanted; a first invocation's refusal fails its still-queued job row with why and frees the lock again: the
-operator starts a new job), but yields it to a waiting erasure (7.612.00, TENETS D5, as M2's steps do): after each
-record, a lock an erasure marked wanted is freed at once and the run hands over ``yielded``; that next invocation
+operator starts a new job), but yields it to a waiting erasure or daily window (7.612.00, TENETS D5, as M2's steps
+do): before each record, a lock a waiter marked wanted is freed at once and the run hands over ``yielded`` (never
+after the last record: the finish frees it then); that next invocation
 waits for the lock back (a try every ``WAIT_SECONDS``, taken only once the erasure's mark is gone, so never before
 its next try), hands over unchanged while it waits (``lock_waits``, at most ``MAX_LOCK_WAITS``: then ``Stopped:
 waited_too_long``), then reads the freeze and default again before its next record. A daily retention window
@@ -289,13 +290,22 @@ class Walk:
 
     def walk(self) -> bool:
         """Every family from the run's cursor; True when it ended, False when the invocation's time ran out (the
-        cursor then names the next record). LockLost when the lock could not be renewed after a record."""
+        cursor then names the next record) or a waiter marked the lock (``yielded``, the cursor the same). LockLost
+        when the lock could not be renewed after a record."""
         run = self.run
         for family in FAMILIES[FAMILIES.index(run['family']):]:
             if family != run['family']:
                 run['family'], run['page'], run['part'] = family, 1, 0
             for page, part, sources in records(self.workspaces, self.scope.ws, family, run['delta'],
                                                 (run['page'], run['part'])):
+                if _an_erasure_waits(self.aggregates):
+                    # (7.612.00, TENETS D5) an erasure or a daily window tried the lock: yield it before this record,
+                    # as M2's steps do before a page (so only while a next record exists: after the last, the finish
+                    # frees it), first, so a waiter never waits on a hand-over that still holds it; the hand-over
+                    # frees it and the next invocation waits for it back (``_lock_back``)
+                    run['page'], run['part'] = page, part
+                    run[YIELDED] = True
+                    return False
                 if not self.time_left():
                     run['page'], run['part'] = page, part
                     return False
@@ -303,11 +313,6 @@ class Walk:
                 run['page'], run['part'] = page, part + 1
                 if not migration_lock.renew(self.aggregates, erasure_holder(run), datetime.now(UTC)):
                     raise LockLost
-                if _an_erasure_waits(self.aggregates):
-                    # (7.612.00, TENETS D5) an erasure tried the lock meanwhile: yield it at this record, as M2's
-                    # steps do; the hand-over frees it and the next invocation waits for it back (``_lock_back``)
-                    run[YIELDED] = True
-                    return False
         return True
 
     def record(self, family: str, sources: Sequence[str]) -> None:

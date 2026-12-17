@@ -2917,7 +2917,10 @@ link's id.
       jobs. A migration step never marks (it stops rather than tries again) and another step's mark is not yielded
       to; a daily retention window's first invocation marks it too since 7.612.00 (it tries again within that
       invocation, and skips the day only if the lock is still held after its tries; its mark then lapses after
-      `WANTED_FOR`, two minutes, and a step that meets it meanwhile stops for nothing, the safe direction). An erasure
+      `WANTED_FOR`, two minutes, and a step that meets it meanwhile stops for nothing, the safe direction). **On a
+      deployment with daily retention windows, a step running at the window's time stops with `erasure_waiting`
+      each day:** start it again after the window has run (its audit row in `AUDIT#retention`, or a few minutes
+      later); it resumes from its checkpoint, nothing copied twice. An erasure
       retries only every 30 seconds, so it would seldom find the gap between two pages free on its own. Another
       holder found between pages stops the step with `migration_lock`. In both cases the checkpoint is kept and a
       rerun resumes. Each page reads the checkpoint again under the lock, and a run whose checkpoint another run of
