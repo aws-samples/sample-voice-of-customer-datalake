@@ -774,10 +774,10 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     assert script.quiet.SCHEDULE_SKIPS | {'RetentionWorkerRetentionSchedule'} == set(RECORDED_JOBS.values())
     for job, handler in _RECORDING_HANDLERS.items():
         source = (repo_root() / handler).read_text('utf-8')
-        # The call that opens the record around the branch (a `with`, or the retention window's ExitStack), never a
-        # comment or a docstring naming it.
-        assert re.search(rf"^\s*(with recorded_run|recorded\.enter_context\(deployment_run)\(.*'{job}'", source,
-                         re.MULTILINE), (job, handler)
+        # The call that opens the record around the branch (a `with`, or the retention window's ExitStack, its row kept
+        # since 7.612.00 for the lock's waits), never a comment or a docstring naming it.
+        assert re.search(rf"^\s*(\w+ = )?(with recorded_run|recorded\.enter_context\(deployment_run)\(.*'{job}'",
+                         source, re.MULTILINE), (job, handler)
     assert set(_RECORDING_HANDLERS) == set(RECORDED_JOBS)
     # 2: the agents' runs have their form since 3g3-r2b: a run may be in default's workspace (the engineering
     # scope's: shared/agent_runs_scope.py), started by a person (r2a) and by the heartbeat, whose tick walks that

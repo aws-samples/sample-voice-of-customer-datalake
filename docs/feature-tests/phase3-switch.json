@@ -298197,6 +298197,86 @@
               "docs/test-verdicts/7.612.00/exemption.md": "6cf256e3d101cbc554cbb5e67d0c2a222c4f9124f80741ff617db7e14f685dc5"
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_waiting_for_the_lock_is_no_live_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a255e9ba6fb6af062766d521cd7fe82965b083b22914d61f99d353ba9f56dea2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_m1s_quiet_check_is_ready_while_a_window_waits",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a255e9ba6fb6af062766d521cd7fe82965b083b22914d61f99d353ba9f56dea2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_that_takes_the_lock_after_waiting_is_a_live_run_again",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a255e9ba6fb6af062766d521cd7fe82965b083b22914d61f99d353ba9f56dea2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_run_waiting_for_the_migration_lock_is_not_counted",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_run_that_stops_waiting_is_counted_again",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_waiting_rows_end_is_an_end",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_mark_that_cannot_be_written_leaves_the_run_counted",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_mark_that_cannot_be_cleared_never_fails_the_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5009550bf4527d979cf81c22e467f0243500a331eda77047dc3ded330e8377c5",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

@@ -7,6 +7,7 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
+import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { allowedActions, allowedWithConditions, roleStatements } from '../test-support/iam-statements';
 import { findWorkerFunction } from '../test-support/worker-function';
 
@@ -48,11 +49,7 @@ describe('voc-radar-scan worker', () => {
       .filter((s) => s.resource.includes('Aggregates') && s.actions.includes('dynamodb:PutItem'));
     expect(puts.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
       actions: ['dynamodb:PutItem'],
-      condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#job_runs'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl'] },
-        StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
-      },
+      condition: SCHEDULED_RUN_RECORD_CONDITION,   // the run row's fields only (the one pinned list)
     }]);
   });
 

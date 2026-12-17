@@ -159,6 +159,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -254,7 +255,7 @@ from shared.retention import (
     reaches_workspaces,
 )
 from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, load_windows
-from shared.scheduled_runs import deployment_run
+from shared.scheduled_runs import RunRow, deployment_run
 from shared.source_erasure import refresh_source_lock, release_source_lock
 from shared.source_profiles import SOURCE_ID_RE
 from shared.warm_init import warm_at_init
@@ -1509,11 +1510,31 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
     now = datetime.now(UTC)
     with ExitStack() as recorded:
         try:
-            recorded.enter_context(deployment_run(tables['aggregates'], 'retention_window',
-                                                  str(context.aws_request_id), now=now, ends_by=now + RUN_DEADLINE))
+            row = recorded.enter_context(deployment_run(tables['aggregates'], 'retention_window',
+                                                        str(context.aws_request_id), now=now,
+                                                        ends_by=now + RUN_DEADLINE))
         except _AWS_ERRORS as error:
             return _not_recorded(tables, event, mode, error)
-        return _invocation(tables, event, context, mode)
+        return _invocation(tables, event, context, mode, row)
+
+
+class _WaitingRow:
+    """(7.612.00, voc-lead's 09:06) The migration lock's sleeps of a recorded window: its run row marked waiting at
+    the first (it writes none of the deployment's data while it waits, so M1's ``job_runs`` never counts it), the mark
+    cleared once the take returns (``done``). No row (an erasure records none): the sleeps only."""
+
+    def __init__(self, row: RunRow | None) -> None:
+        self.row, self.marked = row, False
+
+    def sleep(self, seconds: float) -> None:
+        if self.row is not None and not self.marked:
+            self.row.waiting(datetime.now(UTC))
+            self.marked = True
+        time.sleep(seconds)
+
+    def done(self) -> None:
+        if self.row is not None and self.marked:
+            self.row.not_waiting()
 
 
 def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception) -> dict:
@@ -1529,8 +1550,10 @@ def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, erro
     return _finish(tables['aggregates'], state, STATUS_FAILED, 'The run could not be recorded for the migration')
 
 
-def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mode: str) -> dict:
-    """One invocation's run, its hand-over cap and its version bumps (``handle_event``, inside the window's record)."""
+def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mode: str,
+                row: RunRow | None = None) -> dict:
+    """One invocation's run, its hand-over cap and its version bumps (``handle_event``, inside the window's record,
+    ``row``)."""
     state = new_run(event, mode)
     if mode == MODE_ERASE:
         _workspace_job(event, state)
@@ -1546,7 +1569,7 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
     before = (state['deleted_items'], state['deleted_radar_items'], _workspace_items(state),
               _deployment_radar_items(state))
     try:
-        return _run(tables, context, event, state)
+        return _run(tables, context, event, state, row)
     finally:
         # After deletes (a hand-over, completion or failure): cached reads move on. A job that names a workspace
         # deleted that workspace's items only: its own data_version moves (WS#{ws}#METRIC#meta), not the deployment's.
@@ -1596,8 +1619,10 @@ def _workspace_items(run: dict[str, Any]) -> int:
     return int(run.get(WORKSPACE_ITEM_COUNTER) or 0)
 
 
-def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dict[str, Any]) -> dict:
-    """Set the run up for its mode, walk its phases, and record the outcome."""
+def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dict[str, Any],
+         row: RunRow | None = None) -> dict:
+    """Set the run up for its mode, walk its phases, and record the outcome (a window's waits for the lock marked
+    on its run ``row``: ``_WaitingRow``)."""
     mode, aggregates_table = state['mode'], tables['aggregates']
     if mode == MODE_RETENTION:
         state.pop(AS_DEPLOYMENT_OF, None)   # only a default's erasure job runs so (7.469.00): a window never does
@@ -1617,8 +1642,12 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
         # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
         # page or record) lets it run that same day
-        held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
-                                   workspaces=tables.get(members.STORE_MEMBERS))
+        waits = _WaitingRow(row)
+        try:
+            held = migration_hold.take(aggregates_table, state, _lambda_clock(context), sleep=waits.sleep,
+                                       workspaces=tables.get(members.STORE_MEMBERS))
+        finally:
+            waits.done()   # counted again from here, taken or not (a window skipped is counted while it finishes)
         if held == migration_hold.LOCKED_OUT and starting_window:
             # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
             # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same

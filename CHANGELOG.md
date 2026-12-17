@@ -50,7 +50,7 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   (`Stopped: job_mismatch`), never walked.
 - **The worker yields the migration lock to a waiting erasure** (TENETS D5, as M2's steps do): it held the lock
   across every hand-over, up to `MAX_GENERATIONS` (500 invocations), so an erasure by email waited all that time.
-  After each record (at most 100 keys), a lock an erasure marked wanted is freed at once and the job hands over
+  Before each record (at most 100 keys), a lock an erasure marked wanted is freed at once and the job hands over
   `yielded`; the next invocation waits for the lock back as an erasure waits for it (a try every 30 s,
   `migration_hold.py`'s numbers), taking it only once the erasure's mark is gone, so never before the erasure's next
   try; it hands over unchanged while it waits (`lock_waits`, never a generation, at most 2,000:
@@ -69,6 +69,20 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   window taking the lock late hands over holding it and runs next),
   red on the code before it; test_retention_deferred_by_migration.py's skip under the migration's lock, its sleep
   stubbed.
+- **A waiting window is no run under way for M1:** a window starting opens its run row
+  (`MIGRATION#job_runs`, shared/scheduled_runs.py) before its first read, then, since this release, may sleep through
+  its tries for the lock (about 13 minutes under a holder that never yields), and M1's `job_runs` counted that row,
+  refusing (and with it what M1 runs then) while the window only waited. The row now stays, so the window's reads stay
+  recorded from the first, but is marked `waiting_since` at the window's first sleep and cleared once the take returns:
+  `live_runs` (M1's `job_runs_live`, M3's wait) does not count a waiting row. While marked, the window writes none of
+  the deployment's data (only the lock's wanted mark); once it holds the lock it is counted again, and the lock itself
+  makes M1 refuse (`migration_lock`) whenever it reads the lock after that; M1's check is a reading at one moment either
+  way, and the lock's own take is what keeps the work apart. A mark not written leaves the row counted (the safe
+  direction); one not cleared is covered by that lock and ended by the row's end. The run rows' grant adds
+  `waiting_since` to the fields a put may write (lib/utils/scheduled-run-grant.ts, every recorded job's role). Tests,
+  red first: test_retention_recorded.py (a waiting window leaves no live row; M1's own `job_runs_live` reads 0 while it
+  waits; one that takes the lock after waiting is counted again, its row ended without the mark), test_scheduled_runs.py
+  (a waiting row is not counted, counted again once cleared, its end an end; every put's fields the grant's).
 - **The job yields only while a next record exists:** it checks the mark before each record rather than after it,
   so a waiter marking the lock during the last record finds it freed by the job's finish, never a yield, a
   hand-over and a wait for nothing (test_erase_gone_copies.py, red before it). migration_hold.py `take`'s `mark`

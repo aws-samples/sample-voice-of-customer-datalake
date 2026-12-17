@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -231,8 +232,9 @@ def test_every_put_writes_only_the_fields_its_grant_allows():
     """LOCKSTEP with lib/utils/scheduled-run-grant.ts ``SCHEDULED_RUN_ATTRIBUTES`` and ``SCHEDULED_RUNS_PARTITION``:
     IAM refuses a put of any other field."""
     table = MagicMock()
-    with _run(table):
-        pass
+    with _run(table) as row:
+        row.waiting(NOW)   # (7.612.00) the waiting mark's put too
+        row.not_waiting()
     written = {name for call in table.put_item.call_args_list for name in call.kwargs['Item']}
     grants = GRANT_MODULE.read_text('utf-8')
 
@@ -274,3 +276,71 @@ def test_the_known_jobs_name_their_schedules():
         'retention_window': 'RetentionWorkerRetentionSchedule',
         'radar_scan': 'RadarScanWorkerRadarScanSchedule',
     }
+
+
+def test_a_run_waiting_for_the_migration_lock_is_not_counted(table):
+    """(7.612.00, voc-lead's 09:06) A run that holds nothing and writes nothing while it waits for the migration lock
+    (a daily window's tries) is no run under way for M1 (``job_runs_live``) or M3: its row marked waiting."""
+    with _run(table) as row:
+        row.waiting(NOW)
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert counted == {}
+
+
+def test_a_run_that_stops_waiting_is_counted_again(table):
+    with _run(table) as row:
+        row.waiting(NOW)
+        row.not_waiting()
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert counted == {'memory_scanner': 1}
+
+
+def test_a_waiting_rows_end_is_an_end(table):
+    """Ended while marked waiting (a window that gave up): the row reads ended, as any run's end."""
+    with _run(table) as row:
+        row.waiting(NOW)
+
+    assert [('ended_at' in item, runs.WAITING in item) for item in _rows(table)] == [(True, False)]
+
+
+def _failing_puts(table, failing: Any) -> None:
+    """``table``'s PutItem raises for an item ``failing`` picks; every other put goes through."""
+    put = table.put_item
+
+    def maybe(**kwargs: Any) -> Any:
+        if failing(kwargs['Item']):
+            raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'PutItem')
+        return put(**kwargs)
+
+    table.put_item = maybe
+
+
+def test_a_mark_that_cannot_be_written_leaves_the_run_counted(table):
+    """(7.612.00) Best effort: the waiting mark's failed put never fails the run, which stays counted (the safe
+    direction)."""
+    raised: ClientError | None = None
+    with _run(table) as row:
+        _failing_puts(table, lambda item: runs.WAITING in item)
+        try:
+            row.waiting(NOW)
+        except ClientError as error:   # a break of the best effort: red at the assert, not as an error
+            raised = error
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert (raised, counted) == (None, {'memory_scanner': 1})
+
+
+def test_a_mark_that_cannot_be_cleared_never_fails_the_run(table):
+    """The clear's failed put never fails the run either: the lock the run then holds covers it, the end clears it."""
+    raised: ClientError | None = None
+    with _run(table) as row:
+        row.waiting(NOW)
+        _failing_puts(table, lambda item: runs.WAITING not in item and 'ended_at' not in item)
+        try:
+            row.not_waiting()
+        except ClientError as error:   # a break of the best effort: red at the assert, not as an error
+            raised = error
+
+    assert (raised, [('ended_at' in item, runs.WAITING in item) for item in _rows(table)]) == (None, [(True, False)])

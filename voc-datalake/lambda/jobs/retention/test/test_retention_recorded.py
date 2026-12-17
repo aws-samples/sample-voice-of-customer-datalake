@@ -6,6 +6,7 @@ written runs nothing and fails like any failure, counted and its lineage owed. B
 two invocations no row is live; the migration lock, held from the window's first step to its last, covers that gap
 (test_migration_hold.py, precondition 7). An erasure is no schedule and writes none: the lock covers one of the
 deployment's, and a workspace's own erasure walks that workspace only."""
+import sys
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -16,7 +17,9 @@ from botocore.exceptions import ClientError
 from jobs.retention import handler
 from jobs.retention.test.conftest import erasure_job, put_feedback
 from shared import migration_lock
+from shared import scheduled_runs as runs_waiting
 from shared.scheduled_runs import RUNS_PARTITION, live_runs
+from shared.test.repo_paths import load_module_from_path, repo_root
 
 
 def _rows(aws: dict[str, Any]) -> list[dict]:
@@ -109,7 +112,7 @@ def test_the_hand_over_cap_is_recorded_too(aws, worker_context):
 def test_the_version_bump_after_a_delete_is_inside_the_record(aws, worker_context):
     at_bump: list[dict[str, int]] = []
 
-    def deleting_run(_tables, _context, _event, state):
+    def deleting_run(_tables, _context, _event, state, _row=None):
         state['deleted_items'] += 1
         return {'status': 'completed', 'run_id': state['run_id']}
 
@@ -181,3 +184,55 @@ def test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named(aws, 
     assert audit['status'] == 'failed'
     assert audit['error'] == 'The run could not be recorded for the migration'
     assert aws['aggregates'].get_item(Key=dict(migration_lock.MIGRATION_LOCK_KEY))['Item'].get('released_at')
+
+
+MIGRATION = 'migration-m3-freeze'   # a holder that never yields
+
+
+def _seen_while_the_window_waits(aws: dict[str, Any], worker_context: Any, look: Any) -> list[Any]:
+    """A daily window under a lock that never yields: what ``look`` reads during each of its sleeps between tries."""
+    migration_lock.take(aws['aggregates'], MIGRATION, datetime.now(UTC))
+    seen: list[Any] = []
+    with patch.object(handler, '_retention_setup', return_value=None), \
+            patch.object(handler.registries, 'owes', return_value=True), \
+            patch.object(handler, '_walk_phases', return_value=None), \
+            patch.object(handler.migration_hold.time, 'sleep', side_effect=lambda _seconds: seen.append(look())):
+        handler.handle_event({'mode': 'retention'}, worker_context)
+    return seen
+
+
+def test_a_window_waiting_for_the_lock_is_no_live_run(aws, worker_context):
+    """(7.612.00, voc-lead's 09:06) While it only waits (holding nothing, writing nothing), its row is marked
+    waiting: no live ``MIGRATION#job_runs`` row counts it."""
+    seen = _seen_while_the_window_waits(aws, worker_context, lambda: _live(aws))
+
+    assert (len(seen) > 0, all(counted == {} for counted in seen)) == (True, True)
+
+
+def test_m1s_quiet_check_is_ready_while_a_window_waits(aws, worker_context, monkeypatch):
+    """M1's own reader (scripts/workspaces/migration_quiet.py ``job_runs_live``) counts no run while a window waits."""
+    monkeypatch.setitem(sys.modules, 'migration_quiet', sys.modules.get('migration_quiet'))
+    quiet = load_module_from_path('migration_quiet', repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py')
+
+    seen = _seen_while_the_window_waits(aws, worker_context,
+                                        lambda: quiet.job_runs_live(aws['aggregates'], 1, datetime.now(UTC)))
+
+    assert (len(seen) > 0, set(seen)) == (True, {0})
+
+
+def test_a_window_that_takes_the_lock_after_waiting_is_a_live_run_again(aws, worker_context):
+    """Its mark cleared once the take returns: counted from then to its end, as a window that took it at once."""
+    migration_lock.take(aws['aggregates'], 'migration-m2-1', datetime.now(UTC))   # a holder that yields
+    at_walk: list[dict[str, int]] = []
+
+    def the_holder_yields(_seconds: float) -> None:
+        migration_lock.release(aws['aggregates'], 'migration-m2-1', datetime.now(UTC))
+
+    with patch.object(handler, '_retention_setup', return_value=None), \
+            patch.object(handler.registries, 'owes', return_value=True), \
+            patch.object(handler, '_walk_phases', side_effect=lambda _walk: at_walk.append(_live(aws))), \
+            patch.object(handler.migration_hold.time, 'sleep', side_effect=the_holder_yields):
+        assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'completed'
+
+    assert at_walk == [{'retention_window': 1}]
+    assert [runs_waiting.WAITING in row for row in _rows(aws)] == [False]   # ended without the mark

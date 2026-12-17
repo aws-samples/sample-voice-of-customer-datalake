@@ -366,7 +366,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "b202941211da827b7b7b93a1d4a8af22bd6c9f7d2ce388202321328e8f1741db",
+      "templateSha256": "c1f60b87a2c2e5c7980bd174266cac407960f1bad5c762bbb3078b58eb084297",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",

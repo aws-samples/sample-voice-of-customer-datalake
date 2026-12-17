@@ -6,7 +6,7 @@
 export const SCHEDULED_RUN_RECORD_CONDITION = {
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#job_runs'] },
   'ForAllValues:StringEquals': {
-    'dynamodb:Attributes': ['pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl'],
+    'dynamodb:Attributes': ['pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl', 'waiting_since'],
   },
   StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
 } as const;

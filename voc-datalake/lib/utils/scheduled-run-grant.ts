@@ -12,9 +12,12 @@ import { grantKeyScopedWrites } from './table-write-grants';
 
 /** The runs' partition (LOCKSTEP with lambda/shared/scheduled_runs.py `RUNS_PARTITION`). */
 export const SCHEDULED_RUNS_PARTITION = 'MIGRATION#job_runs';
-/** What a run row's puts write (LOCKSTEP with scheduled_runs.py `deployment_run`): the key, the job, its start, when
- *  it can no longer be running, when it ended, the row's ttl. */
-const SCHEDULED_RUN_ATTRIBUTES = ['pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl'] as const;
+/** What a run row's puts write (LOCKSTEP with scheduled_runs.py `deployment_run` and `RunRow`): the key, the job, its
+ *  start, when it can no longer be running, when it ended, the row's ttl, and (7.612.00) since when its run only waits
+ *  for the migration lock (`WAITING`: a daily window's tries, not counted as a run under way). */
+const SCHEDULED_RUN_ATTRIBUTES = [
+  'pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl', 'waiting_since',
+] as const;
 
 /** PutItem of a run's row in {@link SCHEDULED_RUNS_PARTITION} only, its fields only and no value returned, with the
  *  key actions a write needs: nothing else of the table, no delete (TTL removes the rows) and no read. */

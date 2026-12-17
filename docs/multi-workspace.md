@@ -3543,9 +3543,14 @@ again as ended (`ended_at`) after its run, whatever happened; `ttl` lets DynamoD
 end; a day after `ends_by` for a row a dead run left live, which stops counting at `ends_by`). voc-aggregates, not
 voc-workspaces: the control plane keeps TTL for invites and the notice guard only (the owner's rule), and the jobs write
 nothing there. So every run that read "not frozen" is already visible when the freeze is set, and a live row (not ended,
-`ends_by` ahead) is a run under way. A failed first put fails the run (never one unseen), as does a job with no
-`AGGREGATES_TABLE`; a failed end is logged and the row counts until `ends_by`. Each role gains one PutItem on that
-partition, a run row's fields only (`lib/utils/scheduled-run-grant.ts`): the grant adds no read and no delete. Every
+`ends_by` ahead, not marked `waiting_since`) is a run under way. Since 7.612.00 a retention window marks its row
+`waiting_since` while it only sleeps between its tries for the migration lock (writing none of the deployment's data)
+and clears it once the take returns, so a waiting window never makes M1 refuse `job_runs`; once it holds the lock it
+counts again; M1's check is a reading at one moment either way, and the lock's own take is what keeps the work apart. A
+failed first put fails the run (never one unseen), as does a job with no `AGGREGATES_TABLE`; a failed end is logged and
+the row counts until `ends_by`. Each role gains one PutItem on that partition, a run row's fields only
+(`lib/utils/scheduled-run-grant.ts`): the grant adds no
+read and no delete. Every
 invocation of the six records, a rollup's manual backfill too (it is the deployment's branch as well). Recording since
 7.405.00: the memory scanner and memory retention, the brief dispatch, the agents' heartbeat, the cost and adoption
 rollups; the retention window and the Radar scan since 7.413.00. **M1 reads them since 7.425.00** (the work `job_runs`,
@@ -3554,9 +3559,9 @@ of the partition, paged up to its cap (past it, not read, so the check refuses),
 `scheduled_job_runs` is no longer a declared refusal. No row counts past its start plus Lambda's 15 minutes
 (`scheduled_runs.py` `MAX_RUN`), whatever its `ends_by` says: no invocation runs longer, so a row with a later one is
 no run's and never holds the migration longer than a run could. **M3 does not wait on these rows while it holds the
-migration lock itself:** a retention window of a later invocation that waits for the lock M3 holds keeps its row live
-while it waits (it runs nothing of the deployment's until it has the lock), so M3 waiting for no live row under its
-own lock would wait on it (M3's slice builds the rule; M1 holds no lock, so its reading is unchanged).
+migration lock itself:** a retention window that waits for the lock M3 holds runs nothing of the deployment's until it
+has the lock (since 7.612.00 its row reads `waiting_since` meanwhile and is not counted), so M3 waiting for no live row
+under its own lock would gain nothing (M3's slice builds the rule).
 The deployment has no export or import-job lock to read;
 a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
