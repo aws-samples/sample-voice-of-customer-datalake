@@ -1,12 +1,12 @@
 ---
 item: 7.612.00
 test: voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_waiting_runs_failed_hand_over_ends_its_job_failed
-digest: 0e44dfe06e5aee461ea998a8e34ae224f3cd530c5dbfefcbfc1ea45104669c06
+digest: e00942d507a66c91d3c119e98b1ad2ea192dc4a87f7f8cd471243e2c29f5bdba
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab314f681
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: 387aff953
+tree: 2bcdc771c35a0abd96996227938679cc687bd7ce
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A waiting run's failed hand-over is raised, not its job failed.
 diff --git a/voc-datalake/lambda/jobs/retention/gone_copies.py b/voc-datalake/lambda/jobs/retention/gone_copies.py
 --- a/voc-datalake/lambda/jobs/retention/gone_copies.py
 +++ b/voc-datalake/lambda/jobs/retention/gone_copies.py
-@@ -502,7 +502,7 @@
+@@ -507,7 +507,7 @@
          hand_over({'mode': MODE, WORKSPACE_FIELD: run[WORKSPACE_FIELD], 'delta': run['delta'],
                     'job_id': run['job_id'], 'run': _carried(run, generations=0)})
      except (*_AWS_ERRORS, ValueError, RuntimeError) as e:   # as ``_walked``'s
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: 'waiting' != 'failed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_waiting_runs_failed_hand_over_ends_its_job_failed
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `gone_copies.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of voc-mp-d's four (978e1194f, a41700395, e051a5445, f9beec714) at ab314f681. The break is the one this test was pre-judged on (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's last two (at 387aff953, tree 2bcdc771): train carry of voc-mp-d's last two edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00)
-digest: ca3b88a404289f0aa9aa7649d81522a09fff1132880deafa2bf23e5726b2209b
+digest: 14d884b9e2cbc0dd1e7256c9eaae029467870adabf62d027fd2ab43fcfe37292
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ff213300b38bc3b1aa43c2a1db4ecb18276d28fb
-tree: 443bc53b8177eacdc4a20e626f574eb75da83998
+sha: 387aff953bfeee5fcea87792b36dd4f6cb854d3a
+tree: 2bcdc771c35a0abd96996227938679cc687bd7ce
 checks:
   tests_item: true
   real_path: true
@@ -43,9 +43,9 @@ The Try again button kept, pressable, beside the access check's status while the
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (12 tests | 1 failed | 11 skipped) 132ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (12 tests | 1 failed | 11 skipped) 134ms
    ❯ SourceErasurePanel once moved (6)
-     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 128ms
+     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 133ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -60,7 +60,7 @@ AssertionError: expected [ 'status', null, …(2) ] to strictly equal [ 'status'
 +   >
 +     Try again
 +   </button>,
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:202:28
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:209:28
 ```
 
 The failure is the test's own expectation, shown above.
@@ -70,19 +70,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 128ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+```
+
+```
  ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 125ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 126ms
- Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
-```
-
-```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 131ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 123ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -101,3 +101,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 2bcdc771 at 387aff953bfeee5fcea87792b36dd4f6cb854d3a with voc-mp-g's clone2 patch applied, unstaged (the file's repeated setup shared through two helpers in the file, each test keeping its own assertions; it moved this test's digest): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

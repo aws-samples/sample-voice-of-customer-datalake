@@ -1,12 +1,12 @@
 ---
 item: 7.611.00
 test: voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_source_under_a_delete_marker_is_still_gone
-digest: 0e44dfe06e5aee461ea998a8e34ae224f3cd530c5dbfefcbfc1ea45104669c06
+digest: e00942d507a66c91d3c119e98b1ad2ea192dc4a87f7f8cd471243e2c29f5bdba
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab314f6812627aaad5376a2c10408a43b9527db3
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: 387aff953
+tree: 2bcdc771c35a0abd96996227938679cc687bd7ce
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ _versions marks delete markers as data versions.
 diff --git a/voc-datalake/lambda/jobs/retention/gone_copies.py b/voc-datalake/lambda/jobs/retention/gone_copies.py
 --- a/voc-datalake/lambda/jobs/retention/gone_copies.py
 +++ b/voc-datalake/lambda/jobs/retention/gone_copies.py
-@@ -245,5 +245,5 @@
+@@ -246,7 +246,7 @@
      found: list[dict[str, Any]] = []
      for page in s3.get_paginator('list_object_versions').paginate(Bucket=bucket, Prefix=key):
          found += [{**entry, 'marker': False} for entry in page.get('Versions', []) if entry.get('Key') == key]
@@ -48,32 +48,37 @@ diff --git a/voc-datalake/lambda/jobs/retention/gone_copies.py b/voc-datalake/la
 ## Red
 
 ```
-______________ test_a_source_under_a_delete_marker_is_still_gone _______________
-<scratch>/voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py:207: in test_a_source_under_a_delete_marker_is_still_gone
-    assert _outcome(aws, ws, source, worker_context) == (1, 0, 0)
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py F      [100%]
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py:207: in test_a_source_under_a_delete_marker_is_still_gone
 E   assert (0, 0, 1) == (1, 0, 0)
 E     
 E     At index 0 diff: 0 != 1
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_source_under_a_delete_marker_is_still_gone
-============================== 1 failed in 1.03s ===============================
+FAILED voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_source_under_a_delete_marker_is_still_gone
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `gone_copies.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py::test_a_source_under_a_delete_marker_is_still_gone
-============================== 1 passed in 0.95s ===============================
-```
-
-```
-============================== 1 passed in 0.94s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.py .      [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -86,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_erase_gone_copies.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of the owner's item 1 at 62c11ac01 (voc-mp-d's 40167f218, renumbered). The break is the one this test was pre-judged on at 40167f218 (GO), placed in today's file.
 - **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's last two (at 387aff953, tree 2bcdc771), for its own evaluator, voc-eval2: train carry of voc-mp-d's last two edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

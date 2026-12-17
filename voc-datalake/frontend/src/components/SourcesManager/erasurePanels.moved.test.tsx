@@ -117,6 +117,24 @@ describe('erasureScope', () => {
   })
 })
 
+type Answer = NonNullable<ReturnType<typeof fetchApi.getMockImplementation>>
+
+/** Every route as `answers` gives it (a 404 for none), but `/me/workspaces`, which `workspaces` answers. */
+function readingWorkspaces(answers: Answer | undefined, workspaces: Answer): void {
+  fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
+    ? workspaces(endpoint, options, scope)
+    : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+}
+
+/** The whole-source panel rendered while the caller's workspaces can't be read (it can't tell whether they are one
+ *  of default's admins): the routes as they answered before. Each test finds the panel's alert itself. */
+function failedAccessCheck(): Answer | undefined {
+  const answers = fetchApi.getMockImplementation()
+  readingWorkspaces(answers, () => Promise.reject(new Error('API Error: 503')))
+  renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+  return answers
+}
+
 describe('SourceErasurePanel once moved', () => {
   const panel = () => screen.findByRole('region', { name: 'Delete all data from a source' })
 
@@ -163,12 +181,7 @@ describe('SourceErasurePanel once moved', () => {
   it("says the access check failed, not that the caller is no admin of default, and reads again on Try again (7.610.00)",
     async () => {
       const user = userEvent.setup()
-      const answers = fetchApi.getMockImplementation()
-      // The caller's workspaces can't be read: the panel can't tell whether they are one of default's admins.
-      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
-        ? Promise.reject(new Error('API Error: 503'))
-        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
-      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      const answers = failedAccessCheck()
       const alert = await screen.findByRole('alert')
       expect([alert.textContent.includes("couldn't be checked"), erasureScopes('GET')]).toStrictEqual([true, []])
       expect(screen.queryByText(/only the default workspace's administrators can delete/)).toBeNull()
@@ -181,18 +194,12 @@ describe('SourceErasurePanel once moved', () => {
   it('shows Try again\'s read running as the access check, its button gone until it answers, one read (7.611.00)',
     async () => {
       const user = userEvent.setup()
-      const answers = fetchApi.getMockImplementation()
-      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
-        ? Promise.reject(new Error('API Error: 503'))
-        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
-      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      const answers = failedAccessCheck()
       const alert = await screen.findByRole('alert')
       // The read again is held open until the test answers it.
       const gate: { open?: () => void } = {}
       const held = new Promise<void>((resolve) => { gate.open = resolve })
-      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
-        ? held.then(() => answers?.(endpoint, options, scope))
-        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+      readingWorkspaces(answers, (endpoint, options, scope) => held.then(() => answers?.(endpoint, options, scope)))
       const reads = () => fetchApi.mock.calls.filter(([path]) => path === '/me/workspaces').length
       const before = reads()
       await user.click(within(alert).getByRole('button', { name: 'Try again' }))

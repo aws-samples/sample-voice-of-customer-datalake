@@ -1,12 +1,12 @@
 ---
 item: 7.332.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-digest: 6420d1c0ffc472e5253febc217c743bc32950d2db94315587f3c703299166ab0
+digest: e03218266ccbc972a99a28dd782fa20da3d05ba272ce7a1045fb158307a42f45
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab314f681
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: 387aff953
+tree: 2bcdc771c35a0abd96996227938679cc687bd7ce
 checks:
   tests_item: true
   real_path: true
@@ -38,8 +38,8 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
 @@ -1619,7 +1619,7 @@
          # page or record) lets it run that same day
-         held = migration_hold.take(aggregates_table, state, _lambda_clock(context), tries=migration_hold.MAX_TRIES,
-                                    mark=True, workspaces=tables.get(members.STORE_MEMBERS))
+         held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
+                                    workspaces=tables.get(members.STORE_MEMBERS))
 -        if held == migration_hold.LOCKED_OUT and starting_window:
 +        if held == migration_hold.LOCKED_OUT and not starting_window:  # voc-eval break
              # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:254: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:256: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
 E   AssertionError: assert 'waiting' == 'completed'
 E     
 E     - completed
 E     + waiting
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 ========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4): not carried by m3-2-freeze, and its Break's context had moved; the test unchanged, its Break refitted by hand to the same changed line. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's carry of voc-mp-d's four at ab314f681 (tree 7f93c54a), for its own evaluator, voc-eval3 (voc-lead's 07:20: voc-eval takes its entries): the carry moved this test's digest, and the earlier verdict's Break no longer places on the moved code. The Break above is the same rule re-placed on today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's last two (at 387aff953, tree 2bcdc771): train carry of voc-mp-d's last two edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
