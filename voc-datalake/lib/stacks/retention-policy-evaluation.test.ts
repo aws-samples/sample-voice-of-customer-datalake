@@ -22,6 +22,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import {
   IamPolicySchema, RawIamStatementSchema, globMatches, isAttachedToRole, managedPolicies,
 } from '../test-support/iam-statements';
+import { tablesOf } from '../test-support/table-keys';
 import { findWorkerFunction } from '../test-support/worker-function';
 
 const WS = `ws_${'A'.repeat(26)}`;
@@ -59,25 +60,10 @@ function retentionStatements(template: Template): Statement[] {
 const ConditionSchema = z.record(z.string(), z.record(z.string(), z.union([z.string(), z.array(z.string())])));
 const NEGATED = /^(StringNot|ArnNot|NumericNotEquals|DateNotEquals)/;
 
-const KeySchema = z.array(z.object({ AttributeName: z.string() }));
-const TableKeysSchema = z.looseObject({
-  Type: z.literal('AWS::DynamoDB::Table'),
-  Properties: z.looseObject({
-    KeySchema, GlobalSecondaryIndexes: z.array(z.looseObject({ IndexName: z.string(), KeySchema })).optional(),
-  }),
-});
-
-/** Every VocCoreStack table's key attributes, and each of its indexes', by the table's logical id (7.610.00). */
-function coreTableKeys(): Map<string, { keys: string[]; indexes: Map<string, string[]> }> {
-  const names = (schema: z.infer<typeof KeySchema>) => schema.map((key) => key.AttributeName);
-  // With the engineering agents on, so the engineering build's tables are there too.
-  return new Map(Object.entries(synthCoreTemplate({ engineeringAgents: true }).toJSON().Resources ?? {})
-    .flatMap(([id, resource]) => {
-    const table = TableKeysSchema.safeParse(resource);
-    return table.success ? [[id, { keys: names(table.data.Properties.KeySchema), indexes: new Map(
-      (table.data.Properties.GlobalSecondaryIndexes ?? []).map((index) => [index.IndexName, names(index.KeySchema)])) }]]
-      : [];
-  }));
+/** Every VocCoreStack table's key attributes, and each of its indexes', by the table's logical id (7.610.00). With
+ *  the engineering agents on, so the engineering build's tables are there too. */
+function coreTableKeys(): ReturnType<typeof tablesOf> {
+  return tablesOf([synthCoreTemplate({ engineeringAgents: true }).toJSON()]);
 }
 
 let tableKeys: ReturnType<typeof coreTableKeys> | undefined;

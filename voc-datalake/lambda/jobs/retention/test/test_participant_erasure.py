@@ -1165,7 +1165,9 @@ class TestAcrossScopes:
         assert get_person(people, newer, workspace=B) is None
 
     def test_the_index_query_names_what_it_reads(self, aws, people):
-        """Its IAM statement holds it to SPECIFIC_ATTRIBUTES of its projection: the request says so."""
+        """Its IAM statement holds it to SPECIFIC_ATTRIBUTES of its projection: the request says so. The grant lists what
+        it names and, by DynamoDB's rule for ``dynamodb:Attributes``, every key attribute of the table and of the index
+        it reads (7.610.00: without the table's ``sk`` IAM refused this Query, and every erasure by email failed here)."""
         with index_queries(people) as seen:
             participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS)._people(B)
 
@@ -1173,7 +1175,9 @@ class TestAcrossScopes:
         assert body['Select'] == 'SPECIFIC_ATTRIBUTES'
         names = body['ExpressionAttributeNames']
         assert {names[name] for name in body['ProjectionExpression'].split(', ')} == {'pk'}
-        assert set(names.values()) <= _granted_list('PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES') == {'pk', 'gsi1pk', 'gsi1sk'}
+        [index] = [index for index in people.global_secondary_indexes if index['IndexName'] == body['IndexName']]
+        counted = set(names.values()) | {key['AttributeName'] for key in [*people.key_schema, *index['KeySchema']]}
+        assert counted <= _granted_list('PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES') == {'pk', 'sk', 'gsi1pk', 'gsi1sk'}
 
     def test_a_malformed_workspace_saved_row_is_counted_and_skipped(self, aws, people, worker_context):
         ids = _seed(aws, people)

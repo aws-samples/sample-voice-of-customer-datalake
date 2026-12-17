@@ -14,44 +14,18 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
+import { renderCfnString } from './test-support/cfn-render';
 import { globMatches } from './test-support/iam-statements';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
+import { tablesOf, type TableKeys } from './test-support/table-keys';
 
 afterAll(() => cleanupAssemblyDirs());
 
-const KeySchema = z.array(z.object({ AttributeName: z.string() }));
-const TableSchema = z.looseObject({
-  Type: z.literal('AWS::DynamoDB::Table'),
-  Properties: z.looseObject({
-    KeySchema,
-    GlobalSecondaryIndexes: z.array(z.looseObject({ IndexName: z.string(), KeySchema })).optional(),
-    LocalSecondaryIndexes: z.array(z.looseObject({ IndexName: z.string(), KeySchema })).optional(),
-  }),
-});
 const StatementSchema = z.looseObject({
   Sid: z.string().optional(), Effect: z.string().optional(), Resource: z.unknown().optional(),
   Condition: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
 const DocumentSchema = z.looseObject({ Statement: z.array(z.unknown()) });
-
-interface Table { readonly keys: readonly string[]; readonly indexes: ReadonlyMap<string, readonly string[]> }
-
-/** Every table of the app by its logical id: its keys, and each index's. */
-function tablesOf(templates: readonly Record<string, unknown>[]): Map<string, Table> {
-  const tables = new Map<string, Table>();
-  for (const template of templates) {
-    for (const [id, resource] of Object.entries(z.record(z.string(), z.unknown()).parse(template.Resources ?? {}))) {
-      const table = TableSchema.safeParse(resource);
-      if (!table.success) continue;
-      const names = (schema: z.infer<typeof KeySchema>) => schema.map((key) => key.AttributeName);
-      const indexes = [...(table.data.Properties.GlobalSecondaryIndexes ?? []),
-        ...(table.data.Properties.LocalSecondaryIndexes ?? [])];
-      tables.set(id, { keys: names(table.data.Properties.KeySchema),
-        indexes: new Map(indexes.map((index) => [index.IndexName, names(index.KeySchema)])) });
-    }
-  }
-  return tables;
-}
 
 /** Every statement of every policy of the app: an IAM policy's or managed policy's document, and a role's inline ones. */
 function statementsOf(templates: readonly Record<string, unknown>[]): z.infer<typeof StatementSchema>[] {
@@ -71,17 +45,24 @@ function statementsOf(templates: readonly Record<string, unknown>[]): z.infer<ty
 }
 
 /** The key attributes a resource element reaches: the table's keys, and for an index (or an index glob) each matching
- *  index's keys too; none when it names no table of the app (another service's resource). */
-function keysReached(element: unknown, tables: ReadonlyMap<string, Table>): string[][] {
+ *  index's keys too. A table is placed by its logical id or export, else by its name in a `:table/<name>` ARN (a glob
+ *  too). None when it names no table at all (another service's resource); `unplaced` for a table ARN, or `*`, that
+ *  places no table of the app, so a grant is never skipped without a word (voc-lead's 00:06). */
+function keysReached(element: unknown, tables: ReadonlyMap<string, TableKeys>): { keys: string[][]; unplaced: boolean } {
   const text = JSON.stringify(element);
+  const arn = /:table\/([^/]+)/.exec(renderCfnString(element));
+  const byId = [...tables].filter(([id]) => new RegExp(`[^A-Za-z0-9]${id}[^A-Za-z0-9]|ExportsOutputFnGetAtt${id}Arn`).test(text));
+  const tableName = arn?.[1];
+  const placed = byId.length > 0 || tableName === undefined ? byId
+    : [...tables].filter(([, table]) => table.name !== undefined && globMatches(tableName, table.name));
+  if (placed.length === 0) return { keys: [], unplaced: element === '*' || arn !== null };
   const index = /\/index\/([^"\\]*)"/.exec(text)?.[1];
-  return [...tables].filter(([id]) => new RegExp(`[^A-Za-z0-9]${id}[^A-Za-z0-9]|ExportsOutputFnGetAtt${id}Arn`).test(text))
-    .flatMap(([, table]) => (index === undefined ? [[...table.keys]]
-      : [...table.indexes].filter(([name]) => globMatches(index, name)).map(([, keys]) => [...table.keys, ...keys])));
+  return { unplaced: false, keys: placed.flatMap(([, table]) => (index === undefined ? [[...table.keys]]
+    : [...table.indexes].filter(([name]) => globMatches(index, name)).map(([, keys]) => [...table.keys, ...keys]))) };
 }
 
 /** The Allows with `dynamodb:Attributes` on a table of the app (`judged`), and each that leaves out a key it reaches
- *  (`missing`: its Sid and the keys). */
+ *  (`missing`: its Sid and the keys) or grants on a table it cannot place (its Sid and that resource). */
 function attributeChecks(templates: readonly Record<string, unknown>[]): { judged: number; missing: string[] } {
   const tables = tablesOf(templates);
   let judged = 0;
@@ -89,15 +70,72 @@ function attributeChecks(templates: readonly Record<string, unknown>[]): { judge
     .flatMap((statement) => {
       const listed = Object.values(statement.Condition ?? {}).flatMap((keys) => [keys['dynamodb:Attributes'] ?? []].flat())
         .map(String);
-      const reached = [statement.Resource].flat().flatMap((element) => keysReached(element, tables)).flat();
-      if (listed.length === 0 || reached.length === 0) return [];
+      if (listed.length === 0) return [];
+      const elements = [statement.Resource].flat();
+      const unplaced = elements.filter((element) => keysReached(element, tables).unplaced);
+      const reached = elements.flatMap((element) => keysReached(element, tables).keys).flat();
+      if (unplaced.length === 0 && reached.length === 0) return [];
       judged += 1;
+      if (unplaced.length > 0) {
+        return [`${statement.Sid ?? '(no Sid)'}: places no table of the app (${unplaced.map((element) => JSON.stringify(element)).join(', ')})`];
+      }
       const left = [...new Set(reached)].filter((key) => !listed.some((pattern) => globMatches(pattern, key)));
       left.sort((one, other) => one.localeCompare(other));
       return left.length === 0 ? [] : [`${statement.Sid ?? '(no Sid)'}: ${left.join(', ')}`];
     });
   return { judged, missing };
 }
+
+/** A table as CDK synthesizes one: named `voc-<name>-<account>-<region>`, keys pk/sk, a gsi1 of gsi1pk/gsi1sk. */
+const FIXTURE_TABLE = {
+  Type: 'AWS::DynamoDB::Table',
+  Properties: {
+    TableName: { 'Fn::Join': ['', ['voc-fixture-', { Ref: 'AWS::AccountId' }, '-', { Ref: 'AWS::Region' }]] },
+    KeySchema: [{ AttributeName: 'pk' }, { AttributeName: 'sk' }],
+    GlobalSecondaryIndexes: [{ IndexName: 'gsi1', KeySchema: [{ AttributeName: 'gsi1pk' }, { AttributeName: 'gsi1sk' }] }],
+  },
+};
+
+/** An app of the fixture table and one policy whose one Allow grants on `resource`, listing `attributes`. */
+function fixtureApp(resource: unknown, attributes: readonly string[]): Record<string, unknown>[] {
+  return [{ Resources: { FixtureTable0A1B2C3D: FIXTURE_TABLE, FixturePolicy: {
+    Type: 'AWS::IAM::Policy',
+    Properties: { PolicyDocument: { Statement: [{ Sid: 'Fixture', Effect: 'Allow', Action: 'dynamodb:Query', Resource: resource,
+      Condition: { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes } } }] } },
+  } } }];
+}
+
+/** A table ARN by its name, as the app writes one for a table it names (the name's own Fn::Join parts). */
+function arnByName(name: string, index?: string): unknown {
+  return { 'Fn::Join': ['', [`arn:aws:dynamodb:us-east-1:111111111111:table/${name}-`, { Ref: 'AWS::AccountId' }, '-',
+    { Ref: 'AWS::Region' }, ...(index === undefined ? [] : [`/index/${index}`])]] };
+}
+
+describe('the check places a table named by its ARN, never skips one (voc-lead 00:06)', () => {
+  it('reads a grant on a table by its name, and an index of it by name', () => {
+    expect([
+      attributeChecks(fixtureApp(arnByName('voc-fixture'), ['pk'])),
+      attributeChecks(fixtureApp(arnByName('voc-fixture', 'gsi1'), ['pk', 'sk', 'gsi1pk'])),
+      attributeChecks(fixtureApp(arnByName('voc-fixture', 'gsi1'), ['pk', 'sk', 'gsi1pk', 'gsi1sk'])),
+    ]).toStrictEqual([
+      { judged: 1, missing: ['Fixture: sk'] },
+      { judged: 1, missing: ['Fixture: gsi1sk'] },
+      { judged: 1, missing: [] },
+    ]);
+  });
+
+  it('reads a name glob as every table it matches, and refuses a table ARN it cannot place', () => {
+    expect([
+      attributeChecks(fixtureApp('arn:aws:dynamodb:us-east-1:111111111111:table/voc-fix*', ['pk'])),
+      attributeChecks(fixtureApp(arnByName('voc-elsewhere'), ['pk'])),
+      attributeChecks(fixtureApp('*', ['pk'])),
+    ]).toStrictEqual([
+      { judged: 1, missing: ['Fixture: sk'] },
+      { judged: 1, missing: [`Fixture: places no table of the app (${JSON.stringify(arnByName('voc-elsewhere'))})`] },
+      { judged: 1, missing: ['Fixture: places no table of the app ("*")'] },
+    ]);
+  });
+});
 
 describe("dynamodb:Attributes, by DynamoDB's own rule", () => {
   it('lists every key attribute of each table and index it grants on, in every Allow of the whole app', () => {
