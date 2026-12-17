@@ -552,10 +552,18 @@ class Reporter:
     def __init__(self, step: str, apply: bool, now: Callable[[], datetime]) -> None:
         self.step, self.apply, self.now = step, apply, now
         self.checked: Mapping[str, Any] = {}
+        self.noted: dict[str, Any] = {}
 
     def __call__(self, status: str, **more: Any) -> dict[str, Any]:
-        return {'status': status, 'step': self.step, 'applied': self.apply, 'checked_at': self.now().isoformat(),
+        # noted fields first: the report's own keys and this report's ``more`` always win over a note
+        return {**self.noted, 'status': status, 'step': self.step, 'applied': self.apply,
+                'checked_at': self.now().isoformat(),
                 'dry_run': {'status': self.checked.get('status'), 'refused': failed_checks(self.checked)}, **more}
+
+    def note(self, **fields: Any) -> None:
+        """(7.612.00) Fields every later report of the step carries, a fault's too (``_recorded``: the record of a
+        step that faulted under the lock keeps what it had read, as M3's TTL warning)."""
+        self.noted.update(fields)
 
     def dry_run(self, run: Callable[[], Mapping[str, Any]]) -> dict[str, Any] | None:
         """M1's answer kept; the step's report when it is not ready (an error is the step's error), else None."""

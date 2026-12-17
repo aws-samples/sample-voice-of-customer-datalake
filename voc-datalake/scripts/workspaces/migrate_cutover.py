@@ -950,6 +950,7 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
         if 'status' in again:
             return report(**again)
         told = {**shown, **ttl_warned(again)}   # the TTL as read under the lock
+        report.note(**ttl_warned(again))   # (7.612.00) a fault's record keeps it too (m2._recorded)
         held = held_store(m2_store, holder, store.renew_lock, delta=str(again['freeze_holder']))
         after = opening(held, holder, str(again['workspace_id']), str(again['freeze_holder']))
         kept = _opening_kept(after)

@@ -10,11 +10,12 @@ Run it between M3's run that stopped on ``objects_gone`` (its freeze lifted) and
 (docs/multi-workspace.md, M3's delta; ``--delta``: the delta pass, the ``freeze_holder`` that run's report names).
 
 Opening checks, before anything is written (each refusal by name): M3's freeze row is not standing (``frozen``), the
-``default`` slug names a workspace (``no_default``) that is still ``migrating`` (``default_not_migrating``), and the
-pass is one plain token (``bad_delta``); an apply also needs a legal basis (``no_legal_basis``: shared/legal_basis.py
+``default`` slug names a workspace (``no_default``) that is still ``migrating`` (``default_not_migrating``), the pass is
+one plain token (``bad_delta``) that an M3 run recorded (``delta_not_recorded``: no checkpoint of it in default's
+partition, read by its own keys; 7.612.00); an apply also needs a legal basis (``no_legal_basis``: shared/legal_basis.py
 ``required_legal_basis``, at most 300 characters and no personal data, since it is kept on the job row and every
-tombstone) and voc-retention at 7.611.0 or later (``retention_too_old``: an older worker ignores the mode) found in
-the stacks (``no_retention``).
+tombstone) and voc-retention at 7.611.0 or later (``retention_too_old``: an older worker ignores the mode) found in the
+stacks (``no_retention``).
 
 A dry run (the default) reads M3's records, the deployment's tombstones and its whole-source erasures' run rows, and
 counts, per family, the gone keys, those a tombstone covers (``would_erase``: what an apply's job may delete,
@@ -76,6 +77,8 @@ NO_LEGAL_BASIS: Final = 'no_legal_basis'
 NO_RETENTION: Final = 'no_retention'
 RETENTION_TOO_OLD: Final = 'retention_too_old'
 BAD_DELTA: Final = 'bad_delta'
+#: (7.612.00) The pass is well formed but no M3 run recorded it (no checkpoint of it in default's partition).
+DELTA_NOT_RECORDED: Final = 'delta_not_recorded'
 INVOKE_FAILED: Final = 'invoke_failed'
 WOULD_ERASE: Final = 'would_erase'
 STARTED: Final = 'started'
@@ -107,6 +110,9 @@ class Store:
     job: Callable[[str, str], Mapping[str, Any] | None] = lambda _ws, _job: None
     new_job_id: Callable[[], str] = lambda: 'eg_' + m2.secrets.token_hex(6)
     record_run: Callable[[str, Mapping[str, Any]], bool] = lambda _holder, _report: True
+    #: Whether M3 recorded the pass (``pass_recorded``: its checkpoint of any family in default's
+    #: partition). Unwired reads no pass as recorded, so the command refuses ``delta_not_recorded``.
+    pass_recorded: Callable[[str, str], bool] = lambda _ws, _delta: False
 
 
 def runs_the_mode(version: str | None) -> bool:
@@ -116,15 +122,18 @@ def runs_the_mode(version: str | None) -> bool:
     return found is not None and tuple(int(part) for part in found.groups()) >= RETENTION_RUNS_THE_MODE
 
 
-def opening(store: Store) -> str | dict[str, str]:
+def opening(store: Store, delta: str) -> str | dict[str, str]:
     """The migrating default's id, else the refusal's reason (``{'reason': ...}``), read before any write: the freeze
-    first, then the slug's workspace and its status (none read under the freeze)."""
+    first, then the slug's workspace and its status (none read under the freeze), then (7.612.00) that M3 recorded
+    the pass there (``delta_not_recorded``)."""
     frozen = store.frozen()
     ws = None if frozen else store.default_holder()
     status = (store.meta(ws) or {}).get('status') if ws is not None else None
     reason = (FROZEN if frozen else NO_DEFAULT if ws is None
               else None if status == 'migrating' else DEFAULT_NOT_MIGRATING)
-    return {'reason': reason or NO_DEFAULT} if reason is not None or ws is None else ws
+    if reason is not None or ws is None:
+        return {'reason': reason or NO_DEFAULT}
+    return ws if store.pass_recorded(ws, delta) else {'reason': DELTA_NOT_RECORDED, 'workspace_id': ws}
 
 
 def job_row(ws: str, job_id: str, *, delta: str, legal_basis: str, operator: str, at: str) -> dict[str, Any]:
@@ -148,7 +157,7 @@ def _run(store: Store, *, apply: bool, delta: str, legal_basis: str, now: Callab
     if bad is not None:
         return report(m1.REFUSED, reason=bad)
     try:
-        found = opening(store)
+        found = opening(store, delta)
         if not isinstance(found, str):
             return report(m1.REFUSED, delta=delta, **found)
         ws = found
@@ -211,6 +220,18 @@ def counted(workspaces: Any, aggregates: Any, ws: str, delta: str, max_records: 
                            else 'gone_not_erased' if label is not None else 'gone_unlabelled')
                 counts[verdict] += 1
     return {'families': families, 'more': False}
+
+
+def pass_recorded(workspaces: Any, ws: str, delta: str) -> bool:
+    """(7.612.00) Whether M3's delta pass ``delta`` recorded its object half in default's partition: its checkpoint
+    of any family (gone_copies.py ``CHECKPOINT_SK``, the key the job reads), each read by its own key, strongly
+    consistent, its key alone. A pass no M3 run walked has none: refused ``delta_not_recorded``, never a count of
+    nothing. Recorded, not done: a pass M3 may stop on ``objects_gone`` has every walk done (M3's verify refuses
+    ``delta_not_done`` before), and the job reads only the pages each checkpoint counts."""
+    return any(workspaces.get_item(Key={'pk': f'WS#{ws}', 'sk': gone_copies.CHECKPOINT_SK.format(family=family,
+                                                                                               delta=delta)},
+                                   ConsistentRead=True, ProjectionExpression='pk').get('Item') is not None
+               for family in gone_copies.FAMILIES)
 
 
 def _arguments(delta: str, legal_basis: str, *, apply: bool) -> tuple[str | None, str]:
@@ -308,6 +329,7 @@ def store_for(aws: Any, deployment: Any, now: Callable[[], datetime] = m1.utc_no
         default_holder=lambda: m1.slug_holder(workspaces, DEFAULT_WORKSPACE_SLUG),
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
         counted=lambda ws, delta, cap: counted(workspaces, aggregates, ws, delta, cap),
+        pass_recorded=lambda ws, delta: pass_recorded(workspaces, ws, delta),
         retention=lambda: retention_function(aws, deployment.resources),
         put_job=lambda row: put_job(aggregates, row),
         invoke=lambda function, event: aws.client('lambda').invoke(

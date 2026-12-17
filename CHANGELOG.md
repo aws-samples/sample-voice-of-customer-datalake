@@ -28,10 +28,12 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
 - **scripts/workspaces/erase_gone_copies.py** (`erase-gone-copies --delta <freeze_holder> [--apply --legal-basis]`,
   `erase-gone-status --job <id>`), run between M3's run that stopped on `objects_gone` and the next.
   - Opening checks, each refusing by name before any write: `frozen`, `no_default`, `default_not_migrating`,
-    `bad_delta`; an apply also `no_legal_basis` (shared/legal_basis.py `required_legal_basis`: empty, over 300
-    characters, or holding personal data, since it is kept on the job row and every tombstone), `no_retention` and
-    `retention_too_old` (voc-retention below 7.611.0 ignores the mode). A count that cannot read M3's records or the
-    tombstones is said by its type (`RecordMissing`, `TombstonesUnreadable`).
+    `bad_delta`, `delta_not_recorded` (a well-formed pass no M3 run recorded: no checkpoint of it in default's
+    partition, `pass_recorded`, read by its own keys, before the count); an apply also `no_legal_basis`
+    (shared/legal_basis.py `required_legal_basis`: empty, over 300 characters, or holding personal data, since it is
+    kept on the job row and every tombstone), `no_retention` and `retention_too_old` (voc-retention below 7.611.0
+    ignores the mode). A count that cannot read M3's records or the tombstones is said by its type (`RecordMissing`,
+    `TombstonesUnreadable`).
   - A dry run counts per family, read only: the gone keys, `would_erase` (those a deployment tombstone covers,
     before the job's own check of each source, copy and time), `would_erase_if_copied_before_its_run` (those only a
     whole-source run covers: the job checks each copy's time), `gone_not_erased`, `gone_unlabelled`; at most
@@ -46,13 +48,40 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   `not_the_migrating_default`) fails its still-queued job row of this mode, `Stopped: <reason>`, so no row waits
   for a job that will not run; a job row naming another pass or workspace than its event is failed
   (`Stopped: job_mismatch`), never walked.
+- **The worker yields the migration lock to a waiting erasure** (TENETS D5, as M2's steps do): it held the lock
+  across every hand-over, up to `MAX_GENERATIONS` (500 invocations), so an erasure by email waited all that time.
+  After each record (at most 100 keys), a lock an erasure marked wanted is freed at once and the job hands over
+  `yielded`; the next invocation waits for the lock back as an erasure waits for it (a try every 30 s,
+  `migration_hold.py`'s numbers), taking it only once the erasure's mark is gone, so never before the erasure's next
+  try; it hands over unchanged while it waits (`lock_waits`, never a generation, at most 2,000:
+  `Stopped: waited_too_long`), and once it has the lock it reads the freeze and default again before its next
+  record. A failed hand-over while it waits fails the job, named.
+- **A daily retention window yields no day to the job** (TENETS D5: a deletion its schedule
+  promised): a window starting that finds the lock taken marked nothing and skipped its day at its first try. Now
+  it marks the lock wanted and tries again within its invocation, as an erasure does (a try every 30 s, at most
+  `MAX_TRIES`); the job (and M2's steps) yield to that mark at their next record (or page), so the window takes
+  the lock and runs that same day. Still held after its tries (a holder that never yields: M3's steps, its hold),
+  it skips as before, never handed over to wait; taken on a later try with too little of its invocation left, it
+  hands over holding the lock, unchanged, and its next invocation runs (that day). A window that gave up leaves its
+  mark for `WANTED_FOR` (2 minutes): an M2 step taking the lock meanwhile stops for it, the safe direction (a rerun
+  resumes). Tests: test_erase_gone_copies.py (a window finding the job's lock marks
+  it wanted; the job frees it at the next record; the window then deletes that day, its audit row not skipped; a
+  window taking the lock late hands over holding it and runs next),
+  red on the code before it; test_retention_deferred_by_migration.py's skip under the migration's lock, its sleep
+  stubbed.
+- **A run that faults under the lock keeps its TTL warning in its record** (7.610.00's follow-up): a begun step 7 of
+  M3's `resume` or M4's rollback that read voc-projects' TTL off and then faulted recorded only its error code, so
+  the record lost the one sign it had gone on with the TTL off. M2's `Reporter.note` (scripts/workspaces/
+  migrate_copy.py) keeps fields for every later report of the step, a fault's included; both note `ttl_warning` and
+  `ttl_status` as soon as they read them. Tests: test_migrate_resume_switch.py and test_migrate_rollback.py, a fault
+  in the opening and in the comparison, each red with the noted fields left out.
 - **Docs:** docs/multi-workspace.md (M3's delta, the object half: the erasure path deletes the copies an erasure
   covers; the rest still stop M3 for the owner) and docs/deployment.md (`delta_source_gone` with `objects_gone`: the
   four steps: dry run, apply, read the job, M3 again).
 
 ### Tests
 
-- lambda/shared/test/test_erase_gone_copies_script.py (new, 31 cases): on a store of fakes, the dry run, the apply's
+- lambda/shared/test/test_erase_gone_copies_script.py (new, 42 cases): on a store of fakes, the dry run, the apply's
   row, event and run record, each refusal with nothing written (a dry run's: nothing at all), a basis with an
   address, the version rule, a failed invoke failing its row, a failed put, a count fault by type, the status step;
   through `store_for` on moto's tables with fake Lambda and STS clients, the row on a new key only, the invoke
@@ -62,6 +91,18 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   running the row the command writes, a refused first invocation's row failed, a mismatched row failed. Red first:
   every new case on the code before it (no script, no `counted`; the refused row stayed `queued`; a mismatched row
   was walked).
+  The yield (14 cases): an erasure wanting the lock gets it at the next record, the hand-over's
+  cursor resumes after that record, a run nobody waits for never yields, a yielded run takes the lock back and
+  ends its job, waits while the erasure holds it (its tries, its unchanged hand-over), stops waiting when its
+  invocation runs out, fails named past its waits, finds the freeze on its return, leaves a free lock to the
+  erasure that has not tried again, and fails named when its waiting hand-over fails; its row says it waits (its
+  phase, `progress_at`, the waits), a fault reading the lock while it waits fails it named, and a migration
+  holder's mark neither makes it yield nor holds a yielded run back (only an erasure is yielded to, as
+  `discard_lock.py` does). Red first: 7 on the code before it; then each later case red on its break.
+  `delta_not_recorded`: a pass no M3 run recorded refused before the count, dry run and apply, nothing written
+  (test_erase_gone_copies_script.py, with an unwired store reading none recorded, and through `store_for` on
+  moto, nothing invoked, no job row put); the script's `pass_recorded` on moto, by each family's checkpoint and
+  never another pass's or workspace's. Red: the store had no such read, then each red with the refusal out.
 - `erasurePanels.moved.test.tsx`: 7.610.00's Try again shows its read running as the access check's status, its
   button gone until the read answers, and reads once. `retention-participants.ts`' comment says why the people index
   grant lists the table's `sk`, which the Query never projects.
@@ -91,9 +132,14 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   2. M3's run stops on `delta_source_gone`; then the four steps of the runbook (the dry run, `--apply`, the job's
      status, M3 again).
 - Run the apply only once voc-retention is 7.611.0 or later (the command refuses otherwise).
-- The operator's role needs, beyond M3's: GetItem of voc-workspaces (M3's records), BatchGetItem of the tombstones, a
-  Query of `AUDIT#retention` and a GetItem and conditional PutItem of the job row in voc-aggregates, and
+- The operator's role needs, beyond M3's: GetItem of voc-workspaces (M3's records and the pass's checkpoints),
+  BatchGetItem of the tombstones, a Query of `AUDIT#retention`, a GetItem, a conditional PutItem and a conditional
+  UpdateItem of the job row in voc-aggregates (the UpdateItem fails the row a failed invoke left queued), and
   `lambda:GetFunctionConfiguration` and `lambda:InvokeFunction` on voc-retention.
+- A daily retention window now waits for the migration lock within its invocation (up to `MAX_TRIES` tries, 30 s
+  apart) and marks it wanted, so it runs the same day once a holder that yields (M2's steps, this job) frees it; it
+  still skips its day only when the holder never yields (M3's steps, its hold). An invocation that waits is billed
+  while it sleeps.
 
 ## [7.611.00] - 2026-12-17
 
@@ -146,10 +192,10 @@ the mode keeps only its own (`DELETABLE`, `candidates`, the walk and its refusal
 
 ### Tests
 
-- lambda/jobs/retention/test/test_erase_gone_copies.py (new, 47 cases). Red first: 12 of the first 29 on the tree
-  before the handler routed the mode, every one before the module existed; the review's finds, each red on its round's
-  tree: the resume inside a page of several parts (`('completed', 100, 100)` for 150 keys), a counted page with no
-  part 0 (`completed`, not `failed`), a read that faults after the lock is taken (the lock left held). lib/stacks/
+- lambda/jobs/retention/test/test_erase_gone_copies.py (new; 85 cases with 7.612.00's). Red first: 12 of the first 29 on
+  the tree before the handler routed the mode, every one before the module existed; the review's finds, each red on its
+  round's tree: the resume inside a page of several parts (`('completed', 100, 100)` for 150 keys), a counted page with
+  no part 0 (`completed`, not `failed`), a read that faults after the lock is taken (the lock left held). lib/stacks/
   processing-stack-retention-gone-copies.test.ts (new: the grant, and its attributes LOCKSTEP with the mode's).
   A and B: a retention tombstone covering with its basis, an erasure's basis lent else the job's, a whole-source run
   covering its source's copies made before it and only those (six cases of rows that cover nothing), a copy with a

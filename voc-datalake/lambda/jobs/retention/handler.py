@@ -137,7 +137,8 @@ Since 7.316.00 it holds the migration lock from its first step to its last (migr
 first phase of each invocation, renewed at each hand-over, released at the finish); while another holder has it, the
 run waits, bounded, and hands over unchanged (``waiting``), failing (named) only past ``MAX_LOCK_WAITS``; one that takes
 it too late in its invocation hands over holding it (``continued``); a daily window that cannot take it in its first
-invocation completes having run nothing (``skipped: migration_lock`` on its audit row). Since 7.461.00, once it holds
+invocation (it marks the lock wanted and tries as an erasure does, 7.612.00) completes having run nothing
+(``skipped: migration_lock`` on its audit row). Since 7.461.00, once it holds
 the lock, an erasure that names no workspace and stays the deployment's (by author, ``source_id``, ``csv_row_id``, a
 whole source) after M3's mark and the opening of writes fails, named (``DeploymentMoved``), at each invocation; an
 erasure by email and the daily window run as before. Since 7.469.00 a job naming the marked
@@ -1613,13 +1614,15 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
         # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
         starting_window = mode == MODE_RETENTION and state['generation'] == 0
-        held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
-                                   tries=1 if starting_window else migration_hold.MAX_TRIES,
-                                   mark=not starting_window, workspaces=tables.get(members.STORE_MEMBERS))
+        # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
+        # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
+        # page or record) lets it run that same day
+        held = migration_hold.take(aggregates_table, state, _lambda_clock(context), tries=migration_hold.MAX_TRIES,
+                                   mark=True, workspaces=tables.get(members.STORE_MEMBERS))
         if held == migration_hold.LOCKED_OUT and starting_window:
-            # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
-            # day's run covers the same windows, and a chain of waiting windows would bill its sleep and repeat their
-            # deletes.
+            # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
+            # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same
+            # windows.
             state['skipped'] = migration_hold.SKIPPED_FOR
             return _finish(aggregates_table, state, STATUS_COMPLETED)
         if held == migration_hold.LOCKED_OUT:

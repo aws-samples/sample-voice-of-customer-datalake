@@ -48,9 +48,12 @@ def test_with_the_lock_free_the_window_deletes_the_expired_item(aws, worker_cont
 
 
 def test_a_daily_window_under_the_migrations_lock_deletes_nothing_and_says_why(aws, worker_context, invoke_mock):
+    """A holder that never yields (here, all its tries): skipped at the end of its tries, never queued (7.612.00: it
+    tries again within its invocation first, its sleep stubbed here)."""
     _expired_and_fresh(aws)
     migration_lock.take(aws['aggregates'], MIGRATION, datetime.now(UTC))
-    assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'completed'
+    with patch.object(migration_hold.time, 'sleep'):
+        assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'completed'
     assert _ids(aws) == {'old', 'fresh'}
     assert _audits(aws) == [('completed', 'migration_lock')]
     invoke_mock.assert_not_called()  # no chain of waiting windows

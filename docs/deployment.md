@@ -1198,8 +1198,9 @@ per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before a
      each only when the tombstone is newer than every version of its copy),
      `would_erase_if_copied_before_its_run` (those only a whole-source erasure's run covers: the job deletes each
      only when every version of its copy predates that run), `gone_not_erased` and `gone_unlabelled`. It
-     refuses `frozen` (the freeze row still stands: M3's run has not ended), `no_default`, `default_not_migrating`
-     or `bad_delta`.
+     refuses `frozen` (the freeze row still stands: M3's run has not ended), `no_default`, `default_not_migrating`,
+     `bad_delta` or `delta_not_recorded` (no M3 run recorded that pass: check `--delta` against the `freeze_holder`
+     its stopped run's report names).
   2. The same with `--apply --legal-basis "<why>"` (a case or ticket number, never a name or an address: it is kept
      on the job row and every tombstone; `no_legal_basis` otherwise). It refuses `retention_too_old` until
      voc-retention is 7.611.0 or later. It puts a job row (`WS#{d}#JOB#erasure`, `eg_<12 hex>`, in the report's
@@ -1208,10 +1209,17 @@ per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before a
      `invoke_failed`: with `job_failed: true` the row reads `failed`: apply again. With `job_failed: false` the
      worker may have taken the event: read the job (step 3) first, and apply again only once it reads `failed`.
   3. Read the job: `python3 scripts/workspaces/erase_gone_copies.py erase-gone-status --job <job_id>` (read only)
-     until it reads `completed`, or `failed` with its error: `Stopped: frozen`, `Stopped: migration_lock_held` or
-     `Stopped: not_the_migrating_default` (the worker refused at its start: wait for the lock's holder, or settle the
-     migration, then apply again), or an error by type (start a new job). Still `queued` minutes after the apply: the
-     worker never ran it (check its version and its log).
+     until it reads `completed`, or `failed` with its error:
+     - `Stopped: frozen`, `Stopped: migration_lock_held` or `Stopped: not_the_migrating_default` (the worker refused,
+       at its start or at a hand-over: wait for the lock's holder, or settle the migration, then apply again);
+     - `Stopped: unreadable` (the freeze or default could not be read at a hand-over: apply again);
+     - `Stopped: job_mismatch` (the row names another pass or workspace than its event: apply again);
+     - `Stopped: waited_too_long` (it yielded the lock to an erasure and waited for it back past its cap: apply again
+       once the migration lock is free);
+     - `Stopped after too many hand-overs` (500: start a new job, and tell the maintainers);
+     - `Run failed (<error type>)` (start a new job).
+     While it waits for the lock back from an erasure, the row stays `running`. Still `queued` minutes after the
+     apply: the worker never ran it (check its version and its log).
   4. Run M3 again. The copies left (`gone_not_erased`, `gone_unlabelled`) still stop it: the owner decides each one,
      never the migration.
 

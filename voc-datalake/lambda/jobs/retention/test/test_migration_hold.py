@@ -238,25 +238,27 @@ def test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end(a
 
 
 def test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued(aws, worker_context, invoke_mock):
-    """The next day's run covers the same windows: a held lock through its first invocation ends it, run nothing,
-    its audit row saying why; it never starts a chain of waiting windows."""
+    """The next day's run covers the same windows: a lock still held after its tries in its first invocation ends it,
+    run nothing, its audit row saying why; it never starts a chain of waiting windows. (7.612.00, voc-lead's 05:48: it
+    tries as an erasure does within that invocation, its sleeps between tries, and marks the lock wanted, so a holder
+    that yields lets it run that day; this holder does not.)"""
     from boto3.dynamodb.conditions import Key
 
     from jobs.retention import runs
 
     _held_by_the_migration(aws)
-    with patch.object(migration_hold.time, 'sleep', side_effect=AssertionError('a starting window slept')), \
+    with patch.object(migration_hold.time, 'sleep') as slept, \
             patch.object(handler, '_retention_setup', return_value=lambda _store: MagicMock()), \
             patch.object(handler, '_walk_phases') as walk:
         result = handler.handle_event({'mode': 'retention'}, worker_context)
-    assert result['status'] == 'completed'  # one try, no sleep: skipped at once
+    assert result['status'] == 'completed'  # still held after its tries: skipped
+    assert slept.call_count == migration_hold.MAX_TRIES - 1   # a sleep between two tries, never after the last
     walk.assert_not_called()
     invoke_mock.assert_not_called()
     audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']
     assert [(row['status'], row.get('skipped')) for row in audits] == [('completed', 'migration_lock')]
     assert _lock_row(aws)['job_id'] == MIGRATION
-    # It will not try again today, so it never marks the lock wanted: a copy step yielding to it would stop for nothing.
-    assert 'wanted_by' not in _lock_row(aws)
+    assert 'wanted_by' in _lock_row(aws)   # marked: a holder that yields (M2's steps, the gone-copies job) would
 
 
 def test_a_daily_window_past_its_first_invocation_waits_like_an_erasure(aws, worker_context, invoke_mock):

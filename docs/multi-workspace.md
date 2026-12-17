@@ -2279,11 +2279,12 @@ builds them, which says so.
    seconds, at most 26 times and only while the invocation has time left, then hands over unchanged: its job stays
    `running` (`progress_at` moved, a `waiting_for` note on its row, which the erasure panels show since 7.332.00),
    and the wait is counted apart from its generations, up to 2000 waits (at least 17 days), past which it fails,
-   named, saying what to do. A daily retention window tries the lock once at its start (since 7.332.00, with no sleep
-   first) and, held, completes having run nothing (`skipped: migration_lock` on its audit row): the next day's run
-   covers the same windows. Two runs of the deployment's scope now run one after
-   the other. A workspace's own erasure neither takes
-   nor waits for it (it walks that workspace only). M1 refuses while the lock is held (`migration_lock`, naming the
+   named, saying what to do. A daily retention window tries the lock at its start (since 7.332.00, with no sleep first;
+   since 7.612.00 it marks the lock wanted and tries again within that invocation, as an erasure does, so a holder that
+   yields lets it run that day) and, still held, completes having run nothing (`skipped: migration_lock` on its audit
+   row): the next day's run covers the same windows. Two runs of the deployment's scope now run one after the other. A
+   workspace's own erasure neither takes nor waits for it (it walks that workspace only). M1 refuses while the lock is
+   held (`migration_lock`, naming the
    kind of holder, never its id). M2's and M3's own takes come with them; memory's retention window
    (`memory/retention/handler.py`, its own Lambda) does not take it yet: M2's slice decides whether it must, as it
    archives the deployment's memories rather than delete them.
@@ -2914,7 +2915,9 @@ link's id.
       a mark by an erasure within the last two minutes (`WANTED_FOR`) makes the step yield, stopping with
       `erasure_waiting`. That is one strongly consistent read of the lock's one row, never a read of the erasure
       jobs. A migration step never marks (it stops rather than tries again) and another step's mark is not yielded
-      to; a daily retention window's first invocation, which tries once and skips the day, makes none. An erasure
+      to; a daily retention window's first invocation marks it too since 7.612.00 (it tries again within that
+      invocation, and skips the day only if the lock is still held after its tries; its mark then lapses after
+      `WANTED_FOR`, two minutes, and a step that meets it meanwhile stops for nothing, the safe direction). An erasure
       retries only every 30 seconds, so it would seldom find the gap between two pages free on its own. Another
       holder found between pages stops the step with `migration_lock`. In both cases the checkpoint is kept and a
       rerun resumes. Each page reads the checkpoint again under the lock, and a run whose checkpoint another run of

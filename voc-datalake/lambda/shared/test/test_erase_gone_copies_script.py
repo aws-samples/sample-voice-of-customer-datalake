@@ -56,6 +56,9 @@ class World:
         self.counted_with: list[tuple[str, str, int]] = []
         self.invoke_fault = self.put_fault = False
         self.row: dict[str, Any] | None = None
+        #: Whether M3 recorded the pass (a checkpoint of it in default's partition), and each read's arguments.
+        self.recorded = True
+        self.recorded_with: list[tuple[str, str]] = []
         #: The count's fault, raised by its name (gone_copies.py's record fault, or the gone rule's own,
         #: shared/gone_labels.py).
         self.count_fault: str | None = None
@@ -87,7 +90,8 @@ class World:
             retention=lambda: self.retention, put_job=self.put_job, invoke=self.invoke, new_job_id=lambda: JOB,
             fail_job=self.fail_job, job=lambda ws, job_id: self.row if (ws, job_id) == (WS, JOB) else None,
             operator=lambda: OPERATOR,
-            record_run=lambda holder, report: self.writes.append(('run', (holder, report))) is None)
+            record_run=lambda holder, report: self.writes.append(('run', (holder, report))) is None,
+            pass_recorded=lambda ws, delta: (self.recorded_with.append((ws, delta)), self.recorded)[1])
 
 
 def _run(command, world: World, *, apply: bool = False, delta: str = DELTA, basis: str = 'Art. 17 request',
@@ -255,6 +259,9 @@ def wired():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         workspaces, aggregates = create_pk_sk_table('ws', resource), create_pk_sk_table('agg', resource)
         ws = create_default(workspaces, '2025-01-01T00:00:00+00:00')
+        # M3's run of the pass: its checkpoint of one family, no page (the command refuses a pass with none)
+        checkpoint = gone_copies.CHECKPOINT_SK.format(family='silver', delta=DELTA)
+        workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': checkpoint, 'pages': 0, 'done': True})
         deployment = SimpleNamespace(
             tables={'workspaces': 'ws'}, family_tables={'voc-aggregates': 'agg'},
             resources=[{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'RetentionWorkerRetention9A',
@@ -306,3 +313,62 @@ def test_the_boto3_wiring_refuses_a_worker_its_configuration_reads_too_old(comma
         'refused', 'retention_too_old', '7.610.0')
     assert (wired.functions.asked, wired.functions.invokes) == (['voc-retention-fn'], [])
     assert wired.aggregates.scan()['Items'][0]['pk'] == 'MIGRATION#runs'   # only the run's own record
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_a_pass_m3_never_recorded_is_refused_by_name_before_the_count(command, apply):
+    """(7.612.00) A well-formed pass that no M3 run recorded (no checkpoint of it in default's partition) refuses
+    ``delta_not_recorded``, read only, before the count: never a dry run that finds nothing, nor a job of nothing."""
+    world = World()
+    world.recorded = False
+
+    report = _run(command, world, apply=apply)
+
+    assert (report.get('status'), report.get('reason'), report.get('delta')) == (
+        'refused', 'delta_not_recorded', DELTA)
+    assert (world.recorded_with, world.counted_with) == ([(WS, DELTA)], [])
+    assert [kind for kind, _ in world.writes] == (['run'] if apply else [])   # an applied run's own record only
+
+
+def test_an_unwired_store_reads_no_pass_as_recorded(command):
+    assert command.Store().pass_recorded(WS, DELTA) is False
+
+
+def test_the_boto3_wiring_refuses_a_pass_no_m3_run_recorded(command, wired):
+    """Through ``store_for`` on moto: another pass than the one M3 recorded refuses, nothing put, nothing invoked."""
+    store = command.store_for(wired.aws, wired.deployment, now=lambda: NOW)
+
+    report = command.erase_gone_copies_step(store, apply=True, delta='migration-m3-run2', legal_basis='Art. 17',
+                                            holder=HOLDER, now=lambda: NOW, max_pages=5)
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'delta_not_recorded')
+    assert wired.functions.invokes == []
+    assert [row['pk'] for row in wired.aggregates.scan()['Items']] == ['MIGRATION#runs']   # no job row put
+
+
+@pytest.fixture
+def checkpoints():
+    """voc-workspaces on moto, and a writer of M3's checkpoint of a family in a pass of default's partition."""
+    with mock_aws():
+        workspaces = create_pk_sk_table('ws', boto3.resource('dynamodb', region_name='us-east-1'))
+
+        def write(family: str, delta: str = DELTA, ws: str = WS) -> None:
+            workspaces.put_item(Item={'pk': f'WS#{ws}', 'pages': 0, 'done': True,
+                                      'sk': gone_copies.CHECKPOINT_SK.format(family=family, delta=delta)})
+
+        yield SimpleNamespace(table=workspaces, write=write)
+
+
+@pytest.mark.parametrize('family', gone_copies.FAMILIES)
+def test_a_pass_is_recorded_by_any_familys_checkpoint_of_it(command, checkpoints, family):
+    """(7.612.00) ``pass_recorded``: M3's checkpoint of the pass in any family (the key the job reads), each by its own
+    key, what the command refuses ``delta_not_recorded`` without."""
+    assert command.pass_recorded(checkpoints.table, WS, DELTA) is False
+    checkpoints.write(family)
+    assert command.pass_recorded(checkpoints.table, WS, DELTA) is True
+
+
+def test_another_passes_or_workspaces_checkpoint_never_records_this_one(command, checkpoints):
+    checkpoints.write('silver', delta='migration-m3-run2')
+    checkpoints.write('silver', ws='ws_01J0000000000000000000000Z')
+    assert command.pass_recorded(checkpoints.table, WS, DELTA) is False

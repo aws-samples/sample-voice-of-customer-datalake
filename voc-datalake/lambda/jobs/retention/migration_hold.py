@@ -11,9 +11,12 @@ unchanged (its event, phase and cursor as they came); its job stays ``running``,
 hand-over is counted apart from the run's generations (``lock_waits``, never against ``MAX_GENERATIONS``), up to
 handler.py's ``MAX_LOCK_WAITS`` (2000 of about 13 minutes: at least 17 days), past which the run fails, named
 (``WaitedTooLong``, its row saying what to do). A waiting invocation sleeps in the Lambda (pay per use: billed
-while it waits, nothing when no run waits). A daily retention window starting (its first invocation) makes a single
-try and no sleep: held, it completes having run nothing (``skipped: migration_lock`` on its audit row), since the next
-day's run covers the same windows; only an erasure, which nothing starts again, keeps waiting.
+while it waits, nothing when no run waits). A daily retention window starting (its first invocation) tries as an
+erasure does within that invocation, marking the lock wanted (7.612.00, TENETS D5: a deletion its schedule promised),
+so a holder that yields (M2's steps, the gone-copies job, at their next page or record) lets it run that same day;
+still held after its tries (a holder that never yields: M3's steps, its hold), it completes having run nothing
+(``skipped: migration_lock`` on its audit row), never handed over, since the next day's run covers the same windows;
+only an erasure, which nothing starts again, keeps waiting past its invocation.
 
 **M3's hold** (7.533.00, TENETS.md D5): M3's ``run --hold`` ends with its freeze standing and the lock free. A try
 that takes the lock while that hold stands (shared/migration_freeze.py ``held_until``: the freeze row M3's, its hold's
@@ -112,11 +115,12 @@ def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
     """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
     not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
     ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
-    has it. At most ``tries`` tries (``MAX_TRIES``; a daily window starting asks one: it skips rather than waits). A
-    refused try marks the lock as wanted (shared/migration_lock.py: a migration step yields to it before its next
-    page) unless ``mark`` is False: a daily window starting, which skips the day rather than try again, so a step
-    yielding to it would stop for nothing. With ``workspaces`` (voc-workspaces), a lock taken while M3's hold stands
-    is freed and the try is refused (``_take_once``). An AWS error raises (the run fails as for any other read)."""
+    has it. At most ``tries`` tries (``MAX_TRIES``; every caller asks them all since 7.612.00, a daily window starting
+    too). A refused try marks the lock as wanted (shared/migration_lock.py: a migration step, and the gone-copies job,
+    yields to it before its next page or record) unless ``mark`` is False (no caller asks that since 7.612.00: a window
+    starting marks too, so a holder that yields lets it run that day). With ``workspaces`` (voc-workspaces), a lock
+    taken while M3's hold stands is freed and the try is refused (``_take_once``). An AWS error raises (the run fails as
+    for any other read)."""
     if not holds(run):
         return HELD
     tries = max(1, min(tries, MAX_TRIES))

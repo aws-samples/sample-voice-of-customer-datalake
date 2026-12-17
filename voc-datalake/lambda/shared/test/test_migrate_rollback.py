@@ -71,7 +71,10 @@ class Rollback:
 
     def _compare(self, _held: Any, holder: str, default: str) -> dict[str, Any]:
         self.log.append(f'compare:{holder}:{default}')
-        return self.answers.get('compare', {'status': 'ready'})
+        answer = self.answers.get('compare', {'status': 'ready'})
+        if isinstance(answer, Exception):
+            raise answer   # a comparison that faults
+        return answer
 
     def _reread(self, _held: Any, holder: str, default: str) -> dict[str, Any]:
         self.log.append(f'reread:{holder}:{default}')
@@ -857,3 +860,17 @@ def test_the_rollbacks_run_record_keeps_the_ttl_warning(script, monkeypatch):
 
     assert (row.get('ttl_warning'), row.get('ttl_status'), 'ttl_detail' in row) == ('projects_ttl_on', 'DISABLED',
                                                                                     False)
+
+
+def test_a_rollback_that_faults_under_the_lock_records_the_ttl_warning(script, monkeypatch):
+    """(7.612.00) A fault after the TTL was read off (the comparison's, here) is recorded as the run's error with the
+    warning and its code: the record says it went on with the TTL off."""
+    world = Rollback(script, monkeypatch, ttl=TTL_OFF, compare=RuntimeError('a fault'))
+
+    with pytest.raises(RuntimeError):
+        world.run()
+
+    [recorded] = world.recorded
+    row = script.m2.run_record(HOLDER, recorded, '7.612.0', NOW.isoformat(), script.cutover.RUN_FIELDS)
+    assert (row.get('status'), row.get('error_code'), row.get('ttl_warning'), row.get('ttl_status')) == (
+        'error', 'RuntimeError', 'projects_ttl_on', 'DISABLED')

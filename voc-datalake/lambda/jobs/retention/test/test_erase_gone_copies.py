@@ -5,15 +5,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 import time_machine
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from jobs.retention import gone_copies, handler, runs
+from jobs.retention import gone_copies, handler, migration_hold, runs
 from jobs.retention.copies import tombstone_key
-from jobs.retention.test.conftest import BUCKET
+from jobs.retention.test.conftest import BUCKET, days_ago
 from shared import gone_labels, migration_lock
 from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE
 from shared.archive_keys import archive_key_stem
@@ -23,6 +24,7 @@ from shared.migration_freeze import FREEZE_KEY
 from shared.platform_workspaces import create_default
 from shared.raw_versions import item_folder, version_key
 from shared.retention import REKEY_KEY_FIELD
+from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, loaded_script, migrate_copy_script
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
@@ -735,3 +737,295 @@ def test_a_tombstone_too_old_for_the_copy_leaves_it_to_its_sources_run(aws, work
     assert _run(_job(aws, ws), worker_context)['gone_copies_erased'] == 1
     (stone,) = _copy_tombstones(aws)
     assert (stone['covered_by']['pk'], stone['covered_by']['sk']) == (run['pk'], run['sk'])
+
+
+ERASURE = 'erasure-er_0123456789ab'   # another erasure's holder, waiting for the lock
+
+
+def _running(aws: dict[str, Any], ws: str) -> dict[str, Any]:
+    """The job's event, its row running (a hand-over's)."""
+    event = _job(aws, ws)
+    aws['aggregates'].update_item(Key=job_key(JOB, WorkspaceScope(ws)), UpdateExpression='SET #s = :r',
+                                  ExpressionAttributeNames={'#s': 'status'},
+                                  ExpressionAttributeValues={':r': 'running'})
+    return event
+
+
+def _wanted_after_the_first_record(aws: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """An erasure tries the lock (and marks it wanted) while the walk's first record is read."""
+    record = gone_copies.Walk.record
+    tried: list[int] = []
+
+    def wanted_then_record(walk: Any, family: str, sources: Any) -> None:
+        record(walk, family, sources)
+        if not tried:
+            tried.append(1)
+            with pytest.raises(migration_lock.MigrationLockHeld):
+                migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+
+    monkeypatch.setattr(gone_copies.Walk, 'record', wanted_then_record)
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_an_erasure_wanting_the_lock_gets_it_at_the_next_record(aws, worker_context, monkeypatch):
+    """(7.612.00, TENETS D5) The job yields to a waiting erasure as M2's steps do: at the record after the erasure's
+    try it frees the lock and hands over, so the erasure's next try takes it."""
+    ws, _keys = _two_erased_copies(aws)
+    _wanted_after_the_first_record(aws, monkeypatch)
+
+    assert _run(_job(aws, ws), worker_context)['status'] == 'continued'
+
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))   # the erasure's next try
+
+
+def test_a_yielding_run_hands_over_with_its_cursor_after_the_record(aws, worker_context, invoke_mock, monkeypatch):
+    ws, keys = _two_erased_copies(aws)
+    _wanted_after_the_first_record(aws, monkeypatch)
+
+    _run(_job(aws, ws), worker_context)
+
+    ((_function, payload), _) = invoke_mock.call_args
+    assert [_versions(aws, f'ws/{ws}/{key}') for key in keys] == [0, 1]   # the first record done, the second left
+    assert payload.get('run', {}).get(gone_copies.YIELDED) is True
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))   # the erasure runs (its mark cleared)
+    migration_lock.release(aws['aggregates'], ERASURE, datetime.now(UTC))
+    result = _run(payload, worker_context)   # the erasure done, the lock free: it resumes after the first record
+    assert (result.get('status'), result.get('gone_read'), result.get('gone_copies_erased')) == ('completed', 2, 2)
+
+
+def test_a_run_nobody_waits_for_never_yields(aws, worker_context, invoke_mock):
+    ws, _keys = _two_erased_copies(aws)
+
+    result = _run(_job(aws, ws), worker_context)
+
+    assert (result['status'], invoke_mock.call_count) == ('completed', 0)
+
+
+def _yielded(aws: dict[str, Any], ws: str, **carried: Any) -> dict[str, Any]:
+    """A yielded run's next event: its job running, its cursor at the start."""
+    return {**_running(aws, ws), 'run': {'run_id': JOB, 'generation': 1, gone_copies.YIELDED: True, **carried}}
+
+
+def test_a_yielded_run_takes_the_lock_back_and_ends_its_job(aws, worker_context):
+    ws, keys = _two_erased_copies(aws)
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    assert (result['status'], [_versions(aws, f'ws/{ws}/{key}') for key in keys]) == ('completed', [0, 0])
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
+
+
+def test_a_yielded_run_waits_while_the_erasure_holds_the_lock(aws, worker_context, invoke_mock, monkeypatch):
+    """It tries every ``WAIT_SECONDS`` while the invocation has time, then hands over unchanged (its generation
+    unmoved, one wait counted), never failing its job for the erasure it yielded to."""
+    ws, keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+    slept: list[float] = []
+    monkeypatch.setattr(gone_copies, '_sleep', slept.append)
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    ((_function, payload), _) = invoke_mock.call_args
+    assert (result['status'], payload['run']['generation'], payload['run'][gone_copies.LOCK_WAITS]) == (
+        'waiting', 1, 1)
+    assert slept == [gone_copies.WAIT_SECONDS] * (gone_copies.MAX_TRIES - 1)
+    assert (_job_row(aws, ws)['status'], [_versions(aws, f'ws/{ws}/{key}') for key in keys]) == ('running', [1, 1])
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_yielded_run_stops_waiting_when_its_invocation_runs_out(aws, worker_context, monkeypatch):
+    ws, _keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+    worker_context.get_remaining_time_in_millis.return_value = 1_000
+    slept: list[float] = []
+    monkeypatch.setattr(gone_copies, '_sleep', slept.append)
+
+    assert (_run(_yielded(aws, ws), worker_context)['status'], slept) == ('waiting', [])
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_yielded_run_past_its_waits_fails_named(aws, worker_context, monkeypatch):
+    ws, _keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+    monkeypatch.setattr(gone_copies, '_sleep', lambda _seconds: None)
+
+    result = _run(_yielded(aws, ws, **{gone_copies.LOCK_WAITS: gone_copies.MAX_LOCK_WAITS}), worker_context)
+
+    assert (result['status'], _job_row(aws, ws)['error']) == ('failed', 'Stopped: waited_too_long')
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) == ERASURE   # never freed from its holder
+
+
+def test_a_yielded_run_that_finds_the_freeze_on_its_return_ends_failed(aws, worker_context):
+    """Back with the lock, it reads the freeze and default again before any record: M3 may have run meanwhile."""
+    ws, keys = _two_erased_copies(aws)
+    aws['workspaces'].put_item(Item={**FREEZE_KEY, 'holder': 'migration-m3-1'})
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    assert (result.get('status'), _job_row(aws, ws).get('error')) == ('failed', 'Stopped: frozen')
+    assert [_versions(aws, f'ws/{ws}/{key}') for key in keys] == [1, 1]
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_yielded_run_leaves_a_free_lock_to_the_erasure_that_has_not_tried_again(aws, worker_context,
+                                                                                   monkeypatch):
+    """The race a yield must win for the erasure: the next invocation starts at once, while the erasure's next try is
+    up to ``WAIT_SECONDS`` away. The lock free but still marked wanted, the run waits and never takes it."""
+    ws, _keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], 'migration-m3-1', datetime.now(UTC))
+    with pytest.raises(migration_lock.MigrationLockHeld):
+        migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))   # the erasure's try marks it wanted
+    migration_lock.release(aws['aggregates'], 'migration-m3-1', datetime.now(UTC))   # free, the mark standing
+    monkeypatch.setattr(gone_copies, '_sleep', lambda _seconds: None)
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    assert (result['status'], migration_lock.holder(aws['aggregates'], datetime.now(UTC))) == ('waiting', None)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))   # the erasure's next try gets it
+
+
+def test_a_waiting_runs_failed_hand_over_ends_its_job_failed(aws, worker_context, invoke_mock, monkeypatch):
+    """A wait's invoke that fails is never a job left running with no one holding or waiting: failed, named."""
+    ws, _keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+    monkeypatch.setattr(gone_copies, '_sleep', lambda _seconds: None)
+    invoke_mock.side_effect = _aws_fault
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    assert (result.get('status'), _job_row(aws, ws).get('error')) == ('failed', 'Run failed (ClientError)')
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_waiting_runs_job_row_says_it_waits(aws, worker_context, monkeypatch):
+    """The row moves while the run waits (its phase, ``progress_at``, the waits), as an erasure's does: never a
+    stalled ``running`` row an operator would take for dead."""
+    ws, _keys = _two_erased_copies(aws)
+    migration_lock.take(aws['aggregates'], ERASURE, datetime.now(UTC))
+    monkeypatch.setattr(gone_copies, '_sleep', lambda _seconds: None)
+
+    _run(_yielded(aws, ws), worker_context)
+
+    row = _job_row(aws, ws)
+    assert (row.get('phase'), row.get(gone_copies.LOCK_WAITS), 'progress_at' in row) == (
+        gone_copies.WAITING_PHASE, 1, True)
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_wait_whose_read_faults_ends_its_job_failed(aws, worker_context, monkeypatch):
+    """A fault reading or taking the lock while it waits fails the job by its type: never left running, unheld."""
+    ws, _keys = _two_erased_copies(aws)
+    monkeypatch.setattr(migration_lock, 'wanted', _aws_fault)
+
+    result = _run(_yielded(aws, ws), worker_context)
+
+    assert (result['status'], _job_row(aws, ws)['error']) == ('failed', 'Run failed (ClientError)')
+
+
+def test_a_migration_steps_mark_never_makes_the_job_yield(aws, worker_context, invoke_mock, monkeypatch):
+    """Only an erasure is yielded to (discard_lock.py's rule): a mark a migration holder left is not one."""
+    ws, _keys = _two_erased_copies(aws)
+    monkeypatch.setattr(migration_lock, 'wanted', lambda *_args: migration_lock.MIGRATION_HOLDER_PREFIX + 'm2-1')
+
+    result = _run(_job(aws, ws), worker_context)
+
+    assert (result['status'], invoke_mock.call_count) == ('completed', 0)
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_migration_steps_mark_never_holds_a_yielded_run_back(aws, worker_context, monkeypatch):
+    ws, _keys = _two_erased_copies(aws)
+    monkeypatch.setattr(migration_lock, 'wanted', lambda *_args: migration_lock.MIGRATION_HOLDER_PREFIX + 'm2-1')
+    monkeypatch.setattr(gone_copies, '_sleep', lambda _seconds: None)   # a regression fails at once, never sleeps
+
+    assert _run(_yielded(aws, ws), worker_context)['status'] == 'completed'
+
+
+def _window_seed(aws: dict[str, Any]) -> None:
+    """A platform window of 30 days and one review past it, the window's one item to delete."""
+    window = {'id': 'tickets', 'retention_days': 30, 'retention_legal_basis': 'Support terms'}
+    aws['aggregates'].put_item(Item={**RETENTION_DEFAULTS_KEY, 'windows': [window], 'state': STATE_STRIPPED,
+                                     'written_at': '2026-12-01T00:00:00+00:00'})
+    aws['feedback'].put_item(Item={'pk': 'SOURCE#tickets', 'sk': 'FEEDBACK#old', 'feedback_id': 'old',
+                                   'source_id': 'old', 'source_platform': 'tickets', 'date': days_ago(31)})
+
+
+def _window_meets_the_job(aws: dict[str, Any], worker_context: Any, invoke_mock: Any,
+                          monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The gone-copies job holds the lock between two records when the daily window starts: the window's sleep
+    between its tries runs the job's next invocation (as the Lambda would beside it). The window's result, and what
+    the job's invocations answered."""
+    ws, _keys = _two_erased_copies(aws)
+    _window_seed(aws)
+    job_context = MagicMock(function_name='voc-retention')
+    job_context.get_remaining_time_in_millis.side_effect = [900_000, 1_000]
+    assert _run(_job(aws, ws), job_context)['status'] == 'continued'   # holding the lock, one record left
+    job_context.get_remaining_time_in_millis.side_effect = None
+    job_context.get_remaining_time_in_millis.return_value = 900_000
+    answers: list[dict[str, Any]] = []
+
+    def the_job_runs_meanwhile(_seconds: float) -> None:
+        if not answers:
+            answers.append(_run(invoke_mock.call_args.args[1], job_context))
+
+    monkeypatch.setattr(migration_hold.time, 'sleep', the_job_runs_meanwhile)
+    return handler.handle_event({'mode': 'retention'}, worker_context), answers
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_window_finding_the_jobs_lock_marks_it_wanted(aws, worker_context, monkeypatch):
+    """(7.612.00, voc-lead's 05:48) A daily window starting tries again and marks the lock wanted, as an erasure does,
+    rather than skip its day at the first try."""
+    _two_erased_copies(aws)
+    _window_seed(aws)
+    migration_lock.take(aws['aggregates'], f'erasure-{JOB}', datetime.now(UTC))   # the job's hold
+    monkeypatch.setattr(migration_hold.time, 'sleep', lambda _seconds: None)
+    worker_context.get_remaining_time_in_millis.side_effect = [900_000, 900_000, 1_000]
+
+    handler.handle_event({'mode': 'retention'}, worker_context)
+
+    waiting = migration_lock.wanted(aws['aggregates'], datetime.now(UTC)) or ''
+    # the window's mark, not the job's own
+    assert (waiting.startswith('erasure-'), waiting == f'erasure-{JOB}') == (True, False)
+
+
+def test_the_job_frees_the_lock_for_a_window_at_the_next_record(aws, worker_context, invoke_mock, monkeypatch):
+    _result, answers = _window_meets_the_job(aws, worker_context, invoke_mock, monkeypatch)
+
+    assert answers[0]['status'] == 'continued'   # it yielded after its record
+    assert invoke_mock.call_args_list[1].args[1]['run'][gone_copies.YIELDED] is True
+
+
+def test_the_window_then_runs_the_same_day(aws, worker_context, invoke_mock, monkeypatch):
+    """The window takes the lock within its own invocation once the job yields: it deletes what is past its window
+    that day, never ``skipped: migration_lock``."""
+    result, _answers = _window_meets_the_job(aws, worker_context, invoke_mock, monkeypatch)
+
+    assert result['status'] == 'completed'
+    assert [item['feedback_id'] for item in aws['feedback'].scan()['Items']] == []
+    audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#retention'))['Items']
+    assert [row.get('skipped') for row in audits if row.get('mode') != gone_copies.MODE] == [None]
+
+
+def test_a_window_taking_the_lock_late_hands_over_holding_it_and_runs_next(aws, worker_context, invoke_mock,
+                                                                           monkeypatch):
+    """(7.612.00) Taken on a later try with too little of its invocation left (``HELD_LATE``), a starting window
+    hands over holding the lock, unchanged; its next invocation, a window starting still, takes its own lock again
+    and runs: the same day, never ``skipped``."""
+    _window_seed(aws)
+    migration_lock.take(aws['aggregates'], 'migration-m2-1', datetime.now(UTC))   # a holder that yields
+
+    def the_holder_yields_as_time_runs_low(_seconds: float) -> None:
+        migration_lock.release(aws['aggregates'], 'migration-m2-1', datetime.now(UTC))
+        worker_context.get_remaining_time_in_millis.return_value = 1_000
+
+    monkeypatch.setattr(migration_hold.time, 'sleep', the_holder_yields_as_time_runs_low)
+
+    assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'continued'
+    handed = invoke_mock.call_args.args[1]
+    holder = migration_lock.holder(aws['aggregates'], datetime.now(UTC)) or ''
+    assert holder.startswith('erasure-')   # still the window's
+    worker_context.get_remaining_time_in_millis.return_value = 900_000
+    assert handler.handle_event(handed, worker_context)['status'] == 'completed'
+    assert [item['feedback_id'] for item in aws['feedback'].scan()['Items']] == []

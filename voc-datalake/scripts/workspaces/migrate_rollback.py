@@ -277,7 +277,7 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
 
 
 def _rolled_back(store: cutover.Store, m2_store: m2.Store, holder: str, steps: RollbackSteps,
-                 report: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+                 report: m2.Reporter) -> dict[str, Any]:
     """Steps 1 to 8 under the lock (the module docstring)."""
     again = rollback_checks(store)
     if 'status' in again:
@@ -289,7 +289,9 @@ def _rolled_back(store: cutover.Store, m2_store: m2.Store, holder: str, steps: R
     refused = deploy_refusal(store)
     if refused is not None:
         return report(**refused, **shown)
-    shown.update(undo_warning(store, again))
+    warned = undo_warning(store, again)
+    shown.update(warned)
+    report.note(**warned)   # (7.612.00) a fault's record keeps it too (m2._recorded)
     held = cutover.held_store(m2_store, holder, store.renew_lock, delta=freeze_holder)
     undone: dict[str, Any] = {}
     compared: dict[str, Any] = {}

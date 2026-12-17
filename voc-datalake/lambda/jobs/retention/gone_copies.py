@@ -47,14 +47,21 @@ delete marker of the exact key goes (``gone_copies_erased``).
 the event's workspace) and M3's freeze row is not standing (``refused``: ``frozen``); it holds the migration lock from
 its first read to its finish (``refused``: ``migration_lock_held`` when another holder has it, the lock not marked
 wanted; a first invocation's refusal fails its still-queued job row with why and frees the lock again: the
-operator starts a new job). A job row that names another pass or workspace than its event is failed, never
-walked. Its job row is default's erasure job partition's (``WS#{d}#JOB#erasure`` / ``eg_<12 hex>``, put by the
-operator script), claimed as an erasure job is. It walks the
-families in order, a record (at most 100 keys) at a time, and hands over to a fresh invocation with its cursor (the
-family, the next record's page and part) and counts, its counts written on the job row, at most ``MAX_GENERATIONS``
-times. A hand-over that finds the freeze, another default, or the lock taken from it, a lock it can no longer renew,
-or an invoke that fails ends the job ``failed``, the lock freed. It ends ``completed`` or ``failed`` on its job row and
-one ``AUDIT#retention`` row, its counts only, never a key; the lock is freed whatever the finish's own writes do.
+operator starts a new job), but yields it to a waiting erasure (7.612.00, TENETS D5, as M2's steps do): after each
+record, a lock an erasure marked wanted is freed at once and the run hands over ``yielded``; that next invocation
+waits for the lock back (a try every ``WAIT_SECONDS``, taken only once the erasure's mark is gone, so never before
+its next try), hands over unchanged while it waits (``lock_waits``, at most ``MAX_LOCK_WAITS``: then ``Stopped:
+waited_too_long``), then reads the freeze and default again before its next record. A daily retention window
+starting marks the lock wanted too and tries within its invocation (handler.py, 7.612.00), so the job yields to it
+the same way and the window runs that day.
+A job row that names another pass or workspace than its event is failed, never walked. Its job row is default's erasure
+job partition's (``WS#{d}#JOB#erasure`` / ``eg_<12 hex>``, put by the operator script), claimed as an erasure job is. It
+walks the families in order, a record (at most 100 keys) at a time, and hands over to a fresh invocation with its cursor
+(the family, the next record's page and part) and counts, its counts written on the job row, at most ``MAX_GENERATIONS``
+times. A hand-over that finds the freeze, another default, or the lock taken from it (one that did not yield it: a
+yielded run waits, above), a lock it can no longer renew, or an invoke that fails ends the job ``failed``, the lock
+freed. It ends ``completed`` or ``failed`` on its job row and one
+``AUDIT#retention`` row, its counts only, never a key; the lock is freed whatever the finish's own writes do.
 
 A failed job stays failed (an erasure job's rule): the operator starts a new one. Its keys deleted before stay gone
 (``gone_copy_absent`` then); a key whose tombstone was written and whose delete failed gets the new job's tombstone
@@ -65,6 +72,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -75,8 +83,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from jobs.retention import registries
 from jobs.retention.copies import tombstone_key
 from jobs.retention.exports import erasure_holder
+from jobs.retention.migration_hold import MAX_TRIES, WAIT_SECONDS
 from jobs.retention.runs import (
     AUDIT_PK,
+    LOCK_WAITS,
     STATUS_QUEUED,
     STATUS_RUNNING,
     UNFINISHED_JOB,
@@ -132,7 +142,18 @@ RECORD_ATTRIBUTES: Final = ('pk', 'sk', 'gone', 'parts', 'pages')
 COUNTERS: Final = ('gone_read', 'gone_copies_erased', 'gone_unlabelled', 'gone_not_erased', 'gone_copy_source_back',
                    'gone_copy_absent')
 MAX_GENERATIONS: Final = 500
+#: (7.612.00, TENETS D5) A run that yielded the lock to a waiting erasure (``Walk.walk``) carries ``YIELDED`` and
+#: waits for the lock back at its next invocation as an erasure waits for it (migration_hold.py's ``WAIT_SECONDS``
+#: and ``MAX_TRIES``), then hands over unchanged, each wait counted (``LOCK_WAITS``, never a generation), at most
+#: ``MAX_LOCK_WAITS`` (an erasure's own cap, jobs/retention/handler.py): past it the job fails, named.
+YIELDED: Final = 'yielded'
+MAX_LOCK_WAITS: Final = 2000
+WAITED_TOO_LONG: Final = 'waited_too_long'
+#: The job row's ``phase`` while a yielded run waits for the lock back.
+WAITING_PHASE: Final = 'waiting_for_migration_lock'
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
+#: The wait between tries (a seam: the tests sleep nothing).
+_sleep: Callable[[float], None] = time.sleep
 
 
 class RecordMissing(RuntimeError):
@@ -174,18 +195,19 @@ def parse_event(event: Mapping[str, Any]) -> dict[str, Any] | None:
     cursor: Mapping[str, Any] = held if isinstance(held, dict) else {}
     family = cursor.get('family', FAMILIES[0])
     page, part = _count(cursor.get('page', 1), 1), _count(cursor.get('part', 0))
-    counts = {name: _count(carried.get(name, 0)) for name in (*COUNTERS, 'generation')}
+    counts = {name: _count(carried.get(name, 0)) for name in (*COUNTERS, 'generation', LOCK_WAITS)}
     if family not in FAMILIES or page is None or part is None or None in counts.values():
         return None
     return {'mode': MODE, WORKSPACE_FIELD: ws, 'delta': delta, 'job_id': job_id,
             'run_id': job_id, 'started_at': str(carried.get('started_at') or now_iso()),
-            'family': family, 'page': page, 'part': part, **counts}
+            'family': family, 'page': page, 'part': part, YIELDED: carried.get(YIELDED) is True, **counts}
 
 
-def _carried(run: Mapping[str, Any]) -> dict[str, Any]:
-    return {'run_id': run['run_id'], 'started_at': run['started_at'], 'generation': run['generation'] + 1,
+def _carried(run: Mapping[str, Any], *, generations: int = 1) -> dict[str, Any]:
+    """The state a hand-over carries: its generation moved on by ``generations`` (0 for a wait, which does no work)."""
+    return {'run_id': run['run_id'], 'started_at': run['started_at'], 'generation': run['generation'] + generations,
             'cursor': {'family': run['family'], 'page': run['page'], 'part': run['part']},
-            **{name: run[name] for name in COUNTERS}}
+            **{name: run[name] for name in (*COUNTERS, LOCK_WAITS)}, **({YIELDED: True} if run[YIELDED] else {})}
 
 
 def _read(workspaces: Any, ws: str, sk: str) -> dict[str, Any] | None:
@@ -281,6 +303,11 @@ class Walk:
                 run['page'], run['part'] = page, part + 1
                 if not migration_lock.renew(self.aggregates, erasure_holder(run), datetime.now(UTC)):
                     raise LockLost
+                if _an_erasure_waits(self.aggregates):
+                    # (7.612.00, TENETS D5) an erasure tried the lock meanwhile: yield it at this record, as M2's
+                    # steps do; the hand-over frees it and the next invocation waits for it back (``_lock_back``)
+                    run[YIELDED] = True
+                    return False
         return True
 
     def record(self, family: str, sources: Sequence[str]) -> None:
@@ -434,7 +461,9 @@ def _walked(aggregates: Any, workspaces: Any, s3: Any, bucket: str, run: dict[st
         ended = walk.walk()
         if not ended:
             _job_update(aggregates, run, {'phase': run['family']}, finished=False)
-            if not migration_lock.renew(aggregates, erasure_holder(run), datetime.now(UTC)):
+            if run[YIELDED]:
+                _release(aggregates, run)   # (7.612.00) yielded: the waiting erasure takes it at its next try
+            elif not migration_lock.renew(aggregates, erasure_holder(run), datetime.now(UTC)):
                 raise LockLost
             hand_over({'mode': MODE, WORKSPACE_FIELD: run[WORKSPACE_FIELD], 'delta': run['delta'],
                        'job_id': run['job_id'], 'run': _carried(run)})
@@ -449,11 +478,80 @@ def _walked(aggregates: Any, workspaces: Any, s3: Any, bucket: str, run: dict[st
     return _finish(aggregates, run, STATUS_FAILED, f'Run failed ({failure})')
 
 
+def _lock_back(aggregates: Any, run: dict[str, Any], time_left: Callable[[], bool],
+               hand_over: Callable[[dict[str, Any]], object]) -> dict[str, Any] | None:
+    """(7.612.00) A yielded run's wait for the lock back: None once taken (``_refused`` then reads the freeze and
+    default again, the lock already this run's), else ``waiting`` after a hand-over unchanged, or, past
+    ``MAX_LOCK_WAITS``, its job failed, named (the lock, another's, left to its holder). A free lock is taken only
+    once no one marks it wanted: the erasure it yielded to clears its mark when it takes the lock (or the mark lapses
+    after ``migration_lock.WANTED_FOR`` if it never comes), so this run never takes the lock back before the erasure's
+    next try. Never marks the lock wanted itself: it waits for the erasure, which must never yield back to it."""
+    try:
+        taken = _tries(aggregates, run, time_left)
+    except _AWS_ERRORS as e:   # a read or a take that faults: never a job left running, unheld, with no one waiting
+        return _failed(aggregates, run, type(e).__name__)
+    if taken:
+        run[YIELDED] = False
+        return None
+    if run[LOCK_WAITS] >= MAX_LOCK_WAITS:
+        return _finish(aggregates, run, STATUS_FAILED, f'Stopped: {WAITED_TOO_LONG}')
+    run[LOCK_WAITS] += 1
+    try:
+        # the row says it waits (``erase-gone-status``: its phase and ``progress_at``), as an erasure's does
+        _job_update(aggregates, run, {'phase': WAITING_PHASE, LOCK_WAITS: run[LOCK_WAITS]}, finished=False)
+        hand_over({'mode': MODE, WORKSPACE_FIELD: run[WORKSPACE_FIELD], 'delta': run['delta'],
+                   'job_id': run['job_id'], 'run': _carried(run, generations=0)})
+    except (*_AWS_ERRORS, ValueError, RuntimeError) as e:   # as ``_walked``'s
+        return _failed(aggregates, run, type(e).__name__)
+    return {'status': 'waiting', 'run_id': run['run_id']}
+
+
+def _tries(aggregates: Any, run: Mapping[str, Any], time_left: Callable[[], bool]) -> bool:
+    """``_lock_back``'s tries, a ``WAIT_SECONDS`` sleep between two, never after the last: True once taken."""
+    for attempt in range(MAX_TRIES):
+        if _took_back(aggregates, run):
+            return True
+        if attempt == MAX_TRIES - 1 or not time_left():
+            break
+        _sleep(WAIT_SECONDS)
+    return False
+
+
+def _failed(aggregates: Any, run: dict[str, Any], failure: str) -> dict[str, Any]:
+    """The job ended ``failed`` by its error's type (never a message: it could quote a key), the metric emitted."""
+    logger.error('erase_gone_copies failed', extra={'error_type': failure})
+    registries.emit(registries.FAILED_METRIC, failure)
+    return _finish(aggregates, run, STATUS_FAILED, f'Run failed ({failure})')
+
+
+def _an_erasure_waits(aggregates: Any) -> bool:
+    """Whether an erasure (a holder that is not the migration's: discard_lock.py's rule) marked the lock wanted and
+    has not taken it since."""
+    waiting = migration_lock.wanted(aggregates, datetime.now(UTC))
+    return waiting is not None and not waiting.startswith(migration_lock.MIGRATION_HOLDER_PREFIX)
+
+
+def _took_back(aggregates: Any, run: Mapping[str, Any]) -> bool:
+    """One try of ``_lock_back``: the lock taken for the run, only while no erasure marks it wanted (a free lock the
+    erasure has not had its try at yet is left to it); False when held or still wanted."""
+    if _an_erasure_waits(aggregates):
+        return False
+    try:
+        migration_lock.take(aggregates, erasure_holder(run), datetime.now(UTC), mark=False)
+    except migration_lock.MigrationLockHeld:
+        return False
+    return True
+
+
 def handle(event: Mapping[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str,
            time_left: Callable[[], bool], hand_over: Callable[[dict[str, Any]], object]) -> dict[str, Any]:
     """One invocation of the mode (the module docstring)."""
     run = parse_event(event)
     aggregates, workspaces = tables['aggregates'], tables.get('workspaces')
+    if run is not None and run[YIELDED] and workspaces is not None and bucket:
+        waited = _lock_back(aggregates, run, time_left, hand_over)
+        if waited is not None:
+            return waited
     refused = _refused(run, aggregates, workspaces, bucket)
     if run is None:
         return refused or {'status': 'ignored'}

@@ -364,3 +364,22 @@ def test_a_begun_step_7s_run_record_keeps_the_ttl_warning(script):
 
     assert (row.get('ttl_warning'), row.get('ttl_status'), 'ttl_detail' in row) == ('projects_ttl_on', 'DISABLED',
                                                                                     False)
+
+
+def test_a_begun_step_7_that_faults_records_the_ttl_warning(script):
+    """(7.612.00) A fault in the opening, after the TTL was read off under the lock, is recorded as the run's error
+    with the warning and its code (m2._recorded)."""
+    handed: list[dict[str, Any]] = []
+    store = replace(_begun(script, lambda: TTL_OFF),
+                    record_run=lambda _holder, report: (handed.append(dict(report)), True)[1])
+
+    def faulting(*_args: Any) -> dict[str, Any]:
+        raise RuntimeError('a fault')
+
+    with pytest.raises(RuntimeError):
+        script.resume_step(store, _m2_store(script, []), apply=True, holder=HOLDER, now=lambda: NOW, opening=faulting)
+
+    [recorded] = handed
+    row = script.m2.run_record(HOLDER, recorded, '7.612.0', NOW.isoformat(), script.RUN_FIELDS)
+    assert (row.get('status'), row.get('error_code'), row.get('ttl_warning'), row.get('ttl_status')) == (
+        'error', 'RuntimeError', 'projects_ttl_on', 'DISABLED')
