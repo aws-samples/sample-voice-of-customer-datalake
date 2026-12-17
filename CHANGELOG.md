@@ -263,6 +263,9 @@ not hold).
   `test_engineering_harness_main.py` carries the record's key to the continuation's tool server.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
+- `erasureEngineeringObjects.test.tsx`: the pattern the "shows nothing at 0" case builds from the counter's label
+  escapes every regex character, not only its parentheses (CodeQL's `js/incomplete-sanitization`), so a label with a
+  `.` or a `+` can never match more than itself.
 - `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session
   with the four session tag keys alone (`aws:TagKeys`), which keeps a session tag from standing in for the role's own
   `agent-role` tag (7.608.00; the code already held it).

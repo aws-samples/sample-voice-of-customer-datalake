@@ -1,12 +1,12 @@
 ---
 item: 7.588.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx::an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0
-digest: a4005d15ed3e3fcf02ff4bd9889313114f917602c93e32eaa44551e47b1921b4
+digest: 62e54c5d9e12c8db1f51a0abcc2533a48af49144142c933fcafb9b412c887266
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 7f2f92c3a
+tree: de7c3552c743f6aa6877418e6db8f27991afe55d
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/frontend/src/api/sourceProfilesApi.ts b/voc-datalake/f
 ```
      × reads the count from the job row, absent or malformed reading as 0 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 5 skipped (6)
+      Tests  1 failed | 6 skipped (7)
  FAIL  src/components/SourcesManager/erasureEngineeringObjects.test.tsx > an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0
 AssertionError: expected [ undefined, undefined, undefined ] to strictly equal [ 3, +0, +0 ]
 - Expected
@@ -63,31 +63,29 @@ AssertionError: expected [ undefined, undefined, undefined ] to strictly equal [
 +   undefined,
 +   undefined,
 +   undefined,
- ❯ src/components/SourcesManager/erasureEngineeringObjects.test.tsx:51:79
+ ❯ src/components/SourcesManager/erasureEngineeringObjects.test.tsx:65:79
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `sourceProfilesApi.ts` was copied back and compared byte-identical to the staged file:
+After `sourceProfilesApi.ts` was copied back and compared byte-identical, three runs:
 
 ```
  ✓ src/components/SourcesManager/erasureEngineeringObjects.test.tsx > an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 5 skipped (6)
-```
-
-```
- ✓ src/components/SourcesManager/erasureEngineeringObjects.test.tsx > an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 5 skipped (6)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ```
  ✓ src/components/SourcesManager/erasureEngineeringObjects.test.tsx > an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 5 skipped (6)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/components/SourcesManager/erasureEngineeringObjects.test.tsx > an erasure's voice sessions > reads the count from the job row, absent or malformed reading as 0 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -99,3 +97,4 @@ After `sourceProfilesApi.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (the counter is left out of the job schema, so zod strips it), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 at 7f2f92c3a with voc-mp-g's CodeQL patch applied (unstaged): the patch edited this test's file (its counter pattern, escaped in full), which moved its digest. The Break is the earlier verdict's own; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

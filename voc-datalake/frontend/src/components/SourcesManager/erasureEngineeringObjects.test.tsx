@@ -15,6 +15,21 @@ const SHOWN = 'Engineering run files deleted, every version of each (a run that 
 
 const shownWith = renderErasureDetailsWith
 
+/** A counter's whole text, `label` then any count: the label matched as written, every regex metacharacter in it
+ *  escaped (7.610.00; CodeQL js/incomplete-sanitization: escaping only `()` let a `.` or a `+` match more than it). */
+const anyCount = (label: string) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\d,]+$`)
+
+describe('the counter pattern', () => {
+  it('matches the label with any count, and the label alone', () => {
+    const pattern = anyCount('Files deleted (e.g. a run+its copy): ')
+    expect([
+      pattern.test('Files deleted (e.g. a run+its copy): 1,200'),
+      pattern.test('Files deleted (eXg. a run+its copy): 12'),
+      pattern.test('Files deleted (e.g. a runnits copy): 12'),
+    ]).toStrictEqual([true, false, false])
+  })
+})
+
 describe('an erasure\'s engineering run files', () => {
   it('reads the count from the job row, absent or malformed reading as 0', () => {
     const [counted, absent, odd] = normalizeErasureJobs({ jobs: [
@@ -33,8 +48,7 @@ describe('an erasure\'s engineering run files', () => {
   it('shows nothing at 0', () => {
     shownWith({})
     // The counter's whole text with any count, so a label change cannot pass it by changing its start.
-    const counted = new RegExp(`^${SHOWN.replace(/[()]/g, '\\$&').replace(/12$/, '[\\d,]+')}$`)
-    expect(screen.queryByText(counted)).not.toBeInTheDocument()
+    expect(screen.queryByText(anyCount(SHOWN.replace(/12$/, '')))).not.toBeInTheDocument()
     expect(screen.queryByText(SHOWN)).not.toBeInTheDocument()
   })
 })
