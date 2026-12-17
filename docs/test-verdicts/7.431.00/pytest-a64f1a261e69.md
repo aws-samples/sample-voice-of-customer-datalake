@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_a_hold_lost_during_m1s_check_under_the_freeze_stops_frozen_named
-digest: 2838b72a614e2a699239a5c2e581a8a2a0e26144cdbc427b1d3a36edc1cf56e4
+digest: 02f21bbe8d2cb7d28905cb39ad9c8f1c085b43439d0dcce6a59fdf90d70b8fc7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A hold lost during M1's check under the freeze refuses under the wrong reason (`
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -476,7 +476,7 @@
+@@ -483,7 +483,7 @@
      if under.get('status') != m1.READY:
          return report(m1.REFUSED, reason=REFUSED_UNDER_FREEZE, under_freeze=under_freeze, **held)
      if not store.still_held(holder):  # M1's scans ran after the last renewal: the hold read again before ready
@@ -56,7 +56,7 @@ E
 E     At index 1 diff: 'refused_under_freeze' != 'lock_lost'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_a_hold_lost_during_m1s_check_under_the_freeze_stops_frozen_named
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

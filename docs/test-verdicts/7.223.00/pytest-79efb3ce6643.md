@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-digest: 7649433d6bd1e480b7545018bab931f84ed6a860e009a776cc71f4b1f05b167e
+digest: 08c25170b769982a25604e932c37008fef2e8e83f3e578a9513bbf1ba8672632
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lambda/engineering/board/flow_guard.py b/voc-datalake/
 ## Red
 
 ```
-____ test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too _____
-<scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py:60: in test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-    assert (status, answer['shards'], answer['added'], mapper['shards_left']) == (
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_fanout_packs.py F        [100%]
+voc-datalake/lambda/engineering/board/test/test_fanout_packs.py:60: in test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
 E   AssertionError: assert (200, ['calcu...'calculator']) == (200, ['calcu...or', 'tests'])
 E     
 E     At index 1 diff: ['calculator'] != ['calculator', 'tests']
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-============================== 1 failed in 0.50s ===============================
+FAILED voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `flow_guard.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-============================== 1 passed in 0.48s ===============================
-```
-
-```
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ## Reasons
@@ -89,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

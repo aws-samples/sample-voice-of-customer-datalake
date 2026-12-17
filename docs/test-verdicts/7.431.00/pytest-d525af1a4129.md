@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-digest: 2838b72a614e2a699239a5c2e581a8a2a0e26144cdbc427b1d3a36edc1cf56e4
+digest: 02f21bbe8d2cb7d28905cb39ad9c8f1c085b43439d0dcce6a59fdf90d70b8fc7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1405,7 +1405,7 @@
+@@ -1458,7 +1458,7 @@
      hold the rule refuses (precondition (d)); ``run --apply`` without ``--hold`` (the switch is deployed during the
-     hold) or without ``--accept-erasure-panel-gap`` (TENETS.md D5's gap, named); ``run`` or ``resume --apply`` with
+     hold); ``run`` or ``resume --apply`` with
      no region for the session. None: none applies."""
 -    if options.step == FREEZE and options.apply:
 +    if False and options.step == FREEZE and options.apply:  # voc-eval2 break
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py:60: in test_main_refuses_freeze_apply_before_reading_the_stacks
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xefacad50be20>(['freeze', '--apply', '--region', 'us-west-2', '--report', '/mnt/nvme/quick/pytest-of-quick/pytest-76/test_main_refuses_freeze_apply0/report.json'])
-E    +    where <function main at 0xefacad50be20> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+E    +  where 2 = <function main at 0xfd5468049380>(['freeze', '--apply', '--region', 'us-west-2', '--report', '/mnt/nvme/quick/pytest-of-quick/pytest-2693/test_main_refuses_freeze_apply0/report.json'])
+E    +    where <function main at 0xfd5468049380> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -67,7 +67,7 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
@@ -79,7 +79,7 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
 - **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (main's before-read refusals moved into refused_before_any_read; dropping its freeze check leaves cli_step's refusal, after the stacks are read); the earlier diff no longer placed.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.284.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-digest: 303798c86d69277ee1fb6eee7485cf4d83ce9e3cef977ebeff638f280a5876da
+digest: d1923cdf5fc8c68a1a179e2ae6700afc4f4b4cd9c8c8c77eceaec2f7fa780f91
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/knowledge_tools.py 
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py:73: in test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-E   AssertionError: assert '3dadb538c05aedbf' in 'Operations live in ops.py.'
-E    +  where '3dadb538c05aedbf' = AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xf0e746ba9940>).fence
-E    +    where AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xf0e746ba9940>) = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...d_for='', handed=[],
-E    +      where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...ad_pack_reads_a_pa
+E   AssertionError: assert 'c56b22afdde0e799' in 'Operations live in ops.py.'
+E    +  where 'c56b22afdde0e799' = AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xeed186d31d30>).fence
+E    +    where AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xeed186d31d30>) = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...d_for='', handed=[],
+E    +      where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...d_for='', handed=[], seen_since_save=[], heard=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...d_pack_reads_a_pac
 E    +  and   'Operations live in ops.py.' = ToolResult(text='Operations live in ops.py.', error=False, finished=None, checkpoint=None, paused=False).text
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-========================= 1 failed, 1 warning in 0.19s =========================
+========================= 1 failed, 1 warning in 0.20s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `knowledge_tools.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [10
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.284.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

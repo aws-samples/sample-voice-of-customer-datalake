@@ -1,12 +1,12 @@
 ---
 item: 7.416.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
+digest: 64fdabdac47f86a655c68cf12e1109b4b9cc2e7fdcffca3e65c003f1db15e9a0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-M1 reads the bucket's lifecycle even with no cache to judge. (Refitted at train 56, to the code as 3g3-c slice 1 left it: the same break of the same rule; the line itself did not change; only the object_counts docstring above it was reworded (and the line moved from 1116 to 1117), which is why the old hunk context no longer matched.)
+M1 reads the bucket's lifecycle even with no cache to judge. (Refitted at train 56, to the code as 3g3-c slice 1 left it: the same break of the same rule; the line itself did not change; only the object_counts docstring above it was reworded (and the line moved from 1116 to 1117), which is why the old hunk context no longer matched.).
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -1183,1 +1183,1 @@
+@@ -1248,7 +1248,7 @@
+     the inbound mail bucket's objects together, a blocker's, by the bucket's name, and the engineering workspace
+     bucket's by key (``quiet.engineering_bucket_counts``)."""
+     raw = quiet.bucket_counts(s3, buckets['raw'], quiet.RAW_PREFIXES, quiet.UNPLACED, max_pages)
 -    if quiet.ENGINEERING_CACHE_PREFIX in raw and quiet.cache_expires(s3, buckets['raw']):
 +    if quiet.cache_expires(s3, buckets['raw']) and quiet.ENGINEERING_CACHE_PREFIX in raw:
+         raw = quiet.cache_left_to_expiry(raw)  # else the cache stays the engineering agents' blocker
+     imported = quiet.bucket_counts(s3, buckets['import'], quiet.IMPORT_PREFIXES, quiet.KEPT, max_pages)
+     mail = quiet.INBOUND_EMAIL_BUCKET
 ```
 
 ## Red
 
 ```
-_______________________ test_no_cache_reads_no_lifecycle _______________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:346: in test_no_cache_reads_no_lifecycle
-    s3.get_bucket_lifecycle_configuration.assert_not_called()
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:347: in test_no_cache_reads_no_lifecycle
 E   AssertionError: Expected 'get_bucket_lifecycle_configuration' to not have been called. Called 1 times.
 E   Calls: [call(Bucket='raw'),
 E    call().get('Rules'),
 E    call().get().__bool__(),
 E    call().get().__iter__()].
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-============================== 1 failed in 0.55s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-============================== 1 passed in 0.70s ===============================
-```
-
-```
-============================== 1 passed in 0.49s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -95,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.416.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.416.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

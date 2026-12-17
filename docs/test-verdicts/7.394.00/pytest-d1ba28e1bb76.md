@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
-digest: dc2229f897696ab76c379c134c82ab73ae41143ffd2013487f60178f56ecf32f
+digest: 9c95eb06387e8f01c054697b4ceb7799484fa25daf687c4a3f0284d3d3ee707b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -50,33 +50,38 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-________ test_m1s_stepped_families_are_exactly_the_copy_steps_families _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py:101: in test_m1s_stepped_families_are_exactly_the_copy_steps_families
-    assert stepped == script.m1.families.STEPPED
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py:101: in test_m1s_stepped_families_are_exactly_the_copy_steps_families
 E   AssertionError: assert {('voc-agents...rcuits'), ...} == frozenset({('...ccess'), ...})
 E     
 E     Extra items in the right set:
 E     ('voc-aggregates', 'adoption_rollup')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
-============================== 1 failed in 0.57s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_families.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
-============================== 1 passed in 0.51s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.73s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -94,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::te
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.394.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.394.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

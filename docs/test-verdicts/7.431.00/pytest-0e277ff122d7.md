@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
-digest: 0571eb56a1acaf4f75e572d93316f0bd2c7c2154f89c4bf8aae69673a729ea46
+digest: de96edcf8e40f57c20b34edbc5b88c95fb799389f77fdc7a857b92d2a4229ddd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The unfreeze lifts a freeze after the mark is set (the rollback's to do), its fi
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1010,8 +1010,6 @@
+@@ -1054,8 +1054,6 @@
      frozen = store.freeze_row()
      if frozen is None:
          return report(m1.READY, outcome=NOT_FROZEN)
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:253: in test_unfreeze_after_the_mark_refuses_naming_the_rollback
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:257: in test_unfreeze_after_the_mark_refuses_naming_the_rollback
 E   AssertionError: assert [('take', 'mi...3', 'marked')] == []
 E     
 E     Left contains 2 more items, first extra item: ('take', 'migration-m3-abc123')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

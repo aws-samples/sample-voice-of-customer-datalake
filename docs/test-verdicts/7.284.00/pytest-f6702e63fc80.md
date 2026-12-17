@@ -1,12 +1,12 @@
 ---
 item: 7.284.00
 test: voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_tenets_draft_task_lists_its_connections_packages
-digest: b98860f6ffc73f202455b111b646107038288254034eecd628be7177aa516ee7
+digest: 0db8ad2446bf8ecc41eda47a6b2055a8b342c0242132b34e6977d285511d0306
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lambda/engineering/board/api.py b/voc-datalake/lambda/
 ## Red
 
 ```
-__________ test_the_tenets_draft_task_lists_its_connections_packages ___________
-<scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py:85: in test_the_tenets_draft_task_lists_its_connections_packages
-    assert call(board, UNDERSTANDER, op='knowledge_packages', task_id=task_id) == (
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py F    [100%]
+voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py:85: in test_the_tenets_draft_task_lists_its_connections_packages
 E   assert (403, {'error...'s packages"}) == (200, {'packa...], 'more': 0})
 E     
 E     At index 0 diff: 403 != 200
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_tenets_draft_task_lists_its_connections_packages
-============================== 1 failed in 0.53s ===============================
+FAILED voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_tenets_draft_task_lists_its_connections_packages
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `api.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py::test_the_tenets_draft_task_lists_its_connections_packages
-============================== 1 passed in 0.51s ===============================
-```
-
-```
-============================== 1 passed in 0.50s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py .    [100%]
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py .    [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/board/test/test_tenets_knowledge.py .    [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ## Reasons
@@ -89,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_tenets_knowledg
 - **Judged** by voc-eval/204 on voc-lead's carry of voc-mp-b's f2a9da2ab as 7.284.00 (tree 4d22fb4e, at 59c4b8712), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.284.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

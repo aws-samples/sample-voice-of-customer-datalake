@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_two_lines_before_a_name_is_not_at_it
-digest: b664421986c9b98a828afe02e7db7e8e0bcaeb345f47c5a1aad17b2621b8ff17
+digest: 4e0a0ca4ab12d00a1c2e7a44ebc6e0914eef7d751c34437b731fd20fcbddbd78
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -55,10 +55,10 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [10
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:111: in test_two_lines_before_a_name_is_not_at_it
 E   assert False
 E    +  where False = ToolResult(text='{"key": "ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/calculator/attempt-1/files-1.jsonl"}', error=False, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='{"key": "ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/calculator/attempt-1/files-1.jsonl"}', error=False, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...o_lines_before_a_name_i0/repo'
+E    +    where ToolResult(text='{"key": "ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/calculator/attempt-1/files-1.jsonl"}', error=False, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task..._lines_before_a_name_i0/repo',
 E    +      where {'kind': 'convention', 'subject': 'operations', 'claim': 'percent_of(pct, value) is the last operation.', 'citations': ['calculator/ops.py:21']} = _note('percent_of(pct, value) is the last operation.', 'calculator/ops.py:21')
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_two_lines_before_a_name_is_not_at_it
-========================= 1 failed, 1 warning in 0.19s =========================
+========================= 1 failed, 1 warning in 0.21s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `role_tools.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [10
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577): train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own]
-digest: 9ebbdf4f204f0241e9abea15a256593e6e7d0ceb905f20b25edd1d6c21f0f394
+digest: 64fdabdac47f86a655c68cf12e1109b4b9cc2e7fdcffca3e65c003f1db15e9a0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M1 never reads the migration's own default as holding the slug rightly (its crea
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -559,7 +559,7 @@
+@@ -571,7 +571,7 @@
  def is_migrations_default(meta: Mapping[str, Any] | None) -> bool:
      """A workspace M2's create-default made (scripts/workspaces/migrate_copy.py): ``migrating`` and created by the
      migration; a workspace an admin made never is (its ``created_by`` is a sub)."""
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-_ test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1191: in test_only_the_migrations_own_default_holds_the_slug_with_m1_passing
-    assert (check['passed'], seen) == (passed, [WS])
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1255: in test_only_the_migrations_own_default_holds_the_slug_with_m1_passing
 E   AssertionError: assert (False, ['ws_...2Y4A5B6C7D8']) == (True, ['ws_0...2Y4A5B6C7D8'])
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own]
-============================== 1 failed in 0.78s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own]
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own]
-============================== 1 passed in 0.72s ===============================
-```
-
-```
-============================== 1 passed in 0.69s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
-============================== 1 passed in 0.70s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ## Reasons
@@ -107,3 +112,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.333.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

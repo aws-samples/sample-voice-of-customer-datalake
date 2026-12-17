@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_object_missing_already_at_m2_is_no_change_since
-digest: 7b04ca37cb44c042f7448a998b3caa5251ecef91c3ffe061568e1b6feee58402
+digest: e4fd18fe06418b542a8d5f7fef87aa674b420cb86ef049df369223b4a25f37b5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 4eb4d7caf
+tree: a3f426734f65a15a44601bb0b34ac19cccb45081
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -563,7 +563,7 @@
+@@ -570,7 +570,7 @@
  #: ``objects_missing``: an object missing already when M2 ran is counted again by the fresh walk (M3-3b's verify).
  #: A step's own stop (``object_differs`` in a delta: a copy changed between its compare and its put, or unlike its
  #: source in an append-only prefix, a foreign write) refuses by its own name, ``delta_refused``.
@@ -54,13 +54,13 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:429: in test_an_object_missing_already_at_m2_is_no_change_since
 E   AssertionError: assert None == 'delta_unchanged'
-E    +  where None = <built-in method get of dict object at 0xe93eb4e85980>('outcome')
-E    +    where <built-in method get of dict object at 0xe93eb4e85980> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
-E    +      where {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xe93eb4f6fb60>, <shared.test.test_migrate_cutover_run.Steps object at 0xe93eb4f6fcb0>)
-E    +        where <shared.test.test_migrate_cutover_script.FakeStore object at 0xe93eb4f6fb60> = FakeStore(timeout=30)
-E    +        and   <shared.test.test_migrate_cutover_run.Steps object at 0xe93eb4f6fcb0> = Steps(projects=[{'status': 'ready', 'outcome': 'copied', 'families': {'projects': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0, ...}}}])
+E    +  where None = <built-in method get of dict object at 0xf2ed30f40100>('outcome')
+E    +    where <built-in method get of dict object at 0xf2ed30f40100> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +      where {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xf2ed3101fcb0>, <shared.test.test_migrate_cutover_run.Steps object at 0xf2ed3101fe00>)
+E    +        where <shared.test.test_migrate_cutover_script.FakeStore object at 0xf2ed3101fcb0> = FakeStore(timeout=30)
+E    +        and   <shared.test.test_migrate_cutover_run.Steps object at 0xf2ed3101fe00> = Steps(projects=[{'status': 'ready', 'outcome': 'copied', 'families': {'projects': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0, ...}}}])
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_object_missing_already_at_m2_is_no_change_since
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.459.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_run.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
