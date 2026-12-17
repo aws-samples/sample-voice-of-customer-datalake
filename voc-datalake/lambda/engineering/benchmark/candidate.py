@@ -231,14 +231,14 @@ class SkillCandidate:
                 model=self.skill.model)
             session = AgentSession(context=context, tools=ToolBox(context, self.skill), inbox=ports, store=ports)
             # (7.607.00: at the card's effort, as the role's sessions run it: harness_argv's --effort)
-            ConverseAdapter(self.model_for(case), self.skill.model, max_turns=self.max_turns,
-                            effort=self.skill.effort).run(session)
+            ending = ConverseAdapter(self.model_for(case), self.skill.model, max_turns=self.max_turns,
+                                     effort=self.skill.effort).run(session)
             review = case.kind == 'review'
             diff = '' if review else tree_diff(before, case.repository)
             tokens = context.status.tokens.get(self.skill.model, {'in': 0, 'out': 0})
             return Attempt(diff=diff, findings=findings_of(ports.objects) if review else (),
                            input_tokens=tokens['in'], output_tokens=tokens['out'],
-                           seconds=time.monotonic() - started)
+                           seconds=time.monotonic() - started, ending=str(ending))
 
 
 def _copy(source: Path, target: Path) -> None:

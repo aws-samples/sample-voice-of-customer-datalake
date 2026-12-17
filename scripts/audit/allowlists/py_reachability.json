@@ -429,6 +429,10 @@
       "reason": "The benchmark gate for a skill version, decided by the benchmark step the coach's proposals go through and recorded with SkillStore.record_benchmark; it lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it end to end."
     },
     {
+      "key": "lambda/engineering/benchmark/drive.py",
+      "reason": "The real-model comparison's driver (the engineering model plan, part E): an operator's command, `python -m engineering.benchmark.drive`, run from a checkout with a Bedrock profile, never by a Lambda or an image; lambda/engineering/benchmark/test/test_drive.py runs it end to end on a scripted model."
+    },
+    {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.write_agent_memory",
       "reason": "A person's memory (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
     },

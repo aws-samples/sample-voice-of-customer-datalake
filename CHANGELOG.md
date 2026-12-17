@@ -24,6 +24,9 @@ The owner's two of 12-17: an erasure of one person by source id can be started i
 with no profile included; and an erasure panel left open across M3's move reads the move again before it
 sends, so a stale page never chooses the scope.
 
+With them, the engineering model plan, part E (the owner's go, 12-17 09:47, a $150 cap): the benchmark's driver for the
+real-model comparison. Tooling only: nothing runs on a deployment, and nothing here spends until an operator runs it.
+
 ### Fixed
 
 - **An erasure of one person by source id or CSV row id could not be started where a source has no profile**
@@ -95,6 +98,171 @@ sends, so a stale page never chooses the scope.
   `test_default_whole_source_erasure_route.py`: default's two lists from one read of its profiles.
   `mock-erasure.test.mjs`: the mock takes a person's erasure on a listed source no profile names, and refuses a
   value that is no source id.
+
+### Added (part E's driver)
+
+- **lambda/engineering/benchmark/drive.py** (`python -m engineering.benchmark.drive`): an arm's skills on the
+  benchmark's cases, each session on a metered Converse client. The benchmark had no command and measured no cost
+  (`cost_usd` was always 0).
+  - **An arm is a bundle's skills:** `--arm a` the tree's; `--arm old` the mapping before the plan
+    (`voc-datalake/templates/orchestration/bundle.json` at ca7c71ccb, the parent of train 61's 4bacbe969), read from
+    this checkout's git (no replace objects, no fsmonitor, none of the caller's `GIT_*` settings, no lazy fetch, bounded
+    in time), held to its sha256 (b5f6e5a1…564d) and written beside `--out` once the ledger is held; refused by name in
+    a clone without that history. A case runs the role its kind names (fixer, builder, PR reviewer) at that skill's
+    model and effort; the platform rules are the tree's. Every session names its arm and bundle.
+  - **The spend, and it fails closed, send by send:** each answer's usage at the listed prices and every unanswered send
+    at its worst case (not the bill: compare the ledger with the account's bill after each run). The ledger (`--ledger`;
+    `--new-ledger` starts one, else it must exist; one with a line that does not read, torn, with no kind, id or amount,
+    or repeating a reserve or a call for a send already read, is refused at the open) is held by one command at a time:
+    an exclusive lock on the ledger file itself for the command's life, read through that lock; a ledger that changed
+    under its command (its size, its bytes, an edit in place of the same size too, or another file at its path), looked
+    at before every write and at the command's end, stops it, a change found after the command reached its own cap
+    taking the place of that reason and said apart (`ledger_changed`), whether a write found it or the end did; a write
+    of the command's own that failed partway is said as that, never as a change (its bytes past what the command knows
+    are its own), and nothing more is written after it (every reservation then counts at its worst case). Before every
+    send of every Converse call (the first, and each resend botocore makes: its `before-send` event) the send's worst
+    case (the request's bytes as input tokens plus 10,000, and its own `maxTokens` as output, at its profile's price) is
+    refused, so the send never goes, when it would take this command past `--cap-usd` or the ledger past
+    `--total-cap-usd` (at most $150, the owner's cap, which no argument raises; it holds over the commands that name one
+    ledger file: one comparison, one ledger), and so is a call to a model with no price (never priced below its own) or
+    no output cap (a call makes up to 8 sends: botocore's 8 attempts), or with a field the meter does not price (a
+    service tier, a latency mode, a model field other than the thinking and the effort, an output config with more than
+    the effort or that is no mapping, a tool entry that is no tool spec, a cache point in a message, system block or
+    tool); else it is written and synced, every byte, as a reservation. A send whose input, estimated from the last
+    answer's measured tokens (the bytes when the model or the conversation changed), would pass 200,000 (a long-context
+    price the rows do not hold) is never sent and caps its session alone; an answer past 200,000 input tokens stops the
+    command, counted at its worst case at least. A send answered as a throttle settles at $0, and so does a call
+    Bedrock's client failed before its first send (its credentials); the answer settles its send at its own usage,
+    priced by `caps.token_usd` at the profile it went through (the tree's global rows; a `us.` profile's 10% more, as
+    the Price List reads); every other send, a timeout and a reservation a crash left count at their worst case. The
+    model's client failing (its credentials expiring mid-run, its access, a fault after its retries) stops the command,
+    the session an `error`, not counted as the arm's; the harness's read timeout is the arm's own (`failed`, the command
+    going on). An answer with no usage (or not counts), past its bound, or reporting cache tokens (or a cache field that
+    is no count) stops the command, and so does an out file that cannot be written. Once the command stops no session
+    starts again; the rest are listed unfinished, and the command exits 4. No command naming that ledger can take it
+    past $150 while each answer stays within its bound (checked after every answer: one past it stops the command, and
+    says so). A chosen case whose check's program (git, python3, node) this machine has not is refused before anything
+    is sent.
+  - **What it writes** (`--out`, `voc-bench-run/1`, replaced whole after every session, each file the command writes
+    made anew, never through a link; it, its `.partial` and the old bundle beside it are refused when any is the
+    ledger's file, by a link too): the tree's commit, whether it had changes and the sha256 of the changes to
+    lambda/engineering and templates/orchestration (git's own diff, whatever the user's diff settings, and its untracked
+    files as git holds them, each opened once without following a link or waiting, a link by its text, a file over 16
+    MiB or no file at all leaving it unknown; the command's own files and the ledger left out, by their real folder; a
+    run-code file git was told to ignore, assume-unchanged or skip-worktree, leaving it unknown), and the same again at
+    the command's end, the ledger and what it held at the start, the user it ran as and the credential files it could
+    read; per session the arm, bundle, case, role, skill, model, effort, repeat, how it ended (done or paused, as its
+    loop said; failed: the arm's session gave no attempt; capped: the meter refused a send; error: the client failed, or
+    the machine could not run the check), pass or fail and why (the case's own check; ARNs, what is left of one the
+    runner's bound cut, and account ids masked), tokens, dollars, seconds (its wall time), resends and throttles; passes
+    over done sessions and over every session the arm ended; the spend; the unfinished; what the run can say, from its
+    plan and both arms' bundles (the cases and review cases run and the sessions at most, with no statistics computed;
+    each role's skill, model and effort in both arms, and which of its model, effort, harness, tools and text differ;
+    that the coordinator, hunter, commit reviewer, final go and committer, whose model or effort moved, and arm A's new
+    plan reviewer, get no Old-against-A comparison (the flows run arm A only and check them); to compare the arms case
+    by case on the cases both finished; that seconds are no fair speed comparison; the region the prices were read for;
+    that a session's dollars mix measured answers and worst cases, and a capped or errored session's are less than its
+    case would cost, so no projection from them; the command's own cap and the ledger's; that the checks' code can read
+    the command's environment, its credentials too, so an AWS call it made is outside the ledger and only the account's
+    bill shows it; that the tree's record is what git shows, evidence and no guard; and with
+    `--accept-credential-files`, that the checks could use those files too).
+  - **The checks run model-written code on the operator's machine** (the runner is no sandbox, and a process of the same
+    user can read the command's environment): a Bedrock run refuses to start while this user can read, under `$HOME` or
+    the password database's home, `~/.aws/credentials`, `~/.aws/config`, `~/.aws/sso/cache`, `~/.aws/cli/cache`,
+    `~/.aws/login/cache`, `~/.ssh`, `~/.config/quick-apps`, `~/.config/gh/hosts.yml`, `~/.git-credentials`, `~/.netrc`,
+    git's other store file, a sign-in tool's session and an assistant's credentials file, the files
+    `AWS_SHARED_CREDENTIALS_FILE`, `AWS_CONFIG_FILE`, `AWS_WEB_IDENTITY_TOKEN_FILE` or
+    `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` name, or while git names a credential helper (for every URL or for one; per
+    setting the last value decides, stricter than git) or holds a token in its settings (a user in an http or https URL,
+    in any case, of a remote or a URL rewrite, push ones too; an extra HTTP header, for one URL or every one), unless
+    `--accept-credential-files` says so (recorded, with the homes, paths, variables and git settings checked); `--help`
+    says to run as a user with no other checkouts and no credential files, with short-lived credentials allowed only to
+    call the priced models, and not on a machine whose instance role can call Bedrock.
+  - `--models fake`: a $0 rehearsal (every call answered with no tool and no tokens, no Bedrock client built: each skill
+    builds with its tools, each fixture copies and each check runs); `--repeats` 1-3; `--cases`.
+- **lambda/engineering/runtime/harness/skills.py:** `skills_in(bundle)`, the launchable roles' skills in a parsed
+  bundle, which `shipped_skills` and the driver's arm Old both read (one reading, not two).
+- **lambda/engineering/benchmark/runner.py, candidate.py:** an attempt and its result carry how the candidate's session
+  ended, as the harness's loop returned it (`done`, `paused`; an attempt with another ending is refused), so a paused
+  session is never guessed.
+- **scripts/audit/allowlists:** `patterns.json` (the meter's one raw Converse call, `Metered.converse`, which passes the
+  harness's request through after reserving it), `py_reachability.json` (the driver, an operator's command no Lambda
+  reaches) and `py_stored_attrs.json` (the out file's twelve fields no code reads: a record for the operator and the
+  commands' check), each with its reason; and `shared/test/test_bedrock_retry_policy.py`'s `EXEMPT` (the driver meters
+  the harness's own client, which retries; a second retry layer would send what the meter never reserved).
+
+### Changed (part E's driver)
+
+- **lambda/shared/system_log_sources.py:** `_ACCOUNT_ID` renamed `ACCOUNT_ID` (its one use there kept), the one pattern
+  for an account id in a text, which the driver's masking reads too; the driver also reads
+  `shared.model_quota_store.THROTTLE_CODES` and `shared.carried_values.is_count` rather than copies of its own.
+
+### Tests (part E's driver)
+
+- lambda/engineering/benchmark/test/test_drive.py (new, 159 cases):
+  - the ledger: each call reserved before it is sent and settled from its own usage; a reservation no call settled
+    counted at its worst case; a ledger another command holds (by its name or another), a missing one, a new one already
+    there, one changed under its command (appended to, edited in place to the same size, edited after its last write,
+    edited after the command reached its own cap, a change found while writing after a stop, a write that failed partway
+    (said as the write's, not a change), a write after a failed one never made, or another file at its path), one that
+    cannot be written (the session capped), and a line that does not read (a repeated reserve or call for one send,
+    torn, negative, not a number, no amount, no id, no kind, not text) each refused or stopping;
+  - the caps, send by send: a call whose worst case passes the command's cap never sent, its session capped and outside
+    the passes, the rest unfinished; the ledger's cap across commands; a call that raises counted at its worst case, and
+    one Bedrock's client failed before its first send at $0; each send reserved before it goes and settled by its own
+    outcome (a 500 then an answer, a throttle then an answer, a 500 then a timeout, a throttle, a 500 and an answer), on
+    botocore's own events, its resends and throttles in the session's record; the harness's read timeout after a resend
+    the arm's, each send at its worst case; a resend that would pass the cap never sent; a send outside the meter
+    refused; only a throttle never billed; the worst case from the request's UTF-8 bytes and its own output cap; a send
+    whose input, estimated from the last answer's measured tokens and the bytes added since (the bytes once the model
+    changed or the conversation shrank), passes 200,000 never sent and its session alone capped; an answer past 200,000
+    input tokens, past its bound, with cache tokens (or a cache field that is no count), with no usage or with usage
+    that is no counts stopping the command (a session with no usage the meter's, never the arm's); a request field the
+    meter does not price (a service tier, an unknown model field, more than the effort, model fields that are no
+    mapping, an effort that is no mapping, a tool entry that is no tool spec, a cache point in a message, system block
+    or tool entry) never sent, and a key of that name in a tool's input sent; a resend the ledger could not reserve
+    capping the session; a settle that cannot be written counted in the session at its worst case, the session capped; a
+    short write going on to the last byte; the model's client failing stopping the command, its session an error; the
+    model's read timeout the arm's own, the command going on; a `us.` call at its profile's row; a model with no price,
+    or a call with no output cap, never sent;
+  - the driver importing only the packages the run's venv installs (a fresh interpreter, its third-party modules held to
+    that list);
+  - the arms: arm old runs the skills of the bundle git holds at its commit, without the caller's git settings, bounded
+    in time and held to its sha256, named in every session, refused when git cannot give it (no history, no git, a
+    hang), git's lazy fetch off; the tree's changes to the run's code hashed (a diff, an untracked file; '' when clean)
+    with git's own diff whatever the user's settings, a link by its text, a pipe or a file too large unknown, the
+    command's own file left out, by a linked folder too; the command passing its ledger and own files to it, at its
+    start and its end; a run-code file marked assume-unchanged or skip-worktree leaving it unknown; the limits from the
+    plan and both arms' bundles, each difference named (model, effort, harness, tools, text), and said when the other
+    cannot be read; the fake rehearsal builds no client (the driver's, the harness's or boto3's) and spends nothing (its
+    spend read with a default, so a client built is red at the comparison, never a KeyError);
+    Bedrock's client that cannot be built refused; the old bundle that cannot be written saying the new ledger was
+    started;
+  - the out file replaced whole after every session, a `.partial` left as a link replaced, never written through, one
+    that cannot be written stopping the command; a session's why naming no account or role, nor what is left of an ARN
+    the runner's bound cut; a session's ending its loop's own unless capped, errored (a check this machine could not run
+    too) or failed (an attempt with another ending refused); passes over done sessions and over every session the arm
+    ended; the limits naming the sample, that no statistics are computed, that a capped session's dollars are less than
+    its case would cost, and that a bound that failed is said in stopped, and that the checks' AWS calls with the
+    command's credentials are outside the ledger, its own cap named, and accepted credential files said; the moved
+    roles, the plan reviewer and the tree's record as evidence named; a path in a check's why never masked, at a word's
+    start too; the compare with the bill after each run;
+  - each refused argument runs nothing: repeats; caps not above 0, past the total or past $150, not finite, not a
+    number; an out that is a folder; a suite that does not load; an unknown case (case ids read without their spaces);
+    an out or ledger folder that cannot be written; an out, `.partial` or old-bundle path that would overwrite the
+    ledger, by a hard or a symbolic link too; a Bedrock run without a region; a Bedrock run as a user who can read
+    credential files (in the home, the password database's home, a file an AWS variable names, a web identity token) or
+    whose git names a credential helper (for every URL or for one; per setting the last value decides; git that cannot
+    say counts as one) or whose git settings hold a token (a user in an http or https URL of a remote, a push URL, a URL
+    rewrite or a push rewrite, an extra header for one URL or every one; an upper-case scheme too; an ssh user or a
+    plain URL is none; git that cannot say counts as one), unless accepted (recorded, with what was checked); a chosen
+    case whose check's program this machine has not.
+- A hundred and sixty-seven breaks of the driver's guards and of the ending's path through the candidate and the runner,
+  each red at an assertion in its test. The benchmark's tests (317) green, and the skills' readers'
+  (test_engineering_role_skills.py, test_templates.py) and the log sources' (test_system_log_sources*.py,
+  test_system_diagnostics.py); ruff clean on the benchmark folder. The fake rehearsal of both arms on the shipped suite,
+  on one ledger: every skill built and ran, every session done by its loop, each case failed by its own check, $0; both
+  arms' fixer and builder named as the same model, effort, harness and tools, only their text differing.
 
 ## [7.612.00] - 2026-12-17
 

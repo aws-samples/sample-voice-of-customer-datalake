@@ -50,6 +50,10 @@ EXEMPT = {
     # The engineering agents' harness runs inside each agent's session, stdlib + boto3 only (the images do not ship
     # shared/), so it CANNOT import shared/; it builds its own client with botocore's adaptive retries (8 attempts).
     'engineering/runtime/harness/main.py': 'cannot import shared/ by design; its client retries (adaptive)',
+    # The benchmark's driver (part E) meters the harness's own client (main.bedrock_client, the adaptive retries
+    # above): its one call passes each request through after reserving its worst case, and every resend botocore
+    # makes is reserved too. A second retry layer would send what the meter never reserved.
+    'engineering/benchmark/drive.py': "meters the harness's client, which retries (adaptive)",
     'engineering/runtime/harness/converse_loop.py': 'cannot import shared/ by design; main.py builds its client with retries',
 }
 

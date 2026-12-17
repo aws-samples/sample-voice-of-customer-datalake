@@ -180,12 +180,17 @@ def _bundle(path: Path) -> Mapping[str, Any]:
 
 
 
-def shipped_skills(path: Path | None = None) -> dict[str, Skill]:
-    """Each launchable role's skill as the bundle ships it (its ``voc-skill/1`` record, read as any record is); the coach
-    has none (it is never launched)."""
-    agents = _bundle(path or bundle_path()).get('agents')
+def skills_in(bundle: Mapping[str, Any]) -> dict[str, Skill]:
+    """Each launchable role's skill in a bundle (its ``voc-skill/1`` record, read as any record is); the coach has none
+    (it is never launched)."""
+    agents = bundle.get('agents')
     return {str(agent['id']): Skill.from_record(agent['skill']) for agent in agents if isinstance(agent, Mapping)
             and isinstance(agent.get('skill'), Mapping)} if isinstance(agents, list) else {}
+
+
+def shipped_skills(path: Path | None = None) -> dict[str, Skill]:
+    """Each launchable role's skill as the bundle ships it (``skills_in``)."""
+    return skills_in(_bundle(path or bundle_path()))
 
 
 def bundled_platform_rules(path: Path | None = None) -> str:

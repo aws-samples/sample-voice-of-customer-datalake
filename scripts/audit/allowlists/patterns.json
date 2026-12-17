@@ -371,6 +371,12 @@
     },
     {
       "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/engineering/benchmark/drive.py",
+      "scope": "Metered.converse",
+      "reason": "the benchmark driver's meter around ConverseAdapter._converse's own call (the entry above): the same request passed through unchanged to the harness's client (main.bedrock_client), refused first when its worst case passes the comparison's cap and priced after; an operator's tool, never a Lambda"
+    },
+    {
+      "rule": "raw-bedrock-call",
       "path": "voc-datalake/lambda/shared/product_extract_model.py",
       "scope": "_start",
       "reason": "the product extract's one ConverseStream (7.104.00): shared.converse does not stream, and a max-effort answer can outlive one 840 s read; the request is shaped by build_blocks_request (scoped id, no temperature), the model is the product_extract surface's (model_config), throttles go through bedrock_call_with_retry and capacity through run_with_fallback, and the stream's usage is logged with log_stream_usage"

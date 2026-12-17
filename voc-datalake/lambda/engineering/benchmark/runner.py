@@ -120,10 +120,15 @@ class Attempt:
     output_tokens: int = 0
     cost_usd: float = 0.0
     seconds: float = 0.0
+    #: How the candidate's session ended, as its loop said (``done`` or ``paused``: the loop's input or turn limit);
+    #: '' when the candidate has no loop.
+    ending: str = ''
 
     def __post_init__(self) -> None:
         if len(self.findings) > MAX_REPORTED:
             raise BenchmarkError(f'an attempt reports at most {MAX_REPORTED} findings')
+        if self.ending not in ('', 'done', 'paused'):
+            raise BenchmarkError("an attempt's ending is done, paused or none")
         if not (0 <= self.input_tokens <= MAX_TOKENS and 0 <= self.output_tokens <= MAX_TOKENS):
             raise BenchmarkError(f'tokens are whole numbers from 0 to {MAX_TOKENS}')
         _amount(self.cost_usd, 'the cost')
@@ -152,6 +157,8 @@ class CaseResult:
     output_tokens: int = 0
     cost_usd: float = 0.0
     seconds: float = 0.0
+    #: The attempt's ``ending`` ('' when the candidate gave none).
+    ending: str = ''
 
 
 @dataclass(frozen=True)
@@ -450,7 +457,8 @@ def run_case(case: Case, candidate: Candidate, tools: Tools) -> CaseResult:
             # The machine's own failure while checking it (a full disk, a missing tool): this case fails, alone.
             passed, why = False, scrub_text(f'the check could not run: {type(exc).__name__}: {exc}')
     return CaseResult(case.id, passed, _bounded_why(why), input_tokens=attempt.input_tokens,
-                      output_tokens=attempt.output_tokens, cost_usd=attempt.cost_usd, seconds=attempt.seconds)
+                      output_tokens=attempt.output_tokens, cost_usd=attempt.cost_usd, seconds=attempt.seconds,
+                      ending=attempt.ending)
 
 
 def run_suite(cases: Sequence[Case], candidate: Candidate, tools: Tools | None = None) -> Scorecard:

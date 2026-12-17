@@ -40,7 +40,8 @@ SOURCE_LAMBDA: Final = 'lambda'
 SOURCE_WORKFLOW: Final = 'workflow'
 SOURCE_API: Final = 'api'
 API_FUNCTION: Final = 'api'
-_ACCOUNT_ID = re.compile(r'(?<!\d)\d{12}(?!\d)')
+#: An account id in a text (twelve digits alone): masked wherever a text is shown (here, the benchmark driver's).
+ACCOUNT_ID: Final = re.compile(r'(?<!\d)\d{12}(?!\d)')
 DISCOVERY_TTL_SECONDS: Final = 300.0
 # Entries are keyed by (client, sources): one in a Lambda (a cached client, fixed env), a few in tests.
 _MAX_CACHED_DISCOVERIES: Final = 8
@@ -132,7 +133,7 @@ class LogSources:
         """What this deployment's search can read, for the download's reader."""
         return {
             # The account id is masked: the answer names only its last four digits elsewhere.
-            'lambda_log_group_pattern': _ACCOUNT_ID.sub('<account>', self.lambdas.prefix + '*' + self.lambdas.suffix),
+            'lambda_log_group_pattern': ACCOUNT_ID.sub('<account>', self.lambdas.prefix + '*' + self.lambdas.suffix),
             'extra_lambda_functions': [function for function, _prefix in self.extras],
             'workflow_logs': self.workflows is not None,
             'api_access_log': bool(self.api_group),
