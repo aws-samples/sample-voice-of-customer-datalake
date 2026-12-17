@@ -47,6 +47,7 @@ class Rollback:
         self.script, self.answers, self.log = script, answers, []
         self.slept_before_reread: int | None = None   # the seconds slept when the read after the undo ran
         self.size: Any = None   # how the run sizes the tokens' Scan (None: the cap it is given, 7)
+        self.recorded: list[dict[str, Any]] = []   # each report handed to the store's record_run, as handed
         self.switch_reads = 0   # the projects' switch read (the dry checks, under the lock, and before the lift)
         frozen = {**FREEZE_ROW, 'hold_until': UNTIL} if freeze is None else freeze
         self.fake = FakeStore(mark=mark, freeze=frozen, meta=ACTIVE_META if meta is None else meta)
@@ -127,6 +128,9 @@ class Rollback:
                         release_differs=self._release,
                         projects_switch_on=self._switch_on,
                         projects_ttl=self._ttl)
+        kept = store.record_run
+        store = replace(store, record_run=lambda holder, report: (self.recorded.append(dict(report)),
+                                                                  kept(holder, report))[1])
         return self.script.rollback_step(store, _m2_store(self.script.cutover, []), apply=apply, holder=HOLDER,
                                          now=lambda: NOW, steps=steps)
 
@@ -840,3 +844,16 @@ def test_the_tail_is_never_held_by_the_ttl(script, monkeypatch, apply):
 
     assert (report.get('status'), report.get('tail')) == ('ready', True), report
     assert getattr(world, 'ttl_reads', 0) == 0
+
+
+def test_the_rollbacks_run_record_keeps_the_ttl_warning(script, monkeypatch):
+    """(7.610.00, voc-lead's 22:08) The record in voc-aggregates (``MIGRATION#runs``) keeps the warning as the report
+    has it: the one sign, after the run, that it went on with the TTL off."""
+    world = Rollback(script, monkeypatch, ttl=TTL_OFF)
+    world.run()
+    [recorded] = world.recorded   # what the run handed its store's record_run
+
+    row = script.m2.run_record(HOLDER, recorded, '7.610.0', NOW.isoformat(), script.cutover.RUN_FIELDS)
+
+    assert (row.get('ttl_warning'), row.get('ttl_status'), 'ttl_detail' in row) == ('projects_ttl_on', 'DISABLED',
+                                                                                    False)

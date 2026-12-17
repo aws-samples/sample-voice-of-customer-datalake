@@ -79,7 +79,8 @@ flag only once DynamoDB allows a TTL change again: docs/multi-workspace.md's run
 and again under the lock before the comparison, as resume reads them. voc-projects' TTL is read there too, except on
 the tail, and never refuses (7.610.00, voc-lead's 21:28: a refusal would leave a freeze with no way out, writes
 answering 503, for the hour DynamoDB takes to let the TTL on again): off, unread or unwired, the report names it
-(``ttl_warning``: ``projects_ttl_on``, with ``ttl_detail``) and the rollback goes on. Nothing the rollback does
+(``ttl_warning``: ``projects_ttl_on``, with ``ttl_detail`` and ``ttl_status``, the code its record keeps) and the
+rollback goes on. Nothing the rollback does
 needs the sweep: the undo counts a link past its ``ttl`` expired only when its copy is really gone and puts back one
 still there, and the comparison judges a row by its ``ttl``'s value, never by whether DynamoDB deleted it, so the
 TTL off leaves expired rows for the sweep a later redeploy with the flag turns on, nothing wrong. The release and

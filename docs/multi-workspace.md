@@ -3959,8 +3959,9 @@ could if the runner freed the lock while frozen.
    not turned voc-projects' TTL off, and DynamoDB allows one TTL change an hour on a table, so for about an hour after
    it any deploy carrying the flag fails its update and rolls back. A TTL off never closes every way out of the
    freeze: a begun step 7 (forward-only) and M4's rollback name it in their reports (`ttl_warning`, with
-   `ttl_detail`) and go on, since nothing either does needs the sweep. Before step 7, `resume` refuses
-   (`projects_ttl_on`), and the recovery is, in order:
+   `ttl_detail` and its code `ttl_status`; the run's record keeps the warning and the code) and go on, since nothing
+   either does needs the sweep. Before step 7, `resume` refuses (`projects_ttl_on`; refused under the lock, its
+   record keeps the reason and `ttl_status`), and the recovery is, in order:
    1. before the hold's end, wait until an hour has passed since the deploy without the flag;
    2. redeploy with the flag, beside the hold's own (if it fails on the TTL's change, it is too soon: wait, deploy
       again);
@@ -3970,10 +3971,10 @@ could if the runner freed the lock while frozen.
    without the switch leaves the flag out while the hour runs (it would fail the deploy), the rollback names the TTL
    off and goes on, and once the hour has passed a redeploy with the flag (still without the switch) turns the TTL on
    again. Once step 7 has begun, the rollback refuses (`opening_begun`) and `resume` is the only way out: with the
-   switch still deployed, `resume` names the TTL off and goes on, then a redeploy with the switch and the flag once the
-   hour has passed; if a deploy also dropped the switch, redeploy with `-c workspacesNative=true` and without the flag during the hour (with it, the deploy fails
-   and the switch stays off), `resume` names the TTL off and goes on, and once the hour has passed a redeploy with
-   the switch and the flag turns the TTL on again. Until then, rows
+   switch still deployed, `resume` names the TTL off and goes on, then a redeploy with the switch and the flag once
+   the hour has passed; if a deploy also dropped the switch, redeploy with `-c workspacesNative=true` and without the
+   flag during the hour (with it, the deploy fails and the switch stays off), `resume` names the TTL off and goes on,
+   and once the hour has passed a redeploy with the switch and the flag turns the TTL on again. Until then, rows
    past their `ttl` (an expired review link's addresses among them) stay unswept: TENETS.md D5.
    A waiting erasure holds the free lock for a moment at each try (taken, the
    hold read, freed): a `resume` refused `migration_lock` then is run again. When step 7's counters' rebuild lands,

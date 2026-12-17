@@ -87,6 +87,64 @@ def test_the_runs_record_keeps_the_refusals_code_never_their_details(script):
     assert not {'release_detail', 'switch_off'} & set(script.RUN_FIELDS)
 
 
+def test_the_runs_record_keeps_the_ttls_code_never_its_sentence(script):
+    """(7.610.00, voc-lead's 00:06) The same rule for the TTL: ``ttl_status``, a code, never ``ttl_detail``'s
+    sentence, which stays in the report."""
+    assert ('ttl_status' in script.RUN_FIELDS, 'ttl_detail' in script.RUN_FIELDS) == (True, False)
+
+
+@pytest.mark.parametrize(('description', 'code'), [
+    ({'TimeToLiveStatus': 'DISABLED'}, 'DISABLED'),
+    ({'TimeToLiveStatus': 'DISABLING', 'AttributeName': 'ttl'}, 'DISABLING'),
+    ({'TimeToLiveStatus': 'ENABLING', 'AttributeName': 'ttl'}, 'ENABLING'),
+    ({'TimeToLiveStatus': 'ENABLED', 'AttributeName': 'expires'}, 'ENABLED_elsewhere'),
+    ({'AttributeName': 'ttl'}, 'no_status'),
+    ({'TimeToLiveStatus': ''}, 'no_status'),
+    ({'TimeToLiveStatus': 5}, 'no_status'),
+    (None, 'no_description'),
+    ({'TimeToLiveStatus': 'OFF: a sentence'}, 'unnamed'),
+], ids=['disabled', 'disabling', 'enabling', 'elsewhere', 'no-status', 'empty-status', 'number-status',
+        'no-description', 'not-a-code'])
+def test_the_ttls_code_names_what_it_read_as(script, description, code):
+    assert script.ttl_status_code(description) == code
+
+
+def test_a_resume_refused_under_the_lock_records_the_ttls_code(script):
+    """(7.610.00) Turned off between the dry checks and the take: the refusal's record keeps the code, not the
+    sentence."""
+    handed: list[dict[str, Any]] = []
+    store = replace(_with(script), projects_ttl=_turns(TTL_ON, TTL_OFF),
+                    record_run=lambda _holder, report: (handed.append(dict(report)), True)[1])
+    _resumed(script, store)
+    [recorded] = handed
+
+    row = script.m2.run_record(HOLDER, recorded, '7.610.0', NOW.isoformat(), script.RUN_FIELDS)
+
+    assert (row.get('reason'), row.get('ttl_status'), 'ttl_detail' in row) == ('projects_ttl_on', 'DISABLED', False)
+
+
+def test_a_ttl_read_that_fails_is_coded_with_its_aws_code(script):
+    """(7.610.00) A failed read's code: ``not_read.`` and the AWS error's code."""
+    report, _ = _resumed(script, _begun(script, _failing('AccessDeniedException')))
+    assert report.get('ttl_status') == 'not_read.AccessDeniedException', report
+
+
+@pytest.mark.parametrize('code', ['a sentence, not a code', 'E' * 60], ids=['sentence', 'past-64-with-prefix'])
+def test_a_failed_reads_code_is_a_code_whatever_aws_names(script, code):
+    """(7.610.00) The whole value is held to the record's code rule: an AWS code that is no code, or one the prefix
+    takes past 64 characters, is ``unnamed``."""
+    report, _ = _resumed(script, _begun(script, _failing(code)))
+    assert report.get('ttl_status') == 'unnamed', report
+
+
+def _failing(code: str) -> Any:
+    """A TTL reader whose DescribeTimeToLive fails with the AWS code ``code``."""
+    def read() -> Any:
+        raise ClientError({'Error': {'Code': code, 'Message': 'no'}}, 'DescribeTimeToLive')
+
+    return read
+
+
 def test_the_switch_is_read_again_under_the_lock(script):
     """A function's update went back between the dry checks and the take: refused under the lock, step 7 never run."""
     reads = {'count': 0}
@@ -283,10 +341,7 @@ def test_a_begun_step_7_that_stops_still_names_the_ttl_off(script):
 def test_a_begun_step_7_whose_ttl_read_fails_goes_on_and_names_it(script):
     """(7.610.00) A read that fails (no DescribeTimeToLive grant) never closes the way out: named, not the run's
     error."""
-    def denied() -> Any:
-        raise ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'DescribeTimeToLive')
-
-    report, opened = _resumed(script, _begun(script, denied))
+    report, opened = _resumed(script, _begun(script, _failing('AccessDeniedException')))
     assert (report.get('outcome'), report.get('ttl_warning'), report.get('ttl_detail'), opened) == (
         'resumed', 'projects_ttl_on', 'not read: AccessDeniedException', [HOLDER]), report
 
@@ -295,3 +350,17 @@ def test_a_begun_step_7_on_an_unwired_store_names_the_ttl(script):
     """(7.610.00) An unwired reader answers None: taken as off, named, and step 7 goes on."""
     report, _ = _resumed(script, _begun(script, lambda: None))
     assert (report.get('outcome'), report.get('ttl_warning')) == ('resumed', 'projects_ttl_on'), report
+
+
+def test_a_begun_step_7s_run_record_keeps_the_ttl_warning(script):
+    """(7.610.00, voc-lead's 22:08) The record in voc-aggregates (``MIGRATION#runs``) keeps the warning as the report
+    has it: the one sign, after the run, that step 7 went on with the TTL off."""
+    handed: list[dict[str, Any]] = []
+    store = _begun(script, lambda: TTL_OFF)
+    _resumed(script, replace(store, record_run=lambda _holder, report: (handed.append(dict(report)), True)[1]))
+    [recorded] = handed   # what the run handed its store's record_run
+
+    row = script.m2.run_record(HOLDER, recorded, '7.610.0', NOW.isoformat(), script.RUN_FIELDS)
+
+    assert (row.get('ttl_warning'), row.get('ttl_status'), 'ttl_detail' in row) == ('projects_ttl_on', 'DISABLED',
+                                                                                    False)

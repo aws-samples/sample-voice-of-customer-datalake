@@ -61,14 +61,22 @@ not hold).
   whose undo counts a link past its `ttl` expired only when its copy is really gone, its comparison judging a row by
   its `ttl`'s value, never by the sweep) name it in their reports (`ttl_warning`: `projects_ttl_on`, with
   `ttl_detail`; a store that cannot read it, `not read: <code>`) and go on: a refusal there left a freeze with no way
-  out, writes answering 503, for the hour DynamoDB takes to let the TTL on again (voc-lead's 21:28). The runbook
-  (docs/multi-workspace.md, docs/deployment.md's flag row): every deploy during the hold carries the flag. One that
-  did not is recovered, in order: an hour after it (DynamoDB fails a TTL change sooner), a redeploy with the flag,
-  `describe-time-to-live` reading `ENABLED`, then `resume`; if the hold ends first, the rollback, its redeploy
-  leaving the flag out during that hour; after a begun step 7, a redeploy with the switch and without the flag during
-  that hour, then `resume`. Under its lock the rollback now reads the release and the switch again too, before its
-  comparison, as resume does (a deploy in the gap no longer reaches the undo), and so
-  does its tail, before it drops the saved links. migrate_cutover.py's note and docs/multi-workspace.md's now hold.
+  out, writes answering 503, for the hour DynamoDB takes to let the TTL on again (voc-lead's 21:28). The run's
+  record (voc-aggregates `MIGRATION#runs`, M3's `RUN_FIELDS`, which the rollback records through) keeps
+  `ttl_warning` and the TTL's code, `ttl_status` (`DISABLED`, `DISABLING`, `ENABLING`, `ENABLED_elsewhere`,
+  `no_description`, `no_status`, `not_read.<AWS code>`, else `unnamed`), never `ttl_detail`'s sentence (codes
+  only, as for every refusal): the one sign, after the run, that it went on with the TTL off, and what a resume
+  refused under the lock read (voc-lead's 22:08 and 00:06). The runbook (docs/multi-workspace.md, the same steps;
+  docs/deployment.md's flag row): every deploy during the hold carries the flag, and for about an hour after one
+  that did not, a deploy with the flag fails its update. Before step 7: (1) wait until that hour has passed, before
+  the hold's end; (2) redeploy with the flag beside the hold's own (if it fails on the TTL's change, wait and deploy
+  again); (3) `describe-time-to-live` until it reads `ENABLED`; (4) `resume`. If the hold's end comes first: the
+  rollback, its redeploy without the switch leaving the flag out while the hour runs, then, after the hour, a
+  redeploy with the flag (still without the switch). After a begun step 7: `resume` (if the switch was dropped too,
+  first a redeploy with the switch and without the flag), then, after the hour, a redeploy with the switch and the
+  flag. Under its lock the rollback now reads the release and the switch again too, before its comparison, as
+  resume does (a deploy in the gap no longer reaches the undo), and so does its tail, before it drops the saved
+  links. migrate_cutover.py's note and docs/multi-workspace.md's now hold.
   The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
   row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
   still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring

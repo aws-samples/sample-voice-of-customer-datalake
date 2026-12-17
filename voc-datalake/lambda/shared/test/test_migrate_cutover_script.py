@@ -379,9 +379,11 @@ def test_the_stores_ttl_reader_reads_voc_projects_own(script):
 
 
 def test_an_unwired_ttl_read_refuses_resume_and_the_rollback_by_name(script):
-    """(7.610.00) A store that cannot read voc-projects' TTL refuses, never reads as on."""
+    """(7.610.00) A store that cannot read voc-projects' TTL refuses (resume before step 7; the rollback names it),
+    never reads as on, its code ``no_description``."""
     store = script.Store(**{name: (lambda *_a: None) for name in (
         'default_holder', 'meta', 'operator', 'take_lock', 'release_lock', 'renew_lock', 'record_run', 'freeze_row',
         'mark_row', 'put_freeze', 'delete_freeze', 'longest_timeout', 'still_held')})
     assert script.ttl_refusal(store) == {'status': 'refused', 'reason': 'projects_ttl_on',
-                                         'ttl_detail': 'not read: DescribeTimeToLive answered no description'}
+                                         'ttl_detail': 'not read: DescribeTimeToLive answered no description',
+                                         'ttl_status': 'no_description'}

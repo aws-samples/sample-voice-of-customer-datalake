@@ -213,13 +213,17 @@ RESUMED: Final = 'resumed'
 _GONE_UNDER_THE_MARK: Final = 'gone_under_the_mark'
 
 #: The report's fields an applied run's record keeps (``RUN_FIELDS``): what the step did, never a person's data.
+#: M4's rollback records through this store too (``store_for``), so its fields are here as well. (7.610.00) The
+#: TTL's warning and its code (``ttl_warning``, ``ttl_status``: codes, as every field here, never ``ttl_detail``'s
+#: sentence) stay in the record: the one sign, after the run, that a begun step 7 or the rollback went on with the
+#: TTL off, and, for a resume refused under the lock, what it read.
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'freeze_holder',
                      'frozen_at', 'wait_seconds', 'resumed', 'under_freeze', 'operator', 'freeze_lifted',
                      'delta_steps', 'delta_step', 'delta_reason', 'delta_status', 'changed', 'verify_reason',
                      'verify_step',
                      'marked_at', 'freeze_kept', 'opening_reason', 'opening_stopped_at', 'opening_freeze_state',
                      'opening_step_reason', 'opening_step_part', 'opening_held', HOLD_UNTIL, 'opening_begun',
-                     'hold_alarm_left', 'freeze_check_left')
+                     'hold_alarm_left', 'freeze_check_left', 'ttl_warning', 'ttl_status')
 
 
 @dataclass(frozen=True)
@@ -1008,14 +1012,29 @@ def ttl_refusal(store: Store) -> dict[str, Any] | None:
     """(7.610.00) None while voc-projects' TTL is on, on ``ttl`` (M1's ``projects_ttl_check``, read again through
     ``store.projects_ttl``), else the refusal by M1's check's name with what it read: M3's routes take a row past its
     ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table. Only resume before its step 7 refuses by
-    it; a begun step 7 and M4's rollback name it instead (``ttl_warning``)."""
-    check = m1.projects_ttl_check(store.projects_ttl())
-    return None if check.passed else {'status': m1.REFUSED, 'reason': PROJECTS_TTL_ON, 'ttl_detail': check.detail}
+    it; a begun step 7 and M4's rollback name it instead (``ttl_warning``). Beside the check's sentence
+    (``ttl_detail``, the report's only) its code (``ttl_status``, ``ttl_status_code``), which the run's record keeps."""
+    description = store.projects_ttl()
+    check = m1.projects_ttl_check(description)
+    return None if check.passed else {'status': m1.REFUSED, 'reason': PROJECTS_TTL_ON, 'ttl_detail': check.detail,
+                                      TTL_STATUS: ttl_status_code(description)}
+
+
+def ttl_status_code(description: Mapping[str, Any] | None) -> str:
+    """(7.610.00) What voc-projects' TTL read as, a code for the run's record (``_code``: never the check's
+    sentence): DynamoDB's ``TimeToLiveStatus`` (``DISABLED``, ``DISABLING``, ``ENABLING``), ``ENABLED_elsewhere``
+    when on another attribute than ``ttl``, ``no_description`` or ``no_status`` when it named none."""
+    if description is None:
+        return 'no_description'
+    status = description.get('TimeToLiveStatus')
+    if not isinstance(status, str) or not status:
+        return 'no_status'
+    return 'ENABLED_elsewhere' if status == 'ENABLED' else str(_code(status))
 
 
 def ttl_warned(checked: Mapping[str, Any]) -> dict[str, Any]:
     """The TTL's warning in a run's checks (``ttl_warning``'s keys), for its report; empty when none."""
-    return {key: checked[key] for key in (TTL_WARNING, 'ttl_detail') if key in checked}
+    return {key: checked[key] for key in (TTL_WARNING, 'ttl_detail', TTL_STATUS) if key in checked}
 
 
 def ttl_warning(store: Store) -> dict[str, Any]:
@@ -1028,8 +1047,10 @@ def ttl_warning(store: Store) -> dict[str, Any]:
     try:
         refused = ttl_refusal(store)
     except (ClientError, BotoCoreError) as error:
-        return {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': f'not read: {_aws_code(error)}'}
-    return {} if refused is None else {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': refused['ttl_detail']}
+        code = _aws_code(error)
+        return {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': f'not read: {code}', TTL_STATUS: _code(f'not_read.{code}')}
+    return {} if refused is None else {TTL_WARNING: PROJECTS_TTL_ON,
+                                       **{key: refused[key] for key in ('ttl_detail', TTL_STATUS)}}
 
 
 def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
@@ -1345,6 +1366,8 @@ PROJECTS_SWITCH_OFF: Final = 'projects_switch_off'
 PROJECTS_TTL_ON: Final = 'projects_ttl_on'
 #: (7.610.00) The report's key naming a TTL off that did not stop the run (``ttl_warning``).
 TTL_WARNING: Final = 'ttl_warning'
+#: (7.610.00) The report's and the run record's code for what the TTL read as (``ttl_status_code``).
+TTL_STATUS: Final = 'ttl_status'
 #: The freeze lifted (``unfreeze``, M4's rollback) only with no function carrying the projects' switch.
 PROJECTS_SWITCH_ON: Final = 'projects_switch_on'
 #: ``_lift``'s answer when a function carries the switch at the run's end (deployed during it): the row kept.
