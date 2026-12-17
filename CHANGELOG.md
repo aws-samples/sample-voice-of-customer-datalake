@@ -105,6 +105,9 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
 
 ### Tests
 
+- `test_mcp_oauth_jwt.py`: its expired and issued-in-the-future cases read the clock when the test runs, not at
+  collection, so a full run that reaches them over an hour later still finds the `iat` in the future (it was green
+  alone and red in every long run); a new case travels two hours past collection and checks both are refused.
 - lambda/shared/test/test_erase_gone_copies_script.py (new, 42 cases): on a store of fakes, the dry run, the apply's
   row, event and run record, each refusal with nothing written (a dry run's: nothing at all), a basis with an
   address, the version rule, a failed invoke failing its row, a failed put, a count fault by type, the status step;
