@@ -15,8 +15,8 @@ invocation's deadline). Ended, it also holds ``ended_at`` and is no longer count
 migration lock (``WAITING``, 7.612.00: a daily window's tries, ``RunRow.waiting``), holding nothing. A run that died
 with its row live stops counting at ``ends_by``; no row counts past its start plus Lambda's 15 minutes (``MAX_RUN``).
 ``ttl`` lets DynamoDB remove a row later (soon after an end, a day after ``ends_by`` for a row never ended;
-voc-aggregates keeps
-TTL for its operational rows, voc-workspaces only for invites), so the job needs no delete: it holds PutItem on this partition only, a run row's fields only (lib/utils/scheduled-run-grant.ts
+voc-aggregates keeps TTL for its operational rows, voc-workspaces only for invites), so the job needs no delete: it
+holds PutItem on this partition only, a run row's fields only (lib/utils/scheduled-run-grant.ts
 ``grantScheduledRunRecord``). A failed first put raises (the job fails, never runs the deployment's branch unseen;
 the retention window instead returns failed and audited, jobs/retention/handler.py ``_not_recorded``), and so does a
 job with no table to record in; a failed end is logged and the run's own outcome stands (its row then counts until

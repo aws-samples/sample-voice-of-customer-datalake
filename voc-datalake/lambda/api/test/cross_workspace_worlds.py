@@ -35,6 +35,7 @@ from shared.feature_requests_store import support_id_for as _support_id_for
 from shared.import_runs import _put_rows as _write_run_rows
 from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
+from shared.test.moto_tables import create_aggregates_table_with_metric_index
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -387,8 +388,13 @@ def settings_world(lambda_context: Any) -> Generator[World]:
 
     with ExitStack() as stack:
         cognito = _domain_resolution(stack)
-        aggregates = pk_sk_table('aggregates')
+        # As in core-stack.ts, with its metric-type index: GET /settings/erasure lists each scope's counted sources
+        # (7.613.00 `person_sources`). A and B count one each, B's named with its mark: A's answer never holds it.
+        aggregates = create_aggregates_table_with_metric_index('aggregates')
         stack.enter_context(patch.object(settings_handler, 'aggregates_table', aggregates))
+        for ws, mark in ((WS_A, A_MARK), (WS_B, B_MARK)):
+            aggregates.put_item(Item={'pk': f'WS#{ws}#METRIC#daily_source#web_{mark}_reviews', 'sk': '2026-12-01',
+                                      'metric_type': f'WS#{ws}#source', 'count': 1})
         # Each workspace's brand, and the deployment's (for a request that names no workspace).
         aggregates.put_item(Item={**settings_handler.BRAND_KEY, 'brand_name': 'Before Workspaces'})
         aggregates.put_item(Item={**settings_key(WS_A, settings_handler.BRAND_KIND), 'brand_name': f'{A_MARK} Outfitters'})

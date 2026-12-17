@@ -39,6 +39,7 @@ from cross_workspace_worlds import (
 )
 from moto_helpers import pk_sk_table
 
+from shared.test.moto_tables import create_aggregates_table_with_metric_index
 from shared.ws_repo import WorkspaceScope
 
 _SIDES = ('A', 'B', 'deployment', UNKNOWN)
@@ -118,6 +119,10 @@ def _seed_settings(aggregates: Any, s3: Any, ssm: Any, place: Place) -> None:
     from shared.workspace_settings import settings_key
 
     word, scope = place.word, _scope(place)
+    # A counted source of the place's own (its day row in its own metric partition), named with its word.
+    prefix = '' if place.ws is None else f'WS#{place.ws}#'
+    aggregates.put_item(Item={'pk': f'{prefix}METRIC#daily_source#web_{word}_reviews', 'sk': '2026-12-01',
+                              'metric_type': f'{prefix}source', 'count': 1})
     aggregates.put_item(Item={**cc.company_context_key(workspace=scope), 'vision': f'{word} vision',
                               'objectives': [{'id': f'obj_00000000{_NUMBER[place.side]}01', 'title': f'{word} goal'}],
                               'updated_at': place.time, 'updated_by_username': f'{word} admin'})
@@ -166,7 +171,9 @@ def settings_seam_world(lambda_context: Any) -> Generator[World]:
 
     with ExitStack() as stack:
         workspaces, cognito = _places(stack)
-        aggregates = pk_sk_table('aggregates')
+        # As in core-stack.ts, with its metric-type index: GET /settings/erasure lists each scope's counted sources
+        # (7.613.00 `person_sources`, `_seed_settings` counts one per place, named with its word).
+        aggregates = create_aggregates_table_with_metric_index('aggregates')
         s3 = boto3.client('s3', region_name='us-east-1')
         ssm = boto3.client('ssm', region_name='us-east-1')
         secrets = boto3.client('secretsmanager', region_name='us-east-1')

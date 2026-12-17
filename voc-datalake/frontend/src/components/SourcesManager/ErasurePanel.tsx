@@ -12,9 +12,15 @@
  * and its jobs show in a list of their own beside the current workspace's; the other fields still name the current
  * workspace (7.606.00, (e4)'s follow-up: erasureScope.ts).
  *
+ * "Within source" offers the profiles and every source the panel's scope lists (`GET /settings/erasure` →
+ * `person_sources`, the same list its jobs come from: the scope's profiles and the sources with counted data, in every
+ * workspace), so a source with no profile can still be chosen for an erasure by source id or CSV row id (7.613.00:
+ * default has no profile once moved, and a workspace's sources need none).
+ *
  * @module components/SourcesManager/ErasurePanel
  */
 import { useId, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Eraser } from 'lucide-react'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
@@ -26,11 +32,11 @@ import { sourceLabel } from '../../utils/displayLabels'
 import {
   ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
 } from './erasureParts'
-import { errorReason, useErasureJobs, useStartErasure } from './useErasureJobs'
+import { errorReason, useErasureJobs, usePersonErasureSources, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
-import { personErasureScope } from './erasureScope'
+import { personErasureScope, readMoveAgain, useMoveReadOnFocus } from './erasureScope'
 import { Tooltip } from '../Tooltip/Tooltip'
 
 const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
@@ -121,6 +127,17 @@ function MatchOnField({ field, onChange }: Readonly<{ field: ErasureField; onCha
   )
 }
 
+/** The sources "Within source" offers: the profiles, in their order, then each source the panel's scope lists that
+ *  no profile names. The list is read with the panel's jobs (one query: `useErasureJobs`), in the scope a source-scoped
+ *  field is sent in (`personErasureScope`: the current workspace's). */
+function useWithinSources(profiles: readonly SourceProfile[]): string[] {
+  const { data: listed = [] } = usePersonErasureSources()
+  return useMemo(() => {
+    const profiled = profiles.map((profile) => profile.id)
+    return [...profiled, ...listed.filter((id) => !profiled.includes(id))]
+  }, [profiles, listed])
+}
+
 /** The confirm dialog's text: what is erased, and where it reaches (`useReachNote`). */
 function useConfirmMessage(field: ErasureField, source: string): string {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
@@ -140,15 +157,19 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const [legalBasis, setLegalBasis] = useState('')
   const [confirming, setConfirming] = useState(false)
   const moved = useDeploymentMoved()
+  const queryClient = useQueryClient()
+  useMoveReadOnFocus()
   const { data: jobs = [] } = useErasureJobs()
   // Once moved, the deployment-wide erasures by email are the deployment's jobs: read only then.
   const { data: deploymentJobs = [] } = useErasureJobs('deployment', moved)
+  const sources = useWithinSources(profiles)
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source)
-  const start = useStartErasure(() => sourceProfilesApi.startErasure({
+  // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain).
+  const start = useStartErasure(async () => sourceProfilesApi.startErasure({
     field, value: value.trim(), source, legal_basis: legalBasis.trim(),
-  }, personErasureScope(field, moved)), {
+  }, personErasureScope(field, (await readMoveAgain(queryClient)).moved)), {
     onAccepted: () => {
       setValue('')
       setLegalBasis('')
@@ -170,7 +191,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
           <select id={sourceId} value={source} onChange={(e) => setSource(e.target.value)} className="select"
             aria-describedby={needsSource ? hintId : undefined}>
             <option value="">{t('allSources')}</option>
-            {profiles.map((p) => <option key={p.id} value={p.id}>{sourceLabel(p.id, profiles)}</option>)}
+            {sources.map((id) => <option key={id} value={id}>{sourceLabel(id, profiles)}</option>)}
           </select>
           {needsSource && <p id={hintId} className="text-xs text-muted mt-1">{t('sourceRequired')}</p>}
         </div>

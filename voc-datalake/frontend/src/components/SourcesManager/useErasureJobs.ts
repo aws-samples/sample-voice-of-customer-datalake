@@ -62,6 +62,7 @@ function useErasureList<T>(select: (list: ErasureList) => T, scope: HeaderScope,
 }
 
 const selectSources = (list: ErasureList): string[] => list.sources
+const selectPersonSources = (list: ErasureList): string[] => list.personSources
 
 /** The workspace a scope's jobs name: none for the deployment's, the named one's id, or the current workspace's. */
 function scopeWorkspaceId(scope: HeaderScope, current: string | null): string | null {
@@ -86,6 +87,12 @@ export function useErasureJobs(scope: HeaderScope = 'workspace', enabled = true)
  *  default's once moved (`{workspaceId}`). */
 export function useErasableSources(scope: HeaderScope = 'deployment', enabled = true) {
   return useErasureList(selectSources, scope, enabled)
+}
+
+/** The source ids a person's erasure within a source may name, the current workspace's (the deployment's outside
+ *  one), from the same query as the person panel's jobs (7.613.00: in every workspace, a source with no profile too). */
+export function usePersonErasureSources() {
+  return useErasureList(selectPersonSources, 'workspace')
 }
 
 /**

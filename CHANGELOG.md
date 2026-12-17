@@ -18,6 +18,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.613.00] - 2026-12-17
+
+The owner's two of 12-17: an erasure of one person by source id can be started in every workspace, a source
+with no profile included; and an erasure panel left open across M3's move reads the move again before it
+sends, so a stale page never chooses the scope.
+
+### Fixed
+
+- **An erasure of one person by source id or CSV row id could not be started where a source has no profile**
+  (Administration, "Erase one person's feedback", `ErasurePanel.tsx`): its "Within source" list held only the source
+  profiles, and an id is unique only within its source, so the form refused "All sources". Since the move default
+  has no profile, so no such erasure could be sent there at all, though the deployment has sources. The list now
+  holds the profiles and every source the scope has, from `GET /settings/erasure`'s new `person_sources`: the
+  scope's profiles and its counted sources, in every workspace (`sources`, a whole source's, is unchanged: still the
+  deployment's and default's only). A source with a profile shows its name.
+  - **Scale (tenet 7):** the counted sources are one Query of voc-aggregates' metric-type index on the scope's own
+    partition (`WS#{ws}#source`, keys only), under the API container's 60-second memo, made when a workspace's admin
+    opens the panel; until now only the deployment's and default's admins made it. A workspace's read is its own
+    partition only, never another workspace's.
+  - **What it leaves out:** a source whose day rows expired under the old 90-day aggregate TTL (before
+    scripts/retention/remove_ttl.py), though its reviews remain, is not listed until
+    scripts/retention/rebuild_aggregates.py rebuilds them; a configured source with no review yet is not listed,
+    and holds nothing of a person to erase.
+- **A page left open across the move chose an erasure's scope from the state it was loaded with** (Administration's
+  two erasure panels, `erasureScope.ts` `readMoveAgain`): the move is read from `GET /me/workspaces`, cached as
+  configuration for 10 minutes and never read again on focus, so an erasure by email sent from a tab opened before
+  M3's move went to the current workspace, not the deployment (its note said so truthfully). Both panels now read
+  the move again, past the cache, before each start and take the scope from that answer, and read it again whenever
+  the tab regains focus, so the page shows the moved form. A whole source's erasure from a stale page goes to default,
+  or for a caller who is not one of default's admins is not sent and says why; a failed read starts nothing.
+  - **Scale (tenet 7):** one more `GET /me/workspaces` per erasure start and per tab focus while an erasure panel is
+    open, an administrator's page only; the route every page load already reads.
+
+### Changed
+
+- **Docs:** shared/scheduled_runs.py's module docstring rewrapped (7.612.00's waiting-row sentence). 7.610.00's TTL
+  entry, corrected here (its text stays as released): M1 refuses while voc-projects' TTL is off, and of the steps
+  after it only `resume` before its step 7 does; a begun step 7 and M4's rollback name it and go on.
+
+### Tests
+
+- `test_default_whole_source_erasure_route.py`: a workspace's admins get its own `person_sources` (its counted
+  source), never default's or the deployment's, and `sources` stays empty there; default's equal its `sources`.
+  `cross_workspace_worlds.py`'s settings world models voc-aggregates' metric-type index and gives A and B a counted
+  source each, so "a deployment route answers nothing of B" holds for the new field too.
+- `erasurePanels.moved.test.tsx`: default with no profile offers its listed source and starts an erasure by source id
+  with it; another workspace offers its own; a source both profiled and listed shows once, the profiles first.
+  `sourceProfilesApi.test.ts`: `person_sources` read on its own, valid ids only. `mock-erasure.test.mjs`: the dev
+  mock answers it in every scope.
+- `erasurePanels.moved.test.tsx`, a tab loaded before the move, on a client whose `my-workspaces` acts as the app's
+  configuration does (cached, never read again on focus): focused again, each panel shows its moved form; an erasure
+  by email started from it is sent as the deployment, after the move is read again; a whole source's goes to default;
+  for a caller who is not one of default's admins nothing is sent and the panel says why.
+
 ## [7.612.00] - 2026-12-17
 
 3h-M3, the owner's item 1, release (ii): the operator's command that starts 7.611.00's `erase_gone_copies`, its

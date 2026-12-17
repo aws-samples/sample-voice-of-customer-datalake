@@ -113,9 +113,16 @@ describe('erasure jobs', () => {
     expect(normalizeErasableSources({ jobs: [] })).toStrictEqual([])
   })
 
+  it("reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00)", () => {
+    expect([
+      normalizeErasureList({ jobs: [], sources: [], person_sources: ['web_x', 'Bad Id', 7, 'manual_import'] }).personSources,
+      normalizeErasureList({ jobs: [], sources: ['web_x'] }).personSources,
+    ]).toStrictEqual([['web_x', 'manual_import'], []])
+  })
+
   it('reads jobs and sources from one envelope, each half falling back on its own', () => {
     expect(normalizeErasureList({ jobs: [job], sources: ['web_x'] })).toMatchObject({ jobs: [{ job_id: job.job_id }], sources: ['web_x'] })
-    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'] })
+    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'], personSources: [] })
   })
 
   const live = normalizeErasureJobs({ jobs: [job] })

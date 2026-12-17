@@ -683,12 +683,14 @@ function route(req, url, body, shared) {
     case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
     case 'GET /settings/erasure': {
       // Each scope lists its own jobs (shared/erasure_scope.py `listed_jobs`): a workspace's, or the deployment's,
-      // which name none; a workspace names no source for a whole-source erasure.
+      // which name none; a workspace names no source for a whole-source erasure, but every scope names the sources a
+      // person's erasure within a source may name (`person_sources`, 7.613.00; the mock keeps one set of sources).
       const workspace = erasureWorkspace(req);
       state.erasureJobs.forEach((job) => advanceErasure(job, shared));
       const jobs = state.erasureJobs.filter((job) => (job.workspace_id ?? null) === workspace);
       const listsSources = workspace === null || isDefaultWorkspace(workspace);
-      return [200, { jobs: jobs.slice(0, 20), sources: listsSources ? erasableSources(shared) : [] }];
+      const sources = erasableSources(shared);
+      return [200, { jobs: jobs.slice(0, 20), sources: listsSources ? sources : [], person_sources: sources }];
     }
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;

@@ -39,6 +39,8 @@ function route({ jobs = [], sources = [SOURCE, 'support_tickets'], post = () => 
     'GET /settings/erasure': () => ({ jobs, sources }),
     'POST /settings/erasure': post,
     'GET /sources/status': () => ({ sources: status }),
+    // The move, read again before each start (7.613.00: erasureScope.ts readMoveAgain): not moved.
+    'GET /me/workspaces': () => ({ workspaces: [] }),
   })
 }
 

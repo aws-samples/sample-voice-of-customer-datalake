@@ -389,9 +389,19 @@ const SourcesListSchema = z.object({
   sources: z.array(z.unknown()).catch([]).transform((ids) => ids.filter((id): id is string => typeof id === 'string' && SOURCE_ID_RE.test(id))),
 }).catch({ sources: [] })
 
+const PersonSourcesListSchema = z.object({
+  person_sources: z.array(z.unknown()).catch([]).transform((ids) => ids.filter((id): id is string => typeof id === 'string' && SOURCE_ID_RE.test(id))),
+}).catch({ person_sources: [] })
+
 /** The source ids a whole-source erasure may name (`GET /settings/erasure` → `sources`). */
 export function normalizeErasableSources(raw: unknown): string[] {
   return SourcesListSchema.parse(raw).sources
+}
+
+/** The source ids a person's erasure by source id or CSV row id may name, the scope's own in every workspace
+ *  (`GET /settings/erasure` → `person_sources`, 7.613.00: its profiles and its counted sources). */
+function normalizePersonErasureSources(raw: unknown): string[] {
+  return PersonSourcesListSchema.parse(raw).person_sources
 }
 
 export function normalizeErasureJobs(raw: unknown): ErasureJob[] {
@@ -403,14 +413,17 @@ export function normalizeErasureJob(raw: unknown): ErasureJob | null {
   return parsed.success ? parsed.data : null
 }
 
-/** `GET /settings/erasure`: the newest jobs and the source ids a whole-source erasure may name. */
+/** `GET /settings/erasure`: the newest jobs, the source ids a whole-source erasure may name, and those a person's
+ *  erasure within a source may name. */
 export interface ErasureList {
   jobs: ErasureJob[]
   sources: string[]
+  personSources: string[]
 }
 
 export function normalizeErasureList(raw: unknown): ErasureList {
-  return { jobs: normalizeErasureJobs(raw), sources: normalizeErasableSources(raw) }
+  return { jobs: normalizeErasureJobs(raw), sources: normalizeErasableSources(raw),
+    personSources: normalizePersonErasureSources(raw) }
 }
 
 /**

@@ -106,6 +106,19 @@ def test_default_lists_its_own_sources_only(route):
     assert route('GET', ws=ACME)[1]['sources'] == []
 
 
+def test_every_workspace_lists_its_own_person_sources_never_anothers(world, route):
+    """7.613.00: a person's erasure by source id names one of the scope's own sources, its profiles and its counted
+    ones (``person_sources``), in every workspace; ``sources`` (a whole source's) stays default's and the deployment's.
+    Acme reads its own partition only: never default's source, its profile, or the deployment's."""
+    aggregates, _invoke, _workspaces = world
+    aggregates.put_item(Item={'pk': f'WS#{ACME}#METRIC#daily_source#web_acme_reviews', 'sk': '2026-12-01',
+                              'metric_type': f'WS#{ACME}#source', 'count': 2})
+    _status, acme = route('GET', ws=ACME)
+    _status, default = route('GET')
+    assert (acme['sources'], acme.get('person_sources')) == ([], ['web_acme_reviews'])
+    assert default.get('person_sources') == default['sources'] == sorted([SOURCE, 'web_returns_portal'])
+
+
 @pytest.mark.usefixtures('world')
 def test_another_workspace_is_still_refused(route):
     status, body = route('POST', ws=ACME, body=_whole_source())

@@ -17,5 +17,7 @@ export function sourcesPageRoutes(windows: RouteHandler = () => SUPPORT_WINDOW):
     'GET /settings/dimensions': () => dimensionsWire,
     'GET /settings/erasure': () => ({ jobs: [] }),
     'GET /scrapers': () => ({ scrapers: [] }),
+    // The move, read again before an erasure starts (7.613.00: erasureScope.ts readMoveAgain): not moved.
+    'GET /me/workspaces': () => ({ workspaces: [] }),
   }
 }

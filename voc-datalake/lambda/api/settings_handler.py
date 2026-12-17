@@ -3018,15 +3018,20 @@ def start_erasure_route():
 @app.get("/settings/erasure")
 @tracer.capture_method
 def list_erasure_route():
-    """The newest erasure jobs (admin), at most 20, and the sources a whole-source erasure may name.
+    """The newest erasure jobs (admin), at most 20, the sources a whole-source erasure may name, and the sources a
+    person's erasure by source id or CSV row id may name.
 
     With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and no source (a whole-source
     erasure is the deployment's) but inside default its own (7.475.00); without it the deployment's admins see the
-    jobs that name no workspace."""
+    jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's scope's own, in every workspace: its
+    profiles and its counted sources (``_erasable_sources``, its own ``WS#{ws}#source`` partition of the metric-type
+    index, under its warm-container memo), so a person's erasure within a source with no profile can be started."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
+    person_sources = _erasable_sources(context)
     return {'jobs': [erasure_job_view(item) for item in jobs],
-            'sources': _erasable_sources(context) if whole_source_in(context, _configured_table()) else []}
+            'sources': person_sources if whole_source_in(context, _configured_table()) else [],
+            'person_sources': person_sources}
 
 
 @api_handler

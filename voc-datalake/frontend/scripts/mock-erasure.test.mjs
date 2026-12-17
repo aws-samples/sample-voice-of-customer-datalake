@@ -45,6 +45,9 @@ describe('dev mock: erasure jobs by scope', () => {
     const [, other] = await call('GET', 'ws_01JCJNPR0000000000000000J1')
     assert.deepEqual(other.jobs, [])
     assert.deepEqual(other.sources, [])
+    // A person's erasure within a source names one in any workspace (7.613.00), though no whole source is listed.
+    assert.deepEqual(other.person_sources, deployment.sources)
+    assert.ok(deployment.person_sources.length > 0)
 
     const done = await finished(job.job_id, WS)
     assert.equal(done.status, 'completed')

@@ -15,10 +15,14 @@
  *
  * @module components/SourcesManager/erasureScope
  */
+import { useEffect } from 'react'
+import { focusManager, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { HeaderScope, RequestScope } from '../../api/baseUrl'
+import { myWorkspacesKey, workspacesApi } from '../../api/workspacesApi'
+import { ignoreRejection } from '../../lib/rejections'
 import type { ErasureField } from '../../api/sourceProfilesApi'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
-import { useDeploymentMoved } from '../../workspace/workspacesRequired'
+import { isDeploymentMoved, useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { DEFAULT_WORKSPACE_SLUG } from '../../workspace/workspacePath'
 import { useMyWorkspaces } from '../../workspace/useMyWorkspaces'
 
@@ -26,6 +30,30 @@ import { useMyWorkspaces } from '../../workspace/useMyWorkspaces'
  *  (the deployment's outside one, as `fetchApi`'s `'workspace'` sends no header there). */
 export function personErasureScope(field: ErasureField, moved: boolean): RequestScope {
   return moved && field === 'email' ? 'deployment' : 'workspace'
+}
+
+/**
+ * `GET /me/workspaces` read again past its cache (7.613.00, the stale tab): `my-workspaces` is a 'config' query (10
+ * minutes fresh, never read again on focus), so a tab left open across M3's move kept the scope it was loaded with,
+ * and an erasure by email from it went to the workspace. Each panel's start reads it first and takes its scope from
+ * this answer (api/workspacesApi.ts sets the move from it); a failed read throws, so nothing is sent on a stale state.
+ */
+export async function readMoveAgain(queryClient: QueryClient): Promise<{
+  readonly moved: boolean
+  readonly workspaces: readonly CurrentWorkspace[]
+}> {
+  const workspaces = await queryClient.query({ queryKey: myWorkspacesKey(), queryFn: workspacesApi.list, staleTime: 0 })
+  return { moved: isDeploymentMoved(), workspaces }
+}
+
+/** Reads the move again each time the tab regains focus (React Query's `focusManager`: the page shown again, or the
+ *  window focused), so a page loaded before the move shows the moved form; a failed read changes nothing. */
+export function useMoveReadOnFocus(): void {
+  const queryClient = useQueryClient()
+  useEffect(() => focusManager.subscribe((focused) => {
+    // A failed read leaves the page as it is: each start reads the move again anyway, and refuses on a failed read.
+    if (focused) readMoveAgain(queryClient).catch(ignoreRejection)
+  }), [queryClient])
 }
 
 /** The migration's default among `workspaces` (its slug), or null when the caller is not a member of it. */

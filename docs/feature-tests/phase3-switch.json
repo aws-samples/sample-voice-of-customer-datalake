@@ -298676,6 +298676,141 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "62c11ac01"
       }
+    },
+    {
+      "id": "7.613.00",
+      "aliases": [
+        "7.613.0"
+      ],
+      "title": "The owner's two of 12-17: an erasure of one person by source id can be started in every workspace, a source with no profile included; and an erasure panel left open across M3's move reads the move ag…",
+      "source": {
+        "changelog": "7.613.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourceProfilesApi.test.ts",
+          "name": "erasure jobs > reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c04f4953679a2e8afc7b415f1ae01bcd17822a42bebd360db9f0340c0ac773bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > offers another workspace's own sources though it has no profile, its whole sources none (7.613.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > offers a source both profiled and listed once, the profiles first (7.613.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > shows the person panel's moved form once focused again: an email reaches every workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > shows the whole-source panel's moved form once focused again: default's",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > reads the move again before an erasure by email starts, and sends it as the deployment",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > reads the move again before a whole source's erasure starts, and sends it to default",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > sends nothing from a stale page for a caller who is not one of default's admins, and says why",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f82cb9885ab2a10a3dc0689b08d5bbcdf47c9cb617c79b307d0e522ed0050083",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

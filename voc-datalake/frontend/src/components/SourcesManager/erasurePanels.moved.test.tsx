@@ -6,8 +6,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
-import { renderWithQueryClient } from '@test/query-client'
+import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { supportProfile } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => ({
@@ -24,6 +25,7 @@ import SourceErasurePanel from './SourceErasurePanel'
 import { defaultWorkspaceOf, personErasureScope, scopeKeyPart, wholeSourceScope } from './erasureScope'
 import { normalizeSourceProfiles } from '../../api/sourceProfilesApi'
 import type { HeaderScope } from '../../api/baseUrl'
+import { myWorkspacesKey } from '../../api/workspacesApi'
 import { setCurrentWorkspace, type CurrentWorkspace } from '../../workspace/currentWorkspace'
 import { setDeploymentMoved } from '../../workspace/workspacesRequired'
 import { ACME } from '../../test/workspaceFixtures'
@@ -119,6 +121,16 @@ describe('erasureScope', () => {
 
 type Answer = NonNullable<ReturnType<typeof fetchApi.getMockImplementation>>
 
+/** Picks SOURCE in the whole-source panel and confirms its erasure, the dialog filled. */
+async function eraseWholeSource(user: ReturnType<typeof userEvent.setup>, region: HTMLElement): Promise<void> {
+    await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
+    await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(`Type ${SOURCE} to confirm`), SOURCE)
+    await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
+}
+
 /** Every route as `answers` gives it (a 404 for none), but `/me/workspaces`, which `workspaces` answers. */
 function readingWorkspaces(answers: Answer | undefined, workspaces: Answer): void {
   fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
@@ -149,12 +161,7 @@ describe('SourceErasurePanel once moved', () => {
   it("lists default's sources and jobs, says so, and sends the erasure to default from another workspace", async () => {
     const user = userEvent.setup()
     const region = await movedPanel()
-    await user.selectOptions(await within(region).findByLabelText('Source'), SOURCE)
-    await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(`Type ${SOURCE} to confirm`), SOURCE)
-    await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
-    await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
+    await eraseWholeSource(user, region)
     await waitFor(() => expect(erasureScopes('POST')).toStrictEqual([IN_DEFAULT]))
     // Its progress is read from default's list, where the job names default (not the current workspace, Acme).
     expect(await within(region).findByText(SOURCE, { selector: 'p[role="status"] span' })).toBeInTheDocument()
@@ -234,6 +241,16 @@ describe('SourceErasurePanel once moved', () => {
 describe('ErasurePanel once moved', () => {
   const panel = () => screen.findByRole('region', { name: "Erase one person's feedback" })
 
+  /** The current workspace's list (`'workspace'`) as naming no whole source and `personSources` for a person's
+   *  erasure within a source (7.613.00); every other route as before. */
+  function listingPersonSources(personSources: readonly (string | undefined)[]): void {
+    const routed = fetchApi.getMockImplementation()
+    fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/settings/erasure'
+      && (options?.method ?? 'GET') === 'GET' && scope === 'workspace'
+      ? Promise.resolve({ jobs: [], sources: [], person_sources: personSources })
+      : routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+  }
+
   /** Fill an erasure by `field` and confirm it. */
   async function erase(user: ReturnType<typeof userEvent.setup>, region: HTMLElement, field: string, value: string) {
     await user.selectOptions(within(region).getByLabelText('Match on'), field)
@@ -271,6 +288,45 @@ describe('ErasurePanel once moved', () => {
     expect(workspaceList && within(workspaceList).queryByText(deploymentEmailJob.value_hash.slice(0, 12))).toBeNull()
   })
 
+  it("offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00)",
+    async () => {
+      setCurrentWorkspace(DEFAULT)
+      // Default's own list names a counted source; default has no profile (the Mac VoC's b- after the move).
+      listingPersonSources([SOURCE])
+      const user = userEvent.setup()
+      renderWithQueryClient(<ErasurePanel profiles={[]} />)
+      const region = await panel()
+      const picker = within(region).getByLabelText('Within source')
+      // Offered though no profile names it (labelled as sourceLabel names a source with no profile).
+      await waitFor(async () => expect((await within(picker).findAllByRole('option')).map((option) => option.getAttribute('value')))
+        .toStrictEqual(['', SOURCE]))
+      await user.selectOptions(picker, SOURCE)
+      await erase(user, region, 'source_id', 'item-123')
+      await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['workspace']))
+      const [, options] = fetchApi.mock.calls.find(([path, sent]) => path === '/settings/erasure' && sent?.method === 'POST') ?? []
+      const body = typeof options?.body === 'string' ? options.body : '{}'
+      expect(JSON.parse(body)).toMatchObject({ field: 'source_id', value: 'item-123', source: SOURCE })
+    })
+
+  it("offers another workspace's own sources though it has no profile, its whole sources none (7.613.00)", async () => {
+    // Acme (the current workspace, not default): no whole source, its person sources listed.
+    listingPersonSources([SOURCE])
+    renderWithQueryClient(<ErasurePanel profiles={[]} />)
+    const picker = within(await panel()).getByLabelText('Within source')
+    await waitFor(async () => expect((await within(picker).findAllByRole('option')).map((option) => option.getAttribute('value')))
+      .toStrictEqual(['', SOURCE]))
+  })
+
+  it('offers a source both profiled and listed once, the profiles first (7.613.00)', async () => {
+    setCurrentWorkspace(DEFAULT)
+    const [profiled] = PROFILES
+    listingPersonSources([SOURCE, profiled?.id])
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+    const picker = within(await panel()).getByLabelText('Within source')
+    await waitFor(async () => expect((await within(picker).findAllByRole('option')).map((option) => option.getAttribute('value')))
+      .toStrictEqual(['', profiled?.id, SOURCE]))
+  })
+
   it('keeps one list and the workspace for an email before the move', async () => {
     route(DEFAULT, false)
     const user = userEvent.setup()
@@ -281,5 +337,88 @@ describe('ErasurePanel once moved', () => {
     await erase(user, region, 'email', 'jane@example.com')
     await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['workspace']))
     expect(erasureScopes('GET').every((scope) => scope === undefined || scope === 'workspace')).toBe(true)
+  })
+})
+
+describe('a tab loaded before the move, once the deployment has moved (7.613.00)', () => {
+  /** The server says the move from now on, the caller in default as `myDefault`; the page's own state is left as it
+   *  was loaded (not moved). */
+  function serverMovesNow(myDefault: CurrentWorkspace = DEFAULT): void {
+    const routed = fetchApi.getMockImplementation()
+    fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
+      ? Promise.resolve({ workspaces: [ACME, myDefault], deployment_moved: true })
+      : routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+  }
+  /** The tab loses focus, then regains it. */
+  const refocus = () => act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
+  /** A client whose queries act as the app's 'config' family does for `my-workspaces` (api/queryPolicies.ts: no
+   *  refetch on focus, 10 minutes fresh, kept 30 minutes unwatched), holding the page's own read of it as the workspace gate left it at load, so
+   *  the move is read again only by the panels themselves. */
+  function appLike() {
+    const client = createTestQueryClient({ refetchOnWindowFocus: false, staleTime: 10 * 60_000, gcTime: 30 * 60_000 })
+    client.setQueryData(myWorkspacesKey(), [ACME, DEFAULT])
+    return client
+  }
+  /** The index of the last call to `path` (method `method`), in the order they were made. */
+  const lastCall = (path: string, method = 'GET') => fetchApi.mock.calls
+    .map(([sent, options]) => sent === path && (options?.method ?? 'GET') === method).lastIndexOf(true)
+
+  beforeEach(() => route(DEFAULT, false))
+  afterEach(() => { focusManager.setFocused() })
+
+  it("shows the person panel's moved form once focused again: an email reaches every workspace", async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    await user.selectOptions(within(region).getByLabelText('Match on'), 'email')
+    expect(within(region).getByText(/Inside this workspace, the erasure deletes/)).toBeInTheDocument()
+    serverMovesNow()
+    refocus()
+    expect(await within(region).findByText(/also deletes this person's reviews in every workspace/)).toBeInTheDocument()
+  })
+
+  it("shows the whole-source panel's moved form once focused again: default's", async () => {
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    await screen.findByRole('region', { name: 'Delete all data from a source' })
+    expect(screen.queryByText(/this erases the source from the default workspace/)).toBeNull()
+    serverMovesNow()
+    refocus()
+    expect(await screen.findByText(/this erases the source from the default workspace/)).toBeInTheDocument()
+  })
+
+  it('reads the move again before an erasure by email starts, and sends it as the deployment', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    serverMovesNow()
+    await user.selectOptions(within(region).getByLabelText('Match on'), 'email')
+    await user.type(within(region).getByLabelText('Value'), 'jane@example.com')
+    await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
+    await user.click(within(region).getByRole('button', { name: 'Erase' }))
+    const before = lastCall('/me/workspaces')
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Erase/ }))
+    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['deployment']))
+    const [read, sent] = [lastCall('/me/workspaces'), lastCall('/settings/erasure', 'POST')]
+    expect([read > before, read < sent]).toStrictEqual([true, true])
+  })
+
+  it("reads the move again before a whole source's erasure starts, and sends it to default", async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
+    serverMovesNow()
+    await eraseWholeSource(user, region)
+    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual([IN_DEFAULT]))
+  })
+
+  it("sends nothing from a stale page for a caller who is not one of default's admins, and says why", async () => {
+    route({ ...DEFAULT, role: 'editor' }, false)
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
+    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
+    serverMovesNow({ ...DEFAULT, role: 'editor' })
+    await eraseWholeSource(user, region)
+    expect(await screen.findByText(/only the default workspace's administrators can delete/)).toBeInTheDocument()
+    expect(erasureScopes('POST')).toStrictEqual([])
   })
 })

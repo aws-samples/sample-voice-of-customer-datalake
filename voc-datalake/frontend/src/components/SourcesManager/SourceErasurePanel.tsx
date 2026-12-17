@@ -21,7 +21,7 @@
  */
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
 import { sourcesStatusKey } from '../../api/queryKeys'
@@ -34,7 +34,9 @@ import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
-import { scopeKeyPart, useWholeSourceScope } from './erasureScope'
+import {
+  defaultWorkspaceOf, readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceScope,
+} from './erasureScope'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 
 type Phase = NonNullable<ErasureJob['phase']>
@@ -90,6 +92,7 @@ export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: re
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const moved = useDeploymentMoved()
   const { scope, pending, failed, retry } = useWholeSourceScope()
+  useMoveReadOnFocus()
   if (scope === null) {
     // Once moved, only default's admins erase a whole source (there): say so, read and send nothing. When the
     // caller's workspaces could not be read, say that instead, with a way to read them again (7.610.00).
@@ -145,8 +148,15 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   const { status, profiles } = useScopedSourceReads(scope, pageProfiles)
   const scheduleOn = isScheduleOn(status, source)
   const started = jobs.find((job) => job.job_id === startedId)
-  const start = useStartErasure(({ confirm, legalBasis }: { confirm: string; legalBasis: string }) =>
-    sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, scope), {
+  const queryClient = useQueryClient()
+  // The scope from the move as the server says it now (7.613.00: readMoveAgain): a page loaded before the move sends
+  // to default, or, for a caller who is not one of default's admins, nothing.
+  const start = useStartErasure(async ({ confirm, legalBasis }: { confirm: string; legalBasis: string }) => {
+    const { moved, workspaces } = await readMoveAgain(queryClient)
+    const sent = wholeSourceScope(moved, defaultWorkspaceOf(workspaces)).scope
+    if (sent === null) throw new Error(t('notDefaultsAdmin'))
+    return sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, sent)
+  }, {
     onAccepted: (job) => {
       setConfirming(false)
       setStartedId(job?.job_id ?? null)
