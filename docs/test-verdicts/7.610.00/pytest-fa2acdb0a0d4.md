@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_pages_cap_is_under_half_a_sessions_input
-digest: 69f69a981161a6d55c218333aeaf2e80c68e72d6d8fb77408cc73ec09de11389
+digest: d7133a8bfb9701b215593bbf474c24effb27069e5cf5ad8d66735c05744e4327
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16
-tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
+sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
+tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
 checks:
   tests_item: true
   real_path: true
@@ -44,14 +44,14 @@ a cap past half a session In the scratch tree:
 
 ```
 ______________ test_the_pages_cap_is_under_half_a_sessions_input _______________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:501: in test_the_pages_cap_is_under_half_a_sessions_input
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:578: in test_the_pages_cap_is_under_half_a_sessions_input
     assert (pages, chars) == (PAGES_CAP, PAGE_CHARS)
 E   assert (9, 40000) == (4, 40000)
 E     
 E     At index 0 diff: 9 != 4
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_pages_cap_is_under_half_a_sessions_input
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_pages_cap_is_under_half_a_sessions_input
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree e11753dc at a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

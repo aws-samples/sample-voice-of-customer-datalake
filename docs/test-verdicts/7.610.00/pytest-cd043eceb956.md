@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone
-digest: 56ec1ef9f4953986de80d1e557983cdb47e846e09fd0aa8450dd0e137e79c351
+digest: 6c6c158f12472171b0b620f7e1007da88ec57c718350468bcaf53f36ddbd174a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
+tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
 checks:
   tests_item: true
   real_path: true
@@ -44,32 +44,32 @@ each prefix read to its first page only In the scratch tree:
 
 ```
 _ test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:87: in test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone
-    assert [view['verdict'] for view in json.loads(_block(read.text))] == ['GO', 'NO-GO']
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:55: in test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone
+    assert [view['verdict'] for view in json.loads(data_block(read.text))] == ['GO', 'NO-GO']
 E   AssertionError: assert ['NO-GO'] == ['GO', 'NO-GO']
 E     
 E     At index 0 diff: 'NO-GO' != 'GO'
 E     Right contains one more item: 'NO-GO'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_newer_gate_record_past_the_runs_first_thousand_keys_is_read_first_never_the_older_alone
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings
-digest: 56ec1ef9f4953986de80d1e557983cdb47e846e09fd0aa8450dd0e137e79c351
+digest: 6c6c158f12472171b0b620f7e1007da88ec57c718350468bcaf53f36ddbd174a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
+tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
 checks:
   tests_item: true
   real_path: true
@@ -48,31 +48,31 @@ past the keys' cap read as all In the scratch tree:
 
 ```
 __ test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings ___
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:155: in test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:123: in test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings
     assert (read.error, 'floors' in read.text) == (True, False)
 E   assert (False, True) == (True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_review_keys_past_the_cap_refuse_by_name_never_a_part_of_the_findings
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

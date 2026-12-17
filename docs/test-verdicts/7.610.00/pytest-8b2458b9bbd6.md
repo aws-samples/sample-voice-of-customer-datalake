@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken
-digest: 56ec1ef9f4953986de80d1e557983cdb47e846e09fd0aa8450dd0e137e79c351
+digest: 6c6c158f12472171b0b620f7e1007da88ec57c718350468bcaf53f36ddbd174a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
+tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
 checks:
   tests_item: true
   real_path: true
@@ -45,31 +45,31 @@ a folder outside the prefix taken by its tail In the scratch tree:
 
 ```
 ____ test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken ____
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:285: in test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py:253: in test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken
     assert found == [f'{BASE}/hunter-1/']
 E   AssertionError: assert ['ws/default/...ZZ/hunter-2/'] == ['ws/default/...AB/hunter-1/']
 E     
 E     Left contains one more item: 'ws/default/runs/ZZZZZZZZZZZZZZZZZZZZZZZZZZ/hunter-2/'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_reads_paged.py::test_a_folder_the_store_names_outside_the_listed_prefix_is_never_taken
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

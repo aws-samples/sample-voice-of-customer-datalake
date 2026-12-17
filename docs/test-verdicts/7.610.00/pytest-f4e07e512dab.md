@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal
-digest: 69f69a981161a6d55c218333aeaf2e80c68e72d6d8fb77408cc73ec09de11389
+digest: d7133a8bfb9701b215593bbf474c24effb27069e5cf5ad8d66735c05744e4327
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16
-tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
+sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
+tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
 checks:
   tests_item: true
   real_path: true
@@ -44,14 +44,14 @@ the skill's refusal rule narrowed In the scratch tree:
 
 ```
 __ test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal ___
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:549: in test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:626: in test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal
     assert ('a GO is refused before you read it' in text, 'every page of `read_findings`' in text,
 E   assert (True, True, ...True, True, 9) == (True, True, ...True, True, 9)
 E     
 E     At index 2 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Refitted** by voc-eval2/1 at 46489e50f90811404f99f38f46b82e12312cf818: the Break above is the earlier one's rule on the code as 462e139dc left it (the skill's refusal rule narrowed, in version 9's text); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree e11753dc at a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
