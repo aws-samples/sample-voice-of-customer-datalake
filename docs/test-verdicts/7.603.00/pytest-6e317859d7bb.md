@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_outside_a_delta_pass_the_verify_refuses
-digest: 89a3d17a960e6e8cf3e14041bdfa903c42ab616e6c45cab7e3519c44da33291f
+digest: d41a37433630df7a402f51cf951b522ddddb768c0f711575af3ddb6166932531
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,24 +30,29 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Outside a delta pass (delta empty) verify_rows no longer refuses delta_only and judges default against M2's own pre-freeze records. (Refitted on the carried tree: The same `if not store.delta:` now also guards verify_objects_gone and verify_settings; anchored on verify_rows' docstring end; the pre-judge broke the same rule before the line moved.) In the scratch tree:
+Outside a delta pass (delta empty) verify_rows no longer refuses delta_only and judges default against M2's own pre-freeze records. (Refitted on the carried tree: The same `if not store.delta:` now also guards verify_objects_gone and verify_settings; anchored on verify_rows' docstring end; the pre-judge broke the same rule before the line moved.) In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_verify.py b/voc-datalake/scripts/workspaces/migration_verify.py
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -206,2 +206,2 @@
--    copy's yardstick): its answer."""
+@@ -204,7 +204,7 @@
+     """The module docstring's read-back for default ``ws``, in the delta pass ``store.delta``, over ``steps`` (every
+     copy step; a deployment's table it may leave out skipped, ``Store.has_table``), at ``at`` (an ISO time: an expired
+     copy's yardstick): its answer."""
 -    if not store.delta:
-+    copy's yardstick): its answer."""
 +    if store.delta is None:  # voc-eval2 break
+         return {'status': REFUSED, 'reason': DELTA_ONLY}
+     digest_key = store.migration_key(ws, False)
+     if not digest_key:
 ```
 
 ## Red
 
 ```
-_________________ test_outside_a_delta_pass_the_verify_refuses _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py:159: in test_outside_a_delta_pass_the_verify_refuses
-    assert answer == {'status': 'refused', 'reason': 'delta_only'}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py F          [100%]
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py:160: in test_outside_a_delta_pass_the_verify_refuses
 E   AssertionError: assert {'status': 'r... 'extra': 1}]} == {'status': 'r... 'delta_only'}
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -58,25 +63,30 @@ E     {'differences': [{'extra': 1,
 E                       'family': 'settings',...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_outside_a_delta_pass_the_verify_refuses
-============================== 1 failed in 0.81s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_outside_a_delta_pass_the_verify_refuses
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_verify.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_outside_a_delta_pass_the_verify_refuses
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================== 1 passed in 0.83s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ## Reasons
@@ -90,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

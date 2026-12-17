@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
-digest: 124491f517b53d934f40f6a97f6797d9a11984ef171dfd4fe2a2fe0273c81ef7
+digest: 6df0e38d9a498c388ad211ad1acd1ac60a253dfbe69c9ca45d18d9fbaa91bc00
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_hold_alarm.py b/voc-datalak
 ## Red
 
 ```
-_ test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:190: in test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
-    assert (request.get('Name'), request.get('GroupName')) == (f'm3-freeze-{HOLDER}', 'hold-group')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:192: in test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
 E   AssertionError: assert ('m3-hold-mig... 'hold-group') == ('m3-freeze-m... 'hold-group')
 E     
 E     At index 0 diff: 'm3-hold-migration-m3-abc123' != 'm3-freeze-migration-m3-abc123'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
-============================== 1 failed in 1.73s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_hold_alarm.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_the_check_is_its_own_one_time_schedule_in_the_hold_group_naming_its_freeze
-============================== 1 passed in 1.72s ===============================
-```
-
-```
-============================== 1 passed in 1.69s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================== 1 passed in 1.70s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -89,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_scrip
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

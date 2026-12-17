@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
+digest: 721df3df98ddef53e57fcd6345f0f8f54a38f0d07ea8c8f1d4d9c025a9504732
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A source whose copy default does not hold is no longer counted new. In the scratch tree:
+A source whose copy default does not hold is no longer counted new. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_last_check.py b/voc-datalake/scripts/workspaces/migration_last_check.py
 --- a/voc-datalake/scripts/workspaces/migration_last_check.py
 +++ b/voc-datalake/scripts/workspaces/migration_last_check.py
-@@ -206,1 +206,1 @@
+@@ -203,7 +203,7 @@
+         unsubscribe; anything else is a difference."""
+         there = self.store.read_copy(self.table, copied)
+         if there is None:
 -            self.differences[(self.table, family, 'new')] += 1
 +            pass  # voc-eval2 break
+             return
+         now, held = _digest(self.digest_key, copied), _digest(self.digest_key, there)
+         key = _source_key(self.table, source)
 ```
 
 ## Red
 
 ```
-_______________ test_a_source_gone_or_new_since_the_delta_stops ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:259: in test_a_source_gone_or_new_since_the_delta_stops
-    assert _rows(check, world).get('differences') == [
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py F           [100%]
+voc-datalake/lambda/shared/test/test_migration_last_check.py:259: in test_a_source_gone_or_new_since_the_delta_stops
 E   AssertionError: assert None == [{'table': 'voc-participants', 'family': 'participants', 'changed': 0, 'new': 1, ...}]
-E    +  where None = <built-in method get of dict object at 0xe6911cf631c0>('differences')
-E    +    where <built-in method get of dict object at 0xe6911cf631c0> = {'status': 'ready', 'summary': {'tables_checked': 1}}.get
-E    +      where {'status': 'ready', 'summary': {'tables_checked': 1}} = _rows(<module 'migration_last_check' from '<scratch>/voc-datalake/scripts/workspaces/migration_last_check.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe6911d035010>, meta=<function store_fo...W5QZQTA9FGBNX', participants=dynamodb.Table(name='voc-participants'), workspaces=dynamodb.Table(name='voc-workspaces')))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-============================== 1 failed in 0.86s ===============================
+E    +  where None = <built-in method get of dict object at 0xeba4937860c0>('differences')
+E    +    where <built-in method get of dict object at 0xeba4937860c0> = {'status': 'ready', 'summary': {'tables_checked': 1}}.get
+E    +      where {'status': 'ready', 'summary': {'tables_checked': 1}} = _rows(<module 'migration_last_check' from 'voc-datalake/scripts/workspaces/migration_last_check.py'>, namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xeba4939e2820>, meta=<function store_fo...GAVVDPK1AC7X0', participants=dynamodb.Table(name='voc-participants'), workspaces=dynamodb.Table(name='v
+FAILED voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_last_check.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_source_gone_or_new_since_the_delta_stops
-============================== 1 passed in 0.81s ===============================
-```
-
-```
-============================== 1 passed in 0.82s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

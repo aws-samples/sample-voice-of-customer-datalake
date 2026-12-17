@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,22 +30,29 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A store outside a delta pass is no longer refused delta_only, so the verify goes on to check and read copies. In the scratch tree:
+A store outside a delta pass is no longer refused delta_only, so the verify goes on to check and read copies. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -172,1 +172,1 @@
+@@ -169,7 +169,7 @@
+ def verify_objects(store: m2.Store, ws: str, renew: Callable[[], bool], *, at: str) -> dict[str, Any]:
+     """The module docstring's read-back for default ``ws``, in the delta pass ``store.delta``, at ``at`` (an ISO time:
+     the due copies' yardstick): its answer."""
 -    if not store.delta:
 +    if False:  # voc-eval2 break
+         return {'status': verify.REFUSED, 'reason': verify.DELTA_ONLY}
+     digest_key = store.migration_key(ws, False)
+     if not digest_key:
 ```
 
 ## Red
 
 ```
-_____ test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read _____
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:243: in test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-    assert readback.verify_objects(dataclasses.replace(watched, delta=''), world.ws, lambda: True,
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:244: in test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
 E   AssertionError: assert {'status': 'r... 'extra': 0}]} == {'status': 'r... 'delta_only'}
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -56,25 +63,30 @@ E     {'differences': [{'extra': 0,
 E                       'family': 'raw',...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-============================== 1 failed in 1.08s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
+========================= 1 failed, 1 warning in 1.14s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_outside_a_delta_with_no_key_or_without_a_bucket_nothing_is_read
-============================== 1 passed in 1.00s ===============================
-```
-
-```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.94s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ## Reasons
@@ -88,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

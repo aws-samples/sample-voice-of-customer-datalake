@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_page_ends_once_its_bytes_reach_the_cap
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,56 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A page ends only once its bytes pass the cap rather than reach it, so it takes one object more than the rule allows. In the scratch tree:
+A page ends only once its bytes pass the cap rather than reach it, so it takes one object more than the rule allows. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -78,1 +78,1 @@
+@@ -75,7 +75,7 @@
+     for entry in listed:
+         taken.append(entry)
+         listed_bytes += entry.size
 -        if listed_bytes >= PAGE_BYTES and len(taken) < len(listed):
 +        if listed_bytes > PAGE_BYTES and len(taken) < len(listed):  # voc-eval2 break
+             return taken, entry.key
+     return taken, last
 ```
 
 ## Red
 
 ```
-________________ test_a_page_ends_once_its_bytes_reach_the_cap _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:142: in test_a_page_ends_once_its_bytes_reach_the_cap
-    assert ([entry.key for entry in page], cursor) == (['ws/d/raw/0', 'ws/d/raw/1'], 'ws/d/raw/1')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:143: in test_a_page_ends_once_its_bytes_reach_the_cap
 E   AssertionError: assert (['ws/d/raw/0... 'ws/d/raw/2') == (['ws/d/raw/0... 'ws/d/raw/1')
 E     
 E     At index 0 diff: ['ws/d/raw/0', 'ws/d/raw/1', 'ws/d/raw/2'] != ['ws/d/raw/0', 'ws/d/raw/1']
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_page_ends_once_its_bytes_reach_the_cap
-============================== 1 failed in 0.43s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_page_ends_once_its_bytes_reach_the_cap
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_page_ends_once_its_bytes_reach_the_cap
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -82,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

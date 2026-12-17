@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Whether the delta walks are done is never checked before any byte is read, so an unfinished delta is read and compared instead of being refused delta_not_done. In the scratch tree:
+Whether the delta walks are done is never checked before any byte is read, so an unfinished delta is read and compared instead of being refused delta_not_done. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -183,1 +183,1 @@
+@@ -180,7 +180,7 @@
+         return walks
+     steps = _by_step([walk for walk, _bucket in walks])
+     for table, step in steps:   # before any byte is read: a delta walk not done is refused for a GetItem
 -        if not _delta_done(store, ws, table, step):
 +        if False:  # voc-eval2 break
+             return {'status': verify.REFUSED, 'reason': verify.DELTA_NOT_DONE, 'table': table, 'step': step}
+     try:
+         for walk, bucket in walks:
 ```
 
 ## Red
 
 ```
-_ test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:288: in test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
-    assert _verify(readback, world).get('reason') == 'delta_not_done'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:289: in test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
 E   AssertionError: assert 'objects_differ' == 'delta_not_done'
 E     
 E     - delta_not_done
 E     + objects_differ
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
-============================== 1 failed in 0.98s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_delta_not_done_is_refused_before_any_byte_and_a_verify_after_it_finishes_passes
-============================== 1 passed in 0.99s ===============================
-```
-
-```
-============================== 1 passed in 1.03s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

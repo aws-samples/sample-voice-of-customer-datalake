@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
-digest: 93225a0374180ab81354c26c2e4df2e0b3f917e24481d023eca2bfc3e9cf4db6
+digest: 795499f14cba891c1b6ad45041a2ee5c883530212b3c60595ccaba7ddda977d7
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,48 +30,55 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-The members walk no longer renews the hold before each page, so a lost hold does not stop it. In the scratch tree:
+The members walk no longer renews the hold before each page, so a lost hold does not stop it. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_verify.py b/voc-datalake/scripts/workspaces/migration_verify.py
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -266,3 +266,3 @@
--    pages = iter(store.records(ws, MEMBER_PREFIX))
--    while True:
+@@ -265,7 +265,7 @@
+     held: dict[str, object] = {}
+     pages = iter(store.records(ws, MEMBER_PREFIX))
+     while True:
 -        if not renew():
-+    pages = iter(store.records(ws, MEMBER_PREFIX))
-+    while True:
 +        if False:  # voc-eval2 break
+             raise LockLost
+         page = next(pages, None)
+         if page is None:
 ```
 
 ## Red
 
 ```
-________ test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops ________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py:60: in test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
-    assert len(calls) == 2   # before the one page, and before the answer that there is none
-    ^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_members.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_verify_members.py:61: in test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
 E   assert 0 == 2
 E    +  where 0 = len([])
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
-============================== 1 failed in 0.76s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_verify.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.py::test_the_hold_is_renewed_before_each_page_and_a_lost_one_stops
-============================== 1 passed in 0.74s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_members.py .       [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
-============================== 1 passed in 0.73s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_members.py .       [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_members.py .       [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ## Reasons
@@ -85,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_members.p
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

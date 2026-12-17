@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Every processed copy is kept apart as due without its date being judged, so one not yet due whose source is gone is left out instead of counted as one more. In the scratch tree:
+Every processed copy is kept apart as due without its date being judged, so one not yet due whose source is gone is left out instead of counted as one more. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -103,1 +103,1 @@
+@@ -100,7 +100,7 @@
+             continue
+         record = objects.object_record(walk.source_of(ws, key), objects.Copied('', back.sha256, back.headers_sha256))
+         digest = bytes.fromhex(copier.keyed_digest(digest_key, record))
 -        if walk.expires and expiry.judge(key, {'Metadata': back.metadata}, now).verdict == expiry.DUE:
 +        if walk.expires:  # voc-eval2 break: every processed copy kept apart as due, whatever its date
+             due.append(digest)
+         else:
+             digests.append(digest)
 ```
 
 ## Red
 
 ```
-______ test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:164: in test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
-    assert _verify(readback, world).get('differences') == [
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:165: in test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
 E   AssertionError: assert None == [{'table': 'import-bucket', 'family': 'processed', 'missing': 0, 'extra': 1}]
-E    +  where None = <built-in method get of dict object at 0xea7e772a47c0>('differences')
-E    +    where <built-in method get of dict object at 0xea7e772a47c0> = {'status': 'ready', 'summary': {'objects_verified': 4, 'walks_verified': 4}}.get
-E    +      where {'status': 'ready', 'summary': {'objects_verified': 4, 'walks_verified': 4}} = _verify(<module 'migration_readback' from '<scratch>/voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01M9ZBJH4RVFBBH1MWYA6WHEQA', s3=<botocore.client.S3 object at 0xea7e72cf7b60>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
-============================== 1 failed in 1.19s ===============================
+E    +  where None = <built-in method get of dict object at 0xe52a7081b540>('differences')
+E    +    where <built-in method get of dict object at 0xe52a7081b540> = {'status': 'ready', 'summary': {'objects_verified': 4, 'walks_verified': 4}}.get
+E    +      where {'status': 'ready', 'summary': {'objects_verified': 4, 'walks_verified': 4}} = _verify(<module 'migration_readback' from 'voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01MA1XZ83VSAH70CD5GWX1X3ZY', s3=<botocore.client.S3 object at 0xe52a70a502f0>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=d
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
+========================= 1 failed, 1 warning in 1.19s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_processed_copy_not_yet_due_whose_source_is_gone_is_one_more
-============================== 1 passed in 1.11s ===============================
-```
-
-```
-============================== 1 passed in 1.11s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
 
 ```
-============================== 1 passed in 1.19s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.27s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.31s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

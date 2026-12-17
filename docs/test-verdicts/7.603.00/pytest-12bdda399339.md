@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-The 'walk.expires and' guard is dropped, so a raw copy carrying an old stamp is judged due like a processed copy and left out instead of counted as one more. In the scratch tree:
+The 'walk.expires and' guard is dropped, so a raw copy carrying an old stamp is judged due like a processed copy and left out instead of counted as one more. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -103,1 +103,1 @@
+@@ -100,7 +100,7 @@
+             continue
+         record = objects.object_record(walk.source_of(ws, key), objects.Copied('', back.sha256, back.headers_sha256))
+         digest = bytes.fromhex(copier.keyed_digest(digest_key, record))
 -        if walk.expires and expiry.judge(key, {'Metadata': back.metadata}, now).verdict == expiry.DUE:
 +        if expiry.judge(key, {'Metadata': back.metadata}, now).verdict == expiry.DUE:  # voc-eval2 break: any walk's stamped copy judged by the expiry rule
+             due.append(digest)
+         else:
+             digests.append(digest)
 ```
 
 ## Red
 
 ```
-_________ test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other _________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:221: in test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
-    assert _verify(readback, world, at=_now(readback, 95)).get('differences') == [
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:222: in test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
 E   AssertionError: assert None == [{'table': 'raw-bucket', 'family': 'raw', 'missing': 0, 'extra': 1}]
-E    +  where None = <built-in method get of dict object at 0xf9a63213d5c0>('differences')
-E    +    where <built-in method get of dict object at 0xf9a63213d5c0> = {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}}.get
-E    +      where {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}} = _verify(<module 'migration_readback' from '<scratch>/voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01M9ZBJH45GHR06EPPD5T2GZ15', s3=<botocore.client.S3 object at 0xf9a6325abb60>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')), at='2027-03-21T12:00:00.926673+00:00')
-E    +        where '2027-03-21T12:00:00.926673+00:00' = _now(<module 'migration_readback' from '<scratch>/voc-datalake/scripts/workspaces/migration_readback.py'>, 95)
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
-============================== 1 failed in 1.08s ===============================
+E    +  where None = <built-in method get of dict object at 0xf94249f51340>('differences')
+E    +    where <built-in method get of dict object at 0xf94249f51340> = {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}}.get
+E    +      where {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}} = _verify(<module 'migration_readback' from 'voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01MA1XZ853BYR0FXB6TF3XZ9R2', s3=<botocore.client.S3 object at 0xf9424a1542f0>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=d
+E    +        where '2027-03-22T12:00:00.978731+00:00' = _now(<module 'migration_readback' from 'voc-datalake/scripts/workspaces/migration_readback.py'>, 95)
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
+========================= 1 failed, 1 warning in 1.14s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_raw_copy_carrying_an_old_stamp_is_judged_as_any_other
-============================== 1 passed in 1.08s ===============================
-```
-
-```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
-============================== 1 passed in 1.07s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.11s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

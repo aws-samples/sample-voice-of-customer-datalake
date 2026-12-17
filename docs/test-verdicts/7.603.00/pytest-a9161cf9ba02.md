@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_tag_changed_on_a_copy_refuses
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-The read-back still reads a copy's tags but digests its headers as if it had none, so a tag changed on a copy reads back as recorded (the world's copies carry no tags, so unchanged copies still match). In the scratch tree:
+The read-back still reads a copy's tags but digests its headers as if it had none, so a tag changed on a copy reads back as recorded (the world's copies carry no tags, so unchanged copies still match). In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -712,1 +712,1 @@
+@@ -705,7 +705,7 @@
+         if _error_code(error) in gone:
+             return None
+         raise
 -    return ReadBack(digest.hexdigest(), headers_digest(headers, tags), dict(headers['Metadata']))
 +    return ReadBack(digest.hexdigest(), headers_digest(headers, {}), dict(headers['Metadata']))  # voc-eval2 break: the tags read but left out of the digest
+ 
+ 
+ def object_record(key: str, copied: Copied) -> str:
 ```
 
 ## Red
 
 ```
-_____________________ test_a_tag_changed_on_a_copy_refuses _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:84: in test_a_tag_changed_on_a_copy_refuses
-    assert _verify(readback, world).get('differences') == [
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:84: in test_a_tag_changed_on_a_copy_refuses
 E   AssertionError: assert None == [{'table': 'raw-bucket', 'family': 'memory-imports', 'missing': 1, 'extra': 1}]
-E    +  where None = <built-in method get of dict object at 0xfab53826f880>('differences')
-E    +    where <built-in method get of dict object at 0xfab53826f880> = {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}}.get
-E    +      where {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}} = _verify(<module 'migration_readback' from '<scratch>/voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01M9ZBJH448JNJGN4TXDK6H0MC', s3=<botocore.client.S3 object at 0xfab5388b3b60>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates')))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_tag_changed_on_a_copy_refuses
-============================== 1 failed in 1.07s ===============================
+E    +  where None = <built-in method get of dict object at 0xeb4a9ab46040>('differences')
+E    +    where <built-in method get of dict object at 0xeb4a9ab46040> = {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}}.get
+E    +      where {'status': 'ready', 'summary': {'objects_verified': 5, 'walks_verified': 4}} = _verify(<module 'migration_readback' from 'voc-datalake/scripts/workspaces/migration_readback.py'>, namespace(ws='ws_01MA1XZ86CXACZ655G5WRG4R6K', s3=<botocore.client.S3 object at 0xeb4a9ad542f0>, store=Store(default_ho...'voc-watermarks')}, workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=d
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_tag_changed_on_a_copy_refuses
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_objects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_tag_changed_on_a_copy_refuses
-============================== 1 passed in 1.00s ===============================
-```
-
-```
-============================== 1 passed in 1.02s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
-============================== 1 passed in 1.00s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.05s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

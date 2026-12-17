@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
-digest: 6603b66fd97180488eca43425dc5d2b254c2bbb24ca2a8a44a1b1b46b692269c
+digest: 721df3df98ddef53e57fcd6345f0f8f54a38f0d07ea8c8f1d4d9c025a9504732
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A carry record is found only while default still holds the delta's copy, never the carried one. In the scratch tree:
+A carry record is found only while default still holds the delta's copy, never the carried one. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_last_check.py b/voc-datalake/scripts/workspaces/migration_last_check.py
 --- a/voc-datalake/scripts/workspaces/migration_last_check.py
 +++ b/voc-datalake/scripts/workspaces/migration_last_check.py
-@@ -211,1 +211,1 @@
+@@ -208,7 +208,7 @@
+         now, held = _digest(self.digest_key, copied), _digest(self.digest_key, there)
+         key = _source_key(self.table, source)
+         record = self.store.checkpoint(carry_key(self.ws, self.table, self.store.delta, self.digest_key, key))
 -        if record is not None and held.hex() in {str(record.get('from', '')), str(record.get('to', ''))}:
 +        if record is not None and held.hex() in {str(record.get('from', ''))}:  # voc-eval2 break
+             recorded = recorded_from(record)
+             if recorded is None:   # a record edited by hand: never an earlier carry
+                 self.differences[(self.table, family, 'changed')] += 1
 ```
 
 ## Red
 
 ```
-_ test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py:131: in test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
-    assert (answer.get('status'), [carry.get('carried_earlier') for carry in answer.get('carried') or ()]) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py F           [100%]
+voc-datalake/lambda/shared/test/test_migration_last_check.py:131: in test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
 E   AssertionError: assert ('refused', []) == ('ready', [None])
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
-============================== 1 failed in 0.82s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_last_check.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::test_a_person_who_unsubscribed_again_after_a_carry_is_carried_again_on_the_rerun
-============================== 1 passed in 0.82s ===============================
-```
-
-```
-============================== 1 passed in 0.88s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_last_check.py .           [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_last_check.py::t
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

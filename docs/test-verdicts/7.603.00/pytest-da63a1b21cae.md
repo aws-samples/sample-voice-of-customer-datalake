@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_copy_gone_from_both_sides_is_a_note
-digest: 3127018da027ecc75505615e16789f488f8d40660be771a9b60c454fa7ee7fb9
+digest: f93f86e33cce7502605a6513aa4ef7386fd5315a59cdfb4b729f9fecda713c0c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,22 +30,29 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A recorded copy gone from both sides becomes a refusal (a difference) instead of a note. In the scratch tree:
+A recorded copy gone from both sides becomes a refusal (a difference) instead of a note. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_rollback_compare.py b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 --- a/voc-datalake/scripts/workspaces/migration_rollback_compare.py
 +++ b/voc-datalake/scripts/workspaces/migration_rollback_compare.py
-@@ -251,1 +251,1 @@
+@@ -248,7 +248,7 @@
+             kept = self.notes['matched_in_default'][family] + self.notes['unsubscribed_both_sides'][family]
+             both = count - min(count, kept)
+             if both:
 -                self.notes['gone_both_sides'][family] += both
 +                self.differences[(self.table, family, 'gone_both_sides')] += both # voc-eval2 break
+ 
+ 
+ def _renewed(renew: Callable[[], bool]) -> None:
 ```
 
 ## Red
 
 ```
-__________________ test_a_copy_gone_from_both_sides_is_a_note __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:98: in test_a_copy_gone_from_both_sides_is_a_note
-    assert _rows(rollback, world) == {'status': 'ready', 'summary': {'tables_compared': 1},
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_rollback_rows.py F        [100%]
+voc-datalake/lambda/shared/test/test_migration_rollback_rows.py:98: in test_a_copy_gone_from_both_sides_is_a_note
 E   AssertionError: assert {'status': 'r... 'count': 1}]} == {'status': 'r...cipants': 1}}}
 E     
 E     Differing items:
@@ -56,25 +63,30 @@ E                       'family': 'participants',
 E                       'kind': 'gone_both_sides',...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_copy_gone_from_both_sides_is_a_note
-============================== 1 failed in 0.91s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_copy_gone_from_both_sides_is_a_note
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_rollback_compare.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py::test_a_copy_gone_from_both_sides_is_a_note
-============================== 1 passed in 0.81s ===============================
-```
-
-```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_rollback_rows.py .        [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_rollback_rows.py .        [100%]
+========================= 1 passed, 1 warning in 0.87s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_rollback_rows.py .        [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ## Reasons
@@ -88,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_rollback_rows.py
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

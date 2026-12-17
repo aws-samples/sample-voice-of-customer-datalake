@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-digest: 5ace6d5fb14f07e2d3e5f879ac0175339f950d5ab5ade7d89d51267c91de1838
+digest: fa66a68b0e69135a8280b72393e2497b918e7f282d2702a4c5a79ee7070d4ddd
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Walks a stopped run read to their end (raw, silver) are skipped by the next run instead of being read again from their start. In the scratch tree:
+Walks a stopped run read to their end (raw, silver) are skipped by the next run instead of being read again from their start. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_readback.py b/voc-datalake/scripts/workspaces/migration_readback.py
 --- a/voc-datalake/scripts/workspaces/migration_readback.py
 +++ b/voc-datalake/scripts/workspaces/migration_readback.py
-@@ -119,1 +119,1 @@
+@@ -116,7 +116,7 @@
+     row = store.checkpoint(key) or {}
+     cursor = row.get('cursor') if not row.get('done') else None
+     pages = int(row.get('pages', 0)) if cursor else 0
 -    done = False
 +    done = bool(row.get('done'))  # voc-eval2 break
+     while not done:
+         if not renew():
+             raise verify.LockLost
 ```
 
 ## Red
 
 ```
-_______ test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again _______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py:320: in test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-    assert [key for key in again if '/raw/' in key or '/silver/' in key] == [
-E   AssertionError: assert [] == ['ws/ws_01M9Z...a0b0c0d.json']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py F             [100%]
+voc-datalake/lambda/shared/test/test_migration_readback.py:321: in test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
+E   AssertionError: assert [] == ['ws/ws_01MA1...a0b0c0d.json']
 E     
-E     Right contains 3 more items, first extra item: 'ws/ws_01M9ZBJH4AQR3ZK2HJB5M0425Q/raw/web/2026/01/01/f1/0123456789abcdef.json'
+E     Right contains 3 more items, first extra item: 'ws/ws_01MA1XZ846M57JN19EPC8J17RG/raw/web/2026/01/01/f1/0123456789abcdef.json'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-============================== 1 failed in 1.12s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
+========================= 1 failed, 1 warning in 1.12s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_readback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::test_a_walk_an_earlier_stopped_run_read_to_its_end_is_read_again
-============================== 1 passed in 1.05s ===============================
-```
-
-```
-============================== 1 passed in 1.10s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
-============================== 1 passed in 1.13s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.09s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_readback.py .             [100%]
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_readback.py::tes
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

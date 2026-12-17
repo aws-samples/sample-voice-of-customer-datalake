@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
-digest: e42f7701b7a5df495a97ffc5b4b5249d4904c7de191be51e4c275958d2a5c5b4
+digest: 351afe1ebb62340fabe4dec96ef8af9d9b6a877ade38ec39bc4bbb591f24c467
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,47 +30,59 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-A cleared plugin is judged only while the checkout knows it: the names from the records lose this pass's cleared ones, so with known_plugins empty the cleared plugin is dropped. In the scratch tree:
+A cleared plugin is judged only while the checkout knows it: the names from the records lose this pass's cleared ones, so with known_plugins empty the cleared plugin is dropped. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_verify.py b/voc-datalake/scripts/workspaces/migration_verify.py
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -384,1 +384,1 @@
+@@ -381,7 +381,7 @@
+     the step names, ``_recorded_plugins``: what an earlier pass put or cleared): by plugin id, never a value. A value
+     default's reader refuses differs."""
+     digests: Mapping[str, Any] = record['digests']
 -    others = (set(store.known_plugins()) | _recorded_plugins(store, ws)) - set(digests)
 +    others = (set(store.known_plugins()) | (_recorded_plugins(store, ws) - set(record.get(m2.CLEARED) or ()))) - set(digests)  # voc-eval2 break
+     differ = [plugin for plugin, digest in digests.items()
+               if not _same(digest_key, _read(lambda plugin=plugin: store.default_plugin_values(ws, plugin)), digest)]
+     for plugin in others:
 ```
 
 ## Red
 
 ```
-______ test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py:210: in test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
-    assert verify.verify_settings(unknown, world.ws, lambda: True).get('differences') == {'plugins': ['github_issues']}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_settings.py F      [100%]
+voc-datalake/lambda/shared/test/test_migration_verify_settings.py:210: in test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
 E   AssertionError: assert None == {'plugins': ['github_issues']}
-E    +  where None = <built-in method get of dict object at 0xe23ca636df80>('differences')
-E    +    where <built-in method get of dict object at 0xe23ca636df80> = {'status': 'ready', 'summary': {'plugins_verified': 2, 'credentials_verified': 2}}.get
-E    +      where {'status': 'ready', 'summary': {'plugins_verified': 2, 'credentials_verified': 2}} = <function verify_settings at 0xe23cb16ca1f0>(Store(default_holder=<function store_for.<locals>.<lambda> at 0xe23ca5a72820>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xe23ca5a85b10>, object_records=<function store_for.<locals>.<lambda> at 0xe23ca5a85bc0>), 'ws_01M9ZBJH0R3MVJ818R8GEWN8CN', <function test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged.<locals>.<lambda> at 0xe23ca829aae0>)
-E    +        where <function verify_settings at 0xe23cb16ca1f0> = <module 'migration_verify' from '<scratch>/voc-datalake/scripts/workspaces/migration_verify.py'>.verify_settings
-E    +        and   'ws_01M9ZBJH0R3MVJ818R8GEWN8CN' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe23ca5a72820>, meta=<function store_fo... ssm=<botocore.client.SSM object at 0xe23cb350b620>, secrets=<botocore.client.SecretsManager object at 0xe23cadcdaf90>).ws
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
-============================== 1 failed in 1.37s ===============================
+E    +  where None = <built-in method get of dict object at 0xec3d96004140>('differences')
+E    +    where <built-in method get of dict object at 0xec3d96004140> = {'status': 'ready', 'summary': {'plugins_verified': 2, 'credentials_verified': 2}}.get
+E    +      where {'status': 'ready', 'summary': {'plugins_verified': 2, 'credentials_verified': 2}} = <function verify_settings at 0xec3d98b60040>(Store(default_holder=<function store_for.<locals>.<lambda> at 0xec3d8cf52f00>, meta=<function store_for.<locals>.<lamb...tore_for.<locals>.<lambda> at 0xec3d8cf6a1f0>, object_records=<function store_for.<locals>.<lambda> at 0xec3d8cf6a2a0>), 'ws_01MA1X
+E    +        where <function verify_settings at 0xec3d98b60040> = <module 'migration_verify' from 'voc-datalake/scripts/workspaces/migration_verify.py'>.verify_settings
+E    +        and   'ws_01MA1XZ811S3K30FR1XT8ZBM37' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xec3d8cf52f00>, meta=<function store_fo... ssm=<botocore.client.SSM object at 0xec3d9531e510>, secrets=<botocore.client.SecretsManager object at 0xec3d9531f620>).ws
+FAILED voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
+========================= 1 failed, 1 warning in 1.30s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_verify.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.py::test_a_cleared_plugin_the_checkout_no_longer_knows_is_still_judged
-============================== 1 passed in 1.37s ===============================
-```
-
-```
-============================== 1 passed in 1.44s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_settings.py .      [100%]
+========================= 1 passed, 1 warning in 1.22s =========================
 ```
 
 ```
-============================== 1 passed in 1.34s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_settings.py .      [100%]
+========================= 1 passed, 1 warning in 1.22s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_settings.py .      [100%]
+========================= 1 passed, 1 warning in 1.26s =========================
 ```
 
 ## Reasons
@@ -84,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_settings.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

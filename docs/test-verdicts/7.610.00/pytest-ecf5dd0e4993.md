@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_go_before_the_findings_are_read_is_refused
-digest: b30866cb3abc6fcc8f1c6b3ade6b013a3f8b9177b5135b0be33be4731a181fef
+digest: 69f69a981161a6d55c218333aeaf2e80c68e72d6d8fb77408cc73ec09de11389
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 46489e50f90811404f99f38f46b82e12312cf818
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ a GO with no findings read In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -509,2 +509,2 @@
+@@ -510,2 +510,2 @@
 -    if not context.findings_pages:
 -        raise ValueError('a GO rests on the findings: read them with read_findings first, every page')
 +    if False:
@@ -46,7 +46,7 @@ a GO with no findings read In the scratch tree:
 
 ```
 ______________ test_a_go_before_the_findings_are_read_is_refused _______________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:325: in test_a_go_before_the_findings_are_read_is_refused
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py:386: in test_a_go_before_the_findings_are_read_is_refused
     assert (go.error, 'read them with read_findings first' in go.text) == (True, True), go.text
 E   AssertionError: write_gate_record refused: a GO rests on the findings you read, and they changed since: read every page of read_findings again
 E   assert (True, False) == (True, True)
@@ -54,7 +54,7 @@ E
 E     At index 1 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_go_before_the_findings_are_read_is_refused
-============================== 1 failed in 2.92s ===============================
+============================== 1 failed in 0.95s ===============================
 ```
 
 ## Green
@@ -63,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_go_before_the_findings_are_read_is_refused
-============================== 1 passed in 2.16s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 2f0adac5 at 46489e50f90811404f99f38f46b82e12312cf818 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree e11753dc at a21d6448ca9cf3e92aa1869e1241d27fe0cd2f16 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

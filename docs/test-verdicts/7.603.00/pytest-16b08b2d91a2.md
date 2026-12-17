@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_a_digest_recorded_twice_and_held_once_differs
-digest: 89a3d17a960e6e8cf3e14041bdfa903c42ab616e6c45cab7e3519c44da33291f
+digest: d41a37433630df7a402f51cf951b522ddddb768c0f711575af3ddb6166932531
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: a21d6448c
+tree: e11753dcf04c1787d0ce212e5520c8bbcd665b41
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-Each recorded digest is counted twice in the tally instead of once per record, so the multiset of recorded copies no longer matches the copies held. In the scratch tree:
+Each recorded digest is counted twice in the tally instead of once per record, so the multiset of recorded copies no longer matches the copies held. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_verify.py b/voc-datalake/scripts/workspaces/migration_verify.py
 --- a/voc-datalake/scripts/workspaces/migration_verify.py
 +++ b/voc-datalake/scripts/workspaces/migration_verify.py
-@@ -137,1 +137,1 @@
--            tally[(family, bytes.fromhex(digest))] += 1
-+            tally[(family, bytes.fromhex(digest))] += 2  # voc-eval2 break
+@@ -134,7 +134,7 @@
+                 continue
+             family = str(row['family'])
+             for digest in routes.unpacked_digests(row):
+-                tally[(family, bytes.fromhex(digest))] += 1
++                tally[(family, bytes.fromhex(digest))] += 2  # voc-eval2 break
+ 
+ 
+ def held(store: m2.Store, ws: str, table: str, digest_key: bytes, renew: Callable[[], bool], tally: Tally,
 ```
 
 ## Red
 
 ```
-______________ test_a_digest_recorded_twice_and_held_once_differs ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py:152: in test_a_digest_recorded_twice_and_held_once_differs
-    assert answer.get('differences') == [{'table': 'voc-aggregates', 'family': STEP, 'missing': 1, 'extra': 0}]
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py F          [100%]
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py:153: in test_a_digest_recorded_twice_and_held_once_differs
 E   AssertionError: assert [{'table': 'v..., 'extra': 0}] == [{'table': 'v..., 'extra': 0}]
 E     
 E     At index 0 diff: {'table': 'voc-aggregates', 'family': 'settings', 'missing': 3, 'extra': 0} != {'table': 'voc-aggregates', 'family': 'settings', 'missing': 1, 'extra': 0}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_a_digest_recorded_twice_and_held_once_differs
-============================== 1 failed in 0.43s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_a_digest_recorded_twice_and_held_once_differs
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_verify.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::test_a_digest_recorded_twice_and_held_once_differs
-============================== 1 passed in 0.39s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_verify_rows.py .          [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_verify_rows.py::
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's final carry (at a21d6448c, tree e11753dc), for its own evaluator, voc-eval2: train 7.610.00's final carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
