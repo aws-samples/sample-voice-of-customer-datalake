@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)
-digest: 64ec3e3a1ddc6faf3bf9da023700c04f656ed2d477ab4c743635a199bd371fb9
+digest: ca3b88a404289f0aa9aa7649d81522a09fff1132880deafa2bf23e5726b2209b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2bd043e0e15f15b525fd00a99a8584b96f222261
+tree: 97457ac0959f22c51cfc07fe60049b81397f0906
 checks:
   tests_item: true
   real_path: true
@@ -50,11 +50,11 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePa
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (11 tests | 1 failed | 10 skipped) 5197ms
-   ❯ SourceErasurePanel once moved (5)
-     × names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 5195ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (12 tests | 1 failed | 11 skipped) 5178ms
+   ❯ SourceErasurePanel once moved (6)
+     × names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 5176ms
  Test Files  1 failed (1)
-      Tests  1 failed | 10 skipped (11)
+      Tests  1 failed | 11 skipped (12)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)
 TestingLibraryElementError: Unable to find role="alert"
@@ -70,21 +70,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 178ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 171ms
  Test Files  1 passed (1)
-      Tests  1 passed | 10 skipped (11)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 177ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 173ms
  Test Files  1 passed (1)
-      Tests  1 passed | 10 skipped (11)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 177ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 175ms
  Test Files  1 passed (1)
-      Tests  1 passed | 10 skipped (11)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) and its review follow-up dfc3a4852, which this test came with; pre-judged at dfc3a4852).
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree 97457ac0 at 2bd043e0e15f15b525fd00a99a8584b96f222261 with voc-mp-g's 7.611.00 follow-ups patch applied, unstaged (it adds a test to this file, which moved its digest): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

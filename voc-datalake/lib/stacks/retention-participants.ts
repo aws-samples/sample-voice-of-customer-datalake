@@ -80,7 +80,9 @@ export function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_PEOPLE_INDEX_PARTITIONS },
       // The key it reads and the index's keys it queries by, nothing else of a person (participants.py `_indexed`
-      // names them, Select included): a Query naming no attribute would otherwise read whole rows.
+      // names them, Select included): a Query naming no attribute would otherwise read whole rows. The table's `sk` is
+      // listed only because DynamoDB counts every key of the table and the index in a request's attributes; the
+      // Query never projects it (without it IAM refused the Query, and every erasure by email, until 7.610.00).
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },

@@ -178,6 +178,32 @@ describe('SourceErasurePanel once moved', () => {
       expect(await screen.findByText(/this erases the source from the default workspace/)).toBeInTheDocument()
     })
 
+  it('shows Try again\'s read running as the access check, its button gone until it answers, one read (7.611.00)',
+    async () => {
+      const user = userEvent.setup()
+      const answers = fetchApi.getMockImplementation()
+      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
+        ? Promise.reject(new Error('API Error: 503'))
+        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      const alert = await screen.findByRole('alert')
+      // The read again is held open until the test answers it.
+      const gate: { open?: () => void } = {}
+      const held = new Promise<void>((resolve) => { gate.open = resolve })
+      fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/me/workspaces'
+        ? held.then(() => answers?.(endpoint, options, scope))
+        : answers?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
+      const reads = () => fetchApi.mock.calls.filter(([path]) => path === '/me/workspaces').length
+      const before = reads()
+      await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+      // While it reads: the access check's status, no alert, no button to press again.
+      const checking = await screen.findByText('Checking your access to the default workspace…')
+      expect([checking.getAttribute('role'), screen.queryByRole('alert'), screen.queryByRole('button', { name: 'Try again' }),
+        reads() - before]).toStrictEqual(['status', null, null, 1])
+      gate.open?.()
+      expect(await screen.findByText(/this erases the source from the default workspace/)).toBeInTheDocument()
+    })
+
   it("tells a caller who is not one of default's admins so, and reads and sends nothing", async () => {
     route({ ...DEFAULT, role: 'editor' })
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)

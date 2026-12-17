@@ -60,7 +60,11 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   the failed invoke's row failed only while queued.
 - lambda/jobs/retention/test/test_erase_gone_copies.py: the dry run's count (both tables unchanged), the worker
   running the row the command writes, a refused first invocation's row failed, a mismatched row failed. Red first:
-  every new case on the code before it (no script, no `counted`; the refused row stayed `queued`; a mismatched row was walked).
+  every new case on the code before it (no script, no `counted`; the refused row stayed `queued`; a mismatched row
+  was walked).
+- `erasurePanels.moved.test.tsx`: 7.610.00's Try again shows its read running as the access check's status, its
+  button gone until the read answers, and reads once. `retention-participants.ts`' comment says why the people index
+  grant lists the table's `sk`, which the Query never projects.
 
 ### Upgrade notes
 
