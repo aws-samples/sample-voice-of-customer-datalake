@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_store_that_cannot_read_the_deploy_never_opens_writes
-digest: ec05544ea5622b85844146d5d3276de2e58c74ba17ba9c063b19a8c0be97a259
+digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A store with no projects' switch wiring reads it as every function on (an empty 
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -289,7 +289,7 @@
+@@ -296,7 +296,7 @@
      #: What keeps the projects' switch off on the stacks' functions (scripts/workspaces/migrate_switch.py
      #: ``switch_off``: each ``<name>: <reason>``; empty when every one carries it, its update finished). Unwired names
      #: that it is not wired: resume stops ``projects_switch_off``.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:78: in test_a_store_that_cannot_read_the_deploy_never_opens_writes
-E   AssertionError: assert (None, None, []) == ('projects_sw... wired)'], [])
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:79: in test_a_store_that_cannot_read_the_deploy_never_opens_writes
+E   AssertionError: assert ('projects_ttl_on', None, []) == ('projects_sw... wired)'], [])
 E     
-E     At index 0 diff: None != 'projects_switch_off'
+E     At index 0 diff: 'projects_ttl_on' != 'projects_switch_off'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_store_that_cannot_read_the_deploy_never_opens_writes
-========================= 1 failed, 1 warning in 0.42s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change, with only the context that places it once in today's file (the lines around it moved); the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

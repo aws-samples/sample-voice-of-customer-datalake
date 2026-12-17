@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_the_ttl_on_names_no_warning
-digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-the TTL named whatever it read In the scratch tree:
+The TTL is named off even when it is on.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1032,1 +1032,1 @@
--    return {} if refused is None else {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': refused['ttl_detail']}
-+    return {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': '' if refused is None else refused['ttl_detail']}
+@@ -1049,8 +1049,7 @@
+     except (ClientError, BotoCoreError) as error:
+         code = _aws_code(error)
+         return {TTL_WARNING: PROJECTS_TTL_ON, 'ttl_detail': f'not read: {code}', TTL_STATUS: _code(f'not_read.{code}')}
+-    return {} if refused is None else {TTL_WARNING: PROJECTS_TTL_ON,
+-                                       **{key: refused[key] for key in ('ttl_detail', TTL_STATUS)}}
++    return {TTL_WARNING: PROJECTS_TTL_ON, **({} if refused is None else {key: refused[key] for key in ('ttl_detail', TTL_STATUS)})}  # voc-eval break
+ 
+ 
+ def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
 ```
 
 ## Red
 
 ```
-_______________ test_a_rollback_with_the_ttl_on_names_no_warning _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:796: in test_a_rollback_with_the_ttl_on_names_no_warning
-    assert (report.get('outcome'), 'ttl_warning' in report, 'ttl_detail' in report) == ('rolled_back', False, False)
-E   AssertionError: assert ('rolled_back', True, True) == ('rolled_back', False, False)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:800: in test_a_rollback_with_the_ttl_on_names_no_warning
+E   AssertionError: assert ('rolled_back', True, False) == ('rolled_back', False, False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_the_ttl_on_names_no_warning
-============================== 1 failed in 1.82s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_the_ttl_on_names_no_warning
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_the_ttl_on_names_no_warning
-============================== 1 passed in 1.78s ===============================
-```
-
-```
-============================== 1 passed in 1.78s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================== 1 passed in 1.79s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -81,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 0d356a131): 7.610.00 edited this test's file and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

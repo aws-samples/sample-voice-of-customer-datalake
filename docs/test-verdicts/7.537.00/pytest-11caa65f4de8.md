@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The unmark's transaction clears the mark but leaves default's META active (its m
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -390,8 +390,9 @@
+@@ -422,8 +422,9 @@
      """``RollbackSteps.unmark`` over the resource client's ``transact_write_items``: the transaction sent with the
      run's holder as its token (the mark's writer's ``send``)."""
      def unmark(default: str, mark_holder: str, freeze_holder: str, holder: str) -> str | None:
@@ -61,13 +61,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:352: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:372: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
 E   AssertionError: assert (False, 'active') == (False, 'migrating')
 E     
 E     At index 1 diff: 'active' != 'migrating'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ## Reasons
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

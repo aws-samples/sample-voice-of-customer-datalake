@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_resumed_freeze_is_marked_under_its_own_holder
-digest: 0069ccfd66ee03b2493721c5e87995e0a94ca5e0ee5a8f475e09263d2505fe3a
+digest: e080a284cfd22e2430dea631757db365902cc0d2e338b661ee42cb66c553f7d7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `refusal = store.write_
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -813,7 +813,7 @@
+@@ -817,7 +817,7 @@
          return report(m1.REFUSED, reason=SUMMARY_INVALID, **shown)
      sent = marking if marking is not None else {}
      sent['unanswered'] = True
@@ -52,9 +52,9 @@ _____________ test_a_resumed_freeze_is_marked_under_its_own_holder _____________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:190: in test_a_resumed_freeze_is_marked_under_its_own_holder
     assert ('write_mark', FREEZE_ROW['holder']) in fake.calls
 E   AssertionError: assert ('write_mark', 'migration-m3-earlier') in [('take', 'migration-m3-run123'), ('sleep', 90), ('renew', 'migration-m3-run123'), ('renew', 'migration-m3-run123'), (...on-m3-run123'), ('opening', 'migration-m3-run123', True, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'migration-m3-earlier'), ...]
-E    +  where [('take', 'migration-m3-run123'), ('sleep', 90), ('renew', 'migration-m3-run123'), ('renew', 'migration-m3-run123'), (...on-m3-run123'), ('opening', 'migration-m3-run123', True, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'migration-m3-earlier'), ...] = <shared.test.test_migrate_cutover_mark.MarkingStore object at 0xfa241b861940>.calls
+E    +  where [('take', 'migration-m3-run123'), ('sleep', 90), ('renew', 'migration-m3-run123'), ('renew', 'migration-m3-run123'), (...on-m3-run123'), ('opening', 'migration-m3-run123', True, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'migration-m3-earlier'), ...] = <shared.test.test_migrate_cutover_mark.MarkingStore object at 0xf48863261940>.calls
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_resumed_freeze_is_marked_under_its_own_holder
-============================== 1 failed in 1.72s ===============================
+============================== 1 failed in 1.63s ===============================
 ```
 
 ## Green
@@ -63,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_resumed_freeze_is_marked_under_its_own_holder
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ```
-============================== 1 passed in 1.72s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 1.73s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::t
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

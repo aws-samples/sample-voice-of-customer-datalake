@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
-digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,58 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-the TTL named whatever the lock read In the scratch tree:
+The TTL named whatever the lock read In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -291,1 +291,1 @@
+@@ -289,7 +289,7 @@
+     refused = deploy_refusal(store)
+     if refused is not None:
+         return report(**refused, **shown)
 -    shown.update(undo_warning(store, again))
 +    shown.update({cutover.TTL_WARNING: cutover.PROJECTS_TTL_ON})
+     held = cutover.held_store(m2_store, holder, store.renew_lock, delta=freeze_holder)
+     undone: dict[str, Any] = {}
+     compared: dict[str, Any] = {}
 ```
 
 ## Red
 
 ```
-___________ test_a_rollback_names_no_ttl_turned_on_again_by_the_lock ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:778: in test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
-    assert (report.get('outcome'), 'ttl_warning' in report) == ('rolled_back', False), report
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:782: in test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
 E   AssertionError: {'status': 'ready', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}
 E   assert ('rolled_back', True) == ('rolled_back', False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
-============================== 1 failed in 1.85s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_names_no_ttl_turned_on_again_by_the_lock
-============================== 1 passed in 1.81s ===============================
-```
-
-```
-============================== 1 passed in 1.77s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 1.81s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -82,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ A refused comparison's own reason is dropped from the run's report (only an AWS 
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -285,7 +285,7 @@
+@@ -316,7 +316,7 @@
          # an AWS error in the comparison is the run's own (exit 2), anything else its refusal: the cut-over's rule;
          # the comparison's part (compare_step) and counts kept, so the operator sees which part stopped and how
          errored = compared.get('status') == m1.ERROR
@@ -59,7 +59,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:212: in test_a_comparison_that_is_not_ready_undoes_nothing
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:232: in test_a_comparison_that_is_not_ready_undoes_nothing
 E   AssertionError: assert {'compare_rea... 'missing': 2} == {'compare_rea... 'missing': 2}
 E     
 E     Omitting 2 identical items, use -vv to show
@@ -67,7 +67,7 @@ E     Differing items:
 E     {'compare_reason': None} != {'compare_reason': 'projects_differ'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -105,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. Its earlier Break (step 5's undo called before the comparison's refusal) now fails a product invariant before the test's assertion: the call it adds lacks the `now` the call as it is now passes. The Break is the same rule refitted to that call, `now=_clock(steps)` included. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The earlier verdict's break now reddens only in the file's _stopped helper, which is not this test's whole check, so the Break is another rule this test pins (the comparison's reason kept); the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
-digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
+digest: c1cfb9cf03c0cbd05db3f002db74206f260409cdac5abc80a6dc3c40f37cb6cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 0d356a1315af9a2edb09ad8905f28472aead38b0
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E     At index 0 diff: 'fb_old' != 'fb_kept'
 E     Left contains one more item: 'fb_kept'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 1.40s ===============================
 ```
 
 ## Green
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 1.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.509.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.509.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.509.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree cef37354 at 0d356a1315af9a2edb09ad8905f28472aead38b0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

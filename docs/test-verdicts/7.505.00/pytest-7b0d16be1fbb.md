@@ -1,12 +1,12 @@
 ---
 item: 7.505.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_close.py::test_a_ready_close_lifts_the_freeze_in_its_transaction_and_the_run_reports_writes_open
-digest: 89fa0a084981b8c81bc0501cafa84ba226a0ce93b68049e1d9b631305e5291d3
+digest: 16ce2ec0105b7b44a51fe8235ea823f38c2f0839a00fbc2d58e8ed7d70119f63
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Close_held's ready answer says freeze_lifted False.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -870,7 +870,7 @@
+@@ -874,7 +874,7 @@
                  **_freeze_read_back(store)}
      if refusal is not None:
          return {'status': m1.REFUSED, 'reason': refusal, 'stopped_at': STEP_CLOSE, 'freeze_lifted': False}
@@ -67,7 +67,7 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_close.py::test_a_ready_close_lifts_the_freeze_in_its_transaction_and_the_run_reports_writes_open
-============================== 1 passed in 1.67s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
@@ -75,7 +75,7 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_close.py::
 ```
 
 ```
-============================== 1 passed in 1.74s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_close.py::
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.505.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.505.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.505.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_close.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

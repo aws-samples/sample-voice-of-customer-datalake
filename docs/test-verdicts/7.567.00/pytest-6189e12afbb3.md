@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
-digest: ec05544ea5622b85844146d5d3276de2e58c74ba17ba9c063b19a8c0be97a259
+digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The release check treats the checkout as clean, so uncommitted changes pass it.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1112,7 +1112,7 @@
+@@ -1177,7 +1177,7 @@
          deployed = m1.deployed_versions(lambda_client, resources)
      except (ClientError, BotoCoreError) as error:
          return f'the functions could not be read: {type(error).__name__}'
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:150: in test_the_release_check_is_m1s_read_again
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:209: in test_the_release_check_is_m1s_read_again
 E   AssertionError: assert None == 'the checkout has uncommitted changes: run it from a clean checkout'
-E    +  where None = <function release_differs at 0xf0c817190300>(<shared.test.test_migrate_resume_switch._Lambda object at 0xf0c81702e0d0>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<functio
-E    +    where <function release_differs at 0xf0c817190300> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
-E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xf0c81702e0d0> = _Lambda({'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.586.0'}})
+E    +  where None = <function release_differs at 0xf8235a31ac40>(<shared.test.test_migrate_resume_switch._Lambda object at 0xf8235a39e990>, [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi', 'PhysicalResourceId': 'voc-projects-api'}, {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi', 'PhysicalResourceId': 'voc-metrics-api'}], checkout=<functio
+E    +    where <function release_differs at 0xf8235a31ac40> = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.release_differs
+E    +    and   <shared.test.test_migrate_resume_switch._Lambda object at 0xf8235a39e990> = _Lambda({'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.586.0'}})
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

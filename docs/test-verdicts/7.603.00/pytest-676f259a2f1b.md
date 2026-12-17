@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
-digest: 480ecc6d1e79656fe80854ff259d06aa129d3e07e86c5312c3e55a01912675e7
+digest: d0670790e5565bba8ff9d887997a77730a0499aa574b31cf6adc6e20c97f8111
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ No plugins recorded is no longer refused before any lock.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1412,7 +1412,7 @@
+@@ -1435,7 +1435,7 @@
          plugins = wiring.enabled_plugins(aggregates, default)
      except wiring.routes.RouteStopped as stopped:   # (7.610.00: the run records' page cap, by its own name)
          return m2.Reporter(step, True, now)(m1.REFUSED, reason=stopped.reason, workspace_id=default)
@@ -50,37 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:102: in test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
+______ test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing _______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:102: in test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
+    assert (answer.get('status'), answer.get('reason'), answer.get('workspace_id')) == (
 E   AssertionError: assert ('ready', None, None) == ('refused', '...X2Y4A5B6C7D8')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
+============================== 1 failed in 1.75s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_no_plugins_recorded_refuses_before_any_lock_and_runs_nothing
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 1.73s ===============================
+```
+
+```
+============================== 1 passed in 1.70s ===============================
 ```
 
 ## Reasons
@@ -93,5 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py .          [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.

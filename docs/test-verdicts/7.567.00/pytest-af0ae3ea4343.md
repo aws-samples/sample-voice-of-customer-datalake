@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_release_check_reads_the_functions_and_the_checkout
-digest: ec05544ea5622b85844146d5d3276de2e58c74ba17ba9c063b19a8c0be97a259
+digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Store_for's release check reads only the first resource of the stacks, so a func
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1156,7 +1156,7 @@
+@@ -1221,7 +1221,7 @@
                                                                             {OPENING_BEGUN_AT: at}),
          schedule_hold=alarm.schedule, delete_hold_schedule=alarm.delete,
          schedule_freeze_check=check.schedule, delete_freeze_check=check.delete,
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:183: in test_the_wired_release_check_reads_the_functions_and_the_checkout
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:242: in test_the_wired_release_check_reads_the_functions_and_the_checkout
 E   assert None == "the checkout (7.586.0) and the release differ: ['7.585.0'] deployed"
-E    +  where None = <function store_for.<locals>.<lambda> at 0xed5f29098d50>()
-E    +    where <function store_for.<locals>.<lambda> at 0xed5f29098d50> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xed5f29098250>, meta=<function store_for.<locals>.<lamb..._for.<locals>.<lambda> at 0xed5f29098e00>, projects_switch_on=<function store_for.<locals>.<lambda> at 0xed5f29098eb0>).release_differs
+E    +  where None = <function store_for.<locals>.<lambda> at 0xf28e1cd0f8a0>()
+E    +    where <function store_for.<locals>.<lambda> at 0xf28e1cd0f8a0> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xf28e1cd0eda0>, meta=<function store_for.<locals>.<lamb....<locals>.<lambda> at 0xf28e1cd0fa00>, projects_ttl=<function projects_ttl_reader.<locals>.<lambda> at 0xf28e1cd0fab0>).release_differs
 FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_release_check_reads_the_functions_and_the_checkout
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -67,13 +67,13 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change, with only the context that places it once in today's file (the lines around it moved); the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

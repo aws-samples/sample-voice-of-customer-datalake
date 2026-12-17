@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-digest: e45b73da43b24d9a4691c11604273e221bd9b55fe347bd9dafba326250e15818
+digest: 407c45670d10ac76ed82ad94ebb36228d7eb71b96c0ee671dd30ef1c95285250
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 0d356a1315af9a2edb09ad8905f28472aead38b0
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a workspace's own job walks the deployment's ASKS listing instead of its own WS#
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -430,7 +430,7 @@
+@@ -431,7 +431,7 @@
      def _asks_page(self, carried: object) -> dict[str, Any]:
          """One page of the job's own scope's asks' listing from ``carried``: the deployment's ``ASKS``, or (a
          workspace's own job, since 7.481.00) its ``WS#{ws}#ASKS``."""
@@ -49,66 +49,31 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 __________ test_a_workspaces_own_erasure_clears_its_asks_senders_only __________
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py:57: in test_a_workspaces_own_erasure_clears_its_asks_senders_only
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py:57: in test_a_workspaces_own_erasure_clears_its_asks_senders_only
     assert _sender(table, mine, A) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_18165472c11341dd', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
------------------------------ Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-11 12:00:00,416+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-11 12:00:00,477+0000","service":"test-voc","person_id":"per_2b216978fcacfbe4","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
-INFO     test-voc:participants_erasure.py:245 Participant erased
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-============================== 1 failed in 0.63s ===============================
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_6b642bbafe309298', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
+============================== 1 failed in 1.32s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-
-============================== 1 passed in 0.62s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.44s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ## Reasons
@@ -125,3 +90,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree cef37354 at 0d356a1315af9a2edb09ad8905f28472aead38b0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-mp-g's ARN patch (0d356a131).

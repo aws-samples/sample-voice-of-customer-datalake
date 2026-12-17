@@ -1,12 +1,12 @@
 ---
 item: 7.593.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_reaches_a_run_citing_the_persons_review_in_the_scopes_workspace
-digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
+digest: c1cfb9cf03c0cbd05db3f002db74206f260409cdac5abc80a6dc3c40f37cb6cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 0d356a1315af9a2edb09ad8905f28472aead38b0
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ E
 E     At index 0 diff: {'ws/ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA/runs/01JD0000000000000000000005/_manifest/v1.json': 1, 'ws/ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA/runs/01JD0000000000000000000005/fixer-0/commits/abc123/_transcripts/attempt-1/0001.jsonl': 1} != {'ws/ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA/runs/01JD0000000000000000000005/_manifest/v1.json': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_reaches_a_run_citing_the_persons_review_in_the_scopes_workspace
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_reaches_a_run_citing_the_persons_review_in_the_scopes_workspace
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 1.59s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree cef37354 at 0d356a1315af9a2edb09ad8905f28472aead38b0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

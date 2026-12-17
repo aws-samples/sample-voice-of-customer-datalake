@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_freeze_is_lifted_only_after_the_wait
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -37,21 +37,22 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-After the saved links are dropped, the freeze is lifted before the second wait (timeout plus twice the cache), not after it.
+The freeze is lifted before the wait, not after it.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -343,13 +343,13 @@
+@@ -374,14 +374,14 @@
      timeout = store.longest_timeout()
      if timeout is None:
          return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, **shown)
-+    if not store.delete_freeze(cutover.HOLDER_PREFIX):  # voc-eval break
-+        return report(m1.REFUSED, reason=FREEZE_NOT_LIFTED, **shown)  # voc-eval break
++    if not store.delete_freeze(cutover.HOLDER_PREFIX):  # voc-eval break: lifted before the wait
++        return report(m1.REFUSED, reason=FREEZE_NOT_LIFTED, **shown)
      if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
          return report(m1.REFUSED, reason=LOCK_LOST, **shown)
-     refused = deploy_refusal(store)   # read again: the waits are long, and a deploy may have landed meanwhile
+     # read again: the waits are long, and a deploy may have landed meanwhile
+     refused = deploy_refusal(store)
      if refused is not None:
          return report(**refused, **shown)
 -    if not store.delete_freeze(cutover.HOLDER_PREFIX):
@@ -66,13 +67,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:141: in test_the_freeze_is_lifted_only_after_the_wait
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:161: in test_the_freeze_is_lifted_only_after_the_wait
 E   AssertionError: assert ['sleep', 'sl... 'sleep', ...] == ['sleep', 'sl... 'sleep', ...]
 E     
 E     At index 4 diff: 'delete_freeze' != 'sleep'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_freeze_is_lifted_only_after_the_wait
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -82,19 +83,19 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -110,3 +111,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own rule, refitted to today's code (its line moved or was rewritten); the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 0d356a131): 7.610.00 edited this test's file and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

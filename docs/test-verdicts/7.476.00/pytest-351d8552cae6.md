@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_store_with_no_mark_writer_refuses_named
-digest: 0069ccfd66ee03b2493721c5e87995e0a94ca5e0ee5a8f475e09263d2505fe3a
+digest: e080a284cfd22e2430dea631757db365902cc0d2e338b661ee42cb66c553f7d7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -255,7 +255,7 @@
+@@ -259,7 +259,7 @@
      release: Callable[[], str] = lambda: ''
      #: Write the mark (scripts/workspaces/migrate_mark.py's one transaction): ``(row, freeze_holder)``, None when
      #: written, else the refusal. Unwired (a store that cannot write it) refuses, named.
@@ -52,13 +52,13 @@ ________________ test_a_store_with_no_mark_writer_refuses_named ________________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:270: in test_a_store_with_no_mark_writer_refuses_named
     assert _run(script, fake, verify=_verified(VERIFIED), opening=_opening(fake)).get('reason') == 'mark_not_wired'
 E   AssertionError: assert None == 'mark_not_wired'
-E    +  where None = <built-in method get of dict object at 0xea39f0d14dc0>('reason')
-E    +    where <built-in method get of dict object at 0xea39f0d14dc0> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
-E    +      where {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xea39f0e91940>, verify=<function _verified.<locals>.<lambda> at 0xea39f305acf0>, opening=<function _opening.<locals>.run at 0xea39f305ae50>)
-E    +        where <function _verified.<locals>.<lambda> at 0xea39f305acf0> = _verified({'status': 'ready', 'summary': {'families': 3, 'digest': 'aaaaaaaaaaaaaaaa'}})
-E    +        and   <function _opening.<locals>.run at 0xea39f305ae50> = _opening(<shared.test.test_migrate_cutover_script.FakeStore object at 0xea39f0e91940>)
+E    +  where None = <built-in method get of dict object at 0xe2c62ebadd00>('reason')
+E    +    where <built-in method get of dict object at 0xe2c62ebadd00> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +      where {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xe2c62ed31940>, verify=<function _verified.<locals>.<lambda> at 0xe2c630f5efb0>, opening=<function _opening.<locals>.run at 0xe2c630f5f110>)
+E    +        where <function _verified.<locals>.<lambda> at 0xe2c630f5efb0> = _verified({'status': 'ready', 'summary': {'families': 3, 'digest': 'aaaaaaaaaaaaaaaa'}})
+E    +        and   <function _opening.<locals>.run at 0xe2c630f5f110> = _opening(<shared.test.test_migrate_cutover_script.FakeStore object at 0xe2c62ed31940>)
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_store_with_no_mark_writer_refuses_named
-============================== 1 failed in 1.74s ===============================
+============================== 1 failed in 1.71s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_store_with_no_mark_writer_refuses_named
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 1.67s ===============================
+```
+
+```
+============================== 1 passed in 1.67s ===============================
 ```
 
 ```
 ============================== 1 passed in 1.63s ===============================
-```
-
-```
-============================== 1 passed in 1.68s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::t
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

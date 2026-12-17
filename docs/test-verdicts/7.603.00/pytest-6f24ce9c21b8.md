@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
-digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The wait before the read after the undo covers the longest timeout plus one read
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -344,7 +344,7 @@
+@@ -345,7 +345,7 @@
      timeout = store.longest_timeout()
      if timeout is None:
          return {'status': m1.REFUSED, 'reason': TIMEOUT_UNKNOWN}
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:444: in test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:448: in test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
 E   AssertionError: assert 930 == (900 + (2 * 30))
-E    +  where 930 = <shared.test.test_migrate_rollback.Rollback object at 0xe72f3f1906e0>.slept_before_reread
+E    +  where 930 = <shared.test.test_migrate_rollback.Rollback object at 0xf064847346e0>.slept_before_reread
 E    +  and   30 = <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'>.CACHE_SECONDS
 E    +    where <module 'migrate_cutover' from 'voc-datalake/scripts/workspaces/migrate_cutover.py'> = <module 'migrate_rollback' from 'voc-datalake/scripts/workspaces/migrate_rollback.py'>.cutover
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

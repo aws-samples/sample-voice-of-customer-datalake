@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_removed_gap_flag_stops_the_command_line_before_any_read
-digest: 480ecc6d1e79656fe80854ff259d06aa129d3e07e86c5312c3e55a01912675e7
+digest: d0670790e5565bba8ff9d887997a77730a0499aa574b31cf6adc6e20c97f8111
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The removed --accept-erasure-panel-gap is accepted again, so a runbook line that
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1445,6 +1445,7 @@
+@@ -1468,6 +1468,7 @@
  
  def _hold_options(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
      """``run --hold [--hold-max N]`` (7.533.00, step 6)."""
@@ -55,7 +55,7 @@ _______ test_the_removed_gap_flag_stops_the_command_line_before_any_read _______
          ^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE SystemExit
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_removed_gap_flag_stops_the_command_line_before_any_read
-============================== 1 failed in 1.72s ===============================
+============================== 1 failed in 1.96s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_removed_gap_flag_stops_the_command_line_before_any_read
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 1.78s ===============================
 ```
 
 ```
-============================== 1 passed in 1.69s ===============================
+============================== 1 passed in 1.67s ===============================
 ```
 
 ```
-============================== 1 passed in 1.69s ===============================
+============================== 1 passed in 1.67s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report[apply]
-digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -30,44 +30,56 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-the TTL never named In the scratch tree:
+The TTL never named In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -245,1 +245,1 @@
+@@ -243,7 +243,7 @@
+     ``cutover.ttl_warning`` and the rollback going on: the undo puts back a link past its ``ttl`` whose copy is still
+     there, and counts one ``expired`` only when its copy is really gone, so with the TTL off it leaves an expired
+     routing row for the sweep a later redeploy with ``-c enableProjectsTtl=true`` turns on, never an error."""
 -    return {} if checked.get(TAIL) else cutover.ttl_warning(store)
 +    return {}
+ 
+ 
+ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, holder: str,
 ```
 
 ## Red
 
 ```
-___ test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report[apply] ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:746: in test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report
-    assert report.get('ttl_warning') == 'projects_ttl_on'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:750: in test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report
 E   AssertionError: assert None == 'projects_ttl_on'
-E    +  where None = <built-in method get of dict object at 0xecd0223f4f40>('ttl_warning')
-E    +    where <built-in method get of dict object at 0xecd0223f4f40> = {'status': 'ready', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}.get
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report[apply]
-============================== 1 failed in 1.83s ===============================
+E    +  where None = <built-in method get of dict object at 0xe7100d7f4900>('ttl_warning')
+E    +    where <built-in method get of dict object at 0xe7100d7f4900> = {'status': 'ready', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}.get
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report[apply]
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_with_voc_projects_ttl_off_names_it_in_its_report[apply]
-============================== 1 passed in 1.82s ===============================
-```
-
-```
-============================== 1 passed in 1.77s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 1.79s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ## Reasons
@@ -80,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

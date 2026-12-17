@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
+digest: c1cfb9cf03c0cbd05db3f002db74206f260409cdac5abc80a6dc3c40f37cb6cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-l/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 0d356a1315af9a2edb09ad8905f28472aead38b0
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -53,10 +53,10 @@ _ TestWithTheScopeSet.test_the_persons_memory_m2_left_under_default_is_erased __
     assert _rows(engineering, memory_erasure.person_partition('default', dana)) == []
 E   AssertionError: assert [{'pk': 'WS#d...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#dde9a12f-48f5-4593-9920-0ac715d0b4e8', 'sk': 'CONF#amem_2ee876f7b5577a81#69a1d5c2de04fbd233768608', 'source': 'person:dde9a12f-48f5-4593-9920-0ac715d0b4e8', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#d21d89c6-b81a-4804-ab14-62d44727dd31', 'sk': 'CONF#amem_ffa9cd27b0fafbb5#937b80bcb08ef0292bf3ef50', 'source': 'person:d21d89c6-b81a-4804-ab14-62d44727dd31', 'comment_url': '', ...}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 1.55s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 1.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ With the scope set, an erasure reaches the person's agent memory M2 left under `
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.424.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.424.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree cef37354 at 0d356a1315af9a2edb09ad8905f28472aead38b0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

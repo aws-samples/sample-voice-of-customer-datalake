@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
-digest: 87d135f1373ff3501d3150e3cf63e8166477a2876811d70013507b6a28dae7ea
+digest: 124491f517b53d934f40f6a97f6797d9a11984ef171dfd4fe2a2fe0273c81ef7
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The freeze check is deleted only when the row was not lifted, so a lifted freeze
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -379,7 +379,7 @@
+@@ -383,6 +383,6 @@
          kept = None
      # 7.603.00 (j): the freeze check goes with the row (the close's lift too); one left fires, finds it gone, prints
      # nothing
@@ -49,37 +49,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py F    [100%]
-voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:56: in test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
+______ test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift ______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py:56: in test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
+    assert checks.calls == [('schedule', HOLDER), ('delete', HOLDER)]
 E   AssertionError: assert [('schedule',...n-m3-abc123')] == [('schedule',...n-m3-abc123')]
 E     
 E     Right contains one more item: ('delete', 'migration-m3-abc123')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
+============================== 1 failed in 1.74s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py::test_an_applied_freeze_puts_its_check_and_deletes_it_with_the_lift
+============================== 1 passed in 1.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 1.71s ===============================
+```
+
+```
+============================== 1 passed in 1.63s ===============================
 ```
 
 ## Reasons
@@ -92,5 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_freeze_check_script.py .    [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.

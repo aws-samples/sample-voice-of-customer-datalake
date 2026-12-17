@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
-digest: ecd2122ba851d5bbb637b23a3570146d158f4535377033cbe0732e525305dd1a
+digest: 8604c0ed1fb3cc64d018dde8d27db956680ed74ee0efa0dab680c2485f135cea
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -30,45 +30,57 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ## Break
 
-the TTL as read before the lock, not under it In the scratch tree:
+The TTL as read before the lock, not under it In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -948,1 +948,1 @@
+@@ -949,7 +949,7 @@
+         again = _resume_checks(store, now)   # read again under the lock: an unfreeze, a rollback, the hold's end
+         if 'status' in again:
+             return report(**again)
 -        told = {**shown, **ttl_warned(again)}   # the TTL as read under the lock
 +        told = {**shown, **ttl_warned(checked)}   # the TTL as read under the lock
+         held = held_store(m2_store, holder, store.renew_lock, delta=str(again['freeze_holder']))
+         after = opening(held, holder, str(again['workspace_id']), str(again['freeze_holder']))
+         kept = _opening_kept(after)
 ```
 
 ## Red
 
 ```
-__________ test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:261: in test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
-    assert (report.get('outcome'), report.get('ttl_warning'), opened) == ('resumed', 'projects_ttl_on', [HOLDER])
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:319: in test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
 E   AssertionError: assert ('resumed', N...n-m3-run123']) == ('resumed', '...n-m3-run123'])
 E     
 E     At index 1 diff: None != 'projects_ttl_on'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
-============================== 1 failed in 1.74s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_names_a_ttl_turned_off_under_the_lock
-============================== 1 passed in 1.74s ===============================
-```
-
-```
-============================== 1 passed in 1.70s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================== 1 passed in 1.71s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_resume_switch.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ## Reasons
@@ -81,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

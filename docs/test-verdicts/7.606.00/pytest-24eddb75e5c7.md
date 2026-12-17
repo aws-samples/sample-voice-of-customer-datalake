@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap
-digest: 480ecc6d1e79656fe80854ff259d06aa129d3e07e86c5312c3e55a01912675e7
+digest: d0670790e5565bba8ff9d887997a77730a0499aa574b31cf6adc6e20c97f8111
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Run --apply --hold refuses again for the erasure panels' gap, before M1's dry ru
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1466,4 +1466,6 @@
+@@ -1489,4 +1489,6 @@
          return run_apply_without_hold_refused(m1.utc_now)
      if options.step in (RUN, RESUME) and options.apply and not region:
          return m2.Reporter(options.step, True, m1.utc_now)(m1.REFUSED, reason=REGION_UNKNOWN)
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ____ test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap ____
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py:211: in test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap
     assert (report.get('status'), report.get('reason'), report.get('gap')) == ('refused', 'dry_run_refused', None), report
-E   AssertionError: {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-17T12:00:01.342297+00:00', ...}
+E   AssertionError: {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-17T12:00:01.358796+00:00', ...}
 E   assert ('refused', '...ls_gap', 'D5') == ('refused', '...efused', None)
 E     
 E     At index 1 diff: 'erasure_panels_gap' != 'dry_run_refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap
-============================== 1 failed in 1.75s ===============================
+============================== 1 failed in 1.76s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap
-============================== 1 passed in 1.83s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.85s ===============================
+============================== 1 passed in 1.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.87s ===============================
 ```
 
 ## Reasons
@@ -86,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-digest: 4158d1f3672a8b79776d36182e07b9d3aa5ff33f89133eedede8afb4a7b09761
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a6d0f373d
-tree: a760b4aa18a9285824a69b6e20a335b9908f3938
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The unmark moves default's META to migrating from any of active or migrating, no
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -392,6 +392,7 @@
+@@ -424,6 +424,7 @@
      def unmark(default: str, mark_holder: str, freeze_holder: str, holder: str) -> str | None:
          items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
                               aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
@@ -57,11 +57,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:370: in test_the_unmark_is_refused_when_default_is_not_active
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:390: in test_the_unmark_is_refused_when_default_is_not_active
 E   AssertionError: assert None == 'default_not_active'
-E    +  where None = _unmark(<module 'migrate_rollback' from 'voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xedcc379bee40>>))
+E    +  where None = _unmark(<module 'migrate_rollback' from 'voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xf12147d87cb0>>))
 FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at a6d0f373d, tree a760b4aa): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_close_lost_its_answer_keeps_the_runs_fields
-digest: 998b66187fec62c76b20fd96a39f87885c2cb90c5c3eefb6b8d43a67bd346fbd
+digest: 952947fff8128410ce0451ce0fddec03150c6e5a416800d58f7f1b84c8db1b8a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -33,7 +33,7 @@ A resume's stopped report does not keep the run's opening fields (its reason, wh
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -954,1 +954,1 @@
+@@ -958,1 +958,1 @@
 -            return report(status, reason=reason, **_opening_stop_fields(kept), **told)
 +            return report(status, reason=reason, **_opening_stop_fields({'reason': reason, 'stopped_at': RESUME, 'freeze_state': FREEZE_UNREAD}), **told)  # voc-eval break
 ```
@@ -49,7 +49,7 @@ E
 E     At index 0 diff: 'opening_stopped' != 'close_unanswered'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_close_lost_its_answer_keeps_the_runs_fields
-============================== 1 failed in 1.76s ===============================
+============================== 1 failed in 1.73s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_close_lost_its_answer_keeps_the_runs_fields
-============================== 1 passed in 1.77s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 1.86s ===============================
+============================== 1 passed in 1.66s ===============================
 ```
 
 ```
-============================== 1 passed in 1.78s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ## Reasons
@@ -78,4 +78,4 @@ Round 1's S-4: the stopped report the run's (the freeze's state the lost close r
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.533.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold_report.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Refitted** by voc-eval2/1 at 4eb4d7caf18563639092f51a545aad77e6f5cd79: the Break above is the earlier one's rule on the code as 7.610.00's TTL commits left resume's lines (the run's opening fields replaced by the resume's own stop; shown fields now ``told``); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

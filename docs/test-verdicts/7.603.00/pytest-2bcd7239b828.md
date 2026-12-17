@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
-digest: 0069ccfd66ee03b2493721c5e87995e0a94ca5e0ee5a8f475e09263d2505fe3a
+digest: e080a284cfd22e2430dea631757db365902cc0d2e338b661ee42cb66c553f7d7
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A verify that stops no longer names its part in the run's report (so neither in 
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -696,9 +696,7 @@
+@@ -700,9 +700,7 @@
          verified = verify(held, holder, str(shown['workspace_id']))  # step 3: READY with the summary, else a stop
          if verified.get('status') != m1.READY:
              status, reason = _stopped(verified, VERIFY_REFUSED)
@@ -52,37 +52,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:223: in test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
+_____ test_a_verify_that_stops_names_its_part_in_the_report_and_the_record _____
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:223: in test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
+    assert (report.get('verify_reason'), report.get('verify_step'), row.get('verify_step')) == (
 E   AssertionError: assert ('lock_lost', None, None) == ('lock_lost',...s', 'members')
 E     
 E     At index 1 diff: None != 'members'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
+============================== 1 failed in 1.74s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_stops_names_its_part_in_the_report_and_the_record
+============================== 1 passed in 1.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+============================== 1 passed in 1.70s ===============================
+```
+
+```
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -95,5 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.

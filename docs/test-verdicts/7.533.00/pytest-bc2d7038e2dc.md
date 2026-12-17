@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-digest: 998b66187fec62c76b20fd96a39f87885c2cb90c5c3eefb6b8d43a67bd346fbd
+digest: 952947fff8128410ce0451ce0fddec03150c6e5a416800d58f7f1b84c8db1b8a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: d07d4817f885818a811b738ce093d46a3d95b4aa
+tree: ce091766a6d89fbce1887c5d370395e3648e6927
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `ConditionExpression='#
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1098,6 +1098,6 @@
+@@ -1119,6 +1119,6 @@
      names = {f'#a{n}': name for n, name in enumerate(values)}
      return update_unless_condition_fails(
          workspaces, Key=dict(FREEZE_KEY), UpdateExpression='SET ' + ', '.join(f'{key} = :v{key[2:]}' for key in names),
@@ -52,10 +52,10 @@ _ test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_
     assert store.mark_opening_begun('migration-m3-other', at) is False   # another run's freeze
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert True is False
-E    +  where True = <function store_for.<locals>.<lambda> at 0xec8b32ad64b0>('migration-m3-other', '2026-12-07T22:00:00+00:00')
-E    +    where <function store_for.<locals>.<lambda> at 0xec8b32ad64b0> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xec8b32b7df30>, meta=<function store_for.<locals>.<lamb....<locals>.<lambda> at 0xec8b32ad66c0>, projects_ttl=<function projects_ttl_reader.<locals>.<lambda> at 0xec8b32ad6770>).mark_opening_begun
+E    +  where True = <function store_for.<locals>.<lambda> at 0xfc7b532c2610>('migration-m3-other', '2026-12-07T22:00:00+00:00')
+E    +    where <function store_for.<locals>.<lambda> at 0xfc7b532c2610> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xfc7b5331e090>, meta=<function store_for.<locals>.<lamb....<locals>.<lambda> at 0xfc7b532c2820>, projects_ttl=<function projects_ttl_reader.<locals>.<lambda> at 0xfc7b532c28d0>).mark_opening_begun
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-============================== 1 failed in 1.99s ===============================
+============================== 1 failed in 1.96s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
+============================== 1 passed in 1.95s ===============================
+```
+
+```
 ============================== 1 passed in 1.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.96s ===============================
-```
-
-```
-============================== 1 passed in 1.94s ===============================
+============================== 1 passed in 1.99s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ Through ``store_for``'s own wiring: step 7's start as ``opening_begun_at``, the 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.533.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.533.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold_report.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 22:48 split of 7.610.00's records.
+- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

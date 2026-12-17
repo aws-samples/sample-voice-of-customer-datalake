@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written[apply]
-digest: feba9ef395ca9174e4e4302148cc5140f454c4f9b2ff93d0f42279b4162def09
+digest: 563faa10aace1ea2f83370a859b477a51fe30425a9526fa010a98affd407c148
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: 0d356a131
+tree: cef37354e41af05cd238c97505969e12e18e2d15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An applied rollback reads the deploy neither before anything is written nor agai
 diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -256,7 +256,7 @@
+@@ -257,7 +257,7 @@
          return report(**checked)
      shown = {key: checked[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL)
               if key in checked}
@@ -45,7 +45,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
      if refused is not None:
          return report(**refused, **shown)
      shown.update(undo_warning(store, checked))
-@@ -285,7 +285,7 @@
+@@ -286,7 +286,7 @@
      shown = {key: again[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL) if key in again}
      # (7.610.00) the deploy read again under the lock, as resume reads it: the release and the switch, then the TTL
      # named (never on the tail, which undoes no route)
@@ -61,7 +61,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
-voc-datalake/lambda/shared/test/test_migrate_rollback.py:635: in test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:639: in test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written
 E   AssertionError: assert (['compare:mi...ed-links'], 1) == ([], 1)
 E     
 E     At index 0 diff: ['compare:migration-m3-abc123:ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'unroute:apply', 'reread:migration-m3-abc123:ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'write-back:0', 'unmark', 'drop-saved-links'] != []
@@ -77,7 +77,7 @@ After `migrate_rollback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
@@ -89,7 +89,7 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ## Reasons
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's 7.610.00 carry (at 46489e50f, tree 2f0adac5): 7.610.00 edited this test's file or a module it reads, which moved its digest, and rewrote the line the earlier Break was on. So the Break above is the earlier verdict's rule written again on today's line, the same product rule broken the same way; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 0d356a131, tree cef37354): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
