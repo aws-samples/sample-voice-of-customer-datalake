@@ -66,6 +66,13 @@ NOT_FOUND_EXIT: Final = 127
 MAX_CHECK_OUTPUT: Final = 2_000
 MAX_RECORDS: Final = 5
 MAX_RECORD_BYTES: Final = 512 * 1024
+#: (7.610.00) The gate records read, newest first, to find the newest ``MAX_RECORDS`` of the tree the final go judges
+#: (each record names its tree inside it). An explicit cap, sized to the shipped flows with room: a gate runner
+#: writes one record an attempt, a quality gate step at most ``max_rounds`` 3 rounds (feature, bug-hunt-and-fix);
+#: attempts are not capped here. Past it with none of the tree found the read refuses (``RECORDS_PAST_READS``), never
+#: "no record of the tree" when one may be among the rest, and the run goes to a person; with some found, those are
+#: answered (the newest of the tree among them, what a GO rests on).
+MAX_RECORD_READS: Final = 200
 #: (7.610.00) The shards read at a commit, each fetched alone, at most ``MAX_SHARD_BYTES``: every attempt of every
 #: hunter's and reviewer's package counts. Sized to the largest run the flows allow: a run's ``max_tasks`` is at most
 #: 100 (orchestration/calibrate.py ``MAX_TASKS``, the most a calibration proposes; the shipped flows ask 40), and a
@@ -104,6 +111,8 @@ MAX_PACKAGES: Final = MAX_SHARDS
 _NO_GO: Final = 'no GO can rest on this read'
 RECORDS_PAST_CAP: Final = (f'the run\'s gate runners hold more than {MAX_GATE_KEYS} keys under their records at this '
                            f'commit, so the newest record cannot be told and none is read: {_NO_GO}.')
+RECORDS_PAST_READS: Final = (f'none of the newest {MAX_RECORD_READS} gate records at this commit is the tree\'s you '
+                             f'judge, and more are left, so its record cannot be found and none is read: {_NO_GO}.')
 REVIEWS_PAST_CAP: Final = (f'the run\'s hunters and reviewers hold more than {MAX_REVIEW_KEYS} keys under their '
                            f'findings at this commit, so the findings cannot all be read and none is: {_NO_GO}.')
 PACKAGES_PAST_CAP: Final = (f'the run\'s hunters and reviewers wrote findings in more than {MAX_PACKAGES} package '
@@ -215,29 +224,52 @@ def _record_view(key: str, raw: bytes) -> dict[str, Any]:
                                                                 'rounds', 'tool_versions')}}
 
 
-def read_gate_record(context: Built, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """One gate record by ``key`` (a gate runner's of this run at the task's commit), else every one of the tree the
-    final go judges (newest first, at most ``MAX_RECORDS``); refused by name past ``MAX_GATE_KEYS`` keys under the
-    gate runners' records, never an older record read as the newest."""
+class GateRecords(NamedTuple):
+    """The records ``read_gate_record`` answers, and whether it stopped at ``MAX_RECORD_READS`` with more left unread
+    (every one of them older than every one answered)."""
+
+    views: list[dict[str, Any]]
+    cut: bool = False
+
+
+def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_only: bool = False) -> GateRecords:
+    """One gate record by ``key`` (a gate runner's of this run at the task's commit), else the newest ``MAX_RECORDS``
+    of the tree the final go judges, with any record that does not read among them (it names no tree, so it may be
+    the tree's): read newest first, each record's tree its own, so newer records of other trees never hide the
+    tree's. Newest first is by the listing's time (S3's, to the second: which of two records in one second is newer
+    cannot be told, so ``go_record`` holds no GO when they disagree; each view says its ``listed_at``).
+    ``newest_only`` (the GO's own read again, role_tools ``_go_read_all``) stops once a record older than the first
+    answered is reached.
+    ``ReadRefused`` by name past ``MAX_GATE_KEYS`` keys under the gate runners' records, or past ``MAX_RECORD_READS``
+    read with none of the tree found that reads (``RECORDS_PAST_READS``); never an older record read as the newest."""
     key = optional(arguments, 'key', 512)
     if key:
         match = _RECORD_KEY.fullmatch(key)
         if match is None or match.group('run') != context.run_id or match.group('commit') != context.commit:
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
         try:   # (a key of the right shape for no record is the model's to give again: an argument, never kept)
-            return [_record_view(key, context.store.get(key, MAX_RECORD_BYTES))]
+            return GateRecords([_record_view(key, context.store.get(key, MAX_RECORD_BYTES))])
         except Exception as missing:   # (missing, or denied: the store's own error, said by its name)
             raise ValueError(f'no gate record could be read at that key ({type(missing).__name__})') from missing
     runners = _folders(context, run_prefix(context.run_id), _GATE_RUNNER, 'gate records', AGENTS_FOLDERS)
     listed = _keys(context, [f'{runner}commits/{context.commit}/_gate/' for runner in runners], MAX_GATE_KEYS,
                    RECORDS_PAST_CAP)
     # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
-    keys = [found for found, _at in sorted(listed, key=lambda item: item[1], reverse=True)
-            if (match := _RECORD_KEY.fullmatch(found)) and match.group('commit') == context.commit]
-    views = [_record_view(found, context.store.get(found, MAX_RECORD_BYTES)) for found in keys[:MAX_RECORDS]]
-    if context.gate_tree:
-        views = [view for view in views if view.get('tree_hash') == context.gate_tree]
-    return views
+    ordered = sorted((at, found) for found, at in listed
+                     if (match := _RECORD_KEY.fullmatch(found)) and match['commit'] == context.commit)
+    views: list[dict[str, Any]] = []
+    for reads, (at, found) in enumerate(reversed(ordered)):
+        if len(views) == MAX_RECORDS or (newest_only and views and at != views[0]['listed_at']):
+            break
+        if reads == MAX_RECORD_READS:   # (more records unread, every one older than those read)
+            if not any(not view.get('unreadable') for view in views):
+                raise ReadRefused(RECORDS_PAST_READS)
+            return GateRecords(views, cut=True)
+        view = {**_record_view(found, context.store.get(found, MAX_RECORD_BYTES)), 'listed_at': at}
+        # (an unreadable record says no tree: kept, so a newer one that may be the tree's holds the GO back)
+        if not context.gate_tree or view.get('unreadable') or view.get('tree_hash') == context.gate_tree:
+            views.append(view)
+    return GateRecords(views)
 
 
 def _finding(line: str) -> dict[str, Any] | None:
@@ -356,22 +388,43 @@ def _is_digest(value: object) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(char in '0123456789abcdef' for char in value)
 
 
+def go_record(views: list[dict[str, Any]]) -> str:
+    """The key of the first of ``views`` when it is a gate runner's GO, '' otherwise (none, a NO-GO, a STOPPED or an
+    unreadable one, or one of them listed in the same second as the first): what a final go's GO rests on (role_tools
+    ``_go_read_all``). An unkeyed
+    ``read_gate_record``'s views are the judged tree's, newest first, so its first is the tree's newest; a keyed one's
+    is the record named, which the GO holds to only when an unkeyed read at the GO finds it the tree's newest (a
+    session that judges no tree writes no GO at all: role_tools ``_verdict``)."""
+    newest = views[0] if views else {}
+    # (a record of the tree in the same second that is not a GO: which is newer cannot be told, so neither holds one)
+    tied = [view for view in views if view.get('listed_at') == newest.get('listed_at')]
+    return str(newest.get('key', '')) if all(view.get('verdict') == 'GO' for view in tied) and tied else ''
+
+
 def reads_state(context: Built) -> dict[str, Any]:
-    """(7.610.00) What a final go's reads leave for the rest of its task: a refusal kept, and the findings' digest,
-    pages and pages read. The harness's checkpoints keep it (``AgentSession.checkpoint``), a CLI's tool server hands it
-    back to the harness (``SessionFiles.record``), and the harness hands it to its tool server (``READS_ENV``)."""
-    return {'refused': context.gate_read_refused, 'digest': context.findings_digest, 'pages': context.findings_pages,
-            'read': sorted(context.findings_pages_read)}
+    """(7.610.00) What a final go's reads leave for the rest of its task: a refusal kept, the gate runner's GO record of
+    the judged tree read, and the findings' digest, pages and pages read. The harness's checkpoints keep it
+    (``AgentSession.checkpoint``), a CLI's tool server hands it back to the harness (``SessionFiles.record``), and the
+    harness hands it to its tool server (main ``READS_ENV``)."""
+    return {'refused': context.gate_read_refused, 'record': context.gate_record_go, 'digest': context.findings_digest,
+            'pages': context.findings_pages, 'read': sorted(context.findings_pages_read)}
 
 
 def take_reads(context: Built, state: object) -> None:
-    """``reads_state``'s answer back on ``context``, each part checked (a part off its shape is dropped; a refusal is
-    kept, never cleared: the one already on the context stands)."""
+    """``reads_state``'s answer back on ``context``: a refusal is kept, never cleared (the one already on the context
+    stands); the GO record is the state's when it has one, '' when it is off its shape or of another run or commit (a
+    newer read's NO-GO clears an older GO), as it was when the state has none (a checkpoint from before 7.610.00); the
+    findings' digest, pages and pages read are taken together, or not at all when one is off its shape."""
     if not isinstance(state, Mapping):
         return
     refused, digest, pages, read = (state.get(name) for name in ('refused', 'digest', 'pages', 'read'))
     if isinstance(refused, str) and refused and not context.gate_read_refused:
         context.gate_read_refused = refused[:MAX_REFUSAL]
+    if 'record' in state:   # (the newest read's answer, a GO record of the tree or none: '' clears an older GO)
+        record = state.get('record')
+        context.gate_record_go = record if (
+            isinstance(record, str) and (match := _RECORD_KEY.fullmatch(record))
+            and match['run'] == context.run_id and match['commit'] == context.commit) else ''
     if (_is_digest(digest) and isinstance(digest, str) and type(pages) is int
             and 1 <= pages <= MAX_FINDINGS_PAGES and isinstance(read, list)):
         context.findings_digest, context.findings_pages = digest, pages
@@ -394,9 +447,10 @@ def specs(tool_spec: Callable[..., Built], role: str, roles: Mapping[str, frozen
     all_specs = (
         tool_spec('run_gate', 'Run the quality gate on your checkout: the packs detect its languages, plan their '
                   'checks and run every one in the sandbox; the harness records each check as it ends.', {}),
-        tool_spec('read_gate_record', 'Read the gate runners\' records of this run (data): one by its key, or every '
-                  'one of the tree you judge.', {'key': {'type': 'string', 'description': 'A record\'s key '
-                                                         '(…/_gate/attempt-<n>/record.json), or nothing.'}}),
+        tool_spec('read_gate_record', 'Read the gate runners\' records of this run (data): one by its key, or (no key) '
+                  'the newest of the tree you judge, newest first, with any record that does not read among them; a '
+                  'GO rests on a read with no key.', {'key': {'type': 'string', 'description': 'A record\'s key '
+                                                              '(…/_gate/attempt-<n>/record.json), or nothing.'}}),
         tool_spec('read_findings', 'Read the run\'s blocking findings at its commit (data): the hunters\', the '
                   'commit reviewers\' and the PR reviewers\', a page at a time, read every page; its should-fix '
                   'findings and nits are counted.',
@@ -412,8 +466,14 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
 
     def records(arguments: Mapping[str, Any]) -> Built:
         found = kept(context, lambda: read_gate_record(context, arguments))
-        return result(context.data('gate-records', json.dumps(found, sort_keys=True)) if found
-                      else 'no gate record of the tree you judge yet')
+        # (what a GO rests on: the first served, a GO; a key that names an older one is caught at the GO, which reads
+        # the tree's records again, unkeyed, and refuses when its newest is not this one)
+        context.gate_record_go = go_record(found.views)
+        if not found.views:
+            return result('no gate record of the tree you judge yet')
+        cut = (f'\n(the newest of the tree read; more records at this commit, every one older, were left unread past '
+               f'{MAX_RECORD_READS})') if found.cut else ''
+        return result(context.data('gate-records', json.dumps(found.views, sort_keys=True)) + cut)
 
     def findings(arguments: Mapping[str, Any]) -> Built:
         page = arguments.get('page', 1)

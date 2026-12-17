@@ -647,7 +647,7 @@ def _tool_environment(env: Mapping[str, str], context: AgentContext) -> dict[str
         tool_env[SHARD_ENV] = context.brief.shard
     if context.host_writes:
         tool_env[HOST_WRITES_ENV] = ','.join(sorted(context.host_writes))
-    if context.gate_read_refused or context.findings_pages:
+    if context.gate_read_refused or context.gate_record_go or context.findings_pages:
         tool_env[READS_ENV] = json.dumps(reads_state(context))
     if context.gate_tree:
         tool_env[GATE_TREE_ENV] = context.gate_tree

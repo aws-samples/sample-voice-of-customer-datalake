@@ -474,26 +474,50 @@ def _reasons(arguments: Mapping[str, Any]) -> list[str]:
     return reasons
 
 
+#: A refusal past a cap, as a final go's GO answers it (``_go_read_all``): the GO is a NO-GO.
+_REFUSED: Final = 'a GO rests on every read, and one was refused: {refusal} Write NO-GO quoting that refusal, and finish'
+
+
+def _read_again(context: Built, read: Callable[[], Any], what: str) -> Any:
+    """``read`` (a gate read again at the GO, ``gate_tools.kept``): a refusal past a cap as ``_REFUSED`` (and kept),
+    a store that failed as that GO's own refusal (``what``: the read named)."""
+    try:
+        return gate_tools.kept(context, read)
+    except gate_tools.ReadRefused as refused:
+        raise ValueError(_REFUSED.format(refusal=refused)) from refused
+    except Exception as failed:   # (the store failed: no GO on a read it could not make again)
+        raise ValueError(f'a GO rests on {what} read again, and the read failed ({type(failed).__name__}): write the '
+                         'GO again, or NO-GO') from failed
+
+
 def _go_read_all(context: Built) -> None:
-    """(7.610.00) A final go's GO rests on its gate reads: ``ValueError`` by name after a read of its task was refused
-    past a cap or failed (gate_tools ``ReadRefused``, kept across continuations), before this session read the
-    findings, while one of their pages is unread, or when the shards listed now are not the ones those pages came from
-    (their digest), never a GO on a part read as the whole."""
+    """(7.610.00) A final go's GO rests on its gate reads. ``ValueError`` by name:
+    - after a read of its task was refused past a cap (gate_tools ``ReadRefused``, kept across continuations);
+    - before its task read a gate runner's GO record (gate_tools ``go_record``), or the findings, or while one of
+      their pages is unread;
+    - when the tree's records, read again unkeyed at the GO, have another newest than the one read (a NO-GO,
+      STOPPED or unreadable one, one written since, or the one read was older, named by its key, or carried stale);
+    - when the shards listed again are not the ones the findings' pages came from (their digest);
+    - when a store fails in a read made again at the GO (that GO alone: a read that failed earlier marked nothing).
+    The cheap checks first, the reads again last."""
     if context.gate_read_refused:
-        raise ValueError(f'a GO rests on every read, and one was refused: {context.gate_read_refused} Write NO-GO '
-                         'quoting that refusal, and finish')
+        raise ValueError(_REFUSED.format(refusal=context.gate_read_refused))
+    if not context.gate_record_go:
+        raise ValueError("a GO rests on the gate runner's GO record of the tree you judge: read it with "
+                         'read_gate_record and no key first (a newest NO-GO, STOPPED or unreadable record of it, or '
+                         'none, holds no GO)')
     if not context.findings_pages:
         raise ValueError('a GO rests on the findings: read them with read_findings first, every page')
     unread = unread_pages(context.findings_pages, context.findings_pages_read)
     if unread:
         raise ValueError(f'a GO rests on every finding: {unread} (read_findings with page)')
-    try:   # (the shards listed again: a shard written since the pages were read moves them)
-        now = gate_tools.kept(context, lambda: gate_tools.listed_digest(context))
-    except gate_tools.ReadRefused as refused:
-        raise ValueError(f'a GO rests on every read, and one was refused: {refused}') from refused
-    except Exception as failed:   # (the store failed: no GO on findings it could not list again)
-        raise ValueError(f'a GO rests on the findings listed again, and the listing failed ({type(failed).__name__}): '
-                         'write the GO again, or NO-GO') from failed
+    records = _read_again(context, lambda: gate_tools.read_gate_record(context, {}, newest_only=True),
+                          'the gate record')
+    if gate_tools.go_record(records.views) != context.gate_record_go:
+        context.gate_record_go = ''   # (read again, the model's to read and judge, before a GO rests on it)
+        raise ValueError("a GO rests on the gate runner's GO record you read, and it is not the newest of the tree you "
+                         'judge now: read_gate_record again, with no key')
+    now = _read_again(context, lambda: gate_tools.listed_digest(context), 'the findings')
     if now != context.findings_digest:
         raise ValueError('a GO rests on the findings you read, and they changed since: read every page of '
                          'read_findings again')

@@ -134,8 +134,26 @@ not hold).
   (`gate_tools.reads_state`, `take_reads`) in the task's checkpoints and between the harness and a CLI's or Kiro's
   tool server (its state file; `VOC_GATE_READS`), so a continuation keeps them. A store that fails, or a record's key
   of the right shape for no record, is answered as an error and marks nothing read; it is not kept. The final go's
-  skill (version 8) reads the findings last, every page, and writes NO-GO quoting any refusal, so the run's gate
+  skill (version 9) reads the findings last, every page, and writes NO-GO quoting any refusal, so the run's gate
   fails to a person. A checkpoint saved before this release carries no reads: such a continuation reads them again.
+- **A final go's GO rests on the gate runner's GO record too, and the record of the judged tree is never missed**
+  (voc-lead's 12-16 22:01; `gate_tools.py` `read_gate_record`, `go_record`; `role_tools._go_read_all`). A final go's
+  GO is refused by name until the gate record it read is a gate runner's GO (`AgentContext.gate_record_go`), and at
+  the GO the tree's records are read again: the GO stands only when their newest is still that record, so a newer
+  NO-GO, STOPPED or unreadable record of the tree, one written after the read, an older record named by its key, or a
+  key carried stale holds none. The key is carried with the other reads (`reads_state`, `take_reads`, which now also
+  clears it when the newest read found no GO, or the key is of another run or commit or off its shape). The records
+  are read newest first by the listing's time, each kept when it is the judged tree's or does not read, so newer
+  records of other trees no longer hide the tree's ("no gate record of the tree you judge yet" while one was there:
+  the five newest were taken before the tree's filter); S3's times are to the second, so records of the tree in the
+  newest second that disagree hold no GO. Past 200 read (`MAX_RECORD_READS`: an explicit cap, sized to the shipped
+  flows' three gate rounds a step with room; attempts are not capped) with no record of the tree found that reads,
+  the read refuses (`RECORDS_PAST_READS`), to a person; with some found, those are answered and the answer says the
+  older rest was left unread. The GO's own read again stops at the tree's newest second and runs after the cheap
+  checks. The window between that read and the GO's own write stays (the board checking the record key at the GO
+  would close it: a named follow-up). The final go's skill (version 9) reads the record with no key first, names a
+  NO-GO, STOPPED or unreadable newest as holding no GO, says a refusal past a cap is a NO-GO and a wrong argument or
+  a failed store is asked again.
 - **No aggregator among the stacks' functions is said as such** (item 12; `migration_counters.py` `counters_for`):
   `aggregator_not_found`, before any read, not `iterator_age_unread`.
 - **A sentiment score stored as text is a number only when a DynamoDB N could hold it** (main's 7.09.03, ported;
@@ -205,11 +223,22 @@ not hold).
   the GO back until they are read again; the shards are read once for a digest; should-fix findings and nits are
   counted, never shown; past the pages' cap the read refuses, at it the GO is written, and the cap is under half a
   session's input; a busy run of the shipped flows' 40 tasks whose full-size blocking findings fill every page is
-  read whole and reaches its GO; the shards' cap holds calibration's largest run; the final go's skill (version 8).
+  read whole and reaches its GO; the shards' cap holds calibration's largest run; the final go's skill (version 9).
   `test_engineering_harness_main.py`: on the CLI and Kiro, a final go's refusal and pages read go from its tool
   server to its harness's checkpoint (a crash's too) and to its continuation's tool server.
   `test_engineering_issue_gate_tools.py`: the prefixes the final go lists, and the findings' page lines. The final
   go's GO in the bug hunt flow tests, the role skills tests and the local run reads the findings first.
+- `test_engineering_gate_go_reads.py` (voc-lead's 22:01): a GO before the gate record is read is refused by name; a
+  newest NO-GO or STOPPED record of the tree, with an older GO of it and that one read by its key, holds no GO; the
+  judged tree's record is read past six newer records of other trees, and its GO written; past the records' reads
+  cap with none of the tree found the read refuses by name, at it the tree's is read, and with the tree's newest
+  found first the read answers it and says the rest was left, and with only an unreadable one found it refuses; a
+  newer unreadable record, a NO-GO in the same second (two gate runners' either way round, or one's attempts 9 and
+  10), and a NO-GO written after the read each hold the GO back, each refusal pinned by its own text; the GO's read
+  again fetches only the tree's newest; a carried read with no GO, or a key of another run, commit or shape, clears
+  an older one; the key alone is handed to a continuation's tool server. Every final go GO in the tests reads the
+  gate record first;
+  `test_engineering_harness_main.py` carries the record's key to the continuation's tool server.
 - `erasurePanels.moved.test.tsx`: a failed read of the caller's workspaces is said as such (an alert with Try again),
   not as "not one of default's admins", nothing is read, and Try again brings the form once the read answers.
 - `engineering-bus.test.ts`: every launcher's trust statement on each of the 14 agent roles (28) lets it tag a session

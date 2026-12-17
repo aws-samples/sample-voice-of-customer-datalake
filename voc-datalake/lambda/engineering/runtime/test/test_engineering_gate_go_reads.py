@@ -14,11 +14,13 @@ from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness.main import _restore
 from engineering.runtime.harness.review_tools import PAGE_CHARS
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, timed, world
-from engineering.runtime.test.test_engineering_gate_reads_paged import FINDING, HEAD, every_row, rows
+from engineering.runtime.test.test_engineering_gate_reads_paged import FINDING, HEAD, RECORD, every_row, rows
 from engineering.runtime.test.test_engineering_issue_gate_tools import TREE
 
 BASE = f'ws/default/runs/{RUN_ID}'
 AT = f'commits/{HARNESS_COMMIT}'
+#: The gate runner's GO record of the judged tree (every final go here has one, ``_final_go``).
+RECORD_KEY = f'{BASE}/gate-runner-3/{AT}/_gate/attempt-1/record.json'
 MODEL = 'global.anthropic.claude-opus-5-5'
 GO = {'verdict': 'GO', 'reasons': ['every check passed, no blocking finding open']}
 NO_GO = {'verdict': 'NO-GO', 'reasons': ['a read was refused']}
@@ -27,13 +29,17 @@ SHOULD = {**FINDING, 'severity': 'should_fix', 'title': 'should fix'}
 #: gate_tools ``MAX_FINDINGS_PAGES`` (pinned in its own test; a literal, so the tests at it are red at their own
 #: assertions on code without it, as ``raising=False`` lets the page size be set on code without it).
 PAGES_CAP = 4
+#: gate_tools ``MAX_RECORD_READS``, a literal the same way (pinned in its at-cap test).
+RECORD_READS = 200
 
 
 def _final_go(tmp_path: Any) -> Any:
-    """A final go's session that may write a GO: its model, and the tree it judges, still its checkout's."""
+    """A final go's session that may write a GO: its model, the tree it judges (still its checkout's), and a gate
+    runner's GO record of that tree in the run."""
     w = world(tmp_path, role='final-go')
     w.session.context.agent_id, w.session.context.model = 'final-go-9', MODEL
     w.session.context.gate_tree = w.runner.tree = TREE
+    w.store.objects[RECORD_KEY] = json.dumps(RECORD).encode()
     return w
 
 
@@ -52,6 +58,8 @@ def _read(w: Any, page: int = 1) -> Any:
 
 
 def _go(w: Any) -> Any:
+    """The gate runner's record read (the newest of the judged tree), then the GO written."""
+    assert not w.session.tools.call('read_gate_record', {}).error
     return w.session.tools.call('write_gate_record', GO)
 
 
@@ -74,9 +82,197 @@ def test_a_go_after_a_refused_gate_record_read_is_refused_by_name(tmp_path: Any)
     _put(w, 'hunter-1', [FINDING])
     assert w.session.tools.call('read_gate_record', {}).error
     assert not _read(w).error
-    go = _go(w)
+    go = w.session.tools.call('write_gate_record', GO)
     assert (go.error, 'one was refused' in go.text) == (True, True), go.text
     assert gate_tools.RECORDS_PAST_CAP in go.text
+
+
+# ── the gate runner's GO record of the judged tree ─────────────────────────────────────────────────────────────────
+
+#: The two refusals of a GO on the gate record (role_tools ``_go_read_all``): none read is a GO, and the one read is
+#: not the tree's newest when the records are read again at the GO.
+NONE_HELD = "GO record of the tree you judge: read it with read_gate_record and no key first"
+NOT_NEWEST = 'it is not the newest of the tree you judge now'
+
+
+def _record_at(w: Any, runner: int, attempt: int, verdict: str, tree: str = TREE) -> str:
+    key = f'{BASE}/gate-runner-{runner}/{AT}/_gate/attempt-{attempt}/record.json'
+    w.store.objects[key] = json.dumps({**RECORD, 'verdict': verdict, 'tree_hash': tree}).encode()
+    return key
+
+
+def _newer_records(w: Any, count: int, tree_at: str = '2026-11-16T10:00:00Z') -> None:
+    """``count`` records of another tree, at 11:00 and after; the judged tree's GO at ``tree_at`` (older, or newer)."""
+    times = {RECORD_KEY: tree_at}
+    for n in range(count):
+        times[_record_at(w, 90, n + 1, 'GO', tree='a' * 40)] = f'2026-11-16T11:{n // 60:02d}:{n % 60:02d}Z'
+    timed(w.store, times)
+
+
+def test_a_go_before_the_gate_record_is_read_is_refused_by_name(tmp_path: Any):
+    w = _final_go(tmp_path)
+    assert not _read(w).error
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, NONE_HELD in go.text) == (True, True), go.text
+    assert not _go(w).error
+
+
+@pytest.mark.parametrize('verdict', ['NO-GO', 'STOPPED'])
+def test_a_go_on_a_newest_record_that_is_not_a_go_is_refused(tmp_path: Any, verdict: str):
+    """The judged tree's newest record is the one a GO rests on: a newer NO-GO or STOPPED of it holds no GO, though an
+    older GO of the same tree is in the run, and though the model read that older GO by its key (the records read
+    again at the GO find another newest)."""
+    w = _final_go(tmp_path)
+    newer = _record_at(w, 3, 2, verdict)
+    timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    assert not _read(w).error
+    assert not w.session.tools.call('read_gate_record', {'key': RECORD_KEY}).error
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, NOT_NEWEST in go.text) == (True, True), go.text
+    again = _go(w)   # (read with no key: its newest, the NO-GO or STOPPED, holds none)
+    assert (again.error, NONE_HELD in again.text) == (True, True), again.text
+
+
+def test_the_judged_trees_record_is_found_past_newer_records_of_other_trees(tmp_path: Any):
+    """Six records of other trees, newer than the judged tree's GO: the tree's is read (each record's tree is its own,
+    read newest first), never "no gate record of the tree you judge yet", and the GO rests on it."""
+    w = _final_go(tmp_path)
+    times = {RECORD_KEY: '2026-11-16T10:00:00Z'}
+    for n in range(2, 8):
+        times[_record_at(w, 10 + n, 1, 'GO', tree=f'{n}' * 40)] = f'2026-11-16T10:0{n}:00Z'
+    timed(w.store, times)
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, RECORD_KEY in read.text) == (False, True), read.text
+    assert not _read(w).error
+    go = w.session.tools.call('write_gate_record', GO)
+    assert not go.error, go.text
+
+
+def test_records_of_other_trees_past_the_reads_cap_refuse_by_name(tmp_path: Any):
+    w = _final_go(tmp_path)
+    _newer_records(w, RECORD_READS)
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, 'is the tree\'s you judge, and more are left' in read.text) == (True, True), read.text
+    assert gate_tools.RECORDS_PAST_READS in read.text
+
+
+def test_the_judged_trees_record_at_the_reads_cap_exactly_is_read(tmp_path: Any):
+    w = _final_go(tmp_path)
+    _newer_records(w, RECORD_READS - 1)
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, RECORD_KEY in read.text) == (False, True), read.text[:300]
+    assert gate_tools.MAX_RECORD_READS == RECORD_READS
+
+
+def test_the_reads_cap_after_the_trees_newest_is_found_answers_it_and_says_the_rest_was_left(tmp_path: Any):
+    """The judged tree's GO is the newest record, and more than the cap of older records of other trees follow: the
+    tree's newest is in hand, so the read answers it, saying the older rest was left unread, and the GO rests on it."""
+    w = _final_go(tmp_path)
+    _newer_records(w, RECORD_READS + 1, tree_at='2026-11-16T12:00:00Z')
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, RECORD_KEY in read.text, f'left unread past {RECORD_READS}' in read.text) == (
+        False, True, True), read.text[-300:]
+    assert not _read(w).error
+    go = w.session.tools.call('write_gate_record', GO)
+    assert not go.error, go.text
+
+
+def test_the_reads_cap_with_only_an_unreadable_record_found_refuses_by_name(tmp_path: Any):
+    """An unreadable record is the newest, and more than the cap of older records of other trees follow: no record of
+    the tree that reads was found, so the read refuses by name, never "the unreadable one" as the tree's."""
+    w = _final_go(tmp_path)
+    _newer_records(w, RECORD_READS + 1)
+    broken = f'{BASE}/gate-runner-4/{AT}/_gate/attempt-1/record.json'
+    w.store.objects[broken] = b'{not json'
+    timed(w.store, {**{key: f'2026-11-16T11:{n // 60:02d}:{n % 60:02d}Z' for n, key in enumerate(
+        f'{BASE}/gate-runner-90/{AT}/_gate/attempt-{n + 1}/record.json' for n in range(RECORD_READS + 1))},
+        RECORD_KEY: '2026-11-16T10:00:00Z', broken: '2026-11-16T13:00:00Z'})
+    read = w.session.tools.call('read_gate_record', {})
+    assert (read.error, gate_tools.RECORDS_PAST_READS in read.text) == (True, True), read.text[:300]
+
+
+def test_a_newer_unreadable_record_holds_the_go_back(tmp_path: Any):
+    """A record that does not read says no tree: newer than the tree's GO, it may be the tree's newest, so no GO rests
+    on the older one."""
+    w = _final_go(tmp_path)
+    newer = f'{BASE}/gate-runner-4/{AT}/_gate/attempt-1/record.json'
+    w.store.objects[newer] = b'{not json'
+    timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    assert not _read(w).error
+    go = _go(w)
+    assert (go.error, NONE_HELD in go.text) == (True, True), go.text
+
+
+@pytest.mark.parametrize(('go_at', 'no_go_at'), [((3, 7), (4, 5)), ((4, 7), (3, 5)), ((3, 9), (3, 10)),
+                                                ((3, 10), (3, 9))])
+def test_records_of_the_tree_in_one_second_that_disagree_hold_no_go(tmp_path: Any, go_at: tuple[int, int],
+                                                                   no_go_at: tuple[int, int]):
+    """S3's times are to the second: a GO and a NO-GO of the tree listed in one second (two gate runners', either way
+    round, or one's attempts 9 and 10, where "attempt-10" sorts before "attempt-9" as text): which is newer cannot be
+    told, so neither holds a GO."""
+    w = _final_go(tmp_path)
+    _record_at(w, *go_at, 'GO')
+    _record_at(w, *no_go_at, 'NO-GO')
+    timed(w.store, {RECORD_KEY: '2026-11-16T09:00:00Z'}, default='2026-11-16T10:00:00Z')
+    assert not _read(w).error
+    go = _go(w)
+    assert (go.error, NONE_HELD in go.text) == (True, True), go.text
+
+
+def test_a_record_written_after_the_read_holds_the_go_back(tmp_path: Any):
+    """The records are read again at the GO: a newer NO-GO of the tree written since the read (or a GO key carried
+    stale) holds no GO, and the GO waits for the record to be read again."""
+    w = _final_go(tmp_path)
+    assert not w.session.tools.call('read_gate_record', {}).error
+    assert not _read(w).error
+    newer = _record_at(w, 4, 1, 'NO-GO')
+    timed(w.store, {RECORD_KEY: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, NOT_NEWEST in go.text) == (True, True), go.text
+    assert getattr(w.session.context, 'gate_record_go', None) == ''
+
+
+def test_the_gos_own_read_of_the_records_stops_at_the_trees_newest(tmp_path: Any, monkeypatch: pytest.MonkeyPatch):
+    """At the GO the records are read again only as far as the tree's newest second: with three older records of the
+    tree, one record is fetched, not four."""
+    w = _final_go(tmp_path)
+    newest = _record_at(w, 3, 4, 'GO')
+    older = [_record_at(w, 3, n, 'GO') for n in (1, 2, 3)]
+    timed(w.store, {**{key: f'2026-11-16T09:0{n}:00Z' for n, key in enumerate(older)}, newest: '2026-11-16T10:00:00Z'})
+    assert not w.session.tools.call('read_gate_record', {}).error
+    assert not _read(w).error
+    got, gets = w.store.get, []
+    monkeypatch.setattr(w.store, 'get', lambda key, limit: (gets.append(key), got(key, limit))[1])
+    go = w.session.tools.call('write_gate_record', GO)
+    assert (go.error, [key for key in gets if key.endswith('/record.json')]) == (False, [newest]), go.text
+
+
+def test_a_carried_newest_read_with_no_go_clears_an_older_go(tmp_path: Any):
+    """A tool server's state (or a checkpoint) whose newest record read found no GO clears the GO an older read left:
+    a NO-GO read later never leaves the older GO standing."""
+    w = _final_go(tmp_path)
+    assert not w.session.tools.call('read_gate_record', {}).error
+    assert getattr(w.session.context, 'gate_record_go', None) == RECORD_KEY
+    gate_tools.take_reads(w.session.context, {'record': ''})
+    assert w.session.context.gate_record_go == ''
+
+
+@pytest.mark.parametrize('carried', [
+    RECORD_KEY.replace(RUN_ID, 'Z' * len(RUN_ID)), RECORD_KEY.replace(HARNESS_COMMIT, 'b' * 40),
+    RECORD_KEY.replace('/_gate/', '/_plan/'), 7])
+def test_a_carried_record_key_of_another_run_commit_or_shape_is_dropped(tmp_path: Any, carried: Any):
+    w = _final_go(tmp_path)
+    assert not w.session.tools.call('read_gate_record', {}).error
+    gate_tools.take_reads(w.session.context, {'record': carried})
+    assert getattr(w.session.context, 'gate_record_go', None) == ''
+
+
+def test_the_record_key_alone_is_handed_to_a_continuations_tool_server(tmp_path: Any):
+    from engineering.runtime.harness import main as harness_main
+    w = _final_go(tmp_path)
+    assert not w.session.tools.call('read_gate_record', {}).error
+    handed = json.loads(harness_main._tool_environment({}, w.session.context).get('VOC_GATE_READS', '{}'))
+    assert handed.get('record') == RECORD_KEY
 
 
 def test_a_refused_read_is_kept_by_the_tasks_continuation(tmp_path: Any):
@@ -282,11 +478,13 @@ def test_the_shards_cap_holds_the_runs_the_flows_and_their_calibration_record():
 # ── the final go's skill ───────────────────────────────────────────────────────────────────────────────────────────
 
 def test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal():
-    """The final go's skill (version 8): every page of ``read_findings``, read last; a refusal, for any reason it
-    gives, is a NO-GO quoting it, never "no finding"."""
+    """The final go's skill (version 9): the gate record read with no key before a GO; every page of
+    ``read_findings``, read last; a refusal past a cap is a NO-GO quoting it, never "no finding"; an error it gave
+    for a wrong argument or a failed store is asked again."""
     from engineering.skills.templates import bundled
     template = bundled().skill('final-go')
     assert template is not None
     text = json.dumps(template.record)
-    assert ('every page of `read_findings`' in text, 'refuses, for any reason it gives' in text,
-            'A refused read is never \\"no' in text, template.version) == (True, True, True, 8)
+    assert ('a GO is refused before you read it' in text, 'every page of `read_findings`' in text,
+            'refuses, for any reason it gives past a cap' in text, 'refused read is never \\"no' in text,
+            'is answered as an error: ask again' in text, template.version) == (True, True, True, True, True, 9)

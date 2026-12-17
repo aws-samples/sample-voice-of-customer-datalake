@@ -299,13 +299,24 @@ def _record(w: Any, key: str) -> gate_record.GateRecord:
     return gate_record.GateRecord.from_dict(json.loads(w.store.objects[key]))
 
 
+def _final_go_read(w: Any) -> str:
+    """(7.610.00) What a final go's GO rests on, read: the gate runner's GO record of the judged tree (its key, put in
+    the run) and the findings."""
+    key = f'ws/default/runs/{RUN_ID}/gate-runner-2/commits/{HARNESS_COMMIT}/_gate/attempt-1/record.json'
+    w.store.objects[key] = json.dumps({'schema': 'voc-gate-record/1', 'verdict': 'GO',
+                                       'tree_hash': w.session.context.gate_tree}).encode()
+    assert not w.session.tools.call('read_gate_record', {}).error
+    assert not w.session.tools.call('read_findings', {}).error
+    return key
+
+
 def test_the_final_gos_record_names_its_own_session_and_is_the_one_the_go_ledger_reads(tmp_path):
     w = world(tmp_path, role='final-go')
     w.session.context.agent_id, w.session.context.model = 'final-go-1', OPUS
     w.session.context.gate_tree = w.runner.tree = TREE
     # Whatever the model sends beside its verdict, the final go section is the session's own, and the tree the one
-    # the harness hashed (a tree the model types is not taken). (7.610.00: its GO rests on the findings it read.)
-    assert not w.session.tools.call('read_findings', {}).error
+    # the harness hashed (a tree the model types is not taken). (7.610.00: its GO rests on what it read.)
+    _final_go_read(w)
     answer = w.session.tools.call('write_gate_record', {'verdict': 'GO', 'tree_hash': 'f' * 40,
                                                         'reasons': ['checked'], 'packs': ['python-ts']})
     key = json.loads(answer.text)['key']
@@ -416,13 +427,12 @@ def test_a_go_is_refused_when_the_checkout_drifted_from_the_judged_tree_and_a_no
     w.session.context.gate_ran = True   # (a gate runner's GO is run_gate's)
     # A check changed a file: the checkout's tree, hashed again by the harness's own git, is another one.
     w.runner.tree = 'f' * 40
-    if role == 'final-go':   # (7.610.00: a final go's GO rests on the findings it read)
-        assert not w.session.tools.call('read_findings', {}).error
+    read = {_final_go_read(w)} if role == 'final-go' else set()   # (7.610.00: a final go's GO rests on what it read)
     refused = w.session.tools.call('write_gate_record', {'verdict': 'GO', 'reasons': ['checked']})
     assert refused.error
     assert f'the checkout\'s tree is now {"f" * 40}, which differs from the judged {TREE}' in refused.text
     assert [call['argv'][-2:] for call in w.runner.calls] == [['add', '--all'], ['--work-tree=.', 'write-tree']]
-    assert w.store.objects == {}
+    assert set(w.store.objects) == read   # (nothing written: only the gate runner's record the final go read)
     no_go = json.loads(w.session.tools.call('write_gate_record', {'verdict': 'NO-GO',
                                                                   'reasons': ['the tree drifted']}).text)['key']
     assert (_record(w, no_go).verdict, _record(w, no_go).tree_hash) == ('NO-GO', TREE)

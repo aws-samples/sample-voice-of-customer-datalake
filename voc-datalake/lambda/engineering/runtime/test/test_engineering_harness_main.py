@@ -539,11 +539,14 @@ def test_a_final_gos_refused_read_on_the_cli_reaches_its_continuations_tool_serv
     server.context.gate_read_refused = 'the run holds more than 2000 findings shards at this commit'
     server.context.findings_digest, server.context.findings_pages = 'd' * 64, 2
     server.context.findings_pages_read = {1}
+    record = (f'ws/default/runs/{server.context.run_id}/gate-runner-2/commits/'
+              f'{server.context.commit}/_gate/attempt-1/record.json')
+    server.context.gate_record_go = record
     cli.files.record(server.tools.call('report_progress', {'text': 'reading the findings'}), server.context)
     again = cli.tool_server(cli.harness(VOC_ROLE='final-go', VOC_RESTORE_KEY=cli.ended(first, ended)))
     carried = tuple(getattr(again.context, name, None)
-                    for name in ('gate_read_refused', 'findings_pages', 'findings_pages_read'))
-    assert carried == ('the run holds more than 2000 findings shards at this commit', 2, {1})
+                    for name in ('gate_read_refused', 'findings_pages', 'findings_pages_read', 'gate_record_go'))
+    assert carried == ('the run holds more than 2000 findings shards at this commit', 2, {1}, record)
     # A fresh start's tool server is handed none, whatever its start named.
     planted = json.dumps({'refused': 'planted'})
     fresh = cli.harness(VOC_GATE_READS=planted)

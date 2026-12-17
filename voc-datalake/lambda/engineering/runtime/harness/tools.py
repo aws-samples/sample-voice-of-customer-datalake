@@ -177,9 +177,13 @@ class AgentContext:
     patch_pages_read: set[int] = field(default_factory=set)
     patch_unapplied: str = ''
     #: (7.610.00) Why a gate read of this task was refused past a cap (gate_tools ``ReadRefused``), '' for none: a final
-    #: go's GO is refused while it says something (role_tools ``_go_read_all``). It, and the three below, are carried
+    #: go's GO is refused while it says something (role_tools ``_go_read_all``). It, and the four below, are carried
     #: through the checkpoints and between the harness and a CLI's tool server (gate_tools ``reads_state``).
     gate_read_refused: str = ''
+    #: The key of the gate runner's GO record ``read_gate_record`` last served first ('' for none, or a NO-GO,
+    #: STOPPED or unreadable one; a read that failed leaves it as it was): a final go's GO rests on it only when the
+    #: tree's records, read again unkeyed at the GO, have it as their newest (role_tools ``_go_read_all``).
+    gate_record_go: str = ''
     #: The digest of the findings shards the pages read came from (``read_findings``; another digest clears the pages
     #: read: their numbering is not the same).
     findings_digest: str = ''
