@@ -3050,14 +3050,25 @@ def list_erasure_route():
     jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's scope's own, in every workspace: its
     profiles and its counted sources (``_erasable_sources``, its own ``WS#{ws}#source`` partition of the metric-type
     index, under its warm-container memo), so a person's erasure within a source with no profile can be started; a
-    failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` is the same list
-    where a whole source may be erased: the POST checks the source against a fresh read (``_whole_source_request``)."""
+    failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` stays strict where a
+    whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
+    the panel says so; the jobs and ``person_sources`` still answer."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
-    person_sources = _listed_person_sources(context)
     return {'jobs': [erasure_job_view(item) for item in jobs],
-            'sources': person_sources if whole_source_in(context, _configured_table()) else [],
-            'person_sources': person_sources}
+            'sources': _whole_sources(context) if whole_source_in(context, _configured_table()) else [],
+            'person_sources': _listed_person_sources(context)}
+
+
+def _whole_sources(context: WorkspaceContext | None) -> list[str] | None:
+    """``GET /settings/erasure``'s ``sources`` where a whole source may be erased (7.613.00's review): the strict
+    ``_erasable_sources``, or ``None`` when its read fails, logged by the error's type, never a list shortened by a
+    failed read (default, with no profile once moved, would answer none and its panel would say "no sources")."""
+    try:
+        return _erasable_sources(context)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Whole-source erasure sources not read', extra={'error_type': type(error).__name__})
+        return None
 
 
 @api_handler

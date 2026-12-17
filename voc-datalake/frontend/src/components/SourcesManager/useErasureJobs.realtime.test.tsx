@@ -7,7 +7,7 @@ import { expectRereadOnItsNotice, expectRereadOnReconnect, type JobNoticeRefresh
 import { useErasureJobs } from './useErasureJobs'
 
 function view(): JobNoticeRefreshCase {
-  const read = vi.spyOn(sourceProfilesApi, 'listErasure').mockResolvedValue({ jobs: [], sources: [], personSources: [] })
+  const read = vi.spyOn(sourceProfilesApi, 'listErasure').mockResolvedValue({ jobs: [], sources: [], sourcesUnread: false, personSources: [] })
   return {
     read,
     mount: () => renderHook(() => useErasureJobs(), { wrapper: createQueryWrapper() }),

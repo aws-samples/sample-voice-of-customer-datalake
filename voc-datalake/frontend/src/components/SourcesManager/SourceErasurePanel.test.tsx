@@ -31,7 +31,7 @@ const running = {
   deleted_items: 40, deleted_objects: 12, started_by: 'admin', created_at: '2026-01-01', phase: 'raw',
 }
 
-interface Routes { jobs?: unknown[]; sources?: string[]; post?: () => unknown; scheduled?: Record<string, boolean> }
+interface Routes { jobs?: unknown[]; sources?: string[] | null; post?: () => unknown; scheduled?: Record<string, boolean> }
 
 function route({ jobs = [], sources = [SOURCE, 'support_tickets'], post = () => ({ job: running }), scheduled = {} }: Routes = {}) {
   const status = Object.fromEntries(Object.entries(scheduled).map(([id, enabled]) => [id, { enabled }]))
@@ -66,6 +66,17 @@ describe('SourceErasurePanel', () => {
       confirm: within(dialog).getByRole('button', { name: 'Delete all data' }),
     }
   }
+
+  it("says the sources could not be read, never that there are none, and lists them on Try again (7.613.00)", async () => {
+    route({ sources: null })
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+    const alert = await within(await panel()).findByRole('alert')
+    expect([alert.textContent.includes("couldn't be read"), screen.queryByText(/no source/i)]).toStrictEqual([true, null])
+    route()
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(await within(await panel()).findByLabelText('Source')).toBeInTheDocument()
+  })
 
   it('cannot open the dialog before a source is chosen', async () => {
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)

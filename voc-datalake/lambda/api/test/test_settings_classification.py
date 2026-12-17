@@ -509,6 +509,30 @@ class TestKnownSourcesCache:
         with patch.object(source_erasure.time, 'monotonic', return_value=later):
             assert source_erasure.known_sources(table, []) == ['tickets', 'web']
 
+    def test_the_memo_holds_at_most_its_cap_of_scopes_the_oldest_written_going_first(self):
+        """7.613.00's review: every workspace's admin now fills an entry (``person_sources``), so the warm container's memo
+        is bounded: at most ``COUNTED_SOURCES_MAX_SCOPES`` entries, the oldest written dropped first."""
+        cap = source_erasure.COUNTED_SOURCES_MAX_SCOPES
+        tables = [MagicMock(name=f't{n}', query=MagicMock(return_value={'Items': []})) for n in range(cap + 5)]
+        for n, fake in enumerate(tables):
+            fake.name = f'voc-aggregates-{n}'
+        with patch.object(source_erasure.time, 'monotonic', return_value=1_000.0):
+            for fake in tables:
+                source_erasure.known_sources(fake, [])
+        names = [key.split('#')[0] for key in source_erasure.counted_sources_cache]
+        assert (len(names), names[0], names[-1]) == (cap, f'voc-aggregates-{5}', f'voc-aggregates-{cap + 4}')
+
+    def test_an_expired_entry_leaves_the_memo_when_another_is_written(self, table):
+        _counted(table, 'tickets')
+        other = MagicMock(query=MagicMock(return_value={'Items': []}))
+        other.name = 'voc-aggregates-other'
+        with patch.object(source_erasure.time, 'monotonic', return_value=1_000.0):
+            source_erasure.known_sources(table, [])
+        later = 1_000.0 + source_erasure.KNOWN_SOURCES_TTL_SECONDS + 1
+        with patch.object(source_erasure.time, 'monotonic', return_value=later):
+            source_erasure.known_sources(other, [])
+        assert [key.split('#')[0] for key in source_erasure.counted_sources_cache] == ['voc-aggregates-other']
+
 
 def test_an_erasure_jobs_rekey_secret_is_never_in_its_view():
     """B5: the job row's own secret (``rekey_key``, the key of the +1s it re-keys: jobs/retention/runs.py

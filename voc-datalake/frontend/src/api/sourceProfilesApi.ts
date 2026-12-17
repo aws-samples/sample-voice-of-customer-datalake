@@ -418,12 +418,16 @@ export function normalizeErasureJob(raw: unknown): ErasureJob | null {
 export interface ErasureList {
   jobs: ErasureJob[]
   sources: string[]
+  /** `sources` could not be read (the route answers `null`, 7.613.00): never read as "no sources". */
+  sourcesUnread: boolean
   personSources: string[]
 }
 
+const SourcesUnreadSchema = z.object({ sources: z.null() })
+
 export function normalizeErasureList(raw: unknown): ErasureList {
   return { jobs: normalizeErasureJobs(raw), sources: normalizeErasableSources(raw),
-    personSources: normalizePersonErasureSources(raw) }
+    sourcesUnread: SourcesUnreadSchema.safeParse(raw).success, personSources: normalizePersonErasureSources(raw) }
 }
 
 /**

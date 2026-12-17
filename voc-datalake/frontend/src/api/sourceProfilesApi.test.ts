@@ -122,7 +122,7 @@ describe('erasure jobs', () => {
 
   it('reads jobs and sources from one envelope, each half falling back on its own', () => {
     expect(normalizeErasureList({ jobs: [job], sources: ['web_x'] })).toMatchObject({ jobs: [{ job_id: job.job_id }], sources: ['web_x'] })
-    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'], personSources: [] })
+    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'], sourcesUnread: false, personSources: [] })
   })
 
   const live = normalizeErasureJobs({ jobs: [job] })

@@ -299370,6 +299370,60 @@
           "digest": "f2cc7612ded715e8091791ebda1e465c23bad3cb9a1138fea2a8be14fee2cd63",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.test.tsx",
+          "name": "SourceErasurePanel > says the sources could not be read, never that there are none, and lists them on Try again (7.613.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "41f73f6b8ad901462085582a7db5e709cabbca94824ab7f09d23c668cc3f0b28",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "38527a4287dd97c64da22efa6b3fabffae7a6a84ecac6b0cbb1e5a6e70d93463",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_defaults_whole_sources_unread_answer_null_never_a_shortened_list",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b6760999fbb40c621bd42a319691e0e8fcf52b22b06186e7c87af807df2724b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_classification.py::TestKnownSourcesCache::test_the_memo_holds_at_most_its_cap_of_scopes_the_oldest_written_going_first",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c604a73c765bc4bd67bebd68349fde6da42b91a7707730ea51defd4fbd96d562",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_classification.py::TestKnownSourcesCache::test_an_expired_entry_leaves_the_memo_when_another_is_written",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c604a73c765bc4bd67bebd68349fde6da42b91a7707730ea51defd4fbd96d562",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

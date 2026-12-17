@@ -147,6 +147,21 @@ def test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs(w
 
 
 @pytest.mark.usefixtures('world')
+def test_defaults_whole_sources_unread_answer_null_never_a_shortened_list(route):
+    """7.613.00's review: a failed counted read in default (a throttle) answers `sources: null`, so the whole-source
+    panel says the sources could not be read, never "no sources"; its jobs and `person_sources` (its profile) answer."""
+    with patch.object(settings_handler, 'known_sources', side_effect=_DENIED), \
+            patch.object(settings_handler.logger, 'warning') as warning:
+        try:
+            status, answer = route('GET')
+        except (ClientError, BotoCoreError) as raised:
+            status, answer = 500, {'raised': type(raised).__name__}
+    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (
+        200, [], ['web_returns_portal'], None)
+    assert [call.kwargs.get('extra') for call in warning.call_args_list] == [{'error_type': 'ClientError'}] * 2
+
+
+@pytest.mark.usefixtures('world')
 def test_another_workspace_is_still_refused(route):
     status, body = route('POST', ws=ACME, body=_whole_source())
     assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)

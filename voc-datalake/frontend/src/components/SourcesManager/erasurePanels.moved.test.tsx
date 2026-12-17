@@ -386,7 +386,9 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     expect(await screen.findByText(/this erases the source from the default workspace/)).toBeInTheDocument()
   })
 
-  it('reads the move again before an erasure by email starts, and sends it as the deployment', async () => {
+  it("never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown", async () => {
+    // 7.613.00's review (trust): the page's focus read never ran or failed, so its dialog says this workspace only,
+    // while the server says the move. The start reads the move again, sends nothing, and the page shows the reach now.
     const user = userEvent.setup()
     renderWithQueryClient(<ErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: "Erase one person's feedback" })
@@ -395,11 +397,24 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     await user.type(within(region).getByLabelText('Value'), 'jane@example.com')
     await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
     await user.click(within(region).getByRole('button', { name: 'Erase' }))
+    const stale = await screen.findByRole('dialog')
+    expect(stale).toHaveTextContent(/Inside this workspace, the erasure deletes this workspace's reviews only/)
+    await user.click(within(stale).getByRole('button', { name: /^Erase/ }))
+    // Not sent, said why, and the page's note now says every workspace.
+    const said = await within(region).findByText(/would reach more than it said/)
+    expect([said.isConnected, erasureScopes('POST'),
+      within(region).queryByText(/also deletes this person's reviews in every workspace/) === null])
+      .toStrictEqual([true, [], false])
+    // Started again, the dialog says where it reaches now, and it is sent so, after the move is read again.
+    await user.click(within(region).getByRole('button', { name: 'Erase' }))
+    const shown = await screen.findByRole('dialog')
+    expect(shown).toHaveTextContent(/also deletes this person's reviews in every workspace/)
     const before = lastCall('/me/workspaces')
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Erase/ }))
-    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['deployment']))
-    const [read, sent] = [lastCall('/me/workspaces'), lastCall('/settings/erasure', 'POST')]
-    expect([read > before, read < sent]).toStrictEqual([true, true])
+    await user.click(within(shown).getByRole('button', { name: /^Erase/ }))
+    await waitFor(() => {
+      const [read, sent] = [lastCall('/me/workspaces'), lastCall('/settings/erasure', 'POST')]
+      expect([erasureScopes('POST'), read > before, read < sent]).toStrictEqual([['deployment'], true, true])
+    })
   })
 
   it("reads the move again before a whole source's erasure starts, and sends it to default", async () => {

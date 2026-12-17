@@ -166,10 +166,14 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source)
-  // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain).
-  const start = useStartErasure(async () => sourceProfilesApi.startErasure({
-    field, value: value.trim(), source, legal_basis: legalBasis.trim(),
-  }, personErasureScope(field, (await readMoveAgain(queryClient)).moved)), {
+  // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain). If it
+  // differs from the scope the confirmation said (`moved`, the page's, which its note and dialog were drawn from),
+  // nothing is sent: an erasure never reaches further than it said; the page is drawn again with the reach now.
+  const start = useStartErasure(async () => {
+    const scope = personErasureScope(field, (await readMoveAgain(queryClient)).moved)
+    if (scope !== personErasureScope(field, moved)) throw new Error(t('scopeChanged'))
+    return sourceProfilesApi.startErasure({ field, value: value.trim(), source, legal_basis: legalBasis.trim() }, scope)
+  }, {
     onAccepted: () => {
       setValue('')
       setLegalBasis('')

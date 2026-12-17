@@ -32,7 +32,7 @@ import type { HeaderScope } from '../../api/baseUrl'
 import { sourceLabel } from '../../utils/displayLabels'
 import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
-import { errorReason, useErasableSources, useErasureJobs, useStartErasure } from './useErasureJobs'
+import { errorReason, useErasableSources, useErasableSourcesUnread, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
 import {
   defaultWorkspaceOf, readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceScope,
@@ -144,6 +144,7 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   const [confirming, setConfirming] = useState(false)
   const [startedId, setStartedId] = useState<string | null>(null)
   const { data: sources = [] } = useErasableSources(scope)
+  const listRead = useErasableSourcesUnread(scope)
   const { data: jobs = [] } = useErasureJobs(scope)
   const { status, profiles } = useScopedSourceReads(scope, pageProfiles)
   const scheduleOn = isScheduleOn(status, source)
@@ -171,7 +172,15 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   return (
     <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
       {inDefault && <p className="text-xs text-muted">{t('inDefault')}</p>}
-      {sources.length === 0 ? <p className="text-xs text-muted">{t('noSources')}</p> : (
+      {listRead.unread && (
+        // The list could not be read (7.613.00): said so, with a way to read it again, never "no sources".
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
+          <span>{t('sourcesUnread')}</span>
+          <button type="button" onClick={listRead.retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>
+        </div>
+      )}
+      {!listRead.unread && sources.length === 0 && <p className="text-xs text-muted">{t('noSources')}</p>}
+      {sources.length === 0 ? null : (
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor={selectId} className="block text-xs font-medium text-text mb-1">{t('sourceLabel')}</label>

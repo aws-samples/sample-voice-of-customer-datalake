@@ -69,6 +69,9 @@ LIVE_STATUSES: Final = ('queued', 'running')
 STALE_AFTER: Final = timedelta(hours=1)
 SOURCE_LOCK_PREFIX: Final = 'SRCLOCK#'
 KNOWN_SOURCES_TTL_SECONDS: Final = 60
+#: The most scopes the memo holds (7.613.00: every workspace's admin fills one, for ``person_sources``); past it the
+#: oldest written goes first, after every expired entry.
+COUNTED_SOURCES_MAX_SCOPES: Final = 256
 
 # Warm-container memo of the counted sources: table name -> (expires at, source ids).
 # Public so the test suite's conftest can clear it between cases.
@@ -100,8 +103,19 @@ def _counted_sources(table: Any, scope: WorkspaceScope | None = None) -> frozens
         if isinstance(pk, str) and pk.startswith(prefix) and len(pk) > len(prefix):
             counted.add(pk.removeprefix(prefix))
     result = frozenset(counted)
+    _make_room(now, name)
     counted_sources_cache[name] = (now + KNOWN_SOURCES_TTL_SECONDS, result)
     return result
+
+
+def _make_room(now: float, name: str) -> None:
+    """Room in the memo for ``name``, written last: every expired entry leaves it, then the oldest written while it
+    would hold more than ``COUNTED_SOURCES_MAX_SCOPES``. O(the cap) per write, on a read already paging the index."""
+    counted_sources_cache.pop(name, None)
+    for key in [key for key, (expires, _) in counted_sources_cache.items() if expires <= now]:
+        del counted_sources_cache[key]
+    while len(counted_sources_cache) >= COUNTED_SOURCES_MAX_SCOPES:
+        del counted_sources_cache[next(iter(counted_sources_cache))]
 
 
 def known_sources(table: Any, profile_ids: Iterable[str], scope: WorkspaceScope | None = None) -> list[str]:
