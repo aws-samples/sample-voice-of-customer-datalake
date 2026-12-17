@@ -83,6 +83,12 @@ docs and M3's runbook step. Every delete it starts is the owner's, by hand, on a
   covers; the rest still stop M3 for the owner) and docs/deployment.md (`delta_source_gone` with `objects_gone`: the
   four steps: dry run, apply, read the job, M3 again).
 
+### Fixed
+
+- **CONTRIBUTING.md's setup installs every layer's requirements:** it left out
+  `lambda/layers/engineering-ci-deps/requirements.txt` (PyYAML), so a contributor who followed it got a red validate
+  at `audit: py_layers` (the venv's PyYAML not the layer's pinned one).
+
 ### Tests
 
 - lambda/shared/test/test_erase_gone_copies_script.py (new, 42 cases): on a store of fakes, the dry run, the apply's
