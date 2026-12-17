@@ -34,9 +34,7 @@ import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasableSourcesUnread, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
-import {
-  defaultWorkspaceOf, readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceScope,
-} from './erasureScope'
+import { readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceRefusal } from './erasureScope'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 
 type Phase = NonNullable<ErasureJob['phase']>
@@ -150,17 +148,13 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   const scheduleOn = isScheduleOn(status, source)
   const started = jobs.find((job) => job.job_id === startedId)
   const queryClient = useQueryClient()
-  // The scope from the move as the server says it now (7.613.00: readMoveAgain): a page loaded before the move sends
-  // to default, or, for a caller who is not one of default's admins, nothing. A source this page listed that default
-  // does not have is not sent either: the form says it moved (it now lists default's sources), never "Unknown source".
+  // The move as the server says it now (7.613.00: readMoveAgain, wholeSourceStart): a page whose scope changed since
+  // its dialog was drawn sends nothing and says why, drawn again with the scope now; so does a caller who is not one
+  // of default's admins.
   const start = useStartErasure(async ({ confirm, legalBasis }: { confirm: string; legalBasis: string }) => {
-    const { moved, workspaces } = await readMoveAgain(queryClient)
-    const sent = wholeSourceScope(moved, defaultWorkspaceOf(workspaces)).scope
-    if (sent === null) throw new Error(t('notDefaultsAdmin'))
-    if (scopeKeyPart(sent) !== scopeKeyPart(scope) && !(await sourceProfilesApi.listErasure(sent)).sources.includes(source)) {
-      throw new Error(t('formMoved', { source }))
-    }
-    return sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, sent)
+    const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), scope)
+    if (refusal !== null) throw new Error(t(refusal))
+    return sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, scope)
   }, {
     onAccepted: (job) => {
       setConfirming(false)

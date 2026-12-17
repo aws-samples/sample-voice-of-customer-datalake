@@ -22,7 +22,7 @@ vi.mock('../../api/invalidateFeedbackData', () => ({ invalidateFeedbackData: () 
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import ErasurePanel from './ErasurePanel'
 import SourceErasurePanel from './SourceErasurePanel'
-import { defaultWorkspaceOf, personErasureScope, scopeKeyPart, wholeSourceScope } from './erasureScope'
+import { defaultWorkspaceOf, personErasureScope, scopeKeyPart, wholeSourceRefusal, wholeSourceScope } from './erasureScope'
 import { normalizeSourceProfiles } from '../../api/sourceProfilesApi'
 import type { HeaderScope } from '../../api/baseUrl'
 import { myWorkspacesKey } from '../../api/workspacesApi'
@@ -109,6 +109,32 @@ describe('erasureScope', () => {
       wholeSourceScope(false, null), wholeSourceScope(false, DEFAULT), wholeSourceScope(true, DEFAULT),
       wholeSourceScope(true, { ...DEFAULT, role: 'editor' }), wholeSourceScope(true, null),
     ].map(({ scope }) => scope)).toStrictEqual(['deployment', 'deployment', IN_DEFAULT, null, null])
+  })
+
+  describe("a whole source's start, from the move read again (7.613.00)", () => {
+    /** The decision, a throw (a scope that cannot be keyed, say) judged as a value too. */
+    function decide(...args: Parameters<typeof wholeSourceRefusal>) {
+      try {
+        return { decided: wholeSourceRefusal(...args) }
+      } catch (error: unknown) {
+        return { threw: error instanceof Error ? error.name : 'unknown' }
+      }
+    }
+
+    it.each([
+      ['not moved: sent (as the deployment, the form\'s)', { moved: false, workspaces: [ACME, DEFAULT] }, 'deployment',
+        null],
+      ["already default's form: sent (to default, the form's)", { moved: true, workspaces: [ACME, DEFAULT] }, IN_DEFAULT,
+        null],
+      ['moved since the dialog was drawn: refused, never sent to default', { moved: true, workspaces: [ACME, DEFAULT] },
+        'deployment', 'scopeChanged'],
+      ["not one of default's admins: refused", { moved: true, workspaces: [ACME, { ...DEFAULT, role: 'editor' }] },
+        'deployment', 'notDefaultsAdmin'],
+      ["not one of default's admins on default's form: refused", { moved: true, workspaces: [ACME, { ...DEFAULT, role: 'editor' }] },
+        IN_DEFAULT, 'notDefaultsAdmin'],
+    ] as const)('%s', (_what, fresh, formScope, expected) => {
+      expect(decide(fresh, formScope)).toStrictEqual({ decided: expected })
+    })
   })
 
   it("finds default by its slug, and keys each scope's list apart", () => {
@@ -417,11 +443,17 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     })
   })
 
-  it("reads the move again before a whole source's erasure starts, and sends it to default", async () => {
+  it("never sends a stale page's whole-source erasure to default: it says why and shows default's form, then sends it", async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
     serverMovesNow()
+    await eraseWholeSource(user, region)
+    // Its dialog never showed default's caveat: not sent, said why, and the form is default's now.
+    const said = await within(region).findByText(/would not do what its confirmation said/)
+    expect([said.isConnected, erasureScopes('POST'), within(region).queryByText(/this erases the source from the default workspace/)
+      === null]).toStrictEqual([true, [], false])
+    // Started again from default's form, it is sent to default.
     await eraseWholeSource(user, region)
     await waitFor(() => expect(erasureScopes('POST')).toStrictEqual([IN_DEFAULT]))
   })
@@ -434,23 +466,6 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
     serverMovesNow({ ...DEFAULT, role: 'editor' })
     await eraseWholeSource(user, region)
     expect(await screen.findByText(/only the default workspace's administrators can delete/)).toBeInTheDocument()
-    expect(erasureScopes('POST')).toStrictEqual([])
-  })
-
-  it("says the form moved, and sends nothing, for a source the stale page listed that default does not have", async () => {
-    const GONE = 'web_before_the_move'
-    const routed = fetchApi.getMockImplementation()
-    // The deployment's list (the page's, before the move) names GONE too; default's has SOURCE only.
-    fetchApi.mockImplementation((endpoint, options, scope) => (endpoint === '/settings/erasure'
-      && (options?.method ?? 'GET') === 'GET' && scope === 'deployment'
-      ? Promise.resolve({ jobs: [], sources: [SOURCE, GONE] })
-      : routed?.(endpoint, options, scope) ?? Promise.reject(new Error('API Error: 404'))))
-    const user = userEvent.setup()
-    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
-    const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
-    serverMovesNow()
-    await eraseWholeSource(user, region, GONE)
-    expect(await screen.findByText(new RegExp(`no source ${GONE}`))).toBeInTheDocument()
     expect(erasureScopes('POST')).toStrictEqual([])
   })
 })

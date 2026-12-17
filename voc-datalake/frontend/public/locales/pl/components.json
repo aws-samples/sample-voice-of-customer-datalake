@@ -951,7 +951,7 @@
     "defaultAccessFailed": "Nie udało się sprawdzić dostępu do domyślnego obszaru roboczego, więc nie można jeszcze stąd usunąć całego źródła.",
     "retryDefaultAccess": "Spróbuj ponownie",
     "notDefaultsAdmin": "To wdrożenie zostało przeniesione do domyślnego obszaru roboczego: dane całego źródła mogą usuwać tylko jego administratorzy. Poproś jednego z nich.",
-    "formMoved": "Ta strona została otwarta, zanim wdrożenie przeniesiono do domyślnego obszaru roboczego, który nie ma źródła {{source}}. Formularz pokazuje teraz źródła domyślnego obszaru roboczego: wybierz źródło ponownie.",
+    "scopeChanged": "Wdrożenie przeniesiono do domyślnego obszaru roboczego po otwarciu tej strony, więc to usunięcie nie zrobiłoby tego, co podawało jego potwierdzenie. Formularz pokazuje teraz domyślny obszar roboczy: sprawdź go i uruchom usuwanie ponownie.",
     "sourcesUnread": "Nie udało się odczytać źródeł, więc nie można jeszcze stąd usunąć całego źródła.",
     "inDefault": "To wdrożenie zostało przeniesione do domyślnego obszaru roboczego: usuwa to źródło z domyślnego obszaru roboczego.",
     "start": "Usuń wszystkie dane tego źródła",

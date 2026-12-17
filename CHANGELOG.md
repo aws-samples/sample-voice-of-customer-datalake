@@ -49,12 +49,11 @@ sends, so a stale page never chooses the scope.
   configuration for 10 minutes and never read again on focus, so an erasure by email sent from a tab opened before
   M3's move went to the current workspace, not the deployment (its note said so truthfully). Both panels now read
   the move again, past the cache, before each start and take the scope from that answer, and read it again whenever
-  the tab regains focus, so the page shows the moved form. A whole source's erasure from a stale page goes to default,
-  or for a caller who is not one of default's admins is not sent and says why; a source the stale page listed that
-  default does not have is not sent either: the form says it moved and now lists default's sources. An erasure of
-  one person is never sent further than its confirmation said: when the move read again changes its scope, it is not
-  sent, the panel says why and shows where it reaches now, and started again it goes as shown. A failed read starts
-  nothing.
+  the tab regains focus, so the page shows the moved form. No erasure is ever sent to a scope its confirmation did
+  not show: when the move read again changes the scope (one person's by email, or a whole source's, whose dialog
+  never showed default's caveat), it is not sent, the panel says why and shows where it reaches now, and started
+  again it goes as shown; for a caller who is not one of default's admins a whole source's is not sent and says why.
+  A failed read starts nothing.
   - **Scale (tenet 7):** one more `GET /me/workspaces` per erasure start and per tab focus while an erasure panel is
     open, an administrator's page only; the route every page load already reads. The counted sources' warm-container
     memo holds at most 256 scopes (`COUNTED_SOURCES_MAX_SCOPES`), expired entries leaving first.
@@ -80,11 +79,12 @@ sends, so a stale page never chooses the scope.
   mock answers it in every scope.
 - `erasurePanels.moved.test.tsx`, a tab loaded before the move, on a client whose `my-workspaces` acts as the app's
   configuration does (cached, never read again on focus): focused again, each panel shows its moved form; an erasure
-  by email started from it is sent as the deployment, after the move is read again; a whole source's goes to default;
-  for a caller who is not one of default's admins nothing is sent and the panel says why; a source default does not
-  have is not sent, and the form says it moved; an erasure by email whose dialog said this workspace is not sent, the
-  page shows its reach now, and started again it is sent as the deployment. `SourceErasurePanel.test.tsx`: an unread
-  list is said as such, and Try again lists the sources.
+  by email whose dialog said this workspace is not sent, the page shows its reach now, and started again it is sent
+  as the deployment; a whole source's is not sent to default, the form becomes default's, and started again it is
+  sent there; for a caller who is not one of default's admins nothing is sent and the panel says why.
+  `SourceErasurePanel.test.tsx`: an unread list is said as such, and Try again lists the sources. erasureScope.ts's
+  `wholeSourceRefusal`, the whole-source start's decision, one case each: not moved, and already default's form,
+  sent; moved since the dialog was drawn, refused; not one of default's admins, on either form, refused.
 
 ## [7.612.00] - 2026-12-17
 

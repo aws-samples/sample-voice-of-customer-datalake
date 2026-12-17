@@ -92,6 +92,25 @@ export function useWholeSourceScope(): WholeSourceScope & {
   }
 }
 
+/** Why a whole-source start is refused (7.613.00): the reason's message key. */
+export type WholeSourceRefusal = 'notDefaultsAdmin' | 'scopeChanged'
+
+/**
+ * A whole source's start, decided from the move read again (`fresh`, readMoveAgain's answer) and the form that asked
+ * (`formScope`, the scope its dialog was drawn for): refused for a caller who is not one of default's admins once
+ * moved; refused by any change of scope since (`scopeChanged`), never a send, as the person panel does, since its
+ * dialog never said what the new scope carries (default's caveat: only its own data, the deployment's originals
+ * staying until M4's cleanup); else `null`, and the form's own scope is the one sent. The panel is drawn again with
+ * the scope now.
+ */
+export function wholeSourceRefusal(
+  fresh: { readonly moved: boolean; readonly workspaces: readonly CurrentWorkspace[] }, formScope: HeaderScope,
+): WholeSourceRefusal | null {
+  const now = wholeSourceScope(fresh.moved, defaultWorkspaceOf(fresh.workspaces)).scope
+  if (now === null) return 'notDefaultsAdmin'
+  return scopeKeyPart(now) === scopeKeyPart(formScope) ? null : 'scopeChanged'
+}
+
 /** A scope's part of a query key: one list per scope, a named workspace's by its id. */
 export function scopeKeyPart(scope: HeaderScope): string {
   return typeof scope === 'string' ? scope : `workspace:${scope.workspaceId}`

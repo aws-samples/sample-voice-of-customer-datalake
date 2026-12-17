@@ -879,7 +879,7 @@
     "defaultAccessFailed": "Your access to the default workspace couldn't be checked, so a whole source can't be deleted from here yet.",
     "retryDefaultAccess": "Try again",
     "notDefaultsAdmin": "This deployment has moved into its default workspace: only the default workspace's administrators can delete a whole source's data. Ask one of them.",
-    "formMoved": "This page opened before the deployment moved into its default workspace, which has no source {{source}}. The form now lists the default workspace's sources: choose the source again.",
+    "scopeChanged": "The deployment moved into its default workspace after this page opened, so this deletion would not do what its confirmation said. The form now shows the default workspace's: check it, and start the deletion again.",
     "sourcesUnread": "The sources couldn't be read, so a whole source can't be deleted from here yet.",
     "inDefault": "This deployment has moved into its default workspace: this erases the source from the default workspace.",
     "start": "Delete all data from this source",

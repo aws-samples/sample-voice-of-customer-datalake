@@ -915,7 +915,7 @@
     "defaultAccessFailed": "No se ha podido comprobar su acceso al espacio de trabajo predeterminado, así que aún no se puede eliminar una fuente completa desde aquí.",
     "retryDefaultAccess": "Reintentar",
     "notDefaultsAdmin": "Esta implementación se ha trasladado a su espacio de trabajo predeterminado: solo sus administradores pueden eliminar los datos de una fuente completa. Pídaselo a uno de ellos.",
-    "formMoved": "Esta página se abrió antes de que la implementación se trasladara a su espacio de trabajo predeterminado, que no tiene ninguna fuente {{source}}. El formulario muestra ahora las fuentes del espacio de trabajo predeterminado: elija de nuevo la fuente.",
+    "scopeChanged": "La implementación se trasladó a su espacio de trabajo predeterminado después de abrirse esta página, así que esta eliminación no haría lo que indicaba su confirmación. El formulario muestra ahora el espacio de trabajo predeterminado: revíselo e inicie de nuevo la eliminación.",
     "sourcesUnread": "No se han podido leer las fuentes, así que aún no se puede eliminar una fuente completa desde aquí.",
     "inDefault": "Esta implementación se ha trasladado a su espacio de trabajo predeterminado: esto elimina la fuente del espacio de trabajo predeterminado.",
     "start": "Eliminar todos los datos de esta fuente",
