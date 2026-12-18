@@ -66,6 +66,11 @@ describe('the voc-workspace-export job', () => {
     ]);
   });
 
+  it('reads one workspace\'s partitions of voc-radar, GetItem and Query only: no Scan, no write (7.614.00)', () => {
+    expect([on('Radar'), worker().Environment.Variables.RADAR_TABLE === undefined]).toStrictEqual([
+      [{ actions: ['dynamodb:GetItem', 'dynamodb:Query'], condition: keys([`WS#${ONE_WORKSPACE}#*`]) }], false]);
+  });
+
   it('only Queries voc-workspaces, in a workspace\'s own two control partitions', () => {
     expect(CONTROL_PARTITIONS).toStrictEqual([`WS#${ONE_WORKSPACE}`, `AUDIT#WS#${ONE_WORKSPACE}`]);
     expect(on('Workspaces')).toStrictEqual([{ actions: ['dynamodb:Query'], condition: keys(CONTROL_PARTITIONS) }]);

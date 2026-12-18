@@ -8,6 +8,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import { renderWithQueryClient } from '@test/query-client'
+import { importPolicyNote } from '@test/importPolicyNote'
 import JsonUploadModal from './JsonUploadModal'
 
 const mockUploadJson = vi.fn<(items: unknown[]) => Promise<unknown>>()
@@ -17,6 +18,11 @@ vi.mock('../../api/scrapersApi', () => ({
 }))
 const mockAfterIngest = vi.fn()
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
+const mockRefreshHistory = vi.fn()
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 
 const T = (key: string, opts?: Record<string, unknown>) => i18n.t(`jsonUpload.${key}`, { ns: 'scrapers', ...opts })
 const good = { id: 'a', text: 'Great', source: 'zendesk', timestamp: '2026-03-20T14:30:00Z' }
@@ -33,11 +39,34 @@ async function pick(items: unknown[]) {
 
 const importButton = (count: number) => screen.findByRole('button', { name: T('importItems', { count, plural: count === 1 ? '' : 's' }) })
 
+describe('JsonUploadModal help', () => {
+  it('says a Redact or Summary only source keeps no author, as the CSV help does (7.614.00)', () => {
+    renderWithQueryClient(<JsonUploadModal isOpen onClose={vi.fn()} />)
+    expect(screen.getByText(importPolicyNote())).toBeInTheDocument()
+  })
+})
+
 describe('JsonUploadModal with an invalid item', () => {
   beforeEach(() => {
     mockUploadJson.mockReset()
     mockAfterIngest.mockReset()
     mockUploadJson.mockResolvedValue({ success: true, imported_count: 1 })
+  })
+
+  // 7.614.00 (b-): the history behind the dialog shows the run when the upload ends, not only once it closes.
+  it.each([
+    ['done', () => { mockUploadJson.mockResolvedValue({ success: true, imported_count: 1 }) }],
+    ['failed', () => { mockUploadJson.mockRejectedValue(new Error('API Error: 400')) }],
+  ])('refreshes the import history when an upload ends %s, the dialog still open', async (_case, answer) => {
+    mockRefreshHistory.mockReset()
+    answer()
+    const user = await pick([good])
+    expect(mockRefreshHistory).not.toHaveBeenCalled()
+
+    await user.click(await importButton(1))
+
+    await waitFor(() => { expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith() })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('names the invalid item by its 1-based position with a plain reason', async () => {

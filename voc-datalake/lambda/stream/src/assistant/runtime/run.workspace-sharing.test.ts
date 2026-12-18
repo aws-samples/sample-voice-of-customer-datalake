@@ -22,7 +22,10 @@ import { finished, harness, lastUserContent, silenceConsole, type Harness } from
 silenceConsole();
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
-const member: WorkspaceMembership = { isMember: (ws, sub) => Promise.resolve(ws === WS && sub === 'user-sub-1') };
+const member: WorkspaceMembership = {
+  isMember: (ws, sub) => Promise.resolve(ws === WS && sub === 'user-sub-1'),
+  isActive: (ws) => Promise.resolve(ws === WS),
+};
 const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
 /** A sharing read answering `answer`, recording each workspace it was asked about in `asked`. */
 const sharingOf = (answer: boolean | Error, asked: string[] = []): WorkspaceSharing => ({

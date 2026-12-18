@@ -35,6 +35,7 @@
     "loading": "Ładowanie marek Radaru...",
     "loadFailed": "Nie udało się wczytać marek Radaru."
   },
+  "importPolicyNote": "Każda opinia podlega polityce danych osobowych źródła {{source}}: przy opcji „Anonimizuj” lub „Tylko podsumowanie” autor nie jest zapisywany; przy „Anonimizuj” adresy e-mail, numery telefonów i podobne dane są zastępowane, a „Tylko podsumowanie” nie zapisuje tekstu.",
   "csvUpload": {
     "mapping": {
       "targets": {

@@ -563,6 +563,7 @@ def _item(idx, text_len=600):
         'sentiment_label': 'positive',
         'sentiment_score': 0.5,
         'source_created_at': '2025-01-01T00:00:00',
+        'date': '2025-01-02',  # the import day, at its full width in the record (7.614.00)
     }
 
 

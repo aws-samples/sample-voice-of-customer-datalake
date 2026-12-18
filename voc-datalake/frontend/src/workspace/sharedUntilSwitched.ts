@@ -40,6 +40,14 @@ export function useProjectsShared(): boolean {
   return workspace !== null && server.data?.id === workspace.id && projectsShared(server.data)
 }
 
+/** Whether the current workspace's projects are its own while the other stores are still the deployment's (the
+ *  projects' switch on, {@link sharedInEveryWorkspace}): the shared-data note names no projects then. */
+export function useProjectsSplit(): boolean {
+  const workspace = useCurrentWorkspace()
+  const server = useServerWorkspace(workspace?.id ?? null)
+  return workspace !== null && server.data?.id === workspace.id && sharedInEveryWorkspace(server.data)
+}
+
 /** A new project's refusal here: as {@link useSharedStoreWriteRefused}, on the projects' own answer. */
 export function useProjectWriteRefused(): boolean {
   const workspace = useCurrentWorkspace()

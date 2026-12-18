@@ -356,7 +356,7 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable,
       memoryTable: props.memoryTable,
       conversationsTable: props.conversationsTable, projectsTable, jobsTable, participantsTable: props.participantsTable,
-      agentsTable: props.agentsTable, rawDataBucket, engineering: engineering.exported,
+      agentsTable: props.agentsTable, radarTable: props.radarTable, rawDataBucket, engineering: engineering.exported,
     });
     // An export's end reaches the admin who started it (lambda/jobs/workspace_export/handler.py, docs/realtime.md).
     grantRealtimePublish(props.realtime, 'jobs', [workspaceExportWorker]);

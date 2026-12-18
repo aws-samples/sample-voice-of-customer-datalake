@@ -36,7 +36,7 @@ export async function importReviews(args: ImportReviewsArgs, ctx: WriteToolExecu
   const items = await jsonUploadItems(args, new Date().toISOString())
   const answer = await scrapersApi.uploadJsonFeedback(items, args.source_id, undefined, { sourceLabel: args.source_name })
   const res = uploadResultSchema.parse(answer)
-  void invalidateKeys(ctx.queryClient, keysFor.feedbackCategory())
+  void invalidateKeys(ctx.queryClient, [...keysFor.feedbackCategory(), ...keysFor.importHistory()])
   const sourceId = args.source_id ?? DEFAULT_IMPORT_SOURCE_ID
   const failed = res.errors.length
   const failures = failed === 0 ? '' : ` ${String(failed)} could not be queued.`

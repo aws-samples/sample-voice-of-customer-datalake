@@ -641,7 +641,7 @@ export default function Prioritization() {
         onReset={handleReset}
         onSave={() => saveMutation.mutate()}
       />
-      <DeploymentDataNotice />
+      <DeploymentDataNotice projects />
 
       {/* Both panels can be on screen at once — a failed read does not stop a
           pending edit from carrying a long note — so each carries its own

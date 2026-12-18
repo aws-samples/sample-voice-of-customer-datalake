@@ -18,8 +18,11 @@ import {
 silenceConsole();
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+/** A well-formed id no workspace has. */
+const UNKNOWN_WS = 'ws_01JCJNPR0000000000000000J9';
 const member = (...members: string[]): WorkspaceMembership => ({
   isMember: (ws, sub) => Promise.resolve(ws === WS && members.includes(sub)),
+  isActive: (ws) => Promise.resolve(ws === WS),
 });
 
 describe('the session owner', () => {
@@ -42,6 +45,15 @@ describe('the session owner', () => {
   it('is no owner for an entered platform admin who is not a member: the run saves nothing', async () => {
     await expect(resolveSessionOwner(member(), { sub: 'sub-a', 'voc:workspace': WS, 'cognito:groups': '[platform-admins, users]' }))
       .resolves.toBeUndefined();
+  });
+
+  // 7.614.00: as the chat list (api/chat_handler.py), an entered platform admin answers only in a live workspace.
+  it.each([
+    ['a deleted or unknown workspace', member()],
+    ['a membership that cannot say', { isMember: () => Promise.resolve(false) }],
+  ])('is the one 404 for an entered platform admin and %s', async (_case, membership: WorkspaceMembership) => {
+    const admin = { sub: 'sub-a', 'voc:workspace': UNKNOWN_WS, 'cognito:groups': '[platform-admins]' };
+    await expect(resolveSessionOwner(membership, admin)).rejects.toBeInstanceOf(WorkspaceNotFoundError);
   });
 
   it.each([
@@ -87,6 +99,14 @@ describe('the membership read', () => {
     await expect(membership.isMember(WS, 'sub-none')).resolves.toBe(false);
     const deleting = createWorkspaceMembership(table({ ...rows, [`WS#${WS}/META`]: { status: 'deleting' } }).client, 'workspaces');
     await expect(deleting.isMember(WS, 'sub-a')).resolves.toBe(false);
+  });
+
+  it('says a workspace is active from its META alone, never a member row (7.614.00)', async () => {
+    const live = createWorkspaceMembership(table({ [`WS#${WS}/META`]: { status: 'active' } }).client, 'workspaces');
+    const deleting = createWorkspaceMembership(table({ [`WS#${WS}/META`]: { status: 'deleting' } }).client,
+      'workspaces');
+    expect(await Promise.all([live.isActive?.(WS), deleting.isActive?.(WS), live.isActive?.(UNKNOWN_WS)]))
+      .toStrictEqual([true, false, false]);
   });
 
   it('reads fresh every time: a membership added or removed a moment ago counts at once', async () => {

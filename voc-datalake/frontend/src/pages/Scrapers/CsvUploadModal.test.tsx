@@ -11,6 +11,7 @@ import { dimensionsWire, sourcesWire } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { importPolicyNote } from '@test/importPolicyNote'
 import CsvUploadModal from './CsvUploadModal'
 
 const render = (ui: ReactElement) => renderWithQueryClient(ui)
@@ -24,6 +25,11 @@ vi.mock('../../api/scrapersApi', () => ({
 }))
 const mockAfterIngest = vi.fn()
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
+const mockRefreshHistory = vi.fn()
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 
 const CSV = 'id,text,rating\n1,"Great app",5\n2,"Login fails",1\n'
 
@@ -62,6 +68,15 @@ describe('CsvUploadModal', () => {
     expect(screen.getByText('CSV upload')).toBeInTheDocument()
     expect(screen.getByText('CSV format')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /upload/i })).toBeDisabled()
+  })
+
+  it('names the chosen source\'s policy under the source picker, Manual import first (7.614.00)', async () => {
+    const user = userEvent.setup()
+    render(<CsvUploadModal isOpen onClose={() => {}} />)
+    expect(screen.getByText(importPolicyNote())).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Sales CSV' })
+    await user.selectOptions(screen.getByLabelText('Source'), 'sales_csv')
+    expect(screen.getByText(importPolicyNote('Sales CSV'))).toBeInTheDocument()
   })
 
   it('shows an error and keeps upload disabled for a non-csv file', async () => {
@@ -148,6 +163,24 @@ describe('CsvUploadModal', () => {
 
     expect(await screen.findByText(/rows were left out/)).toHaveTextContent('3 rows were left out because their personal data could not '
       + 'be checked for redaction (the redaction service could not read them): rows 2, 4, and 1 more. Send just those again to import them.')
+  })
+
+  // 7.614.00 (b-): the history behind the dialog shows the run when the upload ends, not only once it closes.
+  it.each([
+    ['done', () => { mockUploadCsvFeedback.mockResolvedValue({ success: true, imported_count: 2, total_rows: 2 }) }],
+    ['failed', () => { mockUploadCsvFeedback.mockRejectedValue(new Error('API Error: 400')) }],
+  ])('refreshes the import history when an upload ends %s, the dialog still open', async (_case, answer) => {
+    mockRefreshHistory.mockReset()
+    answer()
+    const user = userEvent.setup()
+    render(<CsvUploadModal isOpen onClose={() => {}} />)
+    await user.upload(getFileInput(), makeCsvFile())
+    expect(mockRefreshHistory).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /upload/i }))
+
+    await waitFor(() => { expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith() })
+    expect(screen.getByText('CSV upload')).toBeInTheDocument()
   })
 
   it('shows the API error and stays on the form when the upload fails', async () => {

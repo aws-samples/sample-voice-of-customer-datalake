@@ -142,13 +142,27 @@ function useWithinSources(profiles: readonly SourceProfile[]): string[] {
   }, [profiles, listed])
 }
 
+/** "Within source": the sources offered, the one chosen and its setter. The chosen one is the one last picked only
+ *  while the list still names it (7.614.00): read again (its data gone, its profile removed), it is none, as the select
+ *  then shows "All sources", so the form never sends a source it does not show. */
+function useWithinSource(profiles: readonly SourceProfile[]): { sources: string[]; source: string; pick: (id: string) => void } {
+  const [picked, pick] = useState('')
+  const sources = useWithinSources(profiles)
+  return { sources, source: sources.includes(picked) ? picked : '', pick }
+}
+
+/** What an open confirmation was drawn for: its scope and its source. */
+interface Drawn { readonly scope: RequestScope; readonly source: string }
+
 /** The confirm dialog's text: what is erased, and where it reaches (`useReachNote`). */
-function useConfirmMessage(field: ErasureField, source: string, drawn: RequestScope | null): string {
+function useConfirmMessage(field: ErasureField, source: string, drawn: Drawn | null): string {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const { t: tAll } = useTranslation()
-  // An open dialog says the reach it was drawn for (7.613.00's review), never one redrawn from the live move.
-  const note = useReachNote(field, drawn ?? undefined)
-  const message = t('confirmMessage', { field: tAll(FIELD_COPY[field].labelKey), source: source === '' ? t('allSources') : source })
+  // An open dialog says the reach and the source it was drawn for (7.613.00's review; its source 7.614.00), never
+  // ones redrawn from the live move or the list read again.
+  const note = useReachNote(field, drawn?.scope)
+  const within = drawn?.source ?? source
+  const message = t('confirmMessage', { field: tAll(FIELD_COPY[field].labelKey), source: within === '' ? t('allSources') : within })
   return note === null ? message : `${message} ${note}`
 }
 
@@ -158,27 +172,28 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const sourceId = useId()
   const [field, setField] = useState<ErasureField>('author')
   const [value, setValue] = useState('')
-  const [source, setSource] = useState('')
   const [legalBasis, setLegalBasis] = useState('')
-  // The scope the confirmation was drawn for, while it is open (7.613.00): what the dialog said, whatever the page's
-  // state becomes under it (a focus read can flip the move while it is open).
-  const [confirming, setConfirming] = useState<RequestScope | null>(null)
+  // The scope and the source the confirmation was drawn for, while it is open (7.613.00; its source 7.614.00): what the
+  // dialog said, whatever the page's state becomes under it (a focus read can flip the move, a list read drop the
+  // source, while it is open).
+  const [confirming, setConfirming] = useState<Drawn | null>(null)
   const moved = useDeploymentMoved()
   const queryClient = useQueryClient()
   useMoveReadOnFocus()
   const { data: jobs = [] } = useErasureJobs()
   // Once moved, the deployment-wide erasures by email are the deployment's jobs: read only then.
   const { data: deploymentJobs = [] } = useErasureJobs('deployment', moved)
-  const sources = useWithinSources(profiles)
+  const { sources, source, pick } = useWithinSource(profiles)
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source, confirming)
   // The scope from the move as the server says it now, never as this page was loaded (7.613.00: readMoveAgain). If it
   // differs from the scope the confirmation was drawn for (`drawn`, recorded when it opened), nothing is sent: an
   // erasure never reaches further than it said; the page is drawn again with the reach now.
-  const start = useStartErasure(async (drawn: RequestScope) => {
-    if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn) throw new Error(t('scopeChanged'))
-    return sourceProfilesApi.startErasure({ field, value: value.trim(), source, legal_basis: legalBasis.trim() }, drawn)
+  const start = useStartErasure(async (drawn: Drawn) => {
+    if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn.scope) throw new Error(t('scopeChanged'))
+    return sourceProfilesApi.startErasure(
+      { field, value: value.trim(), source: drawn.source, legal_basis: legalBasis.trim() }, drawn.scope)
   }, {
     onAccepted: () => {
       setValue('')
@@ -198,7 +213,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         </div>
         <div>
           <label htmlFor={sourceId} className="block text-xs font-medium text-text mb-1">{t('sourceLabel')}</label>
-          <select id={sourceId} value={source} onChange={(e) => setSource(e.target.value)} className="select"
+          <select id={sourceId} value={source} onChange={(e) => pick(e.target.value)} className="select"
             aria-describedby={needsSource ? hintId : undefined}>
             <option value="">{t('allSources')}</option>
             {sources.map((id) => <option key={id} value={id}>{sourceLabel(id, profiles)}</option>)}
@@ -207,7 +222,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         </div>
       </div>
       <LegalBasisField value={legalBasis} onChange={setLegalBasis} disabled={start.isPending} />
-      <button type="button" onClick={() => setConfirming(personErasureScope(field, moved))}
+      <button type="button" onClick={() => setConfirming({ scope: personErasureScope(field, moved), source })}
         disabled={value.trim() === '' || needsSource || !isLegalBasis(legalBasis) || start.isPending} className="btn btn-danger">
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>

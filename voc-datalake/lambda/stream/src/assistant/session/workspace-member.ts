@@ -10,10 +10,12 @@
  * - a malformed id, a service subject (`mcp:` / `agent:`), no `MEMBER#{sub}` row with a known role, or a workspace
  *   whose `META` status is not `active`: the one 404, `Workspace not found`, whatever the reason;
  * - a member: `WS#{ws}#USER#{sub}` (record.ts `callerPartition`);
- * - a non-member whose token is in the `platform-admins` group: no owner, so the run answers but saves nothing (no
- *   session row read or written, no Stop watch). Decision 2 lets a platform admin into any workspace, and each domain
- *   API the run reads through checks that live (shared/platform_admin.py); the token's group alone is never enough
- *   to save in a workspace, so their conversations there are kept only once they add themselves as a member.
+ * - a non-member whose token is in the `platform-admins` group, in an active workspace (its `META`'s status,
+ *   7.614.00, as api/chat_handler.py's list; a deleted or unknown one is the one 404): no owner, so the run answers
+ *   but saves nothing (no session row read or written, no Stop watch). Decision 2 lets a platform admin into any
+ *   workspace, and each domain API the run reads through checks that live (shared/platform_admin.py); the token's
+ *   group alone is never enough to save in a workspace, so their conversations there are kept only once they add
+ *   themselves as a member.
  * Read fresh (strongly consistent, no cache) once per run, at its start, as api/chat_handler.py reads it fresh for each
  * write: a removed member starts no run that saves there.
  * Each session write inside the workspace then asks again whether it is still active
@@ -54,6 +56,9 @@ export interface SessionOwner {
 
 export interface WorkspaceMembership {
   isMember(workspace: string, sub: string): Promise<boolean>;
+  /** Whether the workspace is active (its `META`'s status, fresh): an entered platform admin's run answers only in a
+   *  live one (7.614.00, as api/chat_handler.py's list). Absent, no workspace is live for them: the one 404. */
+  isActive?(workspace: string): Promise<boolean>;
 }
 
 /** What the membership needs of a document client: the status read's own (one GetItem). */
@@ -68,14 +73,16 @@ export type MembershipDocClient = StatusDocClient;
 const MEMBER_ROW_ATTRIBUTES = ['pk', 'sk', 'role'] as const;
 
 export function createWorkspaceMembership(client: MembershipDocClient, tableName: string): WorkspaceMembership {
+  // Fresh, uncached: a run that starts after the workspace is marked `deleting` saves nothing.
+  const isActive = async (workspace: string) => await readWorkspaceStatus(client, tableName, workspace) === 'active';
   return {
     async isMember(workspace, sub) {
       const { role: stored } = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: `MEMBER#${sub}` },
         MEMBER_ROW_ATTRIBUTES);
       if (typeof stored !== 'string' || !ROLES.has(stored)) return false;
-      // Fresh, uncached: a run that starts after the workspace is marked `deleting` saves nothing.
-      return await readWorkspaceStatus(client, tableName, workspace) === 'active';
+      return isActive(workspace);
     },
+    isActive,
   };
 }
 
@@ -97,6 +104,7 @@ export async function resolveSessionOwner(membership: WorkspaceMembership | unde
     throw new WorkspaceNotFoundError();
   }
   if (await membership.isMember(named, claims.sub)) return { sub: claims.sub, workspace: named };
-  if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)) return undefined;
+  if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)
+    && await membership.isActive?.(named) === true) return undefined;
   throw new WorkspaceNotFoundError();
 }

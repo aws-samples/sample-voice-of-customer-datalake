@@ -33,15 +33,17 @@ const POLL_INTERVAL_MS = 2_000
 const ERASURE_JOB_TYPE = 'erasure'
 
 /** One scope's list key: it starts with the shared one, so an invalidation reaches every scope's. The current
- *  workspace's is the shared key itself, as before; the deployment's ends `'deployment'`, a named workspace's its id. */
-function listKey(scope: HeaderScope): readonly unknown[] {
-  return scope === 'workspace' ? erasureJobsKey() : [...erasureJobsKey(), scopeKeyPart(scope)]
+ *  workspace's ends `'workspace'` and that workspace's id (none outside one, 7.614.00), so a list read in one workspace
+ *  never answers for the next one the page enters; the deployment's ends `'deployment'`, a named workspace's its id. */
+function listKey(scope: HeaderScope, current: string | null): readonly unknown[] {
+  return scope === 'workspace' ? [...erasureJobsKey(), 'workspace', current] : [...erasureJobsKey(), scopeKeyPart(scope)]
 }
 
 /** Read the list; when a job the cached list showed live has ended, refresh the feedback views. */
-async function fetchErasureList(queryClient: QueryClient, scope: HeaderScope): Promise<ErasureList> {
+async function fetchErasureList(queryClient: QueryClient, scope: HeaderScope,
+  key: readonly unknown[]): Promise<ErasureList> {
   // Only this query's own queryFn writes the key, so the cached value is an ErasureList or absent.
-  const cached = queryClient.getQueryData<ErasureList>(listKey(scope))
+  const cached = queryClient.getQueryData<ErasureList>(key)
   const next = await sourceProfilesApi.listErasure(scope)
   if (cached !== undefined && erasureEnded(cached.jobs, next.jobs)) void invalidateFeedbackData(queryClient)
   return next
@@ -49,10 +51,11 @@ async function fetchErasureList(queryClient: QueryClient, scope: HeaderScope): P
 
 function useErasureList<T>(select: (list: ErasureList) => T, scope: HeaderScope, enabled = true) {
   const queryClient = useQueryClient()
+  const key = listKey(scope, useCurrentWorkspace()?.id ?? null)
   useRealtimeJobRefresh({ jobType: ERASURE_JOB_TYPE }, [erasureJobsKey()])
   return useQuery({
-    queryKey: listKey(scope),
-    queryFn: () => fetchErasureList(queryClient, scope),
+    queryKey: key,
+    queryFn: () => fetchErasureList(queryClient, scope, key),
     select,
     enabled,
     refetchInterval: (query) => ((query.state.data?.jobs ?? []).some(isLiveErasure)

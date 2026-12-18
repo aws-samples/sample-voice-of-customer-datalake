@@ -124,5 +124,5 @@ feedback.
 The settings route is the settings Lambda's own, under the existing `/settings/{proxy+}`. It adds no API Gateway
 resource and no IAM. The row is `SETTINGS#app_feedback` / `config` for the deployment, or
 `WS#{ws}#SETTINGS#app_feedback` / `config` in a workspace, and holds `{form_id, enabled, actions, updated_by: {sub,
-kind}, updated_at, reason}`. A workspace's hard delete sweeps it with the workspace's other settings rows. The
-workspace export does not carry settings rows yet.
+kind}, updated_at, reason}`. A workspace's hard delete sweeps it with the workspace's other settings rows, and since
+7.614.00 the workspace export carries it with them (`settings`).

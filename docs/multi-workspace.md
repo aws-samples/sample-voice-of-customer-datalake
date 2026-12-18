@@ -5164,7 +5164,11 @@ controller's own request, with its stated basis and a tombstone per deleted item
 1. A workspace admin or a platform admin asks to delete the workspace; the web app offers **Export first** (on by
    default).
 2. The export job writes JSONL per entity (feedback, projects and documents, personas, memory, agents and workflows
-   (since 7.80.00), conversations (only counted since 7.24.00, below), settings, the Documents Library's items since 7.62.00,
+   (since 7.80.00), conversations (only counted since 7.24.00, below), settings (since 7.614.00, `settings`: the
+   workspace's own `WS#{ws}#SETTINGS#{kind}` rows of every kind its delete sweeps, `WORKSPACE_SETTINGS_KINDS` in
+   `lambda/shared/workspace_settings.py`, never a row it reads through the deployment's or default's fallback; and
+   `radar`, its own voc-radar rows: its settings, its last scan and every partition its owner list names, as its
+   delete sweeps them), the Documents Library's items since 7.62.00,
    `library`: [documents-library.md](documents-library.md)) plus the raw objects into one zip under `ws/{ws}/exports/`, with a `manifest.json` that
    says what it holds and what it leaves out (a workspace's credentials are never exported). When it ends, the
    person who started it gets a job notice (when the job could write its outcome: one the timeout killed shows as

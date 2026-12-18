@@ -3053,7 +3053,7 @@ def list_erasure_route():
     With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and no source (a whole-source
     erasure is the deployment's) but inside default its own (7.475.00); without it the deployment's admins see the
     jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's scope's own, in every workspace: its
-    profiles and its counted sources (``_erasable_sources``, its own ``WS#{ws}#source`` partition of the metric-type
+    profiles and its counted sources (``known_sources``, its own ``WS#{ws}#source`` partition of the metric-type
     index, under its warm-container memo), so a person's erasure within a source with no profile can be started; a
     failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` stays strict where a
     whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so

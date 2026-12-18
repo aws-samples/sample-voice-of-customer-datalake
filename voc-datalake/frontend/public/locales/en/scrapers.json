@@ -36,6 +36,7 @@
     "loading": "Loading the Radar brands...",
     "loadFailed": "The Radar brands could not be loaded."
   },
+  "importPolicyNote": "Each review follows the personal-data policy of {{source}}: under Redact or Summary only, the author is not kept; under Redact, emails, phone numbers and similar details are replaced, and Summary only keeps no text.",
   "csvUpload": {
     "cancel": "Cancel",
     "defaultSourceHint": "Used for rows without a channel column. Leave empty to use \"CSV upload\".",

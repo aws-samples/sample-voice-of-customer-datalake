@@ -179,6 +179,8 @@ export interface WorkspaceExportWorkerProps {
   participantsTable: dynamodb.ITable;
   /** voc-agents (7.80.00): the workspace's agents and workflows. */
   agentsTable: dynamodb.ITable;
+  /** voc-radar (7.614.00): the workspace's own Radar rows (lambda/jobs/workspace_export/entities.py `radar`). */
+  radarTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
   /** With -c engineeringAgents=true and -c engineeringWorkspace=<id> only (3g3-c part 3): voc-engineering,
    * voc-eng-workspace and that id, whose rows and objects the scope's own workspace's export carries
@@ -262,7 +264,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
   const worker = new Construct(scope, id);
   const {
     uniqueName, kmsKey, feedbackTable, aggregatesTable, workspacesTable, memoryTable, conversationsTable, projectsTable,
-    jobsTable, participantsTable, agentsTable, rawDataBucket,
+    jobsTable, participantsTable, agentsTable, radarTable, rawDataBucket,
   } = props;
   const functionName = uniqueName(WORKSPACE_EXPORT_FUNCTION_BASE_NAME);
   const role = workerRole(worker, 'ExportRole');
@@ -274,6 +276,14 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AGGREGATE_PARTITIONS] } },
   }));
   grantKeyScopedWrites(aggregatesTable, role, ['UpdateItem'], [EXPORT_JOB_PARTITION]);
+  // 7.614.00 (bug 3's second patch): the workspace's own Radar rows, read only, of its own partitions as in
+  // voc-aggregates (its settings, scan state, owner list and the partitions that list names): no Scan, no write.
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ReadWorkspaceRadar',
+    actions: ['dynamodb:GetItem', 'dynamodb:Query'],
+    resources: [radarTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AGGREGATE_PARTITIONS] } },
+  }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'QueryWorkspaceControlPlane',
     actions: ['dynamodb:Query'],
@@ -407,6 +417,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
       JOBS_TABLE: jobsTable.tableName,
       PARTICIPANTS_TABLE: participantsTable.tableName,
       AGENTS_TABLE: agentsTable.tableName,
+      RADAR_TABLE: radarTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       // The engineering entities' table and bucket (lambda/jobs/workspace_export/handler.py), with the agents and
       // -c engineeringWorkspace only.

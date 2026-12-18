@@ -36,6 +36,7 @@
     "loading": "Chargement des marques Radar...",
     "loadFailed": "Les marques Radar n'ont pas pu être chargées."
   },
+  "importPolicyNote": "Chaque avis suit la politique de données personnelles de {{source}} : avec « Masquer » ou « Résumé uniquement », l'auteur n'est pas conservé ; avec « Masquer », les e-mails, numéros de téléphone et données semblables sont remplacés, et « Résumé uniquement » ne conserve pas le texte.",
   "csvUpload": {
     "cancel": "Annuler",
     "defaultSourceHint": "Utilisé pour les lignes sans colonne de canal. Laissez vide pour utiliser « Import CSV ».",

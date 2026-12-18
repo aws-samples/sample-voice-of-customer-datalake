@@ -239,7 +239,7 @@ export default function ProjectDetail() {
         <>
           <ProjectHeading project={project} canEdit={canEdit} jobs={jobs} onShare={() => setShowSharing(true)}
             onDismissJob={(jobId) => dismissJobMut.mutate(jobId)} onBack={() => { void navigate('/projects') }} />
-          <DeploymentDataNotice />
+          <DeploymentDataNotice projects />
         </>
       )}
       <ProjectSharingModal

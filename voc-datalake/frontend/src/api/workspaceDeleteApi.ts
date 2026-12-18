@@ -4,10 +4,10 @@
  *
  * For the workspace's admins, on a deployment that turns it on (config.json `features.workspaceDelete`; the server
  * answers 403 otherwise): the workspace's slug typed again and a reason kept for good in the audit log (a legal basis:
- * no personal data). The 202 means the workspace is `deleting` at once (every route answers its one 404, for everyone),
- * and the job deletes its data in the background once its fence (about 20 minutes) has passed. Sent with the
- * workspace's `X-Workspace-Id` (api/baseUrl.ts). The answer is read leniently: the delete has begun whatever this
- * build can read of it.
+ * no personal data). The 202 means the workspace is `deleting` (every route answers its one 404 within
+ * `MEMBERSHIP_TTL_SECONDS`, below), and the job deletes its data in the background once its fence (about 20
+ * minutes) has passed. Sent with the workspace's `X-Workspace-Id` (api/baseUrl.ts). The answer is read leniently:
+ * the delete has begun whatever this build can read of it.
  *
  * @module api/workspaceDeleteApi
  */
@@ -40,3 +40,11 @@ export const workspaceDeleteApi = {
   request: async (confirmSlug: string, legalBasis: string): Promise<WorkspaceDelete> => readWorkspaceDelete(
     await fetchApi<unknown>('/me/workspaces/current/delete', post({ confirm_slug: confirmSlug, legal_basis: legalBasis }))),
 }
+
+/**
+ * How long the API still lets a member into a workspace being deleted: its membership cache's window
+ * (lambda/shared/workspace.py `MEMBERSHIP_TTL_SECONDS`, LOCKSTEP: workspaceDeleteApi.lockstep.test.ts). The delete
+ * dialog says it, never "now", and that a chat answer already running can still finish and a download link already
+ * given works until it expires: those are not held to this window (7.614.00).
+ */
+export const MEMBERSHIP_TTL_SECONDS = 30

@@ -199,6 +199,7 @@
     },
     "sharedData": "Cada espaço de trabalho tem seus próprios feedbacks, painéis, marca, problemas resolvidos, categorias, dimensões, políticas de fontes, conversas com o assistente, memória, biblioteca de documentos e Radar, e os plug-ins que seus administradores ativam coletam feedback para ele. Projetos, pessoas, agentes, o resumo da página inicial e as demais configurações continuam compartilhados por todos os espaços de trabalho.",
     "deploymentShared": "Projetos, pessoas, agentes, configurações da empresa e o resumo da página inicial são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: o que você vê e cria aqui não é só de {{name}}.",
+    "deploymentSharedNoProjects": "Pessoas, agentes, configurações da empresa e o resumo da página inicial são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: o que você vê e cria aqui não é só de {{name}}.",
     "sharedUntilSwitched": "Projetos, pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto fora de um espaço de trabalho ou no espaço de trabalho padrão.",
     "sharedInEveryWorkspace": "Pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isso fora de um espaço de trabalho.",
     "sharedUntilSwitchedMoved": "Projetos, pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto no espaço de trabalho padrão.",
@@ -362,7 +363,7 @@
       "confirm": "Excluir o espaço de trabalho",
       "deleting": "Excluindo…",
       "doneTitle": "{{name}} está sendo excluído",
-      "doneGone": "Ele já não está disponível para nenhum membro: ninguém consegue mais abri-lo.",
+      "doneGone": "Em até {{seconds}} segundos, ninguém consegue mais abri-lo; uma resposta do chat já em andamento ainda pode terminar, e um link de download já entregue funciona até expirar.",
       "doneBackground": "Os dados dele são excluídos em segundo plano, começando daqui a cerca de 20 minutos.",
       "doneBackgroundAt": "Os dados dele são excluídos em segundo plano a partir de cerca de {{time}} (daqui a uns 20 minutos).",
       "leave": "Ir para meus espaços de trabalho"

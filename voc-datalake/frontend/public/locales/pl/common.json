@@ -188,7 +188,8 @@
       "viewer": "Podgląd"
     },
     "sharedData": "Każdy obszar roboczy ma własne opinie, pulpity, markę, rozwiązane problemy, kategorie, wymiary, zasady źródeł, rozmowy z asystentem, pamięć, bibliotekę dokumentów i Radar, a wtyczki włączone przez jego administratorów zbierają do niego opinie. Projekty, osoby, agenci, podsumowanie na stronie głównej i pozostałe ustawienia są nadal wspólne dla wszystkich obszarów roboczych.",
-    "deploymentShared": "Projekty, osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólne dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
+    "deploymentShared": "Projekty, osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
+    "deploymentSharedNoProjects": "Osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
     "sharedUntilSwitched": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym lub w domyślnym obszarze roboczym.",
     "sharedInEveryWorkspace": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym.",
     "sharedUntilSwitchedMoved": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
@@ -352,7 +353,7 @@
       "confirm": "Usuń obszar roboczy",
       "deleting": "Usuwanie…",
       "doneTitle": "{{name}} jest usuwany",
-      "doneGone": "Nie jest już dostępny dla żadnego członka: nikt nie może go otworzyć.",
+      "doneGone": "Najpóźniej za {{seconds}} sekund nikt już nie będzie mógł go otworzyć; odpowiedź czatu, która już trwa, może się jeszcze zakończyć, a przekazany już link do pobrania działa do czasu wygaśnięcia.",
       "doneBackground": "Jego dane są usuwane w tle, począwszy od około 20 minut od teraz.",
       "doneBackgroundAt": "Jego dane są usuwane w tle, począwszy od około {{time}} (za mniej więcej 20 minut).",
       "leave": "Przejdź do moich obszarów roboczych"

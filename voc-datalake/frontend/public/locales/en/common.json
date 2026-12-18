@@ -196,6 +196,7 @@
     },
     "sharedData": "Each workspace keeps its own feedback, dashboards, brand, resolved problems, categories, dimensions, source policies, assistant conversations, memory, Documents Library and Radar, and the plugins its admins turn on collect feedback into it. Projects, people, agents, the home brief and the other settings are still shared by every workspace.",
     "deploymentShared": "Projects, people, agents, company settings and the home brief are shared across the deployment until workspaces are switched on: what you see and create here does not belong to {{name}} alone.",
+    "deploymentSharedNoProjects": "People, agents, company settings and the home brief are shared across the deployment until workspaces are switched on: what you see and create here does not belong to {{name}} alone.",
     "sharedUntilSwitched": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
     "sharedInEveryWorkspace": "People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace.",
     "sharedUntilSwitchedMoved": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
@@ -359,7 +360,7 @@
       "confirm": "Delete workspace",
       "deleting": "Deleting…",
       "doneTitle": "{{name}} is being deleted",
-      "doneGone": "It is gone for every member now: nobody can open it any more.",
+      "doneGone": "Within {{seconds}} seconds nobody can open it any more; a chat answer already running can still finish, and a download link already given works until it expires.",
       "doneBackground": "Its data is deleted in the background, starting about 20 minutes from now.",
       "doneBackgroundAt": "Its data is deleted in the background, starting at about {{time}} (some 20 minutes from now).",
       "leave": "Go to my workspaces"

@@ -335,8 +335,9 @@ MAX_LABEL_CHARS = 60
 
 # Upper bound on the characters format_feedback_for_llm emits per item, given
 # the per-field caps above. Measured:
-#   plain item (600-char original_text):                   ~820 chars
-#   every optional field present and at its cap:         ~2 100 chars
+#   plain item (600-char original_text):                   ~855 chars
+#   every optional field present and at its cap:         ~2 135 chars
+# (7.614.00: the review date and the import date each on their own line, +33.)
 # Pinned by TestFeedbackBudgetDerivation in shared/test/test_feedback.py — if
 # the formatter grows a field, that test fails rather than letting the derived
 # item limits quietly stop fitting the budget.
@@ -803,7 +804,8 @@ def format_feedback_for_llm(items: list[dict], labels: PromptLabels | None = Non
         lines.append(f"""
 ### Review {i}
 - Source: {_clip(names.source(item.get('source_platform')), MAX_LABEL_CHARS)}
-- Date: {item['source_created_at'][:10] if item.get('source_created_at') else 'N/A'}
+- Review date: {item['source_created_at'][:10] if item.get('source_created_at') else 'N/A'}
+- Imported on: {item['date'][:10] if item.get('date') else 'N/A'}
 - Sentiment: {_clip(item.get('sentiment_label', 'unknown'), MAX_LABEL_CHARS)} (score: {float(item.get('sentiment_score', 0)):.2f})
 - Category: {_clip(names.category(item.get('category')), MAX_LABEL_CHARS)}
 - Rating: {item.get('rating', 'N/A')}/5

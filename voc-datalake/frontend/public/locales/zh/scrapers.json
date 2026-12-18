@@ -36,6 +36,7 @@
     "loading": "正在加载雷达品牌...",
     "loadFailed": "无法加载雷达品牌。"
   },
+  "importPolicyNote": "每条评论都遵循{{source}}的个人数据策略：选择“脱敏”或“仅摘要”时，不保存作者；选择“脱敏”时，电子邮件、电话号码等信息会被替换，选择“仅摘要”时不保存文本。",
   "csvUpload": {
     "cancel": "取消",
     "defaultSourceHint": "用于没有渠道列的行。留空则使用“CSV 上传”。",

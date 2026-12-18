@@ -125,12 +125,14 @@ describe('WorkspaceDeleteCard', () => {
     expect(within(fields.dialog).getByRole('alert')).toHaveTextContent('Remove the email address or phone number')
   })
 
-  it('sends the slug and the reason, then says the workspace is gone for everyone and its data goes in the background', async () => {
+  // 7.614.00 (b-): the membership cache lets a member in for up to MEMBERSHIP_TTL_SECONDS more, so never "now".
+  it('sends the slug and the reason, then says when nobody can open it and that its data goes later', async () => {
     stubLocationAssign('/workspace/acme/workspace-settings')
     const { requested } = await deleteAcme()
     const done = await screen.findByRole('dialog', { name: 'Acme Outfitters is being deleted' })
     expect(requested).toHaveBeenCalledExactlyOnceWith({ confirm_slug: 'acme', legal_basis: REASON })
-    expect(done).toHaveTextContent('It is gone for every member now: nobody can open it any more.')
+    expect(done).toHaveTextContent('Within 30 seconds nobody can open it any more; a chat answer already running can '
+      + 'still finish, and a download link already given works until it expires.')
     expect(done).toHaveTextContent(/Its data is deleted in the background, starting at about .+ \(some 20 minutes from now\)\./)
     expect(screen.queryByRole('dialog', { name: 'Delete Acme Outfitters?' })).not.toBeInTheDocument()
   })

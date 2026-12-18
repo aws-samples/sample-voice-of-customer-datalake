@@ -30,6 +30,15 @@ workspace layer (shared/ws_repo.py):
   prototype pin forms, ``WS#{ws}#PINS#{form}``, the forms found through their ``FORM#pf_…`` rows in its forms
   partition (which ``feedback_forms`` exports), then (VBF-4) through its live projects' prototype rows, for a form
   the forms page deleted; the pins of the deployment's prototypes are not the workspace's;
+* from voc-aggregates (7.614.00): ``settings``, the workspace's own settings rows, each kind's partition
+  ``WS#{ws}#SETTINGS#{kind}`` (shared/workspace_settings.py ``WORKSPACE_SETTINGS_KINDS``, the kinds its delete
+  sweeps), every row of it (the design system's references too), each nested map after the projects' secret-name
+  check; never a row the workspace reads through a fallback (the deployment's ``SETTINGS#{kind}``, default's);
+* from voc-radar (7.614.00, bug 3's second patch): ``radar``, the workspace's own Radar rows, the partitions its
+  delete sweeps (jobs/workspace_delete/sweeps.py ``_radar_partitions``): its settings (``WS#{ws}#SETTINGS#radar``),
+  its scan state (``WS#{ws}#RADARSCAN``, the running scan's lock left out) and each partition its owner list names
+  (``WS#{ws}#RADAR_OWNED``), one outside the workspace skipped and counted; each nested map after the secret-name
+  check;
 * from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
   engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
   keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
@@ -62,7 +71,7 @@ from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import ENTITIES as MEMORY_ENTITIES
 from jobs.workspace_export.memory import MemorySource
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, sort_key, start
-from jobs.workspace_export.project_fields import REFUSED
+from jobs.workspace_export.project_fields import REFUSED, nested_scrubbed
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import check_cursor as check_project_walk
@@ -83,7 +92,9 @@ from shared.prototype_pins import (
     pins_pk,
 )
 from shared.prototype_validation import form_key
+from shared.radar_keys import radar_owned_pk, radar_settings_key, scan_key
 from shared.retention import ERASURE_JOB_PREFIX, REKEY_KEY_FIELD
+from shared.workspace_settings import WORKSPACE_SETTINGS_KINDS, settings_key
 from shared.ws_repo import (
     WorkspaceScope,
     WorkspaceTable,
@@ -101,10 +112,23 @@ __all__ = ['ENTITIES', 'FILE_CAP', 'ExportRefused', 'Source', 'encode_row', 'man
 #: never shifts a running export onto another: one that was past it across a deploy finishes without it (its count
 #: reads 0), one that was before it writes it. A checkpoint from before phases were named is read by the 4b order.
 #: The project entities (7.39.00) come after the memory's; the agents' (7.80.00) after the library's; the
-#: prototypes' pins (7.353.00, 3h-S7), then the engineering scope's (3g3-c part 3) last.
+#: prototypes' pins (7.353.00, 3h-S7), then the engineering scope's (3g3-c part 3); the settings (7.614.00) last, so a
+#: run resumed at any entity from an earlier release's checkpoint still writes them (handler.py ``settings_exported``).
 ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
-                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins', *ENGINEERING_ENTITIES)
+                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins', *ENGINEERING_ENTITIES,
+                   'settings', 'radar')
+#: The kinds of settings the export reads, each its own partition, in this order (7.614.00): the ones the workspace's
+#: delete sweeps (shared/workspace_settings.py).
+SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS
+#: The nested keys of the settings and Radar rows the secret-name check refused (project_fields.py ``scrubbed``).
+SETTINGS_REFUSED: Final = 'settings_secret_named_fields_refused'
+#: The Radar's fixed partitions, in order (its settings, its scan state), then the ones its owner list names.
+RADAR_STAGES: Final = ('settings', 'scan', 'owned')
+#: The scan partition's row the export leaves out: the running scan's claim (operational, as an erasure's lock is).
+RADAR_LOCK_SK: Final = 'LOCK'
+#: The owner-list entries naming a partition outside the workspace: skipped, never read, counted.
+RADAR_OUTSIDE: Final = 'radar_partitions_outside_skipped'
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
 FILE_CAP: Final = 256 * 1024 * 1024
 #: What an export never carries of a row: a hash of a person's value (it could confirm a guessed one): an erasure's
@@ -115,10 +139,8 @@ _DROPPED: Final = {'erasure_jobs': ('value_hash', 'restart_hash', REKEY_KEY_FIEL
 #: At most this many rows a feedback page (a day may hold many: the page then continues within the day).
 PAGE_LIMIT: Final = 500
 
-#: What a later phase keys by workspace (docs/multi-workspace.md, Phases): nothing of it is the workspace's yet.
-#: The projects, documents and personas are exported since 7.39.00 (projects.py); the agents and workflows since
-#: 7.80.00 (agents.py, 3g3-a).
-NOT_PER_WORKSPACE: Final = ('settings',)
+# (What a later phase keys by workspace was listed in the manifest's ``not_per_workspace``: the projects until 7.39.00,
+# the agents until 7.80.00 and the settings until 7.614.00. Nothing is left, so the manifest names none there.)
 #: Rows of the workspace an export leaves out, and why.
 NOT_EXPORTED: Final = {
     # The company memory is exported since 7.22.00 (memory.py); personal memories (since 7.22.00) and the members'
@@ -136,7 +158,10 @@ NOT_EXPORTED: Final = {
     'form_lookups': "Routing: each form's FORM# lookup row (the forms themselves are in feedback_forms).",
     'user_rows': "Routing: each member's USER# row behind their workspace list (the members are in members).",
     'category_access': ("Configuration: each member's category access (CATEGORY_ACCESS, a sub and category and "
-                        'source names), not exported, as the settings are not.'),
+                        "source names), not exported: who may see what is the members' own access, set again with "
+                        'the members where the data is imported.'),
+    'radar_bookkeeping': ("Routing: the Radar's owner list (RADAR_OWNED), which names the partitions its scans wrote; "
+                          "those partitions are in radar. Operational: the running scan's lock (RADARSCAN LOCK)."),
     'participants': ("The workspace's participant lists, people and address guards (voc-participants' LIST#, "
                      'PERSON# and EMAIL# rows) and its engagement settings and boards\' audience (SETTINGS) are not '
                      'in this release\'s export; a project\'s links to them are (project_lists).'),
@@ -160,6 +185,12 @@ EXCLUDED: Final = {
     'credentials': ("A workspace's plugin credentials (SSM Parameter Store SecureStrings) are never exported: the "
                     'export job has no permission to read them. Save them again where the data is imported.'),
     'erasure_value_hash': "An erasure job's value hashes are left out of erasure_jobs.",
+    'settings': ("settings holds the workspace's own settings rows only (WS#{ws}#SETTINGS#<kind>, every kind its "
+                 "delete removes), and radar its own Radar rows (its settings, its last scan, every partition its "
+                 "scans wrote), never one it reads through a fallback (the deployment's or the default "
+                 "workspace's): a kind the workspace never saved is not in it. No settings row holds a credential "
+                 '(those are SSM parameters, see credentials); as in the project entities, a nested key whose name '
+                 'looks like a secret is left out and counted (settings.secret_named_fields_refused).'),
     'library_passages': ("A library item's passages (LIBRARY_CHUNKS#: each an embedding and a slice of its extracted "
                          'text) are left out: derived, they are recomputed when the item is extracted again; the '
                          'text itself and the original are among the objects.'),
@@ -280,6 +311,19 @@ PRODUCT_DOCUMENTS_NOTE: Final = (
 PINS_NOT_RUN: Final = ("prototype_pins is empty here: either the workspace had no prototype pins when this export "
                        'wrote them, or the export was started by a release before 7.353.00 and had already passed the '
                        'point where the pins are written when it resumed. Export again to be sure of the pins.')
+#: What a reader of the settings should know (7.614.00).
+SETTINGS_NOTE: Final = (
+    "The workspace's own settings (settings): every row of each kind of settings it keeps, as stored (its categories, "
+    'dimensions, source policies, brand, company context and design system with its references, resolved problems, '
+    "email inbox, in-app feedback and the leadership view's baselines), its plugins being in plugin_configs. A kind it "
+    "never saved is not here: it reads the deployment's or the default workspace's, which are not its own. Its "
+    "plugins' credentials are not, nor anything the secret-name check refused (excluded.settings). Its Radar is in "
+    'radar: its settings, its last scan and every partition its scans wrote, as its owner list names them (an entry '
+    "naming another workspace's partition skipped and counted).")
+#: The manifest's settings note for an export started before 7.614.00 and resumed past the entities.
+SETTINGS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
+                           'where the settings and the Radar are written when it resumed, so settings and radar are '
+                           "empty here. Export again to include the workspace's settings.")
 #: The manifest's projects note for an export started before 7.39.00 and resumed past the project entities.
 PROJECTS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                            'where the project entities are written when it resumed, so they are empty here. Export '
@@ -334,6 +378,33 @@ def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
         check_project_walk(walk)
 
 
+def settings_partition(scope: WorkspaceScope, kind: str) -> str:
+    """The partition of one of the workspace's settings kinds (``SETTINGS_KINDS``, the delete's registry scan reading
+    each from the list its caller checked against)."""
+    return settings_key(scope.ws, kind)['pk']
+
+
+def check_radar_cursor(cursor: Mapping[str, Any], scope: WorkspaceScope) -> tuple[str, str | None]:
+    """The Radar stage a carried cursor names (the first when none) and, in the owner list's stage, the partition it
+    reached (the workspace's own, or none); ValueError for any other value, before it reaches a key."""
+    stage = cursor.get('stage', RADAR_STAGES[0])
+    if stage not in RADAR_STAGES:
+        raise ValueError('the radar cursor names no stage')
+    partition = cursor.get('partition')
+    if partition is not None and (stage != 'owned' or not isinstance(partition, str) or not scope.owns(partition)):
+        raise ValueError("the radar cursor names no partition of the workspace's")
+    return str(stage), partition
+
+
+def check_settings_cursor(cursor: Mapping[str, Any]) -> str:
+    """The settings kind a carried cursor names (the first when it names none); ValueError for any other value, a run
+    state no release wrote, before it reaches a key (``Source._settings_page``)."""
+    kind = cursor.get('kind', SETTINGS_KINDS[0])
+    if kind not in SETTINGS_KINDS:
+        raise ValueError('the settings cursor names no settings kind')
+    return str(kind)
+
+
 class ExportRefused(RuntimeError):
     """The export cannot be made complete; its message names no row and says what to do (the job row's error)."""
 
@@ -349,7 +420,7 @@ class Source:
     def __init__(self, scope: WorkspaceScope, feedback: WorkspaceTable, aggregates: WorkspaceTable,
                  workspaces: Any, memory: WorkspaceTable, projects: ProjectSource,
                  library: LibrarySource | None = None, agents: AgentsSource | None = None,
-                 engineering: EngineeringSource | None = None) -> None:
+                 engineering: EngineeringSource | None = None, radar: WorkspaceTable | None = None) -> None:
         self.scope = scope
         self._feedback = feedback
         self._aggregates = aggregates
@@ -360,6 +431,8 @@ class Source:
         self.agents = agents
         # (3g3-c part 3) none without its views, as for an older caller: then nothing engineering is read
         self.engineering = engineering or EngineeringSource(scope, None, None)
+        # (7.614.00) voc-radar's view; none for an older caller, then the Radar exports nothing
+        self._radar = radar
 
     # ── Where each entity starts ────────────────────────────────────────────────────────────────────────────
 
@@ -391,7 +464,8 @@ class Source:
     def page(self, entity: str, cursor: Mapping[str, Any]) -> Page:
         # The entities whose pages this class walks itself (a partition per day, per run, per pin form).
         own = {'feedback': self._feedback_page, 'import_runs': self._import_runs_page,
-               'prototype_pins': self._pins_page}.get(entity)
+               'prototype_pins': self._pins_page, 'settings': self._settings_page,
+               'radar': self._radar_page}.get(entity)
         if own is not None:
             return own(cursor)
         if entity in MEMORY_ENTITIES:
@@ -452,6 +526,69 @@ class Source:
                             {'start': key(summary, TABLE_KEY)}))
         last = last_key(page)
         return Page(rows, {'start': last} if last else None)
+
+    def _settings_page(self, cursor: Mapping[str, Any]) -> Page:
+        """One page of the workspace's settings (7.614.00): each kind's own partition in ``SETTINGS_KINDS``' order, a
+        page of its rows at a time, each nested map after the secret-name check (its refusals counted). The cursor names
+        the kind reached (``kind``, the first when absent) and the row after the last (``start``)."""
+        kind = check_settings_cursor(cursor)
+        page = self._aggregates.query('pk', settings_partition(self.scope, kind), **start(cursor.get('start')))
+        rows = []
+        for item in items(page):
+            row, refused = nested_scrubbed(dict(item))
+            rows.append(Row(row, {'kind': kind, 'start': key(item, TABLE_KEY)},
+                            {SETTINGS_REFUSED: refused} if refused else {}))
+        last = last_key(page)
+        if last:
+            return Page(rows, {'kind': kind, 'start': last})
+        following = SETTINGS_KINDS.index(kind) + 1
+        return Page(rows, {'kind': SETTINGS_KINDS[following], 'start': None} if following < len(SETTINGS_KINDS) else None)
+
+    def _radar_page(self, cursor: Mapping[str, Any]) -> Page:
+        """One step of the workspace's Radar (7.614.00): its settings partition, then its scan partition (the lock left
+        out), then each partition its owner list names, one entry at a time (``owned_start``), a page of its rows at a
+        time (``start``); an entry naming a partition outside the workspace, or one of the fixed ones, is skipped (the
+        first counted). Each row's nested maps after the secret-name check. Nothing without voc-radar's view."""
+        radar = self._radar
+        if radar is None:
+            return Page([], None)
+        stage, partition = check_radar_cursor(cursor, self.scope)
+        if stage != 'owned':
+            partition = (radar_settings_key('config', workspace=self.scope) if stage == 'settings'
+                         else scan_key('LAST', workspace=self.scope))['pk']
+            following = {'stage': RADAR_STAGES[RADAR_STAGES.index(stage) + 1], 'start': None}
+            return self._radar_rows(radar, partition, {'stage': stage}, cursor.get('start'), following)
+        here = {'stage': 'owned', 'owned_start': cursor.get('owned_start')}
+        if partition is None:
+            return self._radar_owned_step(radar, here)
+        return self._radar_rows(radar, partition, {**here, 'partition': partition}, cursor.get('start'),
+                                {**here, 'partition': None, 'start': None})
+
+    def _radar_owned_step(self, radar: WorkspaceTable, here: dict[str, Any]) -> Page:
+        """The owner list's next entry: the partition it names (the next step reads it), skipped when it is not the
+        workspace's (counted) or is a fixed one; None once the list is done."""
+        found = items(radar.query('pk', radar_owned_pk(self.scope), Limit=1, **start(here['owned_start'])))
+        if not found:
+            return Page([], None)
+        named, after = str(found[0].get('sk') or ''), {'stage': 'owned', 'owned_start': key(found[0], TABLE_KEY)}
+        fixed = {radar_settings_key('config', workspace=self.scope)['pk'], scan_key('LAST', workspace=self.scope)['pk'],
+                 radar_owned_pk(self.scope)}
+        if not self.scope.owns(named):
+            return Page([], {**after, 'partition': None, 'start': None}, {RADAR_OUTSIDE: 1})
+        return Page([], {**after, 'partition': None if named in fixed else named, 'start': None})
+
+    def _radar_rows(self, radar: WorkspaceTable, partition: str, here: dict[str, Any], row_start: object,
+                    done: dict[str, Any] | None) -> Page:
+        """One page of ``partition``'s rows (the scan's lock left out), then ``done``."""
+        page = radar.query('pk', partition, **start(row_start))
+        rows = []
+        for item in items(page):
+            if item.get('sk') == RADAR_LOCK_SK and partition == scan_key('LAST', workspace=self.scope)['pk']:
+                continue
+            row, refused = nested_scrubbed(dict(item))
+            rows.append(Row(row, {**here, 'start': key(item, TABLE_KEY)}, {SETTINGS_REFUSED: refused} if refused else {}))
+        last = last_key(page)
+        return Page(rows, {**here, 'start': last} if last else done)
 
     def _pins_page(self, cursor: Mapping[str, Any]) -> Page:
         """The pins of the workspace's prototype pin forms (3h-S7): its pin forms one at a time from its forms
@@ -600,7 +737,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
              completed_at: str, files: Mapping[str, list[str]], counts: Mapping[str, int],
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
              conversations: int | None, memory_exported: bool = True, projects_exported: bool = True,
-             pins_exported: bool = True, engineering: Mapping[str, Any] | None = None) -> bytes:
+             pins_exported: bool = True, engineering: Mapping[str, Any] | None = None,
+             settings_exported: bool = True) -> bytes:
     """``manifest.json``: every entity with its files and count, the counts check against the workspace's
     ``daily_total`` counters, what is not per workspace yet, not exported or excluded, the workspace's objects
     (``objects``: jobs/workspace_export/objects.py ``manifest_section``), and the memory left out (``memory_left_out``:
@@ -615,7 +753,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
     ``prototype_pins`` as not exported, and its section says so. ``engineering``: ``{exported, note}``, and when
     exported its ``objects`` (engineering.py ``EngineeringSource``, ``objects_section``: whether the engineering
     scope's data is in it, and why not); none given,
-    it is not (no engineering agents)."""
+    it is not (no engineering agents). ``settings_exported`` False (7.614.00: a run resumed past the entities from
+    an earlier release's checkpoint) lists ``settings`` as not exported, and its section says so."""
     feedback = int(counts.get('feedback', 0))
     not_exported = dict(NOT_EXPORTED)
     if not memory_exported:
@@ -624,6 +763,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         not_exported['projects'] = PROJECTS_NOT_RUN
     if not pins_exported:
         not_exported['prototype_pins'] = PINS_NOT_RUN
+    if not settings_exported:
+        not_exported['settings'] = not_exported['radar'] = SETTINGS_NOT_RUN
     document = {
         'format': 'voc-workspace-export',
         'version': 1,
@@ -648,10 +789,13 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0)),
                    'runs_not_exported': int(counts.get(AGENT_RUNS_NOT_EXPORTED, 0))},
         'prototype_pins': {'note': PINS_NOTE if pins_exported else PINS_NOT_RUN},
+        'settings': {'note': SETTINGS_NOTE if settings_exported else SETTINGS_NOT_RUN,
+                     'secret_named_fields_refused': int(counts.get(SETTINGS_REFUSED, 0)),
+                     'radar_partitions_outside_skipped': int(counts.get(RADAR_OUTSIDE, 0))},
         'engineering': dict(engineering) if engineering is not None else {'exported': False,
                                                                            'note': ENGINEERING_NOT_DEPLOYED},
-        'not_per_workspace': {name: {'status': 'not_per_workspace', 'phase': 3, 'count': 0}
-                              for name in NOT_PER_WORKSPACE},
+        # (Kept for the format's readers: nothing of a workspace is left to a later phase since 7.614.00.)
+        'not_per_workspace': {},
         'not_exported': not_exported,
         'excluded': dict(EXCLUDED),
         'objects': dict(objects),

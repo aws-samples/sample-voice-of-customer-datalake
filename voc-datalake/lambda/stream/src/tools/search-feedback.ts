@@ -545,7 +545,8 @@ function formatSingleItem(item: FeedbackItem, index: number, label?: CategoryLab
   const score = (item.sentiment_score ?? 0).toFixed(2);
   return `### Feedback #${index + 1}
 - Source: ${item.source_platform ?? 'unknown'}
-- Date: ${sourceDate}
+- Review date: ${sourceDate}
+- Imported on: ${item.date?.slice(0, 10) ?? 'N/A'}
 - Sentiment: ${item.sentiment_label ?? 'unknown'} (${score})
 - Category: ${labelled(item.category ?? 'other', label)}
 - Rating: ${item.rating ?? 'N/A'}

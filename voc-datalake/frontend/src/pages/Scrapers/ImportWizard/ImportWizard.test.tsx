@@ -26,6 +26,11 @@ vi.mock('../../../hooks/useCategories', () => ({
 }))
 const mockAfterIngest = vi.fn()
 vi.mock('../../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
+const mockRefreshHistory = vi.fn()
+vi.mock('../../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 const importRight = { allowed: true }
 vi.mock('./useCanImport', () => ({ useCanImport: () => importRight.allowed }))
 const READY = { processed: 2, ready: true, slow: false, alreadyImported: false, stillProcessing: false,
@@ -154,7 +159,10 @@ describe('ImportWizard: reviews or tickets', () => {
   })
 
   it('imports through the CSV import with the wizard mapping and a tag', async () => {
+    mockRefreshHistory.mockReset()
     await importReviews(await upload(REVIEWS, 'reviews.csv'))
+    // 7.614.00 (b-): the history holds the run when the import ends, fresh on the way back to Data sources.
+    expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith()
     const sent = sentFetchApiBody('/scrapers/manual/csv-upload', 'POST')
     expect(sent).toMatchObject({ csv_text: REVIEWS, delimiter: ';', date_order: 'dmy',
       mapping: { Comment: 'open_text', Product: 'dimension:product', Stars: 'rating_1_10', Email: 'email' } })

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { at } from '@test/defined'
+import { importPolicyNote } from '@test/importPolicyNote'
 import ManualImportModal from './ManualImportModal'
 import { useManualImportStore } from '../../store/manualImportStore'
 import { ApiError } from '../../lib/errors'
@@ -26,7 +27,15 @@ vi.mock('../../api/scrapersApi', () => ({
 }))
 // The refresh after a successful import (its own behaviour: api/invalidateFeedbackData.test.ts).
 const mockAfterIngest = vi.fn()
+// The policy note's source label (hooks/useDisplayLabels, tested on its own): no QueryClient in these tests.
+vi.mock('../../hooks/useDisplayLabels', () => ({ useDisplayLabels: () => ({ source: () => 'Manual import' }) }))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
+// The import history's refresh when an import ends (its own behaviour: api/importHistoryApi.test.ts).
+const mockRefreshHistory = vi.fn()
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 
 /** Render the modal and click the button whose accessible name matches `name`. */
 async function renderAndClick(name: RegExp) {
@@ -93,6 +102,12 @@ describe('ManualImportModal', () => {
       render(<ManualImportModal />)
 
       expect(screen.getByPlaceholderText(SOURCE_URL_PLACEHOLDER)).toBeInTheDocument()
+    })
+
+    it('says under the paste box that a Redact or Summary only source keeps no author (7.614.00)', () => {
+      render(<ManualImportModal />)
+      expect(screen.getByText(importPolicyNote())).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: /paste reviews/i })).toHaveAccessibleDescription(importPolicyNote())
     })
 
     it('renders paste reviews textarea', () => {
@@ -405,6 +420,19 @@ describe('ManualImportModal', () => {
         + 'Send just those again to import them.')
       expect(screen.getByText('1 review imported.')).toBeInTheDocument()
       expect(useManualImportStore.getState()).toMatchObject({ isModalOpen: true, step: 'input', sourceUrl: 'https://example.com/reviews', parsedReviews: [] })
+    })
+
+    // 7.614.00 (b-): the history behind the dialog shows the run when the import ends, not only once it closes.
+    it.each([
+      ['done', () => { mockConfirmManualImport.mockResolvedValue({ success: true, imported_count: 1 }) }],
+      ['failed', () => { mockConfirmManualImport.mockRejectedValue(new Error('Network error')) }],
+    ])('refreshes the import history when an import ends %s', async (_case, answer) => {
+      mockRefreshHistory.mockReset()
+      answer()
+
+      await clickImportOne()
+
+      await waitFor(() => { expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith() })
     })
 
     it('shows error when confirm fails', async () => {

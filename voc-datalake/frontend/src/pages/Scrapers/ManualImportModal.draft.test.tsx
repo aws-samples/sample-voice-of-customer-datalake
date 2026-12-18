@@ -10,7 +10,13 @@ import ManualImportModal from './ManualImportModal'
 import { MANUAL_IMPORT_MAX_CHARACTERS, useManualImportStore } from '../../store/manualImportStore'
 
 vi.mock('../../api/scrapersApi', () => ({ scrapersApi: {} }))
+// The policy note's source label (hooks/useDisplayLabels, tested on its own): no QueryClient in these tests.
+vi.mock('../../hooks/useDisplayLabels', () => ({ useDisplayLabels: () => ({ source: () => 'Manual import' }) }))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => vi.fn() }))
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => vi.fn(),
+}))
 
 const URL = 'https://shop.example.com/reviews'
 

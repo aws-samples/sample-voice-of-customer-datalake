@@ -202,10 +202,13 @@ class TestAnyOtherWorkspacesExport:
         assert manifest['entities']['engineering']['count'] == 0
 
 
-def test_the_engineering_entities_come_last():
-    """Appended after every earlier entity, so a running export's checkpoint never shifts onto another."""
+def test_the_engineering_entities_come_after_every_earlier_one_and_the_settings_after_them():
+    """Each appended after every earlier entity, so a running export's checkpoint never shifts onto another: the
+    engineering ones (3g3-c), then the settings and the Radar (7.614.00)."""
     from jobs.workspace_export import entities
-    assert entities.ENTITIES[-2:] == engineering_entities.ENTITIES == ('engineering', 'engineering_objects')
+    assert (entities.ENTITIES[-4:-2], entities.ENTITIES[-2:]) == (
+        engineering_entities.ENTITIES, ('settings', 'radar')) == (('engineering', 'engineering_objects'),
+                                                                  ('settings', 'radar'))
 
 
 @pytest.mark.parametrize('old', [{'phase': 'engineering_objects', 'cursor': {'after': f'ws/{WS}/reports/weekly.md'}},

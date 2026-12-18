@@ -250,7 +250,7 @@ export default function Projects() {
           {t('newProject')}
         </button>
       </div>
-      <DeploymentDataNotice />
+      <DeploymentDataNotice projects />
 
       <CreateProjectModal
         isOpen={showCreate}

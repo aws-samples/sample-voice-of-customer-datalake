@@ -15,7 +15,10 @@ import { harness, silenceConsole } from './__fixtures__/harness.js';
 silenceConsole();
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
-const member = (...members: string[]): WorkspaceMembership => ({ isMember: (ws, sub) => Promise.resolve(ws === WS && members.includes(sub)) });
+const member = (...members: string[]): WorkspaceMembership => ({
+  isMember: (ws, sub) => Promise.resolve(ws === WS && members.includes(sub)),
+  isActive: (ws) => Promise.resolve(ws === WS),
+});
 const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
 
 async function scopeSeen(options: { ws?: string; membership?: WorkspaceMembership; sessions?: boolean; claims?: Record<string, string> }) {

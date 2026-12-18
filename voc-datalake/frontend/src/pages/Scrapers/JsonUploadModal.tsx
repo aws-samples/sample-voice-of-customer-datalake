@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrapersApi } from '../../api/scrapersApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import {
   filePositions, parseJsonFeedback, downloadJsonTemplate, validateFileBasics,
@@ -20,6 +21,7 @@ import SourceDialogHeader from './SourceDialogHeader'
 import JsonSkippedItems from './JsonSkippedItems'
 import UnredactedRows from './UnredactedRows'
 import RadarSourcePicker from './RadarSourcePicker'
+import ImportPolicyNote from './ImportPolicyNote'
 import { useRadarBrandLabel } from './useRadarBrands'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
 
@@ -74,6 +76,7 @@ function FormatGuide() {
         <p><span className="font-medium text-text">timestamp</span> — {t('jsonUpload.fieldTimestamp')}</p>
         <p><span className="text-muted">{t('jsonUpload.optionalFields')}</span></p>
         <p className="text-muted">{t('jsonUpload.templateNote')}</p>
+        <ImportPolicyNote className="text-muted" />
       </div>
     </div>
   )
@@ -216,6 +219,7 @@ export default function JsonUploadModal({
   const [radarKey, setRadarKey] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const invalidateFeedbackData = useInvalidateFeedbackData()
+  const refreshImportHistory = useRefreshImportHistory()
 
   const reset = useCallback(() => {
     setItems([]); setSkipped([]); setValidationErrors([]); setFileName(null)
@@ -288,6 +292,7 @@ export default function JsonUploadModal({
       setUploadError(err instanceof Error ? err.message : 'Import failed')
     } finally {
       setIsUploading(false)
+      refreshImportHistory() // the upload's run, done or failed, behind the dialog still open
     }
   }
 

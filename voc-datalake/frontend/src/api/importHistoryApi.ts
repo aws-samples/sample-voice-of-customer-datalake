@@ -8,6 +8,8 @@
  *
  * @module api/importHistoryApi
  */
+import { useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { fetchApi } from './client'
 import { withDefaults } from './lenientFields'
@@ -68,6 +70,16 @@ export function normalizeImportRunDetail(raw: unknown): ImportRunDetail | null {
 
 export const importHistoryKey = () => ['import-history'] as const
 export const importRunKey = (runId: string) => ['import-history', 'run', runId] as const
+
+/**
+ * Refresh the import history (every page and run of it) the moment an import ends, done or failed: each upload is a
+ * run of its own (docs/import-history.md), and the history behind a dialog left open shows it then, not only once
+ * the dialog closes (7.614.00).
+ */
+export function useRefreshImportHistory(): () => void {
+  const queryClient = useQueryClient()
+  return useCallback(() => { void queryClient.invalidateQueries({ queryKey: importHistoryKey() }) }, [queryClient])
+}
 
 const IMPORT_HISTORY_PAGE_SIZE = 25
 

@@ -15,7 +15,13 @@ const confirm = vi.fn<(...args: unknown[]) => unknown>()
 vi.mock('../../api/scrapersApi', () => ({
   scrapersApi: { confirmManualImport: (...args: unknown[]) => confirm(...args) },
 }))
+// The policy note's source label (hooks/useDisplayLabels, tested on its own): no QueryClient in these tests.
+vi.mock('../../hooks/useDisplayLabels', () => ({ useDisplayLabels: () => ({ source: () => 'Manual import' }) }))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => vi.fn() }))
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => vi.fn(),
+}))
 
 const SENTENCE = 'This paste was imported already. To import a new copy, paste the reviews again.'
 const importedAgain = (imported?: { count: number; at: string }) =>

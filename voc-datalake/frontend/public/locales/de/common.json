@@ -196,6 +196,7 @@
     },
     "sharedData": "Jeder Arbeitsbereich hat sein eigenes Feedback, eigene Dashboards, eine eigene Marke, eigene gelöste Probleme, Kategorien, Dimensionen, Quellrichtlinien, Assistenten-Unterhaltungen, Erinnerungen, Dokumentenbibliothek und Radar, und die Plugins, die seine Admins einschalten, sammeln Feedback in ihn. Projekte, Personen, Agenten, das Briefing auf der Startseite und die übrigen Einstellungen werden weiterhin von allen Arbeitsbereichen geteilt.",
     "deploymentShared": "Projekte, Personen, Agenten, Unternehmenseinstellungen und das Briefing auf der Startseite werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Was Sie hier sehen und anlegen, gehört nicht nur {{name}}.",
+    "deploymentSharedNoProjects": "Personen, Agenten, Unternehmenseinstellungen und das Briefing auf der Startseite werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Was Sie hier sehen und anlegen, gehört nicht nur {{name}}.",
     "sharedUntilSwitched": "Projekte, Personen und Agenten werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Tun Sie dies außerhalb eines Arbeitsbereichs oder im Standardarbeitsbereich.",
     "sharedInEveryWorkspace": "Personen und Agenten werden bis zur Aktivierung der Arbeitsbereiche im gesamten Deployment geteilt: Führen Sie dies außerhalb eines Arbeitsbereichs aus.",
     "sharedUntilSwitchedMoved": "Projekte, Personen und Agenten werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Tun Sie dies im Standardarbeitsbereich.",
@@ -359,7 +360,7 @@
       "confirm": "Arbeitsbereich löschen",
       "deleting": "Wird gelöscht…",
       "doneTitle": "{{name}} wird gelöscht",
-      "doneGone": "Er ist jetzt für alle Mitglieder verschwunden: Niemand kann ihn mehr öffnen.",
+      "doneGone": "Innerhalb von {{seconds}} Sekunden kann niemand mehr den Arbeitsbereich öffnen; eine bereits laufende Chat-Antwort kann noch zu Ende laufen, und ein bereits ausgegebener Download-Link funktioniert, bis er abläuft.",
       "doneBackground": "Seine Daten werden im Hintergrund gelöscht, beginnend in etwa 20 Minuten.",
       "doneBackgroundAt": "Seine Daten werden im Hintergrund gelöscht, beginnend gegen {{time}} (in etwa 20 Minuten).",
       "leave": "Zu meinen Arbeitsbereichen"

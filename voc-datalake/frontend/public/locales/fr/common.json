@@ -199,6 +199,7 @@
     },
     "sharedData": "Chaque espace de travail a ses propres retours, tableaux de bord, marque, problèmes résolus, catégories, dimensions, politiques des sources, conversations avec l’assistant, mémoire, bibliothèque de documents et Radar, et les plugins qu’activent ses administrateurs y collectent des retours. Les projets, les personnes, les agents, le brief de l’accueil et les autres paramètres restent partagés par tous les espaces de travail.",
     "deploymentShared": "Les projets, les personnes, les agents, les paramètres de l’entreprise et le brief de l’accueil sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : ce que vous voyez et créez ici n’appartient pas qu’à {{name}}.",
+    "deploymentSharedNoProjects": "Les personnes, les agents, les paramètres de l’entreprise et le brief de l’accueil sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : ce que vous voyez et créez ici n’appartient pas qu’à {{name}}.",
     "sharedUntilSwitched": "Les projets, les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le hors d’un espace de travail ou dans l’espace de travail par défaut.",
     "sharedInEveryWorkspace": "Les personnes et les agents sont partagés dans tout le déploiement jusqu'à l'activation des espaces de travail : faites-le en dehors d'un espace de travail.",
     "sharedUntilSwitchedMoved": "Les projets, les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le dans l’espace de travail par défaut.",
@@ -362,7 +363,7 @@
       "confirm": "Supprimer l’espace de travail",
       "deleting": "Suppression…",
       "doneTitle": "{{name}} est en cours de suppression",
-      "doneGone": "Il n’est plus accessible à aucun membre : plus personne ne peut l’ouvrir.",
+      "doneGone": "D’ici {{seconds}} secondes, plus personne ne pourra l’ouvrir ; une réponse du chat déjà en cours peut encore aboutir, et un lien de téléchargement déjà fourni fonctionne jusqu’à son expiration.",
       "doneBackground": "Ses données sont supprimées en arrière-plan ; cela commence dans une vingtaine de minutes.",
       "doneBackgroundAt": "Ses données sont supprimées en arrière-plan à partir d’environ {{time}} (dans une vingtaine de minutes).",
       "leave": "Aller à mes espaces de travail"

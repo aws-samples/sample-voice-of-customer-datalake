@@ -167,6 +167,19 @@ def is_current_member(ws: str, sub: str) -> bool:
     return current_role(ws, sub) is not None
 
 
+def is_live_workspace(ws: str, public_error: str) -> bool:
+    """Whether ``ws`` is an active workspace (its ``META``, read strongly consistent: shared/workspace.py
+    ``is_active``), no membership and no platform admin's entry read: a read that answers a platform admin outside
+    their memberships with nothing of theirs (api/chat_handler.py ``_reading_caller``) still answers a deleted or
+    unknown workspace with the one 404, as every workspace route does (7.614.00). A failed read raises
+    ``ServiceError(public_error)``, the AWS error kept in the log; ``ConfigurationError`` without the table."""
+    try:
+        return is_active(_workspaces_table(), ws)
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Error reading the workspace status')
+        raise ServiceError(public_error) from exc
+
+
 def current_role(ws: str, sub: str) -> str | None:
     """``sub``'s role in ``ws`` now (``stored_role``), or None for a non-member or a workspace that is not active (its
     ``META`` read only for a member). Read strongly consistent, as ``is_current_member``."""

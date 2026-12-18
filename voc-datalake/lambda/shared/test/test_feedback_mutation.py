@@ -208,6 +208,7 @@ class TestCharBudgetArithmetic:
 ITEM = {
     'source_platform': 'web',
     'source_created_at': '2025-03-04T10:00:00Z',
+    'date': '2025-03-06T00:00:00Z',  # longer than a day, so the record's [:10] is pinned
     'sentiment_label': 'negative',
     'sentiment_score': -0.5,
     'category': 'delivery',
@@ -222,7 +223,7 @@ ITEM = {
 def _record(original_text: str = 'Late again', tail: str = '\n\n\n') -> str:
     return (
         # Sources and categories by their labels (never the ids: shared/prompt_labels.py).
-        '\n### Review 1\n- Source: Web\n- Date: 2025-03-04\n'
+        '\n### Review 1\n- Source: Web\n- Review date: 2025-03-04\n- Imported on: 2025-03-06\n'
         '- Sentiment: negative (score: -0.50)\n- Category: Delivery\n- Rating: 2/5\n'
         '- Urgency: high\n- Customer Type: advocate\n- Journey Stage: usage\n'
         f'- Full Text: "{original_text}"\n{tail}'
@@ -383,7 +384,8 @@ class TestContextDefaults:
 
 
 BARE_RECORD = (
-    '\n### Review {n}\n- Source: Unknown\n- Date: N/A\n- Sentiment: unknown (score: 0.00)\n'
+    '\n### Review {n}\n- Source: Unknown\n- Review date: N/A\n- Imported on: N/A\n'
+    '- Sentiment: unknown (score: 0.00)\n'
     '- Category: Other\n- Rating: N/A/5\n- Urgency: low\n- Customer Type: unknown\n'
     '- Journey Stage: unknown\n- Full Text: ""\n\n\n\n'
 )

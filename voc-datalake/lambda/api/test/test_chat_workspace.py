@@ -63,8 +63,9 @@ def test_a_workspace_the_caller_is_not_a_member_of_is_the_one_404(lambda_context
 def test_a_platform_admin_outside_their_memberships_reads_an_empty_list_never_elevated(lambda_context):
     """7.49.00: a platform admin who entered a workspace (the console's Enter, or a direct link) gets 200 and an empty
     list there, as the stream Lambda answers their runs and saves nothing for them (session/workspace-member.ts
-    resolveSessionOwner): never elevated, so no live check, no audit row and nothing read or written; a conversation
-    by id is the one conversation 404, and a write still the workspace 404."""
+    resolveSessionOwner): never elevated, so no live check, no audit row, nothing written and no read beyond the
+    resolver's and one META status read (7.614.00); a conversation by id is the one conversation 404, and a write
+    still the workspace 404."""
     from shared import platform_admin_gate
     from shared.test.cognito_doubles import live_cognito
 
@@ -304,3 +305,44 @@ def test_a_removed_members_conversations_stay_findable_through_the_list(lambda_c
         finally:
             sys.modules.pop(backfill.__name__, None)
         assert [line.split()[:2] for line in missing] == [[WS_B, f'sub-{B_MARK}-bea']]
+
+
+@pytest.mark.parametrize('ws', ['ws_01JCJNPR0000000000000000J9', WS_B], ids=['made-up', 'deleting'])
+def test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404(lambda_context, ws):
+    """7.614.00 (b-): the empty list is for a platform admin in a live workspace they are not a member of; one that
+    is being deleted or never existed is the one 404, as every workspace route answers, and nothing is written."""
+    from shared import platform_admin_gate
+    from shared.test.cognito_doubles import live_cognito
+
+    caller = {**ADA, 'cognito:groups': '[platform-admins, users]'}
+    cognito = live_cognito(groups=('platform-admins', 'users'), sub='sub-ada')
+    with chat_world(lambda_context) as world, patch.object(platform_admin_gate, 'get_cognito_idp_client',
+                                                            return_value=cognito):
+        if ws == WS_B:
+            workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+            workspaces.update_item(Key={'pk': f'WS#{WS_B}', 'sk': 'META'}, UpdateExpression='SET #s = :s',
+                                   ExpressionAttributeNames={'#s': 'status'},
+                                   ExpressionAttributeValues={':s': 'deleting'})
+        before = _rows()
+        assert world.call('GET', '/chat/conversations/_list', ws=ws, caller=caller) == (
+            404, {'success': False, 'error': 'Workspace not found'})
+        assert _rows() == before
+    cognito.admin_list_groups_for_user.assert_not_called()
+
+
+def test_a_failed_status_read_for_a_platform_admin_is_the_routes_service_error(lambda_context):
+    """7.614.00: the platform admin's status read failing is the route's own 500, the AWS error kept in the log."""
+    from shared import platform_admin_gate
+    from shared import request_workspace as request_workspace_module
+    from shared.test.cognito_doubles import live_cognito
+
+    caller = {**ADA, 'cognito:groups': '[platform-admins, users]'}
+    cognito = live_cognito(groups=('platform-admins', 'users'), sub='sub-ada')
+    throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'slow down'}},
+                            'GetItem')
+    with chat_world(lambda_context) as world, patch.object(platform_admin_gate, 'get_cognito_idp_client',
+                                                            return_value=cognito), \
+            patch.object(request_workspace_module, 'is_active', side_effect=throttled):
+        status, body = world.call('GET', '/chat/conversations/_list', ws=WS_B, caller=caller)
+    assert (status, body.get('success')) == (500, False)
+    assert 'slow down' not in str(body)

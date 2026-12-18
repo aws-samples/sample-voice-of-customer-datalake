@@ -4,11 +4,13 @@
  * says that the delete is permanent and cannot be undone and what it removes, and points to the export above; Delete
  * workspace opens the confirmation (DeleteWorkspaceDialog.tsx), which sends `POST /me/workspaces/current/delete`.
  *
- * On its 202 the workspace is gone for every member at once and its data is deleted in the background once the job's
- * fence (about 20 minutes) has passed: a last dialog says so, and its one button leaves with a full page load to `/`,
- * as leaving a workspace does (Members), which also empties every cache. Before it goes, this tab remembers the
- * workspace as refused (refusedWorkspaces.ts: `GET /me/workspaces` still lists it until the job removes its rows, and
- * the gate must not offer it or move back into it) and this browser forgets the workspace's own saved records.
+ * On its 202 nobody can open the workspace within the API's membership window (MEMBERSHIP_TTL_SECONDS, 7.614.00; a
+ * chat answer already running and a link already given outlive it, as the dialog says) and its data is deleted in
+ * the background once the job's fence (about 20 minutes) has passed: a last dialog says so, and its one button leaves
+ * with a full page load to `/`, as leaving a workspace does (Members), which also empties every cache. Before it
+ * goes, this tab remembers the workspace as refused (refusedWorkspaces.ts: `GET /me/workspaces` still lists it until
+ * the job removes its rows, and the gate must not offer it or move back into it) and this browser forgets the
+ * workspace's own saved records.
  *
  * @module pages/WorkspaceSettings/WorkspaceDeleteCard
  */
@@ -17,7 +19,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import ModalShell from '../../components/ModalShell/ModalShell'
-import { workspaceDeleteApi } from '../../api/workspaceDeleteApi'
+import { MEMBERSHIP_TTL_SECONDS, workspaceDeleteApi } from '../../api/workspaceDeleteApi'
 import type { WorkspaceDelete } from '../../api/workspaceDeleteApi'
 import { formatTime } from '../../utils/dateUtils'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -81,7 +83,8 @@ export default function WorkspaceDeleteCard({ workspace }: Readonly<{ workspace:
   )
 }
 
-/** The last word: the workspace is gone for everyone, its data goes in the background; the one way on is to leave. */
+/** The last word: nobody can open it within MEMBERSHIP_TTL_SECONDS, its data goes in the background; the one way on is
+ *  to leave. */
 function WorkspaceDeletedDialog({ name, deleted, onLeave }: Readonly<{ name: string; deleted: WorkspaceDelete; onLeave: () => void }>) {
   const { t, i18n } = useTranslation()
   const titleId = useId()
@@ -93,7 +96,7 @@ function WorkspaceDeletedDialog({ name, deleted, onLeave }: Readonly<{ name: str
         <h2 id={titleId} className="dialog-title">{t('workspaces.delete.doneTitle', { name })}</h2>
       </div>
       <div className="dialog-body space-y-2" role="status">
-        <p className="text-sm text-text">{t('workspaces.delete.doneGone')}</p>
+        <p className="text-sm text-text">{t('workspaces.delete.doneGone', { seconds: MEMBERSHIP_TTL_SECONDS })}</p>
         <p className="text-sm text-muted">
           {time === '' ? t('workspaces.delete.doneBackground') : t('workspaces.delete.doneBackgroundAt', { time })}
         </p>

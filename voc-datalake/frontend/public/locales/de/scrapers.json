@@ -36,6 +36,7 @@
     "loading": "Radar-Marken werden geladen...",
     "loadFailed": "Die Radar-Marken konnten nicht geladen werden."
   },
+  "importPolicyNote": "Jede Bewertung folgt der Datenschutzrichtlinie von {{source}}: Bei „Schwärzen“ oder „Nur Zusammenfassung“ wird der Autor nicht gespeichert; bei „Schwärzen“ werden E-Mail-Adressen, Telefonnummern und ähnliche Angaben ersetzt, und „Nur Zusammenfassung“ speichert keinen Text.",
   "csvUpload": {
     "cancel": "Abbrechen",
     "defaultSourceHint": "Für Zeilen ohne Kanalspalte. Leer lassen für „CSV-Upload“.",

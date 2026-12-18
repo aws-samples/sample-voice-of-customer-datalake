@@ -23,6 +23,11 @@ vi.mock('../../api/scrapersApi', () => ({
   },
 }))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => vi.fn() }))
+const mockRefreshHistory = vi.fn()
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 
 const CSV = 'id,text\n1,"Great app"\n2,"Login fails"\n'
 const MAPPING = { id: 'id', text: 'text' }
@@ -84,6 +89,17 @@ describe('CsvUploadModal with a dataset name', () => {
     })))
     expect(await screen.findByText(/1 stored row updated\./)).toBeInTheDocument()
     expect(screen.getByText(/1 unchanged row skipped\./)).toBeInTheDocument()
+  })
+
+  it('refreshes the import history after the confirmed upload, never after the preview (7.614.00)', async () => {
+    const user = await openWithDataset()
+    await user.click(screen.getByRole('button', { name: 'Preview changes' }))
+    const confirm = await screen.findByRole('button', { name: 'Import and update' })
+    expect(mockRefreshHistory).not.toHaveBeenCalled()
+
+    await user.click(confirm)
+
+    await waitFor(() => { expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith() })
   })
 
   it('goes back to the form from the preview without uploading', async () => {

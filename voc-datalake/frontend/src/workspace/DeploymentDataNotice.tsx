@@ -7,26 +7,38 @@
  * so per workspace (`GET /me/workspaces/current` `deployment_shared`, lambda/api/workspaces_handler.py), so the rule
  * lives there once; this note renders nothing outside a workspace, until the server answers, or when it says no.
  *
+ * With the projects' switch on (`projects_shared: false` beside `deployment_shared: true`, sharedUntilSwitched.ts
+ * `useProjectsSplit`) the projects are the workspace's own: the note names the other shared stores only, and the
+ * projects' own pages (`projects`) carry none (7.614.00).
+ *
  * @module workspace/DeploymentDataNotice
  */
 import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
 import Notice from '../components/Notice/Notice'
 import { useCurrentWorkspace } from './currentWorkspace'
-import { useDeploymentShared } from './sharedUntilSwitched'
+import { useDeploymentShared, useProjectsSplit } from './sharedUntilSwitched'
 
-export default function DeploymentDataNotice() {
+interface DeploymentDataNoticeProps {
+  /** On a page that shows the projects alone (Projects, a project's detail): no note once they are the workspace's. */
+  readonly projects?: boolean
+}
+
+export default function DeploymentDataNotice({ projects = false }: DeploymentDataNoticeProps) {
   const { t } = useTranslation()
   const workspace = useCurrentWorkspace()
   const shared = useDeploymentShared()
-  if (workspace === null || !shared) return null
+  const split = useProjectsSplit()
+  if (workspace === null || !shared || (split && projects)) return null
   return (
     <Notice
       variant="banner"
       tone="warn"
       role="note"
       icon={Info}
-      text={t('workspaces.deploymentShared', { name: workspace.name })}
+      text={split
+        ? t('workspaces.deploymentSharedNoProjects', { name: workspace.name })
+        : t('workspaces.deploymentShared', { name: workspace.name })}
     />
   )
 }

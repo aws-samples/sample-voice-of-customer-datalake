@@ -83,6 +83,8 @@ from jobs.workspace_export.entities import (
     ExportRefused,
     Source,
     check_pins_cursor,
+    check_radar_cursor,
+    check_settings_cursor,
     encode_row,
     manifest,
 )
@@ -146,6 +148,8 @@ AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
 #: only for the engineering scope's own workspace.
 ENGINEERING_TABLE: Final = os.environ.get('ENGINEERING_TABLE', '')
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
+#: voc-radar (7.614.00, entities.py ``radar``): the workspace's own Radar rows.
+RADAR_TABLE: Final = os.environ.get('RADAR_TABLE', '')
 
 #: Hand over to a fresh invocation when less than this remains (the 15-minute timeout's reserve: a part of up to
 #: 64 MB, the work objects, the progress write and the invoke all fit in it).
@@ -268,6 +272,9 @@ class RunState:
     #: checkpoint without the flag whose counts name no pins (from before 7.353.00, or one that found none: its
     #: manifest's note then says the pins may be incomplete, ``from_event``).
     pins_exported: bool = True
+    #: Whether this run writes the settings (7.614.00): False for one resumed past the entities from a checkpoint of an
+    #: earlier release (its manifest then says the settings are not in it).
+    settings_exported: bool = True
     #: (3g3-c part 4) The engineering objects' copy, as ``objects``' (its last key handled, bytes, skips and rates):
     #: the ``engineering_objects`` phase's checkpoint.
     engineering_objects: ObjectsState = field(default_factory=ObjectsState)
@@ -304,6 +311,9 @@ class RunState:
         # otherwise it either passed them (from before 7.353.00) or found none: the manifest's note is true either way.
         written = 'prototype_pins' in mapping_or_empty(carried.get('counts'), 'counts')
         pins = flag_or(carried.get('pins_exported'), 'pins_exported', default=phase in ENTITIES or written)
+        # A checkpoint from before 7.614.00 carries no such flag: at any entity it reaches the settings (the last one);
+        # past the entities it passed them.
+        settings = flag_or(carried.get('settings_exported'), 'settings_exported', default=phase in ENTITIES)
         upload_id = carried.get('upload_id', '')
         if not isinstance(upload_id, str):
             raise ValueError('upload_id is not an upload id')
@@ -318,6 +328,10 @@ class RunState:
             check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
         if phase == 'prototype_pins' and isinstance(cursor, Mapping):
             check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
+        if phase == 'settings' and isinstance(cursor, Mapping):
+            check_settings_cursor(cursor)  # the settings kind its cursor names (entities.py, 7.614.00)
+        if phase == 'radar' and isinstance(cursor, Mapping):
+            check_radar_cursor(cursor, scope)  # the Radar stage and partition its cursor names (entities.py, 7.614.00)
         listed = ENGINEERING_OBJECTS in mapping_or_empty(carried.get('counts'), 'counts')
         # (the run state's own ``engineering_objects`` checkpoint: written by 7.509.00 and later, ``to_json``)
         if 'engineering_objects' not in carried and PHASES.index(phase) >= PHASES.index(ENGINEERING_OBJECTS) and (
@@ -333,6 +347,7 @@ class RunState:
         return cls(
             engineering_objects=engineering_objects,
             memory_exported=exported, conversations_counted=counted, projects_exported=projects, pins_exported=pins,
+            settings_exported=settings,
             conversation_count=carried_state(carried.get('conversation_count'), scope),
             generation=count_of(carried['generation'], 'generation'), upload_id=upload_id, part=part,
             zip_state=ZipState.from_json(dict(mapping_or_empty(carried.get('zip'), 'zip')) or None),
@@ -359,6 +374,7 @@ class RunState:
                 'conversation_count': dict(self.conversation_count),
                 'conversations_counted': self.conversations_counted,
                 'projects_exported': self.projects_exported, 'pins_exported': self.pins_exported,
+                'settings_exported': self.settings_exported,
                 'engineering_objects': self.engineering_objects.to_json()}
 
 
@@ -397,7 +413,8 @@ class ExportRun:
         self.source = Source(scope, ingest_table(scope, resource, FEEDBACK_TABLE), self.jobs, self.workspaces,
                              ingest_table(scope, resource, MEMORY_TABLE), projects,
                              LibrarySource(scope, ingest_table(scope, resource, PROJECTS_TABLE)),
-                             AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering)
+                             AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering,
+                             ingest_table(scope, resource, RADAR_TABLE) if RADAR_TABLE else None)
         # voc-conversations through the workspace's view (shared/ingest_tables.py: ``ws_table`` in a workspace).
         self.conversations = ConversationCount(scope, ingest_table(scope, resource, CONVERSATIONS_TABLE))
         self.objects = ExportObjects(scope, s3, RAW_DATA_BUCKET)
@@ -668,7 +685,7 @@ class ExportRun:
             objects=manifest_section(self.run.counts.get(OBJECTS, 0), self.run.objects),
             memory_left_out=self._memory_left_out(), memory_exported=self.run.memory_exported,
             conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported,
-            pins_exported=self.run.pins_exported,
+            pins_exported=self.run.pins_exported, settings_exported=self.run.settings_exported,
             engineering=self._engineering_section()))
         self._close(entry)
         exported = self.run.counts.get('feedback', 0)

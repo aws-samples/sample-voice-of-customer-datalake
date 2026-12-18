@@ -1,17 +1,16 @@
 import { Loader2, AlertCircle, AlertTriangle, CalendarClock, CheckCircle, Plus, ArrowLeft, Upload, ClipboardPaste } from 'lucide-react'
-import {
-  useEffect, useId, useRef, useCallback, useState,
-} from 'react'
+import { useEffect, useId, useRef, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrapersApi } from '../../api/scrapersApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import { ApiError } from '../../lib/errors'
 import { MANUAL_IMPORT_MAX_CHARACTERS as MAX_CHARACTERS, useManualImportStore } from '../../store/manualImportStore'
 import ParsedReviewCard from './ParsedReviewCard'
 import LeftOutNotice from './ManualImportLeftOut'
 import AlreadyImportedNotice from './ManualImportAlready'
-import { alreadyImportedOf } from './pasteImportedAlready'
-import type { AlreadyImported } from './pasteImportedAlready'
+import { alreadyImportedOf, type AlreadyImported } from './pasteImportedAlready'
+import ImportPolicyNote from './ImportPolicyNote'
 import type { LeftOut } from './ManualImportLeftOut'
 import { countDefaultedDates, countMissingDates, leftOutNames } from './scraper-helpers'
 import ModalShell from '../../components/ModalShell/ModalShell'
@@ -96,7 +95,7 @@ function InputStep({ leftOut, already }: Readonly<{ leftOut: LeftOut | null; alr
           </span>
         </div>
         <textarea
-          id={`${id}-text`}
+          id={`${id}-text`} aria-describedby={`${id}-policy`}
           required
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
@@ -104,9 +103,8 @@ function InputStep({ leftOut, already }: Readonly<{ leftOut: LeftOut | null; alr
           rows={12}
           className={`input resize-none ${isOverLimit ? 'border-danger' : ''}`}
         />
-        {isOverLimit ? <p className="mt-1 text-sm text-danger">
-          {t('manualImport.exceedsMax', { max })}
-        </p> : null}
+        {isOverLimit ? <p className="mt-1 text-sm text-danger">{t('manualImport.exceedsMax', { max })}</p> : null}
+        <ImportPolicyNote id={`${id}-policy`} className="mt-1 text-xs text-muted" />
       </div>
 
       {processingError != null && processingError !== '' ? <div className="p-3 bg-danger-subtle border border-danger/30 rounded-lg text-sm text-danger flex items-start gap-2">
@@ -287,6 +285,7 @@ export default function ManualImportModal() {
   } = useManualImportStore()
   const draftPresent = hasDraft({ sourceUrl, rawText, parsedReviews })
   const invalidateFeedbackData = useInvalidateFeedbackData()
+  const refreshImportHistory = useRefreshImportHistory()
 
   const pollIntervalRef = useRef<number | null>(null)
   // State (not a ref): the value is read during render to drive the disabled +
@@ -417,7 +416,7 @@ export default function ManualImportModal() {
         setAlready(first)
       }
     } finally {
-      setIsConfirming(false)
+      setIsConfirming(false); refreshImportHistory() // the paste's run, done or failed, behind the dialog still open
     }
   }
 

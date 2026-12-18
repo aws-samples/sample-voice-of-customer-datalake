@@ -10,6 +10,7 @@
  */
 import { allProjectDetailsKey, projectKey, projectsKey } from '../../api/projectQueryKeys'
 import { feedbackFormsKey } from '../../api/feedbackFormQueryKeys'
+import { importHistoryKey } from '../../api/importHistoryApi'
 import { CATEGORY_CHANGE_KEYS } from '../../api/feedbackCategoryApi'
 import { userCategoryAccessKey } from '../../api/categoryAccessApi'
 import { productContextKey } from '../../pages/ProjectDetail/useProjectData'
@@ -46,6 +47,8 @@ export const keysFor = {
   resolvedProblems: (): QueryKey[] => [resolvedProblemsKey()],
   /** Every feedback list/detail and category-bucketed metric (owned by api/feedbackCategoryApi). */
   feedbackCategory: (): QueryKey[] => [...CATEGORY_CHANGE_KEYS],
+  /** Every page and run of the import history (Data sources, Import history): an import is a run (7.614.00). */
+  importHistory: (): QueryKey[] => [importHistoryKey()],
   feedbackForms: (): QueryKey[] => [feedbackFormsKey()],
   scrapers: (): QueryKey[] => [scrapersKey()],
   /** Every Radar read (brands, overview, releases after a scan). */

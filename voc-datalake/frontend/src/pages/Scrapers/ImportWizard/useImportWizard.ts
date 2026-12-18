@@ -12,6 +12,7 @@ import type { DetectRequest } from '../../../api/importWizardApi'
 import type {
   ColumnKind, DateOrder, DetectAnswer, ImportTarget, InferredForm, RowRefusal, RowsImported,
 } from '../../../api/importWizardSchema'
+import { useRefreshImportHistory } from '../../../api/importHistoryApi'
 import { useInvalidateFeedbackData } from '../../../api/invalidateFeedbackData'
 import { useDimensionsConfig } from '../../../hooks/useDimensions'
 import { isSupportedLanguage } from '../../../i18n/languages'
@@ -85,6 +86,7 @@ export function useImportWizard() {
   const { t, i18n } = useTranslation('scrapers')
   const { data: dimensionsConfig } = useDimensionsConfig()
   const invalidateFeedbackData = useInvalidateFeedbackData()
+  const refreshImportHistory = useRefreshImportHistory()
   const [step, setStep] = useState<WizardStep>('upload')
   const [pickError, setPickError] = useState<FilePickProblem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -232,8 +234,9 @@ export function useImportWizard() {
     } finally {
       setBusy(false)
       setProgress(null)
+      refreshImportHistory() // the import's run, done or failed: fresh on the way back to Data sources
     }
-  }, [detected, form, importReviews, importSurvey, invalidateFeedbackData, t, target])
+  }, [detected, form, importReviews, importSurvey, invalidateFeedbackData, refreshImportHistory, t, target])
 
   const confirmProblem = ((): ConfirmProblem | null => {
     const problem = wizardMappingProblem(kinds, target)

@@ -144,7 +144,7 @@ from shared.workspace_credentials import delete_parameters, list_parameter_names
 from shared.workspace_deletes import DISCARD_ENGINEERING_ENV, DROPPED_FIELD, DROPS_SORT_KEY, is_discard
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import MEMBER_PREFIX
-from shared.workspace_settings import settings_key
+from shared.workspace_settings import WORKSPACE_SETTINGS_KINDS, settings_key
 from shared.ws_repo import (
     LOOKUP_SORT_KEY,
     PROJECTS_TABLE_ENV,
@@ -1801,14 +1801,9 @@ def _done_in_pages(_ctx: Context, _batch: Batch) -> int:
     return 0
 
 
-#: The kinds of settings a workspace keeps in voc-aggregates, ``WS#{ws}#SETTINGS#{kind}`` (shared/workspace_settings.py;
-#: written since the config cut-over, 7.08.00, and the brand, resolved-problems and company-context slices). The
-#: registry's lockstep (test/families.py, test/test_registry.py) holds it to every kind the code builds that key for.
-#: In-app micro-feedback's settings since 7.66.00 (shared/app_feedback.py); the leadership view's baselines since 7.70.00
-#: (shared/adoption.py). The design system's (shared/company_context.py ``design_system_key``): its ``config`` row and
-#: its references' ``REF#`` rows share the one partition, so the partition sweep takes both.
-WORKSPACE_SETTINGS_KINDS: Final = ('adoption', 'app_feedback', 'brand', 'categories', 'company_context',
-                                   'design_system', 'dimensions', 'email_intake', 'resolved_problems', 'sources')
+# The kinds of settings a workspace keeps (``WORKSPACE_SETTINGS_KINDS``, shared/workspace_settings.py since 7.614.00,
+# where its export reads the same list): the design system's ``config`` and ``REF#`` rows share one partition, so the
+# partition sweep takes both.
 
 
 def _settings(ctx: Context) -> Iterator[str]:

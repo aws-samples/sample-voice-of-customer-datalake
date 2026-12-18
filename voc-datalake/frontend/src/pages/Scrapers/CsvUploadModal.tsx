@@ -29,6 +29,7 @@ import { MANUAL_IMPORT_SOURCE } from '../../api/sourceProfilesApi'
 import MicroFeedback from '../../components/MicroFeedback/MicroFeedback'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceProfileSelect from '../../components/DimensionFields/SourceProfileSelect'
+import ImportPolicyNote from './ImportPolicyNote'
 import { useDimensionsConfig, useSourceProfiles } from '../../hooks/useDimensions'
 import CsvColumnMapping from './CsvColumnMapping'
 import { mappingProblem } from './csvColumns'
@@ -214,6 +215,7 @@ function UploadForm(props: UploadFormProps) {
     <>
       <FormatGuide onDownload={downloadCsvTemplate} />
       <SourceProfileSelect value={props.sourceId} onChange={props.onSourceIdChange} disabled={props.busy} />
+      <ImportPolicyNote source={props.sourceId} className="text-xs text-muted" />
       <RadarSourcePicker value={props.radarKey} onChange={props.onRadarKeyChange} disabled={props.busy} />
       <div>
         <label htmlFor={channelId} className="block text-sm font-medium text-text mb-1">{t('csvUpload.defaultSourceLabel')}</label>

@@ -426,7 +426,8 @@ test.describe('workspace administration', () => {
       expect(request.headers()['x-workspace-id']).toBe(popupId)
       expect(request.postDataJSON()).toStrictEqual({ confirm_slug: POPUP_SLUG, legal_basis: TEXT.deleteReason })
       const done = dialogNamed(page, `${TEXT.popup} is being deleted`)
-      await expect(done.getByRole('status')).toContainText('It is gone for every member now: nobody can open it any more.')
+      await expect(done.getByRole('status')).toContainText('Within 30 seconds nobody can open it any more; a chat '
+        + 'answer already running can still finish, and a download link already given works until it expires.')
       await Promise.all([page.waitForEvent('load'), done.getByRole('button', { name: 'Go to my workspaces' }).click()])
       expect(new URL(page.url()).pathname).toBe('/')
       // The list still names it until the job removes its rows; the page offers the others only.

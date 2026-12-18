@@ -79,7 +79,7 @@ from shared.logging import logger, tracer
 from shared.platform_admin import is_platform_admin
 from shared.project_access import is_synthetic_subject
 from shared.request_body import json_body_value, validated_text
-from shared.request_workspace import request_workspace
+from shared.request_workspace import is_live_workspace, request_workspace
 from shared.row_ids import LONG_OPAQUE_ID_RE, OPAQUE_ID_RE
 from shared.timestamps import now_iso
 from shared.workspace import NOT_FOUND as WORKSPACE_NOT_FOUND
@@ -219,15 +219,18 @@ def _reading_caller() -> _Caller | None:
     """The caller of a read, as ``_caller``, except a platform admin (the token's ``platform-admins`` group) inside a
     well-formed workspace they are not a member of: None, nothing of theirs is there. The stream Lambda, the other
     writer of these rows, answers that caller's runs and saves nothing for them (session/workspace-member.ts
-    ``resolveSessionOwner``, LOCKSTEP), so their list there is empty, not the one 404 (7.49.00: a platform admin who
-    entered a workspace, by the console or a direct link, reads its pages without an error). A malformed id, a service
-    subject and anyone else stay the one 404; writes keep ``_caller``'s membership rule."""
+    ``resolveSessionOwner``), so their list there is empty, not the one 404 (7.49.00: a platform admin who entered a
+    workspace, by the console or a direct link, reads its pages without an error). A malformed id, a workspace that is
+    deleted, being deleted or unknown (its ``META``'s status, 7.614.00), a service subject and anyone else stay the one
+    404, as the stream's ``resolveSessionOwner`` answers that caller's run there; writes keep ``_caller``'s membership
+    rule."""
     try:
         return _caller()
     except WorkspaceNotFoundError:
         event = app.current_event.raw_event
         named = (request_header(event, WORKSPACE_HEADER) or '').strip()
-        if is_workspace_id(named) and not is_synthetic_subject(get_caller_subject(event)) and is_platform_admin(event):
+        if is_workspace_id(named) and not is_synthetic_subject(get_caller_subject(event)) and is_platform_admin(event) \
+                and is_live_workspace(named, FAILED_WORKSPACE):
             return None
         raise
 

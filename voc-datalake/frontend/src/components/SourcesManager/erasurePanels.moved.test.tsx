@@ -343,6 +343,63 @@ describe('ErasurePanel once moved', () => {
       expect(JSON.parse(body)).toMatchObject({ field: 'source_id', value: 'item-123', source: SOURCE })
     })
 
+  /** The options "Within source" offers, once they are `ids` (after "All sources"). */
+  async function offers(picker: HTMLElement, ids: readonly string[]): Promise<void> {
+    await waitFor(async () => expect((await within(picker).findAllByRole('option')).map((option) => option.getAttribute('value')))
+      .toStrictEqual(['', ...ids]))
+  }
+
+  /** Default's panel, its list naming SOURCE, with SOURCE chosen "Within source" (7.614.00's cases). */
+  async function withSourceChosen(client: ReturnType<typeof createTestQueryClient>) {
+    setCurrentWorkspace(DEFAULT)
+    listingPersonSources([SOURCE])
+    const user = userEvent.setup()
+    renderWithQueryClient(<ErasurePanel profiles={[]} />, client)
+    const region = await panel()
+    const picker = within(region).getByLabelText('Within source')
+    await offers(picker, [SOURCE])
+    await user.selectOptions(picker, SOURCE)
+    return { user, region, picker }
+  }
+
+  /** The list read again, naming only `ids` (its data expired, a profile removed), and offered so. */
+  async function listedAgain(client: ReturnType<typeof createTestQueryClient>, picker: HTMLElement,
+    ids: readonly string[]): Promise<void> {
+    listingPersonSources(ids)
+    await act(async () => { await client.invalidateQueries() })
+    await offers(picker, ids)
+  }
+
+  it('drops a chosen source the list no longer names: none is chosen and Erase waits for one (7.614.00)', async () => {
+    const client = createTestQueryClient()
+    const { user, region, picker } = await withSourceChosen(client)
+    await user.selectOptions(within(region).getByLabelText('Match on'), 'source_id')
+    await user.type(within(region).getByLabelText('Value'), 'item-123')
+    await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
+    await listedAgain(client, picker, ['other_source'])
+    const erase = within(region).getByRole('button', { name: 'Erase' })
+    const shown = picker instanceof HTMLSelectElement ? picker.value : null
+    expect([shown, erase.hasAttribute('disabled')]).toStrictEqual(['', true])
+  })
+
+  it('an open dialog keeps the source it was drawn with when the list is read again under it (7.614.00)', async () => {
+    const client = createTestQueryClient()
+    const { user, region, picker } = await withSourceChosen(client)
+    await user.type(within(region).getByLabelText('Value'), 'Jane')
+    await user.type(within(region).getByLabelText('Legal basis'), 'GDPR art. 17 request')
+    await user.click(within(region).getByRole('button', { name: 'Erase' }))
+    const dialog = await screen.findByRole('dialog')
+    // Read again while the dialog is open: the list no longer names the source the dialog was drawn with.
+    await listedAgain(client, picker, ['other_source'])
+    const said = within(dialog).queryByText(new RegExp(SOURCE)) !== null
+    await user.click(within(dialog).getByRole('button', { name: /^Erase/ }))
+    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['workspace']))
+    const posted = fetchApi.mock.calls.find(([path, sent]) => path === '/settings/erasure' && sent?.method === 'POST')
+    const body: unknown = JSON.parse(typeof posted?.[1]?.body === 'string' ? posted[1].body : '{}')
+    // An author within that source, as the dialog said: never widened to every source.
+    expect([said, body]).toMatchObject([true, { field: 'author', value: 'Jane', source: SOURCE }])
+  })
+
   it("offers another workspace's own sources though it has no profile, its whole sources none (7.613.00)", async () => {
     // Acme (the current workspace, not default): no whole source, its person sources listed.
     listingPersonSources([SOURCE])

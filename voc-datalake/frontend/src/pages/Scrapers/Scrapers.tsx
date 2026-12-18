@@ -47,7 +47,7 @@ import type {
 import type { PluginManifest } from '../../plugins/types'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { allAppConfigsKey, appConfigsKey, scrapersKey, sourceRunStatusKey } from '../../api/queryKeys'
-import { importHistoryKey } from '../../api/importHistoryApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 
 function getAppConfigPlugins(): PluginManifest[] {
   return getPluginManifests().filter((p) => supportsAppConfigs(p.id))
@@ -263,7 +263,7 @@ export default function Scrapers() {
 
   const queryClient = useQueryClient()
   // A finished upload is the newest import run (docs/import-history.md).
-  const refreshImportHistory = () => void queryClient.invalidateQueries({ queryKey: importHistoryKey() })
+  const refreshImportHistory = useRefreshImportHistory()
   useOnClose(isManualImportOpen, refreshImportHistory)
   const deleteAppMutation = useMutation({
     mutationFn: ({
