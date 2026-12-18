@@ -1,12 +1,12 @@
 ---
 item: 7.550.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
-digest: 26eeaff74a1ba193694b7c2f73f42074c021fccf8678666b1c9f597977fce1ce
+digest: 21dc786b776efa65b4bf24b6a0633124575fd6d3d2619818281aa82f0b55d241
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The workspace export no longer leaves an erasure job's restart hash out.
 diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalake/lambda/jobs/workspace_export/entities.py
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -111,7 +111,7 @@
+@@ -135,6 +135,6 @@
  #: value hash and (7.550.00) its restart hash (api/settings_handler.py ``_restart_hash``), and an `account_created`
  #: audit row's email hash (shared/workspace_members.py); and an erasure's own secret (shared/retention.py
  #: ``REKEY_KEY_FIELD``: with it, anyone could tie the +1s that job re-keyed together).
@@ -49,38 +49,33 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py F [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py:17: in test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
+_______ test_an_erasure_job_row_is_exported_without_its_hashes_or_secret _______
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py:17: in test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
+    assert {'value_hash', 'restart_hash', 'rekey_key'} & set(shown) == set()
 E   AssertionError: assert {'restart_hash'} == set()
 E     
 E     Extra items in the left set:
 E     'restart_hash'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
-========================= 1 failed, 1 warning in 0.13s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-After `entities.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+============================== 1 passed in 0.44s ===============================
+```
+
+```
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -92,7 +87,6 @@ voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 46 as 7.550.00 (at 0dcb4720d, tree ece03951), the first record of this test. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 04:45 split of 7.614.00's first commit (227b080bb).

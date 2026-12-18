@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown
-digest: 65f6c5fdf8abd9a8a1da21c3cd57d634c74aca51a6f164b9e7531cd83ff4b993
+digest: 2d462f344d563ca190cd8ad761a7313f95b37a5e84ab1fc827e7b15bdb83f040
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
-tree: 16b65fbaad249265846f20a8538b88377f28854b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -35,25 +35,25 @@ The person panel's start compared with the page's state, not the dialog's. In th
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
-@@ -180,1 +180,1 @@
--    if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn) throw new Error(t('scopeChanged'))
+@@ -194,1 +194,1 @@
+-    if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn.scope) throw new Error(t('scopeChanged'))
 +    // (no scope check)  voc-eval2 break
 ```
 
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (28 tests | 1 failed | 27 skipped) 5310ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (30 tests | 1 failed | 29 skipped) 5314ms
    ❯ a tab loaded before the move, once the deployment has moved (7.613.00) (8)
-     × never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 5309ms
+     × never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 5313ms
  Test Files  1 failed (1)
-      Tests  1 failed | 27 skipped (28)
+      Tests  1 failed | 29 skipped (30)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown
 TestingLibraryElementError: Unable to find an element with the text: /would reach more than it said/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
  ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
  ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:435:39
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:492:39
 ```
 
 The failure is the test's own expectation, shown above.
@@ -63,21 +63,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 358ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 349ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 350ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 342ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 345ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > a tab loaded before the move, once the deployment has moved (7.613.00) > never sends an erasure by email from a stale page further than its confirmation said, then sends it as shown 391ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ## Reasons
@@ -90,4 +90,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Refitted** by voc-eval2/1 at fc2b52645: the Break above is the earlier one's rule on the code as 7.613.00 left it (the start's check of the move read again removed; the dialog-scope patch made the drawn scope the one compared, so the earlier break (the page's state compared) no longer differs on a page that never refocused); the earlier diff no longer placed.
+- **Refitted** by voc-eval2/1 at 227b080bb: the Break above is the earlier one's rule on the code as 7.614.00 left it (the start's check of the move read again removed, its drawn scope now `drawn.scope` (7.614.00)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

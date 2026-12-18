@@ -10,6 +10,8 @@
  *   - voc-aggregates: GetItem and Query where the partition is one workspace's (`WS#{one id}#*`), and UpdateItem
  *     only on its export jobs and lock (`WS#{one id}#JOB#export`); no PutItem, DeleteItem or BatchWriteItem;
  *   - voc-workspaces: Query only, of a workspace's `WS#{one id}` and `AUDIT#WS#{one id}`; no write;
+ *   - voc-radar (7.614.00): GetItem and Query where the partition is one workspace's (`WS#{one id}#*`: its Radar
+ *     settings, scan state, owner list and the partitions that list names); no Scan, no write;
  *   - voc-memory (slice 4c): Query only, of a workspace's `MEM#company`, `MEMEVT#*` and `MEMIMPORT` partitions on
  *     the table; of its `MEMCURSOR` partition on the table and its `MEMSTATUS#personal#*` partitions on
  *     `gsi1-by-memory-status`, both only with `dynamodb:Select` `COUNT` (no row can be read there); no write;

@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
-digest: 833b9cf610ac5879fdd12deeaa10435f07675a369d045a48e749f1ff50872cc5
+digest: b63dddd7df718c9fdd1b3ae095f868e2e26ca153276e9e3b078096f2fd9b8fec
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-l/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/shared/ws_repo.py`, `FilterExpression=scoped if caller_f
 diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/ws_repo.py
 --- a/voc-datalake/lambda/shared/ws_repo.py
 +++ b/voc-datalake/lambda/shared/ws_repo.py
-@@ -1809,8 +1809,8 @@
+@@ -1809,7 +1809,7 @@
              raise OutOfScopeError('a scan cursor names the table key only')
          scoped: ConditionBase = Attr(self.key_attribute).begins_with(self.scope.prefix)
          response = self._unscoped_table.scan(
@@ -49,35 +49,30 @@ diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py F     [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:100: in test_carries_nothing_of_defaults_or_another_workspaces_rows
+_ TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows _
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:100: in test_carries_nothing_of_defaults_or_another_workspaces_rows
+    assert all(row['pk'].startswith(f'WS#{WS}#') for row in rows)
 E   assert False
-E    +  where False = all(<generator object TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows.<locals>.<genexpr> at 0xe1004de83d30>)
-FAILED voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
-========================= 1 failed, 1 warning in 0.45s =========================
+E    +  where False = all(<generator object TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows.<locals>.<genexpr> at 0xe12d516e2b60>)
+FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
 
-After `ws_repo.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+============================== 1 passed in 0.97s ===============================
+```
+
+```
+============================== 1 passed in 0.97s ===============================
 ```
 
 ## Reasons
@@ -87,7 +82,6 @@ The export carries nothing of `default`'s or another workspace's engineering row
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.424.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.424.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 04:45 split of 7.614.00's first commit (227b080bb).

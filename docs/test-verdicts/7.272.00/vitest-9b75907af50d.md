@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::a direct write the workspace refuses > goes to its card where the workspace has its own data
-digest: bca8612f548d4548ee2c4ac7696af919570c6fcc06ab2bfa9fa04d0eeb9dd647
+digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -30,48 +30,63 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-Every run counts as in a workspace that shares, outside one or with its own data too. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the function is unchanged and only moved down (to line 61) after new constants were added above it.)
+Every run counts as in a workspace that shares, outside one or with its own data too. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the function is unchanged and only moved down (to line 61) after new constants were added above it.).
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -1,1 +1,1 @@
--function sharing(ctx: WorkspaceContext): boolean {
+@@ -59,7 +59,7 @@
+ type PlanError = { step: string; field: string; message: string };
+ 
+ function sharing(ctx: WorkspaceContext): boolean {
 -  return ctx.workspaceSharesDeployment === true;
-+function sharing(ctx: WorkspaceContext): boolean {
 +  return true;
+ }
+ 
+ /** The agent rule's reason in a sharing workspace: once moved (its sentence a moved one), never "outside". */
 ```
 
 ## Red
 
 ```
-   → expected { type: 'success' } to match object { type: 'interrupt', …(1) }
+     × goes to its card where the workspace has its own data 21ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
  FAIL  src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data
 AssertionError: expected { type: 'success' } to match object { type: 'interrupt', …(1) }
 - Expected
 + Received
+-   "interrupts": [
+-     {
+-       "toolCallId": "tu_p",
+-     },
+-   ],
+-   "type": "interrupt",
++   "type": "success",
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:119:38
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `workspace-plan-rules.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
-```
-
-```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 17ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 16ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > a direct write the workspace refuses > goes to its card where the workspace has its own data 16ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -85,3 +100,4 @@ Tests  1 passed | 6 skipped (7)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

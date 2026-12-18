@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace
-digest: bca8612f548d4548ee2c4ac7696af919570c6fcc06ab2bfa9fa04d0eeb9dd647
+digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -30,46 +30,57 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A run outside any workspace is given a sharing answer too (read as shared). (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; sharingFor's return type now includes workspaceSharedSentence, and the fail-closed answer is the `closed` constant; the deployment early return is unchanged.)
+A run outside any workspace is given a sharing answer too (read as shared). (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; sharingFor's return type now includes workspaceSharedSentence, and the fail-closed answer is the `closed` constant; the deployment early return is unchanged.).
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
-@@ -1,1 +1,1 @@
+@@ -272,7 +272,6 @@
+  */
+ async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScope,
+   claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean; workspaceSharedSentence?: string }> {
 -  if (scope.kind === 'deployment') return {};
+   const workspace = scope.kind === 'workspace' ? scope.workspace : claims['voc:workspace']?.trim();
+   // When it cannot be told the run fails closed, with the sentence before the move (the server's for a move it
+   // cannot tell).
 ```
 
 ## Red
 
 ```
-   → expected [ [ true ], [ false ], [ true ] ] to strictly equal [ [ true ], [ false ], [ undefined ] ]
+     × is the server's answer for a member's workspace, and absent outside a workspace 20ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
  FAIL  src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace
 AssertionError: expected [ [ true ], [ false ], [ true ] ] to strictly equal [ [ true ], [ false ], [ undefined ] ]
 - Expected
 + Received
-     64|       .toStrictEqual([[true], [false], [undefined]]);
+-     undefined,
++     true,
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:67:8
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `run.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
-```
-
-```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 14ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 15ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 16ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace 15ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -83,3 +94,4 @@ Tests  1 passed | 6 skipped (7)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

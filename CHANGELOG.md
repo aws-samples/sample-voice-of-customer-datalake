@@ -18,7 +18,15 @@ the platform package version.
 
 ## [Unreleased]
 
-### Fixed (7.614.00: 7.613.00's erasure review, voc-mp-g)
+## [7.614.00] - 2026-12-18
+
+The end-to-end pass on a test deployment, its bugs fixed: a workspace's export holds its own settings and Radar
+rows; the shared-data note names no projects once they are the workspace's own; the import help names the
+policy its reviews take; the import history refreshes with the dialog open; the chat and the prompts name
+review and import dates; a deleted workspace is the one 404 everywhere; the delete dialog says when access
+ends. And 7.613.00's erasure review: the person sources keyed by workspace.
+
+### Fixed
 
 - **A person's "Within source" list was cached under one key for every workspace** (`useErasureJobs.ts` `listKey`):
   the current workspace's erasure list (its jobs, its `person_sources`) was `['erasure-jobs']` whatever the workspace,
@@ -31,19 +39,19 @@ the platform package version.
   only while the list names it. An open confirmation keeps the source it was drawn with, as it keeps its scope
   (7.613.00), so a list read under it never turns "within this source" into "all sources".
 
-### Tests (7.614.00)
+### Tests (the erasure review)
 
 - `useErasureJobs.workspaceKey.test.tsx`: in one page, Alpha's list then Beta's, each its own (red: Beta's showed
   Alpha's source). `erasurePanels.moved.test.tsx`: a chosen source the list drops is none and Erase waits for one
   (red: Erase enabled); an open dialog, the list read again under it, still says and sends its source (red when the
   start sends the live source: the source dropped from an author's erasure).
 
-### Fixed (7.614.00: the Mac VoC's bug 3, voc-mp-g)
+### Fixed (a workspace's export: its settings)
 
 - **A workspace's export held none of its settings** (`jobs/workspace_export/entities.py`; the export card and the
   delete dialog promise "its feedback, configuration, members and audit history"): the manifest listed `settings` as
   `not_per_workspace` (phase 3), unchanged since 7.610.00, though a workspace keeps its own settings since the config
-  cut-over (7.08.00). A new last entity, `settings`, now holds every row of each kind of settings the workspace keeps
+  cut-over (7.08.00). A new entity, `settings`, now holds every row of each kind of settings the workspace keeps
   in voc-aggregates, `WS#{ws}#SETTINGS#{kind}` / every sort key: its categories, dimensions, source policies, brand,
   company context, design system with its references, resolved problems, email inbox, in-app feedback and the
   leadership view's baselines (its plugins were already in `plugin_configs`). The kinds are the ones its delete sweeps:
@@ -57,15 +65,16 @@ the platform package version.
     format's readers: nothing of a workspace waits on a later phase) and `NOT_PER_WORKSPACE` is gone.
     `not_exported.category_access` gives its own reason now ("as the settings are not" no longer holds). The
     Radar's own rows are their own entity, below.
-  - **A running export:** `settings` is the last entity, so a run an earlier release checkpointed at any entity
-    writes it; one checkpointed past the entities never does, and its manifest says so (`settings_exported`,
+  - **A running export:** the settings and the Radar are the last entities, so a run an earlier release
+    checkpointed at any entity writes them; one checkpointed past the entities never does, and its manifest
+    says so (`settings_exported`,
     `not_exported.settings`), as for the projects and the pins. A carried cursor naming a kind outside the list
     fails the run as malformed, before any key.
   - **No grant changes:** the worker already reads `WS#{ws}#*` in voc-aggregates. **No copy changes:** the card's and
     the dialog's "configuration" now holds, the Radar's included (below). **No import reads an export:** there is no workspace
     import yet, so nothing restores these rows; the manifest is what one would read.
 
-### Tests (7.614.00, bug 3)
+### Tests (the export's settings)
 
 - `test_settings.py` (the export's two-workspace world plus the deployment's and default's rows): the workspace's own
   categories, brand and design system (its reference row too) are exported, none of the deployment's, default's or
@@ -76,10 +85,10 @@ the platform package version.
   naming no listed kind fails the export. `test_engineering.py`: the engineering entities, then the settings, last.
   `test_handler.py`: `not_per_workspace` empty and `settings` listed.
 
-### Fixed (7.614.00: bug 3's second patch, the Radar, voc-mp-g)
+### Fixed (a workspace's export: its Radar)
 
-- **A workspace's export held none of its Radar** (`jobs/workspace_export/entities.py` `radar`; voc-lead's 00:33: the
-  same promise, "its configuration"): its settings, brands and scans live in voc-radar, which the export did not
+- **A workspace's export held none of its Radar** (`jobs/workspace_export/entities.py` `radar`; the same promise, "its
+  configuration"): its settings, brands and scans live in voc-radar, which the export did not
   read. A new last entity, `radar`, holds the workspace's own Radar rows, the partitions its delete sweeps
   (`jobs/workspace_delete/sweeps.py` `_radar_partitions`): its settings (`WS#{ws}#SETTINGS#radar`: config, brands,
   version), its scan state (`WS#{ws}#RADARSCAN`, the running scan's lock left out, operational) and every partition
@@ -95,7 +104,7 @@ the platform package version.
   - **The delete:** it already sweeps every Radar family (its settings, its scan state, each partition the owner
     list names, a brand dropped since included, and the list): no leak after a delete.
 
-### Tests (7.614.00, the Radar)
+### Tests (the export's Radar)
 
 - `test_radar.py` (the two-workspace world plus the deployment's Radar): the workspace's own settings, brands,
   version, last scan, a brand's timeline and scan state are exported, never the lock, the deployment's, the other
@@ -106,7 +115,7 @@ the platform package version.
   settings and the Radar, last. `workspace-export-worker.test.ts`: the voc-radar statement, `GetItem` and `Query` on
   one workspace's partitions, and `RADAR_TABLE`.
 
-### Fixed (7.614.00: the b- end-to-end pass)
+### Fixed (the end-to-end pass on a test deployment)
 
 - **The shared-data note names no projects once they are the workspace's own:** with the projects' switch on, the
   note says only what is still shared, and the projects' own pages (Projects, a project, Prioritization) carry none.
@@ -124,7 +133,7 @@ the platform package version.
   seconds (the membership cache), and a chat answer already running or a download link already given can outlast
   that.
 
-### Changed (7.614.00: docs)
+### Fixed (docs)
 
 - **Docs:** `list_erasure_route`'s docstring names the reader `person_sources` comes from (`known_sources`), and
   `sourceProfilesApi.ts`'s header says `GET /settings/erasure`'s `sources` is `null` when unread, as

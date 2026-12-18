@@ -1,12 +1,12 @@
 ---
 item: 7.353.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
-digest: a27b6cb0812ba5e76d2a6d0228e88b62c944d612418425675a0f272762a4e387
+digest: d582613ffd0e7605bcc0f6f603c6fd2312136ae09718cbf33f94c82a11a7664b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The request's workspace dropped where the slice threads it: in `jobs/workspace_e
 diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalake/lambda/jobs/workspace_export/entities.py
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -465,7 +465,7 @@
+@@ -602,7 +602,7 @@
          form, forms_start = cursor.get('form'), cursor.get('forms_start')
          pin_start = cursor.get('start')
          if not isinstance(form, str):  # None between forms; any other value is refused by check_pins_cursor
@@ -48,39 +48,36 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py F         [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:267: in test_a_workspaces_prototype_pins_resume_across_invocations
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:257: in _handed_pins_cursors
+__________ test_a_workspaces_prototype_pins_resume_across_invocations __________
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:269: in test_a_workspaces_prototype_pins_resume_across_invocations
+    cursors = _handed_pins_cursors(world)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:259: in _handed_pins_cursors
+    assert results[-1]['status'] == 'completed', results[-1]
 E   AssertionError: {'status': 'failed', 'export_id': 'ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
 E   assert 'failed' == 'completed'
 E     
 E     - completed
 E     + failed
-FAILED voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
-========================= 1 failed, 1 warning in 1.05s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
+============================== 1 failed in 1.61s ===============================
 ```
 
 ## Green
 
-After `entities.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
+============================== 1 passed in 1.78s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.21s =========================
+============================== 1 passed in 1.78s ===============================
+```
+
+```
+============================== 1 passed in 1.98s ===============================
 ```
 
 ## Reasons
@@ -90,4 +87,4 @@ What it asserts: Three clock checks an invocation, so hand-overs fall inside a f
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.353.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Red in the file's own helper `_handed_pins_cursors` at its own assert, as the earlier accepted verdict was (the test's first step is that helper's run to its end).
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 04:45 split of 7.614.00's first commit (227b080bb).

@@ -90,3 +90,14 @@ def test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is
     manifest = json.loads(_unzip(world)['manifest.json'])
     assert (manifest['entities']['radar']['count'], manifest['not_exported'].get('radar')) == (
         0, entities.SETTINGS_NOT_RUN)
+
+
+def test_the_note_says_the_reviews_hold_personal_data_and_what_an_erasure_does_to_them(world: World) -> None:
+    """The commit review (voc-lead's 04:45): the Radar's scanned reviews are found on the web, with personal data as
+    found; the manifest says so, and says the erasure reaches them (jobs/retention/radar_walk.py, 7.337.00), never more
+    than it does: a person's erasure deletes the reviews it matches."""
+    _radar_world(world)
+    _rows, manifest = _radar(world)
+    note = manifest['settings']['note'].lower()
+    wanted = ['found on the web', 'personal data', "a person's erasure", 'deletes']
+    assert [said for said in wanted if said in note] == wanted

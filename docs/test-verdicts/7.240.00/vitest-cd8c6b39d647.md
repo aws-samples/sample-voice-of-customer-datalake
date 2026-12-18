@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/frontend/src/workspace/DeploymentDataNotice.test.tsx::DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's
-digest: 38b8ffd1b4b828382953e735ac91031ce56053b8b21b21d09e61d8f2dd9daf4a
+digest: 465838ce155188e10e007126cce72f560cdf7f8fb331fc5203e0115cf05878cd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ The note does not name the workspace.
 diff --git a/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx b/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx
 --- a/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx
 +++ b/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx
-@@ -26,7 +26,7 @@
-       tone="warn"
-       role="note"
+@@ -38,7 +38,7 @@
        icon={Info}
--      text={t('workspaces.deploymentShared', { name: workspace.name })}
-+      text={t('workspaces.deploymentShared', { name: '' })}
+       text={split
+         ? t('workspaces.deploymentSharedNoProjects', { name: workspace.name })
+-        : t('workspaces.deploymentShared', { name: workspace.name })}
++        : t('workspaces.deploymentShared', { name: '' })}
      />
    )
  }
@@ -50,36 +50,34 @@ diff --git a/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx b/voc-
 ## Red
 
 ```
-     × says, by the workspace's name, that what is seen and created here is the deployment's 90ms
+     × says, by the workspace's name, that what is seen and created here is the deployment's 83ms
  Test Files  1 failed (1)
-      Tests  1 failed | 12 skipped (13)
+      Tests  1 failed | 19 skipped (20)
  FAIL  src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's
 Error: expect(element).toHaveTextContent()
-Expected element to have text content:
-Received:
- ❯ src/workspace/DeploymentDataNotice.test.tsx:40:18
+ ❯ src/workspace/DeploymentDataNotice.test.tsx:48:18
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+After `DeploymentDataNotice.tsx` was copied back and compared byte-identical, three runs:
 
 ```
-✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 87ms
+ ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 89ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
-```
-
-```
-✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 97ms
- Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 19 skipped (20)
 ```
 
 ```
-✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 88ms
+ ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 91ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 19 skipped (20)
+```
+
+```
+ ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 82ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 19 skipped (20)
 ```
 
 ## Reasons
@@ -92,3 +90,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b769940a), for its own evaluator where that is another (voc-lead's split of train 28's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's 7.614.00 first commit at 227b080bb (tree fac0c80e): the commit moved this test's digest, and the earlier verdict's Break no longer places (db319fb3f gave the note a second sentence for a workspace whose projects are its own). The Break above is the same rule on the sentence this test reads, the deployment-shared one; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

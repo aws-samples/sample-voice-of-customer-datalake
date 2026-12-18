@@ -112,8 +112,9 @@ __all__ = ['ENTITIES', 'FILE_CAP', 'ExportRefused', 'Source', 'encode_row', 'man
 #: never shifts a running export onto another: one that was past it across a deploy finishes without it (its count
 #: reads 0), one that was before it writes it. A checkpoint from before phases were named is read by the 4b order.
 #: The project entities (7.39.00) come after the memory's; the agents' (7.80.00) after the library's; the
-#: prototypes' pins (7.353.00, 3h-S7), then the engineering scope's (3g3-c part 3); the settings (7.614.00) last, so a
-#: run resumed at any entity from an earlier release's checkpoint still writes them (handler.py ``settings_exported``).
+#: prototypes' pins (7.353.00, 3h-S7), then the engineering scope's (3g3-c part 3); the settings and the Radar
+#: (7.614.00) last, so a run resumed at any entity from an earlier release's checkpoint still writes them (handler.py
+#: ``settings_exported``).
 ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
                    'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins', *ENGINEERING_ENTITIES,
@@ -319,7 +320,10 @@ SETTINGS_NOTE: Final = (
     "never saved is not here: it reads the deployment's or the default workspace's, which are not its own. Its "
     "plugins' credentials are not, nor anything the secret-name check refused (excluded.settings). Its Radar is in "
     'radar: its settings, its last scan and every partition its scans wrote, as its owner list names them (an entry '
-    "naming another workspace's partition skipped and counted).")
+    "naming another workspace's partition skipped and counted). Those partitions hold the reviews its scans found on "
+    "the web, stored as found: an author's name and anything else of a person in a review's text are personal data, "
+    "exported as the workspace holds them. A person's erasure in the workspace deletes the reviews it matches "
+    '(jobs/retention: the Radar walk), as it does the feedback, so an export after it holds none of them.')
 #: The manifest's settings note for an export started before 7.614.00 and resumed past the entities.
 SETTINGS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                            'where the settings and the Radar are written when it resumed, so settings and radar are '
@@ -546,7 +550,8 @@ class Source:
 
     def _radar_page(self, cursor: Mapping[str, Any]) -> Page:
         """One step of the workspace's Radar (7.614.00): its settings partition, then its scan partition (the lock left
-        out), then each partition its owner list names, one entry at a time (``owned_start``), a page of its rows at a
+        out), then each partition its owner list names (the reviews its scans found on the web, with the personal data
+        they were found with: ``SETTINGS_NOTE``), one entry at a time (``owned_start``), a page of its rows at a
         time (``start``); an entry naming a partition outside the workspace, or one of the fixed ones, is skipped (the
         first counted). Each row's nested maps after the secret-name check. Nothing without voc-radar's view."""
         radar = self._radar

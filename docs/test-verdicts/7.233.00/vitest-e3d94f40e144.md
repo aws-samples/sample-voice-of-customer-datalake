@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts::the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table
-digest: aee58f8037b5551c8dae548b57fdd203aafea3021f4c2bbf7458ae034d738f56
+digest: 01925bdeaa6c5aa015feed7f997e2856a17fcfdc54dd7e1bd5ea58561fb7d874
 verdict: ACCEPT
-evaluator: voc-eval/141
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4554281b7
-tree: 384e63114e3e9f45438a7bcb01c8819bb9ca853c
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/read-scope.ts b/voc-
 ## Red
 
 ```
-     × is refused for a named workspace on a deployment with no session table 17ms
+     × is refused for a named workspace on a deployment with no session table 14ms
  Test Files  1 failed (1)
       Tests  1 failed | 3 skipped (4)
  FAIL  src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table
@@ -59,29 +59,27 @@ AssertionError: expected [ { kind: 'deployment' } ] to strictly equal [ { kind: 
 + Received
 -     "kind": "refused",
 +     "kind": "deployment",
- ❯ src/assistant/runtime/run.read-scope.test.ts:46:58
+ ❯ src/assistant/runtime/run.read-scope.test.ts:49:58
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `read-scope.ts` was copied back and compared byte-identical to the staged file:
+After `read-scope.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 12ms
+ ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
 
 ```
- ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 12ms
+ ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
 
 ```
- ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 12ms
+ ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
@@ -95,3 +93,4 @@ After `read-scope.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (a named workspace with no session owner reads the deployment's rows), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

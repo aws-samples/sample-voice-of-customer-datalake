@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool)
-digest: bca8612f548d4548ee2c4ac7696af919570c6fcc06ab2bfa9fa04d0eeb9dd647
+digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -30,47 +30,78 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A malformed workspace id is not refused at the run's start. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the check moved to line 95; above it, a blank header now throws ValidationError and `named` comes from `sent.trim()`.)
+A malformed workspace id is read: not refused by its shape at the run's start, an entered platform admin not held to an active workspace, and the sharing read not refusing it by its shape (the rule's three guards out together; each alone is held by the other two).
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
-@@ -1,1 +1,1 @@
+@@ -99,12 +99,11 @@
+   // A header that is there but blank: the APIs' 400 (lambda/shared/workspace.py `_workspace_id`), never the caller's
+   // partition outside any workspace (M3-2's review: it would also have slipped past the freeze).
+   if (named === '') throw new ValidationError(WORKSPACE_HEADER_REQUIRED);
 -  if (!WORKSPACE_ID.test(named) || SERVICE_SUBJECT_PREFIXES.some((prefix) => claims.sub.startsWith(prefix))
 +  if (SERVICE_SUBJECT_PREFIXES.some((prefix) => claims.sub.startsWith(prefix))
+     || membership === undefined) {
+     throw new WorkspaceNotFoundError();
+   }
+   if (await membership.isMember(named, claims.sub)) return { sub: claims.sub, workspace: named };
+-  if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)
+-    && await membership.isActive?.(named) === true) return undefined;
++  if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)) return undefined;
+   throw new WorkspaceNotFoundError();
+ }
+diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
+--- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
++++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
+@@ -278,7 +278,7 @@
+   // cannot tell).
+   const closed = { workspaceSharesDeployment: true, workspaceSharedSentence: SHARED_SENTENCE };
+   // A malformed id is never read: it is refused as shared (fail closed), as no workspace answers it.
+-  if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return closed;
++  if (sharing === undefined || workspace === undefined) return closed;
+   try {
+     const sentence = await sharing.refusalIn(workspace);
+     return sentence === undefined
 ```
 
 ## Red
 
 ```
-   → expected [ true ] to strictly equal []
+     × never reads a malformed workspace id (the run refuses it at its start, before any tool) 14ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
  FAIL  src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool)
-AssertionError: expected [ true ] to strictly equal []
+AssertionError: expected [ false ] to strictly equal []
 - Expected
 + Received
-     83|     expect(asked).toStrictEqual([]);
+- []
++ [
++   false,
++ ]
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:85:88
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `workspace-member.ts`, `run.ts` were copied back and compared byte-identical, three runs:
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
-```
-
-```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 10ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 9ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -84,3 +115,4 @@ Tests  1 passed | 6 skipped (7)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Since 7.614.00 (3e14b37b8: an entered platform admin is held to an active workspace) the rule has three guards, each held by the other two, so the earlier verdict's one-guard break stays green: the Break above takes the three out together, the rule this test pins.

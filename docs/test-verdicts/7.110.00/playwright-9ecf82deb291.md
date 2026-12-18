@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: 36a1ab90012afb78cb877b065b7defa431d9c9f46c373f2a6197a28d78509b5a
+digest: c2a6b1915b46863c6d933b1ab2f108fd808ccf2fc4f9631e820d39a9ec658a53
 verdict: ACCEPT
-evaluator: voc-eval/123
+evaluator: voc-eval/248
 author: voc-lead-3h/m0b
-sha: e60e59184
-tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ staged blob after the restore. It went green once before the break.
 
 ## Break
 
-The web app's create check lets `default` through again: the new-workspace rule refuses only the platform slugs, as `isWorkspaceSlug` does (the rule is written with `RESERVED_WORKSPACE_SLUGS` since the 7.162.00 carry, so the earlier break's text no longer exists), in the scratch tree:
+The web app's create check lets `default` through again: the new-workspace rule refuses only the platform slugs, as `isWorkspaceSlug` does (the rule is written with `RESERVED_WORKSPACE_SLUGS` since the 7.162.00 carry, so the earlier break's text no longer exists), in the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake/frontend/src/workspace/workspacePath.ts
@@ -60,32 +60,43 @@ diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake
 ## Red
 
 ```
-  ✘  1 [admin] › tests/workspace-admin.spec.ts:480:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default (17.3s)
-    Error: workspace-admin-11-default-reserved: <scratch>/screens/admin-dark-workspace-admin-11-default-reserved.png
+[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1) [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+    Error: workspace-admin-11-default-reserved: <out>/red/screens/admin-dark-workspace-admin-11-default-reserved.png
+    expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 3
+    - Array []
+    + Array [
     +   "Error: expect(locator).toHaveAttribute(expected) failed",
+    + ]
+      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
+      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
+    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
+      118 | }
+      119 |
+      120 | export function site(pathname: string): string {
   1 failed
+    [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
 ```
-
-The step's first failing assertion is the slug field's `aria-invalid` (`toHaveAttribute`), which the spec collects
-through its `assertStep` helper.
 
 ## Green
 
-After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to the staged blob:
+After `workspacePath.ts` was copied back and compared byte-identical, three runs, each on a fresh mock and Vite, with no retry:
 
 ```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:480:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default (2.1s)
-  1 passed (2.6s)
-```
-
-```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:480:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default (2.0s)
-  1 passed (2.5s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1 passed (3.6s)
 ```
 
 ```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:480:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default (2.0s)
-  1 passed (2.5s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1 passed (3.4s)
+```
+
+```
+[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1 passed (3.5s)
 ```
 
 ## Reasons
@@ -107,3 +118,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (19.6s), then green 3/3 (3.0 s, 2.1 s, 2.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.1s), then green 3/3 (2.3 s, 2.1 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toHaveAttribute (18.6s), then green 3/3 (2.1s, 2.0s, 4.3s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

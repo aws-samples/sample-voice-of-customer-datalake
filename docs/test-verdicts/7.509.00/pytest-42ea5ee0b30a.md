@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_each_engineering_object_whole_under_its_own_folder
-digest: 833b9cf610ac5879fdd12deeaa10435f07675a369d045a48e749f1ff50872cc5
+digest: b63dddd7df718c9fdd1b3ae095f868e2e26ca153276e9e3b078096f2fd9b8fec
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/engineering.py b/voc-data
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py F     [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:128: in test_carries_each_engineering_object_whole_under_its_own_folder
+_ TestTheEngineeringScopesExport.test_carries_each_engineering_object_whole_under_its_own_folder _
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:128: in test_carries_each_engineering_object_whole_under_its_own_folder
+    assert copied == {f'engineering_objects/{key.removeprefix(f"ws/{WS}/")}': body
 E   AssertionError: assert {} == {'engineering....md': b'week'}
 E     
 E     Right contains 2 more items:
@@ -62,30 +62,25 @@ E                                                                       b'\n# Re
 E                                                                       b't\n# Repo'
 E                                                                       b'rt\n'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_each_engineering_object_whole_under_its_own_folder
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_each_engineering_object_whole_under_its_own_folder
+============================== 1 failed in 1.02s ===============================
 ```
 
 ## Green
 
-After `engineering.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_each_engineering_object_whole_under_its_own_folder
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.98s ===============================
+```
+
+```
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -99,7 +94,6 @@ voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 36 as 7.509.00 (at ec9a1890a, tree cb4199ab), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.509.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.509.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 04:45 split of 7.614.00's first commit (227b080bb).

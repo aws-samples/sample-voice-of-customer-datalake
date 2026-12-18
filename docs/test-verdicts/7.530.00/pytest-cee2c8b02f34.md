@@ -1,12 +1,12 @@
 ---
 item: 7.530.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-digest: a27b6cb0812ba5e76d2a6d0228e88b62c944d612418425675a0f272762a4e387
+digest: d582613ffd0e7605bcc0f6f603c6fd2312136ae09718cbf33f94c82a11a7664b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ A carried prototypes' stage's forms are not checked.
 diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalake/lambda/jobs/workspace_export/entities.py
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -326,7 +326,7 @@
+@@ -370,7 +370,7 @@
          raise ValueError('the pins cursor names no pin form')
      if cursor.get('stage') not in (None, PINS_FROM_PROTOTYPES):
          raise ValueError('the pins cursor names no stage')
@@ -56,37 +56,32 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py F         [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:367: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
+_ test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry] _
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:369: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
+    assert handler.handle_event({**queue(world), 'run': run}, Budget())['status'] == 'failed'
 E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
-FAILED voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-========================= 1 failed, 1 warning in 0.37s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-After `entities.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.94s ===============================
+```
+
+```
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -97,6 +92,5 @@ voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.530.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 04:45 split of 7.614.00's first commit (227b080bb).

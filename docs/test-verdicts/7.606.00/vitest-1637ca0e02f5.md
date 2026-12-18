@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::ErasurePanel once moved > sends an email as the deployment and an author in the current workspace
-digest: 65f6c5fdf8abd9a8a1da21c3cd57d634c74aca51a6f164b9e7531cd83ff4b993
+digest: 2d462f344d563ca190cd8ad761a7313f95b37a5e84ab1fc827e7b15bdb83f040
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
-tree: 16b65fbaad249265846f20a8538b88377f28854b
+sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -35,19 +35,19 @@ Once moved, the start passes 'email' instead of the chosen field, so every erasu
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
-@@ -210,1 +210,1 @@
--      <button type="button" onClick={() => setConfirming(personErasureScope(field, moved))}
-+      <button type="button" onClick={() => setConfirming(personErasureScope('email', moved))}  // voc-eval break
+@@ -225,1 +225,1 @@
+-      <button type="button" onClick={() => setConfirming({ scope: personErasureScope(field, moved), source })}
++      <button type="button" onClick={() => setConfirming({ scope: personErasureScope('email', moved), source })}  // voc-eval break
 ```
 
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (28 tests | 1 failed | 27 skipped) 5500ms
-   ❯ ErasurePanel once moved (6)
-     × sends an email as the deployment and an author in the current workspace 5498ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (30 tests | 1 failed | 29 skipped) 5472ms
+   ❯ ErasurePanel once moved (8)
+     × sends an email as the deployment and an author in the current workspace 5471ms
  Test Files  1 failed (1)
-      Tests  1 failed | 27 skipped (28)
+      Tests  1 failed | 29 skipped (30)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace
 AssertionError: expected [ 'deployment' ] to strictly equal [ 'deployment', 'workspace' ]
@@ -67,21 +67,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 573ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 476ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 454ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 644ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 467ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > sends an email as the deployment and an author in the current workspace 464ms
  Test Files  1 passed (1)
-      Tests  1 passed | 27 skipped (28)
+      Tests  1 passed | 29 skipped (30)
 ```
 
 ## Reasons
@@ -93,5 +93,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
-- **Refitted** by voc-eval2/1 at fc2b52645: the Break above is the earlier one's rule on the code as 7.613.00 left it ('email' passed for the chosen field where the dialog's scope is now decided, on Erase); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at 227b080bb: the Break above is the earlier one's rule on the code as 7.614.00 left it ('email' passed for the chosen field where the dialog's drawn state is set, now `{scope, source}` (7.614.00)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

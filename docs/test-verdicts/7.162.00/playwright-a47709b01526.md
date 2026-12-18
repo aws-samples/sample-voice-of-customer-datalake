@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
-digest: 36a1ab90012afb78cb877b065b7defa431d9c9f46c373f2a6197a28d78509b5a
+digest: c2a6b1915b46863c6d933b1ab2f108fd808ccf2fc4f9631e820d39a9ec658a53
 verdict: ACCEPT
-evaluator: voc-eval/123
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: e60e59184
-tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -38,26 +38,28 @@ All three ran from the scratch tree's `voc-datalake/frontend` and its `e2e`. The
 
 ## Break
 
-In the page, "Use it" no longer moves the focus to the field it filled, in the scratch tree:
+In the page, "Use it" no longer moves the focus to the field it filled, in the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx b/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx
 --- a/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx
 +++ b/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx
-@@ -86,9 +86,8 @@
-   const suggestion = slug === '' ? suggestWorkspaceSlug(name) : null
+@@ -88,7 +88,6 @@
    const takeSuggestion = (address: string) => {
      setSlug(address)
      // The button goes with the suggestion; the field it filled takes the focus.
 -    slugRef.current?.focus()
    }
+ 
+   const nameInvalid = shown.includes('name')
 ```
 
 ## Red
 
 ```
-Running 1 test using 1 worker
-  ✘  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (18.3s)
-    Error: workspace-admin-01b-suggested-slug: <tmp>/screens/admin-dark-workspace-admin-01b-suggested-slug.png
+[1/1] [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+  1) [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+    Error: workspace-admin-01b-suggested-slug: <out>/red/screens/admin-dark-workspace-admin-01b-suggested-slug.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
@@ -65,27 +67,33 @@ Running 1 test using 1 worker
     + Array [
     +   "Error: expect(locator).toBeFocused() failed",
     + ]
+      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
+      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
+    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
+      118 | }
+      119 |
+      120 | export function site(pathname: string): string {
   1 failed
     [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), then three runs:
+After `CreateWorkspaceForm.tsx` was copied back and compared byte-identical, three runs, each on a fresh mock and Vite, with no retry:
 
 ```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (3.2s)
-  1 passed (3.8s)
-```
-
-```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (2.7s)
-  1 passed (3.3s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+  1 passed (4.1s)
 ```
 
 ```
-  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (6.2s)
-  1 passed (6.7s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+  1 passed (4.4s)
+```
+
+```
+[1/1] [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+  1 passed (4.6s)
 ```
 
 ## Reasons
@@ -112,3 +120,4 @@ Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), th
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.3s), then green 3/3 (3.2 s, 3.3 s, 3.2 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.9 s, 2.5 s, 2.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toBeFocused (17.3s), then green 3/3 (2.7s, 2.7s, 3.0s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

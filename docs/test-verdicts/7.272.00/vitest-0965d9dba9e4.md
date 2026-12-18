@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one
-digest: bca8612f548d4548ee2c4ac7696af919570c6fcc06ab2bfa9fa04d0eeb9dd647
+digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 227b080bb
+tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The sharing read is made twice per run.
 diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
-@@ -320,6 +320,7 @@
+@@ -326,6 +326,7 @@
  
    const session = await runSessionFor(deps.sessions, claims);
    const readScope = readScopeFor(session, claims);
@@ -49,34 +49,37 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datal
 ## Red
 
 ```
-   → expected [ …(2) ] to strictly equal [ 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' ]
+     × is read once per run in a workspace, and never outside one 18ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
  FAIL  src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one
 AssertionError: expected [ …(2) ] to strictly equal [ 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' ]
 - Expected
 + Received
-     71|     expect(asked).toStrictEqual([WS]);
++   "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8",
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:74:19
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `run.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 14ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
-```
-
-```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 16ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 15ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 14ms
-Test Files  1 passed (1)
-Tests  1 passed | 6 skipped (7)
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 14ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one 14ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -90,3 +93,4 @@ Tests  1 passed | 6 skipped (7)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
