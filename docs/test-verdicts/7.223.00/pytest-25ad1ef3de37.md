@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
-digest: 228d028b2ab2e02f0ff8caf6410e17a1fa95814181ba98703454aced548c0990
+digest: ed31398f5c411b0aac1f6133fa72213c42d9a1da672fa44a038d525963fc75b1
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: {'Tests run with pytest.'} != {'Each operation has a test of its own.', 'Tests run with pytest.'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.99s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.99s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_u
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

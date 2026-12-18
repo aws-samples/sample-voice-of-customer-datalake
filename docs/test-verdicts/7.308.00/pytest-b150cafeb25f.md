@@ -1,12 +1,12 @@
 ---
 item: 7.308.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_with_the_switch_on_a_request_naming_no_workspace_is_refused_before_any_read[GET /projects]
-digest: 04e734dc7c0ef4ea5ec9a1134b5557db1f3bb3eae16fe03fd72f9f732595313f
+digest: fc40792c72aa092a0b4fd02f3f7e83058e93f69cfb72955990197f0f38f361bb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 500 != 409
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_with_the_switch_on_a_request_naming_no_workspace_is_refused_before_any_read[GET /projects]
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -68,13 +68,7 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 1.05s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
@@ -83,7 +77,11 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 ========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
 
 ## Reasons
 
@@ -100,3 +98,4 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.308.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.308.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.308.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

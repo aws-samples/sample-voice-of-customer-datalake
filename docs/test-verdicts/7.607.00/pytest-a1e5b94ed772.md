@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_is_the_kiro_sessions_effort
-digest: 4f118486bf01675cbd0373b510b1a15cebf814942c1b3f3d008a6ce69a6cb877
+digest: bb88ac1ee9b54adafd1966c3e151ffd2ca8ebbff80c2f2897ef3fc98ce5a7325
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -44,14 +44,14 @@ A Kiro session ignores the card's --effort and runs at the model's table level. 
 
 ```
 _______________ test_a_cards_effort_is_the_kiro_sessions_effort ________________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:472: in test_a_cards_effort_is_the_kiro_sessions_effort
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:534: in test_a_cards_effort_is_the_kiro_sessions_effort
     assert ([(e['configured'], e['value']) for e in _log(log) if 'configured' in e],
 E   AssertionError: assert ([('mode', 'f...edium effort') == ([('mode', 'f... high effort')
 E     
 E     At index 0 diff: [('mode', 'fixer'), ('model', 'claude-opus-5.5')] != [('mode', 'fixer'), ('model', 'claude-opus-5.5'), ('effortLevel', 'high')]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_is_the_kiro_sessions_effort
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_cards_effort_is_the_kiro_sessions_effort
+============================== 1 passed in 0.74s ===============================
+```
+
+```
 ============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_k
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

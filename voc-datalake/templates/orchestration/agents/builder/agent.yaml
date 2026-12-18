@@ -3,7 +3,7 @@ id: builder
 version: 4
 purpose: Builds a feature from an issue or a PRD with a test for every acceptance criterion, posting its parts as sub-builds.
 harness: converse
-model: {id: global.anthropic.claude-sonnet-5-5}
+model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}
 inputs:
   - {name: feature, from: task, required: true}
   - {name: problem_statement, from: understander.write_triage}

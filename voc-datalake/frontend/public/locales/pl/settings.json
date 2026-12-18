@@ -543,7 +543,8 @@
     "models": "Modele ról",
     "connections": "Połączenia GitHub",
     "advanced": "Zaawansowane",
-    "appFeedback": "Opinie w aplikacji"
+    "appFeedback": "Opinie w aplikacji",
+    "kiro": "Kiro CLI"
   },
   "title": "Administracja",
   "users": {
@@ -1222,7 +1223,10 @@
       "spendHint": "Miesięczny budżet każdego przepływu i koszt uruchomień",
       "setup": "Przewodnik konfiguracji",
       "setupHint": "Kroki przed pierwszym uruchomieniem inżynieryjnym"
-    }
+    },
+    "kiroPick": "W Kiro: {{main}}, zapasowy {{backup}}",
+    "kiroMainOnly": "W Kiro: {{main}} (jego model zapasowy nie jest na liście)",
+    "kiroNotListed": "W Kiro: ani {{main}}, ani {{backup}} nie ma na liście tego klucza, więc rola działa w natywnej uprzęży"
   },
   "search": {
     "titles": {
@@ -1272,7 +1276,8 @@
       "connections": "GitHub, aplikacja GitHub, repozytorium, połączenie, instalacja, zgłoszenia, token fine-grained, osobisty token dostępu, fork",
       "spend": "koszty, wydatki, budżet, limit, rozliczenia",
       "preferences": "język, motyw, moje preferencje, tryb ciemny",
-      "appFeedback": "opinie w aplikacji, mikroopinie, mikro-feedback, kciuki, przydatne, czego brakuje, voc_app"
+      "appFeedback": "opinie w aplikacji, mikroopinie, mikro-feedback, kciuki, przydatne, czego brakuje, voc_app",
+      "kiro": "Kiro, Kiro CLI, klucz API, klucz, modele, lista"
     }
   },
   "appFeedback": {
@@ -1327,5 +1332,34 @@
     "sessionMinutes": "Najdłuższa sesja (min)",
     "dailySessions": "Sesje na osobę dziennie",
     "model": "Model głosowy"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "Klucz API Kiro wdrożenia, z którym działają agenci w Kiro CLI. Jest zapisywany tylko do zapisu: po zapisaniu nigdy nie jest pokazywany ponownie, tylko jego cztery ostatnie znaki.",
+    "set": "Zapisany (…{{last4}})",
+    "notSet": "Niezapisany",
+    "keyLabel": "Klucz API Kiro",
+    "placeholder": "Wklej klucz API Kiro",
+    "replacePlaceholder": "Wklej nowy klucz, aby zastąpić zapisany",
+    "save": "Zapisz klucz",
+    "remove": "Usuń klucz",
+    "saved": "Klucz zapisany",
+    "removed": "Klucz usunięty",
+    "invalidKey": "Klucz API Kiro ma od 16 do 4096 znaków, bez spacji.",
+    "saveFailed": "Nie udało się zapisać klucza. Spróbuj ponownie.",
+    "removeFailed": "Nie udało się usunąć klucza. Spróbuj ponownie.",
+    "removeTitle": "Usunąć klucz API Kiro?",
+    "removeMessage": "Klucz zostanie usunięty z tego wdrożenia, niezależnie od tego, kto go zapisał, a jego lista modeli zostanie odrzucona. Każda rola będzie wtedy działać w natywnej uprzęży, dopóki klucz nie zostanie zapisany ponownie.",
+    "storedBy": "Zapisany przez {{who}}, {{when}}",
+    "removedBy": "Usunięty przez {{who}}, {{when}}",
+    "listed": "Modele tego klucza, wylistowane {{when}}:",
+    "listedLabel": "Modele tego klucza",
+    "notListed": "Modele tego klucza nie zostały jeszcze wylistowane, więc każda rola działa w natywnej uprzęży.",
+    "namesNote": "Nazwy modeli Kiro nie są zweryfikowane od listy z 14.12: rola, której dwóch modeli lista tego klucza nie wymienia w tej pisowni, zostaje w natywnej uprzęży.",
+    "unread": "Nie udało się odczytać klucza Kiro.",
+    "refresh": "Odśwież modele",
+    "refreshing": "Pobieranie modeli tego klucza: trwa to kilka minut, najwyżej 15.",
+    "listingUnread": "Ostatnie pobranie nie odczytało żadnego modelu ({{reason}}), więc każda rola działa w natywnym środowisku.",
+    "refreshFailed": "Nie udało się pobrać modeli. Spróbuj ponownie."
   }
 }

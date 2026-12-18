@@ -1,12 +1,12 @@
 ---
 item: 7.288.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_long_reason_is_shortened_so_the_sentence_stays_whole
-digest: 42597e5bf85086c8e9de21af589c2a7a42faf10ed92a1c4aeae0f5810594f6dc
+digest: 6e1d2dae15b03fe6edc330347a4706c8187cf74d4f7e6b25214f8d1e66c1b286
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 -    if len(before) > room:
 -        before = f'{before[:room - 1]}…'
      return f'{before} {said}' if before else said
- 
- 
 ```
 
 ## Red
@@ -56,7 +54,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 E   AssertionError: assert 649 <= 500
 E    +  where 649 = len('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...this run wrote notes for it, so its knowledge pack stays as it was. Approve what was drafted, or run Understand again.')
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_long_reason_is_shortened_so_the_sentence_stays_whole
-========================= 1 failed, 1 warning in 0.28s =========================
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
@@ -66,22 +64,20 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +89,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/210 on voc-lead's carry of voc-mp-b's db6b9d868 as 7.288.00 (tree fee47466, at d3b11c956), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.288.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

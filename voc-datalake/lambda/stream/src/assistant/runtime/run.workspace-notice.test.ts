@@ -26,7 +26,10 @@ silenceConsole();
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 const ADMIN = { sub: 'user-sub-1', 'cognito:groups': 'admins' };
-const member: WorkspaceMembership = { isMember: (ws, sub) => Promise.resolve(ws === WS && sub === 'user-sub-1') };
+const member: WorkspaceMembership = {
+  isMember: (ws, sub) => Promise.resolve(ws === WS && sub === 'user-sub-1'),
+  isActive: (ws) => Promise.resolve(ws === WS),
+};
 const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
 
 type RawPlan = { schema: string; goal: string; steps: { pack: string }[] };

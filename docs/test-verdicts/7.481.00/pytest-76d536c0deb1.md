@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-digest: 407c45670d10ac76ed82ad94ebb36228d7eb71b96c0ee671dd30ef1c95285250
+digest: a77ceb8ed53184d93cb689c83836a086962d278c7182c63022e5555a16cfcb94
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0d356a1315af9a2edb09ad8905f28472aead38b0
-tree: cef37354e41af05cd238c97505969e12e18e2d15
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ __________ test_a_workspaces_own_erasure_clears_its_asks_senders_only __________
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py:57: in test_a_workspaces_own_erasure_clears_its_asks_senders_only
     assert _sender(table, mine, A) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_6b642bbafe309298', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_942697e49f5963dd', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-============================== 1 failed in 1.32s ===============================
+============================== 1 failed in 1.53s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-============================== 1 passed in 1.32s ===============================
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-============================== 1 passed in 1.44s ===============================
+============================== 1 passed in 1.47s ===============================
 ```
 
 ```
-============================== 1 passed in 1.34s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -90,4 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasur
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree cef37354 at 0d356a1315af9a2edb09ad8905f28472aead38b0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-mp-g's ARN patch (0d356a131).
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

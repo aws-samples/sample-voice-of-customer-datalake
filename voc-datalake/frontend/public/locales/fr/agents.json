@@ -2032,7 +2032,7 @@
       "session_storage": "Stockage des sessions",
       "fable_retention": "Conservation des données de Fable 5.2",
       "sandbox": "Bac à sable de la session",
-      "kiro": "Harnais Kiro",
+      "kiro": "Kiro CLI",
       "fork": "Fork",
       "upstream_pr": "Pull request sur le dépôt d’origine",
       "write_token": "Jeton à granularité fine"
@@ -3157,9 +3157,13 @@
     "auto": "Auto",
     "kiroCredits": "Facturé en crédits Kiro à {{price}} le crédit, que le plafond de coût compte.",
     "onHarness": "{{model}} · {{harness}}",
-    "harness": {
-      "native": "natif",
-      "kiro": "Kiro"
+    "harnessLabel": {
+      "native": "Harnais natif (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "L'agent s'exécute dans la boucle propre à VoC sur Amazon Bedrock dans ce compte AWS : les modèles sont ceux de ce compte, facturés au jeton.",
+      "kiro": "L'agent s'exécute dans l'agent en ligne de commande de Kiro avec la clé Kiro de ce déploiement : les modèles et les crédits sont ceux du compte de cette clé."
     },
     "options": {
       "auto": "Auto (Kiro seulement)",

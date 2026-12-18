@@ -70,16 +70,16 @@ describe('an issue\'s trusted triage rows in voc-agents (7.50.00)', () => {
     });
   });
 
-  it('lets the engineering runtime write voc-agents only there, create-only (PutItem), and nothing else of it', () => {
+  it('lets the engineering runtime write voc-agents only there and its Kiro listings, create-only (PutItem), and nothing else of it', () => {
     const [, statements] = byRole.find(([role]) => role.includes(TRIAGE_WRITER)) ?? ['', []];
     const allows = statements.filter((statement) => (statement.Effect ?? 'Allow') === 'Allow'
       && AGENTS_TABLE.test(JSON.stringify(statement.Resource))
       && [statement.Action].flat().some((action) => WRITES.test(action)));
-    expect(allows).toHaveLength(1);
-    expect(allows[0]).toMatchObject({
-      Action: 'dynamodb:PutItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ISSUE_TRIAGE_PARTITIONS] } },
-    });
+    // (7.615.00, D2b-2: a Kiro key's models listing's one result row, KiroListingRows, engineering-runtime-grants.ts)
+    expect(allows.map((statement) => [statement.Action, statement.Condition])).toStrictEqual([
+      ['dynamodb:PutItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ISSUE_TRIAGE_PARTITIONS] } }],
+      ['dynamodb:PutItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } }],
+    ]);
     expect(statements.some((statement) => statement.Sid === ISSUE_TRIAGE_DENY_SID)).toBe(false);
   });
 });

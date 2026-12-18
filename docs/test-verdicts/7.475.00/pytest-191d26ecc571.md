@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
-digest: 32d148ab3ce7a9555acd5633d86a9899505632451b9c9a28ecf67440cdb42250
+digest: 84130102f20710710bd3f8f8d6d7d6ae11bf7d4aa3cd3a9a836257c3349cea45
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -31,32 +31,25 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 (Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/jobs/retention/handler.py`, `raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []` became `raw_phase = []  # voc-eval3 break`. In my scratch tree at train 30's frozen sha (5a86bab0d) with the landing fix staged (tree ad970e4a, the staged files copied in and checked equal to the index); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1280,7 +1280,7 @@
-     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
-     if walk.run.get('workspace_id'):
-         # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
+@@ -1319,1 +1319,1 @@
 -        raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
-+        raw_phase = []  # voc-eval3 break
-         # 3g3-c part 4: the engineering scope's own workspace's erasure (default's, once ENGINEERING_WORKSPACE names
-         # it) also walks the agents' memory and the engineering marks, in the deployment's order; never another's.
-         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
++        raw_phase = []  # voc-eval2 refit
 ```
 
 ## Red
 
 ```
 __ test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only ___
-<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:92: in test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:93: in test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
     assert _versions(aws, f'ws/{DEFAULT}/raw/{SOURCE}/') == []
 E   AssertionError: assert ['ws/ws_01JC3.../orphan.json'] == []
 E     
 E     Left contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/web_trustpilot_example_air/2025/12/31/orphan.json'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -65,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -83,4 +76,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_sour
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.475.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Refitted** by voc-eval2/1 at 2038bc33e: the Break above is the earlier one's rule on the code as 7.615.00 left it (the line as it reads now; only the comment above it changed); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

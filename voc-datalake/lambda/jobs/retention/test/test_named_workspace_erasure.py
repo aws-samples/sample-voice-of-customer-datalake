@@ -412,15 +412,34 @@ class TestTheWorkspaceComesFromTheServer:
         assert _items(aws) == before
         assert _job_row(aws)['status'] == 'queued'
 
-    def test_a_whole_source_job_that_names_a_workspace_fails_and_deletes_nothing(self, aws, worker_context):
-        put_feedback(aws, 'f1')
-        put_workspace_feedback(aws, WS, 'f2')
+    @pytest.mark.parametrize('missing', ['workspaces', 'aggregates'])
+    def test_a_whole_source_job_naming_a_workspace_fails_without_the_tables_that_tell_default_apart(self, aws, missing):
+        """7.615.00 (voc-eval2's 08:08): with no voc-workspaces or no aggregates to read default's marks from, a
+        whole-source job in any workspace fails by name, never run as an ordinary workspace's."""
+        job = {'field': 'source', 'source': 'web', 'workspace_id': WS}
+        tables = {'workspaces': aws['workspaces'], 'aggregates': aws['aggregates'], missing: None}
+        refusal = r'^A whole-source erasure in a workspace needs the tables that tell default apart$'
+        with pytest.raises(ValueError, match=refusal):
+            handler._named_workspace(job, tables['workspaces'], tables['aggregates'])
+
+    def test_a_whole_source_job_with_no_workspaces_table_fails_and_deletes_nothing(self, aws, worker_context):
+        put_workspace_feedback(aws, WS, 'f2', 'web')
         before = (_items(aws), _versions(aws, ''))
+        with patch.object(handler, 'WORKSPACES_TABLE', ''):
+            result = handler.handle_event(_job(aws, 'source', 'web', source='web'), worker_context)
+        assert (result['status'], _items(aws), _versions(aws, '')) == ('failed', *before)
+
+    def test_a_whole_source_job_that_names_a_workspace_clears_its_own_items_only(self, aws, worker_context):
+        """7.615.00: a workspace other than default erases its own source (test_default_whole_source_erasure.py has
+        default's rules and the cross-workspace world)."""
+        put_feedback(aws, 'f1', 'web')
+        put_workspace_feedback(aws, WS, 'f2', 'web')
+        put_workspace_feedback(aws, WS_TWO, 'f3', 'web')
 
         result = handler.handle_event(_job(aws, 'source', 'web', source='web'), worker_context)
 
-        assert result['status'] == 'failed'
-        assert (_items(aws), _versions(aws, '')) == before
+        assert (result['status'], result['deleted_items']) == ('completed', 1)
+        assert _items(aws) == {('SOURCE#web', 'FEEDBACK#f1'), (f'WS#{WS_TWO}#SOURCE#web', 'FEEDBACK#f3')}
 
     def test_a_matched_row_outside_the_workspace_fails_the_run_before_any_tombstone(self, aws, worker_context):
         """Defence in depth: should the filter ever match another scope's row, nothing is tombstoned or deleted."""
@@ -465,8 +484,8 @@ class TestTheFilter:
         assert 'WS#' not in values
 
     def test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only(self):
-        """7.475.00: default's own whole-source job (the worker lets no other workspace name one: ``_named_workspace``)
-        matches its own items of the source, never the deployment's, another workspace's or another source's."""
+        """A workspace's own whole-source job (default's since 7.475.00, any other's since 7.615.00) matches its own
+        items of the source, never the deployment's, another workspace's or another source's."""
         scope = WorkspaceScope(WS)
         row = {'sk': 'FEEDBACK#1', 'source_platform': 'web'}
         assert retention.erase_matches({**row, 'pk': f'WS#{WS}#SOURCE#web'}, 'source', 'web', 'web', scope)

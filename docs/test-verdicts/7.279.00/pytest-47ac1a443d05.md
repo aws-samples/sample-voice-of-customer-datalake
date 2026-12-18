@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
-digest: c400c6395c5315c568608ccc1e34c37a116e53de6257b822c685d30b23599b64
+digest: 78eb357fc39666902687b20f1779e6e6465152e1f9f82dfb8983fc92d987bf21
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 4eb4d7caf
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The shipped bundle's mapper skill text loses the worked-example rule (its agent 
 diff --git a/voc-datalake/lambda/shared/orchestration_bundle.json b/voc-datalake/lambda/shared/orchestration_bundle.json
 --- a/voc-datalake/lambda/shared/orchestration_bundle.json
 +++ b/voc-datalake/lambda/shared/orchestration_bundle.json
-@@ -4759,7 +4759,7 @@
+@@ -4811,7 +4811,7 @@
     "kind": "skill",
     "id": "mapper",
     "path": "agents/mapper/SKILL.md",
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
-========================= 1 failed, 1 warning in 0.20s =========================
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `orchestration_bundle.json` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.279.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

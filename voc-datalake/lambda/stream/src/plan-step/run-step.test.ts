@@ -391,7 +391,12 @@ describe('think steps', () => {
       const h = harness({}, [searchUse, text('Late flights.')]);
       const deps: PlanStepDeps = {
         ...h.deps, catalogue: buildCatalogue(tools),
-        ...(member === undefined ? {} : { membership: { isMember: (ws: string, sub: string) => { asked.push([ws, sub]); return Promise.resolve(member); } } }),
+        ...(member === undefined ? {} : {
+          membership: {
+            isMember: (ws: string, sub: string) => { asked.push([ws, sub]); return Promise.resolve(member); },
+            isActive: () => Promise.resolve(true),
+          },
+        }),
       };
       return { searched, asked, deps, commands: h.commands };
     }
@@ -418,7 +423,8 @@ describe('think steps', () => {
     it('makes no membership read in a step that reads nothing, so a failing read cannot fail it', async () => {
       const asked: unknown[] = [];
       const h = harness({}, [text('Summarised.')]);
-      const deps: PlanStepDeps = { ...h.deps, membership: { isMember: () => { asked.push('asked'); return Promise.reject(new Error('throttled')); } } };
+      const throttled = () => { asked.push('asked'); return Promise.reject(new Error('throttled')); };
+      const deps: PlanStepDeps = { ...h.deps, membership: { isMember: throttled, isActive: throttled } };
       const result = await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), deps);
       expect([result.status, asked]).toStrictEqual(['done', []]);
     });

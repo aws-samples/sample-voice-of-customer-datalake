@@ -3,7 +3,7 @@ id: gate-runner
 version: 5
 purpose: Runs the quality gate's language packs on the submitted change's tree and records what they say.
 harness: converse
-model: {id: global.anthropic.claude-haiku-5-5}
+model: {id: global.anthropic.claude-haiku-5-5, kiro: {main: claude-haiku-5.5, backup: claude-sonnet-5.5}}
 inputs:
   - {name: patch, from: fixer.submit_work, required: true}
   - {name: gate_plan, from: flow, required: true}

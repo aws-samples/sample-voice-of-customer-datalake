@@ -1,6 +1,7 @@
 /**
  * @fileoverview A model choice and an agent's model in words (7.58.00): "Opus 5.5", "Auto", another id as it is; an
- * agent's model, the one its launch asked for, by its short name with its harness ("Opus 5.5 · Kiro").
+ * agent's model, the one its launch asked for, by its short name with its harness ("Opus 5.5 · Kiro CLI"; 7.615.00:
+ * "Kiro CLI" or "Native harness (Bedrock)", each with its line, `modelChoice.harnessLabel` and `harnessLine`).
  *
  * @module pages/Agents/modelChoiceText
  */
@@ -29,7 +30,7 @@ export function useModelChoiceText() {
   /** The agent's model and harness in words; null when its launch named none. */
   const agent = (used: AgentModel): string | null => {
     if (used.model === null || used.model === '') return null
-    return t('modelChoice.onHarness', { model: model(used.model), harness: t(`modelChoice.harness.${used.harness}`) })
+    return t('modelChoice.onHarness', { model: model(used.model), harness: t(`modelChoice.harnessLabel.${used.harness}`) })
   }
   return { choice, model, agent }
 }

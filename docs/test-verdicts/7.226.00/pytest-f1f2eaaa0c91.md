@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
-digest: 060fd5706e6c9f3a89b70c2669da94f359dee6275ae547aa2575ad9e58c0a73d
+digest: f11ffc99fe562cc22e24481fb4fd14edc3e00f4eca4df3b0ad521a02e3e463f6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -55,10 +55,10 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:82: in test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
 E   AssertionError: assert 'The docs are written in Markdown.' not in ({'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} | {'Operations live in ops.py.': ('calculator/ops.py:4',)})
 E    +  where 'The docs are written in Markdown.' = Note(kind='convention', package='tests', claim='The docs are written in Markdown.', citations=('docs/a.md:1',), subject='docs', author='', refused=0).claim
-E    +  and   {'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe382938de7b0>, s3=<botocore.client.S3 object at 0xe3829140cad0>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe3829140e900>), 'tests')
-E    +  and   {'Operations live in ops.py.': ('calculator/ops.py:4',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe382938de7b0>, s3=<botocore.client.S3 object at 0xe3829140cad0>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe3829140e900>), 'calculator')
+E    +  and   {'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xf88603cabb60>, s3=<botocore.client.S3 object at 0xf88601a85e80>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xf88601a87cb0>), 'tests')
+E    +  and   {'Operations live in ops.py.': ('calculator/ops.py:4',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xf88603cabb60>, s3=<botocore.client.S3 object at 0xf88601a85e80>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xf88601a87cb0>), 'calculator')
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:00 split of the audit's picks (seed 3103afb7)): a later carry edited this test's file or its chain, which moved its digest.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

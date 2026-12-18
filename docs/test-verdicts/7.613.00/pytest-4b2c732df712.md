@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs[counted-read-fails]
-digest: 885ed25d7075715fddb4b701da214e89989cc646aca0adf70f1ba6a1d8825e7f
+digest: a158eef63ed2280f7c99eee5bfa21f50a1e92dc2b247c5407100b271f849051d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
-tree: 16b65fbaad249265846f20a8538b88377f28854b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A failed counted read listing none, not the profiles. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2829,1 +2829,1 @@
+@@ -2830,1 +2830,1 @@
 -        return sorted(set(profile_ids))
 +        return []
 ```
@@ -44,31 +44,31 @@ A failed counted read listing none, not the profiles. In the scratch tree:
 
 ```
 _ test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs[counted-read-fails] _
-<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:145: in test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs
-    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (200, [], listed, [])
-E   AssertionError: assert (200, [], [], []) == (200, [], ['w...rofiled'], [])
+<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:147: in test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs
+    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (200, [], listed, None)
+E   AssertionError: assert (200, [], [], None) == (200, [], ['w...filed'], None)
 E     
 E     At index 2 diff: [] != ['web_acme_profiled']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs[counted-read-fails]
-============================== 1 failed in 2.06s ===============================
+============================== 1 failed in 1.93s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs[counted-read-fails]
-============================== 1 passed in 2.03s ===============================
+============================== 1 passed in 1.90s ===============================
 ```
 
 ```
-============================== 1 passed in 1.99s ===============================
+============================== 1 passed in 1.91s ===============================
 ```
 
 ```
-============================== 1 passed in 1.97s ===============================
+============================== 1 passed in 1.93s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -81,6 +81,7 @@ from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.gate_tools import configured_gates_dir, reads_state, take_reads
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession
 from engineering.runtime.harness.kiro import KEY_ENV, KIRO_BINARY, KiroAcp, ssm_key
+from engineering.runtime.harness.kiro_listing import list_models
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
 from engineering.runtime.harness.ports import (
     Board,
@@ -573,13 +574,30 @@ def _parser() -> argparse.ArgumentParser:
     # own level (effort.py).
     run.add_argument('--effort', default='', choices=('', *EFFORT_LEVELS))
     commands.add_parser('tool-server')
+    # (7.615.00) A key's Kiro models, for the Registry (kiro_listing.py): a Kiro session's one command.
+    listing = commands.add_parser('kiro-models')
+    listing.add_argument('--kiro-binary', default=KIRO_BINARY)
+    listing.add_argument('--kiro-version', required=True)
+    listing.add_argument('--kiro-key-parameter', required=True)
     return parser
+
+
+def print_listing(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    """``kiro-models``: one stdout line, ``{models, unread}`` (the runtime's read of it, the listing's answer: it knows
+    the version it launched); always 0, an unread listing said in it. The key reaches kiro-cli's environment only."""
+    found = list_models(binary=args.kiro_binary, version=args.kiro_version,
+                        home=os.path.join(env['HOME'], '.voc', 'kiro', 'listing'), harness_env=env,
+                        key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']))
+    sys.stdout.write(json.dumps({'models': list(found.models), 'unread': found.unread}) + '\n')
+    return 0
 
 
 def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any = None, ports: Ports | None = None,
          bedrock: Callable[[], Any] | None = None, runner: Runs | None = None) -> int:
     args = _parser().parse_args(list(argv))
     env = dict(os.environ) if env is None else env
+    if args.command == 'kiro-models':
+        return print_listing(args, env)
     if args.command == 'run':
         # The model the session runs on, as its argv names it (a final go's record names it; the CLI's tool server
         # reads it from its environment): on Kiro, the Kiro model its launch chose (7.58.00), when it chose one.

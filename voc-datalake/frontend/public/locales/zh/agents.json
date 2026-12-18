@@ -2013,7 +2013,7 @@
       "session_storage": "会话存储",
       "fable_retention": "Fable 5.2 数据保留",
       "sandbox": "会话沙箱",
-      "kiro": "Kiro 运行环境",
+      "kiro": "Kiro CLI",
       "fork": "Fork",
       "upstream_pr": "上游 pull request",
       "write_token": "细粒度令牌"
@@ -3138,9 +3138,13 @@
     "auto": "Auto",
     "kiroCredits": "按每个 Kiro 积分 {{price}} 计费，计入成本上限。",
     "onHarness": "{{model}} · {{harness}}",
-    "harness": {
-      "native": "原生",
-      "kiro": "Kiro"
+    "harnessLabel": {
+      "native": "原生运行框架 (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "代理在此 AWS 账户的 Amazon Bedrock 上以 VoC 自己的循环运行：模型属于此账户，按令牌计费。",
+      "kiro": "代理使用此部署的 Kiro 密钥在 Kiro 的命令行代理中运行：模型和额度属于该密钥的账户。"
     },
     "options": {
       "auto": "Auto（仅 Kiro）",

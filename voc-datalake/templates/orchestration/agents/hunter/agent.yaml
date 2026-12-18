@@ -3,7 +3,7 @@ id: hunter
 version: 8
 purpose: Confirms bugs from the issue, the tests and static signals, writes each with its evidence, and posts one fix task per confirmed bug, or writes them as the run's plan where a plan check reviews it.
 harness: converse
-model: {id: global.anthropic.claude-opus-5-5, effort: high}
+model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}
 inputs:
   - {name: task, from: task, required: true}
   - {name: issue, from: broker.read:issue, trust: data}

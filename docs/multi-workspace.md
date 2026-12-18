@@ -5301,7 +5301,35 @@ controller's own request, with its stated basis and a tombstone per deleted item
      (`lambda/stream/src/assistant/session/workspace-status.ts`); a `deleting`
      or missing workspace gets the one 404 and nothing is written. So the last such write lands within one
      invocation of the mark (15 minutes for the stream Lambda, 30 s for the chat routes), and the delete's
-     conversations entry (step 4) finds every conversation through the list of owners.
+     conversations entry (step 4) finds every conversation through the list of owners;
+   - **a chat run or a plan step already running** (7.615.00) reads the status again, fresh, before each of its
+     tool rounds (`lambda/stream/src/assistant/runtime/loop.ts`, `lambda/stream/src/plan-step/think.ts`): once the
+     workspace is `deleting` no new round starts, so nothing more of it is read; the chat run ends with the one 404
+     (a member's and an entered platform admin's alike), the step fails, finally, with its words. A step that calls
+     no tool reads nothing and asks nothing, so the plan's next steps are still dispatched (their reads and writes
+     go through the domain APIs' own checks, or this one). A round already reading when the mark lands finishes
+     (a long tool in it too), and the model's turn before the next check still streams, from what was read before;
+     so this bounds a running run by its next round, not by the API's 30 s. Its load: one strongly consistent
+     GetItem of the workspace's `META` per round (at most 15 a chat run, 8 a think step), about one a model turn,
+     far under one item's read ceiling even for a workspace with hundreds of runs at once; a throttled read ends
+     that run with its error, never a round unchecked;
+   - **a signed link already given** (7.615.00): every S3 presigned and CDN signed URL to one of a workspace's
+     objects (a key under `ws/{ws}/`) lasts at most `WORKSPACE_LINK_SECONDS`, 15 minutes
+     (`lambda/shared/scoped_keys.py` `link_seconds`, where the hour-long ones are signed: the data explorer's
+     preview, the design system's logo and assets, `lambda/shared/cloudfront_signing.py` for avatars and, by its
+     scope, prototypes; the rest were already 15 minutes or less, and the product document's upload goes through
+     it too). The API still signs links for up to 30 s after the mark, so the last one stops working within 15.5
+     minutes, under the dialog's 16 and the fence, while the objects still exist; the CDN checks the signature on
+     every request, its cache included. The deployment's own links keep their TTL. A view's cache does not keep
+     such links past their life once nothing shows them (`frontend/src/api/queryPolicies.ts`: every query that
+     carries them in a family whose `gcTime` is under it; the design system's now in `standard`, 5 minutes), and a
+     view kept open signs new ones at its next refetch (on focus, `standard`'s rule): until then a picture drawn
+     for the first time from an old answer can fail. A persona answer in a saved conversation shows its icon when
+     its avatar's link has expired. What it is not: a copy a browser already holds (an avatar is cached a year, as
+     immutable) stays that browser's, as a downloaded file does; links given before 7.615.00's deploy can last
+     their hour.
+     The delete dialog says both bounds (`workspaces.delete.doneGone`: a running answer stops at its next step, a
+     link within `WORKSPACE_LINK_MINUTES`, pinned to the server's by a test).
 
    So while a workspace is `deleting`, its messages in flight (queued before the change, or sent by a run that began
    within the 300 s a container may still hold `active`) are dropped once the processor reads `deleting`: acked and
@@ -5758,11 +5786,10 @@ audit writer names it in the guard.
    system diagnostics stay the deployment's: they watch its own Lambdas). It ends with 3h (re-planned in 7.107.00): a
    new deployment is born on workspaces, and an existing one moves its own data into its `default` workspace
    ([the migration](#the-migration-into-default-3h-m0-to-m4), planned), after which no deployment scope is left.
-4. **Lifecycle and cost**: export, delete, cost metering and the platform cost page. Open since a workspace ingests
-   (7.14.00; default's own since 7.475.00, any other workspace's still open): a workspace's own whole-source
-   erasure (its items of one source, its counters, a lock of its own and
-   `ws/{ws}/raw/<source>/`); until then a whole-source erasure is the deployment's request only, or default's own
-   inside the migration's default.
+4. **Lifecycle and cost**: export, delete, cost metering and the platform cost page. A workspace's own whole-source
+   erasure (its items of one source, its counters, a lock of its own and `ws/{ws}/raw/<source>/`), open since a
+   workspace ingests (7.14.00), is done: default's own since 7.475.00, any other workspace's since 7.615.00 (the
+   owner's "yes only in the workspace not in default"; docs/source-policies.md, "Workspace items").
 5. **Later: the workspace import plugin** (below).
 
 Guards added in phase 1 and kept green from then on: the raw-access static test, a cross-workspace test suite (a

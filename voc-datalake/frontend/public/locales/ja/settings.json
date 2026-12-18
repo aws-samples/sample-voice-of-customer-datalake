@@ -503,7 +503,8 @@
     "models": "ロールのモデル",
     "connections": "GitHub接続",
     "advanced": "詳細設定",
-    "appFeedback": "アプリ内フィードバック"
+    "appFeedback": "アプリ内フィードバック",
+    "kiro": "Kiro CLI"
   },
   "title": "設定",
   "users": {
@@ -1148,7 +1149,10 @@
       "spendHint": "各ワークフローの月間予算と実行の費用",
       "setup": "セットアップガイド",
       "setupHint": "最初のエンジニアリング実行までの手順"
-    }
+    },
+    "kiroPick": "Kiro: {{main}}、予備 {{backup}}",
+    "kiroMainOnly": "Kiro: {{main}}(予備のモデルは一覧にありません)",
+    "kiroNotListed": "Kiro: {{main}} も {{backup}} もこのキーの一覧にないため、ネイティブハーネスで実行されます"
   },
   "search": {
     "titles": {
@@ -1196,7 +1200,8 @@
       "connections": "GitHub, GitHub App, リポジトリ, 接続, インストール, Issue, Fine-grained トークン, 個人用アクセストークン, フォーク",
       "spend": "コスト, 費用, 予算, 上限, 請求",
       "preferences": "言語, テーマ, 自分の設定, ダークモード",
-      "appFeedback": "アプリ内フィードバック, マイクロフィードバック, 評価ボタン, サムズアップ, 役に立った, 足りないもの, voc_app"
+      "appFeedback": "アプリ内フィードバック, マイクロフィードバック, 評価ボタン, サムズアップ, 役に立った, 足りないもの, voc_app",
+      "kiro": "Kiro, Kiro CLI, API キー, キー, モデル, 一覧"
     }
   },
   "appFeedback": {
@@ -1251,5 +1256,34 @@
     "sessionMinutes": "最長セッション (分)",
     "dailySessions": "1 人 1 日あたりのセッション数",
     "model": "モデル"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "デプロイメントの Kiro API キーです。Kiro CLI 上のエージェントはこのキーで実行されます。書き込み専用で保存され、保存後は二度と表示されません(末尾 4 文字のみ表示)。",
+    "set": "保存済み (…{{last4}})",
+    "notSet": "未保存",
+    "keyLabel": "Kiro API キー",
+    "placeholder": "Kiro API キーを貼り付け",
+    "replacePlaceholder": "保存済みのキーを置き換える新しいキーを貼り付け",
+    "save": "キーを保存",
+    "remove": "キーを削除",
+    "saved": "キーを保存しました",
+    "removed": "キーを削除しました",
+    "invalidKey": "Kiro API キーは空白を含まない 16〜4,096 文字です。",
+    "saveFailed": "キーを保存できませんでした。もう一度お試しください。",
+    "removeFailed": "キーを削除できませんでした。もう一度お試しください。",
+    "removeTitle": "Kiro API キーを削除しますか?",
+    "removeMessage": "誰が保存したかにかかわらず、キーはこのデプロイメントから削除され、モデルの一覧も破棄されます。キーが再び保存されるまで、すべてのロールはネイティブハーネスで実行されます。",
+    "storedBy": "{{who}} が {{when}} に保存",
+    "removedBy": "{{who}} が {{when}} に削除",
+    "listed": "このキーのモデル({{when}} に一覧取得):",
+    "listedLabel": "このキーのモデル",
+    "notListed": "このキーのモデルはまだ一覧取得されていないため、すべてのロールはネイティブハーネスで実行されます。",
+    "namesNote": "Kiro のモデル名は 12/14 の一覧以降確認されていません。このキーの一覧に 2 つのモデルがこの綴りで載っていないロールは、ネイティブハーネスのままです。",
+    "unread": "Kiro キーを読み取れませんでした。",
+    "refresh": "モデルを更新",
+    "refreshing": "このキーのモデルを取得しています。数分、最長で 15 分かかります。",
+    "listingUnread": "前回の取得ではモデルを読み取れませんでした ({{reason}})。そのため、すべてのロールはネイティブハーネスで動作します。",
+    "refreshFailed": "モデルを取得できませんでした。もう一度お試しください。"
   }
 }

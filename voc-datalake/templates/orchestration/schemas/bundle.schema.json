@@ -166,6 +166,9 @@
       "properties": {
         "allowed_tools": {"description": "Every tool the role may have (role_specs), whatever a skill names: a Registry card's tools are a subset of these (7.52.00). Not in the digest.",
                           "type": "array", "items": {"type": "string"}},
+        "kiro": {"description": "(7.615.00) The role's Kiro defaults as its card names them (agent-card.schema.json model.kiro): a launchable role's main and backup in Kiro's names. Not in the digest.",
+                 "type": "object", "additionalProperties": false, "required": ["main", "backup"],
+                 "properties": {"main": {"type": "string", "minLength": 1}, "backup": {"type": "string", "minLength": 1}}},
         "id": {"type": "string"},
         "version": {"type": "integer", "minimum": 1},
         "label": {"description": "<role>@template-<version>: the bundled template as a session row names it.",

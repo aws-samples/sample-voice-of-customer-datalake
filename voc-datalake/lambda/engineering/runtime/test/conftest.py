@@ -288,10 +288,12 @@ class World:
     runs: RunStore
 
     def launch(self, agent_id: str = 'fixer-1', role: str = 'fixer', code: str = 'pass', now: int = 1000,
-               task_id: str = 'task-1', attempt: int = 1) -> AgentSession:
+               task_id: str = 'task-1', attempt: int = 1, kiro: bool = False) -> AgentSession:
+        # `kiro`: the harness argv names Kiro's adapter (after `-c <code>`, only the code's own argv).
+        argv = harness(code) + (('--adapter', 'kiro') if kiro else ())
         session = AgentSession(
             run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id=agent_id, role=role, task_id=task_id, language='python', egress=('pypi.org',),
-            connection='conn-1', commit=COMMIT, paths=('src',), harness=harness(code), vm_id='', endpoint='',
+            connection='conn-1', commit=COMMIT, paths=('src',), harness=argv, vm_id='', endpoint='',
             started_at=now, last_tick_at=now, task_attempt=attempt)
         vm = self.runtime.run(session.spec())
         self.board.leases[f'01JD3R4NZXQ7Y2W8K4M6P9T0AB/{task_id}'] = Lease(task_id=task_id, agent_id=agent_id, renewed_at=now,

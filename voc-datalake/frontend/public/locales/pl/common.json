@@ -353,7 +353,7 @@
       "confirm": "Usuń obszar roboczy",
       "deleting": "Usuwanie…",
       "doneTitle": "{{name}} jest usuwany",
-      "doneGone": "Najpóźniej za {{seconds}} sekund nikt już nie będzie mógł go otworzyć; odpowiedź czatu, która już trwa, może się jeszcze zakończyć, a przekazany już link do pobrania działa do czasu wygaśnięcia.",
+      "doneGone": "Najpóźniej za {{seconds}} sekund nikt już nie będzie mógł go otworzyć; odpowiedź czatu, która już trwa, zatrzyma się przy następnym kroku, a przekazany już link do pobrania przestanie działać najpóźniej za {{minutes}} minut.",
       "doneBackground": "Jego dane są usuwane w tle, począwszy od około 20 minut od teraz.",
       "doneBackgroundAt": "Jego dane są usuwane w tle, począwszy od około {{time}} (za mniej więcej 20 minut).",
       "leave": "Przejdź do moich obszarów roboczych"

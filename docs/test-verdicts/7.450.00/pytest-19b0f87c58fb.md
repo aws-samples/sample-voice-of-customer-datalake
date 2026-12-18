@@ -1,12 +1,12 @@
 ---
 item: 7.450.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_people_fields.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_rows_only
-digest: a4b937196d87c1ae873c604070ce1f34ec9f861adc882c9c9c250261b12a4d59
+digest: 222adb40ad7afd2d236cb3fd1337bf2dc37e21d14c81bb342d8d1bd692791060
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -45,15 +45,15 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 _____ TestAWorkspacesOwnErasure.test_it_reaches_that_workspace_s_rows_only _____
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_people_fields.py:159: in test_it_reaches_that_workspace_s_rows_only
     assert named(aws, WS) == NOBODY
-E   AssertionError: assert {'config': 'a...af8bfffcf992'} == {'config': No... 'LAST': None}
+E   AssertionError: assert {'config': 'a...c517e8638c8c'} == {'config': No... 'LAST': None}
 E     
 E     Differing items:
 E     {'config': 'avery'} != {'config': None}
+E     {'LAST': '601f27ce-434c-4551-99b5-c517e8638c8c'} != {'LAST': None}
 E     {'brands': 'avery'} != {'brands': None}
-E     {'LAST': '87aa0720-a8d0-45f0-92e9-af8bfffcf992'} != {'LAST': None}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_people_fields.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_rows_only
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 1.37s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_people_fields.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_rows_only
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 1.33s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_people_field
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (The clear_scope line in BoardBallotEraser is unchanged; only its next line changed (scope_start now takes self._run), so the old context no longer matched); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

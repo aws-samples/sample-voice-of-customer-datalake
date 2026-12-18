@@ -1,12 +1,12 @@
 ---
 item: 7.288.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_detail_written_meanwhile_is_never_overwritten
-digest: 42597e5bf85086c8e9de21af589c2a7a42faf10ed92a1c4aeae0f5810594f6dc
+digest: 6e1d2dae15b03fe6edc330347a4706c8187cf74d4f7e6b25214f8d1e66c1b286
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     - The checkout failed at step 2.
 E     + Not drafted: packages/api: no mapper of this run wrote notes for it, so its knowledge pack stays as it was. Approve what was drafted, or run Understand again.
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_detail_written_meanwhile_is_never_overwritten
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/210 on voc-lead's carry of voc-mp-b's db6b9d868 as 7.288.00 (tree fee47466, at d3b11c956), the first record of this test: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.288.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -503,7 +503,8 @@
     "models": "Modelle der Rollen",
     "connections": "GitHub-Verbindungen",
     "advanced": "Erweitert",
-    "appFeedback": "In-App-Feedback"
+    "appFeedback": "In-App-Feedback",
+    "kiro": "Kiro CLI"
   },
   "title": "Einstellungen",
   "users": {
@@ -1148,7 +1149,10 @@
       "spendHint": "Das Monatsbudget jedes Workflows und was die Läufe kosten",
       "setup": "Einrichtungsassistent",
       "setupHint": "Die Schritte vor dem ersten Engineering-Lauf"
-    }
+    },
+    "kiroPick": "Auf Kiro: {{main}}, Ersatz {{backup}}",
+    "kiroMainOnly": "Auf Kiro: {{main}} (sein Ersatzmodell ist nicht gelistet)",
+    "kiroNotListed": "Auf Kiro: weder {{main}} noch {{backup}} steht in der Liste dieses Schlüssels, daher läuft die Rolle auf dem nativen Harness"
   },
   "search": {
     "titles": {
@@ -1196,7 +1200,8 @@
       "connections": "GitHub, GitHub-App, Repository, Verbindung, installieren, Issues, Fine-grained Token, persönliches Zugriffstoken, Fork",
       "spend": "Kosten, Ausgaben, Budget, Obergrenze, Abrechnung",
       "preferences": "Sprache, Farbschema, meine Einstellungen, Dunkelmodus",
-      "appFeedback": "In-App-Feedback, Mikro-Feedback, Daumen, hilfreich, nützlich, was fehlt, voc_app"
+      "appFeedback": "In-App-Feedback, Mikro-Feedback, Daumen, hilfreich, nützlich, was fehlt, voc_app",
+      "kiro": "Kiro, Kiro CLI, API-Schlüssel, Schlüssel, Modelle, Liste"
     }
   },
   "appFeedback": {
@@ -1251,5 +1256,34 @@
     "sessionMinutes": "Längste Sitzung (Min.)",
     "dailySessions": "Sitzungen pro Person und Tag",
     "model": "Modell"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "Der Kiro-API-Schlüssel des Deployments, mit dem die Agenten auf Kiro CLI laufen. Er wird nur geschrieben: einmal gespeichert, wird er nie wieder angezeigt, nur seine letzten vier Zeichen.",
+    "set": "Gespeichert (…{{last4}})",
+    "notSet": "Nicht gespeichert",
+    "keyLabel": "Kiro-API-Schlüssel",
+    "placeholder": "Kiro-API-Schlüssel einfügen",
+    "replacePlaceholder": "Neuen Schlüssel einfügen, um den gespeicherten zu ersetzen",
+    "save": "Schlüssel speichern",
+    "remove": "Schlüssel entfernen",
+    "saved": "Schlüssel gespeichert",
+    "removed": "Schlüssel entfernt",
+    "invalidKey": "Ein Kiro-API-Schlüssel hat 16 bis 4.096 Zeichen, ohne Leerzeichen.",
+    "saveFailed": "Der Schlüssel konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "removeFailed": "Der Schlüssel konnte nicht entfernt werden. Versuchen Sie es erneut.",
+    "removeTitle": "Kiro-API-Schlüssel entfernen?",
+    "removeMessage": "Der Schlüssel wird aus diesem Deployment gelöscht, gleich wer ihn gespeichert hat, und seine Modellliste wird verworfen. Jede Rolle läuft dann auf dem nativen Harness, bis wieder ein Schlüssel gespeichert wird.",
+    "storedBy": "Gespeichert von {{who}} am {{when}}",
+    "removedBy": "Entfernt von {{who}} am {{when}}",
+    "listed": "Die Modelle dieses Schlüssels, gelistet am {{when}}:",
+    "listedLabel": "Die Modelle dieses Schlüssels",
+    "notListed": "Die Modelle dieses Schlüssels wurden noch nicht gelistet, daher läuft jede Rolle auf dem nativen Harness.",
+    "namesNote": "Die Kiro-Modellnamen sind seit der Liste vom 14.12. nicht überprüft: Eine Rolle, deren zwei Modelle die Liste dieses Schlüssels nicht so geschrieben nennt, bleibt auf dem nativen Harness.",
+    "unread": "Der Kiro-Schlüssel konnte nicht gelesen werden.",
+    "refresh": "Modelle aktualisieren",
+    "refreshing": "Die Modelle dieses Schlüssels werden abgerufen: Das dauert einige Minuten, höchstens 15.",
+    "listingUnread": "Die letzte Abfrage hat keine Modelle gelesen ({{reason}}), daher läuft jede Rolle im nativen Harness.",
+    "refreshFailed": "Die Modelle konnten nicht abgerufen werden. Versuchen Sie es erneut."
   }
 }

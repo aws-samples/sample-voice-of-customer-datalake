@@ -1,12 +1,12 @@
 ---
 item: 7.423.01
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py::test_every_exact_pin_ready_sh_prefetches_is_requirements_devs_own_where_it_pins_it_exactly
-digest: a674c63fe9f98d959971bb642a4a2c1a114b25e11eec13c20100a5c6d0d89ad4
+digest: 3c81d42b79d77e6e8b3904cd06f9f9060d84f000dda08cfc77747762b7abb717
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E     Left contains 1 more item:
 E     {'ruff': '0.17.3'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py::test_every_exact_pin_ready_sh_prefetches_is_requirements_devs_own_where_it_pins_it_exactly
-========================= 1 failed, 1 warning in 0.21s =========================
+========================= 1 failed, 1 warning in 0.16s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `ready.sh` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.13s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.13s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.14s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.423.01, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.423.01, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

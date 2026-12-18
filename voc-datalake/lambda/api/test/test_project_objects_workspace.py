@@ -192,7 +192,7 @@ def test_a_workspaces_prototype_is_signed_on_its_own_path_never_the_deployments(
     ``/ws/*/prototypes/*`` behaviours, the S3 key one to one), never the deployment's ``/prototypes/``; a CDN URL not
     shaped as the stack writes it signs nothing for a workspace."""
     cdn = 'https://cdn.example.com/prototypes'
-    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url, **_: url):
         assert prototype_signed_url(PROJECT, 'doc_1', cdn, workspace=A) == (
             f'https://cdn.example.com/ws/{A.ws}/prototypes/{PROJECT}/doc_1.html')
         assert prototype_draft_signed_url(PROJECT, 'job_1', cdn, workspace=A) == (
@@ -207,7 +207,7 @@ def test_a_workspace_prototype_documents_url_is_its_own_path_through_the_project
     ``/ws/{ws}/prototypes/`` path and the deployment's on ``/prototypes/``, a stored URL never trusted."""
     monkeypatch.setenv('PROTOTYPES_CDN_URL', 'https://cdn.example.com/prototypes')
     item = {'document_type': 'prototype', 'document_id': 'doc_1', 'prototype_url': 'https://stale.example.com/x'}
-    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url, **_: url):
         in_a = projects._with_signed_prototype_url(dict(item), PROJECT, A)
         deployment = projects._with_signed_prototype_url(dict(item), PROJECT, None)
     assert in_a.get('prototype_url') == f'https://cdn.example.com/ws/{A.ws}/prototypes/{PROJECT}/doc_1.html'

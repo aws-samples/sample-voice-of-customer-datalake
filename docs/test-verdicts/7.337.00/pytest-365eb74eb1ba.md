@@ -1,12 +1,12 @@
 ---
 item: 7.337.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-digest: d75eb9d0a6806c343445178a91bbddfb3c7054f272b24b1be99f837d48869dc8
+digest: 91b4ed59700a197fabf5a8ca8ebdf9983ff77ebd4c3a21e178a6dad5a6bc153b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 ```diff
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1289,1 +1289,1 @@
+@@ -1325,1 +1325,1 @@
 -        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
 +        return [*phases, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,  # voc-eval2 break
 ```
@@ -51,7 +51,7 @@ E
 E     At index 1 diff: 0 != 1
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_er
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval2 (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (The workspace job's return in _phases moved (its second line now ends *workspace_lineage, *engineering_phase); its first line drops *radar_phase as before); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

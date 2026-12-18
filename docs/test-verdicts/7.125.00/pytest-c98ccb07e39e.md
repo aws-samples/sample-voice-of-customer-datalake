@@ -1,12 +1,12 @@
 ---
 item: 7.125.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-digest: 4f118486bf01675cbd0373b510b1a15cebf814942c1b3f3d008a6ce69a6cb877
+digest: bb88ac1ee9b54adafd1966c3e151ffd2ca8ebbff80c2f2897ef3fc98ce5a7325
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 4eb4d7caf
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -62,11 +62,11 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/kiro.py b/voc-datal
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:272: in test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:292: in _loads_the_saved_session
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:323: in test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:343: in _loads_the_saved_session
 E   assert 0 >= 2
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ After `kiro.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
@@ -113,3 +113,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py . 
 - **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

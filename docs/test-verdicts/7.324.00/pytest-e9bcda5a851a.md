@@ -1,12 +1,12 @@
 ---
 item: 7.324.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_workspaces_rows_objects_links_threads_and_jobs_only
-digest: 1d325743997d7273856b20bcbeac8a04443521ebecb457b5bb20f68d79b4e496
+digest: fd02fe9fec5a73a29317c6517c04c17204e5f16b3618a5fb543d1bed16fe62a6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The workspace's prototype objects swept under the deployment's prefix: `_sweep_p
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1601,7 +1601,7 @@
+@@ -1608,7 +1608,7 @@
              extra={'project_id': project_id},
          )
          return
@@ -42,7 +42,6 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 +    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=None))
      _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=workspace))
      _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
- 
 ```
 
 ## Red
@@ -56,7 +55,7 @@ E
 E     At index 2 diff: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_20261127090000_aaaa0000/v1.html' != 'prototypes/proj_20261127090000_aaaa0000/v1.html'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_workspaces_rows_objects_links_threads_and_jobs_only
-========================= 1 failed, 1 warning in 1.05s =========================
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
@@ -66,22 +65,20 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.05s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +89,4 @@ The cross-workspace case of the slice: a project of the same id in workspace A, 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.324.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.324.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.324.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -28,7 +28,7 @@ import string
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -68,11 +68,14 @@ from shared.project_keys import document_keys, project_pk
 from shared.project_writes import create_counted_project_child
 from shared.prompt_safety import data_block
 from shared.s3_versions import delete_every_version_of_keys
+from shared.scoped_keys import link_seconds
 from shared.tables import get_projects_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 projects_table = get_projects_table()
+#: How long a source document's presigned upload (PUT) lasts; a workspace's at most WORKSPACE_LINK_SECONDS.
+SOURCE_UPLOAD_SECONDS: Final = 600
 s3 = None
 
 
@@ -659,7 +662,8 @@ def create_upload_url(project_id: str, body: dict, *, actor: Mapping[str, str] |
         # The same for a twin-read file's content: its declared SHA-256 signed as the PUT's checksum, so S3 itself
         # refuses a body that is not the file declared (the reading checks it again).
         params['ChecksumSHA256'] = headers['x-amz-checksum-sha256'] = checksum_header(sha256)
-    presigned = _s3().generate_presigned_url(ClientMethod='put_object', Params=params, ExpiresIn=600)
+    presigned = _s3().generate_presigned_url(ClientMethod='put_object', Params=params,
+                                             ExpiresIn=link_seconds(params['Key'], SOURCE_UPLOAD_SECONDS))
     # Content-Length is deliberately NOT in `headers`: it is a forbidden header
     # name for fetch/XHR, so the browser refuses to let JS set it and derives it
     # from the body instead. A PUT of the same file the client measured therefore

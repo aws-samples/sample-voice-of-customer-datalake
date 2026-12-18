@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_run_folders_are_read_every_page_to_a_cap_then_refused_by_their_own_name
-digest: e78273b4d6a556931110fdc1dda434cf412f5b7df2cd747dd27161deb84489a2
+digest: d3e98bde919102fd8a7e68c939969525a788478f3dde4fd7a8fd6e548806d770
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -53,24 +53,24 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_run_folders_are_read_every_page_to_a_cap_then_refused_by_their_own_name
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_run_folders_are_read_every_page_to_a_cap_then_refused_by_their_own_name
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

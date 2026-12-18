@@ -118,3 +118,14 @@ def test_a_settings_rows_top_level_secret_named_attributes_are_left_out_and_coun
     brand = next(row for row in rows if row['pk'].endswith('#brand'))
     assert (sorted(brand), 'top-level-not-for-export' in json.dumps(rows),
             manifest['settings']['secret_named_fields_refused']) == (['brand_name', 'pk', 'sk'], False, 3)
+
+
+def test_a_rows_keys_are_never_refused_even_when_every_name_reads_as_a_secret(world: World,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """voc-eval2's 12:26: the keys' guard reached. With every name refused by the check, a settings row still goes
+    out as its ``pk`` and ``sk``, and every other attribute it held, top-level and nested, is counted."""
+    _settings_world(world)
+    monkeypatch.setattr(entities, 'is_secret_name', lambda _name: True)
+    rows, manifest = _settings(world)
+    assert ([sorted(row) for row in rows], manifest['settings']['secret_named_fields_refused']) == (
+        [['pk', 'sk']] * 4, 6)

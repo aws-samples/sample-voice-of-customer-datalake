@@ -22,7 +22,14 @@
       "properties": {"id": {"description": "A model of shared/model_config.py ALLOWED_MODEL_IDS.",
                             "type": "string", "minLength": 1, "maxLength": 128},
                      "effort": {"description": "(7.607.00) The effort the role runs at on both harnesses (Converse output_config.effort, Kiro effortLevel), in place of the model's own level (runtime/harness/effort.py CLAUDE_EFFORT); a model choice keeps it, for a model that table names. None: the model's own level.",
-                                "enum": ["low", "medium", "high", "xhigh", "max"]}}
+                                "enum": ["low", "medium", "high", "xhigh", "max"]},
+                     "kiro": {"description": "(7.615.00) The role's Kiro defaults, in Kiro's names (kiro_pin.KIRO_CHOICES' spelling, unverified since the 3.10.2 listing of 12-14): at a key's listing, the main and backup are the first and the second of these the listing has; neither listed, the role stays on the native harness (engineering/kiro_models.py). Never a third model. A launchable card names both, and its main is never its backup (validate.py).",
+                              "type": "object", "additionalProperties": false, "required": ["main", "backup"],
+                              "properties": {
+                                "main": {"description": "The model the role runs on Kiro when the key's listing has it.",
+                                         "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"},
+                                "backup": {"description": "The model it runs when the main is not listed or refused.",
+                                           "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"}}}}
     },
     "inputs": {"type": "array", "items": {"$ref": "#/$defs/input"}},
     "outputs": {"type": "array", "items": {"$ref": "#/$defs/output"}},

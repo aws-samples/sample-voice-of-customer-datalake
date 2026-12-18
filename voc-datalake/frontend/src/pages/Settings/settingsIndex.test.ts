@@ -2,7 +2,7 @@
  * Administration's search index (7.59.00): every tab, section and card a link names is in it, at its address, its
  * words resolve in English, and the examples find their places ("invite" → Users, "erase" → Source policies' Erasure,
  * "GDPR" → Source policies, "theme" → General's Default theme and Account › Preferences, "quota" → AI models, "Kiro" →
- * Engineering agents' Roles' models).
+ * Engineering agents' Kiro CLI card, 7.615.00).
  */
 import { describe, expect, it } from 'vitest'
 import i18n from 'i18next'
@@ -56,7 +56,7 @@ describe('searchSettings', () => {
     ['quota', '/admin/ai'],
     ['radar', '/admin/sources/radar'],
     ['Figma', '/admin/sources/integrations'],
-    ['Kiro', '/admin/agents#models'],
+    ['Kiro', '/admin/agents#kiro'],
     ['hard cap', '/admin/agents#hard-cap'],
     ['GitHub App', '/admin/agents#connections'],
     ['members', '/admin/workspaces/members'],

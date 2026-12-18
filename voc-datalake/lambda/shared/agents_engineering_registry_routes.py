@@ -85,6 +85,7 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agents_store as store
+from shared import engineering_kiro_key as kiro_key
 from shared import engineering_templates, flow_expand
 from shared.agent_runs_scope import runs_workspace
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
@@ -210,6 +211,27 @@ def _with_model(card: dict[str, Any], stored: Mapping[str, Any]) -> dict[str, An
     return {**merged, 'effort': card_effort(merged)}
 
 
+def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """(7.615.00) Each card with its role's Kiro main and backup under the key's stored listing (``kiro``:
+    engineering/kiro_models.py ``pick``, from its card's defaults; a made card's are its base role's): the defaults,
+    the main and backup the listing has, the defaults it does not list, whether the role runs on Kiro and when the
+    key was listed; None for a role with no Kiro defaults (the coach)."""
+    from engineering.kiro_models import pick
+
+    defaults = {str(agent['id']): agent['kiro'] for agent in bundle['agents'] if agent.get('kiro')}
+    listing = kiro_key.stored_listing(_agents_table())
+
+    def kiro_of(card: Mapping[str, Any]) -> dict[str, Any] | None:
+        named = defaults.get(str(card.get('base_role') or card.get('id', '')))
+        if named is None:
+            return None
+        chosen = pick(named, set(listing['models']))
+        return {'defaults': dict(named), 'main': chosen.main, 'backup': chosen.backup,
+                'not_listed': list(chosen.not_listed), 'on_kiro': chosen.on_kiro, 'listed_at': listing['listed_at']}
+
+    return [{**card, 'kiro': kiro_of(card)} for card in cards]
+
+
 def _enabled_models() -> list[str]:
     from engineering.model_choices import enabled_models
 
@@ -260,9 +282,10 @@ def get_engineering_registry():
         bundle = engineering_templates.bundle()
         stored = _role_models()
         made = [_with_model(with_skills(card, bundle), stored) for card in RegistryViews(*_engineering_client()).cards()]
-        return {'month': month, 'connection': connection, 'cards': _role_cards(connection, month, stored=stored) + made,
-                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
-                'kiro_credit_price_usd': _credit_price()}
+        return {'month': month, 'connection': connection,
+                'cards': _with_kiro(_role_cards(connection, month, stored=stored) + made, bundle),
+                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(),
+                **_retention_mode(), 'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
 
 
@@ -280,8 +303,10 @@ def get_engineering_registry_card(card: str):
     roles = {template['id'] for template in engineering_templates.bundle()['agents']}
     if card in roles:
         connection, month = _connection(), _month()
-        return _answered(lambda: {'card': _role_cards(connection, month, {card})[0], 'versions': [], 'events': [],
-                                  'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
+        return _answered(lambda: {'card': _with_kiro(_role_cards(connection, month, {card}),
+                                                     engineering_templates.bundle())[0],
+                                  'versions': [], 'events': [], 'bedrock_enabled': _enabled_models(),
+                                  'bedrock_refused': _refused_models(), **_retention_mode(),
                                   'kiro_credit_price_usd': _credit_price()},
                          'the Registry could not be read: retry')
     if not CARD_ID.fullmatch(card):
@@ -289,7 +314,9 @@ def get_engineering_registry_card(card: str):
 
     def read() -> dict[str, Any]:
         found, bundle = RegistryViews(*_engineering_client()).card(card), engineering_templates.bundle()
-        return {**found, 'card': _with_model(with_skills(found['card'], bundle), _role_models()),
+        # (its Kiro pick too, as the list answers it: 7.615.00)
+        shown = _with_kiro([_with_model(with_skills(found['card'], bundle), _role_models())], bundle)[0]
+        return {**found, 'card': shown,
                 'versions': [with_skills(version, bundle) for version in found['versions']],
                 'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
                 'kiro_credit_price_usd': _credit_price()}
@@ -376,8 +403,10 @@ def create_engineering_registry_card():
 
     record = _answered(make, 'the card could not be made: retry')
     logger.info('engineering: a Registry card made', extra={'card': record['id'], 'version': record['version']})
-    made = with_skills(card_view(record), engineering_templates.bundle())
-    return _json(201, {'card': _answered(lambda: _with_model(made, _role_models()),
+    bundle = engineering_templates.bundle()
+    made = with_skills(card_view(record), bundle)
+    # (the answer is the card as the Registry lists it, its Kiro pick included: 7.615.00)
+    return _json(201, {'card': _answered(lambda: _with_kiro([_with_model(made, _role_models())], bundle)[0],
                                          'the card was made, but could not be read back: read the Registry')})
 
 

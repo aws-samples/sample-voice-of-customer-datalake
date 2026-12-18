@@ -124,20 +124,12 @@ ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs'
 SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS
 #: The keys of the settings and Radar rows the secret-name check refused, at a row's top or nested (``row_scrubbed``).
 SETTINGS_REFUSED: Final = 'settings_secret_named_fields_refused'
-
-
-def row_scrubbed(item: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
-    """A settings or Radar row (7.614.00) after the secret-name check, its own attributes and its nested maps alike
-    (the commit review, voc-lead's 12:10: these rows have no allowlist of their names, so the check is all that
-    stands between a secret-named attribute and the archive), and how many keys it refused. The row's keys (``pk``,
-    ``sk``) are never refused."""
-    kept = {name: value for name, value in item.items() if name in TABLE_KEY or not is_secret_name(name)}
-    row, nested = nested_scrubbed(kept)
-    return row, len(item) - len(kept) + nested
 #: The Radar's fixed partitions, in order (its settings, its scan state), then the ones its owner list names.
 RADAR_STAGES: Final = ('settings', 'scan', 'owned')
 #: The scan partition's row the export leaves out: the running scan's claim (operational, as an erasure's lock is).
 RADAR_LOCK_SK: Final = 'LOCK'
+#: How many owner-list entries one Query reads (keys only); the page's names are carried in the cursor (``pending``).
+RADAR_OWNED_PAGE: Final = 100
 #: The owner-list entries naming a partition outside the workspace: skipped, never read, counted.
 RADAR_OUTSIDE: Final = 'radar_partitions_outside_skipped'
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
@@ -399,6 +391,16 @@ def settings_partition(scope: WorkspaceScope, kind: str) -> str:
     return settings_key(scope.ws, kind)['pk']
 
 
+def row_scrubbed(item: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
+    """A settings or Radar row (7.614.00) after the secret-name check, its own attributes and its nested maps alike
+    (the commit review, voc-lead's 12:10: these rows have no allowlist of their names, so the check is all that
+    stands between a secret-named attribute and the archive), and how many keys it refused. The row's keys (``pk``,
+    ``sk``) are never refused."""
+    kept = {name: value for name, value in item.items() if name in TABLE_KEY or not is_secret_name(name)}
+    row, nested = nested_scrubbed(kept)
+    return row, len(item) - len(kept) + nested
+
+
 def check_radar_cursor(cursor: Mapping[str, Any], scope: WorkspaceScope) -> tuple[str, str | None]:
     """The Radar stage a carried cursor names (the first when none) and, in the owner list's stage, the partition it
     reached (the workspace's own, or none); ValueError for any other value, before it reaches a key."""
@@ -408,6 +410,13 @@ def check_radar_cursor(cursor: Mapping[str, Any], scope: WorkspaceScope) -> tupl
     partition = cursor.get('partition')
     if partition is not None and (stage != 'owned' or not isinstance(partition, str) or not scope.owns(partition)):
         raise ValueError("the radar cursor names no partition of the workspace's")
+    # (the owner list's page still to take: names only, each checked against the workspace before it is read)
+    pending = cursor.get('pending')
+    if pending is not None and (not isinstance(pending, list) or len(pending) > RADAR_OWNED_PAGE
+                                or not all(isinstance(name, str) for name in pending)):
+        raise ValueError("the radar cursor's pending entries are not a page of names")
+    if not isinstance(cursor.get('listed', False), bool):
+        raise ValueError("the radar cursor's listed is not a flag")
     return str(stage), partition
 
 
@@ -574,7 +583,8 @@ class Source:
                          else scan_key('LAST', workspace=self.scope))['pk']
             following = {'stage': RADAR_STAGES[RADAR_STAGES.index(stage) + 1], 'start': None}
             return self._radar_rows(radar, partition, {'stage': stage}, cursor.get('start'), following)
-        here = {'stage': 'owned', 'owned_start': cursor.get('owned_start')}
+        here = {'stage': 'owned', 'owned_start': cursor.get('owned_start'), 'listed': bool(cursor.get('listed')),
+                'pending': list(cursor.get('pending') or [])}
         if partition is None:
             return self._radar_owned_step(radar, here)
         return self._radar_rows(radar, partition, {**here, 'partition': partition}, cursor.get('start'),
@@ -582,11 +592,21 @@ class Source:
 
     def _radar_owned_step(self, radar: WorkspaceTable, here: dict[str, Any]) -> Page:
         """The owner list's next entry: the partition it names (the next step reads it), skipped when it is not the
-        workspace's (counted) or is a fixed one; None once the list is done."""
-        found = items(radar.query('pk', radar_owned_pk(self.scope), Limit=1, **start(here['owned_start'])))
-        if not found:
-            return Page([], None)
-        named, after = str(found[0].get('sk') or ''), {'stage': 'owned', 'owned_start': key(found[0], TABLE_KEY)}
+        workspace's (counted) or is a fixed one; None once the list is done. The list is read ``RADAR_OWNED_PAGE``
+        entries a Query, keys only, the page's names kept in the cursor (``pending``) and taken one at a time; a cursor
+        without them (an earlier release's, one entry a Query) reads its next page from where it stood."""
+        pending = list(here['pending'])
+        if not pending:
+            if here['listed'] and here['owned_start'] is None:
+                return Page([], None)
+            page = radar.query('pk', radar_owned_pk(self.scope), Limit=RADAR_OWNED_PAGE, **start(here['owned_start']))
+            names = [str(item.get('sk') or '') for item in items(page)]
+            if not names:
+                return Page([], None)
+            return Page([], {'stage': 'owned', 'owned_start': last_key(page), 'listed': True, 'pending': names,
+                             'partition': None, 'start': None})
+        named = pending[0]
+        after = {'stage': 'owned', 'owned_start': here['owned_start'], 'listed': True, 'pending': pending[1:]}
         fixed = {radar_settings_key('config', workspace=self.scope)['pk'], scan_key('LAST', workspace=self.scope)['pk'],
                  radar_owned_pk(self.scope)}
         if not self.scope.owns(named):

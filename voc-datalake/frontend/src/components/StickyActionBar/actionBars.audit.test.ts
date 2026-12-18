@@ -43,7 +43,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
   DecisionForm: 'Project → Decisions → Save decision',
   RadarSection: 'Administration → Sources → Radar → Save',
   RadarBrandsEditor: 'Administration → Sources → Radar → Save brands',
-  RadarExaCard: 'Administration → Sources → Radar → Exa → Save key',
+  // (7.615.00: the Radar's Exa and the Kiro CLI cards' Save key, one shared write-only key form)
+  SecretKeyForm: 'Administration → Sources → Radar → Exa, and Engineering agents → Kiro CLI → Save key',
   ParticipantSettingsCard: 'Administration → Privacy & access → Boards → Participant email → Save',
   CompanyDomainsCard: 'Administration → Privacy & access → Boards → Company domains → Save domains',
   BoardEditor: 'Administration → Privacy & access → Boards → board editor → Save board',

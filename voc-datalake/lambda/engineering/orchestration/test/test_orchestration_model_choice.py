@@ -16,7 +16,8 @@ from engineering.orchestration.schema import ROOT, errors
 from engineering.runtime.harness.kiro_pin import kiro_model
 from engineering.skills.templates import BundleTemplates
 
-CARD = 'model: {id: global.anthropic.claude-sonnet-5-5}'
+# (7.615.00: the card's Kiro defaults beside its model, test_orchestration_card_kiro.py)
+CARD = 'model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}'
 
 
 @pytest.fixture
@@ -59,7 +60,8 @@ def test_the_shipped_cards_name_no_choice_and_their_kiro_configs_name_kiros_name
 @pytest.mark.parametrize(('model', 'problem'), [
     ('model: {id: global.anthropic.claude-sonnet-5-5, choice: opus}', "'choice' was unexpected"),
     ('model: {id: global.anthropic.claude-sonnet-5-5, other: claude-sonnet-4.5}', "'other' was unexpected"),
-    ('model: {id: global.anthropic.claude-sonnet-5-5, kiro: claude-opus-5.5}', "'kiro' was unexpected"),
+    # (7.615.00: `kiro` is the card's Kiro defaults now, a map: a model named there as a choice is still refused)
+    ('model: {id: global.anthropic.claude-sonnet-5-5, kiro: claude-opus-5.5}', "is not of type 'object'"),
 ])
 def test_a_card_that_names_a_model_choice_fails_validation_saying_so(copy: Path, model: str, problem: str):
     _card(copy, 'builder', model)
@@ -68,7 +70,9 @@ def test_a_card_that_names_a_model_choice_fails_validation_saying_so(copy: Path,
 
 
 def test_a_kiro_config_whose_model_is_not_kiros_name_for_its_cards_is_a_problem(copy: Path):
-    _card(copy, 'builder', 'model: {id: global.anthropic.claude-haiku-5-5}')
+    # (7.615.00: with its Kiro defaults, so the cards pass and the Kiro configs' check runs)
+    _card(copy, 'builder', 'model: {id: global.anthropic.claude-haiku-5-5, kiro: {main: claude-haiku-5.5, '
+                           'backup: claude-sonnet-5.5}}')
     _compiled(copy)
     path = copy / 'kiro-agents' / 'builder.json'
     config = json.loads(path.read_text(encoding='utf-8'))

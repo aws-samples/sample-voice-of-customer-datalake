@@ -173,6 +173,14 @@ PHASE_3: dict[str, frozenset[str]] = {
     # The scheduled cross-run Learn pass's weekly record (7.53.00, included by agents_handler.py): the deployment's
     # flows' records (ws/default/learn/), so it moves with the engineering agents in 3g3.
     'agents_engineering_learn_routes.py': frozenset({'GET /agents/engineering/learn'}),
+    # The engineering agents' Kiro API key (7.615.00): one SSM parameter and its SETTINGS#engineering KIRO_KEY and
+    # KIRO_MODELS rows beside the roles' models, an administrator's, deployment-wide like the agents it runs.
+    'agents_engineering_kiro_routes.py': frozenset({
+        'DELETE /agents/engineering/kiro-key',
+        'GET /agents/engineering/kiro',
+        'POST /agents/engineering/kiro/refresh',
+        'PUT /agents/engineering/kiro-key',
+    }),
     # A repository connected with a fine-grained token (7.60.00): a connection, the deployment's like every one (D8),
     # until the connections move in 3g3 (docs/multi-workspace.md).
     'agents_engineering_token_routes.py': frozenset({

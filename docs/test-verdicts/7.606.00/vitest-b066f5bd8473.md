@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing
-digest: 2d462f344d563ca190cd8ad761a7313f95b37a5e84ab1fc827e7b15bdb83f040
+digest: 6ddccb5a34bc3bb8724a3d1df49ccd0de495d2c41e0bdec1cc65c5b727b1c9ce
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,27 +35,27 @@ The not-default's-admin line loses role="status", so a screen reader does not an
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
-@@ -105,1 +105,1 @@
--          <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
-+          <p className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>  // voc-eval break
+@@ -134,1 +134,1 @@
+-        <p role="status" className="text-xs text-muted">{status}</p>
++        <p className="text-xs text-muted">{status}</p>  // voc-eval2 refit
 ```
 
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (30 tests | 1 failed | 29 skipped) 106ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (42 tests | 1 failed | 41 skipped) 106ms
    ❯ SourceErasurePanel once moved (6)
      × tells a caller who is not one of default's admins so, and reads and sends nothing 104ms
  Test Files  1 failed (1)
-      Tests  1 failed | 29 skipped (30)
+      Tests  1 failed | 41 skipped (42)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing
 Error: expect(element).toHaveAttribute("role", "status") // element.getAttribute("role") === "status"
 Expected the element to have attribute:
 Received:
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:261:8
-    261|       .toHaveAttribute('role', 'status')
-    262|     expect(within(region).queryByLabelText('Source')).toBeNull()
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:314:8
+    314|       .toHaveAttribute('role', 'status')
+    315|     expect(within(region).queryByLabelText('Source')).toBeNull()
 ```
 
 The failure is the test's own expectation, shown above.
@@ -65,21 +65,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 114ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 104ms
  Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 103ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 101ms
  Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 102ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 117ms
  Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ## Reasons
@@ -91,5 +91,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
-- **Refitted** by voc-eval2/1 at 4eb4d7caf18563639092f51a545aad77e6f5cd79: the Break above is the earlier one's rule on the code as 7.610.00 left it (the not-default's-admin line loses role="status", the same line now inside 7.610.00's failed-read branch); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at 2038bc33e: the Break above is the earlier one's rule on the code as 7.615.00 left it (the note's `role="status"` dropped, now in the panel's `AccessNote`); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

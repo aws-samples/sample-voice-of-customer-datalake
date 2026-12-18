@@ -7,10 +7,18 @@ connection (``ws``, ``run``, ``agent``, ``connection``: the roles' IAM condition
 wake, in voc-engineering-delivery) through the launcher, which refuses the agents of a stopped run, so a stop cuts that run's sessions within 15
 minutes although the roles are shared, and its sessions are ended at once anyway.
 
+Only a Kiro session may read the Kiro key (7.615.00; voc-lead's 19:41 and 21:53): a session's commands run with its
+role's credentials, so a native session of a role that may run on Kiro is assumed with ``NATIVE_SESSION_POLICY``, which
+allows what the role allows (a session's permissions are the role's and its policy's both) and denies reading the key's
+parameter; a Kiro session is assumed with none, its role's own read (lib/stacks/engineering-kiro.ts) its whole grant.
+The policy's JSON copy (``native_session_policy.json``, test-only: bundles ship no JSON) is what the CDK test
+evaluates against the roles' statements (lib/stacks/engineering-kiro-session-policy.test.ts); a test holds them equal.
+
 A ``RoleSession`` is never stored: no readable ``repr``, refuses pickling; only the session's runner gets it.
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -31,6 +39,21 @@ SESSION_SECONDS: Final = 15 * 60
 MAX_AGENT_INDEX: Final = 999
 #: A session with less than this left is renewed at the next tick.
 RENEW_MARGIN_SECONDS: Final = 6 * 60
+#: Every read of an SSM parameter by name or path (the key is one parameter; a path read could list it).
+_PARAMETER_READS: Final = ('ssm:GetParameter', 'ssm:GetParameters', 'ssm:GetParametersByPath',
+                           'ssm:GetParameterHistory')
+#: The Kiro key's parameter, prefixed or not (``/[<prefix>-]voc/engineering-kiro/api-key``), in any region and account.
+KIRO_KEY_ARN_PATTERN: Final = 'arn:aws:ssm:*:*:parameter/*engineering-kiro/*'
+#: A native session's policy: whatever its role allows, but the Kiro key's parameter.
+NATIVE_SESSION_POLICY: Final[dict[str, Any]] = {
+    'Version': '2012-10-17',
+    'Statement': [
+        {'Sid': 'WhatTheRoleAllows', 'Effect': 'Allow', 'Action': '*', 'Resource': '*'},
+        {'Sid': 'NoKiroKeyOnNative', 'Effect': 'Deny', 'Action': list(_PARAMETER_READS),
+         'Resource': KIRO_KEY_ARN_PATTERN},
+    ],
+}
+_NATIVE_POLICY_TEXT: Final = json.dumps(NATIVE_SESSION_POLICY, separators=(',', ':'))
 
 
 class RunStopped(RuntimeRefused):
@@ -76,16 +99,20 @@ class Launcher:
         self._sts = sts
         self._roles = dict(role_arns)
 
-    def session_for(self, *, role: str, connection: str, run_id: str, agent_id: str, stopped: bool) -> RoleSession:
+    def session_for(self, *, role: str, connection: str, run_id: str, agent_id: str, stopped: bool,
+                    kiro: bool) -> RoleSession:
+        """The agent's role session; ``kiro``: whether its harness is Kiro's (a native one is denied the key)."""
         if stopped:
             raise RunStopped(f'run {run_id} is stopped: its agents get no new session')
         # The tags the roles' conditions read (the bus source, the S3 prefixes, the queues); the session name the
         # broker and the board read. Both from the same ids, so they never disagree.
+        policy = {} if kiro else {'Policy': _NATIVE_POLICY_TEXT}
         answer = self._sts.assume_role(
             RoleArn=self._roles[role], RoleSessionName=session_name(run_id, agent_index(agent_id, role)),
             DurationSeconds=SESSION_SECONDS,
             Tags=[{'Key': 'ws', 'Value': WORKSPACE}, {'Key': 'run', 'Value': run_id},
-                  {'Key': 'agent', 'Value': agent_id}, {'Key': 'connection', 'Value': check_id('connection', connection)}])
+                  {'Key': 'agent', 'Value': agent_id}, {'Key': 'connection', 'Value': check_id('connection', connection)}],
+            **policy)
         credentials = answer['Credentials']
         expiration = credentials['Expiration']
         expires = expiration.timestamp() if isinstance(expiration, datetime) else float(expiration)

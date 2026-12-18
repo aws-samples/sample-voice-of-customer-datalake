@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
-digest: 704c2a9dadb32e81768e679a336d33b003dc845c69968a08b7b4ae51901aebd2
+digest: 35703f775854fa4d3fd6d54ba5f6426b078333a760d0a49b6d55bca8304d2b19
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ An erasure by email is refused past the move like any other field. In the scratc
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2993,7 +2993,7 @@
+@@ -2995,7 +2995,7 @@
      """Refuse (409 ``moved_into_default``) a deployment erasure by a field other than ``email`` once the deployment has
      moved, and answer the retryable 503 while that cannot be told: only an erasure by email reaches every workspace
      (shared/retention.py ``reaches_workspaces``); any other would fail in the worker. Nothing read for email."""
@@ -59,7 +59,7 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py:192: in test_a_
 E   AssertionError: {'success': False, 'error': 'This deployment has moved into its default workspace: start an erasure by author, source ...id, and one started here before keeps its record); an erasure by email still runs here.', 'code': 'moved_into_default'}
 E   assert 409 == 202
 FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 1.49s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
 - **Re-recorded** by voc-eval2/1 at 1538fac19 as 7.566.00, taken for voc-eval/248 (voc-lead's 18:29, which gave the evaluators 7.576.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

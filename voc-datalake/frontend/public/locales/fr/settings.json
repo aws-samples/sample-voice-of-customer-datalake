@@ -523,7 +523,8 @@
     "models": "Modèles des rôles",
     "connections": "Connexions GitHub",
     "advanced": "Avancé",
-    "appFeedback": "Retours dans l’app"
+    "appFeedback": "Retours dans l’app",
+    "kiro": "Kiro CLI"
   },
   "title": "Paramètres",
   "users": {
@@ -1185,7 +1186,10 @@
       "spendHint": "Le budget mensuel de chaque workflow et le coût des exécutions",
       "setup": "Guide de configuration",
       "setupHint": "Les étapes avant la première exécution d’ingénierie"
-    }
+    },
+    "kiroPick": "Sur Kiro : {{main}}, secours {{backup}}",
+    "kiroMainOnly": "Sur Kiro : {{main}} (son modèle de secours n'est pas listé)",
+    "kiroNotListed": "Sur Kiro : ni {{main}} ni {{backup}} ne figurent dans la liste de cette clé, il tourne donc sur le harnais natif"
   },
   "search": {
     "titles": {
@@ -1234,7 +1238,8 @@
       "connections": "GitHub, application GitHub, dépôt, connexion, installer, issues, jeton à granularité fine, jeton d’accès personnel, fork",
       "spend": "coût, dépenses, budget, plafond, facturation",
       "preferences": "langue, thème, mes préférences, mode sombre",
-      "appFeedback": "retours dans l’app, feedback dans l’app, micro-feedback, pouces, utile, ce qui manque, voc_app"
+      "appFeedback": "retours dans l’app, feedback dans l’app, micro-feedback, pouces, utile, ce qui manque, voc_app",
+      "kiro": "Kiro, Kiro CLI, clé API, clé, modèles, liste"
     }
   },
   "appFeedback": {
@@ -1289,5 +1294,34 @@
     "sessionMinutes": "Session la plus longue (min)",
     "dailySessions": "Sessions par personne et par jour",
     "model": "Modèle"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "La clé API Kiro du déploiement, avec laquelle tournent les agents sur Kiro CLI. Elle est stockée en écriture seule : une fois enregistrée, elle n'est plus jamais affichée, seuls ses quatre derniers caractères.",
+    "set": "Enregistrée (…{{last4}})",
+    "notSet": "Non enregistrée",
+    "keyLabel": "Clé API Kiro",
+    "placeholder": "Collez la clé API Kiro",
+    "replacePlaceholder": "Collez une nouvelle clé pour remplacer celle enregistrée",
+    "save": "Enregistrer la clé",
+    "remove": "Supprimer la clé",
+    "saved": "Clé enregistrée",
+    "removed": "Clé supprimée",
+    "invalidKey": "Une clé API Kiro compte de 16 à 4 096 caractères, sans espace.",
+    "saveFailed": "La clé n'a pas pu être enregistrée. Réessayez.",
+    "removeFailed": "La clé n'a pas pu être supprimée. Réessayez.",
+    "removeTitle": "Supprimer la clé API Kiro ?",
+    "removeMessage": "La clé est supprimée de ce déploiement, quel que soit son auteur, et sa liste de modèles est abandonnée. Chaque rôle tourne alors sur le harnais natif jusqu'à l'enregistrement d'une nouvelle clé.",
+    "storedBy": "Enregistrée par {{who}} le {{when}}",
+    "removedBy": "Supprimée par {{who}} le {{when}}",
+    "listed": "Les modèles de cette clé, listés le {{when}} :",
+    "listedLabel": "Les modèles de cette clé",
+    "notListed": "Les modèles de cette clé n'ont pas encore été listés : chaque rôle tourne donc sur le harnais natif.",
+    "namesNote": "Les noms de modèles Kiro ne sont pas vérifiés depuis la liste du 14/12 : un rôle dont la liste de cette clé ne nomme aucun des deux modèles, écrits ainsi, reste sur le harnais natif.",
+    "unread": "La clé Kiro n'a pas pu être lue.",
+    "refresh": "Actualiser les modèles",
+    "refreshing": "Récupération des modèles de cette clé : cela prend quelques minutes, 15 au plus.",
+    "listingUnread": "La dernière récupération n'a lu aucun modèle ({{reason}}) : chaque rôle s'exécute donc sur le harnais natif.",
+    "refreshFailed": "Les modèles n'ont pas pu être récupérés. Réessayez."
   }
 }

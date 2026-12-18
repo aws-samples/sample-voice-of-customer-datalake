@@ -852,6 +852,10 @@
     {
       "key": "lambda/shared/workspace_members.py::set_migration_role",
       "reason": "M3's membership writes and their outcomes (7.603.00, voc-lead's ruling B of 2026-12-15): reached only from the operator's M3 tooling in voc-datalake/scripts/workspaces/ (migrate_copy.py's members delta), outside every Lambda bundle, and its tests. They stay beside the module's own membership writes on purpose: the same MEMBER#/USER# keys, the same audit rows (D4: one transaction with the change) and the same cancellation reading, through the module's private key and audit helpers. Removed with M3's tooling, after the cut-over."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/kiro_listing.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. A key's Kiro models (7.615.00), listed by harness.py kiro-models (harness/main.py); the runtime reads what it printed with harness/kiro_printed.py."
     }
   ]
 }

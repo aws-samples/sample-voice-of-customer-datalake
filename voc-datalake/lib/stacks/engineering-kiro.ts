@@ -5,14 +5,19 @@
  * - `-c engineeringHarness`: `native` (the default: every agent on its skill's own adapter, the Bedrock Converse
  *   loop), `kiro` (every launchable role), or `kiro:<role>,<role>` (only those). The runtime gets it as
  *   ENGINEERING_HARNESS (lambda/engineering/runtime/harness_switch.py reads the same three shapes) and readiness too.
- * - The key: ONE SecureString an operator stores, `/[<prefix>-]voc/engineering-kiro/api-key`, never written by any
- *   stack or function. Since 7.58.00 on a path of its own, beside the connections' and outside them: under
+ * - The key: ONE SecureString, `/[<prefix>-]voc/engineering-kiro/api-key`, stored by an operator until 7.615.00 and
+ *   since then by the agents API (below); no stack writes it. Since 7.58.00 on a path of its own, beside the connections' and outside them: under
  *   `/[<prefix>-]voc/engineering/` (7.53.00 to 7.57.00) the broker and the checkout
  *   cache's writer could read it and the Agents API could put or delete it, through their grants on every connection's
  *   parameter. Only the agent roles that run on Kiro may read it: `ssm:GetParameter` on exactly that parameter, and
  *   `kms:Decrypt` of the stack's key only through SSM and only for that parameter (SSM puts the parameter's ARN in the
  *   encryption context). The harness reads it with the agent's own role session and hands it to kiro-cli's environment
  *   only (lambda/engineering/runtime/harness/kiro.py).
+ * - Since 7.615.00 the app stores it (the models note, section 6; voc-lead's 21:53: decision 19, an SSM parameter): a
+ *   deployment administrator saves it in the agents API, which may put and delete exactly this parameter and encrypt
+ *   it with the stack's key through SSM for it alone, and never read it (`grantKiroKeyWrites`: no `ssm:GetParameter`),
+ *   in a managed policy of its own (the API's inline policy is at IAM's size). Still on its own path: the broker's and
+ *   the checkout cache's grants never reach it.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -63,6 +68,39 @@ export function kiroKeyParameterName(parameterPrefix: string): string {
     throw new Error(`the connections' path ends in ${CONNECTIONS_SEGMENT}: ${parameterPrefix}`);
   }
   return `${parameterPrefix.slice(0, -CONNECTIONS_SEGMENT.length)}${KIRO_KEY_PARAMETER}`;
+}
+
+/** The managed policy's construct id, on the stack. */
+const KIRO_KEY_WRITES_POLICY_ID = 'AgentsApiKiroKeyWrites';
+
+/**
+ * The agents API's writes of the key (7.615.00, shared/engineering_kiro_key.py): `ssm:PutParameter` and
+ * `ssm:DeleteParameter` on exactly the key's parameter, and `kms:Encrypt` and `kms:GenerateDataKey` of the stack's key
+ * through SSM for that parameter alone; never `ssm:GetParameter`. In a managed policy of its own, attached by the role
+ * (its inline policy is at IAM's size: a statement more splits it into an overflow policy). The function's environment.
+ */
+export function grantKiroKeyWrites(role: iam.Role, kmsKey: kms.IKey, parameterPrefix: string): Record<string, string> {
+  const stack = cdk.Stack.of(role);
+  const parameterArn = kiroKeyParameterArn(stack, parameterPrefix);
+  const policy = new iam.ManagedPolicy(stack, KIRO_KEY_WRITES_POLICY_ID, {
+    description: 'The engineering agents\' Kiro API key: stored and removed from the app, never read back',
+  });
+  policy.addStatements(new iam.PolicyStatement({
+    sid: 'KiroApiKeyWrites', actions: ['ssm:PutParameter', 'ssm:DeleteParameter'], resources: [parameterArn],
+  }));
+  policy.addStatements(new iam.PolicyStatement({
+    sid: 'KiroApiKeyWritesKey',
+    actions: ['kms:Encrypt', 'kms:GenerateDataKey'],
+    resources: [kmsKey.keyArn],
+    conditions: {
+      StringEquals: {
+        'kms:ViaService': `ssm.${stack.region}.amazonaws.com`,
+        'kms:EncryptionContext:PARAMETER_ARN': parameterArn,
+      },
+    },
+  }));
+  role.addManagedPolicy(policy);
+  return { ENGINEERING_KIRO_KEY_PARAMETER: kiroKeyParameterName(parameterPrefix) };
 }
 
 /** The key's parameter ARN in `stack`'s account and region. */

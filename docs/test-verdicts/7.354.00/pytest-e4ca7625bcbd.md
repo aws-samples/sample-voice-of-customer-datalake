@@ -1,12 +1,12 @@
 ---
 item: 7.354.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-digest: 986fc0cf8c3c78342c6eeb45fb4338e0eba94c95dd93ea3f5bc57a743cf57b89
+digest: 83b0b02ef43edabe711429a21a369f79711a6a1a29fef0300127204063d9649a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     - Team member
 E     + rae@partner.example
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 1.07s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.07s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ What it asserts: Since 3h-S7 a version made in a workspace stores its own scoped
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

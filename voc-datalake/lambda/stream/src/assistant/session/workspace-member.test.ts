@@ -46,12 +46,9 @@ describe('the session owner', () => {
   });
 
   // 7.614.00: as the chat list (api/chat_handler.py), an entered platform admin answers only in a live workspace.
-  it.each([
-    ['a deleted or unknown workspace', member()],
-    ['a membership that cannot say', { isMember: () => Promise.resolve(false) }],
-  ])('is the one 404 for an entered platform admin and %s', async (_case, membership: WorkspaceMembership) => {
+  it('is the one 404 for an entered platform admin and a deleted or unknown workspace', async () => {
     const admin = { sub: 'sub-a', 'voc:workspace': UNKNOWN_WS, 'cognito:groups': '[platform-admins]' };
-    await expect(resolveSessionOwner(membership, admin)).rejects.toBeInstanceOf(WorkspaceNotFoundError);
+    await expect(resolveSessionOwner(member(), admin)).rejects.toBeInstanceOf(WorkspaceNotFoundError);
   });
 
   it.each([
@@ -103,7 +100,7 @@ describe('the membership read', () => {
     const live = createWorkspaceMembership(table({ [`WS#${WS}/META`]: { status: 'active' } }).client, 'workspaces');
     const deleting = createWorkspaceMembership(table({ [`WS#${WS}/META`]: { status: 'deleting' } }).client,
       'workspaces');
-    expect(await Promise.all([live.isActive?.(WS), deleting.isActive?.(WS), live.isActive?.(UNKNOWN_WS)]))
+    expect(await Promise.all([live.isActive(WS), deleting.isActive(WS), live.isActive(UNKNOWN_WS)]))
       .toStrictEqual([true, false, false]);
   });
 
@@ -176,7 +173,9 @@ describe('a run inside a workspace', () => {
 
   it('ends with the generic run error, and no session row, when the membership cannot be read', async () => {
     const store = recordingStore();
-    const failing: WorkspaceMembership = { isMember: () => Promise.reject(new Error('ProvisionedThroughputExceededException: arn:aws:dynamodb:table/workspaces')) };
+    const unreadable = () => Promise.reject(
+      new Error('ProvisionedThroughputExceededException: arn:aws:dynamodb:table/workspaces'));
+    const failing: WorkspaceMembership = { isMember: unreadable, isActive: unreadable };
     const events = await run(store, failing, WS);
     expect(types(events).at(-1)).toBe('RUN_ERROR');
     expect(JSON.stringify(events.at(-1))).not.toMatch(/dynamodb|workspaces|Throughput/);

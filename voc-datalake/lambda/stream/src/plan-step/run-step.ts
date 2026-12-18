@@ -12,6 +12,7 @@ import { isAdminCaller } from '../assistant/runtime/event.js';
 import { profiledModelId } from '../bedrock/model-profile.js';
 import { ProjectAccessLedger } from '../assistant/tools/project-access.js';
 import { lazyReadScope, type LazyReadScope } from '../assistant/tools/read-scope.js';
+import { workspaceLiveCheck } from '../assistant/session/workspace-member.js';
 import { describeToolError } from '../assistant/tools/errors.js';
 import type { PageContext } from '../assistant/contract.js';
 import type { AssistantRunContext, CallerClaims } from '../assistant/types.js';
@@ -89,7 +90,10 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
     // step that reads nothing makes no membership read.
     const readScope = lazyReadScope(deps.membership, claims);
     const id = await modelId();
-    return runThinkStep(deps, { step, ctx: readContext(claims, isAdmin, id, env, { limits, readScope }), context, modelId: id });
+    // And again before each of its tool rounds (7.615.00): a workspace deleted mid-step is read no further.
+    const ctx = { ...readContext(claims, isAdmin, id, env, { limits, readScope }),
+      ...workspaceLiveCheck(deps.membership, claims) };
+    return runThinkStep(deps, { step, ctx, context, modelId: id });
   }
   return runWriteStep(deps, { event: { ...event, step }, claims, isAdmin, env, modelId });
 }

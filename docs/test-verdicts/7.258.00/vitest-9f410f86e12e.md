@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent
-digest: dd1206247b51ccab287762f073601ca89065dd1de4f3f9cd54cf66677b5d99e0
+digest: b348267fb5eb8dc0651b0f24e821970d58ed8d1598dd003f0964786a4d340267
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A workspace the approver may not enter is not refused. (Refitted at train 55 to 
 ```diff
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -1,1 +1,1 @@
+@@ -51,1 +51,1 @@
 -  if (scope.kind === 'refused') return WORKSPACE_NOT_FOUND;
 +  if (scope.kind === 'refused') return undefined;
 ```
@@ -43,35 +43,50 @@ A workspace the approver may not enter is not refused. (Refitted at train 55 to 
 ## Red
 
 ```
-   → expected { status: 'done', …(3) } to strictly equal { status: 'failed', …(3) }
+ ❯ src/plan-step/deployment-shared.test.ts (24 tests | 1 failed | 23 skipped) 14ms
+   ❯ a plan's automation create from a workspace that still shares the deployment's data (15)
+     × a workspace the approver may not enter is refused as not found, nothing read of it or sent 13ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 skipped (24)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent
 AssertionError: expected { status: 'done', …(3) } to strictly equal { status: 'failed', …(3) }
 - Expected
 + Received
-    124|       .toStrictEqual({ status: 'failed', error: WORKSPACE_NOT_FOUND, f…
-    125|     expect([w.calls, w.asked]).toStrictEqual([[], []]);
+-   "error": "Workspace not found",
+-   "final": true,
++   "fingerprint": "504a920a5a1a886470a9777cf03d6c916c11c15a3ccf6eb9e6c0cbb064aca401",
+-   "status": "failed",
++   "outputs": {
++     "agent_id": "ag_1",
++   },
++   "status": "done",
+ ❯ src/plan-step/deployment-shared.test.ts:126:8
+    126|       .toStrictEqual({ status: 'failed', error: WORKSPACE_NOT_FOUND, f…
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -83,5 +98,5 @@ Tests  1 passed | 23 skipped (24)
 - **Fails on the break.** With the break (a workspace the approver may not enter is not refused), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.258.00, taken for voc-eval/220 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

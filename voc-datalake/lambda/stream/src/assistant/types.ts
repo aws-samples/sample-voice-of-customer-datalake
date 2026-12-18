@@ -78,6 +78,13 @@ export interface AssistantRunContext {
    */
   readScope?: ReadScope | LazyReadScope;
   /**
+   * Whether the workspace the run acts in is still `active`, read fresh (its `META`, uncached) before each tool round
+   * (session/workspace-member.ts `workspaceLiveCheck`; runtime/loop.ts, plan-step/think.ts): a workspace deleted
+   * while a chat run or a plan step runs ends it before its next round reads anything (7.615.00). Absent outside a
+   * workspace, and with no membership to ask (the named workspace's direct reads are refused then).
+   */
+  workspaceLive?: () => Promise<boolean>;
+  /**
    * Whether the workspace the run acts in still shares the deployment's data (before the flip: every workspace but
    * default; session/workspace-sharing.ts), read once at the run's start from the workspace's own `META`, the server's
    * rule. True too when it cannot be told (the read failed, no reader, a workspace the caller may not enter): fail

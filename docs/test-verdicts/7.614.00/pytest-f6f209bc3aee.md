@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
-digest: e41c1dd4dd73b626a8ad75d3aef06fa9f94239b85438da966121e449a8d94270
+digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F 
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:175: in test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
 E   assert "FABLE_RETENTION_ENV = 'ENGINEERING_FABLE_RETENTION_MODE'" in "/**\n * (7.614.00) The Bedrock data retention resource, in the engineering runtime's stack (VocProcessingStack, with\...ion] of said) {\n    new cdk.CfnOutput(scope, id, { value: resource.getAttString(attribute), description });\n  }\n}\n"
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
-========================= 1 failed, 1 warning in 0.21s =========================
+========================= 1 failed, 1 warning in 0.20s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `model_choice.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

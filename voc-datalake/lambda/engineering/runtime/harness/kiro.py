@@ -893,8 +893,11 @@ class _KiroRun:
             return
         self.flush_chunks()
         reason = str(result.get('stopReason', '')) if result is not None else 'no answer'
+        # (7.615.00, voc-lead's 2026-12-18 04:55) Kiro's transcript names the model that answered each turn, in a field
+        # not yet seen: null and unverified until the first live 3.12.0 session shows it, beside the model asked for.
         self.record('prompt_end', prompt=asked.kind, stop_reason=reason,
-                    ms=int((self.adapter.clock() - asked.started) * 1000))
+                    ms=int((self.adapter.clock() - asked.started) * 1000), answered_by=None,
+                    model_source='unverified', asked=self.metered_model or None)
         if asked.event_ids:
             self.session.saw(asked.event_ids)
 

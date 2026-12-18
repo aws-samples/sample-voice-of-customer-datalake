@@ -4,8 +4,10 @@ With ``X-Workspace-Id`` the workspace's member admins (a platform admin is never
 author, source_id, csv_row_id or email whose job row lives in the workspace's own partition (``WS#{ws}#JOB#erasure``)
 and names that workspace (from the resolved membership, never the body), one live erasure per workspace (409 for a
 second), and list that workspace's jobs only; an editor or a viewer is refused (403), a non-member (the deployment's
-``admins`` included) gets the one 404, a whole-source erasure is refused (400) before anything is read. Without the
-header both routes are the deployment's, exactly as before.
+``admins`` included) gets the one 404. A whole-source erasure there is the workspace's own (7.615.00, the owner's
+"yes only in the workspace not in default"): one of the sources the workspace itself counts, under its one-live-erasure
+lock, never the deployment's source lock, and the sources it may name are its own. Without the header both routes are
+the deployment's, exactly as before.
 """
 from __future__ import annotations
 
@@ -82,6 +84,18 @@ def _row(aggregates, job_id: str, ws: str | None = WS_A) -> dict:
 
 def _lock(aggregates, ws: str = WS_A) -> dict | None:
     return aggregates.get_item(Key={'pk': _partition(ws), 'sk': 'LOCK'}).get('Item')
+
+
+#: A whole-source erasure of `web`, confirmed.
+WHOLE_WEB: Final = {'field': 'source', 'value': 'web', 'confirm': 'web', 'legal_basis': BASIS}
+
+
+def _count_source(aggregates, ws: str | None, source: str) -> None:
+    """A day of ``source`` counted in ``ws``'s scope (the deployment's for None): what makes it one of the scope's
+    erasable sources (shared/source_erasure.py ``known_sources``)."""
+    prefix = '' if ws is None else f'WS#{ws}#'
+    aggregates.put_item(Item={'pk': f'{prefix}METRIC#daily_source#{source}', 'sk': '2026-01-01',
+                              'metric_type': f'{prefix}source'})
 
 
 def _context(ws: str = WS_A) -> WorkspaceContext:
@@ -187,15 +201,37 @@ class TestStartingAnErasureInAWorkspace:
         assert (status, answer['error']) == (404, 'Workspace not found')
         invoke.assert_not_called()
 
-    def test_a_whole_source_erasure_is_refused_in_a_workspace_before_anything_is_read(self, world, route):
+    def test_a_whole_source_erasure_in_a_workspace_is_its_own_job_under_its_own_lock(self, world, route):
         aggregates, invoke, _workspaces = world
-        with patch.object(settings_handler, '_erasable_sources') as sources:
-            status, answer = route('POST', claims=ADMIN_A, ws=WS_A,
-                                   body={'field': 'source', 'value': 'web', 'confirm': 'web', 'legal_basis': BASIS})
-        assert (status, answer['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
-        sources.assert_not_called()
+        _count_source(aggregates, WS_A, 'web')
+        status, answer = route('POST', claims=ADMIN_A, ws=WS_A, body=WHOLE_WEB)
+        assert status == 202, answer
+        job = answer['job']
+        row = _row(aggregates, job['job_id'])
+        assert (row['field'], row['source'], row['workspace_id']) == ('source', 'web', WS_A)
+        lock = _lock(aggregates)
+        assert lock is not None
+        assert lock['job_id'] == job['job_id']
+        # Never the deployment's: no job row there, no source lock.
+        assert aggregates.get_item(Key={'pk': 'JOB#erasure', 'sk': job['job_id']}).get('Item') is None
+        assert not [item for item in aggregates.scan()['Items'] if str(item['pk']).startswith('SRCLOCK#')]
+        invoke.assert_called_once_with('voc-retention', {'mode': 'erase', 'job_id': job['job_id'], 'value': 'web',
+                                                         'workspace_id': WS_A})
+
+    @pytest.mark.parametrize(('counted', 'claims'), [
+        (None, ADMIN_A),  # the deployment counts it, A does not: not A's to clear
+        (WS_B, ADMIN_A),  # another workspace's source
+        (WS_A, EDITOR_A),  # A's source, but an editor
+    ], ids=['the-deployments-source', 'another-workspaces-source', 'an-editor'])
+    def test_a_whole_source_erasure_in_a_workspace_names_its_own_source_and_needs_its_admin(
+            self, world, route, counted, claims):
+        aggregates, invoke, _workspaces = world
+        _count_source(aggregates, counted, 'web')
+        status, answer = route('POST', claims=claims, ws=WS_A, body=WHOLE_WEB)
+        assert (status, answer.get('error') if status == 400 else None) == (
+            (403, None) if claims is EDITOR_A else (400, 'Unknown source'))
         invoke.assert_not_called()
-        assert aggregates.scan()['Count'] == 0
+        assert _lock(aggregates) is None
 
     @pytest.mark.parametrize('field', ['name', None, 7])
     def test_an_unknown_or_missing_field_gets_the_deployments_answer(self, world, route, field):
@@ -437,9 +473,11 @@ class TestTheJobRow:
             'pk': _partition(WS_A), 'field': 'author', 'workspace_id': WS_A}
         assert erasure_scope.scoped_job_row(row, None) == {'pk': 'JOB#erasure', 'field': 'author'}
 
-    def test_a_whole_source_row_never_names_a_workspace(self):
+    def test_a_whole_source_row_names_its_workspace_but_not_one_only_holding_the_default_slug(self):
+        assert erasure_scope.scoped_job_row({'field': 'source'}, _context())['workspace_id'] == WS_A
+        holder = WorkspaceContext(ws=WS_A, role='admin', name='Default', slug='default', platform_admin=False)
         with pytest.raises(ValidationError):
-            erasure_scope.scoped_job_row({'field': 'source'}, _context())
+            erasure_scope.scoped_job_row({'field': 'source'}, holder)
 
 
 class TestADelegatedCaller:

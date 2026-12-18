@@ -503,7 +503,8 @@
     "models": "角色的模型",
     "connections": "GitHub 连接",
     "advanced": "高级",
-    "appFeedback": "应用内反馈"
+    "appFeedback": "应用内反馈",
+    "kiro": "Kiro CLI"
   },
   "title": "设置",
   "users": {
@@ -1148,7 +1149,10 @@
       "spendHint": "每个工作流的月度预算和运行费用",
       "setup": "配置向导",
       "setupHint": "首次工程运行前的步骤"
-    }
+    },
+    "kiroPick": "Kiro:{{main}},备用 {{backup}}",
+    "kiroMainOnly": "Kiro:{{main}}(其备用模型不在列表中)",
+    "kiroNotListed": "Kiro:{{main}} 和 {{backup}} 都不在此密钥的列表中,因此在原生 harness 上运行"
   },
   "search": {
     "titles": {
@@ -1196,7 +1200,8 @@
       "connections": "GitHub, GitHub 应用, 仓库, 连接, 安装, Issue, 细粒度令牌, 个人访问令牌, 复刻",
       "spend": "成本, 费用, 预算, 上限, 计费",
       "preferences": "语言, 主题, 我的偏好, 深色模式",
-      "appFeedback": "应用内反馈, 微反馈, 点赞, 点踩, 有用, 缺少什么, voc_app"
+      "appFeedback": "应用内反馈, 微反馈, 点赞, 点踩, 有用, 缺少什么, voc_app",
+      "kiro": "Kiro, Kiro CLI, API 密钥, 密钥, 模型, 列表"
     }
   },
   "appFeedback": {
@@ -1251,5 +1256,34 @@
     "sessionMinutes": "最长会话（分钟）",
     "dailySessions": "每人每天会话数",
     "model": "模型"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "部署的 Kiro API 密钥,Kiro CLI 上的代理用它运行。它只写存储:保存后不再显示,只显示最后四个字符。",
+    "set": "已存储(…{{last4}})",
+    "notSet": "未存储",
+    "keyLabel": "Kiro API 密钥",
+    "placeholder": "粘贴 Kiro API 密钥",
+    "replacePlaceholder": "粘贴新密钥以替换已存储的密钥",
+    "save": "保存密钥",
+    "remove": "移除密钥",
+    "saved": "密钥已保存",
+    "removed": "密钥已移除",
+    "invalidKey": "Kiro API 密钥为 16 到 4,096 个字符,不含空格。",
+    "saveFailed": "无法保存密钥。请重试。",
+    "removeFailed": "无法移除密钥。请重试。",
+    "removeTitle": "移除 Kiro API 密钥?",
+    "removeMessage": "无论由谁存储,该密钥都会从此部署中删除,其模型列表也会被丢弃。在再次存储密钥之前,所有角色都在原生 harness 上运行。",
+    "storedBy": "由 {{who}} 于 {{when}} 存储",
+    "removedBy": "由 {{who}} 于 {{when}} 移除",
+    "listed": "此密钥的模型,列出于 {{when}}:",
+    "listedLabel": "此密钥的模型",
+    "notListed": "尚未列出此密钥的模型,因此所有角色都在原生 harness 上运行。",
+    "namesNote": "Kiro 模型名称自 12-14 的列表后未经验证:若此密钥的列表未按此拼写列出某角色的两个模型,该角色将留在原生 harness 上。",
+    "unread": "无法读取 Kiro 密钥。",
+    "refresh": "刷新模型",
+    "refreshing": "正在获取此密钥的模型：需要几分钟，最多 15 分钟。",
+    "listingUnread": "上次获取未读到任何模型（{{reason}}），因此所有角色都在原生运行环境上运行。",
+    "refreshFailed": "无法获取模型。请重试。"
   }
 }

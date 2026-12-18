@@ -282,7 +282,7 @@ creator can also delete them from the form, [feedback-forms.md → Test mode](fe
 | `retention` | Daily schedule, 04:15 UTC | Items (in `voc-feedback` and `voc-radar`) of sources whose window sets `retention_days` (the platform row's, since 7.133.00), with `date` older than the cutoff, under the window's `retention_legal_basis`; with the `feedback_form` source's window, also the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`, the deployment's and every workspace's) created before the cutoff |
 | `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value`. `field` is `author`, `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's) |
 | `erase`, `field: source` | `POST /settings/erasure` (admin), Administration → Privacy & access → Source policies → **Delete all data from a source** (the erasure panels, `/admin/access/policies#erasure`) | Every item whose `source_platform` is the source, its Radar reviews, its whole-file uploads, then every object version left under `raw/<source>/` and `silver/<source>/` (see [Delete all data from a source](#delete-all-data-from-a-source)); for `feedback_form`, the deployment's forms' test responses (`FEEDBACK_FORM_TEST`) too, never a form itself |
-| `erase` in one workspace (since 7.09.00) | `POST /settings/erasure` with `X-Workspace-Id` (that workspace's member admin) `{field, value, source?, legal_basis}` | That workspace's items only where `field == value` (`author`, `source_id`, `csv_row_id` or `email`; a whole source is refused, 400), with their copies under `ws/<ws>/` (see Workspace items, below), and (by `email` or `author`) that workspace's forms' test responses |
+| `erase` in one workspace (since 7.09.00) | `POST /settings/erasure` with `X-Workspace-Id` (that workspace's member admin) `{field, value, source?, legal_basis}` | That workspace's items only where `field == value` (`author`, `source_id`, `csv_row_id` or `email`), with their copies under `ws/<ws>/` (see Workspace items, below), and (by `email` or `author`) that workspace's forms' test responses; a whole source (`field: source`, since 7.615.00: the owner's "yes only in the workspace not in default") is the workspace's own: one of the sources it counts, its items of it and its folders `ws/<ws>/raw/<source>/` and `ws/<ws>/silver/<source>/`, its uploads of it and its exports marked `erased`, under its one-live-erasure lock; default's, the deployment's and every other workspace's copies stay. Inside default its own (7.475.00), as before; in a workspace that only holds the `default` slug, refused (400) |
 
 How it works:
 
@@ -362,7 +362,8 @@ How it works:
   workspace's item) and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout.
 - `POST /settings/erasure` answers 202 `{job}`. `GET /settings/erasure` lists the newest 20
-  jobs, `sources` (the sources a whole-source erasure may name, in the deployment and default only; since 7.613.00
+  jobs, `sources` (the sources a whole-source erasure may name, the scope's own: in the deployment, default and, since
+  7.615.00, any other workspace, none in one that only holds the `default` slug; since 7.613.00
   `null` when they could not be read, never a shorter list) and, since 7.613.00, `person_sources` (the sources a
   person's erasure by source or CSV row id may name, in every scope: its profiles and its counted sources, its own
   partition only; the profiles alone when the counted read fails, none when the profiles cannot be read). The jobs
@@ -486,7 +487,7 @@ How it works:
   boards or the memberships. An erasure by `email` in a workspace stays in it too: that workspace's admin
   answers for its data only, and the deployment's erasure by email still reaches everyone's. The worker reads
   the row from the partition its invoke event names and fails the job (`Run failed (ValueError)`, nothing
-  deleted) when the row names another workspace, none, or one on a whole-source job; it checks every matched
+  deleted) when the row names another workspace or none; it checks every matched
   row's partition before any tombstone; the job and audit rows carry `workspace_id` and count the items in
   `deleted_workspace_items`, and the workspace's own data_version moves. **A workspace's exports** are a derived
   copy (its feedback, members and, since 4b, its current raw and Silver objects in a zip under `ws/{ws}/exports/`,
@@ -515,9 +516,14 @@ How it works:
   the scan). A daily
   retention window does not run it: a window's deleted items stay in an export until it expires (10 days). A job that already finished keeps its
   outcome: a repeated invocation that fails never turns a completed workspace job into failed. A **whole-source erasure** in a
-  workspace is refused (400) before anything is read (an unknown field gets the usual "field must be one of"
-  answer): the sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. **The
-  migration's own default has its own** (7.475.00), once the cut-over is over (default `active` and M3's freeze row
+  workspace other than default is the workspace's own (7.615.00, the owner's "yes only in the workspace not in
+  default"): its admins name one of the sources it counts or profiles, the job row is the workspace's
+  (`WS#{ws}#JOB#erasure`, under its one-live-erasure lock, never the deployment's source lock), and the worker erases
+  that workspace's items of the source, their objects, its uploads of it, its form test rows for `feedback_form`, its
+  exports marked `erased`, then sweeps `ws/{ws}/raw/<source>/` and `ws/{ws}/silver/<source>/`; default's, the
+  deployment's and every other workspace's copies stay, and the cut-over, which moves the deployment into default,
+  never reaches it. In a workspace that only holds the `default` slug it is refused (400) before anything is read.
+  **The migration's own default has its own** (7.475.00), once the cut-over is over (default `active` and M3's freeze row
   lifted, which the worker checks; its slug `default` and M2's create-default run record naming it, so a workspace that took the slug before
   7.110.00 is refused): its admins name one of its own
   sources (its profiles and its counted sources), the job row is default's (`WS#{d}#JOB#erasure`, under its
@@ -525,13 +531,14 @@ How it works:
   (their objects with them, default's own CSV / JSON uploads of the source deleted; its counters through the
   aggregator's REMOVE path), default's form test rows for `feedback_form`, then sweeps `ws/{d}/raw/<source>/` and
   `ws/{d}/silver/<source>/` (for `s3_import` the raw folder is listed, never deleted). The worker checks again that
-  the job names the migration's active default (`_named_workspace`). While default migrates the deployment's job
+  a job naming default (the slug's guard names it, in any state, or M2's record does) names the migration's active
+  default (`_named_workspace`). While default migrates the deployment's job
   reaches its copies instead. **After the move, until the cleanup removes the deployment's originals of default's
   items, erasing a whole source of default takes two jobs:** default's own (this one) and the deployment's
   whole-source job of the source, run before the cut-over's freeze (the reverse reach, 7.469.00, never covers a whole
   source). The web
-  app's whole-source panel stays deployment-wide: default's own job is the API's until a web follow-up. Any other
-  workspace's own whole-source erasure is still a follow-up. A workspace's job never blocks the deployment's whole-source erasure of the same source. **A
+  app's whole-source panel stays deployment-wide: default's own job is the API's until a web follow-up. A
+  workspace's job never blocks the deployment's whole-source erasure of the same source. **A
   workspace's job reads no Scan except in two fallbacks** (since 7.96.00, `lambda/jobs/retention/item_walk.py`): it
   reads its own workspace's index partitions of `voc-feedback`, filtered there by the Scan's own filter
   (`shared/retention.py` `erase_filter` in the workspace: both indexes project every attribute) and returning their
@@ -565,7 +572,7 @@ How it works:
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan as before.
   `GET /settings/erasure` with the header lists that workspace's newest 20 jobs (one Query of its partition)
-  and no sources; without it, the deployment's jobs as before. Inside a workspace, Administration sends the header for an erasure by author, source id, CSV row or email, and lists that workspace's jobs; a whole-source erasure is sent without it. A **retention window** reaches workspace items too:
+  and no sources; without it, the deployment's jobs as before. Inside a workspace, Administration sends the header for an erasure by author, source id, CSV row or email, and lists that workspace's jobs; a whole-source erasure is sent naming the workspace in one other than default (7.615.00: the panel says it erases from that workspace only, for its admins by their membership; before the move a deployment admin may pick the deployment's own data instead, sent without it), inside default named by default's id once moved, else without it. A **retention window** reaches workspace items too:
   the windows are one set for every scope (the platform's retention defaults since 7.133.00, the deployment's
   before). Since 7.08.00 a workspace's messages are processed under the workspace's
   own source profiles (their PII policy, restriction, defaults and tags; a source the workspace saved no profile

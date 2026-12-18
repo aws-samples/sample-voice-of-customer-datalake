@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import handler, runs
@@ -143,14 +144,45 @@ def test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark(aws, worker_c
     _refused_inside_the_cut_over(aws, worker_context)
 
 
-def test_a_whole_source_job_named_for_another_workspace_fails_before_anything_is_read(aws, worker_context):
+def test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments(aws, worker_context):
+    """7.615.00 (the owner: "yes only in the workspace not in default"): acme's whole-source job erases acme's items of
+    the source and its own folders of it; default's items and folders of the same source, and the deployment's, stay."""
     _default(aws)
-    _world(aws)
-    before = _items(aws)
+    keys = _world(aws)
     result = handler.handle_event(_job(aws, ws=WS_TWO), worker_context)
-    assert result['status'] == 'failed'
-    assert _job_row(aws, WS_TWO)['status'] == 'failed'
-    assert _items(aws) == before
+    assert (result['status'], result['deleted_items']) == ('completed', 1)
+    assert _items(aws) == {
+        (f'WS#{DEFAULT}#SOURCE#{SOURCE}', 'FEEDBACK#own'),
+        (f'WS#{DEFAULT}#SOURCE#tickets', 'FEEDBACK#other-source'),
+        (f'SOURCE#{SOURCE}', 'FEEDBACK#deployments'),
+    }
+    assert _versions(aws, f'ws/{WS_TWO}/raw/{SOURCE}/') == []
+    for name in ('default_raw', 'default_silver', 'deployment_raw'):
+        assert keys[name] in _versions(aws, keys[name])
+    row = _job_row(aws, WS_TWO)
+    assert (row['status'], row['deleted_items'], row['workspace_id']) == ('completed', 1, WS_TWO)
+
+
+def test_a_job_of_a_workspace_m2_names_without_its_slug_fails_and_deletes_nothing(aws, worker_context):
+    """The route takes acme's job by acme's slug; M2's record naming acme marks it default to the worker, whose
+    7.475.00 checks fail it (not the slug's active holder): the one state where the two disagree fails safe."""
+    _default(aws)
+    aws['aggregates'].put_item(Item={'pk': 'MIGRATION#runs', 'sk': '2026-12-02T00:00:00+00:00#m2-holder',
+                                     'step': 'create-default', 'status': 'ready', 'outcome': 'created',
+                                     'workspace_id': WS_TWO})
+    _world(aws)
+    _fails_untouched(aws, worker_context, _job(aws, ws=WS_TWO))
+
+
+def test_another_workspaces_job_runs_while_default_is_cut_over(aws, worker_context):
+    """The cut-over (M3's mark and freeze) moves the deployment into default: it never reaches acme's keys, so acme's
+    own job runs, and default's stays refused there (``test_defaults_job_fails_inside_the_cut_over``)."""
+    _default(aws)
+    aws['workspaces'].put_item(Item={'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': DEFAULT})
+    aws['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
+    _world(aws)
+    assert handler.handle_event(_job(aws, ws=WS_TWO), worker_context)['status'] == 'completed'
+    assert (f'WS#{WS_TWO}#SOURCE#{SOURCE}', 'FEEDBACK#theirs') not in _items(aws)
 
 
 def _held(aws) -> None:
@@ -181,18 +213,19 @@ def test_a_workspace_that_took_the_default_slug_is_not_the_migrations_default(aw
     _fails_untouched(aws, worker_context, _job(aws))
 
 
-def test_defaults_own_csv_upload_of_the_source_is_deleted_not_listed(aws, worker_context):
-    """An import's whole file under default's own ``ws/{d}/raw/csv_upload/``, as the deployment's job deletes its
-    own."""
+@pytest.mark.parametrize('ws', [DEFAULT, WS_TWO], ids=['default', 'another-workspace'])
+def test_a_workspaces_own_csv_upload_of_the_source_is_deleted_not_listed(aws, worker_context, ws):
+    """An import's whole file under the workspace's own ``ws/{ws}/raw/csv_upload/``, as the deployment's job deletes
+    its own: default's (7.475.00) and any other workspace's (7.615.00)."""
     _default(aws)
-    upload = _put(aws, f'ws/{DEFAULT}/raw/csv_upload/2026/01/01/import.csv')
-    aws['feedback'].put_item(Item={'pk': f'WS#{DEFAULT}#SOURCE#{SOURCE}', 'sk': 'FEEDBACK#row-1',
+    upload = _put(aws, f'ws/{ws}/raw/csv_upload/2026/01/01/import.csv')
+    aws['feedback'].put_item(Item={'pk': f'WS#{ws}#SOURCE#{SOURCE}', 'sk': 'FEEDBACK#row-1',
                                    'feedback_id': 'row-1',
                                    'source_platform': SOURCE, 's3_raw_uri': f's3://{BUCKET}/{upload}'})
-    result = handler.handle_event(_job(aws), worker_context)
+    result = handler.handle_event(_job(aws, ws=ws), worker_context)
     assert (result['status'], result['deleted_items']) == ('completed', 1)
     assert _versions(aws, upload) == []
-    assert 'files_needing_review' not in _job_row(aws)
+    assert 'files_needing_review' not in _job_row(aws, ws)
 
 
 def test_defaults_job_fails_once_default_is_no_longer_active(aws, worker_context):
@@ -209,6 +242,17 @@ def test_defaults_feedback_form_job_deletes_its_own_test_rows_only(aws, worker_c
     result = handler.handle_event(_job(aws, source='feedback_form'), worker_context)
     assert result['status'] == 'completed'
     assert (_left(aws, DEFAULT), _left(aws, WS_TWO), _left(aws)) == (set(), {f'r-{WS_TWO}'}, {'r-None'})
+
+
+def test_another_workspaces_feedback_form_job_deletes_its_own_test_rows_only(aws, worker_context):
+    """7.615.00: acme's whole-source job of the forms' source: acme's test rows go; default's and the deployment's
+    stay."""
+    _default(aws)
+    for ws in (DEFAULT, WS_TWO, None):
+        _row(aws, f'r-{ws}', ws=ws)
+    result = handler.handle_event(_job(aws, ws=WS_TWO, source='feedback_form'), worker_context)
+    assert result['status'] == 'completed'
+    assert (_left(aws, DEFAULT), _left(aws, WS_TWO), _left(aws)) == ({f'r-{DEFAULT}'}, set(), {'r-None'})
 
 
 def test_defaults_job_fails_while_default_migrates(aws, worker_context):

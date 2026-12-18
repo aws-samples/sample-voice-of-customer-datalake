@@ -297,7 +297,8 @@ function sessionsFor(evalCase: EvalCase): SessionPersistence | undefined {
       cancelRequested: () => Promise.resolve(false),
     },
     nowMs: () => NOW.getTime(),
-    membership: { isMember: () => Promise.resolve(true) },
+    // An eval's workspace is a member's and stays active: every tool round asks (7.615.00).
+    membership: { isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true) },
   };
 }
 

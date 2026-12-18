@@ -248,6 +248,22 @@ function isSafeAvatar(url: string | undefined): url is string {
   return url !== undefined && (/^https:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//')))
 }
 
+/**
+ * A persona answer's picture, or its icon: also when the image fails, as a saved conversation's signed link has
+ * expired once it is reopened (a workspace's lasts 15 minutes, 7.615.00), as pages/ProjectDetail/PersonaAvatar.tsx.
+ */
+function AnswerAvatar({ url }: Readonly<{ url: string | undefined }>) {
+  const [failed, setFailed] = useState(false)
+  if (isSafeAvatar(url) && !failed) {
+    return (
+      <img src={url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
+        onError={() => setFailed(true)} />
+    )
+  }
+  const icon = 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text'
+  return <span className={icon}><MessageSquareQuote size={16} aria-hidden /></span>
+}
+
 /** A focus group's round label, when the answers are one (they all carry the same `round`). */
 function RoundLabel({ responses }: Readonly<{ responses: readonly PersonaResponse[] }>) {
   const { t } = useTranslation('assistant')
@@ -275,13 +291,7 @@ export function PersonaAnswers({ responses, colours }: Readonly<{
       <ul className="space-y-2" aria-label={t('message.personaAnswers')}>
         {responses.map((r) => (
           <li key={r.persona_id} className={clsx('card flex gap-2.5 p-3', colours?.has(r.persona_id) === true && ['border-l-4', colours.get(r.persona_id)])}>
-            {isSafeAvatar(r.avatar_url)
-              ? <img src={r.avatar_url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover" />
-              : (
-                <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text">
-                  <MessageSquareQuote size={16} aria-hidden />
-                </span>
-              )}
+            <AnswerAvatar url={r.avatar_url} />
             <div className="min-w-0 text-sm">
               <p className="font-medium text-text-strong">{r.name}</p>
               <AnswerText response={r} />

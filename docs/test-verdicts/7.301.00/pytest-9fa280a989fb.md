@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
-digest: 146dd4ac364bc4824116c642973df1541901e85d83a679a21a84c5f967e8e117
+digest: 99e5f4e64572d8e0cec48d8d57ed71195a77a113d0f85da7d4ff442abd01dd49
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -44,16 +44,16 @@ added to show the passing line. Interpreter: CPython 3.15.2. The author's tree w
 
 ## Break
 
-The public ballot submit takes its board from the workspace header the phone sends instead of the session's own route, so a phone naming another workspace is checked against that workspace's setup.
+The public ballot submit takes its board from the workspace header the phone sends instead of the session's own route.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -1635,6 +1635,9 @@
-         # mark or the `default` slug's guard names: the retryable 503 (shared/deployment_freeze.py), before anything
-         # is read or written; any other workspace's session goes on.
-         deployment_freeze.refuse_while_frozen(None if workspace is None else workspace.ws)
+@@ -1643,6 +1643,9 @@
+         # is read or written; any other workspace's session goes on. After the move a deployment's session answers
+         # as unknown already (`_routed_workspace`); a mark that cannot be read refuses it with the 503 here.
+         deployment_freeze.refuse_row_routed(None if workspace is None else workspace.ws)
 +    named = app.current_event.get_header_value('X-Workspace-Id')  # voc-eval break
 +    if named:
 +        workspace = __import__('shared.ws_repo', fromlist=['WorkspaceScope']).WorkspaceScope(named)
@@ -70,7 +70,7 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:267: in test_a_header_on_a_public_route_is_ignored
 E   assert 400 == 200
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -80,22 +80,20 @@ After `ballots_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 ========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
+```
 
 ## Reasons
 
@@ -114,3 +112,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.301.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.301.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.301.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e with 7.615.00 in the tree, its 11 new files staged): the train moved this test's digest, and its earlier Break no longer places in today's file (the lines above the axes read moved). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

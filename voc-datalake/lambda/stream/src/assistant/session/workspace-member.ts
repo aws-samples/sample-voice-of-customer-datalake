@@ -19,7 +19,8 @@
  * Read fresh (strongly consistent, no cache) once per run, at its start, as api/chat_handler.py reads it fresh for each
  * write: a removed member starts no run that saves there.
  * Each session write inside the workspace then asks again whether it is still active
- * (`createWorkspaceStatusCheck`, called by the store's put).
+ * (`createWorkspaceStatusCheck`, called by the store's put), and so does each tool round, fresh (`isActive`,
+ * runtime/loop.ts and plan-step/think.ts, 7.615.00: a workspace deleted mid-run ends it before that round reads).
  * IAM: GetItem on the `WS#*` partitions of voc-workspaces only, held to pk, sk, role and status
  * (lib/utils/workspace-resolution-grants.ts `grantWorkspaceRoleAndStatusReads`).
  */
@@ -57,8 +58,9 @@ export interface SessionOwner {
 export interface WorkspaceMembership {
   isMember(workspace: string, sub: string): Promise<boolean>;
   /** Whether the workspace is active (its `META`'s status, fresh): an entered platform admin's run answers only in a
-   *  live one (7.614.00, as api/chat_handler.py's list). Absent, no workspace is live for them: the one 404. */
-  isActive?(workspace: string): Promise<boolean>;
+   *  live one (7.614.00, as api/chat_handler.py's list), and every run in a workspace asks it again before each of
+   *  its tool rounds (7.615.00, `workspaceLiveCheck`). */
+  isActive(workspace: string): Promise<boolean>;
 }
 
 /** What the membership needs of a document client: the status read's own (one GetItem). */
@@ -87,6 +89,24 @@ export function createWorkspaceMembership(client: MembershipDocClient, tableName
 }
 
 /**
+ * The fresh status read a chat run or a plan step asks before each tool round (7.615.00; runtime/loop.ts,
+ * plan-step/think.ts): whether the workspace the request names is still `active`; a failed read rejects as it is
+ * (the run or step then ends with its error). None when no workspace is named or there is no
+ * membership: a named workspace's direct reads are refused then (tools/read-scope.ts).
+ */
+export function workspaceLiveCheck(membership: WorkspaceMembership | undefined,
+  claims: Pick<CallerClaims, 'voc:workspace'>): { workspaceLive?: () => Promise<boolean> } {
+  const named = claims['voc:workspace']?.trim() ?? '';
+  if (named === '' || membership === undefined) return {};
+  return { workspaceLive: () => membership.isActive(named) };
+}
+
+/** Whether a run may go on to its next tool round: no check to make, or its workspace still `active`. */
+export async function workspaceStillLive(ctx: { readonly workspaceLive?: () => Promise<boolean> }): Promise<boolean> {
+  return ctx.workspaceLive === undefined || await ctx.workspaceLive();
+}
+
+/**
  * The run's session owner (see the module docstring): undefined for an entered platform admin who is not a member
  * (the run saves nothing); `WorkspaceNotFoundError` for any other caller the workspace is not theirs, and also when
  * the request names one but this deployment has no membership table to check it against.
@@ -105,6 +125,6 @@ export async function resolveSessionOwner(membership: WorkspaceMembership | unde
   }
   if (await membership.isMember(named, claims.sub)) return { sub: claims.sub, workspace: named };
   if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)
-    && await membership.isActive?.(named) === true) return undefined;
+    && await membership.isActive(named)) return undefined;
   throw new WorkspaceNotFoundError();
 }

@@ -228,6 +228,11 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_engineering_run_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/<run_id>/steer', 'POST /agents/engineering/<run_id>/restart',
     })),
+    # (7.615.00) The engineering agents' Kiro API key, stored and removed, and its models listed again (slice D2b-2):
+    # the deployment's, as the roles' models.
+    'agents_engineering_kiro_routes.py': (_ENGINEERING, frozenset({
+        'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh',
+    })),
     'agents_engineering_token_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/token-connections', 'PUT /agents/engineering/connections/<connection_id>/token',
     })),
@@ -381,6 +386,10 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
     'agents_engineering_registry_routes.py': _place(
         "the engineering roles' models (SETTINGS#engineering / ROLE_MODELS), the deployment's, scope-free",
         'voc-agents', 'deployment_settings', 'PUT /agents/engineering/registry/<role>/model'),
+    'agents_engineering_kiro_routes.py': _place(
+        "the engineering agents' Kiro API key (its SSM parameter, SETTINGS#engineering / KIRO_KEY and KIRO_MODELS, "
+        "and its listings' KIRO_LISTING# rows), the deployment's, scope-free", 'voc-agents', 'deployment_settings',
+        'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh'),
     'mcp_oauth_routes.py': {
         **_place('the client registration answers a pre-registered client', OUTSIDE, 'nothing_stored',
                  'POST /oauth/register'),

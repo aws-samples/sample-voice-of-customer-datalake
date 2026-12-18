@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it
-digest: ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b
+digest: 4ac9e818127282e57e5a1bda0f0468f1f9d9491a8dd1a2a8623cb039f6647451
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 71a653659
-tree: c6e757b962b3f5928672a010b57fc91e22daebc6
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,20 +36,20 @@ A plan step checks the membership at its start, before any tool asks.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/run-step.ts b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
-@@ -88,6 +88,7 @@
+@@ -89,6 +89,7 @@
      // Fresh, when a read tool first asks in this step: a removed member's plan reads none of the workspace's rows, and a
      // step that reads nothing makes no membership read.
      const readScope = lazyReadScope(deps.membership, claims);
 +    await readScope.resolve();
      const id = await modelId();
-     return runThinkStep(deps, { step, ctx: readContext(claims, isAdmin, id, env, { limits, readScope }), context, modelId: id });
-   }
+     // And again before each of its tool rounds (7.615.00): a workspace deleted mid-step is read no further.
+     const ctx = { ...readContext(claims, isAdmin, id, env, { limits, readScope }),
 ```
 
 ## Red
 
 ```
-       × makes no membership read in a step that reads nothing, so a failing read cannot fail it 20ms
+       × makes no membership read in a step that reads nothing, so a failing read cannot fail it 12ms
  Test Files  1 failed (1)
       Tests  1 failed | 53 skipped (54)
  FAIL  src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it
@@ -62,29 +62,27 @@ AssertionError: expected [ 'failed', [ 'asked' ] ] to strictly equal [ 'done', [
 +   [
 +     "asked",
 +   ],
- ❯ src/plan-step/run-step.test.ts:423:38
+ ❯ src/plan-step/run-step.test.ts:429:38
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `run-step.ts` was copied back and compared byte-identical to the staged file:
+After `run-step.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 10ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 53 skipped (54)
 ```
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 27ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 53 skipped (54)
 ```
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 11ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 53 skipped (54)
 ```
@@ -98,3 +96,4 @@ After `run-step.ts` was copied back and compared byte-identical to the staged fi
 - **Fails on the break.** With the break (a plan step checks the membership at its start, before any tool asks), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

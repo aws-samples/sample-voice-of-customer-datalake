@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-digest: e4bc04c4eee2c7fa44cf6270c7127adb3c1c9e668ec3e6a33c65612d3abd4ee2
+digest: 55ab245f255d383ef97e5b7576a91bdaab5a1279d72091416032f7241266229f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,12 @@ ___________ test_every_threaded_comment_route_has_its_isolation_case ___________
 <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py:148: in test_every_threaded_comment_route_has_its_isolation_case
     assert projects_handler.COMMENT_ROUTES.isdisjoint(projects_handler.NOT_YET)
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xe628a78bc9e0>({('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'): '3h-S5', ('POST', '/project...nts/<comment_id>/replies'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xe628a78bc9e0> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xf2267e675c40>({('GET', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documen...pen'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'): '3h-S5', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xf2267e675c40> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}) = projects_handler.COMMENT_ROUTES
-E    +    and   {('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'): '3h-S5', ('POST', '/project...nts/<comment_id>/replies'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ...} = projects_handler.NOT_YET
+E    +    and   {('GET', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documen...pen'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'): '3h-S5', ...} = projects_handler.NOT_YET
 FAILED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-============================== 1 failed in 0.62s ===============================
+============================== 1 failed in 1.84s ===============================
 ```
 
 ## Green
@@ -72,15 +72,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 1.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 1.81s ===============================
 ```
 
 ## Reasons
@@ -102,5 +102,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.129.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.129.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.129.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -363,7 +363,7 @@
       "confirm": "Eliminar el espacio de trabajo",
       "deleting": "Eliminando…",
       "doneTitle": "{{name}} se está eliminando",
-      "doneGone": "En un plazo de {{seconds}} segundos nadie podrá abrirlo; una respuesta del chat en curso aún puede terminar, y un enlace de descarga ya entregado funciona hasta que caduca.",
+      "doneGone": "En un plazo de {{seconds}} segundos nadie podrá abrirlo; una respuesta del chat en curso se detiene en su siguiente paso, y un enlace de descarga ya entregado deja de funcionar en un plazo de {{minutes}} minutos.",
       "doneBackground": "Sus datos se eliminan en segundo plano, empezando dentro de unos 20 minutos.",
       "doneBackgroundAt": "Sus datos se eliminan en segundo plano a partir de las {{time}} aproximadamente (dentro de unos 20 minutos).",
       "leave": "Ir a mis espacios de trabajo"

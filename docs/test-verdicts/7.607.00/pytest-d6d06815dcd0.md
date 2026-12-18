@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_the_bundle_the_lambdas_serve_holds_the_cards_efforts
-digest: 0dc693f95fd9f9582fa85fdf77e5fedc51e028c97ee8f40314a06de80f7296f7
+digest: f6352f5e48870b3560ed1a4748e5119496295618572943b2748c6f3f9758745e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The served bundle (lambda/shared/orchestration_bundle.json) gives the agent "id"
 ```diff
 --- a/voc-datalake/lambda/shared/orchestration_bundle.json
 +++ b/voc-datalake/lambda/shared/orchestration_bundle.json
-@@ -404,9 +404,9 @@
+@@ -416,9 +416,9 @@
 -     "read_issue",
 -     "read_skill",
 -     "report_progress",
@@ -60,7 +60,7 @@ The served bundle (lambda/shared/orchestration_bundle.json) gives the agent "id"
 
 ```
 __________ test_the_bundle_the_lambdas_serve_holds_the_cards_efforts ___________
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:78: in test_the_bundle_the_lambdas_serve_holds_the_cards_efforts
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:80: in test_the_bundle_the_lambdas_serve_holds_the_cards_efforts
     assert _efforts(served) == {
 E   AssertionError: assert {'hunter': 'm...: 'high', ...} == {'coordinator...: 'high', ...}
 E     
@@ -69,7 +69,7 @@ E     Differing items:
 E     {'hunter': 'medium'} != {'hunter': 'high'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_the_bundle_the_lambdas_serve_holds_the_cards_efforts
-============================== 1 failed in 0.36s ===============================
+============================== 1 failed in 1.44s ===============================
 ```
 
 ## Green
@@ -78,15 +78,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_the_bundle_the_lambdas_serve_holds_the_cards_efforts
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 1.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 1.35s ===============================
 ```
 
 ## Reasons
@@ -99,4 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

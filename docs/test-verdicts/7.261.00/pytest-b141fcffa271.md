@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file
-digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
+digest: 41f5d6616b4e9dcf9f1783df3edbef9f478017bc1e2f297cabee643ee3784440
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A claim of no CI file is refused even when the repository holds none.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -385,7 +385,7 @@
+@@ -390,7 +390,7 @@
          return []
      held = ci_files(listing)
      if not held:
@@ -55,10 +55,10 @@ __ test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file ___
     assert not _write(w, _ci('No CI configuration file is present.', 'calculator/ops.py:1')).error
 E   assert not True
 E    +  where True = ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository holds a CI file: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository holds a CI file: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...1/test_a_ci_note_of_absence_is_w0/repo', home='<tmp>/home'), {'kind': 'ci', 'subject': 'ci', 'claim': 'No CI configuration file is present.', 'citations': ['calculator/ops.py:1']})
+E    +    where ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository holds a CI file: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task..._note_of_absence_is_w0/repo', home='<tmp>/test_a_ci_note_of_absence_is_w0/home'), {'kind': 'ci', 'subject': 'ci', 'claim': 'No CI configuration file is present.', 'citations': ['calculator/ops.py:1']})
 E    +      where {'kind': 'ci', 'subject': 'ci', 'claim': 'No CI configuration file is present.', 'citations': ['calculator/ops.py:1']} = _ci('No CI configuration file is present.', 'calculator/ops.py:1')
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file
-============================== 1 passed in 0.16s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_r
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

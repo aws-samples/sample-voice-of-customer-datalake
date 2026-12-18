@@ -19,10 +19,12 @@ The erasure routes (``POST`` / ``GET /settings/erasure``, lambda/api/settings_ha
   409 otherwise); voc-retention erases that workspace's items only (``WS#{ws}#…``, their Silver versions and raw
   objects under ``ws/{ws}/``, each tombstoned first) by author, source id, CSV row or email
   (``WORKSPACE_ERASE_FIELDS``), and never the deployment's nor another workspace's; its job list is its own
-  partition's. A whole-source erasure is refused there (``refuse_field_in_workspace``): the sources it may name, its
-  lock and its sweep of ``raw/{source}/`` are the deployment's; inside the migration's own default alone
-  (``whole_source_in``, 7.475.00) its admins erase one of default's own sources, under default's one-live-erasure
-  lock, never the deployment's source lock.
+  partition's. A whole source is erased there too, the workspace's own (``whole_source_in``): in a workspace other
+  than default (7.615.00, the owner's "yes only in the workspace not in default"), one of the sources it counts, its
+  items and its objects under ``ws/{ws}/`` alone, under its one-live-erasure lock, never the deployment's source lock,
+  and default's, the deployment's and every other workspace's copies stay; inside the migration's own default
+  (7.475.00) its admins erase one of default's own sources the same way. A workspace that took the ``default`` slug
+  without being the migration's is refused (``refuse_field_in_workspace``), as before.
 
 The workspace on a job row and on the worker's invoke event comes only from the request's resolved membership,
 through shared/workspace_routing.py ``workspace_payload`` (it drops any ``workspace_id`` the row or event carried and
@@ -70,10 +72,11 @@ __all__ = [
     'whole_source_in',
 ]
 
-#: The 400 of a whole-source erasure asked for in a workspace.
+#: The 400 of a whole-source erasure asked for in a workspace that holds the ``default`` slug without being the
+#: migration's own default (one made before 7.110.00).
 WHOLE_SOURCE_NOT_IN_WORKSPACES: Final = (
-    "An erasure in a workspace is by author, source_id, csv_row_id or email: a whole-source erasure is the "
-    "deployment's, or default's own inside default. Send it without X-Workspace-Id as a deployment admin.")
+    "An erasure in this workspace is by author, source_id, csv_row_id or email: a whole-source erasure is the "
+    "deployment's here. Send it without X-Workspace-Id as a deployment admin.")
 #: The 409 of a second erasure started in a workspace while one is live there.
 WORKSPACE_ERASURE_RUNNING: Final = 'An erasure is already running in this workspace; wait for it to finish'
 
@@ -111,23 +114,24 @@ def _scope(context: WorkspaceContext | None) -> WorkspaceScope | None:
 
 
 def whole_source_in(context: WorkspaceContext | None, aggregates: Any = None) -> bool:
-    """Whether a whole-source erasure may be asked for where ``context`` acts: deployment-wide, or inside the
-    migration's own ``default`` (7.475.00: its own sources), told apart from a workspace that took the slug before
-    7.110.00 by its create-default run record in ``aggregates`` (``is_migrations_default``; no table: never). A context
-    resolves only for an ``active`` workspace, so never while default migrates, when the deployment's job reaches its
-    copies. The cut-over (M3's mark to the freeze's lift) is the worker's to refuse (jobs/retention/handler.py
-    ``_named_workspace``: ``migrating_default`` none and no freeze row, read at each invocation): a job started then
-    fails, named, before anything is read or deleted, and the route needs no read of voc-workspaces' migration rows."""
-    if context is None:
+    """Whether a whole-source erasure may be asked for where ``context`` acts: deployment-wide; in any workspace other
+    than ``default``, its own sources (7.615.00); inside ``default``, only the migration's own (7.475.00), told apart
+    from a workspace that took the slug before 7.110.00 by its create-default run record in ``aggregates``
+    (``is_migrations_default``; no table: never). A context resolves only for an ``active`` workspace, so never while
+    default migrates, when the deployment's job reaches its copies. The cut-over (M3's mark to the freeze's lift) is the
+    worker's to refuse for default (jobs/retention/handler.py ``_named_workspace``: ``migrating_default`` none and no
+    freeze row, read at each invocation): a job started then fails, named, before anything is read or deleted, and the
+    route needs no read of voc-workspaces' migration rows."""
+    if context is None or context.slug != DEFAULT_WORKSPACE_SLUG:
         return True
-    return context.slug == DEFAULT_WORKSPACE_SLUG and aggregates is not None and is_migrations_default(
-        aggregates, context.ws)
+    return aggregates is not None and is_migrations_default(aggregates, context.ws)
 
 
 def refuse_field_in_workspace(field: object, context: WorkspaceContext | None, aggregates: Any = None) -> None:
-    """400 for a whole-source erasure asked for in a workspace other than default (``whole_source_in``), checked
-    before any source list or lock is read. Any other field, an unknown or missing one included, goes on to the
-    path's own checks (the same "field must be one of" answer). Deployment-wide nothing is refused here."""
+    """400 for a whole-source erasure asked for in a workspace that holds the ``default`` slug without being the
+    migration's (``whole_source_in``), checked before any source list or lock is read. Any other field, an unknown
+    or missing one included, goes on to the path's own checks (the same "field must be one of" answer).
+    Deployment-wide nothing is refused here."""
     if field == SOURCE_FIELD and not whole_source_in(context, aggregates):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
 
@@ -135,7 +139,8 @@ def refuse_field_in_workspace(field: object, context: WorkspaceContext | None, a
 def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None, aggregates: Any = None) -> dict[str, Any]:
     """The erasure job row to store: deployment-wide (``context`` None) in ``JOB#erasure`` without any
     ``workspace_id``; in a workspace in its own partition with the resolved workspace set after every other field
-    (``workspace_payload``: never a value the row carried). A whole-source row names no workspace but default."""
+    (``workspace_payload``: never a value the row carried). A whole-source row names its workspace as any other
+    (``whole_source_in``: not a workspace that only holds the ``default`` slug)."""
     if row.get('field') == SOURCE_FIELD and not whole_source_in(context, aggregates):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
     return workspace_payload({**row, 'pk': job_partition(_scope(context))}, context)

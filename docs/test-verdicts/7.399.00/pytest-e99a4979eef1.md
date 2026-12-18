@@ -1,12 +1,12 @@
 ---
 item: 7.399.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing
-digest: 66b8b8699e2b33a9e171fabfad7611c17c5a5d59821b182aa906874b54cb801c
+digest: 3f96ad7bcbfe4cc4efa9e1a8c626f49c6a2effdb5669f69ca2c923afab2a2111
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/prototype_versions.py b/voc-datalake/lambda/shared/prototype_versions.py
-index 707db2f2d..bd0e4ed1d 100644
 --- a/voc-datalake/lambda/shared/prototype_versions.py
 +++ b/voc-datalake/lambda/shared/prototype_versions.py
-@@ -171,7 +171,7 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
+@@ -171,7 +171,7 @@
          try:
              hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
          except Unroutable as error:
@@ -48,63 +47,39 @@ index 707db2f2d..bd0e4ed1d 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing _
-voc-datalake/lambda/shared/test/test_document_builder_workspace.py:231: in test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing
-    with pytest.raises(ConflictError) as refused:
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_document_builder_workspace.py F     [100%]
+voc-datalake/lambda/shared/test/test_document_builder_workspace.py:232: in test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing
 E   Failed: DID NOT RAISE ConflictError
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing
-============================== 1 failed in 0.58s ===============================
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `prototype_versions.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-
-============================== 1 passed in 0.56s ===============================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-
-============================== 1 passed in 0.56s ===============================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ## Reasons
 
 A lookup row for the version's form id already naming another workspace (``hold_lookup``'s Unroutable; it cannot happen for a scoped id, and nothing is overwritten if it ever does) is a 409 the caller can read, never a 500, and no form, object or version is written (red with Unroutable left unmapped). Real path: the route or the job as deployed, over moto and the suite's fixtures; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures (another scope's rows and objects under the same ids), never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Plumbing behind its switch (off in every deployment): every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here (voc-eval3's lines in voc-lead.md).
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19), for its own evaluator, voc-eval3: train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
+from engineering.runtime import launcher as launcher_module
 from engineering.runtime.caps import SessionPricing, SessionRates, Timings
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.checkpoints import checkpoint_prefix
@@ -470,7 +471,8 @@ def test_one_lost_sessions_failure_never_keeps_the_runs_others_from_being_stoppe
 
 def test_the_launcher_refuses_a_stopped_runs_agents():
     with pytest.raises(RunStopped):
-        Launcher(FakeSts(), ROLE_ARNS).session_for(role='fixer', connection='c', run_id='r', agent_id='a', stopped=True)
+        Launcher(FakeSts(), ROLE_ARNS).session_for(role='fixer', connection='c', run_id='r', agent_id='a', stopped=True,
+                                                   kiro=False)
 
 
 def test_each_agent_gets_its_roles_session_named_and_tagged_and_renewed_before_it_lapses(world: World):
@@ -489,6 +491,34 @@ def test_each_agent_gets_its_roles_session_named_and_tagged_and_renewed_before_i
     world.renew(1000 + 600)
     world.supervisor.tick(1000 + 600)
     assert len(world.sts.calls) == calls + 1
+
+
+#: The native session policy's JSON copy (test-only: bundles ship no JSON), the one the CDK test evaluates.
+NATIVE_POLICY_FILE = Path(launcher_module.__file__).with_name('native_session_policy.json')
+
+
+def test_a_native_session_and_its_renewal_are_assumed_with_the_policy_that_denies_the_kiro_key(world: World):
+    """7.615.00 (voc-lead's 19:41, test 2): a native session's commands cannot read the Kiro key, whatever its role."""
+    world.launch(code=SLEEP)
+    _until(world, 1000, lambda s: s.status == 'working')
+    world.renew(1000 + 600)
+    world.supervisor.tick(1000 + 600)
+    policies = [json.loads(call['Policy']) if 'Policy' in call else None for call in world.sts.calls]
+    assert (len(policies) >= 2, policies) == (True, [json.loads(NATIVE_POLICY_FILE.read_text())] * len(policies))
+
+
+def test_a_kiro_session_and_its_renewal_are_assumed_with_no_session_policy(world: World):
+    """A Kiro session keeps its role's own read of the key: its AssumeRole passes no policy, first or renewed."""
+    world.launch(code=SLEEP, kiro=True)
+    _until(world, 1000, lambda s: s.status == 'working')
+    world.renew(1000 + 600)
+    world.supervisor.tick(1000 + 600)
+    assert (len(world.sts.calls) >= 2, ['Policy' in call for call in world.sts.calls]) == (
+        True, [False] * len(world.sts.calls))
+
+
+def test_the_launchers_native_policy_is_its_json_copy():
+    assert getattr(launcher_module, 'NATIVE_SESSION_POLICY', None) == json.loads(NATIVE_POLICY_FILE.read_text())
 
 
 def test_a_run_is_stopped_at_thirty_days_at_a_decision_point_offering_only_stop(world: World):

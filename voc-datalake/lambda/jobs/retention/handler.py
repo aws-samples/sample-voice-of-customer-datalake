@@ -21,7 +21,8 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
   resolved membership, shared/erasure_scope.py) and the row naming the same
   one: the run then reaches that workspace's feedback items and their copies
   only (``_named_workspace``), by author, source id, CSV row or email (by email also
-  the addresses in its projects), and, in the migration's own default alone (7.475.00), by a whole source; and frees
+  the addresses in its projects), and by a whole source (its own: default's since 7.475.00, any other workspace's
+  since 7.615.00); and frees
   the workspace's one-erasure lock when it ends.
 
 A run walks its PHASES in order, each paged and time-budgeted:
@@ -33,7 +34,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    default's, which are the deployment's items copied (``_migration_copy``, since 7.388.00); a job that names a
    workspace reaches that workspace's items only, and walks no other phase but its Radar reviews, its feedback boards
    (by email, its request listing: 7.506.00), its projects, its participants and its board's ballots (by email),
-   (default's own whole-source job) its ``raw`` sweep, its exports and its projects' lineage marks, and (the
+   (its own whole-source job: default's, 7.475.00, any other's, 7.615.00) its ``raw`` sweep, its exports and its
+   projects' lineage marks, and (the
    engineering scope's own workspace's, 3g3-c part 4) the agents' memory (by email) and the engineering lineage.
    Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
@@ -96,8 +98,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
 3. ``raw`` — whole-source erasure only (``whole_source_targets``): the deployment's job, every object version left
    under ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the
    migration copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
-   (``_migration_copy``); default's own job (7.475.00), under ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/``
-   only. For ``s3_import`` the raw folder (or its copy) is listed for review, never deleted: IAM refuses it;
+   (``_migration_copy``); a workspace's own job (default's, 7.475.00; any other's, 7.615.00), under
+   ``ws/{ws}/raw/{source}/`` and ``ws/{ws}/silver/{source}/`` only. For ``s3_import`` the raw folder (or its copy) is
+   listed for review, never deleted: IAM refuses it;
 4. ``lineage`` — when the run deleted anything of the deployment's and ``PROJECTS_TABLE`` is set:
    the deployment's artifacts that cited a deleted item are marked, its projects found through its project registry
    (``PROJECT_IDS``, since 7.48.00; ``lineage.py``), which the review registries' backfill must have completed (its
@@ -596,24 +599,32 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
     (``workspace_payload``) so the worker finds the row; the event alone never makes a job (the row must exist in
     that partition) and the row must name the same workspace (``_erase_setup``). A field that is there but not a
     workspace id fails the job (ValueError) before anything is read: never run deployment-wide instead. A whole-source
-    job may name the migration's own ``default`` alone, once it is its own (7.475.00): the slug's holder while
-    ``active`` (``active_default`` of ``listing``, voc-workspaces) and the workspace M2's create-default made
-    (``is_migrations_default`` of ``aggregates``), each read again here, and only once the cut-over is over
+    job naming a workspace other than default erases that workspace's own source (7.615.00, the owner's "yes only in
+    the workspace not in default"): its walk, its folders and its exports are the named workspace's alone, so the
+    cut-over, which moves the deployment into default, never reaches it. One naming default (the slug's guard names it,
+    in any state, or M2's create-default record does: ``_names_default``) may name the migration's own ``default``
+    alone, once it is its own (7.475.00): the slug's holder while ``active`` (``active_default`` of ``listing``,
+    voc-workspaces) and the workspace M2's create-default made (``is_migrations_default`` of ``aggregates``), each read
+    again here, and only once the cut-over is over
     (no freeze row stands, which for the active holder also means ``migrating_default`` answers none; a check the
     route leaves to this one: while default migrates, and from M3's mark to the freeze's lift, the deployment's
     whole-source job and M3's delta still reach default's copies, holding the source and migration locks this job never takes: ``CutOverUnderway``). The
     two never run side by side because the cut-over only moves forward: M3 freezes only while default migrates and
     no mark is set (scripts/workspaces/migrate_cutover.py, ``test_a_mark_already_set_refuses_the_freeze``), so a slice
     that freezes again after the mark must take the migration lock here. Any other, or a table missing to check it
-    with, fails the job the same way.
+    with, fails the job the same way; so does a whole-source job of any workspace with no table to tell default
+    apart.
     """
     if WORKSPACE_FIELD not in job:
         return None
     scope = scope_from_message(job)
     field = job.get('field')
     if field == SOURCE_FIELD:
-        if (listing is None or aggregates is None or active_default(listing) != scope.ws
-                or not is_migrations_default(aggregates, scope.ws)):
+        if listing is None or aggregates is None:
+            raise ValueError('A whole-source erasure in a workspace needs the tables that tell default apart')
+        if not _names_default(scope.ws, listing, aggregates):
+            return scope
+        if active_default(listing) != scope.ws or not is_migrations_default(aggregates, scope.ws):
             raise ValueError('A whole-source erasure names default alone, once it is active')
         # Past the holder's check ``migrating_default`` answers default only with the mark AND the freeze row, so the
         # freeze row alone decides the cut-over (platform_workspaces.py).
@@ -623,6 +634,16 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
     if field not in WORKSPACE_ERASE_FIELDS:
         raise ValueError('This erasure cannot name a workspace')
     return scope
+
+
+def _names_default(ws: str, listing: Any, aggregates: Any) -> bool:
+    """Whether ``ws`` is default by either of its marks, whatever its state: the ``default`` slug's guard names it
+    (``guard_default``: migrating, active or deleting alike, so a default mid-migration is never taken for another
+    workspace) or M2's create-default record does (``is_migrations_default``). Its whole-source job then keeps
+    7.475.00's checks (``_named_workspace``); any other workspace's is its own (7.615.00). Both marks missing at once
+    for the migration's default (no guard row and no recorded create) would take its job down the other path: it
+    still reaches ``ws/{d}/`` alone, but unchecked against the cut-over; two faults, which nothing writes."""
+    return guard_default(listing) == ws or is_migrations_default(aggregates, ws)
 
 
 def _check_whole_source(source: object, value: str) -> None:
@@ -710,7 +731,8 @@ def _whole_source_lock_call(aggregates_table: Any, run: dict[str, Any],
     ``progress_at``. At the finish (``release_source_lock``) a failed release
     must not fail the invocation: the job already reads completed, the audit
     row would be lost, and the lock goes stale after ``STALE_AFTER`` anyway.
-    Default's own whole-source job (7.475.00) holds default's one-live-erasure lock, never the source lock.
+    A workspace's own whole-source job (default's since 7.475.00, any other's since 7.615.00) holds its
+    one-live-erasure lock, never the source lock.
     """
     if not (run.get('job_id') and run.get('field') == SOURCE_FIELD and run.get('source')) or job_scope(run):
         return
@@ -949,12 +971,13 @@ class WholeSourceTarget:
 def whole_source_targets(run: Mapping[str, Any], copy: WorkspaceScope | None) -> tuple[WholeSourceTarget, ...]:
     """Where a whole-source job's raw phase sweeps (7.475.00's seam). The deployment's job: ``raw/{s}/`` and
     ``silver/{s}/``, and, while the migration copies into default (``copy``), their copies there (for the source
-    ``s3_import``, the copy of ``raw/s3_import/`` listed, never deleted). A job named for default
-    (``_named_workspace``): default's own ``ws/{d}/raw/{s}/`` and ``ws/{d}/silver/{s}/`` only (for ``s3_import``,
-    ``ws/{d}/raw/s3_import/`` listed). A job named for default holds default's lock alone, no deployment lock (the
-    source lock, the migration lock): it runs only once the cut-over is over (``_named_workspace``), so it never runs
-    beside the deployment's whole-source job or M3's delta, which hold them; a reach to the deployment's keys (the
-    reverse reach) must take those locks first. Empty for a source that is no source id."""
+    ``s3_import``, the copy of ``raw/s3_import/`` listed, never deleted). A job named for a workspace
+    (``_named_workspace``: default's, 7.475.00; any other's, 7.615.00): its own ``ws/{ws}/raw/{s}/`` and
+    ``ws/{ws}/silver/{s}/`` only (for ``s3_import``, ``ws/{ws}/raw/s3_import/`` listed). It holds its workspace's lock
+    alone, no deployment lock (the source lock, the migration lock): default's runs only once the cut-over is over
+    (``_named_workspace``), so it never runs beside the deployment's whole-source job or M3's delta, which hold them
+    and reach default's keys; another workspace's keys are never theirs, so its job runs whenever. A reach to the
+    deployment's keys (the reverse reach) must take those locks first. Empty for a source that is no source id."""
     source = str(run.get('source') or '')
     raw_prefix, silver_prefix = retention.raw_source_prefix(source), retention.silver_source_prefix(source)
     if raw_prefix is None or silver_prefix is None:
@@ -1251,8 +1274,8 @@ def _phases(walk: Walk) -> list[str]:
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards: the deployment's Scan reaches every workspace's rows (7.491.00),
     and a job that names a workspace walks its own by its listing, no Scan (7.506.00); the workspace memberships are
-    walked by the deployment's erasure only; its whole-source sweep is default's own job's alone
-    (7.475.00), after its people phases, before its exports. A form's test
+    walked by the deployment's erasure only; a workspace's own whole-source job (default's, 7.475.00; any other's,
+    7.615.00) sweeps after its people phases, before its exports. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only). The engineering marks are every run's last phase (3g3-c slice
     2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
@@ -1291,7 +1314,8 @@ def _phases(walk: Walk) -> list[str]:
     # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
     if walk.run.get('workspace_id'):
-        # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
+        # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
+        # the source after its items.
         raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
         # 3g3-c part 4: the engineering scope's own workspace's erasure (default's, once ENGINEERING_WORKSPACE names
         # it) also walks the agents' memory and the engineering marks, in the deployment's order; never another's.

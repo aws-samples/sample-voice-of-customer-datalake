@@ -363,7 +363,7 @@
       "confirm": "Supprimer l’espace de travail",
       "deleting": "Suppression…",
       "doneTitle": "{{name}} est en cours de suppression",
-      "doneGone": "D’ici {{seconds}} secondes, plus personne ne pourra l’ouvrir ; une réponse du chat déjà en cours peut encore aboutir, et un lien de téléchargement déjà fourni fonctionne jusqu’à son expiration.",
+      "doneGone": "D’ici {{seconds}} secondes, plus personne ne pourra l’ouvrir ; une réponse du chat déjà en cours s’arrête à sa prochaine étape, et un lien de téléchargement déjà fourni cesse de fonctionner d’ici {{minutes}} minutes.",
       "doneBackground": "Ses données sont supprimées en arrière-plan ; cela commence dans une vingtaine de minutes.",
       "doneBackgroundAt": "Ses données sont supprimées en arrière-plan à partir d’environ {{time}} (dans une vingtaine de minutes).",
       "leave": "Aller à mes espaces de travail"

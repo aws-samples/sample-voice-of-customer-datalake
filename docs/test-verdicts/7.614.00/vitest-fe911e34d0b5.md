@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/stream/src/assistant/session/workspace-member.test.ts::the membership read > says a workspace is active from its META alone, never a member row (7.614.00)
-digest: c22a9c648906a3f2c6fb4ac6d50f3ea06a1fd617067c82dbf4837fbec8fa1b82
+digest: d0f0395049c4adb471e27af48622de6115d0ba6bbecd15be1f07ffaf75f176b7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 83d086ada
-tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The status read takes any status as live.
 diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts
-@@ -74,7 +74,7 @@
+@@ -76,7 +76,7 @@
  
  export function createWorkspaceMembership(client: MembershipDocClient, tableName: string): WorkspaceMembership {
    // Fresh, uncached: a run that starts after the workspace is marked `deleting` saves nothing.
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.t
 ## Red
 
 ```
-     × says a workspace is active from its META alone, never a member row (7.614.00) 7ms
+     × says a workspace is active from its META alone, never a member row (7.614.00) 8ms
  Test Files  1 failed (1)
-      Tests  1 failed | 19 skipped (20)
+      Tests  1 failed | 18 skipped (19)
  FAIL  src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00)
 AssertionError: expected [ true, true, false ] to strictly equal [ true, false, false ]
 - Expected
 + Received
 -   false,
 +   true,
- ❯ src/assistant/session/workspace-member.test.ts:107:8
+ ❯ src/assistant/session/workspace-member.test.ts:104:8
 ```
 
 ## Green
@@ -67,21 +67,21 @@ AssertionError: expected [ true, true, false ] to strictly equal [ true, false, 
 After `workspace-member.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ After `workspace-member.ts` was copied back and compared byte-identical, three r
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO).
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO). Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

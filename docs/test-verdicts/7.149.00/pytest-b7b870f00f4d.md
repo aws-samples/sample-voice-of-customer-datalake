@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-digest: cd6a3200319ff76abb2ee4ccd2fcc51031c79242716a9130722554b672e1e6d6
+digest: 7016b32d347d443b8d32c69b73677723dbc82f5d8adc416683270cd96b8c3239
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E
 E     - drafted
 E     + not_ended
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
@@ -72,15 +72,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ## Reasons
@@ -94,5 +94,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_u
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.149.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

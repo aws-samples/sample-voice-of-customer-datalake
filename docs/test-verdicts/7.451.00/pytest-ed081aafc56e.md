@@ -1,12 +1,12 @@
 ---
 item: 7.451.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_it_reaches_every_listed_workspace
-digest: 7141b7778cfe264636a6b6068090946217fd4d56c75fe10414cc5cf9df33d423
+digest: e034ebbf9f97340ae5a921007e0e41a76e2b056ac0288bc3299c34db63de9f1b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -44,18 +44,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 _______ TestTheDeploymentsErasure.test_it_reaches_every_listed_workspace _______
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py:163: in test_it_reaches_every_listed_workspace
     assert named(agents, WS) == NOBODY
-E   AssertionError: assert {'meta': ('29...'avery'), ...} == {'meta': (Non...member'), ...}
+E   AssertionError: assert {'meta': ('ae...'avery'), ...} == {'meta': (Non...member'), ...}
 E     
 E     Differing items:
-E     {'log': ('29d0e382-b885-4dc8-83b4-bb9e639058cf', 'avery')} != {'log': (None, 'Team member')}
-E     {'current': ('29d0e382-b885-4dc8-83b4-bb9e639058cf', 'avery', '29d0e382-b885-4dc8-83b4-bb9e639058cf', '29d0e382-b885-4dc8-83b4-bb9e639058cf', 'avery')} != {'current': (None, 'Team member', 'Team member', None, 'Team member')}
-E     {'run': ('29d0e382-b885-4dc8-83b4-bb9e639058cf', '29d0e382-b885-4dc8-83b4-bb9e639058cf', 'avery')} != {'run': (None, None, 'Team member')}
-E     {'revision': ('29d0e382-b885-4dc8-83b4-bb9e639058cf', 'avery')} != {'revision': (None, 'Team member')}
+E     {'log': ('ae54044f-ce54-48fb-abe0-73fe01b9464c', 'avery')} != {'log': (None, 'Team member')}
+E     {'current': ('ae54044f-ce54-48fb-abe0-73fe01b9464c', 'avery', 'ae54044f-ce54-48fb-abe0-73fe01b9464c', 'ae54044f-ce54-48fb-abe0-73fe01b9464c', 'avery')} != {'current': (None, 'Team member', 'Team member', None, 'Team member')}
+E     {'revision': ('ae54044f-ce54-48fb-abe0-73fe01b9464c', 'avery')} != {'revision': (None, 'Team member')}
+E     {'run': ('ae54044f-ce54-48fb-abe0-73fe01b9464c', 'ae54044f-ce54-48fb-abe0-73fe01b9464c', 'avery')} != {'run': (None, None, 'Team member')}
 E     {'m...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_it_reaches_every_listed_workspace
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 1.39s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_it_reaches_every_listed_workspace
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 1.47s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_field
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (_following gained an engineering argument and its starts tuple's later lines were reshaped; the agents walk's first line is the same and is broken alone); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

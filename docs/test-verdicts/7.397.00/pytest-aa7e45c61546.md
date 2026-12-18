@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_starts
-digest: 7eeae9b69b2d82b1dee18af5126f43f0c1fcfd9254d7a70992e2a9077f2d0ade
+digest: 6912bd0f1b11e4b89b47b0aaefc62150c8c15594555074485bd037b4e69e09fd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py F         [100%]
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py:161: in test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_starts
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py:128: in _refused_before_any_job
-E   AssertionError: {'success': True, 'job_id': 'job_a73ea1c1ad39465a', 'status': 'pending', 'message': 'Prototype build started.', ...}
+E   AssertionError: {'success': True, 'job_id': 'job_98c830d6d3334591', 'status': 'pending', 'message': 'Prototype build started.', ...}
 E   assert 200 == 404
 FAILED voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_starts
-========================= 1 failed, 1 warning in 2.99s =========================
+========================= 1 failed, 1 warning in 1.13s =========================
 ```
 
 ## Green
@@ -65,22 +65,20 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.30s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.78s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +86,4 @@ voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.397.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.397.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.397.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

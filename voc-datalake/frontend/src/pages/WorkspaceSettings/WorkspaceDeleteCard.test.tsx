@@ -125,14 +125,15 @@ describe('WorkspaceDeleteCard', () => {
     expect(within(fields.dialog).getByRole('alert')).toHaveTextContent('Remove the email address or phone number')
   })
 
-  // 7.614.00 (b-): the membership cache lets a member in for up to MEMBERSHIP_TTL_SECONDS more, so never "now".
+  // 7.614.00 (b-): the membership cache lets a member in for up to MEMBERSHIP_TTL_SECONDS more, so never "now";
+  // 7.615.00: a running answer stops at its next step, and a link lasts at most WORKSPACE_LINK_MINUTES.
   it('sends the slug and the reason, then says when nobody can open it and that its data goes later', async () => {
     stubLocationAssign('/workspace/acme/workspace-settings')
     const { requested } = await deleteAcme()
     const done = await screen.findByRole('dialog', { name: 'Acme Outfitters is being deleted' })
     expect(requested).toHaveBeenCalledExactlyOnceWith({ confirm_slug: 'acme', legal_basis: REASON })
-    expect(done).toHaveTextContent('Within 30 seconds nobody can open it any more; a chat answer already running can '
-      + 'still finish, and a download link already given works until it expires.')
+    expect(done).toHaveTextContent('Within 30 seconds nobody can open it any more; a chat answer already running stops '
+      + 'at its next step, and a download link already given stops working within 16 minutes.')
     expect(done).toHaveTextContent(/Its data is deleted in the background, starting at about .+ \(some 20 minutes from now\)\./)
     expect(screen.queryByRole('dialog', { name: 'Delete Acme Outfitters?' })).not.toBeInTheDocument()
   })

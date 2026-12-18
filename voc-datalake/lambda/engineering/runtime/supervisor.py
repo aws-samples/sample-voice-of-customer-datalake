@@ -55,6 +55,7 @@ from typing import Final
 from engineering.runtime.caps import SESSION_LIFE_SECONDS, Timings
 from engineering.runtime.checkout import checkout_commands, checkout_paths, step_name
 from engineering.runtime.checkpoints import CheckpointReader
+from engineering.runtime.harness_switch import is_kiro
 from engineering.runtime.interface import (
     AgentRuntime,
     CacheMount,
@@ -628,9 +629,11 @@ class Supervisor:
         """Hand the session a fresh role session when it has none or its session lapses within 6 minutes."""
         if session.session_expires_at is not None and session.session_expires_at - now > RENEW_MARGIN_SECONDS:
             return session
+        # A session on its own harness: the argv it started on (a continuation keeps it), so a native session's role
+        # session is never one that can read the Kiro key (7.615.00, launcher.py).
         role_session = self.launcher.session_for(
             role=session.role, connection=session.connection, run_id=session.run_id, agent_id=session.agent_id,
-            stopped=self.control.stop_requested(session.run_id))
+            stopped=self.control.stop_requested(session.run_id), kiro=is_kiro(session.harness))
         mount = CacheMount(bucket=self.bucket, connection=session.connection)
         self._vm_call(lambda: self.runtime.hand_session(session.vm, role_session, mount))
         return replace(session, session_expires_at=int(role_session.expires_at))

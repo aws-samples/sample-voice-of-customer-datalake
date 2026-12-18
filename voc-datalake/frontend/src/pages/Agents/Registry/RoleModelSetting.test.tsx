@@ -67,6 +67,14 @@ describe('Registry: a role\'s model', () => {
     expect(save()).toBeDisabled()
   })
 
+  it.each([
+    ['kiro', 'Kiro CLI', /^The agent runs in Kiro's command-line agent with this deployment's Kiro key/],
+    ['native', 'Native harness (Bedrock)', /^The agent runs in VoC's own loop on Amazon Bedrock in this AWS account/],
+  ] as const)('names the harness a %s role runs on, with its line (7.615.00)', (runsOn, label, line) => {
+    renderSetting({ runs_on: runsOn })
+    expect([screen.getByText(label).textContent, screen.getByText(line).tagName]).toStrictEqual([label, 'P'])
+  })
+
   it('says a role on Kiro is billed in Kiro credits at the deployment\'s price, which the cost cap counts (7.58.00)', () => {
     renderSetting({ runs_on: 'kiro' }, ENABLED, 0.04)
     expect(screen.getByText('Billed in Kiro credits at $0.04 a credit, which the cost cap counts.')).toBeInTheDocument()

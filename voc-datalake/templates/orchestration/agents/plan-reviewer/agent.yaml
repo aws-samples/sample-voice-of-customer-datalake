@@ -3,7 +3,7 @@ id: plan-reviewer
 version: 1
 purpose: Reviews the planner's plan against the issue or the PRD before any build; a requirement with no task is blocking.
 harness: converse
-model: {id: global.anthropic.claude-opus-5-5, effort: high}
+model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}
 inputs:
   - {name: plan, from: coordinator.write_plan}
   - {name: hunt_plan, from: hunter.write_plan}

@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-digest: b047b04a86838fd76d8dfa4a4fe481f3488045c6264692deadd441b8de09436c
+digest: d1db12ad99bffb15eca2e273889e17fd48a9d3b77d1fd8e635debeb63385f8f0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The gate's branch is chosen by the scope's membership instead of its workspace. In the scratch tree:
+The gate's branch is chosen by the scope's membership instead of its workspace. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalake/lambda/shared/company_personas_routes.py
@@ -61,7 +61,7 @@ diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_admin_gates.py F                 [100%]
-voc-datalake/lambda/api/test/test_route_admin_gates.py:1515: in test_the_company_persona_librarys_two_path_gate_checks_each_path
+voc-datalake/lambda/api/test/test_route_admin_gates.py:1521: in test_the_company_persona_librarys_two_path_gate_checks_each_path
 E   AssertionError: assert 'request_scop...rship is None' == 'request_scop...space is None'
 E     
 E     - request_scope().workspace is None
@@ -69,7 +69,7 @@ E     ?                 ^^ -  ---
 E     + request_scope().membership is None
 E     ?                 ^^^^^  ++
 FAILED voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -79,22 +79,20 @@ After `company_personas_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -106,3 +104,4 @@ voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

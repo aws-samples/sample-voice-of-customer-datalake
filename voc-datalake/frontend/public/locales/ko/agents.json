@@ -2013,7 +2013,7 @@
       "session_storage": "세션 저장소",
       "fable_retention": "Fable 5.2 데이터 보존",
       "sandbox": "세션 샌드박스",
-      "kiro": "Kiro 하네스",
+      "kiro": "Kiro CLI",
       "fork": "포크",
       "upstream_pr": "업스트림 풀 리퀘스트",
       "write_token": "세분화된 토큰"
@@ -3138,9 +3138,13 @@
     "auto": "Auto",
     "kiroCredits": "크레딧당 {{price}}의 Kiro 크레딧으로 청구되며, 비용 한도에 포함됩니다.",
     "onHarness": "{{model}} · {{harness}}",
-    "harness": {
-      "native": "네이티브",
-      "kiro": "Kiro"
+    "harnessLabel": {
+      "native": "네이티브 하네스 (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "에이전트는 이 AWS 계정의 Amazon Bedrock에서 VoC 자체 루프로 실행됩니다. 모델은 이 계정의 것이며 토큰 단위로 청구됩니다.",
+      "kiro": "에이전트는 이 배포의 Kiro 키로 Kiro의 명령줄 에이전트에서 실행됩니다. 모델과 크레딧은 그 키 계정의 것입니다."
     },
     "options": {
       "auto": "Auto (Kiro 전용)",

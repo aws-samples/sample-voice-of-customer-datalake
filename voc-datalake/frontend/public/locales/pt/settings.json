@@ -523,7 +523,8 @@
     "models": "Modelos das funções",
     "connections": "Conexões do GitHub",
     "advanced": "Avançado",
-    "appFeedback": "Feedback no app"
+    "appFeedback": "Feedback no app",
+    "kiro": "Kiro CLI"
   },
   "title": "Configurações",
   "users": {
@@ -1185,7 +1186,10 @@
       "spendHint": "O orçamento mensal de cada fluxo e quanto custam as execuções",
       "setup": "Guia de configuração",
       "setupHint": "Os passos antes da primeira execução de engenharia"
-    }
+    },
+    "kiroPick": "No Kiro: {{main}}, reserva {{backup}}",
+    "kiroMainOnly": "No Kiro: {{main}} (o modelo de reserva não está na lista)",
+    "kiroNotListed": "No Kiro: nem {{main}} nem {{backup}} estão na lista desta chave, então é executado no harness nativo"
   },
   "search": {
     "titles": {
@@ -1234,7 +1238,8 @@
       "connections": "GitHub, GitHub App, repositório, conexão, instalar, issues, token refinado, token de acesso pessoal, fork",
       "spend": "custo, gastos, orçamento, limite, cobrança",
       "preferences": "idioma, tema, minhas preferências, modo escuro",
-      "appFeedback": "feedback no app, microfeedback, polegares, útil, o que está faltando, voc_app"
+      "appFeedback": "feedback no app, microfeedback, polegares, útil, o que está faltando, voc_app",
+      "kiro": "Kiro, Kiro CLI, chave de API, chave, modelos, lista"
     }
   },
   "appFeedback": {
@@ -1289,5 +1294,34 @@
     "sessionMinutes": "Sessão mais longa (min)",
     "dailySessions": "Sessões por pessoa por dia",
     "model": "Modelo"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "A chave de API do Kiro da implantação, com a qual os agentes no Kiro CLI são executados. Ela é guardada só para escrita: depois de salva, nunca mais é mostrada, apenas os seus quatro últimos caracteres.",
+    "set": "Guardada (…{{last4}})",
+    "notSet": "Não guardada",
+    "keyLabel": "Chave de API do Kiro",
+    "placeholder": "Cole a chave de API do Kiro",
+    "replacePlaceholder": "Cole uma nova chave para substituir a guardada",
+    "save": "Salvar chave",
+    "remove": "Remover chave",
+    "saved": "Chave salva",
+    "removed": "Chave removida",
+    "invalidKey": "Uma chave de API do Kiro tem de 16 a 4.096 caracteres, sem espaços.",
+    "saveFailed": "Não foi possível salvar a chave. Tente novamente.",
+    "removeFailed": "Não foi possível remover a chave. Tente novamente.",
+    "removeTitle": "Remover a chave de API do Kiro?",
+    "removeMessage": "A chave é excluída desta implantação, seja quem for que a guardou, e a sua lista de modelos é descartada. Todas as funções passam a ser executadas no harness nativo até que uma chave seja guardada de novo.",
+    "storedBy": "Guardada por {{who}} em {{when}}",
+    "removedBy": "Removida por {{who}} em {{when}}",
+    "listed": "Os modelos desta chave, listados em {{when}}:",
+    "listedLabel": "Os modelos desta chave",
+    "notListed": "Os modelos desta chave ainda não foram listados, por isso todas as funções são executadas no harness nativo.",
+    "namesNote": "Os nomes de modelo do Kiro não foram verificados desde a lista de 14/12: uma função cujos dois modelos a lista desta chave não nomeia, escritos assim, fica no harness nativo.",
+    "unread": "Não foi possível ler a chave do Kiro.",
+    "refresh": "Atualizar modelos",
+    "refreshing": "A obter os modelos desta chave: demora alguns minutos, no máximo 15.",
+    "listingUnread": "A última consulta não leu nenhum modelo ({{reason}}), por isso cada função corre no ambiente nativo.",
+    "refreshFailed": "Não foi possível obter os modelos. Tente novamente."
   }
 }

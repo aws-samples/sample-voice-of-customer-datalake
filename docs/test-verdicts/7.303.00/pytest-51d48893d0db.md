@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-digest: 716a1e3b22d0584d022e5a4126b1c4a261afaa7c1504f003ded6106526321936
+digest: 38b61a7deecf83d6e02b005cdadec925889d8c818bd6e57e3650fafc177403e4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -77,32 +77,30 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:151: in test_no_one_but_the_workspaces_admin_promotes
 E   assert 201 == 403
 FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
 
-After `project_access.py` and `persona_copy_routes.py` were copied back and compared byte-identical:
+After `project_access.py`, `persona_copy_routes.py` were copied back and compared byte-identical:
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
 
 ## Reasons
 
@@ -118,3 +116,4 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.303.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.303.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.303.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

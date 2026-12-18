@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_refusal_with_no_fallback_is_a_crash_after_a_checkpoint
-digest: e91976673b1ce6a181fa1eae43d8833900958df0f6169c7ed42cad035b2100ad
+digest: 20cb6ad875ba489df640f53269935853128cddbaaab83c3716e908b883ff8966
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A refusal from a model with no fallback (Opus) is taken as an ordinary text repl
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
-@@ -262,1 +262,1 @@
+@@ -294,1 +294,1 @@
 -        if stop in REFUSALS:
 +        if stop in REFUSALS and self._model_id in FALLBACK:  # voc-eval2 break
 ```
@@ -49,7 +49,7 @@ ________ test_a_refusal_with_no_fallback_is_a_crash_after_a_checkpoint _________
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ModelDeclined
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_refusal_with_no_fallback_is_a_crash_after_a_checkpoint
-============================== 1 failed in 0.70s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
@@ -62,11 +62,11 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

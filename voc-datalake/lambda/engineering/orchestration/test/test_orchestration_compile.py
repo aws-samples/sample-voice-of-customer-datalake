@@ -90,8 +90,9 @@ def test_every_launchable_role_has_a_record_the_harness_reads_back_and_the_coach
         assert agent['label'] == f'{role}@template-{agent["version"]}'
         # (7.52.00: the tools the role may have are the role's, not the template's: outside its digest; 7.56.00: the
         # library skills it names are in it when it names any)
+        # (7.615.00: its Kiro defaults are a deployment's default, outside the digest too)
         card = {key: agent[key] for key in agent if key not in (
-            'id', 'version', 'label', 'digest', 'skill', 'allowed_tools', 'skills')}
+            'id', 'version', 'label', 'digest', 'skill', 'allowed_tools', 'skills', 'kiro')}
         card.update({'skills': agent['skills']} if agent['skills'] else {})
         assert agent['digest'] == digest({'card': card, 'skill': agent['skill']})
         assert agent['allowed_tools'] == sorted(spec.name for spec in role_specs(role))

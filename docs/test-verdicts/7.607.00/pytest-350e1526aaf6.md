@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_record_naming_a_bad_effort_is_refused
-digest: f05877b6c26b72c0eb7ef576b9bf63b73f9ddd6f6632ac7ada43ce7fbad02d50
+digest: ed979eb55263bf6c2a3c173635d2244aebf5d8324e1300fe9c102932a13a0d4e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ _________________ test_a_record_naming_a_bad_effort_is_refused _________________
          ^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE SkillError
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_record_naming_a_bad_effort_is_refused
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_a_record_naming_a_bad_effort_is_refused
-============================== 1 passed in 0.65s ===============================
-```
-
-```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
 ============================== 1 passed in 0.63s ===============================
+```
+
+```
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree a3f42673 at 4eb4d7caf18563639092f51a545aad77e6f5cd79 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

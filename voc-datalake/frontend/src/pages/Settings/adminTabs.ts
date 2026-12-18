@@ -32,7 +32,7 @@ export type AdminSectionId = typeof ADMIN_SECTION_IDS[number]
 
 /** The cards a link may name inside a tab or a section (the address's hash). */
 const ADMIN_CARD_IDS = ['brand', 'theme', 'app-feedback', 'api', 'erasure', 'domains', 'participants', 'hard-cap', 'models',
-  'connections'] as const
+  'kiro', 'connections'] as const
 export type AdminCardId = typeof ADMIN_CARD_IDS[number]
 
 /** Who is looking: what decides which tabs and sections they see. */
@@ -78,7 +78,7 @@ const TABS: readonly TabDef[] = [
   onePage('ai', 'open'),
   switched('workspaces', [section('settings', 'workspace'), section('members', 'workspace'), section('all', 'platform'), section('costs', 'platform'),
     section('deployment-brand', 'platform')]),
-  onePage('agents', 'agents', ['hard-cap', 'models', 'connections']),
+  onePage('agents', 'agents', ['hard-cap', 'models', 'kiro', 'connections']),
   switched('system', [section('logs'), section('version', 'admins')]),
 ]
 

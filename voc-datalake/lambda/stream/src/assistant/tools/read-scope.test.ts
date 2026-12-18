@@ -5,7 +5,10 @@ import { NOT_A_MEMBER_TO_READ, lazyReadScope, readScopeForOwner, readWorkspaceOf
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 
 function membership(members: Record<string, boolean>) {
-  return { isMember: vi.fn((workspace: string, sub: string) => Promise.resolve(members[`${workspace}/${sub}`] === true)) };
+  return {
+    isMember: vi.fn((workspace: string, sub: string) => Promise.resolve(members[`${workspace}/${sub}`] === true)),
+    isActive: () => Promise.resolve(true),
+  };
 }
 
 describe('verifyReadScope (a plan step\'s check at its start)', () => {

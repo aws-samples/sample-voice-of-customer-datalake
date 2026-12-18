@@ -78,6 +78,51 @@ const roleModelFields = (role) => ({
 });
 const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
 
+// (7.615.00) The deployment's Kiro API key, write-only (shared/agents_engineering_kiro_routes.py):
+//   GET    /agents/engineering/kiro        its state and the models its last listing named
+//   PUT    /agents/engineering/kiro-key    {key} stores it (16-4096 printable characters, no space; else 400)
+//   DELETE /agents/engineering/kiro-key    removes it and drops the listing
+// The mock lists two models on a store, as a listing would: each role's Kiro pick follows (`kiroPick`).
+const KIRO_KEY = /^[!-~]{16,4096}$/u;
+const MOCK_LISTED = ['claude-sonnet-5.5', 'claude-haiku-5.5'];
+const KIRO = { set: false, last4: null, stored_at: null, stored_by: null, removed_at: null, removed_by: null,
+  listed_at: null, models: [], unread: null, under_way: false };
+const kiroState = () => ({ ...KIRO, models: [...KIRO.models] });
+
+/** Refresh models (slice D2b-2): the mock lists at once (the runtime takes minutes); 409 with no key stored. */
+function refreshKiroModels() {
+  if (!KIRO.set) return [409, { message: 'The models were not listed: no Kiro key is stored.' }];
+  Object.assign(KIRO, { listed_at: new Date().toISOString(), models: [...MOCK_LISTED], unread: null });
+  return [202, { listing: { status: 'started' } }];
+}
+
+function storeKiroKey(body) {
+  if (!body || typeof body !== 'object' || Object.keys(body).join() !== 'key' || typeof body.key !== 'string'
+    || !KIRO_KEY.test(body.key)) {
+    return [400, { message: 'a Kiro API key is 16 to 4096 printable characters, with no space' }];
+  }
+  const at = new Date().toISOString();
+  Object.assign(KIRO, { set: true, last4: body.key.slice(-4), stored_at: at, stored_by: 'admin-demo', removed_at: null,
+    removed_by: null, listed_at: at, models: [...MOCK_LISTED] });
+  return [200, kiroState()];
+}
+
+function removeKiroKey() {
+  Object.assign(KIRO, { set: false, last4: null, stored_at: null, stored_by: null, removed_at: new Date().toISOString(),
+    removed_by: 'admin-demo', listed_at: null, models: [] });
+  return [200, kiroState()];
+}
+
+/** A role's Kiro main and backup under the mock's listing (engineering/kiro_models.py pick), null with no defaults. */
+function kiroPick(template) {
+  if (!template.kiro) return null;
+  const order = [template.kiro.main, template.kiro.backup];
+  const offered = order.filter((name) => KIRO.models.includes(name));
+  return { defaults: { ...template.kiro }, main: offered[0] ?? null, backup: offered[1] ?? null,
+    not_listed: order.filter((name) => !KIRO.models.includes(name)), on_kiro: offered.length > 0,
+    listed_at: KIRO.listed_at };
+}
+
 /** The skill a scope runs of a role (the fixer's shared v3 and storefront's v1; the template elsewhere). */
 const HEADS = {
   '': { fixer: { version: 3, provenance: 'person', template_version: 1 } },
@@ -117,6 +162,7 @@ function roleCard(template, connection) {
     spend: { month: month(), usd: template.id === 'fixer' ? 3.2 : 0, tokens_in: 0, tokens_out: 0, microvm_seconds: 0 },
     node: launchable ? { type: 'agent', data: { title: template.id, params: { role: template.id, skill_version: 'latest' } } } : null,
     ...roleModelFields(template.id),
+    kiro: kiroPick(template),
   };
 }
 
@@ -322,6 +368,26 @@ function read(path, connection, params) {
 
 const MODEL_PATH = /^\/agents\/engineering\/registry\/([^/]+)\/model$/;
 
+/** The Kiro key's routes and the methods each takes. */
+const KIRO_ROUTES = {
+  '/agents/engineering/kiro': ['GET'],
+  '/agents/engineering/kiro-key': ['PUT', 'DELETE'],
+  '/agents/engineering/kiro/refresh': ['POST'],
+};
+
+/** The Kiro key's routes (7.615.00; Refresh models, slice D2b-2); false for any other path. */
+function handleKiroRoutes(req, res, path, send, shared) {
+  if (!Object.hasOwn(KIRO_ROUTES, path)) return false;
+  const allowed = KIRO_ROUTES[path];
+  if (!allowed.includes(req.method)) send(405, { message: 'Method not allowed' });
+  else if (!isAdmin()) send(403, { message: 'Admin access required' });
+  else if (req.method === 'GET') send(200, kiroState());
+  else if (req.method === 'POST') send(...refreshKiroModels());
+  else if (req.method === 'DELETE') send(...removeKiroKey());
+  else shared.collectJson(req, res, (body) => send(...storeKiroKey(body)));
+  return true;
+}
+
 /** (7.614.00) GET|PUT /__mock/fable-retention: read or record the account's data retention mode (the module header). */
 function retentionControl(req, res, send, shared) {
   if (req.method === 'GET') send(200, { mode: recordedRetention });
@@ -343,6 +409,7 @@ export function handleEngineeringRegistryRoutes(req, res, url, send, shared) {
     retentionControl(req, res, send, shared);
     return true;
   }
+  if (handleKiroRoutes(req, res, path, send, shared)) return true;
   const modelMatch = MODEL_PATH.exec(path);
   if (modelMatch) {
     if (req.method !== 'PUT') send(405, { message: 'Method not allowed' });

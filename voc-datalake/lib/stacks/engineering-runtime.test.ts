@@ -10,7 +10,7 @@ import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { benchmarkCaseIds } from './engineering-runtime';
+import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
 
 const StatementsSchema = z.array(z.looseObject({
@@ -783,7 +783,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(supervisor).not.toMatch(/"dynamodb:(UpdateItem|DeleteItem|BatchWriteItem)"[^}]*ISSUE_TRIAGE/);
       const agentsWrites = supervisorStatements().filter((found) => AGENTS_TABLE.test(JSON.stringify(found.Resource))
         && found.Effect !== 'Deny' && /PutItem|UpdateItem|DeleteItem/.test(JSON.stringify(found)));
-      expect(agentsWrites.map((found) => found.Sid)).toStrictEqual(['IssueTriageRows']);
+      expect(agentsWrites.map((found) => found.Sid)).toStrictEqual(['IssueTriageRows', 'KiroListingRows']);
     });
 
     it('reads only the understanders\' recorded triage objects at a run\'s end, never listing or writing them', () => {

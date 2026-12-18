@@ -1,12 +1,12 @@
 ---
 item: 7.357.00
 test: voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_apply_is_their_workspaces_next_version_with_their_pins_marked_and_answered
-digest: 6dea14c5b5ad51e9cff29e0cb318e478d9caae23af1ce82508fc52d46b6ebbba
+digest: 76063649874eaa24661487f852ba193623ea16c54f4f8f887229266a5edcde94
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -41,8 +41,6 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 -    base = prototype_drafts.drafted_base(get_projects_table(), project_id, document, draft, workspace=workspace)
 +    base = prototype_drafts.drafted_base(get_projects_table(), project_id, document, draft, workspace=None)
      return job, dict(draft), base
- 
- 
 ```
 
 ## Red
@@ -54,7 +52,7 @@ voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py:254: in test_a_m
 E   AssertionError: {'success': False, 'error': 'Draft not found'}
 E   assert 404 == 201
 FAILED voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_apply_is_their_workspaces_next_version_with_their_pins_marked_and_answered
-========================= 1 failed, 1 warning in 1.01s =========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
@@ -64,22 +62,20 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 1.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.26s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +84,4 @@ What it asserts: The version is A's (its row in A's partition, its HTML A's draf
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.357.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.357.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.357.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

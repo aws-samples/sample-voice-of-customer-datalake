@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither)
-digest: dd1206247b51ccab287762f073601ca89065dd1de4f3f9cd54cf66677b5d99e0
+digest: b348267fb5eb8dc0651b0f24e821970d58ed8d1598dd003f0964786a4d340267
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ With no sharing read the create goes on (fails open). (Refitted at train 55 to t
 ```diff
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -1,1 +1,1 @@
+@@ -53,1 +53,1 @@
 -  if (deps.sharing === undefined) return SHARED_SENTENCE;
 +  if (deps.sharing === undefined) return undefined;
 ```
@@ -43,34 +43,45 @@ With no sharing read the create goes on (fails open). (Refitted at train 55 to t
 ## Red
 
 ```
-   → expected { status: 'done', …(3) } to match object { status: 'failed', …(2) }
+ ❯ src/plan-step/deployment-shared.test.ts (24 tests | 1 failed | 23 skipped) 16ms
+   ❯ a plan's automation create from a workspace that still shares the deployment's data (15)
+     × a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 15ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 skipped (24)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither)
 AssertionError: expected { status: 'done', …(3) } to match object { status: 'failed', …(2) }
 - Expected
 + Received
-    139|     expect(w.calls).toStrictEqual([]);
+-   "error": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
+-   "final": true,
+-   "status": "failed",
++   "status": "done",
+ ❯ src/plan-step/deployment-shared.test.ts:140:71
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -82,5 +93,5 @@ Tests  1 passed | 23 skipped (24)
 - **Fails on the break.** With the break (with no sharing read the create goes on (fails open)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.258.00, taken for voc-eval/220 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

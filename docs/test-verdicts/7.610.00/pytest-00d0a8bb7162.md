@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-digest: d7133a8bfb9701b215593bbf474c24effb27069e5cf5ad8d66735c05744e4327
+digest: 7ae546b6c533f15d192f404c324ca1735675185fcd419001407c0fc2994ea2df
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
-tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -50,9 +50,9 @@ ___________ test_a_bad_argument_or_a_failed_store_is_no_refusal_kept ___________
     assert 'read them with read_findings first' in _go(w).text
 E   AssertionError: assert 'read them with read_findings first' in 'write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/default/runs/01JD...mmits/cccccccccccccccccccccccccccccccccccccccc/src/attempt-1/review.jsonl Write NO-GO quoting that refusal, and finish'
 E    +  where 'write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/default/runs/01JD...mmits/cccccccccccccccccccccccccccccccccccccccc/src/attempt-1/review.jsonl Write NO-GO quoting that refusal, and finish' = ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False).text
-E    +    where ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False) = _go(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='final-go-9', task_id='t...ad_argument_or_a_faile0/repo', home='/mnt/nvme/quick/pytest-of-quick/pytest-3401/test_a_bad_argument_or_a_faile0/home'))
+E    +    where ToolResult(text='write_gate_record refused: a GO rests on every read, and one was refused: the store timed out on ws/d...1/review.jsonl Write NO-GO quoting that refusal, and finish', error=True, finished=None, checkpoint=None, paused=False) = _go(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='final-go-9', task_id='t...d_argument_or_a_faile0/repo', home='<tmp>/test_a_bad_argument_or_a_faile0/home'))
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_bad_argument_or_a_failed_store_is_no_refusal_kept
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

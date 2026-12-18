@@ -1,8 +1,10 @@
 /**
  * Administration's two erasure panels once the deployment has moved into default ((e4)'s follow-up, 7.606.00;
- * erasureScope.ts): a whole source is erased in default, by its id, whichever workspace the admin is in, and only by
- * default's admins; an erasure by email is the deployment's (no `X-Workspace-Id`), reaching every workspace, its jobs
- * in a list of their own; the other fields still name the current workspace. Before the move nothing changes.
+ * erasureScope.ts): inside default a whole source is erased in default, by its id, and only by default's admins; an
+ * erasure by email is the deployment's (no `X-Workspace-Id`), reaching every workspace, its jobs in a list of their
+ * own; the other fields still name the current workspace. Before the move nothing changes. In a workspace other than
+ * default (7.615.00, the owner's "yes only in the workspace not in default") a whole source is that workspace's own,
+ * moved or not, for its admins only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -41,6 +43,12 @@ const job = (id: string, extra: Record<string, unknown>) => ({
 /** The whole-source erasure the panel starts, as default lists it (its own job: `workspace_id` default's). */
 const defaultsSourceJob = job('er_dflt', { field: 'source', source: SOURCE, workspace_id: DEFAULT.id, status: 'running', phase: 'raw' })
 const acmeAuthorJob = job('er_acme', { field: 'author', workspace_id: ACME.id })
+/** Acme's own whole-source erasure (7.615.00): its job names acme. */
+const ACME_SOURCE = 'web_acme_reviews'
+const IN_ACME = { workspaceId: ACME.id }
+const acmeSourceJob = job('er_acms', {
+  field: 'source', source: ACME_SOURCE, workspace_id: ACME.id, status: 'running', phase: 'raw',
+})
 const deploymentEmailJob = job('er_dply', {
   field: 'email', deployment_projects_walked: true, pins_walked: true, participants_walked: true, participants_complete: true,
 })
@@ -54,6 +62,9 @@ function erasureScopes(method: string): unknown[] {
 
 /** The list as each scope answers it: default's (named), the deployment's, and the current workspace's. */
 function listIn(scope: HeaderScope | undefined) {
+  if (typeof scope === 'object' && scope.workspaceId === ACME.id) {
+    return { jobs: [acmeSourceJob], sources: [ACME_SOURCE] }
+  }
   if (typeof scope === 'object') return { jobs: [defaultsSourceJob], sources: [SOURCE] }
   return scope === 'deployment' ? { jobs: [deploymentEmailJob], sources: [SOURCE] } : { jobs: [acmeAuthorJob], sources: [] }
 }
@@ -69,10 +80,12 @@ function scopedSourceReads(endpoint: string, scope: HeaderScope | undefined): un
 
 /** The routes, the caller holding `myDefault` (or not a member of default), the erasure list answered per scope;
  *  `/me/workspaces` says the move unless `moved` is false (its answer sets it: workspacesApi.list). */
-function route(myDefault: CurrentWorkspace | null, moved = true) {
+function route(myDefault: CurrentWorkspace | null, moved = true, acme: CurrentWorkspace = ACME) {
   act(() => setDeploymentMoved(moved))
   routeFetchApi({
-    'GET /me/workspaces': () => ({ workspaces: [ACME, ...(myDefault ? [myDefault] : [])], ...(moved ? { deployment_moved: true } : {}) }),
+    'GET /me/workspaces': () => ({
+      workspaces: [acme, ...(myDefault ? [myDefault] : [])], ...(moved ? { deployment_moved: true } : {}),
+    }),
     'GET /sources/status': () => ({ sources: {} }),
     'POST /settings/erasure': () => ({ job: defaultsSourceJob }),
   })
@@ -108,7 +121,29 @@ describe('erasureScope', () => {
     expect([
       wholeSourceScope(false, null), wholeSourceScope(false, DEFAULT), wholeSourceScope(true, DEFAULT),
       wholeSourceScope(true, { ...DEFAULT, role: 'editor' }), wholeSourceScope(true, null),
-    ].map(({ scope }) => scope)).toStrictEqual(['deployment', 'deployment', IN_DEFAULT, null, null])
+      // Inside default, the same (7.615.00).
+      wholeSourceScope(false, DEFAULT, DEFAULT), wholeSourceScope(true, DEFAULT, DEFAULT),
+    ].map(({ scope }) => scope))
+      .toStrictEqual(['deployment', 'deployment', IN_DEFAULT, null, null, 'deployment', IN_DEFAULT])
+  })
+
+  it("offers a workspace's admins its whole source, and a deployment admin the deployment's before the move", () => {
+    const access = (role: 'admin' | 'editor', deploymentAdmin: boolean) => ({ role, deploymentAdmin })
+    expect([
+      wholeSourceScope(false, DEFAULT, ACME, access('admin', false)),
+      wholeSourceScope(false, DEFAULT, ACME, access('admin', true)),
+      wholeSourceScope(true, DEFAULT, ACME, access('admin', true)),
+      wholeSourceScope(false, DEFAULT, ACME, access('editor', true)),
+      wholeSourceScope(true, DEFAULT, ACME, access('editor', true)),
+      wholeSourceScope(false, DEFAULT, ACME, access('editor', false)),
+    ]).toStrictEqual([
+      { scope: IN_ACME, inWorkspace: true, choices: [IN_ACME] },
+      { scope: IN_ACME, inWorkspace: true, choices: [IN_ACME, 'deployment'] },
+      { scope: IN_ACME, inWorkspace: true, choices: [IN_ACME] },
+      { scope: 'deployment', inWorkspace: true, choices: ['deployment'] },
+      { scope: null, inWorkspace: true, choices: [] },
+      { scope: null, inWorkspace: true, choices: [] },
+    ])
   })
 
   describe("a whole source's start, from the move read again (7.613.00)", () => {
@@ -135,6 +170,22 @@ describe('erasureScope', () => {
     ] as const)('%s', (_what, fresh, formScope, expected) => {
       expect(decide(fresh, formScope)).toStrictEqual({ decided: expected })
     })
+
+    const editorOfAcme = { ...ACME, role: 'editor' } as const
+    it.each([
+      ["acme's form, acme's admin by the list read again: sent", true, [ACME, DEFAULT], IN_ACME, false, null],
+      ["acme's admin by the page, an editor by the list read again: refused", true, [editorOfAcme, DEFAULT], IN_ACME,
+        false, 'notWorkspaceAdmin'],
+      ["the deployment's form before the move, a deployment admin: sent", false, [ACME, DEFAULT], 'deployment', true,
+        null],
+      ["the deployment's form, moved since: refused, never sent", true, [ACME, DEFAULT], 'deployment', true,
+        'scopeChanged'],
+      ["acme's form, a deployment admin demoted to editor of acme since: not its admin, never 'moved'", false,
+        [editorOfAcme, DEFAULT], IN_ACME, true, 'notWorkspaceAdmin'],
+    ] as const)('in a workspace other than default (7.615.00): %s',
+      (_what, moved, workspaces, formScope, admin, expected) => {
+        expect(decide({ moved, workspaces }, formScope, ACME, admin)).toStrictEqual({ decided: expected })
+      })
   })
 
   it("finds default by its slug, and keys each scope's list apart", () => {
@@ -184,6 +235,8 @@ function failedAccessCheck(): Answer | undefined {
 
 describe('SourceErasurePanel once moved', () => {
   const panel = () => screen.findByRole('region', { name: 'Delete all data from a source' })
+  // Default's path, inside default (7.615.00: in acme a whole source is acme's own, below).
+  beforeEach(() => setCurrentWorkspace(DEFAULT))
 
   /** Draws the panel and finds its section once default's role is read: the section is drawn again then (the form
    *  replaces the waiting line). */
@@ -193,26 +246,26 @@ describe('SourceErasurePanel once moved', () => {
     return panel()
   }
 
-  it("lists default's sources and jobs, says so, and sends the erasure to default from another workspace", async () => {
+  it("lists default's sources and jobs, says so, and sends the erasure to default", async () => {
     const user = userEvent.setup()
     const region = await movedPanel()
     await eraseWholeSource(user, region)
     await waitFor(() => expect(erasureScopes('POST')).toStrictEqual([IN_DEFAULT]))
-    // Its progress is read from default's list, where the job names default (not the current workspace, Acme).
+    // Its progress is read from default's list, where the job names default.
     expect(await within(region).findByText(SOURCE, { selector: 'p[role="status"] span' })).toBeInTheDocument()
     expect(new Set(erasureScopes('GET'))).toStrictEqual(new Set([IN_DEFAULT]))
   })
 
-  it("names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)",
+  it("names default's sources by default's profiles, and warns by default's schedule (7.606.00's review)",
     async () => {
       const user = userEvent.setup()
       const region = await movedPanel()
-      // Default's label names the source (Acme's profiles, passed in, have none for it).
+      // Default's label names the source (the page's profiles, passed in, have none for it).
       const picker = await within(region).findByLabelText('Source')
       expect(await within(picker).findByRole('option', { name: DEFAULT_LABEL })).toHaveValue(SOURCE)
       await user.selectOptions(picker, SOURCE)
       await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
-      // Default's schedule is on (Acme's is off), so the dialog warns.
+      // Default's schedule is on (the page's is off), so the dialog warns.
       expect(await within(await screen.findByRole('dialog')).findByRole('alert')).toHaveTextContent(
         `The schedule of ${SOURCE} is on.`)
       const reads = fetchApi.mock.calls.filter(([path]) => path === '/sources/status' || path === '/settings/sources')
@@ -270,6 +323,96 @@ describe('SourceErasurePanel once moved', () => {
     await within(region).findByLabelText('Source')
     expect(within(region).queryByText(/this erases the source from the default workspace/)).toBeNull()
     expect(new Set(erasureScopes('GET'))).toStrictEqual(new Set(['deployment']))
+  })
+})
+
+describe('SourceErasurePanel in a workspace other than default (7.615.00)', () => {
+  const panel = () => screen.findByRole('region', { name: 'Delete all data from a source' })
+
+  /** Before the move, acme's panel with the deployment's own data picked: the user and the panel's region. */
+  async function pickTheDeployment() {
+    route(DEFAULT, false)
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+    const deployment = await screen.findByRole('radio', { name: "The deployment's own data (no workspace's)" })
+    const region = await panel()
+    await user.click(deployment)
+    return { user, region }
+  }
+
+  it.each([true, false])("lists acme's own sources, says so, and sends it there (moved: %s)", async (moved) => {
+    route(DEFAULT, moved)
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+    // The region once its form is drawn (the section is drawn again when the caller's list answers).
+    expect(await screen.findByText(
+      "This erases the source from Acme Outfitters only: the default workspace's, the deployment's and other "
+      + "workspaces' reviews of it stay.")).toBeInTheDocument()
+    const region = await panel()
+    await eraseWholeSource(user, region, ACME_SOURCE)
+    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual([IN_ACME]))
+    const read = new Set(erasureScopes('GET').map((scope) => JSON.stringify(scope)))
+    expect(read).toStrictEqual(new Set([JSON.stringify(IN_ACME)]))
+    expect(within(region).queryByText(/this erases the source from the default workspace/)).toBeNull()
+  })
+
+  it("tells an editor of acme, by the caller's own list, that only its admins can, and reads and sends nothing",
+    async () => {
+      // The page holds acme as admin; the caller's list (the server's membership) says editor, and once moved no
+      // deployment's choice is left.
+      route(DEFAULT, true, { ...ACME, role: 'editor' })
+      renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+      const region = await panel()
+      expect(await within(region).findByText('Only the administrators of Acme Outfitters can delete a whole '
+        + "source's data here. Ask one of them.")).toHaveAttribute('role', 'status')
+      expect([within(region).queryByLabelText('Source'), erasureScopes('GET'), erasureScopes('POST')])
+        .toStrictEqual([null, [], []])
+    })
+
+  it("lets a deployment admin pick the deployment's own data before the move, sent without the header", async () => {
+    const { user, region } = await pickTheDeployment()
+    expect([within(region).queryByText(/This erases the source from Acme Outfitters only/),
+      within(region).getByText("This erases the deployment's own data of the source: no workspace's reviews of it.")
+        .isConnected]).toStrictEqual([null, true])
+    await eraseWholeSource(user, region)
+    await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['deployment']))
+  })
+
+  it("refuses the deployment's choice moved under its open dialog, saying the form now shows acme's own", async () => {
+    const { user, region } = await pickTheDeployment()
+    await user.selectOptions(within(region).getByLabelText('Source'), SOURCE)
+    await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/This erases the deployment's own data of the source/)
+    await user.type(within(dialog).getByLabelText(`Type ${SOURCE} to confirm`), SOURCE)
+    await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
+    // The move, read again at the start: the deployment's choice is gone, acme's own remains.
+    readingWorkspaces(fetchApi.getMockImplementation(),
+      () => Promise.resolve({ workspaces: [ACME, DEFAULT], deployment_moved: true }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
+    await waitFor(() => expect(screen.getByText(/The form now shows the erasure from Acme Outfitters only/))
+      .toBeInTheDocument())
+    expect(erasureScopes('POST')).toStrictEqual([])
+  })
+
+  it("sends nothing from an open form once the caller's list read again says they are no admin of acme", async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />)
+    const picker = await screen.findByLabelText('Source')
+    const region = await panel()
+    await user.selectOptions(picker, ACME_SOURCE)
+    await user.click(within(region).getByRole('button', { name: 'Delete all data from this source' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/This erases the source from Acme Outfitters only/)
+    await user.type(within(dialog).getByLabelText(`Type ${ACME_SOURCE} to confirm`), ACME_SOURCE)
+    await user.type(within(dialog).getByLabelText('Legal basis'), 'Contract with the review site ended')
+    readingWorkspaces(fetchApi.getMockImplementation(),
+      () => Promise.resolve({ workspaces: [{ ...ACME, role: 'editor' }, DEFAULT], deployment_moved: true }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all data' }))
+    // Refused, said why; the panel is then drawn again as its refusal (the list read again says editor).
+    const refusal = /Only the administrators of Acme Outfitters can delete/
+    await waitFor(() => expect(screen.getByText(refusal)).toBeInTheDocument())
+    expect([erasureScopes('POST'), screen.queryByLabelText('Source')]).toStrictEqual([[], null])
   })
 })
 
@@ -470,6 +613,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
   })
 
   it("shows the whole-source panel's moved form once focused again: default's", async () => {
+    setCurrentWorkspace(DEFAULT)
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     await screen.findByRole('region', { name: 'Delete all data from a source' })
     expect(screen.queryByText(/this erases the source from the default workspace/)).toBeNull()
@@ -506,6 +650,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
   })
 
   it("never sends a stale page's whole-source erasure to default: it says why and shows default's form, then sends it", async () => {
+    setCurrentWorkspace(DEFAULT)
     const user = userEvent.setup()
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
@@ -522,6 +667,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
 
   it("sends nothing from a stale page for a caller who is not one of default's admins, and says why", async () => {
     route({ ...DEFAULT, role: 'editor' }, false)
+    setCurrentWorkspace({ ...DEFAULT, role: 'editor' })
     const user = userEvent.setup()
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
@@ -548,6 +694,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
   })
 
   it("never sends a whole source's erasure whose dialog was open while the move was read on focus", async () => {
+    setCurrentWorkspace(DEFAULT)
     const user = userEvent.setup()
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: 'Delete all data from a source' })
@@ -565,6 +712,7 @@ describe('a tab loaded before the move, once the deployment has moved (7.613.00)
   })
 
   it('clears the chosen source when the scope changes, so nothing can be started on a source it no longer shows', async () => {
+    setCurrentWorkspace(DEFAULT)
     const user = userEvent.setup()
     renderWithQueryClient(<SourceErasurePanel profiles={PROFILES} />, appLike())
     const region = await screen.findByRole('region', { name: 'Delete all data from a source' })

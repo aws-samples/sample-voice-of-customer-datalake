@@ -37,8 +37,6 @@
  * (`-c engineeringSupervisorAlarm=true`). The AgentCore IAM actions and ARN shapes follow the service's developer
  * guide and are not yet checked by a real call (see the doc).
  */
-import * as fs from 'fs';
-import * as path from 'path';
 
 import * as cdk from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
@@ -58,8 +56,10 @@ import {
   EngineeringAgentCore, buildMemoryMiB, buildRoles, grantSessions, maxSessions, pricingEnvironment, refuseRemovedSettings,
 } from './engineering-agentcore';
 import {
-  agentModelsOf, grantBudgetWork, grantCacheReadyReads, grantLauncherRows, grantPlanReviewReads, grantRunEnd, viaServices,
+  agentModelsOf, grantBudgetWork, grantCacheReadyReads, grantKiroListing, grantLauncherRows, grantPlanReviewReads,
+  grantRunEnd, viaServices,
 } from './engineering-runtime-grants';
+import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
@@ -102,19 +102,6 @@ const RUN_REGISTRY = 'WS#*#RUNS';
 export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
 const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
 const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
-/**
- * The flows' eval cases (templates/orchestration/evals/<flow>/cases/<case>/, lambda/engineering/benchmark/cases.py),
- * read at synth: the benchmark's are the voc-bench/1 ones, and the coach names one as the case its version should gain on.
- */
-const EVALS_DIR = path.join(__dirname, '../../templates/orchestration/evals');
-
-/** The benchmark's case ids (the voc-bench/1 cases' directories' names, across the flows), sorted. */
-export function benchmarkCaseIds(dir: string = EVALS_DIR): string[] {
-  const cases = (flow: string): string => path.join(dir, flow, 'cases');
-  return fs.readdirSync(dir).filter((flow) => fs.existsSync(cases(flow))).flatMap((flow) => fs.readdirSync(cases(flow))
-    .filter((id) => /"schema": *"voc-bench\/1"/.test(fs.readFileSync(path.join(cases(flow), id, 'case.json'), 'utf8'))))
-    .sort((a, b) => a.localeCompare(b, 'en'));
-}
 /**
  * The agent roles of lambda/engineering/runtime/interface.py ROLES, which is the broker's connectors/identity.py
  * AGENT_ROLES (one execution role each); a Python test keeps this list and ROLES equal.
@@ -535,6 +522,8 @@ class EngineeringRuntime extends Construct {
     // 7.51.00: its runs list row, and a child run's seeds; 7.52.00: a Tenets run's draft, a triage's tenets lock;
     // 7.114.00: an Understand run's pack drafts, never an approval)
     grantRunEnd(role, workspaceBucket, props.agentsTable, engineeringTable);
+    // (7.615.00, slice D2b-2: a Kiro key's models listing, its one result row, create-only)
+    grantKiroListing(role, props.agentsTable);
     return createWorkerFunction(this, 'EngineeringSupervisor', {
       tree: 'engineering',
       functionName,

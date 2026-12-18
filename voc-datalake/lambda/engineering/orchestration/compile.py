@@ -171,9 +171,11 @@ def _agent(card: Mapping[str, Any], skill: SkillText | None) -> dict[str, Any]:
     digested = {**fields, **({'skills': skills} if skills else {})}
     # (7.52.00: every tool the role may have, for a Registry card's check; outside the digest, which is the template's)
     allowed = sorted(spec.name for spec in role_specs(str(card['id'])))
+    # (7.615.00: the role's Kiro defaults, a deployment's default and not the template's behaviour: outside the digest)
+    kiro = card['model'].get('kiro')
     return {'id': card['id'], 'version': card['version'], 'label': f'{card["id"]}@template-{card["version"]}',
             'digest': digest({'card': digested, 'skill': record}), **fields, 'skills': skills,
-            'allowed_tools': allowed, 'skill': record}
+            'allowed_tools': allowed, **({'kiro': dict(kiro)} if kiro else {}), 'skill': record}
 
 
 def library_entry(skill: LibrarySkill, cards: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:

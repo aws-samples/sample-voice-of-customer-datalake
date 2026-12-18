@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
-digest: ddf5386e8c564c5a27227d6f1715de5fa8e20236faff3528685ce54b58d8cfa9
+digest: 5ba0d0ed887567a7a508b60e0ec17c52fa503cea3c0dc9130ce8fbb768c5dcf1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 -                                 bool(edit.author) or raw.get('opposed') is not False))
 +                                 raw.get('opposed') is not False))
      return tuple(pairs)
- 
- 
 ```
 
 ## Red
@@ -58,7 +56,7 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
-========================= 1 failed, 1 warning in 0.20s =========================
+========================= 1 failed, 1 warning in 0.16s =========================
 ```
 
 ## Green
@@ -68,22 +66,20 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.14s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.13s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.13s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +92,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . 
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827): its file changed (the differs heading's literal follows the reducer's new wording), which moved its digest. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.231.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -360,7 +360,7 @@
       "confirm": "Delete workspace",
       "deleting": "Deleting…",
       "doneTitle": "{{name}} is being deleted",
-      "doneGone": "Within {{seconds}} seconds nobody can open it any more; a chat answer already running can still finish, and a download link already given works until it expires.",
+      "doneGone": "Within {{seconds}} seconds nobody can open it any more; a chat answer already running stops at its next step, and a download link already given stops working within {{minutes}} minutes.",
       "doneBackground": "Its data is deleted in the background, starting about 20 minutes from now.",
       "doneBackgroundAt": "Its data is deleted in the background, starting at about {{time}} (some 20 minutes from now).",
       "leave": "Go to my workspaces"

@@ -662,7 +662,7 @@ def test_the_flip_finds_a_workspaces_prototypes_served():
     from shared.prototypes import prototype_signed_url
     from shared.ws_repo import WorkspaceScope
 
-    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url, **_: url):
         assert prototype_signed_url(P_A, 'd1', 'https://cdn.example.com/prototypes', workspace=WorkspaceScope(WS_A))
 
 

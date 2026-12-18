@@ -1,12 +1,12 @@
 ---
 item: 7.548.00
 test: voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py::test_a_restart_between_unlimited_and_the_boards_keeps_the_id[unlimited failed, boards asked]
-digest: 6b337f1da590d171feb8817b0d6fa601130e58b67ab365914787e307c62f0b5d
+digest: d18f947262c4774fedf6c1942bdddf2c801e011834f90fff19a26c0b8f2f5275
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
-index ddd723d64..23b42c1aa 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2851,7 +2851,7 @@ def _restart_source(field: object, source: object) -> str | None:
+@@ -2884,7 +2884,7 @@
      boards (shared/feature_requests_raw.py ``erasure_reaches_boards``, the worker's rule too) reads as unlimited, since
      any such erasure re-keys the boards' +1s and so must share their secret."""
      named = source if isinstance(source, str) and source else None
@@ -48,72 +47,43 @@ index ddd723d64..23b42c1aa 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_restart_between_unlimited_and_the_boards_keeps_the_id[unlimited failed, boards asked] _
+collected 1 item
+voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py F          [100%]
 voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py:37: in test_a_restart_between_unlimited_and_the_boards_keeps_the_id
-    assert restarted == stable.FIRST_ID
-E   AssertionError: assert 'er_01a264f97885' == 'er_000000000000'
+E   AssertionError: assert 'er_01a28905fc4b' == 'er_000000000000'
 E     
 E     - er_000000000000
-E     + er_01a264f97885
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"start_erasure_route:2972","message":"Erasure job started","timestamp":"2026-12-11 12:00:00,650+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278917499203136'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278917499203472'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278917449147664'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278917506658864'>","job_id":"er_01a264f97885","field":"email","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,651+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278917499203136'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278917449147664'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278917506658864'>","cpu_ms":6.9,"wall_ms":6.9,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
-{"_aws":{"Timestamp":1796990400652,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278917499203136'>","service":"test-voc-api","ColdStart":[1.0]}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:settings_handler.py:2972 Erasure job started
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
+E     + er_01a28905fc4b
 FAILED voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py::test_a_restart_between_unlimited_and_the_boards_keeps_the_id[unlimited failed, boards asked]
-============================== 1 failed in 0.74s ===============================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py .          [100%]
-
-============================== 1 passed in 0.70s ===============================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py .          [100%]
-
-============================== 1 passed in 0.69s ===============================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py .          [100%]
-
-============================== 1 passed in 0.70s ===============================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ## Reasons
 
 `test_a_restart_between_unlimited_and_the_boards_keeps_the_id`: as its name says. This case: `unlimited failed, boards asked`. Real path: the erasure route (api/settings_handler.py _continued_erasure) through POST /settings/erasure over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as the fix it proposes, here at the freeze (no pre-judge): red with its own change reverted.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19), for its own evaluator, voc-eval3: train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

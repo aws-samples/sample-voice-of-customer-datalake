@@ -1,12 +1,12 @@
 ---
 item: 7.506.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar
-digest: 2fac65250fd0886bc599d7794bb9607f1f99bba634602b556ce1628de321b0d0
+digest: 711dac1cbc750c7156e5deec1566cc1a294cd223190b68222a5b45bfdcc1fcf7
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -32,78 +32,53 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
-index eb1fb4605..a4b7b2061 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1240,7 +1240,7 @@ def _phases(walk: Walk) -> list[str]:
+@@ -1322,7 +1322,7 @@
          memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
          engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
              engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
 -        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
 +        return [*phases, *boards_phase, *radar_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                 *exports_phase, *engineering_phase, *workspace_lineage]
+                 *exports_phase, *workspace_lineage, *engineering_phase]
      phases.extend(radar_phase)
      phases.extend(boards_phase)
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__ test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar ___
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py F [100%]
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:190: in test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar
-    assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_RADAR,
 E   AssertionError: assert ['items', 'fo...ballots', ...] == ['items', 'fo...ballots', ...]
 E     
 E     At index 2 diff: 'boards' != 'radar'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar
-============================== 1 failed in 0.38s ===============================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -113,3 +88,4 @@ A job that names a workspace: its items, form tests, Radar, then its boards (7.5
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19), for its own evaluator, voc-eval3: train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

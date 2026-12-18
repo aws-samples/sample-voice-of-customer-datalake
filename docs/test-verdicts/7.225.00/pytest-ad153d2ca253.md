@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_mappers_read_shows_each_lines_number
-digest: 4e0a0ca4ab12d00a1c2e7a44ebc6e0914eef7d751c34437b731fd20fcbddbd78
+digest: 88b087d27d24017332d26d427e105bc394046b746a61b1e6ad72bd35bf25e05e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 4eb4d7caf
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The mapper's read_file shows no numbers (it counts lines itself, as before the f
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/tools.py b/voc-datalake/lambda/engineering/runtime/harness/tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/tools.py
-@@ -384,7 +384,7 @@
+@@ -388,7 +388,7 @@
  #: (the citations fix) The roles whose read_file always numbers its lines: those that cite ``path:line`` (the mapper's
  #: notes), so a citation is the number shown, never a count of the model's own. Any role may ask for numbers
  #: (``numbered``); every other role reads the text as it is, so a fixer never writes numbers back into a file.
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/tools.py b/voc-data
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:58: in test_the_mappers_read_shows_each_lines_number
-E   assert '    18|     if b == 0:' in '<<<DATA file:calculator/ops.py 7133446e36c1bcd6>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 7133446e36c1bcd6>>>'
-E    +  where '<<<DATA file:calculator/ops.py 7133446e36c1bcd6>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 7133446e36c1bcd6>>>' = ToolResult(text='<<<DATA file:calculator/ops.py 7133446e36c1bcd6>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\...\n\n<<<END DATA file:c
+E   assert '    18|     if b == 0:' in '<<<DATA file:calculator/ops.py 19ebebc4f0a64094>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 19ebebc4f0a64094>>>'
+E    +  where '<<<DATA file:calculator/ops.py 19ebebc4f0a64094>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 19ebebc4f0a64094>>>' = ToolResult(text='<<<DATA file:calculator/ops.py 19ebebc4f0a64094>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\...\n\n<<<END DATA file:c
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_mappers_read_shows_each_lines_number
-========================= 1 failed, 1 warning in 0.21s =========================
+========================= 1 failed, 1 warning in 0.19s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `tools.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [10
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673): train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

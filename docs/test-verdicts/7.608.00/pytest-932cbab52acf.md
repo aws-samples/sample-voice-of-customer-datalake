@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_compile.py::test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer
-digest: 5aac583192d5e8b78292f5665afce2e045330fe1b9b17effb4968848155f9e1f
+digest: da2b2e777f65883da8c8879a2827007c19d20cc1be37a6c9e24ca5ed75d4557c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ step_skills names the plan check's planner's skill (coordinator@latest) as check
 ```diff
 --- a/voc-datalake/lambda/engineering/orchestration/compile.py
 +++ b/voc-datalake/lambda/engineering/orchestration/compile.py
-@@ -290,1 +290,1 @@
+@@ -292,1 +292,1 @@
 -            skills[f'{step["id"]}.reviewer'] = str(step['plan_check']['reviewer'])
 +            skills[f'{step["id"]}.reviewer'] = f"{step['plan_check']['planner']}@latest"  # voc-eval2 break
 ```
@@ -44,31 +44,31 @@ step_skills names the plan check's planner's skill (coordinator@latest) as check
 
 ```
 _ test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer _
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_compile.py:165: in test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_compile.py:166: in test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer
     assert flow['skills']['check.reviewer'] == 'plan-reviewer@latest'
 E   AssertionError: assert 'coordinator@latest' == 'plan-reviewer@latest'
 E     
 E     - plan-reviewer@latest
 E     + coordinator@latest
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_compile.py::test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer
-============================== 1 failed in 0.36s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_compile.py::test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 1.22s ===============================
 ```
 
 ```
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 1.24s ===============================
 ```
 
 ```
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

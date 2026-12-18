@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared-slug.test.ts::a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent
-digest: 270cc9618609270222a04f96d28118d79e12860997e9b97cd086fb60c4e4a4a4
+digest: 702fe67254fea51e9ffc6f264a68c7e0a77692848c0d74f44f12a07a254528af
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A workspace whose META has no slug is read as the default one.
 diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
-@@ -37,7 +37,7 @@
- /** The server's rule over a workspace's slug (`resolved`: the flip, {@link DEPLOYMENT_RESOLVED}): a missing slug is
-  *  not default, so it is refused (fail closed). */
- export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED): boolean {
--  return !resolved && slug !== DEFAULT_WORKSPACE_SLUG;
-+  return !resolved && slug !== undefined && slug !== DEFAULT_WORKSPACE_SLUG;
+@@ -88,7 +88,7 @@
+ export function sharedRefused(slug: unknown, workspace: string | undefined, state: MoveState | undefined,
+   resolved: boolean = DEPLOYMENT_RESOLVED, projects: boolean = PROJECTS_RESOLVED): boolean {
+   if (resolved) return false;
+-  if (slug !== DEFAULT_WORKSPACE_SLUG) return true;
++  if (slug !== undefined && slug !== DEFAULT_WORKSPACE_SLUG) return true; // voc-eval break
+   if (isMovedDefault(slug, workspace, state)) return false;
+   return projects || state?.moved === true;
  }
- 
- /** The sharing read over voc-workspaces (`resolved`: the flip, for the tests; the deployment's constant otherwise). */
 ```
 
 ## Red
@@ -87,28 +87,26 @@ AssertionError: expected { …(2) } to strictly equal { …(2) }
  ❯ src/plan-step/deployment-shared-slug.test.ts:39:31
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `workspace-sharing.ts` was copied back and compared byte-identical to the staged file:
+After `workspace-sharing.ts` was copied back and compared byte-identical, three runs:
 
 ```
  ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
  Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
-```
-
-```
- ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
+      Tests  1 passed (1)
 ```
 
 ```
  ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
  Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
+      Tests  1 passed (1)
+```
+
+```
+ ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
 ```
 
 ## Reasons
@@ -120,3 +118,4 @@ After `workspace-sharing.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a workspace whose META has no slug is read as the default one), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e with 7.615.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (slugSharesDeployment became sharedRefused's first test). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

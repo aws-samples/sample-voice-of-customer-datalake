@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-digest: d8ed89c7b5a68535d35c569a9f8b00ddb4213ca3d8722509e886af96f5ba7fc1
+digest: 5ad4c70311129c5c9f2eb8b5701be72c92b91257ea512424daaa0eb95ff1fdb9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -56,12 +56,15 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:109: in test_every
 E   AssertionError: assert frozenset({('...essed'), ...}) <= frozenset({('...b_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/reopen')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/resolve')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/pins')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
 FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -71,22 +74,20 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -106,3 +107,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.297.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.297.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.297.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

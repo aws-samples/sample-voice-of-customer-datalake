@@ -104,6 +104,7 @@ from shared.raw_object_summary import add_summaries
 from shared.raw_versions import app_connector, raw_root
 from shared.request_body import json_object_body
 from shared.retention import RAW_PREFIX
+from shared.scoped_keys import link_seconds
 from shared.scoped_query import query_partition
 from shared.silver_provenance import REASON_DATA_EXPLORER_EDIT, SILVER_PREFIX
 from shared.source_policy import apply_source_policy, raw_archive_allowed
@@ -345,6 +346,10 @@ def _decoded_preview_content(content: str) -> object:
         return content
 
 
+#: How long a binary preview's presigned GET lasts (a workspace's object: at most WORKSPACE_LINK_SECONDS).
+PREVIEW_URL_SECONDS: Final = 3600
+
+
 def _object_preview(bucket_name: str, key: str) -> dict:
     """The preview payload for one object: a presigned URL for binaries, content for text."""
     head_response = s3_client.head_object(Bucket=bucket_name, Key=key)
@@ -356,7 +361,7 @@ def _object_preview(bucket_name: str, key: str) -> dict:
         presigned_url = s3_client.generate_presigned_url(
             'get_object',
             Params={'Bucket': bucket_name, 'Key': key},
-            ExpiresIn=3600  # 1 hour
+            ExpiresIn=link_seconds(key, PREVIEW_URL_SECONDS),
         )
         return {
             'content': presigned_url,

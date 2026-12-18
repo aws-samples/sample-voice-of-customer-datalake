@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default
-digest: dd1206247b51ccab287762f073601ca89065dd1de4f3f9cd54cf66677b5d99e0
+digest: b348267fb5eb8dc0651b0f24e821970d58ed8d1598dd003f0964786a4d340267
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The plan step swaps the server's sentence for the sentence from before the move,
 ```diff
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -1,1 +1,1 @@
+@@ -55,1 +55,1 @@
 -  return await deps.sharing.refusalIn(scope.workspace);
 +  return (await deps.sharing.refusalIn(scope.workspace)) === undefined ? undefined : SHARED_SENTENCE; // voc-eval2 break
 ```
@@ -44,35 +44,45 @@ The plan step swaps the server's sentence for the sentence from before the move,
 ## Red
 
 ```
-   → expected { status: 'failed', …(3) } to strictly equal { status: 'failed', …(3) }
+ ❯ src/plan-step/deployment-shared.test.ts (24 tests | 1 failed | 23 skipped) 13ms
+   ❯ a plan's automation create from a workspace that still shares the deployment's data (15)
+     × after the move into default, refused with the server's moved sentence, pointing to default 12ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 skipped (24)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default
 AssertionError: expected { status: 'failed', …(3) } to strictly equal { status: 'failed', …(3) }
 - Expected
 + Received
-    158|       .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_…
-    159|     expect(w.calls).toStrictEqual([]);
+-   "error": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
++   "error": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
+    "status": "failed",
+ ❯ src/plan-step/deployment-shared.test.ts:160:8
+    160|       .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_…
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 9ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 23 skipped (24)
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -85,3 +95,4 @@ Tests  1 passed | 23 skipped (24)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

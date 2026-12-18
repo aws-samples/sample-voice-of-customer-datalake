@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_tie_groups_record_past_the_fifth_answers_only_a_known_verdict[long text]
-digest: d7133a8bfb9701b215593bbf474c24effb27069e5cf5ad8d66735c05744e4327
+digest: 7ae546b6c533f15d192f404c324ca1735675185fcd419001407c0fc2994ea2df
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 82a246a34273c7d7828e0f5302f75ea0e30a893a
-tree: d1145a68a23445fe17ba1ab99e5862d808ddbcf9
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ E     At index 0 diff: 'vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_tie_groups_record_past_the_fifth_answers_only_a_known_verdict[long text]
-============================== 1 failed in 0.76s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_gate_go_reads.py::test_a_tie_groups_record_past_the_fifth_answers_only_a_known_verdict[long text]
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -83,4 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_g
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree d1145a68 at 82a246a34273c7d7828e0f5302f75ea0e30a893a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

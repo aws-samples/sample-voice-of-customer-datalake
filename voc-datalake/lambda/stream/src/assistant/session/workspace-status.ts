@@ -1,6 +1,7 @@
 /**
  * Whether a workspace is still `active`: the one reader of its `META` status in this Lambda
- * ({@link readWorkspaceStatus}, uncached), used fresh at a run's start (workspace-member.ts) and, through
+ * ({@link readWorkspaceStatus}, uncached), used fresh at a run's start and before each of its tool rounds
+ * (workspace-member.ts; runtime/loop.ts, plan-step/think.ts) and, through
  * {@link createWorkspaceStatusCheck}'s short cache, before every session write inside the workspace (store.ts `put`):
  * before the owner is listed among its conversation owners (`WS#{ws}#CONVERSANTS`) and before the conversation row.
  *

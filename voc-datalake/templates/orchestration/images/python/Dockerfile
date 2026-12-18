@@ -23,7 +23,7 @@ RUN sh /tmp/install-node.sh 26.13.1 80a330b35415382878df18d41afbd106ea89bfb3be00
 # publishes in its release index (templates/orchestration/images/common/install-kiro.sh; test_engineering_images.py
 # holds the version equal to harness/kiro.py KIRO_CLI_VERSION).
 COPY templates/orchestration/images/common/install-kiro.sh /tmp/install-kiro.sh
-RUN sh /tmp/install-kiro.sh 3.5.0 6b931d7c003eb695b33718187180f6721c89e2218d977fccb63e8430fd504db1 \
+RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193f5ae2a983a9f356400e \
  && rm /tmp/install-kiro.sh
 
 # The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,

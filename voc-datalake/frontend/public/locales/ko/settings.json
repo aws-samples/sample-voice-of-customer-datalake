@@ -503,7 +503,8 @@
     "models": "역할의 모델",
     "connections": "GitHub 연결",
     "advanced": "고급",
-    "appFeedback": "앱 내 피드백"
+    "appFeedback": "앱 내 피드백",
+    "kiro": "Kiro CLI"
   },
   "title": "설정",
   "users": {
@@ -1148,7 +1149,10 @@
       "spendHint": "각 워크플로의 월 예산과 실행 비용",
       "setup": "구성 가이드",
       "setupHint": "첫 엔지니어링 실행 전 단계"
-    }
+    },
+    "kiroPick": "Kiro: {{main}}, 예비 {{backup}}",
+    "kiroMainOnly": "Kiro: {{main}} (예비 모델은 목록에 없음)",
+    "kiroNotListed": "Kiro: {{main}}과(와) {{backup}} 모두 이 키의 목록에 없으므로 네이티브 하네스에서 실행됩니다"
   },
   "search": {
     "titles": {
@@ -1196,7 +1200,8 @@
       "connections": "GitHub, GitHub 앱, 저장소, 연결, 설치, 이슈, 세분화된 토큰, 개인 액세스 토큰, 포크",
       "spend": "비용, 지출, 예산, 상한, 청구",
       "preferences": "언어, 테마, 내 환경설정, 다크 모드",
-      "appFeedback": "앱 내 피드백, 마이크로 피드백, 엄지, 좋아요, 도움이 됨, 부족한 점, voc_app"
+      "appFeedback": "앱 내 피드백, 마이크로 피드백, 엄지, 좋아요, 도움이 됨, 부족한 점, voc_app",
+      "kiro": "Kiro, Kiro CLI, API 키, 키, 모델, 목록"
     }
   },
   "appFeedback": {
@@ -1251,5 +1256,34 @@
     "sessionMinutes": "최장 세션(분)",
     "dailySessions": "1인당 하루 세션",
     "model": "모델"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "배포의 Kiro API 키로, Kiro CLI의 에이전트가 이 키로 실행됩니다. 쓰기 전용으로 저장되며, 저장한 후에는 다시 표시되지 않고 마지막 네 글자만 보입니다.",
+    "set": "저장됨 (…{{last4}})",
+    "notSet": "저장 안 됨",
+    "keyLabel": "Kiro API 키",
+    "placeholder": "Kiro API 키 붙여넣기",
+    "replacePlaceholder": "저장된 키를 바꿀 새 키 붙여넣기",
+    "save": "키 저장",
+    "remove": "키 제거",
+    "saved": "키를 저장했습니다",
+    "removed": "키를 제거했습니다",
+    "invalidKey": "Kiro API 키는 공백 없이 16~4,096자입니다.",
+    "saveFailed": "키를 저장하지 못했습니다. 다시 시도하세요.",
+    "removeFailed": "키를 제거하지 못했습니다. 다시 시도하세요.",
+    "removeTitle": "Kiro API 키를 제거할까요?",
+    "removeMessage": "누가 저장했든 키가 이 배포에서 삭제되고 모델 목록도 버려집니다. 키를 다시 저장할 때까지 모든 역할이 네이티브 하네스에서 실행됩니다.",
+    "storedBy": "{{who}}이(가) {{when}}에 저장",
+    "removedBy": "{{who}}이(가) {{when}}에 제거",
+    "listed": "이 키의 모델({{when}}에 목록 조회):",
+    "listedLabel": "이 키의 모델",
+    "notListed": "이 키의 모델을 아직 조회하지 않았으므로 모든 역할이 네이티브 하네스에서 실행됩니다.",
+    "namesNote": "Kiro 모델 이름은 12/14 목록 이후 확인되지 않았습니다. 이 키의 목록에 두 모델이 이 철자로 없는 역할은 네이티브 하네스에 남습니다.",
+    "unread": "Kiro 키를 읽지 못했습니다.",
+    "refresh": "모델 새로 고침",
+    "refreshing": "이 키의 모델을 가져오는 중입니다. 몇 분, 최대 15분이 걸립니다.",
+    "listingUnread": "마지막 조회에서 모델을 읽지 못했습니다({{reason}}). 그래서 모든 역할이 기본 하네스에서 실행됩니다.",
+    "refreshFailed": "모델을 가져오지 못했습니다. 다시 시도하세요."
   }
 }

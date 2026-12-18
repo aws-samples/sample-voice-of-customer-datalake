@@ -16,7 +16,8 @@
  *
  * Whose profiles (workspace/configScope.ts): Administration edits the deployment's (`'deployment'`, no
  * `X-Workspace-Id` from any address), beside the erasure panels (an erasure of a person in the current workspace
- * inside one, the deployment's outside; a whole-source erasure always the deployment's); a workspace's settings
+ * inside one, the deployment's outside; a whole-source erasure the current workspace's own in one other than default,
+ * 7.615.00, else the deployment's, or default's once moved: erasureScope.ts); a workspace's settings
  * page edits the workspace's own (`'workspace'`), without them. Once the deployment has moved into default, Administration
  * shows {@link MovedSourcePolicies} instead: the windows with their own Save, and the erasure panels.
  *
@@ -266,8 +267,9 @@ const NO_SETTINGS: SourceSettings = { sources: [], defaultPii: null, defaultPiiS
 /**
  * `withErasure` (default on): the erasure panels (`POST /settings/erasure`). An erasure by author, source id, CSV
  * row or email names the current workspace inside one (that workspace's member admins; its reviews only) and is
- * the deployment's outside; a whole-source erasure is always the deployment's (no `X-Workspace-Id`, its
- * administrators). A workspace's settings page leaves them out: it edits only that workspace's profiles.
+ * the deployment's outside; a whole-source erasure is the current workspace's own in one other than default
+ * (7.615.00, its admins), else the deployment's (no `X-Workspace-Id`, its administrators) or, once moved, default's
+ * (erasureScope.ts). A workspace's settings page leaves them out: it edits only that workspace's profiles.
  * `erasureId`: the id of the panels' wrapper, which a page focuses when its address names them.
  */
 export default function SourcesManager({ withErasure = true, erasureId }: Readonly<{ withErasure?: boolean; erasureId?: string }>) {

@@ -1,9 +1,10 @@
 """POST and GET /settings/erasure for default's own whole-source erasure (7.475.00). Inside the migration's own default (``X-Workspace-Id``, its slug ``default``, and M2's create-default run
 record naming it: a context resolves only for an ``active`` workspace) its admins start an erasure of one of its own sources (its profiles and its counted sources); the job row
 is default's own (``WS#{d}#JOB#erasure``, naming default) under default's one-live-erasure lock, never the
-deployment's source lock, and the worker's event names default. Any other workspace keeps the 400; an unknown
-source, a missing confirmation and an editor are refused as on the deployment's path, and so is a workspace that took
-the ``default`` slug before 7.110.00 (no create-default record)."""
+deployment's source lock, and the worker's event names default. Any other workspace names its own sources only
+(7.615.00: never default's); an unknown source, a missing confirmation and an editor are refused as on the
+deployment's path, and a workspace that took the ``default`` slug before 7.110.00 (no create-default record) gets the
+400."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -109,27 +110,28 @@ def test_default_lists_its_own_sources_only(route):
 
 def test_every_workspace_lists_its_own_person_sources_never_anothers(world, route):
     """7.613.00: a person's erasure by source id names one of the scope's own sources, its profiles and its counted
-    ones (``person_sources``), in every workspace; ``sources`` (a whole source's) stays default's and the deployment's.
-    Acme reads its own partition only: never default's source, its profile, or the deployment's."""
+    ones (``person_sources``), in every workspace; since 7.615.00 so does a whole source's (``sources``), each
+    workspace its own. Acme reads its own partition only: never default's source, its profile, or the deployment's."""
     aggregates, _invoke, _workspaces = world
     aggregates.put_item(Item={'pk': f'WS#{ACME}#METRIC#daily_source#web_acme_reviews', 'sk': '2026-12-01',
                               'metric_type': f'WS#{ACME}#source', 'count': 2})
     _status, acme = route('GET', ws=ACME)
     _status, default = route('GET')
-    assert (acme['sources'], acme.get('person_sources')) == ([], ['web_acme_reviews'])
+    assert (acme['sources'], acme.get('person_sources')) == (['web_acme_reviews'], ['web_acme_reviews'])
     assert default.get('person_sources') == default['sources'] == sorted([SOURCE, 'web_returns_portal'])
 
 
 _DENIED = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'quotes a key'}}, 'Query')
 
 
-@pytest.mark.parametrize(('broken', 'listed'), [
-    # The counted sources' index Query fails: the workspace's profiles are still listed.
-    ('known_sources', ['web_acme_profiled']),
-    # Its profiles row cannot be read: nothing is listed.
-    ('load_source_profiles', []),
+@pytest.mark.parametrize(('broken', 'listed', 'logged'), [
+    # The counted sources' index Query fails: the workspace's profiles are still listed for a person's erasure, its
+    # whole sources unread (7.615.00), each read logged.
+    ('known_sources', ['web_acme_profiled'], 2),
+    # Its profiles row cannot be read: nothing is listed, the one read logged.
+    ('load_source_profiles', [], 1),
 ], ids=['counted-read-fails', 'profiles-read-fails'])
-def test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs(world, route, broken, listed):
+def test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs(world, route, broken, listed, logged):
     """7.613.00's review: `person_sources` is read in every workspace now, so a failed store read must not turn the
     route into a 500 and hide the workspace's jobs (waiting and failed ones included); it is logged by its type."""
     aggregates, _invoke, _workspaces = world
@@ -142,8 +144,8 @@ def test_a_failed_sources_read_lists_less_and_the_route_still_answers_its_jobs(w
         except (ClientError, BotoCoreError) as raised:
             # The route failing on the read (the 500 the review found) is judged at the comparison below.
             status, answer = 500, {'raised': type(raised).__name__}
-    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (200, [], listed, [])
-    assert [call.kwargs.get('extra') for call in warning.call_args_list] == [{'error_type': 'ClientError'}]
+    assert (status, answer.get('jobs'), answer.get('person_sources'), answer.get('sources')) == (200, [], listed, None)
+    assert [call.kwargs.get('extra') for call in warning.call_args_list] == [{'error_type': 'ClientError'}] * logged
 
 
 @pytest.mark.usefixtures('world')
@@ -170,10 +172,11 @@ def test_the_list_reads_the_scopes_profiles_once_for_both_lists(route):
         1, sorted([SOURCE, 'web_returns_portal']), sorted([SOURCE, 'web_returns_portal']))
 
 
-@pytest.mark.usefixtures('world')
-def test_another_workspace_is_still_refused(route):
+def test_another_workspace_never_clears_defaults_source(world, route):
+    """7.615.00: acme clears its own sources only; default's (acme counts none of it) is not acme's to name."""
     status, body = route('POST', ws=ACME, body=_whole_source())
-    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
+    assert (status, body['error']) == (400, 'Unknown source')
+    world[1].assert_not_called()
 
 
 @pytest.mark.parametrize('body', [_whole_source('tickets'), {**_whole_source(), 'confirm': 'nope'}])
@@ -193,14 +196,21 @@ def test_a_workspace_that_took_the_default_slug_is_refused(world, route):
     invoke.assert_not_called()
 
 
-def test_another_workspace_m2_named_is_refused_by_its_slug(world, route):
-    """The create-default record naming acme, slug ``acme``: refused by the slug alone, nothing started."""
+def test_another_workspace_m2_named_is_still_not_default(world, route):
+    """The create-default record naming acme, slug ``acme``: acme is not default by it at the route (its slug
+    decides), so it lists and names its own source only, never default's (7.615.00); the worker refuses the job, named,
+    with nothing deleted (jobs/retention/test/test_default_whole_source_erasure.py, the M2-named mismatch)."""
     aggregates, invoke, _workspaces = world
     aggregates.put_item(Item={'pk': 'MIGRATION#runs', 'sk': '2026-12-02T00:00:00+00:00#m2-holder',
                               'step': 'create-default', 'status': 'ready', 'outcome': 'created', 'workspace_id': ACME})
+    aggregates.put_item(Item={'pk': f'WS#{ACME}#METRIC#daily_source#web_acme_reviews', 'sk': '2026-12-01',
+                              'metric_type': f'WS#{ACME}#source', 'count': 2})
+    assert route('GET', ws=ACME)[1]['sources'] == ['web_acme_reviews']
     status, body = route('POST', ws=ACME, body=_whole_source())
-    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
-    invoke.assert_not_called()
+    assert (status, body['error']) == (400, 'Unknown source')
+    status, body = route('POST', ws=ACME, body=_whole_source('web_acme_reviews'))
+    assert (status, body['job']['workspace_id']) == (202, ACME)
+    invoke.assert_called_once()
 
 
 def test_the_cut_over_is_left_to_the_worker(world, route):

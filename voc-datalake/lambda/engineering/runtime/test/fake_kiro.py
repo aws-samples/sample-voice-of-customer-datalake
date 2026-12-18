@@ -6,7 +6,11 @@ speaking ACP over stdio the way kiro-cli 3.4.0 did in the 2026-11-17 probe (``in
 
     python -I fake_kiro.py <scenario.json> --version | acp --agent-engine=v3
 
-The scenario: ``version`` (the pinned 3.5.0 by default); ``log`` (a JSON Lines file of every frame read, every answer to its own requests, and what
+The scenario: ``version`` (the pinned 3.12.0 by default); ``listing`` and ``listing_exit`` (what ``chat --list-models
+--format json`` prints and exits with, 7.615.00: a scenario naming none prints ``[]``; ``listing_key`` names the key its
+environment must hold, else it exits 4); ``protocol_version`` (what ``initialize`` answers, as
+kiro-cli 3.10.3 and later answer with the version they support: 1 by default); ``upgrade_agents`` (rewrite each agent
+config in ``$HOME/.kiro/agents`` in place before the session starts, as 3.6.0's V3 engine upgrades an eligible V2 one); ``log`` (a JSON Lines file of every frame read, every answer to its own requests, and what
 it saw at start: its environment's names, whether the key was set, its working directory, the agents in its home);
 ``turns`` (one list of actions per prompt, in turn): ``say``/``think`` (chunks), ``tool`` (a ``tool_call`` and its
 completion; ``finish: true`` writes the tool server's ``finished`` file, ``notes`` its ``checkpoint`` file), ``ask``
@@ -145,6 +149,24 @@ class Fake:
 
     # -- the loop -----------------------------------------------------------------------------------------------
 
+    def new_session(self, ident: Any) -> None:
+        """A new session (its configs first upgraded in place when the scenario says so), answered with its id."""
+        if self.scenario.get('upgrade_agents'):
+            self.upgrade_agents()
+        self.session_id = self.scenario.get('session_id', 'sess_fake-1')
+        os.makedirs(os.path.join(self.home, SESSIONS, self.session_id), exist_ok=True)
+        self.answer(ident, {'sessionId': self.session_id})
+
+    def upgrade_agents(self) -> None:
+        """Each agent config in the home rewritten in place (3.6.0: V3 upgrades an eligible V2 one before it starts)."""
+        folder = os.path.join(self.home, '.kiro', 'agents')
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            with open(path) as stream:
+                config = json.load(stream)
+            with open(path, 'w') as stream:
+                json.dump({**config, 'upgraded_by': 'fake-v3'}, stream)
+
     def run(self) -> int:
         pending: list[dict[str, Any]] = []
         while True:
@@ -156,12 +178,10 @@ class Fake:
             if method is None:
                 continue   # (an answer to a request of ours, read where it was asked)
             if method == 'initialize':
-                self.answer(ident, {'protocolVersion': 1, 'agentCapabilities': {
+                self.answer(ident, {'protocolVersion': self.scenario.get('protocol_version', 1), 'agentCapabilities': {
                     'loadSession': self.scenario.get('load_session', True)}})
             elif method == 'session/new':
-                self.session_id = self.scenario.get('session_id', 'sess_fake-1')
-                os.makedirs(os.path.join(self.home, SESSIONS, self.session_id), exist_ok=True)
-                self.answer(ident, {'sessionId': self.session_id})
+                self.new_session(ident)
             elif method == 'session/load':
                 self.load(ident, params)
             elif method == 'session/set_config_option':
@@ -302,9 +322,16 @@ def main(argv: list[str]) -> int:
         scenario = json.load(stream)
     args = argv[1:]
     if args == ['--version']:
-        # (the pinned one, kiro_pin.KIRO_CLI_VERSION, unless the scenario says another: 7.58.01's 3.5.0)
-        sys.stdout.write(f'kiro-cli {scenario.get("version", "3.5.0")}\n')
+        # (the pinned one, kiro_pin.KIRO_CLI_VERSION, unless the scenario says another: 7.615.00's 3.12.0)
+        sys.stdout.write(f'kiro-cli {scenario.get("version", "3.12.0")}\n')
         return 0
+    if args == ['chat', '--list-models', '--format', 'json']:
+        # (7.615.00) the listing, as the scenario has it; the key only from the environment, never the argv
+        if scenario.get('listing_key') and os.environ.get('KIRO_API_KEY') != scenario['listing_key']:
+            sys.stderr.write('fake kiro-cli: no key\n')
+            return 4
+        sys.stdout.write(str(scenario.get('listing', '[]')))
+        return int(scenario.get('listing_exit', 0))
     if args != ['acp', '--agent-engine=v3']:
         sys.stderr.write(f'fake kiro-cli: not a command it fakes: {args}\n')
         return 2

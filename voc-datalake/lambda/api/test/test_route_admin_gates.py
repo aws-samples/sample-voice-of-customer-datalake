@@ -175,6 +175,12 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'POST /agents/engineering/registry/cards', 'POST /agents/<agent_id>/pause', 'POST /agents/<agent_id>/resume',
         'PUT /agents/engineering/registry/<role>/model',
     }),
+    # The engineering agents' Kiro API key (7.615.00, shared/engineering_kiro_key.py): stored and removed by an admin
+    # acting for themselves, through the engineering gate as the roles' models.
+    'agents_engineering_kiro_routes.py': frozenset({
+        'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key',
+        'POST /agents/engineering/kiro/refresh',   # (its models listed again, slice D2b-2)
+    }),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting

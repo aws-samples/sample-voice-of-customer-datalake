@@ -44,7 +44,15 @@ export const workspaceDeleteApi = {
 /**
  * How long the API still lets a member into a workspace being deleted: its membership cache's window
  * (lambda/shared/workspace.py `MEMBERSHIP_TTL_SECONDS`, LOCKSTEP: workspaceDeleteApi.lockstep.test.ts). The delete
- * dialog says it, never "now", and that a chat answer already running can still finish and a download link already
- * given works until it expires: those are not held to this window (7.614.00).
+ * dialog says it, never "now" (7.614.00), and two later bounds that are not held to it (7.615.00): a chat answer
+ * already running stops at its next step, and a download link already given lasts at most WORKSPACE_LINK_MINUTES.
  */
 export const MEMBERSHIP_TTL_SECONDS = 30
+
+/**
+ * Within how many minutes of a delete a link already given stops working, as the delete dialog says (7.615.00): the
+ * longest a workspace's signed link lasts (lambda/shared/scoped_keys.py `WORKSPACE_LINK_SECONDS`) plus the window in
+ * which the API still signs one (`MEMBERSHIP_TTL_SECONDS`), rounded up to a minute (LOCKSTEP:
+ * workspaceDeleteApi.lockstep.test.ts).
+ */
+export const WORKSPACE_LINK_MINUTES = 16

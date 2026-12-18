@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments
-digest: 57826d806a9c529b396566a5c0ecdedb279243eedb8ff5ca3623b1e53a80370b
+digest: c6f7fbc0e4095fab70c567c71109623802df54c19f608369911d523d1dc18206
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ A workspace with no caps row of its own falls back to the deployment's.
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2534,7 +2534,7 @@
+@@ -2535,7 +2535,7 @@
                                   'rule_set_needs_activation': bool(INBOUND_EMAIL_DOMAIN) and INBOUND_EMAIL_RULE_SET_OWNED}
      else:
          ws = scope.workspace.ws
@@ -74,12 +74,12 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py:92: in test_a_workspa
 E   AssertionError: assert {'daily_cap':...l_calls': 500} == {'daily_cap':...l_calls': 400}
 E     
 E     Differing items:
+E     {'sender_daily_cap': 30} != {'sender_daily_cap': 20}
 E     {'daily_cap': 300} != {'daily_cap': 200}
 E     {'daily_model_calls': 500} != {'daily_model_calls': 400}
-E     {'sender_daily_cap': 30} != {'sender_daily_cap': 20}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -89,19 +89,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

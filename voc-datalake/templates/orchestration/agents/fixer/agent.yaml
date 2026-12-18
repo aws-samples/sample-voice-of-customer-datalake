@@ -3,7 +3,7 @@ id: fixer
 version: 5
 purpose: Smallest fix for one confirmed bug, with a test that fails without it.
 harness: converse
-model: {id: global.anthropic.claude-sonnet-5-5}
+model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}
 inputs:
   - {name: bug, from: hunter.post_subtask, required: true}
   - {name: problem_statement, from: understander.write_triage}

@@ -3,8 +3,9 @@
 /**
  * The dev mock's erasure jobs keep to their scope (shared/erasure_scope.py, 7.97.00's panel): a job started with
  * X-Workspace-Id is that workspace's and is listed there only, the deployment lists the jobs that name no workspace,
- * a workspace refuses a whole-source erasure, and a finished erasure by email says what it walked (the fields the
- * panel reads: participants, the deployment's projects, the review registries). Boots mock-server.js on a free port.
+ * a workspace's whole-source erasure is its own (7.615.00), and a finished erasure by email says what it walked (the
+ * fields the panel reads: participants, the deployment's projects, the review registries). Boots mock-server.js
+ * on a free port.
  *
  * Run: node --test scripts/mock-erasure.test.mjs
  */
@@ -44,9 +45,8 @@ describe('dev mock: erasure jobs by scope', () => {
     assert.equal(deployment.jobs.some((j) => j.job_id === job.job_id), false)
     const [, other] = await call('GET', 'ws_01JCJNPR0000000000000000J1')
     assert.deepEqual(other.jobs, [])
-    assert.deepEqual(other.sources, [])
-    // A person's erasure within a source names one in any workspace (7.613.00), though no whole source is listed.
-    assert.deepEqual(other.person_sources, deployment.sources)
+    // A whole source (its own, 7.615.00) and a person's erasure within a source (7.613.00) name one in any workspace.
+    assert.deepEqual([other.sources, other.person_sources], [deployment.sources, deployment.sources])
     assert.ok(deployment.person_sources.length > 0)
 
     const done = await finished(job.job_id, WS)
@@ -66,7 +66,7 @@ describe('dev mock: erasure jobs by scope', () => {
       [true, true, 'complete'])
   })
 
-  it('lists the sources a whole-source erasure may name for the deployment only', async () => {
+  it('lists the sources a whole-source erasure may name, each a source id', async () => {
     const [, deployment] = await call('GET', null)
     assert.ok(deployment.sources.length > 0)
     assert.ok(deployment.sources.every((id) => /^[a-z0-9][a-z0-9_-]{0,47}$/.test(id)))
@@ -103,9 +103,25 @@ describe('dev mock: erasure jobs by scope', () => {
     assert.deepEqual([status, refused, body.error], [202, 400, 'source must be a source id'])
   })
 
-  it('refuses a whole-source erasure in a workspace', async () => {
-    const [status, body] = await call('POST', WS, { field: 'source', value: 'webscraper', confirm: 'webscraper', legal_basis: BASIS })
-    assert.equal(status, 400)
-    assert.match(body.error, /a whole-source erasure is the deployment's/)
+  it("starts a workspace's own whole-source erasure there, listed there only (7.615.00)", async () => {
+    const [, listed] = await call('GET', WS)
+    const [source] = listed.sources
+    const whole = { field: 'source', value: source, confirm: source, legal_basis: BASIS }
+    const [status, body] = await call('POST', WS, whole)
+    assert.deepEqual([status, body.job.workspace_id, body.job.field], [202, WS, 'source'])
+    const [[, inWorkspace], [, deployment]] = await Promise.all([call('GET', WS), call('GET', null)])
+    assert.deepEqual([inWorkspace.jobs.some((j) => j.job_id === body.job.job_id),
+      deployment.jobs.some((j) => j.job_id === body.job.job_id)], [true, false])
+  })
+
+  it("holds a workspace's one live erasure for every field, as the server's lock (7.615.00)", async () => {
+    const other = 'ws_01JCJNPR0000000000000000J1'
+    const [, listed] = await call('GET', other)
+    const [source] = listed.sources
+    const whole = { field: 'source', value: source, confirm: source, legal_basis: BASIS }
+    assert.equal((await call('POST', other, whole))[0], 202)
+    const [status, body] = await call('POST', other, { field: 'author', value: 'Pat Q.', legal_basis: BASIS })
+    const running = 'An erasure is already running in this workspace; wait for it to finish'
+    assert.deepEqual([status, body.error], [409, running])
   })
 })

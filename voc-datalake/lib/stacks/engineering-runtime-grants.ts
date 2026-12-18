@@ -180,6 +180,23 @@ function grantIssueTriage(role: iam.IRole, workspaceBucket: s3.IBucket, agentsTa
   denyHardCapWrites(role, agentsTable);
 }
 
+/** A Kiro key's models listings in voc-agents (7.615.00, slice D2b-2: `KIRO_LISTING#engineering` / `<listing id>`). */
+const KIRO_LISTING_PARTITIONS = 'KIRO_LISTING#*';
+
+/**
+ * A Kiro key's models listing (7.615.00, slice D2b-2: lambda/engineering/runtime/kiro_models_run.py), on the runtime's
+ * role: its one result row written to voc-agents, create-only (`PutItem` on `KIRO_LISTING#*` only, put with
+ * `attribute_not_exists`: no update, no delete, no other partition). The listing's lock is the Agents API's, on
+ * `SETTINGS#engineering`, which this role stays denied ({@link denyHardCapWrites}); its VM's start, exec, poll and end
+ * are the grants it already has (engineering-agentcore.ts), its Kiro session the launcher's.
+ */
+export function grantKiroListing(role: iam.IRole, agentsTable: dynamodb.ITable): void {
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'KiroListingRows', actions: ['dynamodb:PutItem'], resources: [agentsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [KIRO_LISTING_PARTITIONS] } },
+  }));
+}
+
 /**
  * 7.51.00, on the runtime's role: a run's row in its month's runs list kept current at its end (runtime/runs.py
  * RunStore._listed: GetItem and UpdateItem of those partitions only), and a child run's seeds (`seed_restart`:

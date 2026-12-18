@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-digest: dd1612ad69f63339a0abee3831a866e7fc8b2584f71a167138cded515fa0c1e0
+digest: ca513f4496dd37acfa9108d92192adf3afcc0a0cd76c8132bb4fc49cb44cb461
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 46489e50f90811404f99f38f46b82e12312cf818
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ E
 E     At index 0 diff: 1 != 2
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-============================== 1 failed in 4.90s ===============================
+============================== 1 failed in 4.77s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-============================== 1 passed in 5.51s ===============================
+============================== 1 passed in 5.16s ===============================
 ```
 
 ```
-============================== 1 passed in 5.58s ===============================
+============================== 1 passed in 5.22s ===============================
 ```
 
 ```
-============================== 1 passed in 5.67s ===============================
+============================== 1 passed in 5.09s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_b
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Refitted** by voc-eval2/1 at 46489e50f90811404f99f38f46b82e12312cf818: the Break above is the earlier one's rule on the code as 462e139dc left it (write_plan stores the plan but no longer records it on the task, its body now built first); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 2f0adac5 at 46489e50f90811404f99f38f46b82e12312cf818 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

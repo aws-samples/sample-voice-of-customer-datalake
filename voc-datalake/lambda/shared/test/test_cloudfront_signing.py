@@ -129,3 +129,33 @@ class TestSignatureVerifies:
         # The check is real: the same signature does not cover a different resource.
         with pytest.raises(InvalidSignature):
             public_key.verify(raw_signature, canned_policy(f'{url}x'), padding.PKCS1v15(), sha1)
+
+
+class TestWorkspaceObjectsAreSignedShort:
+    """7.615.00: a link to a workspace's object (its path under /ws/) lasts at most WORKSPACE_LINK_SECONDS, so a link
+    given just before the workspace's delete stops working within it; the deployment's keep their TTL."""
+
+    FROZEN = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def _expires_in(self, url: str, **sign_kwargs) -> int:
+        with patch('shared.cloudfront_signing.datetime') as mock_datetime:
+            mock_datetime.now.return_value = self.FROZEN
+            params = _signed_params(url, **sign_kwargs)
+        return int(params['Expires'][0]) - int(self.FROZEN.timestamp())
+
+    @pytest.mark.usefixtures("cdn_signing_configured")
+    @pytest.mark.parametrize('path', ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1.jpeg',
+                                      'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_1/drafts/d_1.html'],
+                             ids=['avatar', 'prototype-draft'])
+    def test_a_workspace_object_lasts_at_most_the_workspace_link(self, path):
+        from shared.scoped_keys import WORKSPACE_LINK_SECONDS
+
+        url = f'https://d111.cloudfront.net/{path}'
+        assert (self._expires_in(url), self._expires_in(url, ttl_seconds=600)) == (WORKSPACE_LINK_SECONDS, 600)
+
+    @pytest.mark.usefixtures("cdn_signing_configured")
+    def test_the_deployments_objects_keep_their_ttl(self, monkeypatch):
+        from shared.cloudfront_signing import FALLBACK_TTL_SECONDS
+
+        monkeypatch.delenv('CDN_SIGNED_URL_TTL_SECONDS', raising=False)
+        assert self._expires_in('https://d111.cloudfront.net/avatars/persona_1.jpeg') == FALLBACK_TTL_SECONDS

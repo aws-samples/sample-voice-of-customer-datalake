@@ -292,6 +292,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', TTL, 'engineering_setup_states', 'CONNECTIONS#default#SETUP', personal=True),
     # the engineering agents' hard cap and role models (engineering/settings.py): the deployment's, scope-free
     *_forms('voc-agents', KEPT, 'deployment_settings', 'SETTINGS#engineering', personal=True),
+    # (7.615.00) the Kiro key's models listings (engineering_kiro_listing.py ``LISTING_PK``): the deployment's key's,
+    # scope-free as the key is; each row the listed names and when, no person in it
+    *_forms('voc-agents', KEPT, 'deployment_settings', 'KIRO_LISTING#engineering'),
     # (personal: a scan's ``LAST`` names who asked for it, ``requested_by``; the settings rows their ``updated_by``)
     *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#', personal=True),
     # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker by

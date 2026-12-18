@@ -52,7 +52,7 @@ import type { FocusGroupOutcome, FocusGroupRunner } from './focus-group.js';
 import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
-import { resolveSessionOwner, type SessionOwner } from '../session/workspace-member.js';
+import { resolveSessionOwner, workspaceLiveCheck, type SessionOwner } from '../session/workspace-member.js';
 import { SHARED_SENTENCE, type WorkspaceSharing } from '../session/workspace-sharing.js';
 import { WORKSPACE_ID } from '../../lib/workspace-id.js';
 
@@ -290,6 +290,13 @@ async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScop
   }
 }
 
+/** The run's status read before each tool round (session/workspace-member.ts `workspaceLiveCheck`, 7.615.00); its
+ *  own function so `execute` stays within its complexity. */
+function liveCheckFor(persistence: SessionPersistence | undefined,
+  claims: CallerClaims): Pick<AssistantRunContext, 'workspaceLive'> {
+  return workspaceLiveCheck(persistence?.membership, claims);
+}
+
 /** Stop in the SPA (session/cancel.ts), for a run that saves its conversation. */
 function stopWatchFor(session: RunSession | undefined, input: { threadId: string; runId: string }): CancelWatch | undefined {
   return session === undefined
@@ -332,6 +339,9 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
     claims, isAdmin, page, props: { ...props, useWebSearch: webSearch }, modelId, emit: (e) => emitter.emit(e),
     projectAccess: new ProjectAccessLedger(),
     readScope,
+    // The workspace the request names, the one its start let it into (a member's, the same as its read scope's, or
+    // an entered platform admin's), read again before each tool round (session/workspace-member.ts, 7.615.00).
+    ...liveCheckFor(deps.sessions, claims),
     ...sharing,
     ...(limits.deadlineMs === undefined ? {} : { deadlineMs: limits.deadlineMs }),
   };

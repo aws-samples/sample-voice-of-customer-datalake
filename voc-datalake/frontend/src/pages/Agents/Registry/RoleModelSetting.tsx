@@ -61,6 +61,11 @@ function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: R
   return (
     <section aria-labelledby="role-model" className="card space-y-3">
       <h3 id="role-model" className="text-sm font-semibold text-text-strong">{t('registry.model.title')}</h3>
+      {/* The harness this deployment runs the role on, named with its line (7.615.00). */}
+      <div className="space-y-1">
+        <span className="badge badge-muted">{t(`modelChoice.harnessLabel.${card.runs_on}`)}</span>
+        <p className="text-[12px] text-muted">{t(`modelChoice.harnessLine.${card.runs_on}`)}</p>
+      </div>
       <ModelChoiceField label={t('registry.model.label')} defaultLabel={t('registry.model.default', { model: modelShortName(card.model) })}
         draft={draft} onChange={(next) => { setDraft(next); save.reset() }} harness={card.runs_on} enabled={enabled} creditPrice={creditPrice}
         refused={refused} retentionMode={retentionMode} disabled={save.isPending} />

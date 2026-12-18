@@ -190,9 +190,19 @@ def _card_problems(sources: Sources) -> Problems:
         found += [f'{where}: the broker lets role {role} make {op} now: move it into broker_ops'
                   for op in card.get('pending_broker_ops', []) if permitted(role, op)]
         found += [f'{where}: no eval case {case}' for case in card['evals'] if case not in cases]
+        found += _kiro_default_problems(where, card)
     found += [f'agents/{role}/agent.yaml: model {card["model"]["id"]} is not in ALLOWED_MODEL_IDS'
               for role, card in sources.cards.items() if card['model']['id'] not in ALLOWED_MODEL_IDS]
     return found
+
+
+def _kiro_default_problems(where: str, card: Mapping[str, Any]) -> Problems:
+    """(7.615.00) A launchable card names its Kiro main and backup (``model.kiro``), and its backup is another model:
+    a role falling back to its main would run no backup at all."""
+    kiro = card['model'].get('kiro')
+    if not kiro:
+        return [f'{where}: names no Kiro main and backup (model.kiro: {{main, backup}})']
+    return [f'{where}: its Kiro backup is its main ({kiro["main"]})'] if kiro['main'] == kiro['backup'] else []
 
 
 def _card_skill_problems(sources: Sources) -> Problems:

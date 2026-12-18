@@ -35,15 +35,20 @@ TWO COUPLINGS WORTH KNOWING
   public-access blocks) and the exposure is bounded by the TTL, but anyone with
   read access to those logs can replay a URL until it expires. Shortening
   CDN_SIGNED_URL_TTL_SECONDS shrinks that window.
-- The frontend never refreshes a URL on expiry. It does not need to today only
-  because the global TanStack `staleTime` is 30s (frontend/src/App.tsx) against a
-  1h TTL, and refetch-on-window-focus is on. If either the TTL drops below the
-  staleTime or that default changes, stale 403s become reachable — and the old
-  403->200 laundering that used to hide them is deliberately gone.
+- The frontend never refreshes a URL on expiry (prototypes aside, which re-sign
+  ahead of it, components/usePrototypeLinkRefresh.ts). It does not need to only
+  because every query that carries these URLs leaves its cache unused before
+  they expire (its family's `gcTime`, frontend/src/api/queryPolicies.ts: avatars
+  ride `standard`'s 5 min) and a view kept open refetches on focus, against the
+  TTL (1h; a workspace's object 15 min, shared/scoped_keys.py
+  WORKSPACE_LINK_SECONDS). If the TTL drops below a carrying family's gcTime, or
+  that family stops refetching on focus, stale 403s become reachable, and the
+  old 403->200 laundering that used to hide them is deliberately gone.
 """
 import os
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from botocore.signers import CloudFrontSigner
 from cryptography.hazmat.primitives import hashes, serialization
@@ -51,6 +56,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from shared.aws import get_secret
 from shared.logging import logger
+from shared.scoped_keys import link_seconds
 
 # Env is read inside the accessors below, not captured at import time, so tests
 # can set it with monkeypatch without reimporting the module (same reason
@@ -131,7 +137,9 @@ def sign_url(url: str, ttl_seconds: int | None = None) -> str | None:
         url: Absolute https URL on the distribution, e.g.
             https://d111.cloudfront.net/avatars/persona_1.jpeg
         ttl_seconds: Validity window; defaults to CDN_SIGNED_URL_TTL_SECONDS,
-            falling back to FALLBACK_TTL_SECONDS.
+            falling back to FALLBACK_TTL_SECONDS. A workspace's object
+            (a path under /ws/) gets at most shared/scoped_keys.py
+            WORKSPACE_LINK_SECONDS (7.615.00).
 
     Returns:
         Signed URL, or None if it could not be signed.
@@ -149,9 +157,9 @@ def sign_url(url: str, ttl_seconds: int | None = None) -> str | None:
         )
         return None
 
-    expires_at = datetime.now(UTC) + timedelta(
-        seconds=ttl_seconds if ttl_seconds is not None else _default_ttl_seconds()
-    )
+    seconds = ttl_seconds if ttl_seconds is not None else _default_ttl_seconds()
+    # A workspace's object (its path ``/ws/{ws}/...``, as its key) is signed for at most WORKSPACE_LINK_SECONDS.
+    expires_at = datetime.now(UTC) + timedelta(seconds=link_seconds(urlsplit(url).path.lstrip('/'), seconds))
     try:
         return _signer().generate_presigned_url(url, date_less_than=expires_at)
     except Exception as e:

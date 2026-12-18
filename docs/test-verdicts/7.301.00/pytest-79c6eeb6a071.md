@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_session_under_as_header_is_refused_as_a_session_that_exists_nowhere[close]
-digest: 146dd4ac364bc4824116c642973df1541901e85d83a679a21a84c5f967e8e117
+digest: 99e5f4e64572d8e0cec48d8d57ed71195a77a113d0f85da7d4ff442abd01dd49
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -80,18 +80,12 @@ E
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_session_under_as_header_is_refused_as_a_session_that_exists_nowhere[close]
-========================= 1 failed, 1 warning in 0.84s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
 
 After `ballots_handler.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
-```
 
 ```
 collected 1 item
@@ -102,10 +96,14 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
 
 ## Reasons
 
@@ -124,3 +122,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.301.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry moved this test's digest. The Break is the earlier verdict's own three walls, applied to the file as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.301.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.301.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (2 hunks). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

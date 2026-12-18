@@ -523,7 +523,8 @@
     "models": "Modelos de los roles",
     "connections": "Conexiones de GitHub",
     "advanced": "Avanzado",
-    "appFeedback": "Feedback en la app"
+    "appFeedback": "Feedback en la app",
+    "kiro": "Kiro CLI"
   },
   "title": "Configuración",
   "users": {
@@ -1185,7 +1186,10 @@
       "spendHint": "El presupuesto mensual de cada flujo y lo que cuestan las ejecuciones",
       "setup": "Guía de configuración",
       "setupHint": "Los pasos antes de la primera ejecución de ingeniería"
-    }
+    },
+    "kiroPick": "En Kiro: {{main}}, respaldo {{backup}}",
+    "kiroMainOnly": "En Kiro: {{main}} (su modelo de respaldo no está en la lista)",
+    "kiroNotListed": "En Kiro: ni {{main}} ni {{backup}} están en la lista de esta clave, así que se ejecuta en el arnés nativo"
   },
   "search": {
     "titles": {
@@ -1234,7 +1238,8 @@
       "connections": "GitHub, GitHub App, repositorio, conexión, instalar, issues, token detallado, token de acceso personal, fork",
       "spend": "coste, gasto, presupuesto, límite, facturación",
       "preferences": "idioma, tema, mis preferencias, modo oscuro",
-      "appFeedback": "feedback en la app, comentarios en la app, microfeedback, pulgares, útil, qué falta, voc_app"
+      "appFeedback": "feedback en la app, comentarios en la app, microfeedback, pulgares, útil, qué falta, voc_app",
+      "kiro": "Kiro, Kiro CLI, clave de API, clave, modelos, lista"
     }
   },
   "appFeedback": {
@@ -1289,5 +1294,34 @@
     "sessionMinutes": "Sesión más larga (min)",
     "dailySessions": "Sesiones por persona y día",
     "model": "Modelo"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "La clave de API de Kiro del despliegue, con la que se ejecutan los agentes en Kiro CLI. Se guarda solo para escritura: una vez guardada no se vuelve a mostrar, solo sus cuatro últimos caracteres.",
+    "set": "Guardada (…{{last4}})",
+    "notSet": "No guardada",
+    "keyLabel": "Clave de API de Kiro",
+    "placeholder": "Pega la clave de API de Kiro",
+    "replacePlaceholder": "Pega una clave nueva para sustituir la guardada",
+    "save": "Guardar clave",
+    "remove": "Quitar clave",
+    "saved": "Clave guardada",
+    "removed": "Clave quitada",
+    "invalidKey": "Una clave de API de Kiro tiene de 16 a 4.096 caracteres, sin espacios.",
+    "saveFailed": "No se pudo guardar la clave. Inténtalo de nuevo.",
+    "removeFailed": "No se pudo quitar la clave. Inténtalo de nuevo.",
+    "removeTitle": "¿Quitar la clave de API de Kiro?",
+    "removeMessage": "La clave se elimina de este despliegue, quienquiera que la guardara, y su lista de modelos se descarta. Todos los roles se ejecutan entonces en el arnés nativo hasta que se guarde otra clave.",
+    "storedBy": "Guardada por {{who}} el {{when}}",
+    "removedBy": "Quitada por {{who}} el {{when}}",
+    "listed": "Los modelos de esta clave, listados el {{when}}:",
+    "listedLabel": "Los modelos de esta clave",
+    "notListed": "Los modelos de esta clave aún no se han listado, así que todos los roles se ejecutan en el arnés nativo.",
+    "namesNote": "Los nombres de modelo de Kiro no están verificados desde la lista del 14/12: un rol cuyos dos modelos no nombra la lista de esta clave, escritos así, se queda en el arnés nativo.",
+    "unread": "No se pudo leer la clave de Kiro.",
+    "refresh": "Actualizar modelos",
+    "refreshing": "Obteniendo los modelos de esta clave: tarda unos minutos, 15 como máximo.",
+    "listingUnread": "La última consulta no leyó ningún modelo ({{reason}}), así que cada rol se ejecuta en el entorno nativo.",
+    "refreshFailed": "No se pudieron obtener los modelos. Inténtalo de nuevo."
   }
 }

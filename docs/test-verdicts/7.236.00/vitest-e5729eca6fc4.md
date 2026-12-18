@@ -1,12 +1,12 @@
 ---
 item: 7.236.00
 test: voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::preconditions, fallbacks and admin gating > how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed) > a write the API could not take (unavailable) carries the exact write it sent
-digest: ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b
+digest: 4ac9e818127282e57e5a1bda0f0468f1f9d9491a8dd1a2a8623cb039f6647451
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 71a653659
-tree: c6e757b962b3f5928672a010b57fc91e22daebc6
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A write the API could not take (unavailable) is final, with no write carried.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/write-step.ts b/voc-datalake/lambda/stream/src/plan-step/write-step.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/write-step.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/write-step.ts
-@@ -153,7 +153,7 @@
+@@ -157,7 +157,7 @@
      return result.status === 'failed' ? finalFailure(result.error) : result;
    } catch (error) {
      if (error instanceof WriteRequestError) return finalFailure(`The write could not be built: ${error.message}`);
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/plan-step/write-step.ts b/voc-datala
 ## Red
 
 ```
-       × a write the API could not take (unavailable) carries the exact write it sent 15ms
+       × a write the API could not take (unavailable) carries the exact write it sent 13ms
  Test Files  1 failed (1)
       Tests  1 failed | 53 skipped (54)
  FAIL  src/plan-step/run-step.test.ts > preconditions, fallbacks and admin gating > how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed) > a write the API could not take (unavailable) carries the exact write it sent
@@ -68,14 +68,12 @@ AssertionError: expected { status: 'failed', …(3) } to strictly equal { status
  ❯ src/plan-step/run-step.test.ts:310:56
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `write-step.ts` was copied back and compared byte-identical to the staged file:
+After `write-step.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/plan-step/run-step.test.ts > preconditions, fallbacks and admin gating > how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed) > a write the API could not take (unavailable) carries the exact write it sent 10ms
+ ✓ src/plan-step/run-step.test.ts > preconditions, fallbacks and admin gating > how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed) > a write the API could not take (unavailable) carries the exact write it sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 53 skipped (54)
 ```
@@ -101,3 +99,4 @@ After `write-step.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (a write the API could not take (unavailable) is final, with no write carried), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

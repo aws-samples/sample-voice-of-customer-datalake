@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00)
-digest: 2d462f344d563ca190cd8ad761a7313f95b37a5e84ab1fc827e7b15bdb83f040
+digest: 6ddccb5a34bc3bb8724a3d1df49ccd0de495d2c41e0bdec1cc65c5b727b1c9ce
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,32 +35,25 @@ The Try again button kept, pressable, beside the access check's status while the
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
-@@ -105,1 +105,1 @@
--          <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
-+          <><p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>{pending && <button type="button" onClick={retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>}</>
+@@ -111,1 +111,1 @@
+-      <AccessNote failed={failed} retry={retry} failedText={t('defaultAccessFailed')}
++      <AccessNote failed={failed || pending} retry={retry} failedText={t('defaultAccessFailed')}  // voc-eval2 refit
 ```
 
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (30 tests | 1 failed | 29 skipped) 128ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (42 tests | 1 failed | 41 skipped) 5113ms
    ❯ SourceErasurePanel once moved (6)
-     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 127ms
+     × shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 5111ms
  Test Files  1 failed (1)
-      Tests  1 failed | 29 skipped (30)
+      Tests  1 failed | 41 skipped (42)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00)
-AssertionError: expected [ 'status', null, …(2) ] to strictly equal [ 'status', null, null, 1 ]
-- Expected
-+ Received
--   null,
-+   <button
-+     class="btn btn-secondary"
-+     type="button"
-+   >
-+     Try again
-+   </button>,
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:251:28
+TestingLibraryElementError: Unable to find an element with the text: Checking your access to the default workspace…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:302:37
 ```
 
 The failure is the test's own expectation, shown above.
@@ -70,21 +63,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 134ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 126ms
  Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
-```
-
-```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 133ms
- Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ```
  ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 128ms
  Test Files  1 passed (1)
-      Tests  1 passed | 29 skipped (30)
+      Tests  1 passed | 41 skipped (42)
+```
+
+```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > shows Try again's read running as the access check, its button gone until it answers, one read (7.611.00) 125ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 41 skipped (42)
 ```
 
 ## Reasons
@@ -101,4 +94,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree fac0c80e at 227b080bbdb46ed9154653cc253ee8b0c3c85336 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at 2038bc33e: the Break above is the earlier one's rule on the code as 7.615.00 left it (Try again's button kept while its read runs: `AccessNote` holds the note and the button now, so the read running is drawn as the failure with its button); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

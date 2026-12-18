@@ -13,13 +13,15 @@
  * schedule on. A source with no schedule of its own (a Web Reviews page, a form)
  * gets the static text only.
  *
- * Once the deployment has moved into default it erases default's own source, sent naming default whichever workspace
- * the admin is in, its picker and jobs read there too (7.606.00, (e4)'s follow-up: erasureScope.ts); a caller who is
- * not one of default's admins is told so, and nothing is sent.
+ * In a workspace other than default it erases that workspace's own source, for its admins, and before the move a
+ * deployment admin may pick the deployment's own data instead (7.615.00: erasureScope.ts); a caller who may do
+ * neither is told so, and nothing is sent. Inside default, once the deployment has moved into default, it erases
+ * default's own source, sent naming default, its picker and jobs read there too (7.606.00, (e4)'s follow-up); a caller
+ * who is not one of default's admins is told so, and nothing is sent.
  *
  * @module components/SourcesManager/SourceErasurePanel
  */
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
@@ -35,6 +37,9 @@ import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadg
 import { errorReason, useErasableSources, useErasableSourcesUnread, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
 import { readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceRefusal } from './erasureScope'
+import { currentWorkspace, useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useIsAdmin } from '../../store/authStore'
+import { DEFAULT_WORKSPACE_SLUG } from '../../workspace/workspacePath'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 
 type Phase = NonNullable<ErasureJob['phase']>
@@ -89,25 +94,106 @@ function JobProgress({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly E
 export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: readonly SourceProfile[] }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const moved = useDeploymentMoved()
-  const { scope, pending, failed, retry } = useWholeSourceScope()
+  const current = useCurrentWorkspace()
+  const { scope, inWorkspace, choices = [], pending, failed, retry } = useWholeSourceScope()
+  const [pickedDeployment, setPickedDeployment] = useState(false)
   useMoveReadOnFocus()
+  if (inWorkspace === true) {
+    return (
+      <WorkspaceSourceErasure profiles={profiles} name={current?.name ?? ''} choices={choices} pending={pending}
+        failed={failed} retry={retry} pickedDeployment={pickedDeployment} onPick={setPickedDeployment} />
+    )
+  }
   if (scope === null) {
     // Once moved, only default's admins erase a whole source (there): say so, read and send nothing. When the
     // caller's workspaces could not be read, say that instead, with a way to read them again (7.610.00).
     return (
-      <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
-        {failed ? (
-          <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
-            <span>{t('defaultAccessFailed')}</span>
-            <button type="button" onClick={retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>
-          </div>
-        ) : (
-          <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
-        )}
-      </ErasureSection>
+      <AccessNote failed={failed} retry={retry} failedText={t('defaultAccessFailed')}
+        status={t(pending ? 'loadingDefault' : 'notDefaultsAdmin')} />
     )
   }
-  return <SourceErasureForm profiles={profiles} scope={scope} inDefault={moved} />
+  return <SourceErasureForm profiles={profiles} scope={scope} note={moved ? t('inDefault') : null} />
+}
+
+/** The panel while the caller's access is not settled: a failed read, said with Try again; else what is known. */
+function AccessNote({ failed, retry, failedText, status }: Readonly<{
+  failed: boolean
+  retry: () => void
+  failedText: string
+  status: string
+}>) {
+  const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
+  return (
+    <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
+      {failed ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
+          <span>{failedText}</span>
+          <button type="button" onClick={retry} className="btn btn-secondary">{t('retryDefaultAccess')}</button>
+        </div>
+      ) : (
+        <p role="status" className="text-xs text-muted">{status}</p>
+      )}
+    </ErasureSection>
+  )
+}
+
+/**
+ * The panel in a workspace other than default (7.615.00): while the caller's role there is read, said so; a failed
+ * read, said so with Try again; no scope they may pick, said so (only its admins, nothing sent); else the form, with a
+ * choice between the workspace's own and, before the move, the deployment's own data for a deployment admin
+ * (erasureScope.ts `workspaceSourceChoices`), the workspace's first.
+ */
+function WorkspaceSourceErasure({
+  profiles, name, choices, pending, failed, retry, pickedDeployment, onPick,
+}: Readonly<{
+  profiles: readonly SourceProfile[]
+  name: string
+  choices: readonly HeaderScope[]
+  pending: boolean
+  failed: boolean
+  retry: () => void
+  pickedDeployment: boolean
+  onPick: (deployment: boolean) => void
+}>) {
+  const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
+  const [first] = choices
+  if (failed || pending || first === undefined) {
+    return (
+      <AccessNote failed={failed} retry={retry} failedText={t('workspaceAccessFailed', { name })}
+        status={pending ? t('loadingWorkspace', { name }) : t('notWorkspaceAdmin', { name })} />
+    )
+  }
+  const scope = choices.length > 1 && pickedDeployment ? 'deployment' : first
+  const own = typeof scope === 'object'
+  // Each choice says where it erases, in the form and its dialog (the deployment's only when it is picked).
+  const note = own ? t('inWorkspace', { name }) : t('inDeploymentChoice')
+  return (
+    <SourceErasureForm profiles={profiles} scope={scope} note={note}
+      picker={choices.length > 1 ? <ScopePicker name={name} deployment={!own} onPick={onPick} /> : null} />
+  )
+}
+
+/** The choice between the workspace's own whole source and, before the move, the deployment's own data. */
+function ScopePicker({ name, deployment, onPick }: Readonly<{
+  name: string
+  deployment: boolean
+  onPick: (deployment: boolean) => void
+}>) {
+  const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
+  const group = useId()
+  return (
+    <fieldset className="space-y-1">
+      <legend className="text-xs font-medium text-text mb-1">{t('scopeLabel')}</legend>
+      <label className="flex items-center gap-2 text-xs text-text">
+        <input type="radio" name={group} checked={!deployment} onChange={() => onPick(false)} />
+        {t('scopeWorkspace', { name })}
+      </label>
+      <label className="flex items-center gap-2 text-xs text-text">
+        <input type="radio" name={group} checked={deployment} onChange={() => onPick(true)} />
+        {t('scopeDeployment')}
+      </label>
+    </fieldset>
+  )
 }
 
 /** The source as chosen in the scope it was chosen in (7.613.00): in another scope (the move read under the form)
@@ -138,18 +224,23 @@ function useScopedSourceReads(scope: HeaderScope, pageProfiles: readonly SourceP
   return { status, profiles: named ? scopedProfiles : pageProfiles }
 }
 
-function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonly<{
+function SourceErasureForm({ profiles: pageProfiles, scope, note, picker }: Readonly<{
   profiles: readonly SourceProfile[]
-  /** Where it goes: the deployment's, or default by its id once moved (erasureScope.ts). */
+  /** Where it goes: the deployment's, default by its id once moved, or the current workspace's own
+   *  (erasureScope.ts). */
   scope: HeaderScope
-  inDefault: boolean
+  /** What the form and its dialog say of where it erases: default's once moved, a workspace's own (7.615.00), or
+   *  nothing. */
+  note: string | null
+  /** The choice of scope, in a workspace other than default when there are two (7.615.00). */
+  picker?: ReactNode
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const selectId = useId()
   const [source, setSource] = useSourceChosenIn(scope)
   // The scope and source the confirmation was drawn for, while it is open: what the dialog said, whatever the form
   // becomes under it (a focus read can flip the move while it is open).
-  const [confirming, setConfirming] = useState<{ scope: HeaderScope; source: string } | null>(null)
+  const [confirming, setConfirming] = useState<{ scope: HeaderScope; source: string; note: string | null } | null>(null)
   const [startedId, setStartedId] = useState<string | null>(null)
   const { data: sources = [] } = useErasableSources(scope)
   const listRead = useErasableSourcesUnread(scope)
@@ -157,16 +248,24 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
   const { status, profiles } = useScopedSourceReads(scope, pageProfiles)
   const started = jobs.find((job) => job.job_id === startedId)
   const queryClient = useQueryClient()
+  const deploymentAdmin = useIsAdmin()
   // The move as the server says it now (7.613.00: readMoveAgain, wholeSourceStart): a page whose scope changed since
   // its dialog was drawn sends nothing and says why, drawn again with the scope now; so does a caller who is not one
   // of default's admins.
   const start = useStartErasure(async ({ drawn, confirm, legalBasis }: {
-    drawn: { scope: HeaderScope; source: string }; confirm: string; legalBasis: string
+    drawn: { scope: HeaderScope; source: string; note: string | null }; confirm: string; legalBasis: string
   }) => {
-    const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), drawn.scope)
-    // Each refusal's own literal key, so the locale audit (ts_locale_keys) sees both reached.
+    const current = currentWorkspace()
+    const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), drawn.scope, current, deploymentAdmin)
+    // Each refusal's own literal key, so the locale audit (ts_locale_keys) sees each reached. In a workspace other than
+    // default the form drawn again is its own erasure (7.615.00), never default's.
+    const ownWorkspace = current !== null && current.slug !== DEFAULT_WORKSPACE_SLUG
+    if (refusal === 'scopeChanged' && ownWorkspace) {
+      throw new Error(t('scopeChangedInWorkspace', { name: current.name }))
+    }
     if (refusal === 'scopeChanged') throw new Error(t('scopeChanged'))
     if (refusal === 'notDefaultsAdmin') throw new Error(t('notDefaultsAdmin'))
+    if (refusal === 'notWorkspaceAdmin') throw new Error(t('notWorkspaceAdmin', { name: current?.name ?? '' }))
     return sourceProfilesApi.startSourceErasure({ source: drawn.source, confirm, legalBasis }, drawn.scope)
   }, {
     onAccepted: (job) => {
@@ -178,7 +277,8 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
 
   return (
     <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
-      {inDefault && <p className="text-xs text-muted">{t('inDefault')}</p>}
+      {picker}
+      {note !== null && <p className="text-xs text-muted">{note}</p>}
       {listRead.unread && (
         // The list could not be read (7.613.00): said so, with a way to read it again, never "no sources".
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text">
@@ -196,7 +296,8 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
               {sources.map((id) => <option key={id} value={id}>{sourceLabel(id, profiles)}</option>)}
             </select>
           </div>
-          <button type="button" onClick={() => setConfirming({ scope, source })} disabled={source === '' || start.isPending}
+          <button type="button" onClick={() => setConfirming({ scope, source, note })}
+            disabled={source === '' || start.isPending}
             className="btn btn-danger">
             <Trash2 size={14} aria-hidden="true" /> {t('start')}
           </button>
@@ -206,7 +307,7 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
       {started !== undefined && <JobProgress job={started} jobs={jobs} />}
       {confirming !== null && (
         <DeleteSourceDataDialog source={confirming.source} scheduleOn={isScheduleOn(status, confirming.source)}
-          isPending={start.isPending} onCancel={() => setConfirming(null)}
+          scopeNote={confirming.note} isPending={start.isPending} onCancel={() => setConfirming(null)}
           onConfirm={(typed, legalBasis) => start.mutate({ drawn: confirming, confirm: typed, legalBasis })} />
       )}
     </ErasureSection>

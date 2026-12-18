@@ -45,6 +45,16 @@ const retentionMode = z.string().min(1).catch('unknown')
 /** (7.58.00) USD per Kiro credit: 0 to 10, as the stack takes it (`-c engineeringKiroCreditPrice`). */
 const creditPrice = z.number().min(0).max(10).nullable().catch(null)
 
+/** (7.615.00) A role's Kiro main and backup (the card's `kiro`). */
+const KiroPickSchema = z.object({
+  defaults: z.object({ main: z.string(), backup: z.string() }),
+  main: maybeText,
+  backup: maybeText,
+  not_listed: names,
+  on_kiro: z.boolean().catch(false),
+  listed_at: maybeText,
+})
+
 /** The skill a card runs: the store's version the scope resolves to, or the role's bundled template. */
 const SkillSchema = z.object({
   source: z.enum(['store', 'template']).catch('store'),
@@ -110,6 +120,10 @@ const CardSchema = z.object({
   model_choice_updated_by: maybeText,
   /** (7.58.00) The harness this deployment runs its role on (`-c engineeringHarness`). */
   runs_on: z.enum(['native', 'kiro']).catch('native'),
+  /** (7.615.00) Its role's Kiro main and backup under the key's stored listing (engineering/kiro_models.py): its card's
+   *  defaults, the two the listing has (null when not), the defaults it does not list and when the key was listed;
+   *  null for a role with no Kiro defaults (the coach) or an answer without it. */
+  kiro: KiroPickSchema.nullable().catch(null),
 })
 export type RegistryCard = z.output<typeof CardSchema>
 

@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_the_list_reads_the_scopes_profiles_once_for_both_lists
-digest: 885ed25d7075715fddb4b701da214e89989cc646aca0adf70f1ba6a1d8825e7f
+digest: a158eef63ed2280f7c99eee5bfa21f50a1e92dc2b247c5407100b271f849051d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
-tree: 16b65fbaad249265846f20a8538b88377f28854b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The strict list reading the profiles again. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -3066,1 +3066,1 @@
+@@ -3070,1 +3070,1 @@
 -            'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
 +            'sources': _whole_sources(scope, _listed_profile_ids(scope)) if whole_source_in(context, _configured_table()) else [],
 ```
@@ -44,31 +44,31 @@ The strict list reading the profiles again. In the scratch tree:
 
 ```
 _________ test_the_list_reads_the_scopes_profiles_once_for_both_lists __________
-<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:169: in test_the_list_reads_the_scopes_profiles_once_for_both_lists
+<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:171: in test_the_list_reads_the_scopes_profiles_once_for_both_lists
     assert (read.call_count, answer['sources'], answer['person_sources']) == (
 E   AssertionError: assert (2, ['web_ret...example_air']) == (1, ['web_ret...example_air'])
 E     
 E     At index 0 diff: 2 != 1
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_the_list_reads_the_scopes_profiles_once_for_both_lists
-============================== 1 failed in 2.03s ===============================
+============================== 1 failed in 1.93s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_the_list_reads_the_scopes_profiles_once_for_both_lists
-============================== 1 passed in 1.98s ===============================
+============================== 1 passed in 1.94s ===============================
 ```
 
 ```
-============================== 1 passed in 2.01s ===============================
+============================== 1 passed in 1.92s ===============================
 ```
 
 ```
-============================== 1 passed in 1.98s ===============================
+============================== 1 passed in 1.92s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -11,11 +11,14 @@ from engineering.runtime.harness.effort import CLAUDE_EFFORT
 
 #: The one kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh, at its published
 #: sha256), and the version the harness accepts (``kiro.check``; the launch's argv names it: runtime/harness_switch.py).
-#: 7.58.01: 3.5.0 (3.4.0 before), the version the credit meter's v3 ``turn_completion`` was checked on live: its
-#: kirocli-aarch64-linux-musl.tar.gz sha256 6b931d7c…4db1 and size 137,581,264 as https://prod.download.cli.kiro.dev/
-#: stable/index.json lists them (read 2026-11-20, where the 3.4.0 pin's came from too), the download's own sha256 the
-#: same, its BUILD-INFO ``BUILD_VERSION=3.5.0``.
-KIRO_CLI_VERSION: Final = '3.5.0'
+#: 7.615.00: 3.12.0 (the owner's 2026-12-17 21:50, "do the bump and thats it": a pin, no self-update and no job
+#: proposing bumps; 3.5.0 since 7.58.01, 3.4.0 before): its kirocli-aarch64-linux-musl.tar.gz sha256 8a2cb33e…400e and
+#: size 140,363,521 as https://prod.download.cli.kiro.dev/stable/index.json lists them (read by the Mac VoC 2026-12-17
+#: ~21:50, the index's 3.5.0 entry still the old pin exactly). Within the owner's "3.10.3 or later": API-key sessions
+#: take the key owner's fallback models (a V3 session only: every launch names ``--agent-engine=v3``), and the
+#: transcript names the model that answered each turn. Not yet run with a key: the first live session and listing on
+#: b- are its check (the credit meter's v3 ``turn_completion`` was last checked live on 3.5.0, kiro.py).
+KIRO_CLI_VERSION: Final = '3.12.0'
 #: The deployment's key parameter: ``/voc/engineering-kiro/api-key``, or ``/<prefix>-voc/…`` on a prefixed one (7.58.00:
 #: beside the connections' ``/voc/engineering/``, outside every grant on it; lib/stacks/engineering-kiro.ts). The old
 #: ``/voc/engineering/_kiro/api-key`` is refused: the launch says no key parameter is named.
@@ -25,8 +28,11 @@ KEY_PARAMETER_RE: Final = re.compile(r'/(?:[a-z0-9][a-z0-9-]{0,40}-)?voc/enginee
 CLAUDE_MODEL_RE: Final = re.compile(
     r'(?:[a-z]+\.)?anthropic\.claude-(opus|sonnet|haiku)-(\d+)(?:-(\d))?(?:-\d{8}-v\d+:\d+)?\Z')
 #: (7.58.00) The named model choices (``model_choice.py``) by Kiro's names: ``auto`` is Kiro choosing per task.
+#: (7.615.00) These names, and the cards' Kiro defaults (``model.kiro``), are unverified since the 3.10.2 listing of
+#: 12-14: a key's listing is matched by them exactly (engineering/kiro_models.py), so a name the listing spells
+#: otherwise keeps its role native until this map's line is fixed (voc-lead's 2026-12-18 04:55).
 #: (7.607.00) ``sol``, ``terra``, ``luna``: GPT 5.6 by the names ``kiro-cli chat --list-models`` gives them (kiro-cli
-#: 3.10.2, 2026-12-14; whether the pinned 3.5.0 lists them is not checked: Kiro checks the model when the
+#: 3.10.2, 2026-12-14; whether the pinned 3.12.0 lists them is not checked: Kiro checks the model when the
 #: session starts, and refuses one it does not offer, ``harness/kiro.py`` ``ModelRefused``). Kiro-only
 #: (``model_choice.KIRO_ONLY``). Fable is never one (``model_choice.native_only``).
 KIRO_CHOICES: Final = {'auto': 'auto', 'opus': 'claude-opus-5.5', 'sonnet': 'claude-sonnet-5.5',

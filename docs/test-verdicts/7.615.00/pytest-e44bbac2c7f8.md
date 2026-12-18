@@ -1,0 +1,85 @@
+---
+item: 7.615.00
+test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments
+digest: 84130102f20710710bd3f8f8d6d7d6ae11bf7d4aa3cd3a9a836257c3349cea45
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-d/author
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The Kiro CLI harness, end to end: a deployment's Kiro key stored from the app (an SSM SecureString the API writes and never reads back), read only by a Kiro session under a policy of its own launch;…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-mp-work's tree (2038bc33e with 7.615.00 applied, unstaged) at 2038bc33e9628ea472cf609b529ced0d01eb6737 (tree 94c6cc19), the gate's own pinned command. The author's tree was not edited.
+
+## Break
+
+Another workspace's job held to default's checks (my pre-judge's break td382 w5). In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/jobs/retention/handler.py
++++ b/voc-datalake/lambda/jobs/retention/handler.py
+@@ -625,2 +625,2 @@
+-        if not _names_default(scope.ws, listing, aggregates):
+-            return scope
++        if False:
++            return scope
+```
+
+## Red
+
+```
+_ test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments _
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:153: in test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments
+    assert (result['status'], result['deleted_items']) == ('completed', 1)
+E   AssertionError: assert ('failed', 0) == ('completed', 1)
+E     
+E     At index 0 diff: 'failed' != 'completed'
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments
+============================== 1 failed in 1.17s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_another_workspaces_job_clears_its_own_source_and_leaves_defaults_and_the_deployments
+============================== 1 passed in 1.16s ===============================
+```
+
+```
+============================== 1 passed in 1.23s ===============================
+```
+
+```
+============================== 1 passed in 1.23s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the test pins one of 7.615.00 (the engineering agents on Kiro: a key, its models' listing, the sessions; a workspace's own whole-source erasure)'s rules, the one the break above breaks (another workspace's job held to default's checks (my pre-judge's break td382 w5)).
+- **real_path**: it drives the product's own code (handler.py) with only its store, clock, process or
+  transport faked by the test's own fakes; what it asserts is that code's answer.
+- **fails_on_break**: with the break above it fails at its own assertion: its own assertion fails on the break (the Red below).
+- **not_tautology**: the expected values are the test's literals or the product's own constants, not values the code
+  under test computes for itself; the break changes only the product line above.
+- **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
+- **runs_in_gate**: a pytest test the gate's own command runs, named by itself.

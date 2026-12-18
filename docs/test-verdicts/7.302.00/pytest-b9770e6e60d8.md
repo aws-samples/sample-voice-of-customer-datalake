@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit
-digest: 21583afa95fb0c9a5b8f6d1524464da503bafdc62dfdd6802c2112706939770a
+digest: 7964ce0d5a36b4f8ea34e04997ca9eedfd162bfd4835a608a148a67034d2ebc5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The read's admin view goes through `admin_bypass`, which audits a platform admin's elevation, instead of `shows_admin_bypass`.
+A workspace read never shows the library admin's view (`_shows_admin` answers False).
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalake/lambda/shared/company_personas_routes.py
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalak
      if scope.workspace is None:
          return acts_as_admin(caller)
 -    return not caller.delegated and project_access.shows_admin_bypass(caller, scope.membership)
-+    return not caller.delegated and project_access.admin_bypass(caller, scope.membership)
++    return False  # voc-eval break
  
  
  def _writable_library() -> None:
@@ -62,12 +62,11 @@ diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:274: in test_the_admins_view_is_shown_without_the_elevations_audit
-voc-datalake/lambda/shared/company_personas_routes.py:125: in _shows_admin
-voc-datalake/lambda/api/test/test_company_personas_workspace.py:269: in <lambda>
-voc-datalake/lambda/api/test/test_company_personas_workspace.py:269: in <genexpr>
-E   AssertionError: audited
+E   assert False is True
+E    +  where False = <function _shows_admin at 0xfe3dc105b8a0>(namespace(delegated=False))
+E    +    where <function _shows_admin at 0xfe3dc105b8a0> = company_personas_routes._shows_admin
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit
-========================= 1 failed, 1 warning in 0.70s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -77,22 +76,20 @@ After `company_personas_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 1.50s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -109,3 +106,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.302.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.302.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.302.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier Break (admin_bypass in place of shows_admin_bypass) now stops in the test's own audit fake inside the product call, before the test's check, so it is re-recorded on a break of the same rule that the test asserts.

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lib/stacks/engineering-runtime.test.ts::with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00)
-digest: edebde80f270763c9762f9161c47fc931400d176af2fc807b14e5f3896ba1547
+digest: 247009a2a84281da04e6e98d9eb599e3da7051508582b6e033712635e6745f0c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The agents' own model is granted only where -c engineeringModelPrices prices it,
 ```diff
 --- a/voc-datalake/lib/stacks/engineering-runtime-grants.ts
 +++ b/voc-datalake/lib/stacks/engineering-runtime-grants.ts
-@@ -412,1 +412,1 @@
+@@ -429,1 +429,1 @@
 -  return AGENT_ONLY_MODEL_IDS.filter((id) => DEFAULT_PRICED_AGENT_MODEL_IDS.includes(id) || id in priced);
 +  return AGENT_ONLY_MODEL_IDS.filter((id) => id in priced);  // voc-eval2 break
 ```
@@ -43,10 +43,10 @@ The agents' own model is granted only where -c engineeringModelPrices prices it,
 ## Red
 
 ```
- ❯ lib/stacks/engineering-runtime.test.ts (90 tests | 1 failed | 89 skipped) 1920ms
+ ❯ lib/stacks/engineering-runtime.test.ts (90 tests | 1 failed | 89 skipped) 1853ms
    ❯ with -c engineeringAgents=true (85)
      ❯ the learning loop (a run's retrospective, lambda/engineering/learning/) (25)
-       × grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 8ms
+       × grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 89 skipped (90)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -63,13 +63,13 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 4ms
+ ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 89 skipped (90)
 ```
 
 ```
- ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 4ms
+ ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 89 skipped (90)
 ```
@@ -90,3 +90,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

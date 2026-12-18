@@ -1,12 +1,12 @@
 ---
 item: 7.506.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
-digest: 2fac65250fd0886bc599d7794bb9607f1f99bba634602b556ce1628de321b0d0
+digest: 711dac1cbc750c7156e5deec1566cc1a294cd223190b68222a5b45bfdcc1fcf7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -28,21 +28,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/jobs/retention/handler.py`, `if walk.run.get('workspace_id'):` became `if False:  # voc-eval3 break`. In my scratch tree at train 35's frozen sha (033a5de5f) with the landing fix staged (tree 44e0391e, the staged file copied in and checked equal to the index); restored and checked byte for byte.
+A workspace's board erasure walks the deployment's place instead of its own (`place = _named_scope(walk)` became `place = None`).
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1002,7 +1002,7 @@
-     job by its Scan (every place's rows), a job that names a workspace by that workspace's listing alone (7.506.00)."""
+@@ -1049,7 +1049,7 @@
      table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
      eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
--    if walk.run.get('workspace_id'):
-+    if False:  # voc-eval3 break
-         place = _named_scope(walk)
+     if walk.run.get('workspace_id'):
+-        place = _named_scope(walk)
++        place = None  # voc-eval break
          return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.workspace_page(table, place, value, at),
                              eraser.tombstones, eraser.erase, boards.listing_position)
+     return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
 ```
 
 ## Red
@@ -50,17 +50,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:88: in test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
-voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:60: in _erase
-voc-datalake/lambda/jobs/retention/handler.py:1403: in handle_event
-voc-datalake/lambda/jobs/retention/handler.py:1449: in _invocation
-voc-datalake/lambda/jobs/retention/handler.py:1546: in _run
-voc-datalake/lambda/jobs/retention/handler.py:1336: in _walk_phases
-voc-datalake/lambda/jobs/retention/handler.py:1009: in _erase_from_boards
-voc-datalake/lambda/jobs/retention/handler.py:789: in _erase_pages
-voc-datalake/lambda/jobs/retention/handler.py:730: in _walk
-E   AssertionError: a workspace job read a Scan
+voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:93: in test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
+E   AssertionError: assert (None, None) == ('rhea@exampl...', 'Reporter')
+E     
+E     At index 0 diff: None != 'rhea@example.com'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -70,22 +66,20 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 1.21s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +88,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [1
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.506.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict's Break (the workspace branch skipped) now stops at the conftest's Scan guard before this test's own check, so it is re-recorded on this one, of the same rule.

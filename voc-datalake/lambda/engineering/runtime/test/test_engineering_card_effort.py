@@ -98,7 +98,7 @@ def test_the_harness_runs_kiro_at_the_effort_its_argv_names(monkeypatch):
     monkeypatch.setattr(harness_main, 'KiroAcp', Acp)
     monkeypatch.setattr(harness_main, 'ssm_key', lambda *_args: 'key')
     env = {'HOME': '/home/agent', 'AWS_REGION': 'us-east-1'}
-    kiro = ['run', '--adapter', 'kiro', '--model', OPUS, '--kiro-version', '3.5.0', '--kiro-key-parameter',
+    kiro = ['run', '--adapter', 'kiro', '--model', OPUS, '--kiro-version', '3.12.0', '--kiro-key-parameter',
             '/voc/engineering-kiro/api-key']
     harness_main.adapter_for(harness_main._parser().parse_args([*kiro, '--effort', 'high']), env, object)
     harness_main.adapter_for(harness_main._parser().parse_args(kiro), env, object)

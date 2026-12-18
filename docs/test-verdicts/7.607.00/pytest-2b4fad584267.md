@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so
-digest: 0dc693f95fd9f9582fa85fdf77e5fedc51e028c97ee8f40314a06de80f7296f7
+digest: f6352f5e48870b3560ed1a4748e5119496295618572943b2748c6f3f9758745e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -45,12 +45,12 @@ Validation no longer checks the cards against the agent-card schema, so a bad ef
 
 ```
 _ test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so _
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:61: in test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:63: in test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so
     assert [line for line in found if 'agents/builder/agent.yaml' in line and "'extreme' is not one of" in line], found
-E   AssertionError: ["compile: a skill's effort is one of low, medium, high, xhigh, max"]
+E   AssertionError: ['agents/builder/agent.yaml: names no Kiro main and backup (model.kiro: {main, backup})']
 E   assert []
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.53s ===============================
 ```
 
 ## Green
@@ -59,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_outside_claudes_levels_fails_validation_saying_so
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 1.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.57s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

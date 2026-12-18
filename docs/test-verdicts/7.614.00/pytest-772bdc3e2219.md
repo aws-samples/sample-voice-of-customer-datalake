@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it
-digest: 0d74319c1ea4edaf7c54dbde2923f32c025e624c019cc71750e5ea189d2e507c
+digest: aa3912213c5de377c0644b08deb2a7a0f29f2a394a3745a84608466bbf39c788
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 393644153e2db94805095fa4333268739193cf39
-tree: 0e7c2dbb07485f984dc15893204b9c37500e7f76
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ An old run past the entities not saying the Radar is out. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -783,1 +783,1 @@
+@@ -803,1 +803,1 @@
 -        not_exported['settings'] = not_exported['radar'] = SETTINGS_NOT_RUN
 +        not_exported['settings'] = SETTINGS_NOT_RUN
 ```
@@ -44,14 +44,14 @@ An old run past the entities not saying the Radar is out. In the scratch tree:
 
 ```
 _ test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it _
-<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py:91: in test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py:95: in test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it
     assert (manifest['entities']['radar']['count'], manifest['not_exported'].get('radar')) == (
 E   assert (0, None) == (0, "Not in t...'s settings.")
 E     
 E     At index 1 diff: None != "Not in this export: it was started by an earlier release and had already passed the point where the settings and the Radar are written when it resumed, so settings and radar are empty here. Export again to include the workspace's settings."
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it
-============================== 1 failed in 0.85s ===============================
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_a_run_resumed_past_the_entities_by_an_earlier_release_says_its_radar_is_not_in_it
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 0e7c2dbb at 393644153e2db94805095fa4333268739193cf39 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

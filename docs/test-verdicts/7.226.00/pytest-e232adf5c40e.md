@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped
-digest: 060fd5706e6c9f3a89b70c2669da94f359dee6275ae547aa2575ad9e58c0a73d
+digest: f11ffc99fe562cc22e24481fb4fd14edc3e00f4eca4df3b0ad521a02e3e463f6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -55,9 +55,9 @@ _ test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped _
     assert PYTEST_CONFIG.claim in _cited(world, TESTS)
 E   AssertionError: assert 'pytest reads its settings from pyproject.toml.' in {}
 E    +  where 'pytest reads its settings from pyproject.toml.' = Note(kind='ci', package='tests', claim='pytest reads its settings from pyproject.toml.', citations=('pyproject.toml:1',), subject='pytest configuration', author='', refused=0).claim
-E    +  and   {} = _cited(World(client=<botocore.client.DynamoDB object at 0xf82c28d56cf0>, s3=<botocore.client.S3 object at 0xf82c26961010>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xf82c26962e40>), 'tests')
+E    +  and   {} = _cited(World(client=<botocore.client.DynamoDB object at 0xe39ee0486270>, s3=<botocore.client.S3 object at 0xe39ede46f8c0>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe39ede00d550>), 'tests')
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ## Reasons
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_u
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

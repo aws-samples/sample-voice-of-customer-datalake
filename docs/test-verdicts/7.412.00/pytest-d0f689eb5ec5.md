@@ -1,12 +1,12 @@
 ---
 item: 7.412.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_member_who_cannot_see_the_project_does_not_link_it[an-editor-off-the-project]
-digest: 04e734dc7c0ef4ea5ec9a1134b5557db1f3bb3eae16fe03fd72f9f732595313f
+digest: fc40792c72aa092a0b4fd02f3f7e83058e93f69cfb72955990197f0f38f361bb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -41,8 +41,6 @@ diff --git a/voc-datalake/lambda/shared/library_routes.py b/voc-datalake/lambda/
 -        _check_project(validated_text(body.get('project_id'), 'project_id', 128), context, caller)
 +        validated_text(body.get('project_id'), 'project_id', 128)  # voc-eval3 break
      return {'item': store.public_view(store.update_item(_table(), scope, item, body, _actor(caller)))}
- 
- 
 ```
 
 ## Red
@@ -56,7 +54,7 @@ E
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_member_who_cannot_see_the_project_does_not_link_it[an-editor-off-the-project]
-========================= 1 failed, 1 warning in 1.01s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
@@ -66,25 +64,24 @@ After `library_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Fay edits A's library but is on none of A's projects, and A's project is private: the one 404, as for a project that is not there, on a create and an edit; the deployment's ``admins`` group grants nothing in A. This case: `an-editor-off-the-project`. Real path: the Documents Library's routes through the API's handler (shared/library_routes.py) over moto's tables, the projects' switch on or off as each case sets it; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.412.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.412.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -91,7 +91,10 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'data-explorer-s3': 'standard',
   'data-quality': 'feedbackData', // Data Explorer usefulness distribution (/metrics/data-quality)
   'decision-review-search': 'feedbackData', // ProjectDetail decision evidence picker (/feedback/search)
-  'design-system': 'config',
+  // Its logo and assets are signed links (a workspace's last 15 min): an unused answer leaves the cache before they
+  // expire, and an open view signs new ones on focus (7.615.00; workspaceDeleteApi.lockstep.test.ts), where `config`
+  // kept them 30 min with no refetch on focus.
+  'design-system': 'standard',
   // The GitHub Issues card's stored App id (Administration → Sources → Source settings: changes only when an administrator saves it).
   'integration-credentials': 'config',
   'dimension-metrics': 'feedbackData',
@@ -100,6 +103,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'engineering-gates': 'config', // (7.52.00) Registry → Quality gates: the packs, steps and briefs (a release changes them)
   'engineering-knowledge': 'live', // (7.52.00) the setup guide's Knowledge and Tenets reviews: versions a run drafts and a person decides
   'engineering-registry': 'config', // (7.52.00) the Registry's cards (a release, or an administrator making a card, changes them)
+  'engineering-kiro': 'config', // (7.615.00) the Kiro key's state and listing (an administrator storing or removing it changes it)
   'engineering-templates': 'config', // (7.52.00) a template's source text from the bundle (a release changes it)
   'engineering-github-apps': 'config', // Agents → Connections → Connect GitHub: the deployment's GitHub Apps (change only when an administrator changes them)
   'engineering-public-repositories': 'standard', // (7.57.00) Add a public repository: GitHub's answer to the picker's search (stars and pushes move meanwhile)

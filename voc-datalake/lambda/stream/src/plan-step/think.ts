@@ -14,6 +14,7 @@ import { THINK_DEFAULT_OUTPUT } from '../assistant/plan/outputs.js';
 import type { PlanStep } from '../assistant/plan/schema.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../assistant/types.js';
 import { describeToolError } from '../assistant/tools/errors.js';
+import { WORKSPACE_NOT_FOUND, workspaceStillLive } from '../assistant/session/workspace-member.js';
 import { failed, finalFailure, type PlanStepResult } from './event.js';
 import { answerText } from '../bedrock/answer-text.js';
 import { choiceAnswer, chooseTool, choosingBrief, pickIn } from './choose.js';
@@ -102,6 +103,8 @@ async function round(deps: PlanStepDeps, loop: Loop, messages: readonly Message[
     if (text === '') return failed('The analysis step produced no text.');
     return { status: 'done', outputs: { [input.step.produces?.[0] ?? THINK_DEFAULT_OUTPUT]: text.slice(0, MAX_THINK_OUTPUT_CHARS) } };
   }
+  // A workspace deleted while the step runs: no further round reads anything of it (7.615.00).
+  if (!await workspaceStillLive(input.ctx)) return finalFailure(WORKSPACE_NOT_FOUND);
   const results = await runTools(content, loop.byName, input.ctx);
   return round(deps, loop, [...messages, { role: 'assistant', content }, { role: 'user', content: results }], index + 1);
 }

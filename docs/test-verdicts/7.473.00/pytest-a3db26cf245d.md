@@ -1,12 +1,12 @@
 ---
 item: 7.473.00
 test: voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheDeploymentsSenderRows::test_the_addresss_rows_of_the_window_are_deleted
-digest: 2c929adfdb5316dcfbe7918742661f9a917070b9cb9e9a07d3f492b9913458a2
+digest: 130768fd6b33fceda77caccf724dd8658a2c58f04b1d6898051ab7c2ce233f6f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -53,18 +53,18 @@ diff --git a/voc-datalake/lambda/jobs/retention/email_senders.py b/voc-datalake/
 _ TestTheDeploymentsSenderRows.test_the_addresss_rows_of_the_window_are_deleted _
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py:105: in test_the_addresss_rows_of_the_window_are_deleted
     assert _sources(watermarks) & rows == set()
-E   AssertionError: assert {'email_intak...1#2026-12-16'} == set()
+E   AssertionError: assert {'email_intak...1#2026-12-18'} == set()
 E     
 E     Extra items in the left set:
-E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-16'
-E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-14'
-E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-12'
 E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-13'
-E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-11'
+E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-16'
+E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-18'
 E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-15'
+E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-17'
+E     'email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-14'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheDeploymentsSenderRows::test_the_addresss_rows_of_the_window_are_deleted
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 1.13s ===============================
 ```
 
 ## Green
@@ -73,15 +73,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheDeploymentsSenderRows::test_the_addresss_rows_of_the_window_are_deleted
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_email_sender_erasu
 - **Judged** by voc-eval/248 on voc-lead's train 30 as 7.473.00 (at 5a86bab0d, tree 627bd96c), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.473.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

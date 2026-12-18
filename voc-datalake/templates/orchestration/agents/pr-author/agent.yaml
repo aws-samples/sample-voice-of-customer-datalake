@@ -3,7 +3,7 @@ id: pr-author
 version: 5
 purpose: Writes the pull request's title and description from the run's reports and has the broker open it from the run's branch.
 harness: converse
-model: {id: global.anthropic.claude-sonnet-5-5}
+model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}
 inputs:
   - {name: reports, from: task, required: true}
   - {name: gate_record, from: final-go.write_gate_record, required: true}

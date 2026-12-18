@@ -126,7 +126,8 @@ def row_matcher(run: Mapping[str, Any], value: str) -> RowMatch | None:
     field, source = run.get('field'), run.get('source')
     if field == SOURCE_FIELD:
         # A whole-source erasure of the forms' source: every test row it walks (the deployment's job its own
-        # partition; default's own job, 7.475.00, default's own partition only).
+        # partition; a workspace's own job, default's since 7.475.00 and any other's since 7.615.00, its own
+        # partition only).
         return (lambda _row: True) if source == FEEDBACK_FORM_SOURCE else None
     if source not in (None, '', FEEDBACK_FORM_SOURCE) or not isinstance(field, str) or not value:
         return None

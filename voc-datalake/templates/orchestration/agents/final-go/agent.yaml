@@ -3,7 +3,7 @@ id: final-go
 version: 9
 purpose: The quality gate's last word, by an agent that neither wrote nor reviewed the change - GO or NO-GO with its reasons.
 harness: converse
-model: {id: global.anthropic.claude-opus-5-5, effort: high}
+model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}
 inputs:
   - {name: patch, from: fixer.submit_work, required: true}
   - {name: gate_record, from: gate-runner.write_gate_record, required: true}

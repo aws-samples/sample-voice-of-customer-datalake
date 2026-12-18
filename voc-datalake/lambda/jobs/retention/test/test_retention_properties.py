@@ -196,8 +196,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
 
 
 # A job row names a workspace only for an erasure that may run in one: no workspace field runs deployment-wide; a
-# field that is no workspace id fails the job, never running deployment-wide; a whole-source job that names one fails
-# unless that workspace is the active default (7.475.00: with no voc-workspaces to read it from, always).
+# field that is no workspace id fails the job, never running deployment-wide; a whole-source job that names one needs
+# the tables that tell default apart (7.615.00; with no voc-workspaces or aggregates to read them from, it fails).
 @PROPERTY
 @given(FIELDS, st.one_of(st.none(), st.sampled_from(['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'acme', '', 7])))
 def test_a_job_row_names_a_workspace_only_where_one_may_run(field, workspace):
@@ -208,7 +208,8 @@ def test_a_job_row_names_a_workspace_only_where_one_may_run(field, workspace):
         with pytest.raises(ValueError, match=r'^(not a workspace id|the message names no workspace)$'):
             handler._named_workspace(job)
     elif field == 'source':
-        with pytest.raises(ValueError, match=exactly('A whole-source erasure names default alone, once it is active')):
+        with pytest.raises(ValueError, match=exactly(
+                'A whole-source erasure in a workspace needs the tables that tell default apart')):
             handler._named_workspace(job)
     elif field not in WORKSPACE_ERASE_FIELDS:
         with pytest.raises(ValueError, match=exactly('This erasure cannot name a workspace')):

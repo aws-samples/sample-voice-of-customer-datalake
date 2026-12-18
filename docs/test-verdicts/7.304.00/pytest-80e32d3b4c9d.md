@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path[https://cdn.example.com]
-digest: 338412a528a88b782e1e5909fb1c3ddff20f4e89e0dc9a291eb13d9df6df9d5e
+digest: 4945f1a212a07c606d85f4ac8ba8d0c0432c219a18b4945e795432323503e5d5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -59,10 +59,10 @@ _ test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path[h
 <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py:136: in test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path
     assert avatar.get_avatar_cdn_url(f's3://{BUCKET}/{OWN_AVATAR}', cdn, workspace=A, bucket=BUCKET) is None
 E   AssertionError: assert 'https://cdn.example.com/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg' is None
-E    +  where 'https://cdn.example.com/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg' = <function get_avatar_cdn_url at 0xeaf090f65c70>('s3://test-raw-data-bucket/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg', 'https://cdn.example.com', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), bucket='test-raw-data-bucket')
-E    +    where <function get_avatar_cdn_url at 0xeaf090f65c70> = avatar.get_avatar_cdn_url
+E    +  where 'https://cdn.example.com/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg' = <function get_avatar_cdn_url at 0xe301c59905c0>('s3://test-raw-data-bucket/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg', 'https://cdn.example.com', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), bucket='test-raw-data-bucket')
+E    +    where <function get_avatar_cdn_url at 0xe301c59905c0> = avatar.get_avatar_cdn_url
 FAILED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path[https://cdn.example.com]
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 1.71s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path[https://cdn.example.com]
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.66s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py:
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.180.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
-digest: 8a9a8e6b9b6393c3aa2fb9566fd01363288a2bd8c95c0dfedf40a60c6093b958
+digest: 11605105cede35107a9c5cb580f020db1c6adfc7532ba90704c10ae0f9d04dce
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ A failed read counts as "already waiting", so the approval hook is skipped, in t
 diff --git a/voc-datalake/lambda/engineering/runtime/runs.py b/voc-datalake/lambda/engineering/runtime/runs.py
 --- a/voc-datalake/lambda/engineering/runtime/runs.py
 +++ b/voc-datalake/lambda/engineering/runtime/runs.py
-@@ -942,7 +942,7 @@
+@@ -959,7 +959,7 @@
          except (ClientError, BotoCoreError):
              logger.exception('engineering runtime: the run could not be read before its decision point',
                               extra={'run_id': run_id, 'decision_point': reason})
@@ -62,7 +62,7 @@ E
 E     At index 1 diff: [] != ['01JD3R4NZXQ7Y2W8K4M6P9T0AB']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -93,5 +93,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_n
 - **not_tautology**: the expected status, point and run id are literals.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.180.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

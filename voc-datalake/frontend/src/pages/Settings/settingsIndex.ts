@@ -47,7 +47,7 @@ const CARD_TERMS: Readonly<Record<AdminCardId, string>> = {
   brand: 'search.terms.brand', theme: 'search.terms.theme', 'app-feedback': 'search.terms.appFeedback', api: 'search.terms.api',
   erasure: 'search.terms.erasure',
   domains: 'search.terms.domains', participants: 'search.terms.participants', 'hard-cap': 'search.terms.hardCap',
-  models: 'search.terms.models', connections: 'search.terms.connections',
+  models: 'search.terms.models', kiro: 'search.terms.kiro', connections: 'search.terms.connections',
 }
 
 function tabEntries(tab: AdminTabId, viewer: AdminViewer): SettingsEntry[] {

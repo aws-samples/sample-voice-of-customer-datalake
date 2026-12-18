@@ -20,6 +20,7 @@ from engineering.runtime.harness.converse_loop import COORDINATOR_NUDGE
 from engineering.runtime.harness.interface import AgentSession
 from engineering.runtime.harness.kiro import (
     CONTINUE_LOADED,
+    KIRO_ARGV,
     KiroAcp,
     KiroNotOffered,
     StateRefused,
@@ -108,6 +109,56 @@ def _one_turn(tmp_path: Path, model: str) -> tuple[World, str, Path]:
     _transcribed(w)
     binary, log = _fake(tmp_path, {'turns': [[_finish(), {'stop': 'end_turn'}]]})
     return w, binary, log
+
+
+# -- kiro-cli 3.12.0 (7.615.00; the Mac VoC's six points, voc-lead's 21:51) ------------------------------------------
+
+
+def test_every_launch_names_the_v3_engine_explicitly():
+    """A headless run naming no engine runs V2 (Kiro's headless doc), and the key owner's fallback models are V3's only:
+    the adapter's argv names it, and the fake answers nothing else (``fake_kiro.main``)."""
+    assert KIRO_ARGV == ('acp', '--agent-engine=v3')
+
+
+@pytest.mark.parametrize('version', [1, 2], ids=['ours', 'newer'])
+def test_an_initialize_answered_with_the_clis_own_protocol_version_is_not_refused(tmp_path, version):
+    """3.10.3 and later answer ``initialize`` with the protocol version they support; the harness reads only their
+    capabilities from it, so a session runs either way."""
+    w = world(tmp_path)
+    _transcribed(w)
+    binary, _log = _fake(tmp_path, {'protocol_version': version, 'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    try:
+        ending = _adapter(binary, w).run(w.session)
+    except AcpError as raised:   # (a refusal judged at the comparison, voc-eval2's 01:55)
+        ending = type(raised).__name__
+    assert ending == 'done'
+
+
+def test_a_config_the_cli_upgrades_in_place_is_the_sessions_copy_never_the_images(tmp_path):
+    """3.6.0's V3 engine upgrades an eligible V2 agent config in place before it starts: it can only reach the copy
+    the adapter writes into the session's own home, so the image's compiled configs stay as built, and each session
+    starts from them again."""
+    before = {path.name: path.read_bytes() for path in sorted(CONFIGS.glob('*.json'))}
+    w = world(tmp_path)
+    _transcribed(w)
+    binary, _log = _fake(tmp_path, {'upgrade_agents': True, 'turns': [[_finish(), {'stop': 'end_turn'}]]})
+    ended = _adapter(binary, w).run(w.session)
+    copy = json.loads((Path(w.home) / '.voc' / 'kiro' / 'home' / '.kiro' / 'agents' / 'fixer.json').read_text())
+    after = {path.name: path.read_bytes() for path in sorted(CONFIGS.glob('*.json'))}
+    assert (ended, copy.get('upgraded_by'), after == before) == ('done', 'fake-v3', True)
+
+
+def test_the_check_takes_the_pinned_version_as_kiro_cli_prints_it():
+    """``kiro-cli --version`` prints ``kiro-cli <version>`` (no documented change to 3.12.0); a near version is not it."""
+    assert KIRO_CLI_VERSION == '3.12.0'
+
+
+@pytest.mark.parametrize('shown', ['3.12', '3.12.00', '13.12.0', '3.1.20'])
+def test_a_near_version_is_refused(tmp_path, shown):
+    w = world(tmp_path)
+    binary, _ = _fake(tmp_path, {'version': shown})
+    with pytest.raises(KiroNotOffered, match=r'not the pinned kiro-cli 3\.12\.0'):
+        _adapter(binary, w).run(w.session)
 
 
 # -- prompt, the config, the environment ----------------------------------------------------------------------------
@@ -395,8 +446,8 @@ def test_a_kiro_cli_that_is_missing_or_not_the_pinned_version_is_refused(tmp_pat
     w = world(tmp_path)
     with pytest.raises(KiroNotOffered, match='not an installed kiro-cli'):
         _adapter('kiro-cli', w).run(w.session)
-    binary, _ = _fake(tmp_path, {'version': '3.4.0'})   # (7.58.01: the pin before)
-    with pytest.raises(KiroNotOffered, match=r'not the pinned kiro-cli 3\.5\.0'):
+    binary, _ = _fake(tmp_path, {'version': '3.5.0'})   # (7.615.00: the pin before)
+    with pytest.raises(KiroNotOffered, match=r'not the pinned kiro-cli 3\.12\.0'):
         _adapter(binary, w).run(w.session)
 
 
@@ -463,6 +514,17 @@ def test_a_session_runs_its_skills_model_then_its_effort_selected_after_the_agen
         ('mode', 'fixer'), ('model', 'claude-sonnet-5.5'), ('effortLevel', 'high')]
     assert w.session.context.status.step == 'kiro session started on claude-sonnet-5.5 at high effort'
     assert not [e for e in _events(w) if e['kind'] == 'kiro_settings']
+
+
+def test_each_turn_records_its_answering_model_as_unverified_beside_the_model_asked_for(tmp_path):
+    """(7.615.00, slice D2d; voc-lead's 2026-12-18 04:55) Kiro's transcript names the model that answered each turn, in
+    a field nobody has seen yet: until the first live 3.12.0 session shows it, a turn records its answering model as
+    null, ``model_source: unverified``, beside the model the session asked for; never a guessed field's value."""
+    w, binary, _log = _one_turn(tmp_path, 'global.anthropic.claude-sonnet-5-5')
+    assert _adapter(binary, w).run(w.session) == 'done'
+    ends = [{name: event.get(name) for name in ('answered_by', 'model_source', 'asked')}
+            for event in _events(w) if event['kind'] == 'prompt_end']
+    assert ends == [{'answered_by': None, 'model_source': 'unverified', 'asked': 'claude-sonnet-5.5'}]
 
 
 def test_a_cards_effort_is_the_kiro_sessions_effort(tmp_path):

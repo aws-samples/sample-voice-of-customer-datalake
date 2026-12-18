@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-digest: 4d7d23a5683b6c5892fddfa5a7b31f5b4d78c2ee938d9374feadedf29df400aa
+digest: 38c4baf0c1bc3b00cc3adf353aa619602a83cf02749e8a9885de19e1a31e1217
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The runtime's `tick` no longer sets the hook, in the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/handler.py
 +++ b/voc-datalake/lambda/engineering/runtime/handler.py
-@@ -368,3 +368,2 @@
+@@ -380,3 +380,2 @@
      supervisor = _supervisor()
 -    _hook_approval(supervisor)
      statuses = supervisor.tick(int(now))
@@ -61,12 +61,12 @@ All four files are green on this tree (24 passed).
 _________ test_the_tick_hooks_the_draft_on_its_supervisors_run_control _________
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py:31: in test_the_tick_hooks_the_draft_on_its_supervisors_run_control
     assert seen == [handler._draft_at_approval]
-E   assert [None] == [<function _d...ec03fd0bc3b0>]
+E   assert [None] == [<function _d...e799e6175220>]
 E     
-E     At index 0 diff: None != <function _draft_at_approval at 0xec03fd0bc3b0>
+E     At index 0 diff: None != <function _draft_at_approval at 0xe799e6175220>
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-============================== 1 failed in 0.16s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-============================== 1 passed in 0.14s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -97,4 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_t
   control holds, not a value computed by the code under test.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

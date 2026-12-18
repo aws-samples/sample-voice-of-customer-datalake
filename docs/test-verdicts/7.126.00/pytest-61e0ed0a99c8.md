@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-digest: 1d325743997d7273856b20bcbeac8a04443521ebecb457b5bb20f68d79b4e496
+digest: fd02fe9fec5a73a29317c6517c04c17204e5f16b3618a5fb543d1bed16fe62a6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ of the change (tree 4338aa6b on voc-mp-d's 024bd630f, `git show :PATH`), on Pyth
 ```diff
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -127,3 +127,0 @@
+@@ -144,3 +144,0 @@
 -    if not RESOLVE:
 -        deployment_freeze.pending_deployment_write()
 -        return DEPLOYMENT
@@ -51,7 +51,7 @@ _ test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
     assert status == 200
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 2.23s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 2.31s ===============================
 ```
 
 ```
-============================== 1 passed in 1.12s ===============================
+============================== 1 passed in 2.42s ===============================
 ```
 
 ```
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 2.33s ===============================
 ```
 
 ## Reasons
@@ -93,4 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_wi
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.126.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.126.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.126.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

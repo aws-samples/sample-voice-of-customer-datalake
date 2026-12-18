@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_a_fan_out_the_board_added_nothing_to_answers_the_flow_alone
-digest: 4a407156b73c49a3076265214afaa12a1c60bcc8425bf0340b5e9f857ace03be
+digest: e7703c9698f0126e53977a12aea73574caeb28a96aaa536c67eb2a211eaad308
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The coordinator's answer always carries the added note, an empty list's too.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/coordinator.py b/voc-datalake/lambda/engineering/runtime/harness/coordinator.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/coordinator.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/coordinator.py
-@@ -182,7 +182,7 @@
+@@ -229,7 +229,7 @@
          context.progress(f'listed {len(shards)} shards for step {step}'
                           + (f', and the board added {len(added)} with a pack already' if added else ''))
          flow = as_data('flow', json.dumps(answer.get('flow')))
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_a_fan_out_the_board_added_nothing_to_answers_the_flow_alone
-============================== 1 failed in 0.17s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_a_fan_out_the_board_added_nothing_to_answers_the_flow_alone
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

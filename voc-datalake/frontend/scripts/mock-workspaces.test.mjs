@@ -424,7 +424,8 @@ describe('mock workspaces', () => {
       assert.deepEqual([dflt?.role, dflt?.id, acme?.role], ['admin', 'ws_01JCDEFA0000000000000000D1', 'admin'])
     })
 
-    it("erases a whole source in default, lists default's sources there, and refuses it in acme", async () => {
+    it("erases a whole source in default and in acme, each its own job listed there only, the lock each workspace's "
+      + '(7.615.00)', async () => {
       await call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: true })
       const { default: dflt, acme } = await mine()
       const whole = { field: 'source', value: 'manual_import', confirm: 'manual_import', ...basis }
@@ -432,8 +433,11 @@ describe('mock workspaces', () => {
       assert.deepEqual([status, job.workspace_id, job.source], [202, dflt.id, 'manual_import'])
       const [, list] = await inWorkspace(dflt.id, 'GET', ERASURE)
       assert.deepEqual([list.sources.includes('manual_import'), list.jobs.map((row) => row.job_id)], [true, [job.job_id]])
-      assert.deepEqual([(await inWorkspace(acme.id, 'POST', ERASURE, whole))[0], (await inWorkspace(acme.id, 'GET', ERASURE))[1].sources],
-        [400, []])
+      // Acme's own (7.615.00): its job, in its own list, never default's.
+      const [acmeStatus, { job: acmeJob }] = await inWorkspace(acme.id, 'POST', ERASURE, whole)
+      const [, acmeList] = await inWorkspace(acme.id, 'GET', ERASURE)
+      assert.deepEqual([acmeStatus, acmeJob.workspace_id, acmeList.jobs.map((row) => row.job_id)],
+        [202, acme.id, [acmeJob.job_id]])
     })
 
     it('takes an erasure by email without a workspace, and refuses any other there with moved_into_default', async () => {

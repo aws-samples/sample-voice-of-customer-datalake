@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts::a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice
-digest: cca7373e0dddeb5c2de36d98e04bbd6b990e39e3ea49b61ae49b8b6f7f4bd250
+digest: b53bfc47c208cb9bf0392a65f7316de2601d14f593e94e4e231776700a239e31
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A later card does not carry the notice. (Refitted at train 55 to the code as sli
 ```diff
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
-@@ -1,1 +1,1 @@
+@@ -139,1 +139,1 @@
 -  return sentence === undefined ? summary : `${sentence} ${summary ?? tool.summarize(args)}`;
 +  return summary;
 ```
@@ -43,33 +43,44 @@ A later card does not carry the notice. (Refitted at train 55 to the code as sli
 ## Red
 
 ```
-   → expected false to be true // Object.is equality
+ ❯ src/assistant/runtime/run.workspace-notice.test.ts (6 tests | 1 failed | 5 skipped) 27ms
+   ❯ a plan refused for a workspace that shares the deployment's data (4)
+     × accepts a later plan with no refused write, its card carrying the same notice 26ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice
 AssertionError: expected false to be true // Object.is equality
 - Expected
 + Received
+- true
++ false
+ ❯ src/assistant/runtime/run.workspace-notice.test.ts:85:86
+     83|     expect(outcome.type).toBe('interrupt');
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 29ms
-Test Files  1 passed (1)
-Tests  1 passed | 5 skipped (6)
+ ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 23ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 23ms
-Test Files  1 passed (1)
-Tests  1 passed | 5 skipped (6)
+ ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 23ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
 ```
 
 ```
-✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 24ms
-Test Files  1 passed (1)
-Tests  1 passed | 5 skipped (6)
+ ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > accepts a later plan with no refused write, its card carrying the same notice 23ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
 ```
 
 ## Reasons
@@ -81,5 +92,5 @@ Tests  1 passed | 5 skipped (6)
 - **Fails on the break.** With the break (a later card does not carry the notice), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/192 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

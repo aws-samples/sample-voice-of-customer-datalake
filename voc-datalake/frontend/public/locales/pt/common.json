@@ -363,7 +363,7 @@
       "confirm": "Excluir o espaço de trabalho",
       "deleting": "Excluindo…",
       "doneTitle": "{{name}} está sendo excluído",
-      "doneGone": "Em até {{seconds}} segundos, ninguém consegue mais abri-lo; uma resposta do chat já em andamento ainda pode terminar, e um link de download já entregue funciona até expirar.",
+      "doneGone": "Em até {{seconds}} segundos, ninguém consegue mais abri-lo; uma resposta do chat já em andamento é interrompida na próxima etapa, e um link de download já entregue deixa de funcionar em até {{minutes}} minutos.",
       "doneBackground": "Os dados dele são excluídos em segundo plano, começando daqui a cerca de 20 minutos.",
       "doneBackgroundAt": "Os dados dele são excluídos em segundo plano a partir de cerca de {{time}} (daqui a uns 20 minutos).",
       "leave": "Ir para meus espaços de trabalho"

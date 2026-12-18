@@ -3,7 +3,7 @@ id: commit-reviewer
 version: 6
 purpose: Reviews one submitted change against the repository's review guide before the quality gate; scope creep is blocking.
 harness: converse
-model: {id: global.anthropic.claude-opus-5-5, effort: high}
+model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}
 inputs:
   - {name: change, from: fixer.submit_work, required: true}
   - {name: task, from: task, required: true}

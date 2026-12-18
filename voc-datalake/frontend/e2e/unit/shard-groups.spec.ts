@@ -26,6 +26,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/workspace-tabs.spec.ts': 'the dev mock\'s @switched pass, and live only on a fresh stack with E2E_TABS_A and E2E_TABS_B (the owner\'s step 3)',
   'tests/workspace-first-run.spec.ts': 'dev mock only (the mock answers as a deployment born on workspaces; none is deployed yet)',
   'tests/deployment-data-notice.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
+  'tests/workspace-source-erasure.spec.ts': 'dev mock only (it starts an erasure job in a mock workspace)',
   'tests/workspace-says-what-holds.spec.ts': 'dev mock only (the mock\'s workspaces; it creates one and deletes it)',
   'tests/connector-app-names.spec.ts': 'dev mock only (its plain save creates a connector that imports reviews on its schedule)',
   'tests/boards-workspace.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and makes a board in one)',

@@ -129,6 +129,7 @@ from shared import (
     agent_run_decisions,
     agent_run_resume,
     agent_seed,
+    agents_engineering_kiro_routes,
     agents_engineering_knowledge_routes,
     agents_engineering_learn_routes,
     agents_engineering_registry_routes,
@@ -2328,6 +2329,9 @@ app.include_router(agents_engineering_learn_routes.app)
 # A repository connected with a fine-grained token, this repository only (7.60.00, POST …/token-connections and PUT
 # …/connections/<id>/token: shared/agents_engineering_token_routes.py), before /agents/engineering/<run_id>.
 app.include_router(agents_engineering_token_routes.app)
+# The Kiro API key, stored write-only in Secrets Manager (7.615.00, PUT/DELETE …/kiro-key and GET …/kiro:
+# shared/agents_engineering_kiro_routes.py), before /agents/engineering/<run_id>.
+app.include_router(agents_engineering_kiro_routes.app)
 
 
 # The repository connections (engineering/connectors/connections.py; docs/autonomous-engineering.md, "Repository

@@ -360,7 +360,7 @@
       "confirm": "Arbeitsbereich löschen",
       "deleting": "Wird gelöscht…",
       "doneTitle": "{{name}} wird gelöscht",
-      "doneGone": "Innerhalb von {{seconds}} Sekunden kann niemand mehr den Arbeitsbereich öffnen; eine bereits laufende Chat-Antwort kann noch zu Ende laufen, und ein bereits ausgegebener Download-Link funktioniert, bis er abläuft.",
+      "doneGone": "Innerhalb von {{seconds}} Sekunden kann niemand mehr den Arbeitsbereich öffnen; eine bereits laufende Chat-Antwort hält beim nächsten Schritt an, und ein bereits ausgegebener Download-Link funktioniert spätestens nach {{minutes}} Minuten nicht mehr.",
       "doneBackground": "Seine Daten werden im Hintergrund gelöscht, beginnend in etwa 20 Minuten.",
       "doneBackgroundAt": "Seine Daten werden im Hintergrund gelöscht, beginnend gegen {{time}} (in etwa 20 Minuten).",
       "leave": "Zu meinen Arbeitsbereichen"

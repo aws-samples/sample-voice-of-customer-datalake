@@ -503,7 +503,8 @@
     "models": "Roles' models",
     "connections": "GitHub connections",
     "advanced": "Advanced",
-    "appFeedback": "In-app feedback"
+    "appFeedback": "In-app feedback",
+    "kiro": "Kiro CLI"
   },
   "title": "Administration",
   "users": {
@@ -1148,7 +1149,10 @@
       "spendHint": "Each workflow's monthly budget and what the runs cost",
       "setup": "Setup guide",
       "setupHint": "The steps before the first engineering run"
-    }
+    },
+    "kiroPick": "On Kiro: {{main}}, backup {{backup}}",
+    "kiroMainOnly": "On Kiro: {{main}} (its backup is not listed)",
+    "kiroNotListed": "On Kiro: neither {{main}} nor {{backup}} is in this key's list, so it runs on the native harness"
   },
   "search": {
     "titles": {
@@ -1196,7 +1200,8 @@
       "connections": "GitHub, GitHub App, repository, connection, install, issues, fine-grained token, personal access token, fork",
       "spend": "cost, spend, budget, hard cap, billing",
       "preferences": "language, theme, my preferences, dark mode",
-      "appFeedback": "in-app feedback, micro-feedback, thumbs, useful, what is missing, voc_app"
+      "appFeedback": "in-app feedback, micro-feedback, thumbs, useful, what is missing, voc_app",
+      "kiro": "Kiro, Kiro CLI, API key, key, models, listing"
     }
   },
   "appFeedback": {
@@ -1251,5 +1256,34 @@
     "sessionMinutes": "Longest session (min)",
     "dailySessions": "Sessions per person per day",
     "model": "Model"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "The deployment's Kiro API key, which the agents on Kiro CLI run with. It is stored write-only: once saved it is never shown again, only its last four characters.",
+    "set": "Stored (…{{last4}})",
+    "notSet": "Not stored",
+    "keyLabel": "Kiro API key",
+    "placeholder": "Paste the Kiro API key",
+    "replacePlaceholder": "Paste a new key to replace the stored one",
+    "save": "Save key",
+    "remove": "Remove key",
+    "saved": "Key saved",
+    "removed": "Key removed",
+    "invalidKey": "A Kiro API key is 16 to 4,096 characters, with no spaces.",
+    "saveFailed": "The key could not be saved. Try again.",
+    "removeFailed": "The key could not be removed. Try again.",
+    "removeTitle": "Remove the Kiro API key?",
+    "removeMessage": "The key is deleted from this deployment, whoever stored it, and its model list is dropped. Every role then runs on the native harness until a key is stored again.",
+    "storedBy": "Stored by {{who}} on {{when}}",
+    "removedBy": "Removed by {{who}} on {{when}}",
+    "listed": "This key's models, listed {{when}}:",
+    "listedLabel": "This key's models",
+    "notListed": "This key's models have not been listed yet, so every role runs on the native harness.",
+    "namesNote": "Kiro's model names are unverified since the listing of 12-14: a role whose two models this key's list does not name, as spelled here, stays on the native harness.",
+    "unread": "The Kiro key could not be read.",
+    "refresh": "Refresh models",
+    "refreshing": "Listing this key's models: it takes a few minutes, at most 15.",
+    "listingUnread": "The last listing read no models ({{reason}}), so every role runs on the native harness.",
+    "refreshFailed": "The models could not be listed. Try again."
   }
 }

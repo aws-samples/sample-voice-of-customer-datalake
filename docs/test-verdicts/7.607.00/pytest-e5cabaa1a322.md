@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_carries_it_into_its_record
-digest: 0dc693f95fd9f9582fa85fdf77e5fedc51e028c97ee8f40314a06de80f7296f7
+digest: f6352f5e48870b3560ed1a4748e5119496295618572943b2748c6f3f9758745e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -44,14 +44,14 @@ Any effort a card names is flattened to high in its record instead of carried as
 
 ```
 ___________ test_a_card_naming_an_effort_carries_it_into_its_record ____________
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:55: in test_a_card_naming_an_effort_carries_it_into_its_record
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:57: in test_a_card_naming_an_effort_carries_it_into_its_record
     assert (builder['skill']['effort'], builder['model']) == ('max', SONNET)
 E   AssertionError: assert ('high', 'glo...e-sonnet-5-5') == ('max', 'glob...e-sonnet-5-5')
 E     
 E     At index 0 diff: 'high' != 'max'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_carries_it_into_its_record
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 1.49s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_a_card_naming_an_effort_carries_it_into_its_record
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 1.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 1.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

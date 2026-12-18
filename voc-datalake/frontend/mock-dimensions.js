@@ -34,7 +34,7 @@ import { REASON_DIMENSIONS_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { facetFilterOf } from './mock-facets.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { feedbackTypeDimension, isBuiltinDimension, stampFeedbackTypes } from './mock-feedback-types.js';
-import { isDefaultWorkspace, isDeploymentMoved } from './mock-workspaces.js';
+import { isDeploymentMoved } from './mock-workspaces.js';
 
 const MAX_DIMENSIONS = 10;
 const MAX_VALUES = 200;
@@ -552,13 +552,16 @@ function erasableSources(shared) {
   return [...ids].sort();
 }
 
-/** The whole-source checks of the real route (shared/source_erasure.py): 400s and the live-job 409. */
-function sourceErasureProblem(body, value, shared) {
+/** The whole-source checks of the real route (shared/source_erasure.py): 400s and the deployment's live-job 409 for
+ *  a live job of the source among its own (`workspace` null: its source lock ignores a workspace's jobs). A
+ *  workspace's lock is `queueErasure`'s, for every field. */
+function sourceErasureProblem(body, value, shared, workspace) {
   if (!SOURCE_ID_RE.test(value)) return [400, { success: false, error: 'value must be a source id when field is source' }];
   if (body.source !== undefined && body.source !== value) return [400, { success: false, error: 'source must equal value when field is source' }];
   if (body.confirm !== value) return [400, { success: false, error: 'confirm must repeat the source id' }];
   if (!erasableSources(shared).includes(value)) return [400, { success: false, error: 'Unknown source' }];
-  if (state.erasureJobs.some((j) => j.source === value && (j.status === 'queued' || j.status === 'running'))) {
+  const deploymentsLive = (j) => j.source === value && isLive(j) && j.workspace_id === undefined;
+  if (workspace === null && state.erasureJobs.some(deploymentsLive)) {
     return [409, { success: false, error: 'An erasure of this source is already running' }];
   }
   return null;
@@ -595,16 +598,13 @@ function startErasure(body, shared, workspace) {
   return queueErasure({ field, value, source, legalBasis, workspace });
 }
 
-/** The real route's words (shared/erasure_scope.py WHOLE_SOURCE_NOT_IN_WORKSPACES). The real route accepts one inside
- *  the migration's own default (7.475.00), as the mock does in its default (a moved switch's `withDefault`); acme and
- *  juniper refuse it. */
-const WHOLE_SOURCE_NOT_IN_WORKSPACES = "An erasure in a workspace is by author, source_id, csv_row_id or email: a whole-source "
-  + "erasure is the deployment's, or default's own inside default. Send it without X-Workspace-Id as a deployment admin.";
+/** The real route's 409 while a workspace's erasure is live (shared/erasure_scope.py WORKSPACE_ERASURE_RUNNING). */
+const WORKSPACE_ERASURE_RUNNING = 'An erasure is already running in this workspace; wait for it to finish';
 
-/** A whole source's erasure: the deployment's, or default's own inside default; any other workspace refuses it. */
+/** A whole source's erasure: the deployment's, or a workspace's own inside it (default's, 7.475.00; acme's and
+ *  juniper's, 7.615.00, as shared/erasure_scope.py `whole_source_in`). */
 function startSourceErasure(body, value, shared, { legalBasis, workspace }) {
-  if (workspace !== null && !isDefaultWorkspace(workspace)) return [400, { success: false, error: WHOLE_SOURCE_NOT_IN_WORKSPACES }];
-  const problem = sourceErasureProblem(body, value, shared);
+  const problem = sourceErasureProblem(body, value, shared, workspace);
   if (problem) return problem;
   return queueErasure({ field: 'source', value, source: value, legalBasis, workspace });
 }
@@ -619,7 +619,15 @@ function pastTheMoveRefusal(field, workspace) {
   return [409, { success: false, error, code: 'moved_into_default' }];
 }
 
+/** Whether an erasure job is still live (the real locks' holders). */
+const isLive = (job) => job.status === 'queued' || job.status === 'running';
+
+/** Store a new job; in a workspace, first its one-live-erasure lock, every field alike (shared/erasure_scope.py
+ *  `put_job_row`: 409 while another erasure of the workspace is live). */
 function queueErasure({ field, value, source, legalBasis, workspace }) {
+  if (workspace !== null && state.erasureJobs.some((j) => isLive(j) && j.workspace_id === workspace)) {
+    return [409, { success: false, error: WORKSPACE_ERASURE_RUNNING }];
+  }
   const job = {
     job_id: `er_${randomHex()}`, status: 'queued', field, source, value_hash: sha256(value), legal_basis: legalBasis,
     deleted_items: 0, deleted_objects: 0, deleted_radar_items: 0, artifacts_marked: 0, started_by: CALLER, created_at: now(),
@@ -685,14 +693,13 @@ function route(req, url, body, shared) {
     case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
     case 'GET /settings/erasure': {
       // Each scope lists its own jobs (shared/erasure_scope.py `listed_jobs`): a workspace's, or the deployment's,
-      // which name none; a workspace names no source for a whole-source erasure, but every scope names the sources a
-      // person's erasure within a source may name (`person_sources`, 7.613.00; the mock keeps one set of sources).
+      // which name none; every scope names the sources a whole-source erasure (its own, 7.615.00) and a person's
+      // erasure within a source (`person_sources`, 7.613.00) may name (the mock keeps one set of sources).
       const workspace = erasureWorkspace(req);
       state.erasureJobs.forEach((job) => advanceErasure(job, shared));
       const jobs = state.erasureJobs.filter((job) => (job.workspace_id ?? null) === workspace);
-      const listsSources = workspace === null || isDefaultWorkspace(workspace);
       const sources = erasableSources(shared);
-      return [200, { jobs: jobs.slice(0, 20), sources: listsSources ? sources : [], person_sources: sources }];
+      return [200, { jobs: jobs.slice(0, 20), sources, person_sources: sources }];
     }
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;

@@ -124,7 +124,7 @@ from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
 from engineering.flow.conductor import HUMAN, FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
-from engineering.runtime import caps, egress, harness_switch, run_signals
+from engineering.runtime import caps, egress, harness_switch, kiro_models_run, run_signals
 from engineering.runtime import stop as run_stop
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.checkout_cache import (
@@ -140,7 +140,8 @@ from engineering.runtime.checkpoints import CheckpointReader
 from engineering.runtime.delivery import deliver
 from engineering.runtime.docs_publish import ACTION as DOCS_PUBLISH_ACTION
 from engineering.runtime.harness import model_choice
-from engineering.runtime.harness.skills import harness_argv
+from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION
+from engineering.runtime.harness.skills import HARNESS_ENTRY, harness_argv
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused, RuntimeSession, check_run_id
 from engineering.runtime.launcher import Launcher
 from engineering.runtime.runs import (
@@ -2219,6 +2220,8 @@ def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
         return restart_run(event)
     if action == PUBLISH_DOCS_ACTION:
         return publish_docs(event)
+    if action == LIST_KIRO_MODELS_ACTION:
+        return list_kiro_models(event)
     return None
 
 
@@ -2230,7 +2233,8 @@ def start_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     (``stop_run``: ``stop_from_api``), since 7.51.00 a person's Resume or Restart of an ended run as a child run
     (``restart_run``), since 7.51.02 a person's signal to a live run or one of its agents (``signal_run``:
     ``signal_from_api``, checked here, then handed on) and since 7.52.00 an administrator's request for the approved
-    docs' pull request (``publish_docs``). Every other action, and an event naming none, is refused before anything is
+    docs' pull request (``publish_docs``), and since 7.615.00 a Kiro key's models listing, checked and handed on
+    (``list_kiro_models``). Every other action, and an event naming none, is refused before anything is
     read: the API's role may invoke this function only (engineering-start.ts, pinned by its test), so it can start a
     run, restart an ended one, ask for an ended run's reactions, stop a run, hand a person's checked signal on and
     publish approved docs, and never tick, launch, end a run or send the runtime anything else.
@@ -2249,7 +2253,8 @@ def start_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
         raise RuntimeRefused(f'this function only starts a run (action {START_ACTION!r}), restarts an ended one as a '
                              f"child run ({RESTART_ACTION!r}), asks for an ended run's reactions "
                              f'({ASK_REACTIONS_ACTION!r}), stops a run ({STOP_ACTION!r}), hands a person\'s signal on '
-                             f'({run_signals.SIGNAL_ACTION!r}) or publishes approved docs ({PUBLISH_DOCS_ACTION!r})')
+                             f'({run_signals.SIGNAL_ACTION!r}), publishes approved docs ({PUBLISH_DOCS_ACTION!r}) or '
+                             f"hands a Kiro key's models listing on ({LIST_KIRO_MODELS_ACTION!r})")
     run_id, actor = str(event.get('run_id', '')), str(event.get('actor') or '')
     try:
         answer = start_run(event, launch=False)
@@ -2274,11 +2279,103 @@ def start_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     return answer
 
 
+# -- a Kiro key's models listing (7.615.00, slice D2b-2: engineering/runtime/kiro_models_run.py) ---------------------
+
+LIST_KIRO_MODELS_ACTION: Final = 'list_kiro_models'
+
+
+def _kiro_roles() -> frozenset[str]:
+    return harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
+
+
+def list_kiro_models(event: Mapping[str, Any]) -> dict[str, Any]:
+    """voc-engineering-start's ``list_kiro_models`` (the agents API's, its lock taken): the listing checked (a role on
+    Kiro, a key parameter), then handed on to the runtime's ``kiro_models``, asynchronously. ``{status: 'started'}``;
+    ``RuntimeRefused`` in words a person can act on. It never reads the key."""
+    state = kiro_models_run.State.from_event(event, _kiro_roles())
+    if not KEY_PARAMETER_RE.fullmatch(os.environ.get(harness_switch.KEY_PARAMETER_ENV, '')):
+        raise RuntimeRefused('this deployment names no Kiro key parameter')
+    _hand_on_runtime(state.to_event())
+    logger.info('engineering start: a Kiro models listing handed on', extra={'listing': state.id})
+    return {'status': 'started', 'listing': state.id}
+
+
+def _kiro_listing_spec(state: kiro_models_run.State) -> AgentSpec:
+    """The listing VM's spec: index 0 of a role on Kiro, outside any run (its id is the listing's), reaching only the
+    Kiro service and AWS (egress's ``kiro``), no checkout, board or broker."""
+    supervisor = _supervisor()
+    allowlist = egress.egress_allowlist(
+        role=state.role, language='python', region=os.environ.get('AWS_REGION', 'us-east-1'), bucket=supervisor.bucket,
+        workspace_bucket=supervisor.workspace_bucket, extra_hosts=[], service_urls=[], kiro=True)
+    return AgentSpec(run_id=state.id, agent_id=state.agent_id, role=state.role, task_id=kiro_models_run.TASK_ID,
+                     language='python', egress=allowlist, connection=kiro_models_run.CONNECTION)
+
+
+def _write_kiro_listing(item: dict[str, Any]) -> None:
+    """The listing's one row, create-only (the runtime's PutItem on voc-agents is held to ``KIRO_LISTING#*``); a row
+    already there is a repeated delivery's, kept as it is."""
+    from shared.audit_rows import put_new_audit_row
+    try:
+        put_new_audit_row(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE']), item)
+    except ClientError as error:
+        if error.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
+            raise
+        logger.info('engineering: a Kiro models listing already written', extra={'listing': item.get('sk')})
+
+
+def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The runtime's ``kiro_models``: one step of the listing (kiro_models_run.py ``step``), handed on to this function
+    again while it runs; its VM always ended on every other way out."""
+    state = kiro_models_run.State.from_event(event, _kiro_roles())
+    supervisor = _supervisor()
+    parameter = os.environ.get(harness_switch.KEY_PARAMETER_ENV, '')
+    argv = (*HARNESS_ENTRY[:-1], 'kiro-models', '--kiro-version', KIRO_CLI_VERSION, '--kiro-key-parameter', parameter)
+
+    def kiro_session(at: kiro_models_run.State) -> Any:
+        return supervisor.launcher.session_for(role=at.role, connection=kiro_models_run.CONNECTION, run_id=at.id,
+                                               agent_id=at.agent_id, stopped=False, kiro=True)
+
+    def hand_on(next_event: dict[str, Any]) -> None:
+        if not _function_name:
+            raise RuntimeRefused('the listing is handed on only by the runtime function')
+        from shared.aws import invoke_lambda_async
+        invoke_lambda_async(_function_name, next_event)
+
+    left = _remaining_ms
+    return kiro_models_run.step(state, kiro_models_run.Ports(
+        runtime=_listing_runtime(), kiro_session=kiro_session, spec=_kiro_listing_spec, write=_write_kiro_listing,
+        hand_on=hand_on, argv=argv, clock=clock, sleep=_kiro_sleep,
+        time_left=(lambda: left() / 1000) if left is not None else None))
+
+
+@cache
+def _listing_client() -> Any:
+    """The listing's own AgentCore client (built once per container), every call bounded: 20 s reads, 5 s connects,
+    two attempts in all (``kiro_models_run.CALL_WORST_SECONDS``), so a step's reserve holds."""
+    import boto3
+    from botocore.config import Config
+    return boto3.client('bedrock-agentcore', config=Config(
+        read_timeout=20, connect_timeout=5, retries={'total_max_attempts': 2, 'mode': 'standard'}))
+
+
+def _listing_runtime() -> AgentRuntime:
+    """The listing's runtime: AgentCore through ``_listing_client``."""
+    from engineering.runtime.agentcore import AgentCoreRuntime, runtimes_from
+    return AgentCoreRuntime(_listing_client(), runtimes_from(os.environ.get('ENGINEERING_AGENT_RUNTIMES')),
+                            region=os.environ.get('AWS_REGION', 'us-east-1'), build_roles=_build_roles(),
+                            on_walls=_record_walls)
+
+
+def _kiro_sleep(seconds: float) -> None:
+    """The wait between a listing's polls."""
+    time.sleep(seconds)
+
+
 ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'start_run': start_run, 'end_run': end_run, 'tick': tick, 'launch': launch, 'signal': signal_action,
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
     'stop_run': stop_run_action, 'finish_stop': finish_stop_action, 'seed_restart': seed_restart_action,
-    'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action,
+    'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action, kiro_models_run.ACTION: kiro_models_action,
 }
 
 

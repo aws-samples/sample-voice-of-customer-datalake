@@ -161,7 +161,7 @@ from shared.scope_names import (
     scoped_company_context,
     scoped_design_system,
 )
-from shared.scoped_keys import scoped_pk
+from shared.scoped_keys import link_seconds, scoped_pk
 from shared.source_erasure import (
     SourceLocked,
     acquire_source_lock,
@@ -1674,7 +1674,7 @@ def _reference_answer(table: Any, ref_id: str, workspace: WorkspaceScope | None)
 def _signed_asset_url(key: str, as_svg_attachment: bool) -> str:
     return get_s3_client().generate_presigned_url(
         ClientMethod='get_object', Params=design_assets.signed_params(RAW_DATA_BUCKET, key, as_svg_attachment),
-        ExpiresIn=LOGO_URL_TTL_SECONDS,
+        ExpiresIn=link_seconds(key, LOGO_URL_TTL_SECONDS),
     )
 
 
@@ -1692,9 +1692,10 @@ def _design_names_hidden(reference: dict, hidden: HiddenNames) -> bool:
 # ── Company logo ─────────────────────────────────────────────────────────────
 # An uploaded logo lives at company-context/design/logo_<12 hex>.{png,jpg,webp}; the
 # bucket and that prefix are private, so it is served as a short-lived presigned
-# GET minted on every read. A new upload is recorded as PENDING and replaces the
-# current logo only once the object exists, so an abandoned or failed upload
-# never blanks the logo everyone sees.
+# GET minted on every read (a workspace's for at most WORKSPACE_LINK_SECONDS,
+# 7.615.00). A new upload is recorded as PENDING and replaces the current logo
+# only once the object exists, so an abandoned or failed upload never blanks the
+# logo everyone sees.
 LOGO_URL_TTL_SECONDS = 3600
 # The row attributes and key prefix live in shared/company_logo.py (the prototype build reads them too).
 LOGO_KEY_ATTR = company_logo.LOGO_KEY_ATTR
@@ -1745,7 +1746,7 @@ def _current_logo_key(table, workspace: WorkspaceScope | None) -> str | None:
 def _signed_logo_url(key: str) -> str:
     return get_s3_client().generate_presigned_url(
         ClientMethod='get_object', Params={'Bucket': RAW_DATA_BUCKET, 'Key': key},
-        ExpiresIn=LOGO_URL_TTL_SECONDS,
+        ExpiresIn=link_seconds(key, LOGO_URL_TTL_SECONDS),
     )
 
 
@@ -2798,8 +2799,8 @@ def _profile_ids(scope: WorkspaceScope | None) -> list[str]:
 
 
 def _erasable_sources(context: WorkspaceContext | None = None) -> list[str]:
-    """The source ids a whole-source erasure may name (shared/source_erasure.py): the deployment's, or, inside
-    default (7.475.00), default's own profiles and counted sources."""
+    """The source ids a whole-source erasure may name (shared/source_erasure.py): the deployment's, or, inside a
+    workspace (default's since 7.475.00, any other's since 7.615.00), its own profiles and counted sources."""
     scope = scope_of(context) if context is not None else None
     return known_sources(_configured_table(), _profile_ids(scope), scope)
 
@@ -2832,8 +2833,9 @@ def _listed_person_sources(scope: WorkspaceScope | None, profile_ids: list[str] 
 def _whole_source_request(body: dict, value: str, source: str | None,
                           context: WorkspaceContext | None) -> tuple[str, str]:
     """``(value, source)`` of a whole-source erasure: confirmed, known where it is asked (the deployment's sources,
-    or default's own), and, deployment-wide, not already being erased (default's own job takes default's
-    one-live-erasure lock instead: shared/erasure_scope.py ``put_job_row``)."""
+    or a workspace's own: default's since 7.475.00, any other's since 7.615.00), and, deployment-wide, not already
+    being erased (a workspace's own job takes its one-live-erasure lock instead: shared/erasure_scope.py
+    ``put_job_row``)."""
     if not SOURCE_ID_RE.match(value):
         raise ValidationError('value must be a source id when field is source')
     if source is not None and source != value:
@@ -2938,7 +2940,7 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
     # The workspace the job erases in: the request's resolved membership only, never the body (shared/erasure_scope.py).
     item = scoped_job_row(item, context, _configured_table())
     if request.field == SOURCE_FIELD and context is None:
-        # Closes the race the live-job check leaves open (shared/source_erasure.py). Default's own job holds default's
+        # Closes the race the live-job check leaves open (shared/source_erasure.py). A workspace's own job holds its
         # one-live-erasure lock instead (``put_job_row``).
         try:
             acquire_source_lock(_configured_table(), request.value, job_id, now)
@@ -3016,8 +3018,9 @@ def start_erasure_route():
     nothing here logs it.
 
     With ``X-Workspace-Id`` (shared/erasure_scope.py): the workspace's member admins, by author, source_id,
-    csv_row_id or email, and inside the migration's own default by a whole source too (7.475.00); the job erases that
-    workspace's items only. Without it the deployment's admins, as before.
+    csv_row_id or email, and by one of its own whole sources too (default's since 7.475.00, any other's since
+    7.615.00; not in a workspace that only holds the ``default`` slug); the job erases that workspace's items only.
+    Without it the deployment's admins, as before.
     """
     event = app.current_event.raw_event
     context = require_erasure_admin(_erasure_workspace, event, write=True)
@@ -3050,11 +3053,12 @@ def list_erasure_route():
     """The newest erasure jobs (admin), at most 20, the sources a whole-source erasure may name, and the sources a
     person's erasure by source id or CSV row id may name.
 
-    With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and no source (a whole-source
-    erasure is the deployment's) but inside default its own (7.475.00); without it the deployment's admins see the
-    jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's scope's own, in every workspace: its
-    profiles and its counted sources (``known_sources``, its own ``WS#{ws}#source`` partition of the metric-type
-    index, under its warm-container memo), so a person's erasure within a source with no profile can be started; a
+    With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and its own sources (default's
+    since 7.475.00, any other's since 7.615.00; none in one that only holds the ``default`` slug); without it the
+    deployment's admins see the jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's
+    scope's own, in every workspace: its profiles and its counted sources (``known_sources``, its own
+    ``WS#{ws}#source`` partition of the metric-type index, under its warm-container memo), so a person's erasure
+    within a source with no profile can be started; a
     failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` stays strict where a
     whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
     the panel says so; the jobs and ``person_sources`` still answer."""

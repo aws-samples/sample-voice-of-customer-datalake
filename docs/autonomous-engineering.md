@@ -3584,13 +3584,17 @@ and partitions' management hosts and telemetry were refused, and the session wor
 needs that region's two hosts (a code change). The sessions' NAT, and any egress firewall in front of it, must admit
 them.
 
-**The image.** Every image installs kiro-cli 3.5.0 since 7.58.01 (3.4.0 before:
+**The image.** Every image installs kiro-cli 3.12.0 since 7.615.00 (3.5.0 from 7.58.01, 3.4.0 before:
 `templates/orchestration/images/common/install-kiro.sh`, the musl build for arm64 from
-`https://prod.download.cli.kiro.dev/stable/3.5.0/`, checked against the sha256 Kiro publishes in its release index,
-`https://prod.download.cli.kiro.dev/stable/index.json`: `6b931d7c…4db1`, 137,581,264 bytes, read 2026-11-20 and the
-same as the download's own; `runtime/harness/kiro_pin.py` `KIRO_CLI_VERSION`; one binary, root's, at
-`/usr/local/bin/kiro-cli`; its version in `/opt/voc/kiro/VERSION`), so a switch needs no other image. 3.5.0 is the
-version the credit meter's v3 `turn_completion` was checked on live ([What a Kiro credit counts as](#cost)). The runner
+`https://prod.download.cli.kiro.dev/stable/3.12.0/`, checked against the sha256 Kiro publishes in its release index,
+`https://prod.download.cli.kiro.dev/stable/index.json`: `8a2cb33e…400e`, 140,363,521 bytes, read 2026-12-17;
+`runtime/harness/kiro_pin.py` `KIRO_CLI_VERSION`; one binary, root's, at `/usr/local/bin/kiro-cli`; its version in
+`/opt/voc/kiro/VERSION`), so a switch needs no other image. A pin, bumped by hand only (the owner, 2026-12-17: no
+self-update and no job proposing bumps). 3.12.0 is within "3.10.3 or later": a V3 session with an API key takes the
+fallback models the key's owner chose, so every launch names `--agent-engine=v3`. A V3 engine upgrades an eligible
+V2 agent config in place (3.6.0); the adapter writes each session's config into the session's own home, so only that
+copy is touched. The credit meter's v3 `turn_completion` was checked live on 3.5.0 ([What a Kiro credit counts
+as](#cost)); on 3.12.0 the first live session on a deployment is its check. The runner
 reports it (`walls`' `kiro_cli`), the runtime records it with the language's walls
 (`WS#default#SANDBOX`), and the harness refuses a kiro-cli that is not the pinned version.
 
@@ -4451,7 +4455,7 @@ default; the evals decide between them, and no tier equivalence is claimed:
   names `kiro-cli chat --list-models` gives them. They run only for a role on the Kiro harness (`-c
   engineeringHarness`), and the native harness, which runs Claude alone, refuses them in their own words. Kiro bills
   them in credits at its own rates, which vary by account and plan (`kiro-cli chat --list-models` shows an account's).
-  The images pin kiro-cli 3.5.0, and whether 3.5.0 lists them is not
+  The images pin kiro-cli 3.12.0, and whether 3.12.0 lists them is not
   checked: Kiro checks the model when the step's session starts, and stops the step for a person if it does not offer
   it.
 

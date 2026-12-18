@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-digest: bb2b990b6e853d8a2de34d99d872b82e089d3102e61f45866f2048c8637f0e49
+digest: 35a66e50f58fbd863c856fdcbdcd757394201c7f418ea7fbbe281aa003236ec7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ of the change (tree 0c65aa10 on 6df974e61, `git show :PATH`), on Python 3.15.2. 
 ```diff
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -127,3 +127,0 @@
+@@ -144,3 +144,0 @@
 -    if not RESOLVE:
 -        deployment_freeze.pending_deployment_write()
 -        return DEPLOYMENT
@@ -53,7 +53,7 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 2.11s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 2.07s ===============================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 2.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 2.07s ===============================
 ```
 
 ## Reasons
@@ -93,5 +93,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.p
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.121.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.121.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.121.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

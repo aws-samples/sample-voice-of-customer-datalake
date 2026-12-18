@@ -27,6 +27,7 @@ import {
   orderForAttempt,
   recordFallback,
 } from '../../bedrock/model-fallback.js';
+import { WorkspaceNotFoundError, workspaceStillLive } from '../session/workspace-member.js';
 import { events, type Emitter } from './emitter.js';
 import { encodeReasoning } from './reasoning.js';
 import { runToolCalls, type PendingApproval } from './tool-calls.js';
@@ -247,6 +248,14 @@ function emitNotice(emitter: Emitter, text: string): void {
 }
 
 /**
+ * Before a tool round reads anything: a workspace no longer `active` (deleted while the run runs) ends the run with
+ * the one 404, as its start would have (7.615.00); a failed read ends it with its own error, never a round unchecked.
+ */
+async function assertWorkspaceLive(ctx: AssistantRunContext): Promise<void> {
+  if (!await workspaceStillLive(ctx)) throw new WorkspaceNotFoundError();
+}
+
+/**
  * One Bedrock turn plus its tool calls. Mutates `result` (usage, sources, outcome).
  * Returns the next turn's messages, or null when the run is done.
  */
@@ -261,6 +270,7 @@ async function runRound(input: LoopInput, messages: Message[], round: number, re
   const encrypted = encodeReasoning(state.content);
   if (encrypted) input.emitter.emit(events.reasoningEncrypted(messageId, encrypted));
 
+  await assertWorkspaceLive(input.ctx);
   const toolRound = await runToolCalls(state.toolUses, input.toolset, input.ctx, input.emitter, messageId);
   result.sources.push(...toolRound.sources);
   result.webSources.push(...toolRound.webSources);

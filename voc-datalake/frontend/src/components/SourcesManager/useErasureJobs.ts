@@ -77,7 +77,8 @@ function scopeWorkspaceId(scope: HeaderScope, current: string | null): string | 
 
 /** The jobs of the current workspace (`'workspace'`, the default: the person erasure panel), the deployment's
  *  (`'deployment'`: the whole-source panel before the move, and the deployment-wide erasures by email once moved), or
- *  one named workspace's (`{workspaceId}`: default's whole-source erasures once moved, 7.606.00). The server lists only
+ *  one named workspace's (`{workspaceId}`: default's whole-source erasures once moved, 7.606.00, and the current
+ *  workspace's own other than default, 7.615.00). The server lists only
  *  that scope's (lambda/shared/erasure_scope.py); the list holds to it too (`jobInScope`, 7.97.00), so a job of another
  *  scope never shows, its follow-ups included. `enabled` false: not read (a scope the caller may not reach). */
 export function useErasureJobs(scope: HeaderScope = 'workspace', enabled = true) {
@@ -89,7 +90,7 @@ export function useErasureJobs(scope: HeaderScope = 'workspace', enabled = true)
 }
 
 /** The source ids a whole-source erasure may name, from the same query as its jobs: the deployment's by default,
- *  default's once moved (`{workspaceId}`). */
+ *  a named workspace's own (`{workspaceId}`: default's once moved, a workspace other than default's, 7.615.00). */
 export function useErasableSources(scope: HeaderScope = 'deployment', enabled = true) {
   return useErasureList(selectSources, scope, enabled)
 }

@@ -26,7 +26,9 @@ PLAN = {
     'gate-runner': (HAIKU, 'medium'), 'final-go': (OPUS, 'high'),
     'committer': (HAIKU, 'medium'), 'pr-author': (SONNET, 'high'),
 }
-BUILDER_CARD = 'model: {id: global.anthropic.claude-sonnet-5-5}'
+# (7.615.00: the card's Kiro defaults beside its model, test_orchestration_card_kiro.py)
+BUILDER_CARD = ('model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, '
+                'backup: claude-opus-5.5}}')
 
 
 @pytest.fixture

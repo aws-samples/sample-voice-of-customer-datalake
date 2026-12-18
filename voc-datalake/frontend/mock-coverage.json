@@ -5735,6 +5735,50 @@
     ]
   },
   {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/kiro'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "PUT",
+    "call": "'/agents/engineering/kiro-key'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro-key",
+        "body": {
+          "key": "kiro-mock-0000000000000000"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "DELETE",
+    "call": "'/agents/engineering/kiro-key'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro-key"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "POST",
+    "call": "'/agents/engineering/kiro/refresh'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro/refresh",
+        "body": {}
+      }
+    ]
+  },
+  {
     "file": "api/radarApi.ts",
     "method": "POST",
     "call": "'/radar/scan'",

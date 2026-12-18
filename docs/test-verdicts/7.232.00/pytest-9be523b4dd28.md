@@ -1,12 +1,12 @@
 ---
 item: 7.232.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_a_kept_claim_said_again_word_for_word_stays_and_pairs_with_no_other
-digest: 815a09e47ce01775efe935ce4d4fa13d22f1444dcc7ea7a162c107996cb5e3e8
+digest: a331fcf77de7cfa51d7fb1299a34d721022c90e2c395eff4345de0da7bcca88b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'divide() raises ZeroDivisionError when its b is 0.' != 'divide() raises ZeroDivisionError when b is 0.'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_a_kept_claim_said_again_word_for_word_stays_and_pairs_with_no_other
-============================== 1 failed in 0.16s ===============================
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_a_kept_claim_said_again_word_for_word_stays_and_pairs_with_no_other
-============================== 1 passed in 0.13s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================== 1 passed in 0.13s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-============================== 1 passed in 0.14s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_r
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/140 on voc-lead's carry of voc-mp-b's 14a4a3d00 as 7.232.00 (tree 84a13f6a, at fb6f7383e), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.232.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

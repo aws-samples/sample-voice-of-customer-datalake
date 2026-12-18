@@ -1,7 +1,7 @@
 /**
  * @fileoverview The run page's models (7.58.00): the header says the model chosen for every role of the run at its
  * start (nothing when each role ran its own), and each agent says the model its launch asked for by short name with its
- * harness ("Opus 5.5 · Kiro"; a dash when it names none), on the Cost tab, a step's lanes and a session's header.
+ * harness ("Opus 5.5 · Kiro CLI"; a dash when it names none), on the Cost tab, a step's lanes and a session's header.
  */
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -58,7 +58,7 @@ describe('the run page: its models', () => {
       <Said agent={{ model: null, harness: 'native' }} />
     </>)
     expect(screen.getAllByText(/./).map((node) => node.textContent)).toStrictEqual(
-      ['Opus 5.5 · Kiro', 'Auto · Kiro', 'Sonnet 5.5 · Kiro', 'Haiku 5.5 · native', 'none'])
+      ['Opus 5.5 · Kiro CLI', 'Auto · Kiro CLI', 'Sonnet 5.5 · Kiro CLI', 'Haiku 5.5 · Native harness (Bedrock)', 'none'])
   })
 
   it('shows the agent\'s model, harness and id on its Cost tab, and a dash for none', () => {
@@ -69,7 +69,7 @@ describe('the run page: its models', () => {
     const fixer = agentOf(overview, 'fixer-3')
     const gate = agentOf(overview, 'gate-runner-4')
     const { unmount } = render(<CostTab agent={fixer} agents={overview.agents} readAt={0} />)
-    expect(screen.getByText('Opus 5.5 · Kiro (claude-opus-5.5)')).toBeInTheDocument()
+    expect(screen.getByText('Opus 5.5 · Kiro CLI (claude-opus-5.5)')).toBeInTheDocument()
     unmount()
     render(<CostTab agent={gate} agents={overview.agents} readAt={0} />)
     expect(screen.getByText('Model').nextElementSibling).toHaveTextContent('—')

@@ -101,13 +101,6 @@ export function isDeploymentMoved() {
   return state.moved;
 }
 
-/** Whether `id` is the mock's default workspace (`withDefault`): where a whole source is erased once moved, as the
- *  server's shared/erasure_scope.py `whole_source_in` lets it (the mock does not model that it is for default's admins:
- *  the panel asks first, and the spec checks what it sends). */
-export function isDefaultWorkspace(id) {
-  return state.workspaces.some((workspace) => workspace.id === id && workspace.slug === 'default');
-}
-
 /** The default workspace of a moved switch, the caller in it as `role` (`withDefault: true` is admin, or a role). */
 function defaultFixture(callerSub, role) {
   return {

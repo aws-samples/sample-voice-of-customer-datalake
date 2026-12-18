@@ -46,7 +46,9 @@ function world(options: { slug?: string; member?: boolean; resolved?: boolean; n
     converse: () => Promise.reject(new Error('no model call expected')),
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
-    ...(options.noTable === true ? {} : { membership: { isMember: () => Promise.resolve(options.member ?? true) } }),
+    ...(options.noTable === true ? {} : {
+      membership: { isMember: () => Promise.resolve(options.member ?? true), isActive: () => Promise.resolve(true) },
+    }),
     ...(options.slug === undefined ? {} : {
       sharing: createWorkspaceSharing(workspacesTable(options.slug, asked), 'voc-workspaces', options.resolved ?? false),
     }),

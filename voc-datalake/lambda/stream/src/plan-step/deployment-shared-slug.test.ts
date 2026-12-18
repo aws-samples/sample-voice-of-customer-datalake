@@ -31,7 +31,7 @@ describe("a plan's automation create from a workspace whose META has no slug", (
       converse: (command) => tools.converse(command),
       resolveModel: () => Promise.resolve('model-under-test'),
       lookupStoreApp: (platform, id) => tools.lookupStoreApp(platform, id),
-      membership: { isMember: () => Promise.resolve(true) },
+      membership: { isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true) },
       sharing: createWorkspaceSharing(noSlug, 'voc-workspaces'),
     };
     const step = { id: 's1', pack: 'agents', kind: 'write', title: 'Create it', write: { tool: 'create_agent', args: validArgs('create_agent') } };

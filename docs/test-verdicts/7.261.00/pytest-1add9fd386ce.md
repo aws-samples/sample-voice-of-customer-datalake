@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
-digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
+digest: 41f5d6616b4e9dcf9f1783df3edbef9f478017bc1e2f297cabee643ee3784440
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every role's opening lists the repository-level files, not only a mapper's.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -414,8 +414,6 @@
+@@ -419,8 +419,6 @@
  def mapper_parts(context: Built) -> list[str]:
      """(the Mac's b- check of 7.229.00) A mapper's opening names the repository-level files its shard does not hold, so
      a claim that something does not exist can be checked against the repository, not one shard (``absence_problems``)."""
@@ -53,15 +53,15 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ____________________ test_another_roles_opening_lists_none _____________________
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:126: in test_another_roles_opening_lists_none
     assert WORKFLOW not in opening(w.session)
-E   AssertionError: assert '.github/workflows/test.yml' not in 'Task task-1...8e0e2b8b8>>>'
+E   AssertionError: assert '.github/workflows/test.yml' not in 'Task task-1...6edb562f8>>>'
 E     
 E     '.github/workflows/test.yml' is contained here:
-E       e2b8b8>>>
+E       b562f8>>>
 E       .github/workflows/test.yml
 E       pyproject.toml
-E       <<<END DATA repository-files f5ca8db8e0e2b8b8>>>
+E       <<<END DATA repository-files c4a904c6edb562f8>>>
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -90,5 +90,5 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_r
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

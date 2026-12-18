@@ -18,6 +18,307 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.615.00] - 2026-12-18
+
+The Kiro CLI harness, end to end: a deployment's Kiro key stored from the app (an SSM SecureString the API writes and
+never reads back), read only by a Kiro session under a policy of its own launch; kiro-cli pinned to 3.12.0 with no
+self-update; each role's Kiro main and backup, listed by the runtime from the stored key (Refresh models) and shown on
+the Kiro CLI card and each role's line, each turn's answering model recorded as unverified. A workspace deleted ends
+access everywhere: a run stops at its next tool round, and a workspace's signed links last at most 15 minutes. A
+workspace other than default clears one of its own sources, leaving default's, the deployment's and other workspaces'
+untouched. The export reads its Radar's owner list a page at a time.
+
+### Changed (the export's Radar owner list)
+
+- **The workspace export reads its Radar's owner list a page of entries per Query** (`jobs/workspace_export/entities.py`
+  `_radar_owned_step`; the 7.614.00 review's nit): it read one entry a Query, so a workspace whose Radar names many
+  partitions made a Query each. Now `RADAR_OWNED_PAGE` (100) entries a Query, keys only, the page's names carried in
+  the run's cursor (`pending`) and taken one at a time, each still checked against the workspace before its partition
+  is read. A run handed over by 7.614.00 (one entry a Query, no `pending`) reads its next page from where it stood. A
+  carried `pending` that is not a page of names, or a `listed` that is not a flag, fails the run as malformed.
+- **Tests:** `test_radar.py`: eight owner-list entries take one Query (red first: nine); an earlier release's
+  one-entry cursor resumes after its entry; three more malformed cursors. Its header drops its session labels.
+- **Tests (the keys' guard):** `test_settings.py`: a row's keys are never refused, even with every name read as
+  a secret's (`row_scrubbed`'s guard reached; red without it). `row_scrubbed` now sits beside the settings'
+  helpers (what it does is unchanged).
+
+### Added (a workspace's own source cleared)
+
+- **A workspace's admin erases one whole source of that workspace, its own data alone**
+  (`shared/erasure_scope.py` `whole_source_in`, `jobs/retention/handler.py` `_named_workspace`): in any workspace whose
+  slug is not `default`, under its one-live-erasure lock, with its legal basis, its audit row and the exports it marks
+  `erased`; default's, the deployment's and every other workspace's copies stay. A job that cannot tell the workspace
+  from default (no workspaces table, or none named) fails and deletes nothing. Administration's "Delete all data from a
+  source" offers it there, says where it erases in the form and its dialog, in nine languages; inside default nothing
+  changes, and before the move a deployment admin can still pick the deployment's own data.
+
+### Fixed (a workspace being deleted)
+
+- **A chat answer or a plan step already running in a workspace that is being deleted stops at its next step:** it
+  reads nothing more of it.
+- **A workspace's download and image links last at most 15 minutes** (`WORKSPACE_LINK_SECONDS`), so after a
+  workspace is deleted a link already given stops working within 16 minutes; the delete dialog says so, and that a
+  chat answer already running stops at its next step.
+
+### Tests (the workspace's own source, and a workspace being deleted)
+
+- The cross-workspace world: acme's source cleared in acme leaves default's and juniper's rows of the same source; a
+  non-admin is refused; default's card is unchanged; `workspace-source-erasure.spec.ts` and
+  `erasure-panels-moved.spec.ts` on the mock. The run's next tool round after `deleting` reads nothing; every `/ws/`
+  link is signed for at most `WORKSPACE_LINK_SECONDS`. `erasure-panels-moved.spec.ts`'s `afterAll` puts the mock's
+  workspaces back off, so a spec after it runs as it would alone.
+
+Tenets touched by these three: D5 (a workspace's admin answers a legal obligation for its own data, with its legal
+basis and audit row) and D8 (the erasure, the runs and the links stay inside the workspace, and end with it).
+
+### Added (7.615.00, slice D2b-2: a Kiro key's models listed by the runtime, and Refresh models)
+
+- **A key's models are listed in a Kiro session of the runtime's** (under six conditions). A key's store and **Refresh models** (`POST /agents/engineering/kiro/refresh`, Administration →
+  Engineering agents → Kiro CLI) ask the start function's `list_kiro_models`, which hands the listing on to the
+  runtime's `kiro_models` (`engineering/runtime/kiro_models_run.py`). The runtime starts a VM of its own, outside any
+  run, for a role the deployment runs on Kiro, as a Kiro session under slice C's policy: the only session that can
+  read the key. It runs `harness.py kiro-models` and polls it, handing itself on every 4 minutes with the listing's
+  state only (never the key) until it ends or reaches its 15-minute cap. It then writes `{models, listed_at,
+  cli_version, unread}` once, create-only. The names are read again in Kiro's shape
+  (`kiro_listing.py` `printed_listing`), and nothing else of the CLI's output is kept.
+  - **The VM always ends.** A `finally` terminates it on every way out: listed, unread, capped, an exception, a
+    failed poll, a failed write or a failed hand-on. Only a hand-on that went through leaves it for the next step;
+    the VM's one-hour idle timeout is the backstop only. Nothing is scheduled.
+  - **One listing at a time per deployment.** The agents API takes the lock with one conditional put on
+    `SETTINGS#engineering` / `KIRO_MODELS`' `listing` (`shared/engineering_kiro_listing.py`), never a read then a
+    write. A second refresh gets 409 "a listing is under way" until the first ends or passes its cap. A start that
+    is refused, or out of reach, gives the lock back: 409 with the runtime's reason (no role on Kiro, no key
+    parameter), 503 out of reach. A store whose listing can't start is still stored, and says why in `listing`.
+  - **The result is a row of its own**, `KIRO_LISTING#engineering` / `<listing id>`: the runtime stays denied every
+    write to `SETTINGS#engineering`. `GET /agents/engineering/kiro` and the Registry show the newest ended listing
+    the lock names, and only one of the key stored now: a key replaced or removed since never shows the old key's
+    list. The answer adds `under_way`, and `unread` (why a listing read no model).
+  - **Audited:** each refresh and each store's listing writes its `AUDIT#engineering` row (`kiro_models.refresh` or
+    `kiro_models.store`: who, when, and `started`, `under_way` or `failed`). The listing's own outcome is its
+    create-only result row.
+  - **Grants:** the runtime's role may `PutItem` on voc-agents' `KIRO_LISTING#*` only (`KiroListingRows`,
+    `engineering-runtime-grants.ts` `grantKiroListing`). Its VM calls are the ones it already has.
+- **The Kiro CLI card** says while a listing is under way (it reads its state again every 15 s until then) and why
+  the last listing read no model, and offers Refresh models once a key is stored, with the server's words on a
+  refusal. In nine languages; the dev mock serves the route.
+
+### Tests (7.615.00, slice D2b-2)
+
+- `test_kiro_models_run.py`: the VM ends on each way out (listed; exit, timeout, unread and no-answer; capped before
+  a poll and while polled; a failure in the session hand-over, the exec's start and a poll; a failed write, not
+  written twice; a failed hand-on; a terminate that fails is logged), and none on a hand-on, which carries the
+  listing's state alone. The next step polls the same exec and starts no VM. The role's session is a Kiro one with no
+  cache, the argv the pinned CLI's. A native role, a deployment with no role on Kiro, and an id, start or VM id off
+  their shape are refused, starting nothing. The start function hands the listing on and starts no VM, and refuses
+  without a key parameter. A canary key, in the CLI's output and its stderr, reaches no row and no log line.
+- `test_agents_engineering_kiro_refresh.py` (moto): a refresh takes the lock, asks `list_kiro_models` and is
+  audited; a store asks for its listing; a second refresh while one is under way is 409 and starts nothing; two
+  starts racing, over no listing and over an ended one, take one lock; an ended listing shows while the next runs; a
+  listing past its cap no longer holds the lock; a refused start and one out of reach give the lock back (409 with
+  the reason, 503); a store whose listing can't start is still stored; no key, 409; a replaced key shows none of the
+  old key's list and a removed key none at all; an unread listing says why; the body is `{}`; a workspace's admin, a
+  delegated caller and a user get 403; no part of the key reaches the start function, a row or an answer.
+- `engineering-runtime.test.ts`: `KiroListingRows` is `PutItem` on `KIRO_LISTING#*` alone, the hard cap's Deny still
+  covers `SETTINGS#engineering`, and the delivery's role has none of it. `KiroKeyCard.test.tsx`: Refresh models
+  asks and the state says under way (the button held), the server's words on a refusal, why a listing read no
+  model, no refresh without a key. `test_agents_engineering_registry_kiro.py` and
+  `test_agents_engineering_kiro_key.py` seed and read D2b-2's rows. A result row the lock doesn't name
+  (a capped listing's late VM) is ignored while the newer one runs and once it ends; the runtime's put is
+  create-only (`attribute_not_exists`), and its role holds nothing else on `KIRO_LISTING#*` (no update, delete or
+  read), the hard cap's Deny as it was.
+- **From the review:** a step's end is bounded by its function's time left (`Ports.time_left`, the
+  listing's own AgentCore client bounded: 20 s reads, 5 s connects, two attempts; `RESERVE_SECONDS` kept for the
+  last call, the VM's end or the hand-on, and the row), checked before each poll, so its `finally` always runs;
+  the reason a VM prints is kept only when it is `kiro_listing.py`'s own, whole; a start whose answer did not come
+  back (a read timeout, any outcome not known) keeps the lock until its cap and answers 503 "may be under way",
+  audited `unknown` (only a refusal, or a connection that never sent the ask, gives the lock back). Tests: slow
+  polls hand on with the function's room left; the canary as `unread` and the module's own reasons kept; a
+  failure's message in no log line; a timed-out start keeps the lock and the next refresh is 409; the card reads
+  its state again every 15 s only while a listing is under way. The route inventories name the new route
+  (`cross_workspace_pending.py`, `cross_workspace_switch_on_tables.py`, `test_route_admin_gates.py`,
+  `deployment_freeze_routes.py`), and the engineering gate's scan counts 88 routes.
+
+### Added (7.615.00, slice D2c: the Kiro CLI card and each role's Kiro line)
+
+- **Administration → Engineering agents → Kiro CLI** (`#kiro`, `KiroKeyCard.tsx`): whether the deployment's Kiro API
+  key is stored (its last four characters, who stored or removed it and when), a password box to store or replace it
+  and Remove behind a confirm (slice A's routes, `api/engineeringKiroApi.ts`), and the models its last listing named.
+  The key is never shown back: the box is cleared once saved. A key off its shape is refused before any call; a
+  failure says the server's own words, a change that went through but whose record failed included. The card says
+  that Kiro's model names are unverified since the listing of 12-14. Search
+  finds it ("Kiro", "API key"). In nine languages; the dev mock serves its routes.
+- **Each role on that tab says its Kiro main and backup** under the key's listing (the Registry's `kiro`, slice D2a):
+  "On Kiro: <main>, backup <backup>", its main alone, or that neither is in the key's list and it runs on the native
+  harness.
+
+### Tests (7.615.00, slice D2c)
+
+- `KiroKeyCard.test.tsx`: not stored (no Remove), stored (its last four, who, the listed models, the names note), a key
+  off its shape refused with no call, a store write-only (the box cleared, a password box), the server's words when a
+  store went through but its record did not, Remove only once confirmed. `EngineeringAgentsTab.test.tsx`: each role's
+  Kiro line in its three forms, and the card's anchor. `adminTabs.test.ts`, `settingsIndex.test.ts` ("Kiro" finds the
+  card), `actionBars.audit.test.ts` and `queryPolicies.ts` name the card and its query.
+
+### Changed (7.615.00, slice D2d: each Kiro turn's answering model, unverified)
+
+- **A Kiro turn records its answering model as unverified** (`runtime/harness/kiro.py`, the transcript's
+  `prompt_end`): kiro-cli 3.10.3 and later fall back to the key owner's models, and the
+  transcript names the model that answered each turn, in a field nobody has seen yet. Until the first live 3.12.0
+  session shows it, each turn records `answered_by: null` and `model_source: "unverified"` beside the model the
+  session asked for (`asked`), never a guessed field's value. That transcript's line is read after the
+  first live session with a key; a one-line reader and its test follow, red first on the captured line.
+
+### Tests (7.615.00, slice D2d)
+
+- `test_engineering_kiro_harness.py`: a turn's `prompt_end` holds `answered_by` null, `model_source` unverified and
+  the model asked for (red first: neither field written).
+
+### Added (7.615.00, slice D2a: each role's Kiro main and backup, the listing's harness half, the Registry's read)
+
+- **Each launchable card names its Kiro defaults** (`templates/orchestration/agents/*/agent.yaml` `model.kiro: {main,
+  backup}`, in Kiro's names; the models note's section 6): building seats Sonnet 5.5
+  then Opus 5.5, light seats Haiku 5.5 then Sonnet 5.5, and the six judgement seats Opus 5.5 then Sonnet 5.5. The
+  note's table has Fable 5.2 there, which `model_choice.native_only` forbids on Kiro: the owner's to settle, and
+  until then both rules hold. The schema takes it (`agent-card.schema.json`, `bundle.schema.json`); a launchable card
+  must name both, its backup another model (`validate.py`). The bundle carries them beside each role's digest, never
+  in it: a deployment's default, not the template's behaviour, so no template's digest moves.
+- **A role's Kiro main and backup under a key's listing** (`engineering/kiro_models.py` `pick`): the first of its
+  card's two the listing has is its main, the second its backup; one not listed is named, and with neither the role
+  stays on the native harness. Never a third model. Names are matched exactly: they are unverified since the 3.10.2
+  listing of 12-14 (`kiro_pin.py`), so a spelling the listing does not share keeps the role native.
+- **The listing's harness half** (`harness.py kiro-models`, `runtime/harness/kiro_listing.py`): `kiro-cli chat
+  --list-models --format json` on the pinned CLI, the key read with the session's own role (a Kiro session's, slice C)
+  and handed to kiro-cli's environment only. Its JSON's shape is undocumented and unseen: only plain shapes are read
+  (an array of names, or of objects by `name`, `id`, `model_id` or `modelId`, at the top or under `models`), anything
+  else, a non-zero exit or a timeout is unread by its kind and lists nothing. Its one stdout line is
+  `{models, unread}`. The runtime that starts it and writes `KIRO_MODELS` is slice D2b.
+- **The Registry shows each role's Kiro main and backup** (`GET /agents/engineering/registry`, and a role's own card):
+  `kiro: {defaults, main, backup, not_listed, on_kiro, listed_at}` under the key's stored listing (`KIRO_MODELS`,
+  `engineering_kiro_key.stored_listing`, which `GET /agents/engineering/kiro` reads too); none listed until a
+  listing is stored, and none for the coach. The card's UI and its note that the names are unverified are slice D2c.
+
+### Tests (7.615.00, slice D2a)
+
+- `test_orchestration_card_kiro.py`: every launchable role has the table's two, in both shipped bundles; changing
+  them moves no digest; a card whose backup is its main, or that names none, fails validation saying so (all red
+  first). `test_kiro_models.py`: the pick in order, a main or backup not listed, neither, an empty listing, another
+  spelling, never a third model, defaults a card cannot hold refused. `test_kiro_listing.py`: the plain shapes read
+  in order; an exit, text, a non-list, an unnamed entry, an empty list and a name off its shape unread; a model
+  listed twice once; the listing with the key in kiro-cli's environment only (the fake exits 4 otherwise), a failed
+  listing, a CLI that is not the pin and an unreadable key; the harness command's one line, never the key.
+  `test_agents_engineering_registry_kiro.py`: every role's defaults with no listing, the pick under one, a role's
+  own card (red first). The card-effort, model-choice and compile tests read the cards' new `model:` line.
+
+### Changed (7.615.00, slice D1: kiro-cli 3.12.0)
+
+- **The agent images pin kiro-cli 3.12.0** (3.5.0 since 7.58.01; the owner's 2026-12-17 21:50, "do the bump and
+  thats it"): `kirocli-aarch64-linux-musl.tar.gz`, sha256 `8a2cb33e…400e`, 140,363,521 bytes, as Kiro's release index
+  lists it (read 2026-12-17). The pin stays a pin: each image installs only that checksum, and the harness refuses
+  any other binary (`KiroAcp.check`); no self-update and no job proposing bumps. 3.12.0 is within the owner's
+  "3.10.3 or later": a V3 session with an API key takes the fallback models the key's owner chose.
+  - **Upgrade note:** rebuild the four agent images where a role runs on Kiro: an image built before this release has
+    3.5.0, and its Kiro sessions are refused by name ("not the pinned kiro-cli 3.12.0").
+  - **Not yet run with a key:** nobody can run 3.12.0 with a Kiro key before one is stored on a deployment. Its first
+    live session there is the check of what this release could not test: the credit meter's v3 `turn_completion`
+    (checked live on 3.5.0) and the listing's real output (slice D2).
+
+### Tests (7.615.00, slice D1)
+
+- `test_engineering_kiro_switch.py`: every image pins 3.12.0's archive, and readiness names 3.12.0 (red on the old
+  pin). `test_engineering_kiro_harness.py`, the CLI changelog's points that are ours: every launch names
+  `--agent-engine=v3` (a run naming no engine is V2, and the key owner's fallback is V3's); an `initialize` answered
+  with the CLI's own protocol version, ours or newer, is not refused; a config the CLI upgrades in place (3.6.0) is
+  the session's copy, never the image's, which stays as built; `--version`'s `kiro-cli 3.12.0` is taken, and near
+  versions (`3.12`, `3.12.00`, `13.12.0`, `3.1.20`) are refused. `fake_kiro.py` prints 3.12.0, answers `initialize`
+  with a scenario's protocol version, and can rewrite its agent configs as 3.6.0 does.
+
+### Security (7.615.00, slice C: the per-launch session policy)
+
+- **Only a Kiro session can read the Kiro key** (the models note's section 8 and test 2): a session's commands run with its role's credentials, so a role that may run on Kiro could have read the
+  key from a native session too, a prompt-injected command its way. The launcher (`engineering/runtime/launcher.py`)
+  now assumes a native session, and each of its renewals, with a session policy (`NATIVE_SESSION_POLICY`) that allows
+  what the role allows (a session's permissions are its role's and its policy's both, so it widens nothing) and denies
+  every read of the key's parameter (`ssm:GetParameter`, `GetParameters`, `GetParametersByPath`,
+  `GetParameterHistory` on `arn:aws:ssm:*:*:parameter/*engineering-kiro/*`, prefixed or not). A Kiro session passes
+  none: its role's own read (7.53.00) is its grant. The supervisor says which by the harness argv the session started
+  on (`is_kiro`), so a continuation keeps its own. The roles' grants are unchanged.
+  - **What it leaves:** a Kiro session's own commands still run with credentials that can read the key, as the note
+    says (the harness reads it just in time and blanks it from every command's environment); a per-session token from
+    Kiro would close it.
+
+### Tests (7.615.00, slice C)
+
+- `test_engineering_supervisor.py`: a native session and its renewal are assumed with the policy (red: no policy
+  passed); a Kiro session and its renewal with none; the launcher's policy is its JSON copy
+  (`native_session_policy.json`, test-only: bundles ship no JSON).
+- `engineering-kiro-session-policy.test.ts`: the JSON copy evaluated against the fixer's statements as synthesized
+  with `-c engineeringHarness=kiro:fixer`: a Kiro session of the role may read the key, a native one may not; the
+  policy denies no other grant of the role; a role not on Kiro reads it in no session; every read of the parameter is
+  denied, prefixed or not, and another parameter's is not (red on the policy with its Deny made an Allow, at each
+  assertion).
+
+7.615.00, slice A (the models note of 12-17, sections 4 and 6): a deployment administrator stores, replaces and
+removes the engineering agents' Kiro API key from the app, and every place that names a harness says which one it is.
+
+### Added (slice A2: the Kiro key, stored from the app)
+
+- **The Kiro API key, from the app** (`PUT` and `DELETE /agents/engineering/kiro-key`, `GET /agents/engineering/kiro`;
+  `shared/engineering_kiro_key.py`, `shared/agents_engineering_kiro_routes.py`): one key per deployment, 7.53.00's
+  own SSM SecureString (`/[<prefix>-]voc/engineering-kiro/api-key`, standard tier, under the stack's key; decision 19:
+  a credential is an SSM parameter, no fixed monthly cost). Only an administrator acting for themselves may store or
+  remove it, through the engineering gate as every engineering write (`require_engineering_admin`: a deployment
+  administrator, default's admins once the agents are its); a workspace's admin, a delegated caller and a user get
+  403. The routes are classified as the roles' models are: the deployment's, scope-free, refused by the freeze and
+  `not_per_workspace_yet` in a workspace until the engineering agents move. The
+  API writes it and never reads it back: `GET` answers whether one is set, its last four characters, who stored or
+  removed it and when, and the listed models (none yet: slice D lists them). A key is 16 to 4096 printable ASCII
+  characters, else 400. Each set, replace and remove writes its create-only `AUDIT#engineering` row before the
+  change (who, when, what, the last four at most), and a `failed` row with the error's code when the change fails
+  (503); the value is never in an answer, a row or a log line. A change that went through whose record could not be
+  written is said as it is (503 "the Kiro key is stored, but its record could not be written: store it again to
+  record it", or removed), audited `stored_unrecorded` or `removed_unrecorded`.
+  - **Grants:** the agents API's role may `ssm:PutParameter` and `ssm:DeleteParameter` exactly that parameter, and
+    encrypt with the stack's key through SSM for it alone, in a managed policy of its own (`AgentsApiKiroKeyWrites`,
+    `engineering-kiro.ts` `grantKiroKeyWrites`: the role's inline policy is at IAM's size), never `ssm:GetParameter`;
+    the broker's and the checkout cache's grants still never reach the key's path. The function is told the name
+    (`ENGINEERING_KIRO_KEY_PARAMETER`).
+  - **Upgrade note:** a key an operator stored by hand before 7.615.00 is the same parameter: the app shows it as
+    not set until it is stored again from the app (its state row is the app's), and **removing it in the app deletes
+    the parameter, whoever stored it.** Nothing changes for the harness, which reads the parameter as before.
+
+### Changed (slice A2: the harness names)
+
+- **The harness's name** (the models note, section 4): a run's models and a role's model setting say "Native harness
+  (Bedrock)" or "Kiro CLI" (`modelChoice.harnessLabel`), and a role's setting says in one line where its agent runs
+  and whose models and billing it uses (`modelChoice.harnessLine`); readiness names its check "Kiro CLI". In every
+  locale.
+
+### Tests (slice A2)
+
+- `test_agents_engineering_kiro_key.py` (moto SSM and KMS): stored as a standard SecureString under the stack's key
+  and shown by its last four; replaced, audited set then replace; removed, the parameter deleted (one stored by hand
+  too) and the listing dropped; a failed store writes its failed row and answers 503, the state untouched; 403 for a
+  workspace's admin, a delegated caller and a user, and on every route when the engineering gate refuses (red on the
+  directory's group alone), 400 for a bad key, none of them writing anything; a store and a removal whose state row is
+  refused after SSM took the change are said done and audited so (red: "could not be stored", `requested` alone); a
+  canary key
+  leaves no five-character run of itself in any answer, row or log line.
+- `api-engineering-kiro-key.test.ts`: the key's managed policy holds put and delete of the one parameter and its
+  encryption through SSM for it alone, attached by the agents API's role only; no policy in the API stack reads it or
+  holds a Secrets Manager action on it; the function is told its name. `api-engineering-reads.test.ts`: the agents
+  API's environment adds the name. `RoleModelSetting.test.tsx`, `RunModels.test.tsx`, `EngineeringAgentsTab.test.tsx`,
+  `ReadinessChecks.kiro.test.tsx`: the labels and the line. The route inventories name the three routes
+  (`cross_workspace_pending.py`, `cross_workspace_switch_on_tables.py`, `test_route_admin_gates.py`,
+  `deployment_freeze_routes.py`), and the engineering gate's scan counts 87 routes (84 and these).
+
+**What slice A is not:** the key's read is slice C's (a Kiro session only), the model listing slice D's and the
+kiro-cli bump slice D1's, all in this release; no Secrets Manager secret, and no stored value renamed (a run's record
+keeps `kiro`).
+
+Tenets touched: tenet 7 (an SSM parameter, pay per use; no fixed cost), D4 (each change audited, a failed one too),
+6 (a service's credential: written by its one administrator, never read back by the API, its grant the one
+parameter), 4 (the store is the server's routes; the screen comes with the listing).
+
 ## [7.614.00] - 2026-12-18
 
 The end-to-end pass on a test deployment, its bugs fixed: a workspace's export holds its own settings and Radar rows;

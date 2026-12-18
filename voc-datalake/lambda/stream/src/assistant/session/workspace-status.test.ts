@@ -188,7 +188,10 @@ describe('a run whose workspace is marked deleting after it started', () => {
   it('answers, and saves no owner row and no conversation', async () => {
     const { client, sent } = conversations();
     // The member check at the run's start saw an active workspace; the delete marks it before the first write.
-    const membership: WorkspaceMembership = { isMember: () => Promise.resolve(true) };
+    // (Its tool rounds' fresh reads, 7.615.00, are not this case: the store's own check is.)
+    const membership: WorkspaceMembership = {
+      isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true),
+    };
     const marked = workspaces('deleting');
     const real = createDynamoSessionStore(client, 'conversations', undefined,
       createWorkspaceStatusCheck(marked.client, 'workspaces'));

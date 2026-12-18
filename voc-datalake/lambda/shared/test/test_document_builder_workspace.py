@@ -107,7 +107,8 @@ def test_a_drafts_object_key_and_signed_path_are_under_its_workspace():
     """Since 7.356.00 a workspace's draft is signed on its own path, the key one to one (never the deployment's)."""
     assert prototype_draft_s3_key('p1', 'job_1', workspace=None) == 'prototypes/p1/drafts/job_1.html'
     assert prototype_draft_s3_key('p1', 'job_1', workspace=A) == f'ws/{A.ws}/prototypes/p1/drafts/job_1.html'
-    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+    # sign_url's own signature: a workspace's link is signed for the workspace link (test_workspace_link_seconds.py).
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url, **_: url):
         assert prototype_draft_signed_url('p1', 'job_1', 'https://cdn.example/prototypes', workspace=A) == (
             f'https://cdn.example/ws/{A.ws}/prototypes/p1/drafts/job_1.html')
 

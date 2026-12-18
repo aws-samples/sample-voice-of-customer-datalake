@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_each_role_runs_the_plans_model_at_the_plans_effort
-digest: 0dc693f95fd9f9582fa85fdf77e5fedc51e028c97ee8f40314a06de80f7296f7
+digest: f6352f5e48870b3560ed1a4748e5119496295618572943b2748c6f3f9758745e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -44,20 +44,20 @@ The compiled role record drops the card's effort, so the Opus roles run at mediu
 
 ```
 ___________ test_each_role_runs_the_plans_model_at_the_plans_effort ____________
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:48: in test_each_role_runs_the_plans_model_at_the_plans_effort
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py:50: in test_each_role_runs_the_plans_model_at_the_plans_effort
     assert {role: (record['model'], claude_effort(record['model'], record.get('effort')))
 E   AssertionError: assert {'mapper': ('... 'high'), ...} == {'understande... 'high'), ...}
 E     
 E     Omitting 7 identical items, use -vv to show
 E     Differing items:
-E     {'hunter': ('global.anthropic.claude-opus-5-5', 'medium')} != {'hunter': ('global.anthropic.claude-opus-5-5', 'high')}
-E     {'final-go': ('global.anthropic.claude-opus-5-5', 'medium')} != {'final-go': ('global.anthropic.claude-opus-5-5', 'high')}
+E     {'pr-reviewer': ('global.anthropic.claude-opus-5-5', 'medium')} != {'pr-reviewer': ('global.anthropic.claude-opus-5-5', 'high')}
 E     {'commit-reviewer': ('global.anthropic.claude-opus-5-5', 'medium')} != {'commit-reviewer': ('global.anthropic.claude-opus-5-5', 'high')}
+E     {'hunter': ('global.anthropic.claude-opus-5-5', 'medium')} != {'hunter': ('global.anthropic.claude-opus-5-5', 'high')}
 E     {'coordinator': ('global.anthropic.claude-opus-5-5', 'medium')} != {'coordinator': ('global.anthropic.claude-opus-5-5', 'high')}...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_each_role_runs_the_plans_model_at_the_plans_effort
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 1.49s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_each_role_runs_the_plans_model_at_the_plans_effort
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 1.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 1.45s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

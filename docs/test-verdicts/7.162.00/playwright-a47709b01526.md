@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
-digest: dd24407d4763dba1d04471f668facbf6b0d8744b8e9c26895b91ec3e2c1843ea
+digest: 2698316bf8109910f703adaef12be04d2eb567a77696faa902d15da835b6ef5a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 83d086ada
-tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
+sha: 2038bc33e
+tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
 checks:
   tests_item: true
   real_path: true
@@ -83,7 +83,7 @@ After `CreateWorkspaceForm.tsx` was copied back and compared byte-identical, thr
 
 ```
 [1/1] [admin] › tests/workspace-admin.spec.ts:200:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
-  1 passed (4.0s)
+  1 passed (4.6s)
 ```
 
 ```
@@ -93,7 +93,7 @@ After `CreateWorkspaceForm.tsx` was copied back and compared byte-identical, thr
 
 ```
 [1/1] [admin] › tests/workspace-admin.spec.ts:200:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
-  1 passed (4.1s)
+  1 passed (4.8s)
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ After `CreateWorkspaceForm.tsx` was copied back and compared byte-identical, thr
 - **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toBeFocused (17.3s), then green 3/3 (2.7s, 2.7s, 3.0s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

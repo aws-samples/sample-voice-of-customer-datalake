@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from shared.scoped_keys import scoped_object_key
+from shared.scoped_keys import WORKSPACE_LINK_SECONDS, scoped_object_key
 
 #: How the stack's PROTOTYPES_CDN_URL ends (lib/stacks/core-cdn.ts `prototypesCdnUrl`: `https://<domain>/prototypes`).
 _CDN_PROTOTYPES_SUFFIX = '/prototypes'
@@ -101,4 +101,5 @@ def _signed_prototype_path(project_id: str, tail: str, cdn_url: str | None, *,
         if not base.endswith(_CDN_PROTOTYPES_SUFFIX):
             return None  # a URL not shaped as the stack writes it: never a guessed path
         base = f'{base.removesuffix(_CDN_PROTOTYPES_SUFFIX)}/{scoped_object_key(workspace, "prototypes")}'
-    return sign_url(f"{base}/{project_id}/{tail}")
+    # A workspace's prototype by its scope, whatever the URL looks like (7.615.00; sign_url also caps a /ws/ path).
+    return sign_url(f"{base}/{project_id}/{tail}", ttl_seconds=None if workspace is None else WORKSPACE_LINK_SECONDS)
