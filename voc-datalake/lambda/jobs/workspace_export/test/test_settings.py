@@ -1,8 +1,9 @@
-"""voc-workspace-export's ``settings`` (7.614.00; the Mac VoC's bug 3, voc-lead's 23:35): the workspace's own settings
+"""voc-workspace-export's ``settings`` (7.614.00): the workspace's own settings
 rows, each kind's partition ``WS#{ws}#SETTINGS#{kind}`` in voc-aggregates (shared/workspace_settings.py), and never a
 row it reads through a fallback: not the deployment's (``SETTINGS#{kind}``), not another workspace's (default's
 included). No settings row holds a credential (those are SSM parameters, ``excluded.credentials``); a row of a kind
-the export does not list is not read, and a nested key whose name looks like a secret is left out and counted."""
+the export does not list is not read, and a key whose name looks like a secret, at the top of a row or nested, is
+left out and counted."""
 from __future__ import annotations
 
 import json
@@ -104,3 +105,16 @@ def carried_cursor_ends(world: World, phase: str, cursor: dict[str, Any]) -> tup
     seed(world)
     run = {'generation': 0, 'phase': phase, 'cursor': {'start': None, **cursor}}
     return handler.handle_event({**queue(world), 'run': run}, Budget())['status'], str(_row(world).get('error'))
+
+
+def test_a_settings_rows_top_level_secret_named_attributes_are_left_out_and_counted(world: World) -> None:
+    """The commit review of 7.614.00 (voc-lead's 12:10): the secret-name check reads a row's own attribute names too,
+    not only its nested maps; the row's keys are never refused. The nested one (``integrations.api_token``) still
+    counts beside them."""
+    _settings_world(world)
+    world.aggregates.put_item(Item={'pk': f'WS#{WS}#SETTINGS#brand', 'sk': 'config', 'brand_name': 'Acme Outfitters',
+                                    'webhook_secret': 'top-level-not-for-export', 'apiKey': 'top-level-not-for-export'})
+    rows, manifest = _settings(world)
+    brand = next(row for row in rows if row['pk'].endswith('#brand'))
+    assert (sorted(brand), 'top-level-not-for-export' in json.dumps(rows),
+            manifest['settings']['secret_named_fields_refused']) == (['brand_name', 'pk', 'sk'], False, 3)

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_the_note_says_the_reviews_hold_personal_data_and_what_an_erasure_does_to_them
-digest: 5ba63e33131aa3cb45ba52aa84d3e7796cee48fb6f7dea4881cf2e693084a209
+digest: 0d74319c1ea4edaf7c54dbde2923f32c025e624c019cc71750e5ea189d2e507c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 393644153e2db94805095fa4333268739193cf39
+tree: 0e7c2dbb07485f984dc15893204b9c37500e7f76
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The Radar note no longer saying the reviews hold personal data. In the scratch t
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -323,1 +323,1 @@
+@@ -334,1 +334,1 @@
 -    "the web, stored as found: an author's name and anything else of a person in a review's text are personal data, "
 +    "the web, stored as found: an author's name and anything else of a person in a review's text are kept as found, "
 ```
@@ -52,24 +52,24 @@ E     At index 1 diff: "a person's erasure" != 'personal data'
 E     Right contains one more item: 'deletes'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_the_note_says_the_reviews_hold_personal_data_and_what_an_erasure_does_to_them
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::test_the_note_says_the_reviews_hold_personal_data_and_what_an_erasure_does_to_them
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_radar.py::t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 0e7c2dbb at 393644153e2db94805095fa4333268739193cf39 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

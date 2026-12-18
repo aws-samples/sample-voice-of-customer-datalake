@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_settings.py::test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps
-digest: 14b37257ba351bc238bbe4bc34ae7d6647efa84029e062e7cf1bb444b52986a3
+digest: 46b9bff757d39e292ef3b10e2388a0568d07e09ac6d27b4871682267578cd221
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 227b080bbdb46ed9154653cc253ee8b0c3c85336
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 393644153e2db94805095fa4333268739193cf39
+tree: 0e7c2dbb07485f984dc15893204b9c37500e7f76
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A kind left out of the export. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -123,1 +123,1 @@
+@@ -124,1 +124,1 @@
 -SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS
 +SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS[:-1]
 ```
@@ -44,31 +44,31 @@ A kind left out of the export. In the scratch tree:
 
 ```
 ______ test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps ______
-<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_settings.py:73: in test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_settings.py:74: in test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps
     assert getattr(entities, 'SETTINGS_KINDS', None) == WORKSPACE_SETTINGS_KINDS
 E   AssertionError: assert ('adoption', ..._system', ...) == ('adoption', ..._system', ...)
 E     
 E     Right contains one more item: 'sources'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_settings.py::test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps
-============================== 1 failed in 0.66s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_settings.py::test_the_kinds_exported_are_the_kinds_the_workspaces_delete_sweeps
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_settings.py
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 0e7c2dbb at 393644153e2db94805095fa4333268739193cf39 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

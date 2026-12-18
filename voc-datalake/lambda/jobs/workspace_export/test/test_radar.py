@@ -101,3 +101,15 @@ def test_the_note_says_the_reviews_hold_personal_data_and_what_an_erasure_does_t
     note = manifest['settings']['note'].lower()
     wanted = ['found on the web', 'personal data', "a person's erasure", 'deletes']
     assert [said for said in wanted if said in note] == wanted
+
+
+def test_a_radar_rows_top_level_secret_named_attributes_are_left_out_and_counted(world: World) -> None:
+    """The commit review of 7.614.00 (voc-lead's 12:10): a Radar row's own secret-named attributes are left out and
+    counted with the nested ones (``provider.api_key``); its keys are never refused."""
+    _radar_world(world)
+    world.radar.put_item(Item={'pk': f'WS#{WS}#RADARSCAN', 'sk': 'LAST', 'outcome': 'ok',
+                               'session_id': 'top-level-not-for-export', 'access_token': 'top-level-not-for-export'})
+    rows, manifest = _radar(world)
+    last = next(row for row in rows if row['sk'] == 'LAST')
+    assert (sorted(last), 'top-level-not-for-export' in json.dumps(rows),
+            manifest['settings']['secret_named_fields_refused']) == (['outcome', 'pk', 'sk'], False, 3)

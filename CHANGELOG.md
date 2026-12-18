@@ -364,6 +364,10 @@ retention it needs set by the deployment (the design note's sections 5 and 7).
   - **No grant changes:** the worker already reads `WS#{ws}#*` in voc-aggregates. **No copy changes:** the card's and
     the dialog's "configuration" now holds, the Radar's included (below). **No import reads an export:** there is no workspace
     import yet, so nothing restores these rows; the manifest is what one would read.
+- **The export's settings and Radar rows are checked whole** (`entities.py` `row_scrubbed`): a row's own attribute
+  whose name looks like a secret is left out and counted in `settings.secret_named_fields_refused`, as a nested one
+  already was; a row's keys (`pk`, `sk`) never are. Tests: `test_settings.py` and `test_radar.py`, a row of each
+  with top-level secret-named attributes.
 
 ### Tests (the export's settings)
 

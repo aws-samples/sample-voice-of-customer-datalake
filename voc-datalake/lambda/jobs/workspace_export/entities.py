@@ -32,13 +32,13 @@ workspace layer (shared/ws_repo.py):
   the forms page deleted; the pins of the deployment's prototypes are not the workspace's;
 * from voc-aggregates (7.614.00): ``settings``, the workspace's own settings rows, each kind's partition
   ``WS#{ws}#SETTINGS#{kind}`` (shared/workspace_settings.py ``WORKSPACE_SETTINGS_KINDS``, the kinds its delete
-  sweeps), every row of it (the design system's references too), each nested map after the projects' secret-name
-  check; never a row the workspace reads through a fallback (the deployment's ``SETTINGS#{kind}``, default's);
+  sweeps), every row of it (the design system's references too), each row's own attributes and nested maps after
+  the projects' secret-name check (``row_scrubbed``); never a row the workspace reads through a fallback (the deployment's ``SETTINGS#{kind}``, default's);
 * from voc-radar (7.614.00): ``radar``, the workspace's own Radar rows, the partitions its
   delete sweeps (jobs/workspace_delete/sweeps.py ``_radar_partitions``): its settings (``WS#{ws}#SETTINGS#radar``),
   its scan state (``WS#{ws}#RADARSCAN``, the running scan's lock left out) and each partition its owner list names
-  (``WS#{ws}#RADAR_OWNED``), one outside the workspace skipped and counted; each nested map after the secret-name
-  check;
+  (``WS#{ws}#RADAR_OWNED``), one outside the workspace skipped and counted; each row's own attributes and nested
+  maps after the secret-name check;
 * from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
   engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
   keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
@@ -71,7 +71,7 @@ from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import ENTITIES as MEMORY_ENTITIES
 from jobs.workspace_export.memory import MemorySource
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, sort_key, start
-from jobs.workspace_export.project_fields import REFUSED, nested_scrubbed
+from jobs.workspace_export.project_fields import REFUSED, is_secret_name, nested_scrubbed
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import check_cursor as check_project_walk
@@ -122,8 +122,18 @@ ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs'
 #: The kinds of settings the export reads, each its own partition, in this order (7.614.00): the ones the workspace's
 #: delete sweeps (shared/workspace_settings.py).
 SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS
-#: The nested keys of the settings and Radar rows the secret-name check refused (project_fields.py ``scrubbed``).
+#: The keys of the settings and Radar rows the secret-name check refused, at a row's top or nested (``row_scrubbed``).
 SETTINGS_REFUSED: Final = 'settings_secret_named_fields_refused'
+
+
+def row_scrubbed(item: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
+    """A settings or Radar row (7.614.00) after the secret-name check, its own attributes and its nested maps alike
+    (the commit review, voc-lead's 12:10: these rows have no allowlist of their names, so the check is all that
+    stands between a secret-named attribute and the archive), and how many keys it refused. The row's keys (``pk``,
+    ``sk``) are never refused."""
+    kept = {name: value for name, value in item.items() if name in TABLE_KEY or not is_secret_name(name)}
+    row, nested = nested_scrubbed(kept)
+    return row, len(item) - len(kept) + nested
 #: The Radar's fixed partitions, in order (its settings, its scan state), then the ones its owner list names.
 RADAR_STAGES: Final = ('settings', 'scan', 'owned')
 #: The scan partition's row the export leaves out: the running scan's claim (operational, as an erasure's lock is).
@@ -190,8 +200,8 @@ EXCLUDED: Final = {
                  "delete removes), and radar its own Radar rows (its settings, its last scan, every partition its "
                  "scans wrote), never one it reads through a fallback (the deployment's or the default "
                  "workspace's): a kind the workspace never saved is not in it. No settings row holds a credential "
-                 '(those are SSM parameters, see credentials); as in the project entities, a nested key whose name '
-                 'looks like a secret is left out and counted (settings.secret_named_fields_refused).'),
+                 '(those are SSM parameters, see credentials); a key whose name looks like a secret, a row\'s own '
+                 'attribute or a nested one, is left out and counted (settings.secret_named_fields_refused).'),
     'library_passages': ("A library item's passages (LIBRARY_CHUNKS#: each an embedding and a slice of its extracted "
                          'text) are left out: derived, they are recomputed when the item is extracted again; the '
                          'text itself and the original are among the objects.'),
@@ -534,13 +544,13 @@ class Source:
 
     def _settings_page(self, cursor: Mapping[str, Any]) -> Page:
         """One page of the workspace's settings (7.614.00): each kind's own partition in ``SETTINGS_KINDS``' order, a
-        page of its rows at a time, each nested map after the secret-name check (its refusals counted). The cursor names
+        page of its rows at a time, each after the secret-name check (``row_scrubbed``: its refusals counted). The cursor names
         the kind reached (``kind``, the first when absent) and the row after the last (``start``)."""
         kind = check_settings_cursor(cursor)
         page = self._aggregates.query('pk', settings_partition(self.scope, kind), **start(cursor.get('start')))
         rows = []
         for item in items(page):
-            row, refused = nested_scrubbed(dict(item))
+            row, refused = row_scrubbed(item)
             rows.append(Row(row, {'kind': kind, 'start': key(item, TABLE_KEY)},
                             {SETTINGS_REFUSED: refused} if refused else {}))
         last = last_key(page)
@@ -554,7 +564,7 @@ class Source:
         out), then each partition its owner list names (the reviews its scans found on the web, with the personal data
         they were found with: ``SETTINGS_NOTE``), one entry at a time (``owned_start``), a page of its rows at a
         time (``start``); an entry naming a partition outside the workspace, or one of the fixed ones, is skipped (the
-        first counted). Each row's nested maps after the secret-name check. Nothing without voc-radar's view."""
+        first counted). Each row after the secret-name check (``row_scrubbed``). Nothing without voc-radar's view."""
         radar = self._radar
         if radar is None:
             return Page([], None)
@@ -591,7 +601,7 @@ class Source:
         for item in items(page):
             if item.get('sk') == RADAR_LOCK_SK and partition == scan_key('LAST', workspace=self.scope)['pk']:
                 continue
-            row, refused = nested_scrubbed(dict(item))
+            row, refused = row_scrubbed(item)
             rows.append(Row(row, {**here, 'start': key(item, TABLE_KEY)}, {SETTINGS_REFUSED: refused} if refused else {}))
         last = last_key(page)
         return Page(rows, {**here, 'start': last} if last else done)
