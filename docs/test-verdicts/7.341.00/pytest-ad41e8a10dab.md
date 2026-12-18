@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-digest: 65509aa657f9faedec48f0038c0db1b2e190e84c0bc5e86617d2ecfb7be543b3
+digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -32,7 +32,6 @@ The settings worker's refresh check dropped (`… and False` on its guard in `sh
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/design_references.py b/voc-datalake/lambda/shared/design_references.py
-index e6c94f9b6..731cdbbd0 100644
 --- a/voc-datalake/lambda/shared/design_references.py
 +++ b/voc-datalake/lambda/shared/design_references.py
 @@ -710,7 +710,7 @@
@@ -49,32 +48,37 @@ index e6c94f9b6..731cdbbd0 100644
 ## Red
 
 ```
-____ test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active ____
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:457: in test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-    assert (deleting, unchecked, fetched, _rows()) == ({'status': 'skipped'}, {'status': 'skipped'}, [], before)
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:457: in test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
 E   AssertionError: assert ({'status': '...oal'}]}, ...]) == ({'status': '...oal'}]}, ...])
 E     
 E     At index 0 diff: {'status': 'ready'} != {'status': 'skipped'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-============================== 1 failed in 2.95s ===============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
+========================= 1 failed, 1 warning in 1.33s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `design_references.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-============================== 1 passed in 2.22s ===============================
-```
-
-```
-============================== 1 passed in 2.23s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
-============================== 1 passed in 2.23s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ## Reasons
@@ -87,3 +91,4 @@ Judged again after voc-eval3's REJECT of its first version (96b78be9d, working n
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.341.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

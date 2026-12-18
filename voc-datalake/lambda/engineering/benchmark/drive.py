@@ -540,9 +540,10 @@ def _write_all(fd: int, body: bytes) -> None:
         view = view[written:]
 
 
-def _fresh(path: Path, body: bytes, mode: int = 0o644) -> None:
+def _fresh(path: Path, body: bytes, mode: int = 0o600) -> None:
     """``body`` as ``path``'s whole content, in a file of its own: the name unlinked first (a link there, to the
-    ledger or anything else, is only a name), then made anew, never through a link."""
+    ledger or anything else, is only a name), then made anew, never through a link, readable by its user alone (the
+    out file and the old arm's bundle are the operator's)."""
     with contextlib.suppress(FileNotFoundError):
         path.unlink()
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)

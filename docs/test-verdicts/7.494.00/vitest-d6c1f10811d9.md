@@ -1,12 +1,12 @@
 ---
 item: 7.494.00
 test: voc-datalake/lib/stacks/raw-copies.test.ts::raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00)
-digest: 0e94ee30e576a85eea947707206bd5f27ad3930290dd83ac55bfb405f1da6752
+digest: 4705dc067cd013e15c84c5df5c2faf4aa0184838fbb89dc8f07fca5ffb400d6a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The engagement API's grant for a workspace's board copies is widened past ws/{on
 diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/core-buckets.ts
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -74,7 +74,7 @@
+@@ -76,7 +76,7 @@
  export const WORKSPACE_RAW_LAYER_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${RAW_LAYER_PREFIX}`;
  /** A workspace's feedback-board raw copies (7.494.00, lambda/shared/feature_requests_raw.py): the engagement API's
   *  write-once Puts, as `raw/feature_requests/*` for the deployment's. */
@@ -50,10 +50,13 @@ diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/c
 ## Red
 
 ```
-     × the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 6ms
+ ❯ lib/stacks/raw-copies.test.ts (9 tests | 1 failed | 8 skipped) 1238ms
+   ❯ raw copies: the API writers (4)
+     × the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 5ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00)
 AssertionError: expected [] to include 's3:PutObject'
  ❯ expectPutOnly lib/stacks/raw-copies.test.ts:29:19
@@ -64,7 +67,7 @@ The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `core-buckets.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
  ✓ lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 4ms
@@ -73,13 +76,13 @@ After `core-buckets.ts` was copied back and compared byte-identical to the stage
 ```
 
 ```
- ✓ lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 4ms
+ ✓ lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 4ms
+ ✓ lib/stacks/raw-copies.test.ts > raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -93,3 +96,4 @@ After `core-buckets.ts` was copied back and compared byte-identical to the stage
 - **Fails on the break.** With the break (the engagement API's grant for a workspace's board copies is widened past ws/{one id}/raw/feature_requests/), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

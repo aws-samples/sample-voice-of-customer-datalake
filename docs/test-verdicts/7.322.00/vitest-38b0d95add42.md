@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lib/stacks/design-capture.test.ts::voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)
-digest: 19aaf5d7691c77b5877771c7039e1657c35417b3f84a179431ca6bb648dd213e
+digest: 03b537f45c5631b9ed735c5e2233be1f059e782c020fcdc8cec8e93000f0ab27
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/stacks/design-capture.ts b/voc-datalake/lib/stacks
 index 1928310a5..a0c61bd60 100644
 --- a/voc-datalake/lib/stacks/design-capture.ts
 +++ b/voc-datalake/lib/stacks/design-capture.ts
-@@ -117,8 +117,7 @@ function designCaptureRole(stack: cdk.Stack, props: DesignCaptureProps): iam.Rol
+@@ -117,8 +117,7 @@
      actions: ['s3:PutObject'],
      resources: [
        rawDataBucket.arnForObjects(`${LOGO_PREVIEW_PREFIX}*`), rawDataBucket.arnForObjects(`${DESIGN_ICONS_PREFIX}*`),
@@ -66,21 +66,29 @@ index 1928310a5..a0c61bd60 100644
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 7ms
+ ❯ lib/stacks/design-capture.test.ts (12 tests | 1 failed | 11 skipped) 443ms
+   ❯ voc-design-capture in VocIngestionStack (11)
+     × may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)
 AssertionError: expected [ …(3) ] to strictly equal [ …(4) ]
 - Expected
 + Received
+-   "ws/ws_??????????????????????????/company-context/design/icons_*",
+-   "ws/ws_??????????????????????????/company-context/design/logo_preview_*",
++   "ws/ws_??????????????????????????/company-context/design/*",
+ ❯ lib/stacks/design-capture.test.ts:112:87
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
  ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
@@ -89,7 +97,7 @@ Three runs after restoring (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -114,3 +122,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

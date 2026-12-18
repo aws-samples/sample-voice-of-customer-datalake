@@ -1,12 +1,12 @@
 ---
 item: 7.326.00
 test: voc-datalake/lib/app-workspaces-native.test.ts::the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account
-digest: b2b913e9f5a36b7185692d8ff3d9a6391c7e5531865b01fd4a3cb943fc6978fe
+digest: 5c290dea23fa63d6a4014cc92cf7338b2c953bc19ac2cf4de036be34f4b9be5a
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -49,10 +49,13 @@ diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/util
 ## Red
 
 ```
-     × fails the synth closed when the app finds no usable credentials while the CLI has the account 8852ms
+ ❯ lib/app-workspaces-native.test.ts (12 tests | 1 failed | 11 skipped) 3724ms
+   ❯ the deployed record read back by bin/ as the CDK CLI runs it (a fake read) (8)
+     × fails the synth closed when the app finds no usable credentials while the CLI has the account 3699ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account
 AssertionError: expected [Function] to throw an error
 - Expected:
@@ -60,24 +63,26 @@ AssertionError: expected [Function] to throw an error
  ❯ lib/app-workspaces-native.test.ts:103:61
 ```
 
+The failure is the test's own expectation, shown above.
+
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 6188ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 1868ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 7900ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 1839ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 6598ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account 1811ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -92,3 +97,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/245's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

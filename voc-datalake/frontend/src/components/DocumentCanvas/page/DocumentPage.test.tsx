@@ -384,11 +384,12 @@ describe('DocumentPage: the focus view', () => {
  */
 function holdFrames(): { waiting: () => number; run: () => void } {
   const frames = new Map<number, FrameRequestCallback>()
-  let last = 0
+  // Every frame ever asked for, in order: its id is its count when asked (1, 2, ...; never reused after a cancel).
+  const asked: FrameRequestCallback[] = []
   const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-    last += 1
-    frames.set(last, callback)
-    return last
+    const id = asked.push(callback)
+    frames.set(id, callback)
+    return id
   })
   const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { frames.delete(id) })
   onTestFinished(() => { request.mockRestore(); cancel.mockRestore() })

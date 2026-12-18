@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_ttl_read_refused_is_the_error_status_never_a_refusal
-digest: 391f893dfccc54681dc9b50b5281a1c3b612512879e83728002bc2dc3a1b7744
+digest: ebed0e55dfb7b2887bf5b290471452c440665b3dc6a827f8fcf8707546cea695
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3be05141f
-tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:621: in test_a_ttl_read_refused_is_the_error_status_never_a_refusal
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:622: in test_a_ttl_read_refused_is_the_error_status_never_a_refusal
 E   AssertionError: assert 'refused' == 'error'
 E     
 E     - error
 E     + refused
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_ttl_read_refused_is_the_error_status_never_a_refusal
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

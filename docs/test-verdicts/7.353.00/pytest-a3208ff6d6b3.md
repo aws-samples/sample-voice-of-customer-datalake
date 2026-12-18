@@ -1,12 +1,12 @@
 ---
 item: 7.353.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
-digest: cb9a4cc7da802d5f8ca6348a556f008f9a580b3a58d7fdc1e421afef530ce6a7
+digest: a27b6cb0812ba5e76d2a6d0228e88b62c944d612418425675a0f272762a4e387
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,15 +50,15 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py F         [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:266: in test_a_workspaces_prototype_pins_resume_across_invocations
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:256: in _handed_pins_cursors
+voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:267: in test_a_workspaces_prototype_pins_resume_across_invocations
+voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:257: in _handed_pins_cursors
 E   AssertionError: {'status': 'failed', 'export_id': 'ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
 E   assert 'failed' == 'completed'
 E     
 E     - completed
 E     + failed
 FAILED voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
-========================= 1 failed, 1 warning in 1.23s =========================
+========================= 1 failed, 1 warning in 1.05s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `entities.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.34s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.30s =========================
+========================= 1 passed, 1 warning in 1.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.30s =========================
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +90,4 @@ What it asserts: Three clock checks an invocation, so hand-overs fall inside a f
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.353.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Red in the file's own helper `_handed_pins_cursors` at its own assert, as the earlier accepted verdict was (the test's first step is that helper's run to its end).

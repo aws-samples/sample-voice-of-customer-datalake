@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions)
-digest: 7946d1784847f78f2be9eb8564b43310285cd8af8d980fbdcb259bdbfb67a58c
+digest: 656d298cd785f9f6c75639b8fd00b14fb36fc329d42bba876cf2f62adfd0c12c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 4ae05222f
-tree: 23ebca9e53ede73c1902b0a4e699d5bd8ec4ccbc
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The voice scratch rule copies the export's 10-day window instead of scratch's 2 
 diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/core-buckets.ts
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -473,7 +473,7 @@
+@@ -500,7 +500,7 @@
    return {
      id: 'voice-scratch-expiry',
      tagFilters: { [VOICE_SCRATCH_TAG_KEY]: VOICE_SCRATCH_TAG_VALUE },
@@ -50,34 +50,44 @@ diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/c
 ## Red
 
 ```
-   → expected [ { …(3) }, { …(3) }, { …(5) }, …(2) ] to strictly equal [ { …(3) }, { …(3) }, { …(5) }, …(2) ]
+ ❯ lib/stacks/core-buckets.test.ts (44 tests | 1 failed | 43 skipped) 635ms
+   ❯ VocCoreStack bucket versioning (15)
+     × RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 43 skipped (44)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions)
 AssertionError: expected [ { …(3) }, { …(3) }, { …(5) }, …(2) ] to strictly equal [ { …(3) }, { …(3) }, { …(5) }, …(2) ]
 - Expected
 + Received
+-     "ExpirationInDays": 2,
++     "ExpirationInDays": 10,
+ ❯ lib/stacks/core-buckets.test.ts:200:86
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ## Reasons
@@ -89,7 +99,5 @@ Tests  1 passed | 43 skipped (44)
 - **Fails on the break.** With the break (the voice scratch rule copies the export's 10-day window instead of scratch's 2 days), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a, tree f88d9778): train 60 (7.594.00, the D1 fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's, by the gate's pinned `-t` (the whole name, anchored). The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a with its validate's two fixes staged, tree 861e6e53): the validate's jscpd fix made core-buckets.test.ts's two new tests share its `rawBucketStatements` helper, which moved this test's digest (its file). The Break is the earlier verdict's own; the Red and Green above are this run's, by the gate's pinned `-t`. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 23ebca9e at 4ae05222f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 4ae05222f as 7.587.00, taken for voc-eval/248 (voc-lead's 16:35, which gave voc-eval2 core-buckets.test.ts's moved 7.587.00 entries at 7.594.00's deploy fix): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads
-digest: 1408a41d1b90bc33469bf7af4d8bdbdd684eef6b0249a406df9f6b40aaa6301c
+digest: 4bc77c59226c4fa8a23b9532303ffe3ebb5b5cbd6a68882bcfbd40d418fb55a6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,34 +50,60 @@ diff --git a/voc-datalake/lambda/custom_resources/retention_defaults_born.py b/v
 ## Red
 
 ```
-   → expected '"""A born deployment\'s platform rete…' to contain 'SWITCH = (\'PROJECTS_RESOLVE\', \'tru…'
+ ❯ lib/stacks/retention-defaults-seed.test.ts (9 tests | 1 failed | 8 skipped) 890ms
+   ❯ a born deployment's platform retention defaults (3h-S12a: written, never inferred) (9)
+     × runs the Python handler inline, within the inline ceiling, given the switch it reads 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads
 AssertionError: expected '"""A born deployment\'s platform rete…' to contain 'SWITCH = (\'PROJECTS_RESOLVE\', \'tru…'
 - Expected
 + Received
+- SWITCH = ('PROJECTS_RESOLVE', 'true')
++ """A born deployment's platform retention row (3h-S12a; lib/stacks/retention-defaults-seed.ts).
++ On Create, with the switch on, while its own stack is CREATE_IN_PROGRESS on a table no older than it, and when no
++ source profile holds a window: PLATFORM#retention, empty and stripped, never over a row already there. Else nothing
++ (the windows move with MOVE). Update and Delete do nothing; a failed read raises.
++ """
++ import logging
++ import os
++ from datetime import UTC, datetime
++ import boto3
++ from boto3.dynamodb.types import TypeDeserializer
++ logger = logging.getLogger()
++ logger.setLevel(logging.INFO)
++ #: A test holds each to shared/'s.
++ ROW_KEY = {'pk': 'PLATFORM#retention', 'sk': 'config'}
++ PROFILES_KEY = {'pk': 'SETTINGS#sources', 'sk': 'config'}
++ WINDOW_FIELDS = ('retention_days', 'retention_legal_basis')
++ STATE = 'stripped'
++ SWITCH = ('PROJECTS_RESOLVE', 'True')
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons
@@ -94,5 +120,5 @@ Tests  1 passed | 8 skipped (9)
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.310.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

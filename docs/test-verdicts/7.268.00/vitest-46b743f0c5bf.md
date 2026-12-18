@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lib/stacks/api-stack-mcp-global.test.ts::MCP token API IAM > adds no Query, Scan or wildcard key for the pin
-digest: 0b3e5f6ae0ce42879303726c068c4e6f09ff9eeb725bdaacc3e19365549f51d8
+digest: be070c4273008c3a76b3120cef5c4a7d63800919dcdfb5cb1d55f8b1a0e5cfa8
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,10 +50,13 @@ diff --git a/voc-datalake/lib/stacks/global-mcp.ts b/voc-datalake/lib/stacks/glo
 ## Red
 
 ```
-     × adds no Query, Scan or wildcard key for the pin 6ms
+ ❯ lib/stacks/api-stack-mcp-global.test.ts (23 tests | 1 failed | 22 skipped) 1336ms
+   ❯ MCP token API IAM (4)
+     × adds no Query, Scan or wildcard key for the pin 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin
 AssertionError: expected [ Array(2) ] to strictly equal [ 'dynamodb:GetItem' ]
 - Expected
@@ -62,24 +65,26 @@ AssertionError: expected [ Array(2) ] to strictly equal [ 'dynamodb:GetItem' ]
  ❯ lib/stacks/api-stack-mcp-global.test.ts:248:54
 ```
 
+The failure is the test's own expectation, shown above.
+
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
-✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
-✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
@@ -93,12 +98,9 @@ After the file was copied back and compared byte-identical:
 - **Fails on the break.** With the break (the token API's pin read of a workspace project's META is granted Query too), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.268.00, taken for voc-eval3/1 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

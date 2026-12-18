@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
-digest: 391f893dfccc54681dc9b50b5281a1c3b612512879e83728002bc2dc3a1b7744
+digest: ebed0e55dfb7b2887bf5b290471452c440665b3dc6a827f8fcf8707546cea695
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3be05141f
-tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:227: in test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:228: in test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
 E   AssertionError: assert {'raw': 'r', ...kspace': None} == {'raw': 'r', 'import': 'i'}
 E     
 E     Omitting 2 identical items, use -vv to show
@@ -60,7 +60,7 @@ E     Left contains 2 more items:
 E     {'engineering workspace': None, 'inbound email': None}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -70,7 +70,7 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
@@ -82,7 +82,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda): train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

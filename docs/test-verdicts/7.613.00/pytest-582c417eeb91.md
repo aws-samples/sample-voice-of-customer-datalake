@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-digest: f82cb9885ab2a10a3dc0689b08d5bbcdf47c9cb617c79b307d0e522ed0050083
+digest: 885ed25d7075715fddb4b701da214e89989cc646aca0adf70f1ba6a1d8825e7f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -35,8 +35,8 @@ Every run below is this command, run from the root of a scratch tree whose files
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -3034,1 +3034,1 @@
--            'person_sources': person_sources}
+@@ -3067,1 +3067,1 @@
+-            'person_sources': _listed_person_sources(scope, profile_ids)}
 +            'person_sources': []}
 ```
 
@@ -44,31 +44,31 @@ Every run below is this command, run from the root of a scratch tree whose files
 
 ```
 _______ test_every_workspace_lists_its_own_person_sources_never_anothers _______
-<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:118: in test_every_workspace_lists_its_own_person_sources_never_anothers
+<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:119: in test_every_workspace_lists_its_own_person_sources_never_anothers
     assert (acme['sources'], acme.get('person_sources')) == ([], ['web_acme_reviews'])
 E   AssertionError: assert ([], []) == ([], ['web_acme_reviews'])
 E     
 E     At index 1 diff: [] != ['web_acme_reviews']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-============================== 1 failed in 9.72s ===============================
+============================== 1 failed in 2.00s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-============================== 1 passed in 9.18s ===============================
+============================== 1 passed in 1.97s ===============================
 ```
 
 ```
-============================== 1 passed in 8.43s ===============================
+============================== 1 passed in 2.00s ===============================
 ```
 
 ```
-============================== 1 passed in 4.05s ===============================
+============================== 1 passed in 1.98s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at fc2b52645: the Break above is the earlier one's rule on the code as 7.613.00 left it (`person_sources` answered empty, on the line that now takes the route's one profile read); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

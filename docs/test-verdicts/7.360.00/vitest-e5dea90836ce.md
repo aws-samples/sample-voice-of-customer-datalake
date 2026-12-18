@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/utils/audit-row-guard.test.ts::audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
-digest: eec7e69944387df71848bfe68661bb0cdd07870ce7de4419ff89b4c1bfc6f769
+digest: 02a269a57819871154a6a4cf75c8971b29954cd1c826ecc23b69c43a397c9a8a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,34 +50,60 @@ diff --git a/voc-datalake/lib/utils/audit-row-guard.ts b/voc-datalake/lib/utils/
 ## Red
 
 ```
-   → expected [] to strictly equal [ { …(2) } ]
+ ❯ lib/utils/audit-row-guard.test.ts (112 tests | 1 failed | 111 skipped) 40ms
+   ❯ audit rows (AUDIT#*) across every stack (89)
+     × the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 111 skipped (112)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
 AssertionError: expected [] to strictly equal [ { …(2) } ]
 - Expected
 + Received
+- [
+-   {
+-     "condition": {
+-       "ForAnyValue:StringLike": {
+-         "dynamodb:LeadingKeys": [
+-           "AUDIT#*",
+-           "WS#ws_??????????????????????????#AUDIT#*",
+-         ],
+-       },
+-       "ForAnyValue:StringNotLike": {
+-         "dynamodb:LeadingKeys": [
+-           "AUDIT#WS#*",
+-         ],
+-       },
+-     },
+-     "tables": [
+-       "WorkspacesTable",
+-     ],
+-   },
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 111 skipped (112)
+ ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 111 skipped (112)
 ```
 
 ```
-✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 111 skipped (112)
+ ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 111 skipped (112)
 ```
 
 ```
-✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 111 skipped (112)
+ ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 111 skipped (112)
 ```
 
 ## Reasons
@@ -87,5 +113,5 @@ Over the synthesized app, the test asserts that the guard puts on the lookup pol
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.360.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

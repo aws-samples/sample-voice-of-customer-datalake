@@ -1,12 +1,12 @@
 ---
 item: 7.557.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-digest: b0f1980807963ce78a727f594938c12f3e87aa011c06ccbaaecbd96ec8d4de30
+digest: 6d6c135dd47364b13766012d70056074597a13ec5bffd56c8cbfc36c2bc0b964
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -32,46 +32,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A new request on a workspace's anyone board is charged on the deployment's daily counters (RATE#… unprefixed) instead of the workspace's, so a visitor's filing writes outside its workspace. In the scratch tree:
+A new request on a workspace's anyone board is charged on the deployment's daily counters (RATE#… unprefixed) instead of the workspace's, so a visitor's filing writes outside its workspace. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/feature_requests_routes.py b/voc-datalake/lambda/shared/feature_requests_routes.py
 --- a/voc-datalake/lambda/shared/feature_requests_routes.py
 +++ b/voc-datalake/lambda/shared/feature_requests_routes.py
-@@ -244,1 +244,1 @@
+@@ -241,7 +241,7 @@
+     values = field_values(board, 'request', body)
+     name = poster_name(body) or viewer.name
+     support = {**_reporter_support(board, body, values), 'name': name}
 -    charge_request(scope.table, board, viewer, workspace=scope.workspace)
 +    charge_request(scope.table, board, viewer)
+     status = statuses_of(board)[0]['key']
+     meta, sup = create_request(scope.table, board, {**text, 'status': status, 'fields': values}, support,
+                                (viewer.email, name), workspace=scope.workspace)
 ```
 
 ## Red
 
 ```
-_ test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone _
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:208: in test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-    assert _outside(rows) == before
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:208: in test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
 E   AssertionError: assert [{'table': 'r...'), ...}, ...] == [{'table': 'r...00000a'}, ...]
 E     
-E     At index 5 diff: {'table': 'requests', 'pk': 'RATE#brd_0000000a#*#2026-12-17', 'sk': 'COUNT', 'requests': Decimal('1'), 'ttl': Decimal('1797681601')} != {'table': 'requests', 'pk': 'SLUG#brd-0000000a', 'sk': 'BOARD', 'board_id': 'brd_0000000a'}
+E     At index 5 diff: {'table': 'requests', 'pk': 'RATE#brd_0000000a#*#2026-12-18', 'sk': 'COUNT', 'requests': Decimal('1'), 'ttl': Decimal('1797768000')} != {'table': 'requests', 'pk': 'SLUG#brd-0000000a', 'sk': 'BOARD', 'board_id': 'brd_0000000a'}
 E     Left contains 2 more items, first extra item: {'table': 'requests', 'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SLUG#brd-0000000b', 'sk': 'BOARD', 'board_id': 'brd_0000000b'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-============================== 1 failed in 2.07s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_requests_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-============================== 1 passed in 2.08s ===============================
-```
-
-```
-============================== 1 passed in 2.16s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 3.28s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspa
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.557.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
-digest: b0f1980807963ce78a727f594938c12f3e87aa011c06ccbaaecbd96ec8d4de30
+digest: 6d6c135dd47364b13766012d70056074597a13ec5bffd56c8cbfc36c2bc0b964
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -32,47 +32,56 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-BoardScope.board no longer holds a board named by id or slug to its audience: a board the visitor's audience hides (A's company board, no company domains) is used for a new request. In the scratch tree:
+BoardScope.board no longer holds a board named by id or slug to its audience: a board the visitor's audience hides (A's company board, no company domains) is used for a new request. In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/lambda/shared/feature_boards_access.py
 --- a/voc-datalake/lambda/shared/feature_boards_access.py
 +++ b/voc-datalake/lambda/shared/feature_boards_access.py
-@@ -144,2 +144,2 @@
--        board = self._default() if ref is None or ref == '' else find_board(self.table, ref, workspace=self.workspace)
+@@ -142,7 +142,7 @@
+     def board(self, ref: object) -> dict[str, Any]:
+         """The board by id or slug; omitted (None / '') = the seeded board. 404 when invisible."""
+         board = self._default() if ref is None or ref == '' else find_board(self.table, ref, workspace=self.workspace)
 -        if board is None or not self.visible(board):
-+        board = self._default() if ref is None or ref == '' else find_board(self.table, ref, workspace=self.workspace)
 +        if board is None:
+             raise NotFoundError(BOARD_NOT_FOUND)
+         return board
 ```
 
 ## Red
 
 ```
-_ test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides _
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:244: in test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
-    assert call('POST', '/feature-requests', headers=_in('acme'), body={**new, 'board': HIDDEN_BOARD}) == hidden
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:244: in test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
 E   AssertionError: assert (201, {'reque...mple', ...}]}) == (404, {'succe...d not found'})
 E     
 E     At index 0 diff: 201 != 404
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
-============================== 1 failed in 2.43s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_boards_access.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides
-============================== 1 passed in 2.22s ===============================
-```
-
-```
-============================== 1 passed in 2.39s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================== 1 passed in 2.29s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ## Reasons
@@ -84,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspa
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

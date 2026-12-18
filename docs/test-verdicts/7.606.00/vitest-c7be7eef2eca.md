@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)
-digest: e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210
+digest: 65f6c5fdf8abd9a8a1da21c3cd57d634c74aca51a6f164b9e7531cd83ff4b993
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Once moved, the whole-source dialog reads the schedules of the workspace the adm
 diff --git a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx b/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
 --- a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePanel.tsx
-@@ -122,7 +122,7 @@
+@@ -128,7 +128,7 @@
    const named = typeof scope === 'object'
    const { data: status } = useQuery({
      queryKey: named ? [...sourcesStatusKey(), scopeKeyPart(scope)] : sourcesStatusKey(),
@@ -50,17 +50,17 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePa
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (20 tests | 1 failed | 19 skipped) 5942ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (28 tests | 1 failed | 27 skipped) 5171ms
    ❯ SourceErasurePanel once moved (6)
-     × names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 5941ms
+     × names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 5170ms
  Test Files  1 failed (1)
-      Tests  1 failed | 19 skipped (20)
+      Tests  1 failed | 27 skipped (28)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review)
 TestingLibraryElementError: Unable to find role="alert"
  ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
  ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:181:62
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:216:62
 ```
 
 The failure is the test's own expectation, shown above.
@@ -70,21 +70,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 684ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 170ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 656ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 168ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 626ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > names default's sources by default's profiles, and warns by default's schedule, from acme (7.606.00's review) 174ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) and its review follow-up dfc3a4852, which this test came with; pre-judged at dfc3a4852).
-- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

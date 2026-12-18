@@ -1,12 +1,12 @@
 ---
 item: 7.455.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
-digest: 19a7de4ae7402b91c4e827fe627a87747794fa9e7b583cd39bacaf040d4efc91
+digest: 587990d12b107c1f97e26e3cf9221391b0ca7e6d8f466bc750b1be5ebdef4572
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -32,7 +32,6 @@ In `voc-datalake/lambda/shared/feature_boards_routes.py`, `scope = _admin_scope(
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/feature_boards_routes.py b/voc-datalake/lambda/shared/feature_boards_routes.py
-index 4a45ac956..51889a3bd 100644
 --- a/voc-datalake/lambda/shared/feature_boards_routes.py
 +++ b/voc-datalake/lambda/shared/feature_boards_routes.py
 @@ -79,7 +79,7 @@
@@ -49,29 +48,34 @@ index 4a45ac956..51889a3bd 100644
 ## Red
 
 ```
-_ test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group _
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:56: in test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
-    assert status == 403
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:56: in test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
 E   assert 201 == 403
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
-============================== 1 failed in 2.13s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_boards_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group
-============================== 1 passed in 2.10s ===============================
-```
-
-```
-============================== 1 passed in 1.95s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================== 1 passed in 1.95s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ## Reasons
@@ -84,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_workspace_rout
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.455.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

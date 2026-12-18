@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)
-digest: c354e5c87c05830942f6264c9d3de95338d2ed60e43ca11d197555267920d7bc
+digest: db3d805070d1dd190ac901faa382aa9ab5a2b5deab87692b95945491ec7ffde5
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 3be05141f
-tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -51,10 +51,13 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 ## Red
 
 ```
-     × scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 11ms
+ ❯ lib/stacks/memory-agents-stack.test.ts (57 tests | 1 failed | 56 skipped) 837ms
+   ❯ memory workers (VocProcessingStack) (17)
+     × scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)
 AssertionError: expected [ { …(2) }, { …(2) } ] to strictly equal [ { …(2) }, { …(2) }, { …(2) } ]
 - Expected
@@ -78,36 +81,30 @@ AssertionError: expected [ { …(2) }, { …(2) } ] to strictly equal [ { …(2)
 -       },
 -       "StringEqualsIfExists": {
 -         "dynamodb:Select": "SPECIFIC_ATTRIBUTES",
--       },
--     },
--   },
--   {
- ❯ lib/stacks/memory-agents-stack.test.ts:260:5
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `memory-workers.ts` was copied back and compared byte-identical, three runs:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
-```
-
-```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 12ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
@@ -120,4 +117,4 @@ After `memory-workers.ts` was copied back and compared byte-identical, three run
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/voice-relay.test.ts::voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement
-digest: f68f596d1537cb0390d8e47e305e52329c15c23ce56e6d0eb7255d485d190f54
+digest: 9864d10b352f41aff2b3c11e7af9fb33b448cbbd8f1f8567aadd9264c7f21496
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,10 +50,13 @@ diff --git a/voc-datalake/lib/stacks/api-projects-lambda.ts b/voc-datalake/lib/s
 ## Red
 
 ```
-     × may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 4ms
+ ❯ lib/stacks/voice-relay.test.ts (22 tests | 1 failed | 21 skipped) 1370ms
+   ❯ voice personas on: the projects API and the SPA (6)
+     × may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 5ms
  Test Files  1 failed (1)
       Tests  1 failed | 21 skipped (22)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement
 AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
  ❯ lib/stacks/voice-relay.test.ts:263:39
@@ -63,22 +66,22 @@ The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `api-projects-lambda.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+ ✓ lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 678ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 21 skipped (22)
+```
+
+```
+ ✓ lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 678ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 21 skipped (22)
+```
 
 ```
  ✓ lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 681ms
- Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
-```
-
-```
- ✓ lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 683ms
- Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
-```
-
-```
- ✓ lib/stacks/voice-relay.test.ts > voice personas on: the projects API and the SPA > may tag the evidence it writes in either voice scratch place, in its workspace-objects statement 701ms
  Test Files  1 passed (1)
       Tests  1 passed | 21 skipped (22)
 ```
@@ -92,3 +95,4 @@ After `api-projects-lambda.ts` was copied back and compared byte-identical to th
 - **Fails on the break.** With the break (the projects role's workspace-objects statement keeps no s3:PutObjectTagging with the flag), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).

@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00)
-digest: e09403b092a2c867c868acd3a94ef37e8802fc08af85c462fffc44a88ab95210
+digest: 65f6c5fdf8abd9a8a1da21c3cd57d634c74aca51a6f164b9e7531cd83ff4b993
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The listed sources dropped from "Within source": the profiles only. In the scrat
 ```diff
 --- a/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
 +++ b/voc-datalake/frontend/src/components/SourcesManager/ErasurePanel.tsx
-@@ -137,1 +137,1 @@
+@@ -141,1 +141,1 @@
 -    return [...profiled, ...listed.filter((id) => !profiled.includes(id))]
 +    return [...profiled]
 ```
@@ -43,18 +43,18 @@ The listed sources dropped from "Within source": the profiles only. In the scrat
 ## Red
 
 ```
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (20 tests | 1 failed | 19 skipped) 5107ms
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx (28 tests | 1 failed | 27 skipped) 5116ms
    ❯ ErasurePanel once moved (6)
-     × offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 5106ms
+     × offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 5114ms
  Test Files  1 failed (1)
-      Tests  1 failed | 19 skipped (20)
+      Tests  1 failed | 27 skipped (28)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00)
 AssertionError: expected [ '' ] to strictly equal [ '', 'web_reviews_example' ]
 - Expected
 + Received
 -   "web_reviews_example",
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:302:10
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:337:10
 ```
 
 The failure is the test's own expectation, shown above.
@@ -64,21 +64,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 329ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 335ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 337ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 335ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 336ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > ErasurePanel once moved > offers default's sources though it has no profile, and starts an erasure by source id with one (7.613.00) 333ms
  Test Files  1 passed (1)
-      Tests  1 passed | 19 skipped (20)
+      Tests  1 passed | 27 skipped (28)
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

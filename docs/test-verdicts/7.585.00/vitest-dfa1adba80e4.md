@@ -1,12 +1,12 @@
 ---
 item: 7.585.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do
-digest: 1e22019107b33ca181f4affe9c75e40ae26addd5927a1dcda572d1f887d2709e
+digest: 09dbc27d398e221a25789ac6515c0141852539914a9357fa9ca0c661ae968b5a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The product-doc extractor's role loses the migration freeze row's GetItem statem
 ```diff
 --- a/voc-datalake/lib/stacks/core-product-doc-extractor.ts
 +++ b/voc-datalake/lib/stacks/core-product-doc-extractor.ts
-@@ -1,1 +1,1 @@
+@@ -91,1 +91,1 @@
 -  grantMigrationFreezeRead(role, workspacesTable);
 +  // grantMigrationFreezeRead dropped // voc-eval2 break
 ```
@@ -44,34 +44,45 @@ The product-doc extractor's role loses the migration freeze row's GetItem statem
 ## Red
 
 ```
-   → the doc-extractor role's statement count moved: either the synth context lost @aws-cdk/aws-iam:minimizePolicies, or this policy gained a statement. Both want reading.: expected 13 to be 14 // Object.is equality
+ ❯ lib/stacks/core-stack.test.ts (57 tests | 1 failed | 56 skipped) 634ms
+   ❯ VocCoreStack synth context (2)
+     × merges IAM statements the way a real deploy's feature flags do 632ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do
 AssertionError: the doc-extractor role's statement count moved: either the synth context lost @aws-cdk/aws-iam:minimizePolicies, or this policy gained a statement. Both want reading.: expected 13 to be 14 // Object.is equality
 - Expected
 + Received
+- 14
++ 13
+ ❯ lib/stacks/core-stack.test.ts:173:7
+    173|     ).toBe(14);
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 628ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 635ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 633ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 641ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 632ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > VocCoreStack synth context > merges IAM statements the way a real deploy's feature flags do 668ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
@@ -84,3 +95,4 @@ Tests  1 passed | 56 skipped (57)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

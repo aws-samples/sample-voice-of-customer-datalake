@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_leaves_another_workspaces_claim
-digest: 49861fb263104ca45aa3b4ca614b388ff5c24a14f448983729e469295b7f4553
+digest: 57826d806a9c529b396566a5c0ecdedb279243eedb8ff5ca3623b1e53a80370b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -70,32 +70,37 @@ diff --git a/voc-datalake/lambda/shared/workspace_routing.py b/voc-datalake/lamb
 ## Red
 
 ```
-_______ test_a_save_with_the_address_off_leaves_another_workspaces_claim _______
-<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py:146: in test_a_save_with_the_address_off_leaves_another_workspaces_claim
-    assert (_claim('acme') or {}).get('workspace_id') == WS_B
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py F             [100%]
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py:146: in test_a_save_with_the_address_off_leaves_another_workspaces_claim
 E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
-E    +  where None = <built-in method get of dict object at 0xeb35d0ea79c0>('workspace_id')
-E    +    where <built-in method get of dict object at 0xeb35d0ea79c0> = (None or {}).get
+E    +  where None = <built-in method get of dict object at 0xf6662a582e80>('workspace_id')
+E    +    where <built-in method get of dict object at 0xf6662a582e80> = (None or {}).get
 E    +      where None = _claim('acme')
-FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_leaves_another_workspaces_claim
-============================== 1 failed in 2.07s ===============================
+FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_leaves_another_workspaces_claim
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `workspace_routing.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_leaves_another_workspaces_claim
-============================== 1 passed in 2.05s ===============================
-```
-
-```
-============================== 1 passed in 2.05s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================== 1 passed in 2.03s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ## Reasons
@@ -114,3 +119,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

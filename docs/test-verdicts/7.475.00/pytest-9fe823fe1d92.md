@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_default_lists_its_own_sources_only
-digest: f82cb9885ab2a10a3dc0689b08d5bbcdf47c9cb617c79b307d0e522ed0050083
+digest: 885ed25d7075715fddb4b701da214e89989cc646aca0adf70f1ba6a1d8825e7f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/shared/erasure_scope.py b/voc-datalake/lambda/s
 
 ```
 ___________________ test_default_lists_its_own_sources_only ____________________
-<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:105: in test_default_lists_its_own_sources_only
+<scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py:106: in test_default_lists_its_own_sources_only
     assert (status, body['sources']) == (200, sorted([SOURCE, 'web_returns_portal']))
 E   AssertionError: assert (200, []) == (200, ['web_r...example_air'])
 E     
 E     At index 1 diff: [] != ['web_returns_portal', 'web_trustpilot_example_air']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_default_lists_its_own_sources_only
-============================== 1 failed in 2.09s ===============================
+============================== 1 failed in 2.00s ===============================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_default_lists_its_own_sources_only
-============================== 1 passed in 2.25s ===============================
+============================== 1 passed in 1.96s ===============================
 ```
 
 ```
-============================== 1 passed in 1.99s ===============================
+============================== 1 passed in 2.02s ===============================
 ```
 
 ```
-============================== 1 passed in 2.06s ===============================
+============================== 1 passed in 2.03s ===============================
 ```
 
 ## Reasons
 
 Its counted source and its own profile; another workspace lists none. Real path: the settings API's erasure routes (api/settings_handler.py and shared/erasure_scope.py, the request's own workspace resolver) through the handler over moto's tables, the worker's async invoke a stand-in the test reads; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

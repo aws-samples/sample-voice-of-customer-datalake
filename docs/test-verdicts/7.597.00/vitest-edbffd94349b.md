@@ -1,12 +1,12 @@
 ---
 item: 7.597.00
 test: voc-datalake/lib/stacks/dlq-alarms.test.ts::the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain
-digest: 647768cd21ce6241ab519e5a91b371fda9f12bb3296ec031e15b8ae6e31f245e
+digest: 9cd8fda3c3ef3b55f9b98a29a6fd7a3ca0fb374011c1fd55c8c8833327c41112
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2245904fa
-tree: d96f0bc4e8a5d8a878c17bad9e3ba807f3cfbd9a
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The alarm's intake queue is passed as the bare base name, not the stack's unique
 ```diff
 --- a/voc-datalake/lib/stacks/dlq-alarms.ts
 +++ b/voc-datalake/lib/stacks/dlq-alarms.ts
-@@ -1,1 +1,1 @@
+@@ -323,2 +323,2 @@
 -      ...(inboundEmailConfig(stack.node)
 -        ? { OPS_ALERTS_INTAKE_QUEUE: uniqueName(EMAIL_INTAKE_QUEUE_BASE_NAME) } : {}),
 +      ...(inboundEmailConfig(stack.node)
@@ -45,34 +45,42 @@ The alarm's intake queue is passed as the bare base name, not the stack's unique
 ## Red
 
 ```
-   → expected 'voc-email-intake' to be 'voc-email-intake-u' // Object.is equality
+ ❯ lib/stacks/dlq-alarms.test.ts (27 tests | 1 failed | 26 skipped) 11ms
+   ❯ the email intake queue's age alarm's queue (7.597.00): only when the inbox exists (2)
+     × names the intake queue by the stack's own name with -c inboundEmailDomain 10ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 26 skipped (27)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain
 AssertionError: expected 'voc-email-intake' to be 'voc-email-intake-u' // Object.is equality
 Expected: "voc-email-intake-u"
 Received: "voc-email-intake"
+ ❯ lib/stacks/dlq-alarms.test.ts:353:72
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 623ms
-Test Files  1 passed (1)
-Tests  1 passed | 26 skipped (27)
+ ✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 480ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 26 skipped (27)
 ```
 
 ```
-✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 521ms
-Test Files  1 passed (1)
-Tests  1 passed | 26 skipped (27)
+ ✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 503ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 26 skipped (27)
 ```
 
 ```
-✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 502ms
-Test Files  1 passed (1)
-Tests  1 passed | 26 skipped (27)
+ ✓ lib/stacks/dlq-alarms.test.ts > the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain 522ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 26 skipped (27)
 ```
 
 ## Reasons
@@ -85,3 +93,4 @@ Tests  1 passed | 26 skipped (27)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

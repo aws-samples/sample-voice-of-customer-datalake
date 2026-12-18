@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-digest: 8c2cfd2d61bd818118d99276db0bb3e90cdc6163568d8c8ca2c3ca81ed8060c6
+digest: 88a1bac54e0ee4733e83e38b686a7017302b1c7498aa6e1f3907407cfd970ed3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -55,36 +55,40 @@ diff --git a/voc-datalake/lambda/shared/onboarding.py b/voc-datalake/lambda/shar
 +        objectives_scope = None
          return bool(get_my_context(table, sub, workspace=objectives_scope)['objectives'])
      return _has_a_row(table, scope, test_responses_partition(scope))
- 
 ```
 
 ## Red
 
 ```
-________ test_objectives_saved_in_a_workspace_tick_its_onboarding_step _________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-    assert _objectives_ticked(world) is True
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
+voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
 E   AssertionError: assert False is True
-E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xf557c0c5c460>, doubles={'cognito': <MagicMock id='269757274261216'>, '...='invoke_lambda_async' id='269757336706688'>}, deployment_mark='', b_values=frozenset(), deployment_values=frozenset()))
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 failed in 4.33s ===============================
+E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xed6d91842f00>, doubles={'cognito': <MagicMock id='261054876042304'>, '...='invoke_lambda_async' id='261054851147360'>}, deployment_mark='', b_values=frozenset(), deployment_values=frozenset()))
+FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `onboarding.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 passed in 3.85s ===============================
-```
-
-```
-============================== 1 passed in 3.76s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
-============================== 1 passed in 3.91s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ## Reasons
@@ -103,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.300.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

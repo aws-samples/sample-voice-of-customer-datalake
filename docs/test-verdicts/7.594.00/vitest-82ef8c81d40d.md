@@ -1,12 +1,12 @@
 ---
 item: 7.594.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone
-digest: 7946d1784847f78f2be9eb8564b43310285cd8af8d980fbdcb259bdbfb67a58c
+digest: 656d298cd785f9f6c75639b8fd00b14fb36fc329d42bba876cf2f62adfd0c12c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead
-sha: 4ae05222f
-tree: 23ebca9e53ede73c1902b0a4e699d5bd8ec4ccbc
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The export tag's deny no longer names `s3:PutObjectTagging`, so the export tag c
 ```diff
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -1,1 +1,1 @@
+@@ -401,2 +401,2 @@
 -    actions: ['s3:PutObject', 's3:PutObjectTagging'],
 -    notResources: [bucket.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`)],
 +    actions: ['s3:PutObject'], // voc-eval2 break
@@ -51,35 +51,47 @@ The export tag's deny no longer names `s3:PutObjectTagging`, so the export tag c
 ## Red
 
 ```
-   → expected { …(6) } to strictly equal { …(6) }
+ ❯ lib/stacks/core-buckets.test.ts (44 tests | 1 failed | 43 skipped) 703ms
+   ❯ VocCoreStack raw bucket policy (10)
+     × denies the export tag on any key outside a workspace's exports, to everyone 701ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 43 skipped (44)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone
 AssertionError: expected { …(6) } to strictly equal { …(6) }
 - Expected
 + Received
-    443|     expect({ ...statement, NotResource: undefined }).toStrictEqual({
+-   "Action": [
+-     "s3:PutObject",
+-     "s3:PutObjectTagging",
+-   ],
++   "Action": "s3:PutObject",
+ ❯ lib/stacks/core-buckets.test.ts:443:54
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 619ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 722ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 623ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 671ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 622ms
-Test Files  1 passed (1)
-Tests  1 passed | 43 skipped (44)
+ ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the export tag on any key outside a workspace's exports, to everyone 687ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 43 skipped (44)
 ```
 
 ## Reasons
@@ -92,3 +104,4 @@ Tests  1 passed | 43 skipped (44)
   request-tag key); only the product line above changes.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test of the CDK suite the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

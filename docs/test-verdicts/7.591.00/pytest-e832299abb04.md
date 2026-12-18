@@ -1,12 +1,12 @@
 ---
 item: 7.591.00
 test: voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_carries_the_runs_holding_a_reached_engineering_run
-digest: 217d0bbc032df7a245af49ecd9eb18706d8565d1e9387ef37c6c54c0b88cae03
+digest: c604a73c765bc4bd67bebd68349fde6da42b91a7707730ea51defd4fbd96d562
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The job view no longer drops the keys that are not strings from a kept list, so 
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2842,1 +2842,1 @@
+@@ -2871,1 +2871,1 @@
 -                'keys': [key for key in keys if isinstance(key, str)] if isinstance(keys, list) else [],
 +                'keys': list(keys) if isinstance(keys, list) else [],  # voc-eval2 break
 ```
@@ -44,6 +44,9 @@ The job view no longer drops the keys that are not strings from a kept list, so 
 ## Red
 
 ```
+_ TestErasure.test_the_job_view_carries_the_runs_holding_a_reached_engineering_run _
+<scratch>/voc-datalake/lambda/api/test/test_settings_classification.py:215: in test_the_job_view_carries_the_runs_holding_a_reached_engineering_run
+    assert view['engineering_runs_holding'] == {'count': 1, 'keys': ['01JE00000000000000000000C0'], 'more': False}
 E   AssertionError: assert {'count': 1, ...'more': False} == {'count': 1, ...'more': False}
 E     
 E     Omitting 2 identical items, use -vv to show
@@ -51,26 +54,24 @@ E     Differing items:
 E     {'keys': ['01JE00000000000000000000C0', 3]} != {'keys': ['01JE00000000000000000000C0']}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_carries_the_runs_holding_a_reached_engineering_run
-============================== 1 failed in 1.08s ===============================
+============================== 1 failed in 2.00s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_carries_the_runs_holding_a_reached_engineering_run
-============================== 1 passed in 2.41s ===============================
+============================== 1 passed in 1.93s ===============================
 ```
 
 ```
-============================== 1 passed in 1.75s ===============================
+============================== 1 passed in 1.94s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 1.96s ===============================
 ```
 
 ## Reasons
@@ -83,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_classification.py::T
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

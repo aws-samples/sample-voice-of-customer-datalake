@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-digest: b0f1980807963ce78a727f594938c12f3e87aa011c06ccbaaecbd96ec8d4de30
+digest: 6d6c135dd47364b13766012d70056074597a13ec5bffd56c8cbfc36c2bc0b964
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -28,9 +28,10 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/feature_boards_access.py`, `if names_a_workspace(event) or names_a_board_page(event):` became `if names_a_workspace(event):  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte. (Refitted at train 47's last records, 7bbe541a2: the same changed lines, the context lines around them that later carries reworded left out.)
+In `voc-datalake/lambda/shared/feature_boards_access.py`, `if names_a_workspace(event) or names_a_board_page(event):` became `if names_a_workspace(event):  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte. (Refitted at train 47's last records, 7bbe541a2: the same changed lines, the context lines around them that later carries reworded left out.).
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/lambda/shared/feature_boards_access.py
 --- a/voc-datalake/lambda/shared/feature_boards_access.py
 +++ b/voc-datalake/lambda/shared/feature_boards_access.py
 @@ -248,5 +248,5 @@
@@ -45,32 +46,37 @@ In `voc-datalake/lambda/shared/feature_boards_access.py`, `if names_a_workspace(
 ## Red
 
 ```
-_____ test_promote_refuses_the_public_header_as_it_refuses_the_member_one ______
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:301: in test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-    assert (status, body['error']) == (400, NOT_IN_WORKSPACE_YET)
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:301: in test_promote_refuses_the_public_header_as_it_refuses_the_member_one
 E   assert (500, 'Could ...lease retry.') == (400, "Promot...articipants.")
 E     
 E     At index 0 diff: 500 != 400
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-============================== 1 failed in 1.99s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_boards_access.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-============================== 1 passed in 2.17s ===============================
-```
-
-```
-============================== 1 passed in 2.28s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
-============================== 1 passed in 1.93s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ## Reasons
@@ -82,3 +88,4 @@ Promote still acts only on the deployment's requests: the public header is its 4
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.514.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.514.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

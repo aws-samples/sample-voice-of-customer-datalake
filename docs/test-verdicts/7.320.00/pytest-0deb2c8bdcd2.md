@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
-digest: 65509aa657f9faedec48f0038c0db1b2e190e84c0bc5e86617d2ecfb7be543b3
+digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -41,11 +41,10 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-S3 refusing the delete is swallowed: the archive answers 200 and records the delete. In the scratch tree:
+S3 refusing the delete is swallowed: the archive answers 200 and records the delete. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
-index d103004dd..6e7affcae 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
 @@ -2025,9 +2025,8 @@
@@ -59,35 +58,39 @@ index d103004dd..6e7affcae 100644
 +            pass
      if workspace is None:
          record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
- 
 ```
 
 ## Red
 
 ```
-_____ test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry ______
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:252: in test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
-    assert status == 503
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:252: in test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
 E   assert 200 == 503
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
-============================== 1 failed in 2.24s ===============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry
-============================== 1 passed in 2.19s ===============================
-```
-
-```
-============================== 1 passed in 2.18s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 2.19s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ## Reasons
@@ -106,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.320.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

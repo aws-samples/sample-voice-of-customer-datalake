@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-digest: bb2dfad840b96f3d704861e5b77afe308cf50967c26e75fd03ead80578fd2c1e
+digest: 704c2a9dadb32e81768e679a336d33b003dc845c69968a08b7b4ae51901aebd2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -33,7 +33,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The resolver's middleware asks only the freeze for a write naming no workspace: after the close (no freeze) nothing refuses it. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In api.py the resolver's middleware asks only the freeze for a write naming no workspace, so after the move (no freeze) a moved route is not refused.) In the scratch tree:
+The resolver's middleware asks only the freeze for a write naming no workspace: after the close (no freeze) nothing refuses it. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In api.py the resolver's middleware asks only the freeze for a write naming no workspace, so after the move (no freeze) a moved route is not refused.) In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
@@ -53,32 +53,37 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ## Red
 
 ```
-___ test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing ___
-<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:125: in test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-    assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:125: in test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
 E   AssertionError: assert (200, {'succe..._track': []}}) == (409, {'succe...pace first.'})
 E     
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 failed in 3.66s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
+========================= 1 failed, 1 warning in 1.46s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `api.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 passed in 3.37s ===============================
-```
-
-```
-============================== 1 passed in 3.48s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.33s =========================
 ```
 
 ```
-============================== 1 passed in 3.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.34s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.31s =========================
 ```
 
 ## Reasons
@@ -92,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.566.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

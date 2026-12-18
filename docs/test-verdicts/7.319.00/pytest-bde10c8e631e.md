@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_every_inbox_route_is_listed_and_waits_for_the_flip
-digest: 49861fb263104ca45aa3b4ca614b388ff5c24a14f448983729e469295b7f4553
+digest: 57826d806a9c529b396566a5c0ecdedb279243eedb8ff5ca3623b1e53a80370b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -60,40 +60,43 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
      ('GET', '/settings/email-inbox'), ('PUT', '/settings/email-inbox'),
 -    ('POST', '/settings/email-inbox/feedback-type-dimension'),
  })
- 
- 
 ```
 
 ## Red
 
 ```
-___________ test_every_inbox_route_is_listed_and_waits_for_the_flip ____________
-<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py:68: in test_every_inbox_route_is_listed_and_waits_for_the_flip
-    assert {f'{method} {path}' for method, path in settings_handler.INBOX_ROUTES} == pending
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py F             [100%]
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py:68: in test_every_inbox_route_is_listed_and_waits_for_the_flip
 E   AssertionError: assert {'GET /settin.../email-inbox'} == {'GET /settin.../email-inbox'}
 E     
 E     Extra items in the right set:
 E     'POST /settings/email-inbox/feedback-type-dimension'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_every_inbox_route_is_listed_and_waits_for_the_flip
-============================== 1 failed in 4.33s ===============================
+FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_every_inbox_route_is_listed_and_waits_for_the_flip
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_every_inbox_route_is_listed_and_waits_for_the_flip
-============================== 1 passed in 2.77s ===============================
-```
-
-```
-============================== 1 passed in 3.37s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================== 1 passed in 2.56s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ## Reasons
@@ -112,3 +115,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py::test_an_existing_row_is_never_overwritten
-digest: 647547dc2883fffceea809ec66d1cb0fc2e2dfdb54a97a8e437de86766b9d116
+digest: 30fc46e90a0fc9461b551cb62a94ebcbd00f7dc93b1b9ff996ef8e9d6b0590cb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/custom_resources/retention_defaults_born.py b/v
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py F [100%]
-voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py:132: in test_an_existing_row_is_never_overwritten
+voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py:134: in test_an_existing_row_is_never_overwritten
 E   AssertionError: assert 'written' == 'kept'
 E     
 E     - kept
 E     + written
 FAILED voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py::test_an_existing_row_is_never_overwritten
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -74,16 +74,14 @@ voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +94,4 @@ voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100
 - **Judged** by voc-eval/227 on voc-lead's carry of voc-mp-e's S12a-2a, S12a-2b and M0c (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.310.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

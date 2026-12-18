@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/frontend/src/api/sourceProfilesApi.test.ts::erasure jobs > reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00)
-digest: c04f4953679a2e8afc7b415f1ae01bcd17822a42bebd360db9f0340c0ac773bc
+digest: c7d8e9c7a9d5bea2eeffb97661934b9ee6d25ed2bedb64bc38432de5c180bf09
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: fc2b52645d923349e0a3b9be8e022dd1a95a614f
+tree: 16b65fbaad249265846f20a8538b88377f28854b
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,9 @@ Every run below is this command, run from the root of a scratch tree whose files
 ```diff
 --- a/voc-datalake/frontend/src/api/sourceProfilesApi.ts
 +++ b/voc-datalake/frontend/src/api/sourceProfilesApi.ts
-@@ -426,1 +426,1 @@
--    personSources: normalizePersonErasureSources(raw) }
-+    personSources: [] }
+@@ -430,1 +430,1 @@
+-    sourcesUnread: SourcesUnreadSchema.safeParse(raw).success, personSources: normalizePersonErasureSources(raw) }
++    sourcesUnread: SourcesUnreadSchema.safeParse(raw).success, personSources: [] }
 ```
 
 ## Red
@@ -45,7 +45,7 @@ Every run below is this command, run from the root of a scratch tree whose files
 ```
  ❯ src/api/sourceProfilesApi.test.ts (16 tests | 1 failed | 15 skipped) 7ms
    ❯ erasure jobs (12)
-     × reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00) 5ms
+     × reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -95,3 +95,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at fc2b52645: the Break above is the earlier one's rule on the code as 7.613.00 left it (`person_sources` not parsed; the line now also carries review3's `sourcesUnread`); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 16b65fba at fc2b52645d923349e0a3b9be8e022dd1a95a614f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.530.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-digest: cb9a4cc7da802d5f8ca6348a556f008f9a580b3a58d7fdc1e421afef530ce6a7
+digest: a27b6cb0812ba5e76d2a6d0228e88b62c944d612418425675a0f272762a4e387
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -58,13 +58,13 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py F         [100%]
-voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:366: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
+voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:367: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
 E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
 FAILED voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
@@ -74,22 +74,20 @@ After `entities.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -101,3 +99,4 @@ voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.530.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/radar-workspace-iam.test.ts::the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status
-digest: 88ca807f54a39f7aa697ff52b6f44a5d8291fb0068f70e309e854f752376fd04
+digest: 4153d38821395f926063c76cb1be9f8300b226a8954af68187ad05d0a19f3d61
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Radar scan role loses its mark GetItem beside the status and freeze reads. I
 ```diff
 --- a/voc-datalake/lib/stacks/radar-scan-worker.ts
 +++ b/voc-datalake/lib/stacks/radar-scan-worker.ts
-@@ -1,1 +1,1 @@
+@@ -120,1 +120,1 @@
 -  grantMigrationMarkRead(role, props.workspacesTable);
 +  // grantMigrationMarkRead(role, props.workspacesTable); // voc-eval2 break
 ```
@@ -44,34 +44,57 @@ The Radar scan role loses its mark GetItem beside the status and freeze reads. I
 ## Red
 
 ```
-   → expected [ …(2) ] to strictly equal [ …(3) ]
+ ❯ lib/stacks/radar-workspace-iam.test.ts (5 tests | 1 failed | 4 skipped) 1604ms
+   ❯ the Radar scan in a workspace (3)
+     × queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 9ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status
 AssertionError: expected [ …(2) ] to strictly equal [ …(3) ]
 - Expected
 + Received
+-   [
+-     [
+-       "dynamodb:GetItem",
+-     ],
+-     {
+-       "attributes": [
+-         "pk",
+-         "sk",
+-         "migrated_to",
+-       ],
+-       "keys": [
+-         "MIGRATION#mark",
+-       ],
+-     },
+-   ],
+ ❯ lib/stacks/radar-workspace-iam.test.ts:68:74
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 17ms
-Test Files  1 passed (1)
-Tests  1 passed | 4 skipped (5)
+ ✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ```
-✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 4 skipped (5)
+ ✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ```
-✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 18ms
-Test Files  1 passed (1)
-Tests  1 passed | 4 skipped (5)
+ ✓ lib/stacks/radar-workspace-iam.test.ts > the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ## Reasons
@@ -84,3 +107,4 @@ Tests  1 passed | 4 skipped (5)
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

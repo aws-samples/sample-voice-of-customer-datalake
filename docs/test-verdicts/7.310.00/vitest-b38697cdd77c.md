@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only
-digest: 1408a41d1b90bc33469bf7af4d8bdbdd684eef6b0249a406df9f6b40aaa6301c
+digest: 4bc77c59226c4fa8a23b9532303ffe3ebb5b5cbd6a68882bcfbd40d418fb55a6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The seed's role may decrypt with any key.
 diff --git a/voc-datalake/lib/stacks/retention-defaults-seed.ts b/voc-datalake/lib/stacks/retention-defaults-seed.ts
 --- a/voc-datalake/lib/stacks/retention-defaults-seed.ts
 +++ b/voc-datalake/lib/stacks/retention-defaults-seed.ts
-@@ -66,6 +66,7 @@
+@@ -68,6 +68,7 @@
          conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [SOURCE_PROFILES_PARTITION] } },
        }));
        // The conditional PutItem, and the table key's write actions with its Decrypt (KEY_ACTIONS_FOR_WRITE_ONLY_GRANT).
@@ -49,35 +49,43 @@ diff --git a/voc-datalake/lib/stacks/retention-defaults-seed.ts b/voc-datalake/l
 ## Red
 
 ```
-   → expected '*' to strictly equal { 'Fn::GetAtt': [ …(2) ] }
+ ❯ lib/stacks/retention-defaults-seed.test.ts (9 tests | 1 failed | 8 skipped) 885ms
+   ❯ a born deployment's platform retention defaults (3h-S12a: written, never inferred) (9)
+     × uses the aggregates table's key only 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only
 AssertionError: expected '*' to strictly equal { 'Fn::GetAtt': [ …(2) ] }
 - Expected:
 + Received:
-    139|       expect(statement.Resource).toStrictEqual({ 'Fn::GetAtt': [keyId,…
+ ❯ lib/stacks/retention-defaults-seed.test.ts:139:34
+    137|     expect(onKeys.length).toBeGreaterThan(0);
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
-✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 8 skipped (9)
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons
@@ -94,5 +102,5 @@ Tests  1 passed | 8 skipped (9)
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.310.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

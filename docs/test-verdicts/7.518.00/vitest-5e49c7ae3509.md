@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only
-digest: 953bd0f0289977f7e14ce19bc6c259d2b7b8abeeb485695f1a2f4e2eaef03b51
+digest: 5ce81eae0d4c5e5564f6a0ac24789f08b76e0c325992e9a7d55413035ba6b5d8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,49 @@ diff --git a/voc-datalake/lib/utils/migration-lock-grant.ts b/voc-datalake/lib/u
 ## Red
 
 ```
-   → expected [ { actions: [ …(3) ], …(2) }, …(4) ] to strictly equal [ { actions: [ …(3) ], …(2) }, …(4) ]
+ ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 841ms
+   ❯ the voc-workspace-delete job (27)
+     × voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 20ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 48 skipped (49)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only
 AssertionError: expected [ { actions: [ …(3) ], …(2) }, …(4) ] to strictly equal [ { actions: [ …(3) ], …(2) }, …(4) ]
 - Expected
 + Received
-    305|     expect(on('Aggregates')).toStrictEqual(sorted([
+-           "MIGRATION#lock",
++           "MIGRATION#*",
+ ❯ lib/stacks/workspace-delete-worker.test.ts:305:30
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 10ms
-Test Files  1 passed (1)
-Tests  1 passed | 48 skipped (49)
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 10ms
-Test Files  1 passed (1)
-Tests  1 passed | 48 skipped (49)
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 16ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 10ms
-Test Files  1 passed (1)
-Tests  1 passed | 48 skipped (49)
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 17ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
 
 The delete job's grant on voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only. Real path: the whole CDK app synthesized, the role's statements read from the template; nothing mocked. Not a tautology: the expected statement is the test's own literal. Red on this break at its own assertion; green 3/3 after the restore. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its break run again here on the landing tree.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, voc-eval3, whose session was not running: a later carry (7.527.00) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

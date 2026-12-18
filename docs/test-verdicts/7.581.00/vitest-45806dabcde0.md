@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/briefing-worker.test.ts::VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)
-digest: 4e052f0807c37d40b1e355e874fb3a4d246e61137bf6ca1dab17fdcfeadd0169
+digest: ccf0a8d2dc2f61c40f6d17348d06355af573cc743741d023186fe6533aace66d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The brief dispatch role loses its GetItem on the cut-over's mark row, so it read
 ```diff
 --- a/voc-datalake/lib/stacks/briefing-worker.ts
 +++ b/voc-datalake/lib/stacks/briefing-worker.ts
-@@ -1,1 +1,1 @@
+@@ -130,1 +130,1 @@
 -  grantMigrationMarkRead(role, props.workspacesTable);
 +  // grantMigrationMarkRead(role, props.workspacesTable); // voc-eval2 break
 ```
@@ -44,34 +44,60 @@ The brief dispatch role loses its GetItem on the cut-over's mark row, so it read
 ## Red
 
 ```
-   → expected [ { …(2) } ] to strictly equal [ { …(2) }, { …(2) } ]
+ ❯ lib/stacks/briefing-worker.test.ts (10 tests | 1 failed | 9 skipped) 1800ms
+   ❯ VocProcessingStack: the brief worker (8)
+     × reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)
 AssertionError: expected [ { …(2) } ] to strictly equal [ { …(2) }, { …(2) } ]
 - Expected
 + Received
+-   {
+-     "actions": [
+-       "dynamodb:GetItem",
+-     ],
+-     "condition": {
+-       "ForAllValues:StringEquals": {
+-         "dynamodb:Attributes": [
+-           "pk",
+-           "sk",
+-           "migrated_to",
+-         ],
+-       },
+-       "ForAllValues:StringLike": {
+-         "dynamodb:LeadingKeys": [
+-           "MIGRATION#mark",
+-         ],
+-       },
+-       "Null": {
+-         "dynamodb:Attributes": "false",
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 11ms
-Test Files  1 passed (1)
-Tests  1 passed | 9 skipped (10)
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
 ```
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 9ms
-Test Files  1 passed (1)
-Tests  1 passed | 9 skipped (10)
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
 ```
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 9 skipped (10)
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 18ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
 ```
 
 ## Reasons
@@ -84,3 +110,4 @@ Tests  1 passed | 9 skipped (10)
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

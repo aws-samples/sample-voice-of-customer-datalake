@@ -97,12 +97,15 @@ def _is_a_difference(node: ast.expr) -> bool:
     return isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub)
 
 
+FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
 def _tests_and_helpers(tree: ast.Module) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
     """The module's functions and its classes' methods, each once (a nested function is part of its own)."""
-    functions = ast.FunctionDef | ast.AsyncFunctionDef
-    found = [node for node in tree.body if isinstance(node, functions)]
+    found: list[ast.FunctionDef | ast.AsyncFunctionDef] = [
+        node for node in tree.body if isinstance(node, FUNCTION_NODES)]
     for cls in (node for node in tree.body if isinstance(node, ast.ClassDef)):
-        found += [node for node in cls.body if isinstance(node, functions)]
+        found += [node for node in cls.body if isinstance(node, FUNCTION_NODES)]
     return found
 
 

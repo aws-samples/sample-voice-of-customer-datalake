@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-digest: 1fe90f4dcbd3f7c1223710cdbe95c8a89331a87026ae9dc6165b3a02d61a98e5
+digest: 0d56f2944afc36ba2f0e4b678c5e6133745aa46a08d6691fa59e330ad8cc450e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,33 +50,38 @@ diff --git a/voc-datalake/lambda/shared/agents_engineering_token_routes.py b/voc
 ## Red
 
 ```
-_ test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan _
-<scratch>/voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py:687: in test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-    assert sorted(followed - reaching) == sorted(engineering)
+collected 1 item
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py F         [100%]
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py:708: in test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
 E   AssertionError: assert [('agents_eng...ublish'), ...] == [('agents_eng...ublish'), ...]
 E     
 E     At index 34 diff: ('agents_handler.py', 'DELETE /agents/engineering/connections/<connection_id>') != ('agents_engineering_token_routes.py', 'POST /agents/engineering/token-connections')
 E     Right contains 2 more items, first extra item: ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/issues')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-============================== 1 failed in 11.65s ==============================
+FAILED voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
+======================== 1 failed, 1 warning in 11.67s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `agents_engineering_token_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-============================== 1 passed in 11.57s ==============================
-```
-
-```
-============================== 1 passed in 11.69s ==============================
+collected 1 item
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
+======================== 1 passed, 1 warning in 13.58s =========================
 ```
 
 ```
-============================== 1 passed in 11.55s ==============================
+collected 1 item
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
+======================== 1 passed, 1 warning in 11.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
+======================== 1 passed, 1 warning in 11.78s =========================
 ```
 
 ## Reasons
@@ -89,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py:
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

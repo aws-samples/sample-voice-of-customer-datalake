@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)
-digest: 1e22019107b33ca181f4affe9c75e40ae26addd5927a1dcda572d1f887d2709e
+digest: 09dbc27d398e221a25789ac6515c0141852539914a9357fa9ca0c661ae968b5a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,35 +50,42 @@ diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/cor
 ## Red
 
 ```
-   → with the flag on, Projects must expire on `ttl`: else expired review links keep their audience's addresses and reviewer rate rows their email digests (TENETS.md D5). Change this case, docs/deployment.md and the header of lambda/api/verification_fixture_provider.py together.: expected undefined to strictly equal { AttributeName: 'ttl', Enabled: true }
+ ❯ lib/stacks/core-stack.test.ts (57 tests | 1 failed | 56 skipped) 1779ms
+   ❯ DynamoDB TTL on the tables that expire rows (3)
+     × expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 1775ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)
 AssertionError: with the flag on, Projects must expire on `ttl`: else expired review links keep their audience's addresses and reviewer rate rows their email digests (TENETS.md D5). Change this case, docs/deployment.md and the header of lambda/api/verification_fixture_provider.py together.: expected undefined to strictly equal { AttributeName: 'ttl', Enabled: true }
 - Expected:
 + Received:
-    1425|       ).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
+ ❯ lib/stacks/core-stack.test.ts:1425:9
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 811ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 1162ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 814ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 995ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 807ms
-Test Files  1 passed (1)
-Tests  1 passed | 56 skipped (57)
+ ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5) 933ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
@@ -90,5 +97,5 @@ Tests  1 passed | 56 skipped (57)
 - **Fails on the break.** With the break (the CLI's string 'true' no longer turns the Projects table's TTL on), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at ad1817090 as 7.552.00, taken for voc-eval/248 (voc-eval's 19:13 split (agreed 19:13), which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -164,7 +164,9 @@ function SourceErasureForm({ profiles: pageProfiles, scope, inDefault }: Readonl
     drawn: { scope: HeaderScope; source: string }; confirm: string; legalBasis: string
   }) => {
     const refusal = wholeSourceRefusal(await readMoveAgain(queryClient), drawn.scope)
-    if (refusal !== null) throw new Error(t(refusal))
+    // Each refusal's own literal key, so the locale audit (ts_locale_keys) sees both reached.
+    if (refusal === 'scopeChanged') throw new Error(t('scopeChanged'))
+    if (refusal === 'notDefaultsAdmin') throw new Error(t('notDefaultsAdmin'))
     return sourceProfilesApi.startSourceErasure({ source: drawn.source, confirm, legalBasis }, drawn.scope)
   }, {
     onAccepted: (job) => {

@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-digest: 6ff4f0abbba7b0ccfedaa1c4236e16ce8038f7145a9c7cbcbad2624ead4f6889
+digest: 65e6f01189c06a60458fe95e234ad3dd7cd7b397a63c8496d4d133cd4f6c204e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,34 +50,39 @@ diff --git a/voc-datalake/lambda/shared/source_platforms.py b/voc-datalake/lambd
 ## Red
 
 ```
-__________ test_the_source_platform_is_the_one_the_save_route_answers __________
-<scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py:444: in test_the_source_platform_is_the_one_the_save_route_answers
-    assert stored_key(item["source_platform_override"]) == app_source_platform("app_reviews_android", app_config)
+collected 1 item
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py F [100%]
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py:446: in test_the_source_platform_is_the_one_the_save_route_answers
 E   AssertionError: assert 'Example Air_Android' == 'Example Air_android'
 E     
 E     - Example Air_android
 E     ?             ^
 E     + Example Air_Android
 E     ?             ^
-FAILED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-============================== 1 failed in 0.34s ===============================
+FAILED voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
+========================= 1 failed, 1 warning in 0.26s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `source_platforms.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-============================== 1 passed in 0.38s ===============================
-```
-
-```
-============================== 1 passed in 0.57s ===============================
+collected 1 item
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
-============================== 1 passed in 0.29s ===============================
+collected 1 item
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
+========================= 1 passed, 1 warning in 0.22s =========================
+```
+
+```
+collected 1 item
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ## Reasons
@@ -94,3 +99,4 @@ PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_app_revi
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at ad1817090 as 7.245.00, taken for voc-eval3/1 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

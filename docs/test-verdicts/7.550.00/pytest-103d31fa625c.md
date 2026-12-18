@@ -1,12 +1,12 @@
 ---
 item: 7.550.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
-digest: e7a79b0d3d343b391bdc5edf501dffa22c42e3ec574bf768a45710daea14a537
+digest: 26eeaff74a1ba193694b7c2f73f42074c021fccf8678666b1c9f597977fce1ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,6 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalak
 +_DROPPED: Final = {'erasure_jobs': ('value_hash', REKEY_KEY_FIELD), 'audit': ('email_sha256',)}  # voc-eval break
  #: At most this many rows a feedback page (a day may hold many: the page then continues within the day).
  PAGE_LIMIT: Final = 500
- 
 ```
 
 ## Red
@@ -59,7 +58,7 @@ E     Extra items in the left set:
 E     'restart_hash'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
-========================= 1 failed, 1 warning in 0.12s =========================
+========================= 1 failed, 1 warning in 0.13s =========================
 ```
 
 ## Green
@@ -69,22 +68,20 @@ After `entities.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+========================= 1 passed, 1 warning in 0.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+========================= 1 passed, 1 warning in 0.08s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +95,4 @@ voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

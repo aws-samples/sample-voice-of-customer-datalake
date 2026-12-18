@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import boto3
 from moto import mock_aws
-from moto.core import DEFAULT_ACCOUNT_ID
+from moto.core.models import DEFAULT_ACCOUNT_ID
 from moto.dynamodb.models import dynamodb_backends
 from moto_helpers import invoke, pk_sk_table, rest_event
 

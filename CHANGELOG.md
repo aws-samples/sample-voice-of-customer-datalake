@@ -65,6 +65,10 @@ real-model comparison. Tooling only: nothing runs on a deployment, and nothing h
   - **Scale (tenet 7):** one more `GET /me/workspaces` per erasure start and per tab focus while an erasure panel is
     open, an administrator's page only; the route every page load already reads. The counted sources' warm-container
     memo holds at most 256 scopes (`COUNTED_SOURCES_MAX_SCOPES`), expired entries leaving first.
+- **The benchmark driver's own files are its user's alone:** `engineering/benchmark/drive.py` writes its out file
+  and the old arm's bundle copy with mode `0o600` (it was `0o644`, readable by every user of the machine).
+- **The whole-source erasure panel's refusals** (a changed scope, not default's admin) each read their own key, so
+  the locale audit sees both reached. The text shown is unchanged.
 
 ### Changed
 
@@ -167,6 +171,9 @@ real-model comparison. Tooling only: nothing runs on a deployment, and nothing h
   `_epoch`, since one of the six reads put back on the wall clock beside a held one passed every fast run. The
   held-clock test fails at its assert, the lease's error compared, not by a raised one. Red first: the versioned
   write's read on the wall clock is named by the rule; `_epoch` ignoring the held clock is red at the assert.
+- `test_drive_file_modes.py`: with the umask 0, a file the driver writes is `0o600`. `cross_workspace_worlds.py`
+  imports moto's account id from where moto exports it, `test_clock.py` narrows its function list by type, and
+  `DocumentPage.test.tsx`'s frame counter holds no `let` (the static checks of the full validate).
 
 ### Added (part E's driver)
 

@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
-digest: b0f1980807963ce78a727f594938c12f3e87aa011c06ccbaaecbd96ec8d4de30
+digest: 6d6c135dd47364b13766012d70056074597a13ec5bffd56c8cbfc36c2bc0b964
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -28,45 +28,55 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/shared/feature_boards_access.py`, `return scope_for(viewer, workspace, seeds=False,` became `return scope_for(viewer, None, seeds=False,  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte. (Refitted at train 47's last records, 7bbe541a2: the same changed lines, the context lines around them that later carries reworded left out.)
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/shared/feature_boards_access.py`, `return scope_for(viewer, workspace, seeds=False,` became `return scope_for(viewer, None, seeds=False,  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte. (Refitted at train 47's last records, 7bbe541a2: the same changed lines, the context lines around them that later carries reworded left out.).
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/lambda/shared/feature_boards_access.py
 --- a/voc-datalake/lambda/shared/feature_boards_access.py
 +++ b/voc-datalake/lambda/shared/feature_boards_access.py
-@@ -204,1 +204,1 @@
+@@ -201,7 +201,7 @@
+         raise NotFoundError(BOARD_NOT_FOUND)
+     if not (public_read or public_write):
+         raise ValidationError(NOT_ON_PUBLIC_BOARD, code=NOT_ON_PUBLIC_BOARD_CODE)
 -    return scope_for(viewer, workspace, seeds=False,
 +    return scope_for(viewer, None, seeds=False,  # voc-eval3 break
+                      workspace_slug=request_header(event, BOARD_WORKSPACE_HEADER) or '')
 ```
 
 ## Red
 
 ```
-_______ test_the_search_and_the_insights_read_the_slugs_workspace_alone ________
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:275: in test_the_search_and_the_insights_read_the_slugs_workspace_alone
-    assert [item.get('title') for item in found['items']] == [f'{A_MARK} offline mode']
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:275: in test_the_search_and_the_insights_read_the_slugs_workspace_alone
 E   AssertionError: assert [] == ['alderbrook offline mode']
 E     
 E     Right contains one more item: 'alderbrook offline mode'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
-============================== 1 failed in 4.24s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_boards_access.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
-============================== 1 passed in 4.21s ===============================
-```
-
-```
-============================== 1 passed in 4.18s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
-============================== 1 passed in 2.29s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ## Reasons
@@ -78,3 +88,4 @@ The two reads every board route module serves: A's open board's request, never t
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.514.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-digest: d140b66ef8624547c959ea3c80becd61d29474d2de88e7f07d8609dd0ccfe085
+digest: d2135168a2d3101b8b938b5560c14c29d527e12c005f2a77be70125baaf5f9b8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -33,42 +33,54 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The recall asks only the freeze (write_refused), so after the move it marks the deployment's moved memories used. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In memory_handler.py the recall asks only the freeze's refusal, so after the move a recall naming no workspace still marks the deployment's moved memories used.) In the scratch tree:
+The recall asks only the freeze (write_refused), so after the move it marks the deployment's moved memories used. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In memory_handler.py the recall asks only the freeze's refusal, so after the move a recall naming no workspace still marks the deployment's moved memories used.) In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/memory_handler.py b/voc-datalake/lambda/api/memory_handler.py
 --- a/voc-datalake/lambda/api/memory_handler.py
 +++ b/voc-datalake/lambda/api/memory_handler.py
-@@ -690,1 +690,1 @@
+@@ -687,7 +687,7 @@
+     ``default`` slug's guard names (or any workspace while the mark or the guard cannot be read), nor in the
+     deployment's memories after the move, their rows having moved into default (or while the mark cannot be read;
+     shared/deployment_freeze.py ``read_may_write``), so the recall goes on and writes nothing there."""
 -    return deployment_freeze.read_may_write(None if workspace is None else workspace.ws, reason='recall')
 +    return deployment_freeze.refusal(None if workspace is None else workspace.ws, reason='recall') is None  # voc-eval2 break
+ 
+ 
+ def _conflict_statement() -> str:
 ```
 
 ## Red
 
 ```
-__ test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved] ___
-<scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py:72: in test_the_routes_recall_asks_with_the_requests_workspace
-    assert retrieve.call_args.kwargs['touch'] is touch
+collected 1 item
+voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py F            [100%]
+voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py:72: in test_the_routes_recall_asks_with_the_requests_workspace
 E   assert True is False
-FAILED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-============================== 1 failed in 2.03s ===============================
+FAILED voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `memory_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::test_the_routes_recall_asks_with_the_requests_workspace[deployment-moved]
-============================== 1 passed in 2.16s ===============================
-```
-
-```
-============================== 1 passed in 2.35s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py .            [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================== 1 passed in 4.11s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py .            [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py .            [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ## Reasons
@@ -80,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_memory_retrieve_freeze.py::te
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

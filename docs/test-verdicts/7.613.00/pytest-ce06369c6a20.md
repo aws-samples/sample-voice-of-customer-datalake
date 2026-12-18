@@ -1,0 +1,94 @@
+---
+item: 7.613.00
+test: voc-datalake/lambda/engineering/benchmark/test/test_drive.py::test_a_ledger_write_that_failed_partway_is_said_as_such_never_as_a_change
+digest: 555c4e14e4f11b4c6308cd94c5cc3c08fed3e331f7c18e78264b2f624fdffaaa
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-e/author
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The owner's two of 12-17: an erasure of one person by source id can be started in every workspace, a source with no profile included; and an erasure panel left open across M3's move reads the move ag…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/benchmark/test/test_drive.py::test_a_ledger_write_that_failed_partway_is_said_as_such_never_as_a_change
+```
+
+
+
+## Break
+
+After a failed write, the bytes past what it knows count as a change.
+
+```diff
+diff --git a/voc-datalake/lambda/engineering/benchmark/drive.py b/voc-datalake/lambda/engineering/benchmark/drive.py
+--- a/voc-datalake/lambda/engineering/benchmark/drive.py
++++ b/voc-datalake/lambda/engineering/benchmark/drive.py
+@@ -446,7 +446,7 @@
+         except OSError:
+             return True
+         # (after a failed write of its own, the bytes past what it knows are that write's: only those it knows count)
+-        mine = body[:self.size] if self.write_failed and held.st_size >= self.size else body
++        mine = body  # voc-eval break
+         return ((held.st_size != self.size and not self.write_failed) or held.st_size < self.size
+                 or (named.st_dev, named.st_ino) != (held.st_dev, held.st_ino)
+                 or hashlib.sha256(mine).hexdigest() != self.known.hexdigest())
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py F           [100%]
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py:1194: in test_a_ledger_write_that_failed_partway_is_said_as_such_never_as_a_change
+E   assert (False, True) == (True, False)
+E     
+E     At index 0 diff: False != True
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/engineering/benchmark/test/test_drive.py::test_a_ledger_write_that_failed_partway_is_said_as_such_never_as_a_change
+========================= 1 failed, 1 warning in 0.34s =========================
+```
+
+## Green
+
+After `drive.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
+========================= 1 passed, 1 warning in 0.28s =========================
+```
+
+## Reasons
+
+- **Tests the item.** A ledger write that failed partway is said as such never as a change.
+- **Real path.** Drives the real code under test; only the edges named in the test are faked.
+- **Not a tautology.** The expected values are the test's literals or rows read back, not values the code under test computed.
+- **Fails on the break.** With the break (after a failed write, the bytes past what it knows count as a change), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- Recorded by voc-eval/248 on voc-lead's carry of part E's driver (voc-mp-e's aff05e625 and 73ff62da2, pre-judged GO) at ab80989d4.

@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py::test_before_any_freeze_m1_leaves_out_nothing
-digest: 9bd712cb0d5afe9df8dfd352777d9f129b4623c4c24b8b3a196c271ca9e23259
+digest: b694b0dbc642c6df1d9cda0e0d879cd4be3b65a2b48df4c90ebc7b39ba19ff53
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 3be05141f
-tree: 18f39ddace977cf0a5db1600c734ace68f01ac34
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -67,12 +67,6 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
 ========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
@@ -80,6 +74,12 @@ voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
 ========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_own_schedules.py .  [100%]
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda), for its own evaluator, voc-eval2: train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

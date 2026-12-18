@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
-digest: 65509aa657f9faedec48f0038c0db1b2e190e84c0bc5e86617d2ecfb7be543b3
+digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -46,11 +46,10 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: The capture's (and the settings worker's) event no longer names the request's workspace: it keeps its workspace_id key but names none (None), so the test's own comparison with WS_A fails.) The capture's (and the settings worker's) event no longer names the request's workspace. In the scratch tree:
+(Refitted to the code as it is now, the same rule: The capture's (and the settings worker's) event no longer names the request's workspace: it keeps its workspace_id key but names none (None), so the test's own comparison with WS_A fails.) The capture's (and the settings worker's) event no longer names the request's workspace. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
-index ddd723d64..1f939db5e 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
 @@ -1871,6 +1871,7 @@
@@ -66,32 +65,37 @@ index ddd723d64..1f939db5e 100644
 ## Red
 
 ```
-_ test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace _
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:315: in test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
-    assert (function, payload['action'], payload['ref_id'], payload['workspace_id']) == (
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:315: in test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
 E   AssertionError: assert ('voc-design-...0000a9', None) == ('voc-design-...X2Y4A5B6C7D8')
 E     
 E     At index 3 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
-============================== 1 failed in 2.20s ===============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace
-============================== 1 passed in 2.41s ===============================
-```
-
-```
-============================== 1 passed in 2.19s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 2.22s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ## Reasons
@@ -111,3 +115,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.322.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

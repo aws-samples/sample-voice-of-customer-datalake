@@ -1,12 +1,12 @@
 ---
 item: 7.557.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
-digest: b0f1980807963ce78a727f594938c12f3e87aa011c06ccbaaecbd96ec8d4de30
+digest: 6d6c135dd47364b13766012d70056074597a13ec5bffd56c8cbfc36c2bc0b964
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 1745a8fdfcb99795c833856f5bb036d979acc1d7
-tree: 091c182ff00887fee02750d2e6244799a5db9e7d
+sha: ab80989d4
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -32,46 +32,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-DELETE …/supports/<support_id> no longer opts in to public_write, so a public board page's visitor cannot remove their own +1 (the 400 NOT_ON_PUBLIC_BOARD). In the scratch tree:
+DELETE …/supports/<support_id> no longer opts in to public_write, so a public board page's visitor cannot remove their own +1 (the 400 NOT_ON_PUBLIC_BOARD). In the scratch tree:.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/feature_requests_routes.py b/voc-datalake/lambda/shared/feature_requests_routes.py
 --- a/voc-datalake/lambda/shared/feature_requests_routes.py
 +++ b/voc-datalake/lambda/shared/feature_requests_routes.py
-@@ -357,1 +357,1 @@
+@@ -354,7 +354,7 @@
+ @app.delete('/feature-requests/<request_id>/supports/<support_id>')
+ @tracer.capture_method
+ def delete_support_route(request_id: str, support_id: str):
 -    scope = _scope(write=True, public_write=True)  # a public board page's visitor may remove their own
 +    scope = _scope(write=True)
+     _, board = _scoped(scope, request_id)
+     current = get_support(scope.table, request_id, _support_id(support_id), workspace=scope.workspace)
+     _own_or_admin(scope.viewer, current.get('email'))
 ```
 
 ## Red
 
 ```
-______ test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write _______
-<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:483: in test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
-    assert sorted(routes) == sorted([
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:483: in test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
 E   AssertionError: assert [('post', '/f...support_id>')] == [('delete', '...support_id>')]
 E     
 E     At index 0 diff: ('post', '/feature-requests') != ('delete', '/feature-requests/<request_id>/supports/<support_id>')
 E     Right contains one more item: ('put', '/feature-requests/<request_id>/supports/<support_id>')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
-============================== 1 failed in 2.03s ===============================
+FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `feature_requests_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write
-============================== 1 passed in 1.76s ===============================
-```
-
-```
-============================== 1 passed in 1.81s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
-============================== 1 passed in 2.12s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspa
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

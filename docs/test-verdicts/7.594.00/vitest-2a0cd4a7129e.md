@@ -1,12 +1,12 @@
 ---
 item: 7.594.00
 test: voc-datalake/lib/app-exact-grants.test.ts::exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)
-digest: bc1ac40d503e829b631a6422cf31c26d84e0460b90290ac28a02514c77244a9f
+digest: fbf8ef67717d22cc1d3cacdf723584616cd4e56d3dfc7a78ca31327cbe6edfc2
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f48e8a99a
-tree: f88d9778c1f1d3fed11abf4a2ab49ac054bdbd86
+sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
+tree: 739adfa8932896736a58025e101c269a2d8b668b
 checks:
   tests_item: true
   real_path: true
@@ -50,10 +50,13 @@ diff --git a/voc-datalake/lib/utils/exact-grants.ts b/voc-datalake/lib/utils/exa
 ## Red
 
 ```
-     × no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 17ms
+ ❯ lib/app-exact-grants.test.ts (9 tests | 1 failed | 8 skipped) 35ms
+   ❯ exact grants over the app (9)
+     × no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 20ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)
 AssertionError: expected [ …(20) ] to strictly equal []
 - Expected
@@ -77,33 +80,28 @@ AssertionError: expected [ …(20) ] to strictly equal []
 +   "VocIngestionStack/IngestorRoleS3ImportDefaultPolicy8BA8C0FA",
 +   "VocIngestionStack/IngestorRoleSyntheticReviewsDefaultPolicy9E76F039",
 +   "VocIngestionStack/IngestorRoleWebReviewsDefaultPolicyFFB27F1B",
-+   "VocIngestionStack/IngestorRoleWebscraperDefaultPolicy6736A2DC",
-+   "VocProcessingStack/ProcessingLambdaRoleDefaultPolicyC39B3C11",
-+   "VocProcessingStack/ResearchLambdaRoleDefaultPolicy77CDB71A",
-+ ]
- ❯ lib/app-exact-grants.test.ts:94:64
 ```
 
 The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `exact-grants.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+ ✓ lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 17ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
+```
+
+```
+ ✓ lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 15ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
+```
 
 ```
  ✓ lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 13ms
- Test Files  1 passed (1)
-      Tests  1 passed | 8 skipped (9)
-```
-
-```
- ✓ lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 14ms
- Test Files  1 passed (1)
-      Tests  1 passed | 8 skipped (9)
-```
-
-```
- ✓ lib/app-exact-grants.test.ts > exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00) 12ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -117,3 +115,4 @@ After `exact-grants.ts` was copied back and compared byte-identical to the stage
 - **Fails on the break.** With the break (exact grants keep s3:PutObjectVersionTagging, which grantPut carries), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).
