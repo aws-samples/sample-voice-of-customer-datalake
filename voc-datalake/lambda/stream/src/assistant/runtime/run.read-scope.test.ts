@@ -11,14 +11,12 @@ import { parseLambdaEvent } from './event.js';
 import { runAssistant, type RuntimeDeps } from './run.js';
 import { fakeServerTool, fakeToolset, lambdaEvent, recordingEmitter, runBody } from './__fixtures__/fakes.js';
 import { harness, silenceConsole } from './__fixtures__/harness.js';
+import { FIXTURE_WS, membershipOf } from './__fixtures__/membership.js';
 
 silenceConsole();
 
-const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
-const member = (...members: string[]): WorkspaceMembership => ({
-  isMember: (ws, sub) => Promise.resolve(ws === WS && members.includes(sub)),
-  isActive: (ws) => Promise.resolve(ws === WS),
-});
+const WS = FIXTURE_WS;
+const member = membershipOf;
 const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
 
 async function scopeSeen(options: { ws?: string; membership?: WorkspaceMembership; sessions?: boolean; claims?: Record<string, string> }) {

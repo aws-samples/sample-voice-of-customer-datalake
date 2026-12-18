@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/stream/src/assistant/session/workspace-member.test.ts::the membership read > says a workspace is active from its META alone, never a member row (7.614.00)
-digest: d53d7efce16d084aa2ebaef2af1d399618e8004de7bfe846c58323c181ad85b2
+digest: c22a9c648906a3f2c6fb4ac6d50f3ea06a1fd617067c82dbf4837fbec8fa1b82
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-member.t
 ## Red
 
 ```
-     × says a workspace is active from its META alone, never a member row (7.614.00) 8ms
+     × says a workspace is active from its META alone, never a member row (7.614.00) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 19 skipped (20)
  FAIL  src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00)
@@ -59,7 +59,7 @@ AssertionError: expected [ true, true, false ] to strictly equal [ true, false, 
 + Received
 -   false,
 +   true,
- ❯ src/assistant/session/workspace-member.test.ts:109:8
+ ❯ src/assistant/session/workspace-member.test.ts:107:8
 ```
 
 ## Green
@@ -67,19 +67,19 @@ AssertionError: expected [ true, true, false ] to strictly equal [ true, false, 
 After `workspace-member.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 19 skipped (20)
 ```
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 19 skipped (20)
 ```
 
 ```
- ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 4ms
+ ✓ src/assistant/session/workspace-member.test.ts > the membership read > says a workspace is active from its META alone, never a member row (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 19 skipped (20)
 ```
@@ -93,3 +93,4 @@ After `workspace-member.ts` was copied back and compared byte-identical, three r
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO).
+- Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO). Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

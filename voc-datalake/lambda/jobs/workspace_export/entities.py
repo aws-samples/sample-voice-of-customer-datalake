@@ -34,7 +34,7 @@ workspace layer (shared/ws_repo.py):
   ``WS#{ws}#SETTINGS#{kind}`` (shared/workspace_settings.py ``WORKSPACE_SETTINGS_KINDS``, the kinds its delete
   sweeps), every row of it (the design system's references too), each nested map after the projects' secret-name
   check; never a row the workspace reads through a fallback (the deployment's ``SETTINGS#{kind}``, default's);
-* from voc-radar (7.614.00, bug 3's second patch): ``radar``, the workspace's own Radar rows, the partitions its
+* from voc-radar (7.614.00): ``radar``, the workspace's own Radar rows, the partitions its
   delete sweeps (jobs/workspace_delete/sweeps.py ``_radar_partitions``): its settings (``WS#{ws}#SETTINGS#radar``),
   its scan state (``WS#{ws}#RADARSCAN``, the running scan's lock left out) and each partition its owner list names
   (``WS#{ws}#RADAR_OWNED``), one outside the workspace skipped and counted; each nested map after the secret-name
@@ -323,7 +323,8 @@ SETTINGS_NOTE: Final = (
     "naming another workspace's partition skipped and counted). Those partitions hold the reviews its scans found on "
     "the web, stored as found: an author's name and anything else of a person in a review's text are personal data, "
     "exported as the workspace holds them. A person's erasure in the workspace deletes the reviews it matches "
-    '(jobs/retention: the Radar walk), as it does the feedback, so an export after it holds none of them.')
+    '(jobs/retention: the Radar walk), as it does the feedback, so an export after it holds none of them; and it '
+    "deletes the workspace's earlier exports, whose status then says erased.")
 #: The manifest's settings note for an export started before 7.614.00 and resumed past the entities.
 SETTINGS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                            'where the settings and the Radar are written when it resumed, so settings and radar are '
@@ -383,8 +384,8 @@ def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
 
 
 def settings_partition(scope: WorkspaceScope, kind: str) -> str:
-    """The partition of one of the workspace's settings kinds (``SETTINGS_KINDS``, the delete's registry scan reading
-    each from the list its caller checked against)."""
+    """``WS#{ws}#SETTINGS#{kind}``: the partition of one of the workspace's settings kinds (``SETTINGS_KINDS``, the
+    list its delete sweeps; the caller has checked ``kind`` against it)."""
     return settings_key(scope.ws, kind)['pk']
 
 

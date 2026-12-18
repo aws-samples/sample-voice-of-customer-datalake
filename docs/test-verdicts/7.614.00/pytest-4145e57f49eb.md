@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404[made-up]
-digest: 6b271e8694708ff416b24d8376d32597f11b3ce194d250b2c51271d436e0c8ee
+digest: 73058aaf8a4f0b9534b74ac6d4e49e280a57155c75ea13cd6fc434f3b665b072
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/chat_handler.py b/voc-datalake/lambda/api/c
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py F                    [100%]
-voc-datalake/lambda/api/test/test_chat_workspace.py:327: in test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404
+voc-datalake/lambda/api/test/test_chat_workspace.py:337: in test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404
 E   AssertionError: assert (200, {'conversations': []}) == (404, {'succe...e not found'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404[made-up]
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `chat_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO).
+- Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO). Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

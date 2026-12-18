@@ -421,9 +421,12 @@ function currentWorkspace(req, send, shared) {
   const { id, name, slug, trial, members } = entry.workspace;
   const playbook = members.find((member) => member.sub === shared.mockCaller.sub)?.playbook ?? null;
   // The mock has no flip: every workspace but default still shows the deployment's data (workspaces_handler.py
-  // deployment_shared).
+  // deployment_shared; the server's default too while the projects' switch is on, until the move, is not modelled);
+  // its projects too until the projects' switch (`resolve`), none once it is on, exactly as workspaces_handler.py
+  // projects_shared (7.614.00: the shared-data note then names no projects).
   return send(200, { workspace: { id, name, slug, role: entry.role, platform_admin: entry.platformAdmin,
-    trial: trialSummary(trial), playbook, deployment_shared: slug !== 'default' } });
+    trial: trialSummary(trial), playbook, deployment_shared: slug !== 'default',
+    projects_shared: !state.resolve && slug !== 'default' } });
 }
 
 /** The 400 of a rename's body (platform_workspaces.py `validated_workspace_name`), or null; `name` is trimmed. */

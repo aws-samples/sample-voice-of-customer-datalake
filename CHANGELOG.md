@@ -133,11 +133,20 @@ ends. And 7.613.00's erasure review: the person sources keyed by workspace.
   seconds (the membership cache), and a chat answer already running or a download link already given can outlast
   that.
 
+### Tests (the end-to-end pass)
+
+- `e2e/tests/workspace-says-what-holds.spec.ts` (Playwright on the mock): with the projects' switch on, the
+  shared-data note names no projects and Projects shows none; the workspace delete dialog says when nobody can
+  open the workspace, not "now". The chat list's and the run's membership tests share one fixture.
+
 ### Fixed (docs)
 
 - **Docs:** `list_erasure_route`'s docstring names the reader `person_sources` comes from (`known_sources`), and
   `sourceProfilesApi.ts`'s header says `GET /settings/erasure`'s `sources` is `null` when unread, as
   docs/source-policies.md does.
+- **Code notes:** the export job's header names `RADAR_TABLE`, `is_live_workspace` is in `request_workspace.py`'s
+  `__all__`, and the export role's partition pattern is named for what it holds (`WORKSPACE_PARTITIONS`).
+
 
 ## [7.613.00] - 2026-12-17
 

@@ -118,4 +118,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'workspace-category-access',
   // 7.608.00: the workflow editor draws a flow's plan check as a gate (the seeded Feature builder flow; mock only).
   'workflow-plan-check',
+  // 7.614.00: the shared-data note after the projects' switch, and the delete dialog's last word (the mock's
+  // workspaces, a delete; mock only).
+  'workspace-says-what-holds',
 ]

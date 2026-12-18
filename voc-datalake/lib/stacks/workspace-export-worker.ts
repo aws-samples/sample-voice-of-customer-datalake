@@ -109,7 +109,7 @@ export function grantWorkspaceDaysQuery(role: iam.IRole, feedbackTable: dynamodb
   }));
 }
 /** Every partition of one workspace in voc-aggregates. */
-const WORKSPACE_AGGREGATE_PARTITIONS = `WS#${WORKSPACE_ID_PATTERN}#*`;
+const WORKSPACE_PARTITIONS = `WS#${WORKSPACE_ID_PATTERN}#*`;
 /** voc-memory's status index (lambda/shared/indexes.py MEMORY_BY_STATUS_INDEX). */
 const MEMORY_BY_STATUS_INDEX = 'gsi1-by-memory-status';
 /**
@@ -275,16 +275,16 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     sid: 'ReadWorkspaceAggregates',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
     resources: [aggregatesTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AGGREGATE_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_PARTITIONS] } },
   }));
   grantKeyScopedWrites(aggregatesTable, role, ['UpdateItem'], [EXPORT_JOB_PARTITION]);
-  // 7.614.00 (bug 3's second patch): the workspace's own Radar rows, read only, of its own partitions as in
+  // 7.614.00: the workspace's own Radar rows, read only, of its own partitions as in
   // voc-aggregates (its settings, scan state, owner list and the partitions that list names): no Scan, no write.
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'ReadWorkspaceRadar',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
     resources: [radarTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AGGREGATE_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_PARTITIONS] } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'QueryWorkspaceControlPlane',

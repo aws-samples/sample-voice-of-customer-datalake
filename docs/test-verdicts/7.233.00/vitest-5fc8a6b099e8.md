@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts::the read scope a chat run hands its tools > is the workspace for its member
-digest: 01925bdeaa6c5aa015feed7f997e2856a17fcfdc54dd7e1bd5ea58561fb7d874
+digest: 2c88c36d9ca22175181b0bb31bcf3c52b862b0cfb8c66cbfa09acddedd5eeae3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ AssertionError: expected [ { kind: 'refused' } ] to strictly equal [ { kind: 'wo
 -     "kind": "workspace",
 -     "workspace": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8",
 +     "kind": "refused",
- ❯ src/assistant/runtime/run.read-scope.test.ts:40:75
+ ❯ src/assistant/runtime/run.read-scope.test.ts:38:75
 ```
 
 ## Green
@@ -78,7 +78,7 @@ After `read-scope.ts` was copied back and compared byte-identical, three runs:
 ```
 
 ```
- ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is the workspace for its member 12ms
+ ✓ src/assistant/runtime/run.read-scope.test.ts > the read scope a chat run hands its tools > is the workspace for its member 13ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
@@ -93,3 +93,4 @@ After `read-scope.ts` was copied back and compared byte-identical, three runs:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

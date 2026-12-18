@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: c2a6b1915b46863c6d933b1ab2f108fd808ccf2fc4f9631e820d39a9ec658a53
+digest: dd24407d4763dba1d04471f668facbf6b0d8744b8e9c26895b91ec3e2c1843ea
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-lead-3h/m0b
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -60,8 +60,8 @@ diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake
 ## Red
 
 ```
-[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
-  1) [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+[1/1] [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1) [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
     Error: workspace-admin-11-default-reserved: <out>/red/screens/admin-dark-workspace-admin-11-default-reserved.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
@@ -77,7 +77,7 @@ diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake
       119 |
       120 | export function site(pathname: string): string {
   1 failed
-    [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+    [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
 ```
 
 ## Green
@@ -85,18 +85,18 @@ diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake
 After `workspacePath.ts` was copied back and compared byte-identical, three runs, each on a fresh mock and Vite, with no retry:
 
 ```
-[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
-  1 passed (3.6s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1 passed (3.3s)
 ```
 
 ```
-[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+[1/1] [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
   1 passed (3.4s)
 ```
 
 ```
-[1/1] [admin] › tests/workspace-admin.spec.ts:519:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
-  1 passed (3.5s)
+[1/1] [admin] › tests/workspace-admin.spec.ts:512:3 › workspace administration › a platform admin cannot create a workspace with the reserved slug default
+  1 passed (3.2s)
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ After `workspacePath.ts` was copied back and compared byte-identical, three runs
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.1s), then green 3/3 (2.3 s, 2.1 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toHaveAttribute (18.6s), then green 3/3 (2.1s, 2.0s, 4.3s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e): train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

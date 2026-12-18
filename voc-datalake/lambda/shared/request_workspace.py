@@ -72,8 +72,9 @@ from shared.workspace_routing import Unroutable, route_workspace_slug
 from shared.ws_repo import WorkspaceScope, scope_from_message, scope_of, workspace_status
 
 __all__ = ['BOARD_WORKSPACE_HEADER', 'board_page_workspace', 'current_context', 'current_members', 'current_role',
-           'current_role_by_status', 'is_current_member', 'names_a_board_page', 'names_a_workspace',
-           'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
+           'current_role_by_status', 'is_current_member', 'is_live_workspace', 'names_a_board_page',
+           'names_a_workspace', 'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope',
+           'route_workspace']
 
 #: This warm container's resolved memberships (30 s, shared/workspace.py).
 _MEMBERSHIPS: Final = MembershipCache()

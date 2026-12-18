@@ -3,8 +3,9 @@
  * whole-source erasure panels: an `erasure-jobs` query (`GET /settings/erasure`
  * → `{jobs, sources}`) per scope, polled every two seconds while any job is
  * queued or running, and the start mutation that refreshes them. The scopes:
- * the current workspace's (the person erasure panel; outside a workspace the
- * deployment's, the same query as the whole-source panel's); the deployment's
+ * the current workspace's (the person erasure panel, keyed by the workspace's
+ * id, `null` outside one: there a query of its own, beside the whole-source
+ * panel's, so a second request); the deployment's
  * (the whole-source panel before the move: its jobs and the source picker, from
  * one request; once moved, the deployment-wide erasures by email); and a named
  * workspace's (once moved, default's, for the whole-source panel: erasureScope.ts).

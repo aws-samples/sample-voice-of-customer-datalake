@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool)
-digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
+digest: d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -79,7 +79,7 @@ AssertionError: expected [ false ] to strictly equal []
 + [
 +   false,
 + ]
- ❯ src/assistant/runtime/run.workspace-sharing.test.ts:85:88
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:82:88
 ```
 
 ## Green
@@ -87,19 +87,19 @@ AssertionError: expected [ false ] to strictly equal []
 After `workspace-member.ts`, `run.ts` were copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
-```
-
-```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
 ```
 
 ```
  ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 7ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
 ```
@@ -116,3 +116,4 @@ After `workspace-member.ts`, `run.ts` were copied back and compared byte-identic
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Since 7.614.00 (3e14b37b8: an entered platform admin is held to an active workspace) the rule has three guards, each held by the other two, so the earlier verdict's one-guard break stays green: the Break above takes the three out together, the rule this test pins.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Since 7.614.00 (3e14b37b8: an entered platform admin is held to an active workspace) the rule has three guards, each held by the other two, so the earlier verdict's one-guard break stays green: the Break above takes the three out together, the rule this test pins. Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

@@ -59,6 +59,7 @@ import { dialogNamed } from '../lib/dialogs'
 import { apiUrl, MOCK } from '../lib/env'
 import { assertStep, escapeRegExp, roleOf, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
+import { signInAsMockCaller } from '../lib/mockCaller'
 
 /** common.json workspaces.* strings (English). */
 const TEXT = {
@@ -101,14 +102,6 @@ const NAME_MAX = 80
 const CONSOLE = '/workspace/acme/admin/workspaces/all'
 /** The platform console's Deployment brand tab (since 7.59.00 a tab of its own beside All workspaces). */
 const DEPLOYMENT_BRAND = '/workspace/acme/admin/workspaces/deployment-brand'
-
-/** admin-demo as the app stores a signed-in user (`voc-auth`, store/authStore.ts): the mock caller's sub. */
-async function signInAsMockCaller(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const user = { username: 'admin-demo', email: 'admin@example.com', name: 'Ada Admin', groups: ['admins', 'platform-admins'], sub: 'sub-admin-demo' }
-    window.localStorage.setItem('voc-auth', JSON.stringify({ state: { user, accessToken: null, idToken: null, isAuthenticated: true }, version: 1 }))
-  })
-}
 
 /** The mock workspace `slug` as the platform list answers it (`{}` when it lists none). */
 async function platformRow(slug: string): Promise<Record<string, unknown>> {

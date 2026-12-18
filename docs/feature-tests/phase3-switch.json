@@ -1718,42 +1718,10 @@
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "c2a6b1915b46863c6d933b1ab2f108fd808ccf2fc4f9631e820d39a9ec658a53",
+          "accepted_at": "83d086ada",
+          "digest": "dd24407d4763dba1d04471f668facbf6b0d8744b8e9c26895b91ec3e2c1843ea",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/frontend/e2e/lib/a11y.ts": "91ca83817a5cb18ad0a59518b1b1f7d791aeec64ca058b5d4ddd5f716b015936",
-              "voc-datalake/frontend/e2e/lib/api.ts": "5a5b1e75a0f6b736a09f09e7ec7eeb9c4e994c82351e454911dd6ef96ff1664b",
-              "voc-datalake/frontend/e2e/lib/context.ts": "3efcd12ac665eea7c3e852237af98f5a787fa411fe27576b2bcd598a31e523d0",
-              "voc-datalake/frontend/e2e/lib/design.ts": "559aeeae83a4dcbc944ee1a5cba84e37727a4571586ffd32e8c320a96fc0bdcd",
-              "voc-datalake/frontend/e2e/lib/dialogs.ts": "8278fa4d52a507b1846f5e2b5114869ffe7bebb38b6836da06ddd8035929c231",
-              "voc-datalake/frontend/e2e/lib/env.ts": "9e5ee1e0c4727a9e5fe94e812cb6dade34b5f8d1acc9fe41d50d25a9019bd124",
-              "voc-datalake/frontend/e2e/lib/fileLock.ts": "728f738a4d49bc3d9c257d92e47f55080b642eaea4b9af6ad5da05e7aa1ddc22",
-              "voc-datalake/frontend/e2e/lib/fixtures.ts": "e4c6ec463fe653a7db0746cbf9b70586fd55b5ff46b84461fc1e9424a3264733",
-              "voc-datalake/frontend/e2e/lib/guards.ts": "45fdf26385efe5dbbb5267ff1dc002a0dc6b11f0e1f185b075ec5da518340821",
-              "voc-datalake/frontend/e2e/lib/ledger.ts": "1facdf3b8f8113d70d76928de6ffed04a791e45d9cf19c4192b0949cca203083",
-              "voc-datalake/frontend/e2e/lib/mock-specs.ts": "521d26d3f9fc091e4597a5e79a6d72d95fbddd11b5acd474e47429741dbcc642",
-              "voc-datalake/frontend/e2e/lib/mode.ts": "2275ffbd2767e01f83af65040d2c38833649f17015574f79d8f1b17b53c113c3",
-              "voc-datalake/frontend/e2e/lib/parallel.ts": "bb0aaef8df66895f94f467ad6fb2f4da9b6edcb0d2b984d54e19095c31979ae8",
-              "voc-datalake/frontend/e2e/lib/recorder.ts": "78a1c7ade685f9c23db1b49c7675de5422398867805ca070811e97e1d9e0fc38",
-              "voc-datalake/frontend/e2e/lib/session.ts": "92e110a2955233ce507574877c4208dca0a2bd1866394536ed0bdee3d3ee2432",
-              "voc-datalake/frontend/e2e/lib/test.ts": "c63d42fb31a5e3b038060d9233de313a2cac145442532dd00896b28d1b184cc1",
-              "voc-datalake/frontend/e2e/lib/trafficTag.ts": "16e8eeec553fb44bb5272f6866c597e929580f5a1f411b03056312a89a37f65a",
-              "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts": "4d95bba050ed35229de09a1065b2fd63d44187fe696e7df8a80a42168762eb59",
-              "voc-datalake/frontend/src/workspace/workspacePath.ts": "09e3811d147c02518812719e9b7c17b4f5c98cfc4d9a5cb923940f523b117710",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "0bbdcc44e93358654f8a747922c3ea3a71dcfad065125a00dbc0778d45d60609",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-              "docs/test-verdicts/7.110.00/decision.md": null,
-              "docs/test-verdicts/7.110.00/exemption.md": null
-            }
-          }
+          "rejections": []
         }
       ],
       "exemption": null
@@ -7423,42 +7391,10 @@
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "c2a6b1915b46863c6d933b1ab2f108fd808ccf2fc4f9631e820d39a9ec658a53",
+          "accepted_at": "83d086ada",
+          "digest": "dd24407d4763dba1d04471f668facbf6b0d8744b8e9c26895b91ec3e2c1843ea",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/frontend/e2e/lib/a11y.ts": "91ca83817a5cb18ad0a59518b1b1f7d791aeec64ca058b5d4ddd5f716b015936",
-              "voc-datalake/frontend/e2e/lib/api.ts": "5a5b1e75a0f6b736a09f09e7ec7eeb9c4e994c82351e454911dd6ef96ff1664b",
-              "voc-datalake/frontend/e2e/lib/context.ts": "3efcd12ac665eea7c3e852237af98f5a787fa411fe27576b2bcd598a31e523d0",
-              "voc-datalake/frontend/e2e/lib/design.ts": "559aeeae83a4dcbc944ee1a5cba84e37727a4571586ffd32e8c320a96fc0bdcd",
-              "voc-datalake/frontend/e2e/lib/dialogs.ts": "8278fa4d52a507b1846f5e2b5114869ffe7bebb38b6836da06ddd8035929c231",
-              "voc-datalake/frontend/e2e/lib/env.ts": "9e5ee1e0c4727a9e5fe94e812cb6dade34b5f8d1acc9fe41d50d25a9019bd124",
-              "voc-datalake/frontend/e2e/lib/fileLock.ts": "728f738a4d49bc3d9c257d92e47f55080b642eaea4b9af6ad5da05e7aa1ddc22",
-              "voc-datalake/frontend/e2e/lib/fixtures.ts": "e4c6ec463fe653a7db0746cbf9b70586fd55b5ff46b84461fc1e9424a3264733",
-              "voc-datalake/frontend/e2e/lib/guards.ts": "45fdf26385efe5dbbb5267ff1dc002a0dc6b11f0e1f185b075ec5da518340821",
-              "voc-datalake/frontend/e2e/lib/ledger.ts": "1facdf3b8f8113d70d76928de6ffed04a791e45d9cf19c4192b0949cca203083",
-              "voc-datalake/frontend/e2e/lib/mock-specs.ts": "521d26d3f9fc091e4597a5e79a6d72d95fbddd11b5acd474e47429741dbcc642",
-              "voc-datalake/frontend/e2e/lib/mode.ts": "2275ffbd2767e01f83af65040d2c38833649f17015574f79d8f1b17b53c113c3",
-              "voc-datalake/frontend/e2e/lib/parallel.ts": "bb0aaef8df66895f94f467ad6fb2f4da9b6edcb0d2b984d54e19095c31979ae8",
-              "voc-datalake/frontend/e2e/lib/recorder.ts": "78a1c7ade685f9c23db1b49c7675de5422398867805ca070811e97e1d9e0fc38",
-              "voc-datalake/frontend/e2e/lib/session.ts": "92e110a2955233ce507574877c4208dca0a2bd1866394536ed0bdee3d3ee2432",
-              "voc-datalake/frontend/e2e/lib/test.ts": "c63d42fb31a5e3b038060d9233de313a2cac145442532dd00896b28d1b184cc1",
-              "voc-datalake/frontend/e2e/lib/trafficTag.ts": "16e8eeec553fb44bb5272f6866c597e929580f5a1f411b03056312a89a37f65a",
-              "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts": "4d95bba050ed35229de09a1065b2fd63d44187fe696e7df8a80a42168762eb59",
-              "voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx": "0ed927a891203b296ffc14c68363a90ddafbe3f7b473f51d6bacdb84ed4abdc2",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "05915b3d3d9ddecb936514ead96a22477b14b21af27e9185fbdb74540a4d2616",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-              "docs/test-verdicts/7.162.00/decision.md": null,
-              "docs/test-verdicts/7.162.00/exemption.md": null
-            }
-          }
+          "rejections": []
         }
       ],
       "exemption": null
@@ -34410,13 +34346,13 @@
           "name": "the read scope a chat run hands its tools > is the workspace for its member",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "01925bdeaa6c5aa015feed7f997e2856a17fcfdc54dd7e1bd5ea58561fb7d874",
+          "accepted_at": "83d086ada",
+          "digest": "2c88c36d9ca22175181b0bb31bcf3c52b862b0cfb8c66cbfa09acddedd5eeae3",
           "verdict": "docs/test-verdicts/7.233.00/vitest-5fc8a6b099e8.md",
           "rejections": [],
           "judged": {
             "files_checked": {
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "866ca42533d81188ef88436e5d810173b0106a88f3bc22388071b7dc64843e77",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "f38b1263c55b9f7277997a3e56b55ce13291a5a92843f2fb9f2820381bce0719",
               "voc-datalake/lambda/stream/src/assistant/tools/read-scope.ts": "2005aced32de80815fa96ea0442ae0255084fb60f8eb566512695b8b6377d6a8",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -34437,13 +34373,13 @@
           "name": "the read scope a chat run hands its tools > is refused for an entered platform admin who is not a member",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "01925bdeaa6c5aa015feed7f997e2856a17fcfdc54dd7e1bd5ea58561fb7d874",
+          "accepted_at": "83d086ada",
+          "digest": "2c88c36d9ca22175181b0bb31bcf3c52b862b0cfb8c66cbfa09acddedd5eeae3",
           "verdict": "docs/test-verdicts/7.233.00/vitest-903cf5e5bfde.md",
           "rejections": [],
           "judged": {
             "files_checked": {
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "866ca42533d81188ef88436e5d810173b0106a88f3bc22388071b7dc64843e77",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "f38b1263c55b9f7277997a3e56b55ce13291a5a92843f2fb9f2820381bce0719",
               "voc-datalake/lambda/stream/src/assistant/tools/read-scope.ts": "2005aced32de80815fa96ea0442ae0255084fb60f8eb566512695b8b6377d6a8",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -34464,13 +34400,13 @@
           "name": "the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "01925bdeaa6c5aa015feed7f997e2856a17fcfdc54dd7e1bd5ea58561fb7d874",
+          "accepted_at": "83d086ada",
+          "digest": "2c88c36d9ca22175181b0bb31bcf3c52b862b0cfb8c66cbfa09acddedd5eeae3",
           "verdict": "docs/test-verdicts/7.233.00/vitest-e3d94f40e144.md",
           "rejections": [],
           "judged": {
             "files_checked": {
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "866ca42533d81188ef88436e5d810173b0106a88f3bc22388071b7dc64843e77",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts": "f38b1263c55b9f7277997a3e56b55ce13291a5a92843f2fb9f2820381bce0719",
               "voc-datalake/lambda/stream/src/assistant/tools/read-scope.ts": "2005aced32de80815fa96ea0442ae0255084fb60f8eb566512695b8b6377d6a8",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -49924,14 +49860,14 @@
           "name": "whether a chat run's workspace shares the deployment's data > is the server's answer for a member's workspace, and absent outside a workspace",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-3aa233eb337b.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/runtime/run.ts": "08b797a624128801df6efc9ee1457c6a615cbd2db12bd7a8800dc4b7e10ec44b",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -49951,14 +49887,14 @@
           "name": "whether a chat run's workspace shares the deployment's data > fails closed when it cannot be told: a read that errors, or no reader",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-e2f92079ed5a.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/runtime/run.ts": "08b797a624128801df6efc9ee1457c6a615cbd2db12bd7a8800dc4b7e10ec44b",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -49978,14 +49914,14 @@
           "name": "a direct write the workspace refuses > is refused before its card in a workspace that shares, in the server's sentence",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-fc87105b1804.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts": "c0769d85d17960dacb7317ddde622582d8b63ca32e10cbbaa1d28ba7e4a46868",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -50005,14 +49941,14 @@
           "name": "a direct write the workspace refuses > goes to its card where the workspace has its own data",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-9b75907af50d.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts": "c0769d85d17960dacb7317ddde622582d8b63ca32e10cbbaa1d28ba7e4a46868",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -50152,14 +50088,14 @@
           "name": "whether a chat run's workspace shares the deployment's data > is read once per run in a workspace, and never outside one",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-0965d9dba9e4.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/runtime/run.ts": "08b797a624128801df6efc9ee1457c6a615cbd2db12bd7a8800dc4b7e10ec44b",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -50179,14 +50115,14 @@
           "name": "whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-49ef1c6938b7.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/runtime/run.ts": "08b797a624128801df6efc9ee1457c6a615cbd2db12bd7a8800dc4b7e10ec44b",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
@@ -50206,14 +50142,14 @@
           "name": "whether a chat run's workspace shares the deployment's data > never reads a malformed workspace id (the run refuses it at its start, before any tool)",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8",
+          "accepted_at": "83d086ada",
+          "digest": "d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d",
           "verdict": "docs/test-verdicts/7.272.00/vitest-1d67afc605c5.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lambda/stream/src/assistant/runtime/run.ts": "08b797a624128801df6efc9ee1457c6a615cbd2db12bd7a8800dc4b7e10ec44b",
-              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "81e2550916204ff2fbf7b09e7a52c85e111627af880f85709fd69b5e30912e3f",
+              "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts": "a047ee15aeb7682ca98bfb688b2fa83fdffdadefa5ff3478628fb45f3c3599d2",
               "voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts": "ac511f0a29801e7f7afaf9a28e2995f4301674c9c19bb4882c2a4e2709bde744",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -305279,8 +305215,8 @@
           "node": "voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404[made-up]",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "6b271e8694708ff416b24d8376d32597f11b3ce194d250b2c51271d436e0c8ee",
+          "accepted_at": "83d086ada",
+          "digest": "73058aaf8a4f0b9534b74ac6d4e49e280a57155c75ea13cd6fc434f3b665b072",
           "verdict": "docs/test-verdicts/7.614.00/pytest-4145e57f49eb.md",
           "rejections": [],
           "judged": {
@@ -305353,7 +305289,7 @@
               "voc-datalake/lambda/shared/radar_keys.py": "64ab84b31c3e7dc3dfe536b9c644d2740c17b3d98f5adb5ed9ffc230b23380fa",
               "voc-datalake/lambda/shared/radar_releases.py": "40cc0e80cbf0841eeaeca54dcd32330255ad37e3c1fc73d454d3e51e1f565493",
               "voc-datalake/lambda/shared/radar_store.py": "57f37bbdb3d9112aa0c09342cdf49625783071d9697bb059aaf3868f43c2b45a",
-              "voc-datalake/lambda/shared/request_workspace.py": "3fa71dfa84542aa5a6a114dceddd36cf81288200257e7ae181f17b866521fa85",
+              "voc-datalake/lambda/shared/request_workspace.py": "2fb1d1c71dce39dee00c150a11fe8dcdc41a0751b7938d45acd08c67d64397ee",
               "voc-datalake/lambda/shared/response_cache.py": "feb68e91005d10afb53e5eb3e84cd7259f0986cf7fe2e93db9accb11f2bde47f",
               "voc-datalake/lambda/shared/retention_defaults.py": "f91ff875a655f58a936aae2125143dec3499be7a8f4c327b0aa03d17b9f9e149",
               "voc-datalake/lambda/shared/s3_import_runs.py": "ce2b1d100fa0aa96185481700e37d8db6d0515df511cb90d9c62051eecb65261",
@@ -305381,11 +305317,11 @@
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {
-              "own": "efcfc8b3b2e86b423c9a0e5cd4521979f77954bd26b628712e998e300b941d2f",
-              "module": "a089218e5e02788a675b30970ebd008d598c18d13fd2d5d81fb2d2592d39c71a"
+              "own": "84fb77228060c45f8c921affc1a9cb0867b572d39823d9435fc5359fd5e403b0",
+              "module": "9d055f434e16d0b2ee25ceccf66842a043df7e3ec06b19688a1b0de1fb447526"
             },
             "records": {
-              "item.kind": "60068e39ea7ecf8992b7ae5d809384b55a7df2e48c7262825d57a18f4ab6de41",
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "0fe74603bd02386ec5ff50710d653250a37cac9b57230925ebe30740c69edb16",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.614.00/decision.md": null,
@@ -305398,8 +305334,8 @@
           "node": "voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_failed_status_read_for_a_platform_admin_is_the_routes_service_error",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "6b271e8694708ff416b24d8376d32597f11b3ce194d250b2c51271d436e0c8ee",
+          "accepted_at": "83d086ada",
+          "digest": "73058aaf8a4f0b9534b74ac6d4e49e280a57155c75ea13cd6fc434f3b665b072",
           "verdict": "docs/test-verdicts/7.614.00/pytest-094ef74aa008.md",
           "rejections": [],
           "judged": {
@@ -305472,7 +305408,7 @@
               "voc-datalake/lambda/shared/radar_keys.py": "64ab84b31c3e7dc3dfe536b9c644d2740c17b3d98f5adb5ed9ffc230b23380fa",
               "voc-datalake/lambda/shared/radar_releases.py": "40cc0e80cbf0841eeaeca54dcd32330255ad37e3c1fc73d454d3e51e1f565493",
               "voc-datalake/lambda/shared/radar_store.py": "57f37bbdb3d9112aa0c09342cdf49625783071d9697bb059aaf3868f43c2b45a",
-              "voc-datalake/lambda/shared/request_workspace.py": "3fa71dfa84542aa5a6a114dceddd36cf81288200257e7ae181f17b866521fa85",
+              "voc-datalake/lambda/shared/request_workspace.py": "2fb1d1c71dce39dee00c150a11fe8dcdc41a0751b7938d45acd08c67d64397ee",
               "voc-datalake/lambda/shared/response_cache.py": "feb68e91005d10afb53e5eb3e84cd7259f0986cf7fe2e93db9accb11f2bde47f",
               "voc-datalake/lambda/shared/retention_defaults.py": "f91ff875a655f58a936aae2125143dec3499be7a8f4c327b0aa03d17b9f9e149",
               "voc-datalake/lambda/shared/s3_import_runs.py": "ce2b1d100fa0aa96185481700e37d8db6d0515df511cb90d9c62051eecb65261",
@@ -305500,11 +305436,11 @@
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {
-              "own": "e187172a79f38f9c95758e6ea6af03b716db77a24468aa0d7de9de2da3b0932d",
-              "module": "a089218e5e02788a675b30970ebd008d598c18d13fd2d5d81fb2d2592d39c71a"
+              "own": "a5ba0fa9527a849f71ef89f6d55dcb8aed7d23d6db88a667f4c923f657667a82",
+              "module": "9d055f434e16d0b2ee25ceccf66842a043df7e3ec06b19688a1b0de1fb447526"
             },
             "records": {
-              "item.kind": "60068e39ea7ecf8992b7ae5d809384b55a7df2e48c7262825d57a18f4ab6de41",
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "0fe74603bd02386ec5ff50710d653250a37cac9b57230925ebe30740c69edb16",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.614.00/decision.md": null,
@@ -305519,19 +305455,19 @@
           "name": "the membership read > says a workspace is active from its META alone, never a member row (7.614.00)",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "227b080bb",
-          "digest": "d53d7efce16d084aa2ebaef2af1d399618e8004de7bfe846c58323c181ad85b2",
+          "accepted_at": "83d086ada",
+          "digest": "c22a9c648906a3f2c6fb4ac6d50f3ea06a1fd617067c82dbf4837fbec8fa1b82",
           "verdict": "docs/test-verdicts/7.614.00/vitest-fe911e34d0b5.md",
           "rejections": [],
           "judged": {
             "files_checked": {
-              "voc-datalake/lambda/stream/src/assistant/session/workspace-member.test.ts": "c4a838d81b842aef2e3f7cf2af39b9957e326446f10026102688455c6ab65aaa",
+              "voc-datalake/lambda/stream/src/assistant/session/workspace-member.test.ts": "87f31eca60c8ba7a253ab5fbb5c44a100f6969d838f2c55feca4f2cec9e55b32",
               "voc-datalake/lambda/stream/src/assistant/session/workspace-member.ts": "ac511f0a29801e7f7afaf9a28e2995f4301674c9c19bb4882c2a4e2709bde744",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {},
             "records": {
-              "item.kind": "60068e39ea7ecf8992b7ae5d809384b55a7df2e48c7262825d57a18f4ab6de41",
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "0fe74603bd02386ec5ff50710d653250a37cac9b57230925ebe30740c69edb16",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.614.00/decision.md": null,
@@ -306606,7 +306542,41 @@
           }
         }
       ],
-      "e2e": [],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-says-what-holds.spec.ts",
+          "title": "a workspace says what the server holds (7.614.00) > with the projects' switch on, the shared-data note names no projects @switched",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "83d086ada",
+          "digest": "e7cb97fc7ab1d60ccd888dc76e7f6abe7f21912ed811276a4b64096edad1b85a",
+          "verdict": "docs/test-verdicts/7.614.00/playwright-03212bf9a64a.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-says-what-holds.spec.ts",
+          "title": "a workspace says what the server holds (7.614.00) > with the projects' switch on, Projects shows no shared-data note @switched",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "83d086ada",
+          "digest": "e7cb97fc7ab1d60ccd888dc76e7f6abe7f21912ed811276a4b64096edad1b85a",
+          "verdict": "docs/test-verdicts/7.614.00/playwright-7bfab560dd04.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-says-what-holds.spec.ts",
+          "title": "a workspace says what the server holds (7.614.00) > the workspace delete dialog says when nobody can open it, not \"now\"",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "83d086ada",
+          "digest": "e7cb97fc7ab1d60ccd888dc76e7f6abe7f21912ed811276a4b64096edad1b85a",
+          "verdict": "docs/test-verdicts/7.614.00/playwright-a7b788be8a7c.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

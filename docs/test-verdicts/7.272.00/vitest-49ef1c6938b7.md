@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member
-digest: b3131ada4718d6d25d1cbb0d0e7922211c3f96eada620025cf30e67b566470c8
+digest: d9473866e0be5f50e8f6482231c2d5980fb469989977a8ed23338dff01cb7f8d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 227b080bb
-tree: fac0c80e267ff9cb2eb1fe5819f42eac0a97954d
+sha: 83d086ada
+tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ AssertionError: expected [ true ] to strictly equal [ false ]
 + Received
 -   false,
 +   true,
- ❯ src/assistant/runtime/run.workspace-sharing.test.ts:79:73
+ ❯ src/assistant/runtime/run.workspace-sharing.test.ts:76:73
 ```
 
 ## Green
@@ -67,7 +67,7 @@ AssertionError: expected [ true ] to strictly equal [ false ]
 After `run.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 12ms
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
 ```
@@ -79,7 +79,7 @@ After `run.ts` was copied back and compared byte-identical, three runs:
 ```
 
 ```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
+ ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 6 skipped (7)
 ```
@@ -96,3 +96,4 @@ After `run.ts` was copied back and compared byte-identical, three runs:
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00's first commit (at 227b080bb, tree fac0c80e), for its own evaluator, voc-eval2: train 7.614.00's first commit edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.

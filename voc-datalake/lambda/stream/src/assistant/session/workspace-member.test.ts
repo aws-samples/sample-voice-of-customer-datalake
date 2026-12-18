@@ -8,6 +8,7 @@ import { runAssistant } from '../runtime/run.js';
 import { parseLambdaEvent } from '../runtime/event.js';
 import { lambdaEvent, recordingEmitter, runBody } from '../runtime/__fixtures__/fakes.js';
 import { harness, silenceConsole, types } from '../runtime/__fixtures__/harness.js';
+import { FIXTURE_WS, membershipOf } from '../runtime/__fixtures__/membership.js';
 import { callerPartition, cancelKey, sessionKey } from './record.js';
 import { createDynamoSessionStore, type SessionStore } from './store.js';
 import {
@@ -17,13 +18,10 @@ import {
 
 silenceConsole();
 
-const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+const WS = FIXTURE_WS;
 /** A well-formed id no workspace has. */
 const UNKNOWN_WS = 'ws_01JCJNPR0000000000000000J9';
-const member = (...members: string[]): WorkspaceMembership => ({
-  isMember: (ws, sub) => Promise.resolve(ws === WS && members.includes(sub)),
-  isActive: (ws) => Promise.resolve(ws === WS),
-});
+const member = membershipOf;
 
 describe('the session owner', () => {
   it('is the caller alone when the request names no workspace', async () => {
