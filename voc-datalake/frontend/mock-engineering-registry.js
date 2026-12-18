@@ -41,10 +41,34 @@ const BEDROCK_ENABLED = ['global.anthropic.claude-haiku-5-5', 'global.anthropic.
 const KIRO_CREDIT_PRICE = 0.04;
 const KIRO_ROLES = new Set(['builder']);
 const NAMED_MODELS = new Set(['auto', 'opus', 'sonnet', 'haiku', 'fable', 'sol', 'terra', 'luna']);
-/** (7.607.00) The named choices on the native harness (Fable: not enabled here, as a deployment without its price),
- *  and Kiro's own GPT 5.6 choices (model_choice.py BEDROCK_MODELS, KIRO_ONLY). */
+/** (7.607.00) The named choices on the native harness, and Kiro's own GPT 5.6 choices (model_choice.py BEDROCK_MODELS,
+ *  KIRO_ONLY). */
 const NATIVE_NAMED = { opus: 'global.anthropic.claude-opus-5-5', sonnet: 'global.anthropic.claude-sonnet-5-5',
   haiku: 'global.anthropic.claude-haiku-5-5', fable: 'global.anthropic.claude-fable-5-2' };
+/** (7.614.00) Fable 5.2 is priced by default and runs only where the account's Bedrock data retention reads aws_review:
+ *  the mode the deployment recorded, `inherit` here (an account never set), so the reads hold Fable back
+ *  (`bedrock_refused`, with why, and `fable_retention_mode`, as the server's registry routes answer); `PUT
+ *  /__mock/fable-retention {"mode": "aws_review"}` records another (inherit, default or aws_review, the modes it models;
+ *  any other is a 400; aws_review: Fable enabled, none held), `GET` reads it. The readiness mock's `fable_retention` check reads it too (mock-engineering-setup.js). */
+let recordedRetention = 'inherit';
+export const fableRetentionMode = () => recordedRetention;
+const RETENTION_ROUTE = '/__mock/fable-retention';
+/** The modes the mock models: the two the resource sets to aws_review, and aws_review itself. */
+const RETENTION_MODES = ['inherit', 'default', 'aws_review'];
+/** model_choice.py REREAD_HOW and FABLE_RETENTION, word for word. */
+export const REREAD_HOW = 'Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+  + 'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or '
+  + 'default is set to aws_review; add -c engineeringFableRetention=false to only read it.';
+const fableRetention = (mode) => "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
+  + `Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as ${mode} at the last `
+  + `deploy. Changed since? ${REREAD_HOW}`;
+const enabledModels = () => (recordedRetention === 'aws_review' ? [...BEDROCK_ENABLED, NATIVE_NAMED.fable] : BEDROCK_ENABLED);
+/** The reads' model fields: what a native role may run, what is held back with why, the mode, and Kiro's credit price. */
+const modelFields = () => ({
+  bedrock_enabled: enabledModels(),
+  bedrock_refused: recordedRetention === 'aws_review' ? {} : { [NATIVE_NAMED.fable]: fableRetention(recordedRetention) },
+  fable_retention_mode: recordedRetention, kiro_credit_price_usd: KIRO_CREDIT_PRICE,
+});
 const KIRO_ONLY = { sol: 'gpt-5.6-sol', terra: 'gpt-5.6-terra', luna: 'gpt-5.6-luna' };
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const CHOICES = { fixer: { model_choice: 'opus', updated_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), updated_by: 'admin-demo' } };
@@ -121,16 +145,16 @@ const cardView = (record) => ({ kind: 'card', ...record, node: { type: 'agent', 
 
 function registry(connection) {
   const cards = BUNDLE.agents.map((template) => roleCard(template, connection));
-  return [200, { month: month(), connection, bedrock_enabled: BEDROCK_ENABLED, kiro_credit_price_usd: KIRO_CREDIT_PRICE,
+  return [200, { month: month(), connection, ...modelFields(),
     cards: [...cards, ...Object.values(MADE).map((versions) => cardView(versions.at(-1)))] }];
 }
 
 function card(id, connection) {
   const template = BUNDLE.agents.find((agent) => agent.id === id);
-  if (template) return [200, { card: roleCard(template, connection), versions: [], events: [], bedrock_enabled: BEDROCK_ENABLED, kiro_credit_price_usd: KIRO_CREDIT_PRICE }];
+  if (template) return [200, { card: roleCard(template, connection), versions: [], events: [], ...modelFields() }];
   const versions = MADE[id];
   if (!versions) return [404, { error: `the Registry has no card ${id.slice(0, 64)}` }];
-  return [200, { card: cardView(versions.at(-1)), versions: [...versions].reverse().map(cardView), bedrock_enabled: BEDROCK_ENABLED, kiro_credit_price_usd: KIRO_CREDIT_PRICE,
+  return [200, { card: cardView(versions.at(-1)), versions: [...versions].reverse().map(cardView), ...modelFields(),
     events: [...versions].reverse().map((record) => ({ version: record.version, event: 'created', by: record.created_by, at: record.created_at })) }];
 }
 
@@ -159,6 +183,15 @@ function create(body) {
   return [201, { card: cardView(record) }];
 }
 
+/** Why a native role's `choice` is refused here, or null: (7.614.00) Fable while the retention holds it, in its
+ *  sentence; any other model this deployment does not enable. */
+function notEnabled(choice) {
+  const native = NATIVE_NAMED[choice] ?? (NAMED_MODELS.has(choice) ? null : choice);
+  if (native === null || enabledModels().includes(native)) return null;
+  if (native === NATIVE_NAMED.fable) return fableRetention(recordedRetention);
+  return `${native} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).`;
+}
+
 /** 7.58.00: a launchable role's model choice for the deployment (null: back to its default), checked as the server does. */
 function setModel(role, body) {
   const template = BUNDLE.agents.find((agent) => agent.id === role && agent.skill);
@@ -177,10 +210,8 @@ function setModel(role, body) {
   if (choice !== null && !KIRO_ROLES.has(role) && choice in KIRO_ONLY) {
     return [400, { error: `${choice} is a Kiro model (${KIRO_ONLY[choice]}): it runs only for a role on the Kiro harness (-c engineeringHarness, docs/deployment.md).` }];
   }
-  const native = NATIVE_NAMED[choice] ?? (NAMED_MODELS.has(choice) ? null : choice);
-  if (choice !== null && !KIRO_ROLES.has(role) && native !== null && !BEDROCK_ENABLED.includes(native)) {
-    return [400, { error: `${native} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).` }];
-  }
+  const refused = choice === null || KIRO_ROLES.has(role) ? null : notEnabled(choice);
+  if (refused !== null) return [400, { error: refused }];
   const at = new Date().toISOString();
   if (choice === null) delete CHOICES[role];
   else CHOICES[role] = { model_choice: choice, updated_at: at, updated_by: 'admin-demo' };
@@ -291,8 +322,27 @@ function read(path, connection, params) {
 
 const MODEL_PATH = /^\/agents\/engineering\/registry\/([^/]+)\/model$/;
 
+/** (7.614.00) GET|PUT /__mock/fable-retention: read or record the account's data retention mode (the module header). */
+function retentionControl(req, res, send, shared) {
+  if (req.method === 'GET') send(200, { mode: recordedRetention });
+  else if (req.method !== 'PUT') send(405, { message: 'Method not allowed' });
+  else {
+    shared.collectJson(req, res, (body) => {
+      if (!RETENTION_MODES.includes(body?.mode)) send(400, { error: `the body is {mode: ${RETENTION_MODES.join(' | ')}}` });
+      else {
+        recordedRetention = body.mode;
+        send(200, { mode: recordedRetention });
+      }
+    });
+  }
+}
+
 export function handleEngineeringRegistryRoutes(req, res, url, send, shared) {
   const path = url.pathname;
+  if (path === RETENTION_ROUTE) {
+    retentionControl(req, res, send, shared);
+    return true;
+  }
   const modelMatch = MODEL_PATH.exec(path);
   if (modelMatch) {
     if (req.method !== 'PUT') send(405, { message: 'Method not allowed' });

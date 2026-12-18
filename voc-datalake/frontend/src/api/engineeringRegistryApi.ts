@@ -38,6 +38,10 @@ const maybeText = z.string().nullable().catch(null)
 const count = z.number().int().nonnegative().catch(0)
 const rate = z.number().min(0).max(1).nullable().catch(null)
 const names = z.array(z.string()).catch([])
+/** (7.614.00) Model id to why it is held back here (`bedrock_refused`); anything off that shape is none. */
+const refusals = z.record(z.string(), z.string()).catch({})
+/** (7.614.00) The recorded data retention mode (`fable_retention_mode`); anything else is `unknown`. */
+const retentionMode = z.string().min(1).catch('unknown')
 /** (7.58.00) USD per Kiro credit: 0 to 10, as the stack takes it (`-c engineeringKiroCreditPrice`). */
 const creditPrice = z.number().min(0).max(10).nullable().catch(null)
 
@@ -115,6 +119,13 @@ export interface RegistryCardDetail {
   versions: RegistryCard[]
   /** (7.58.00) The Bedrock models this deployment grants and prices: what a native role may run on. */
   bedrockEnabled: string[]
+  /** (7.614.00) The models granted and priced here but held back for the account's Bedrock data retention (Fable 5.2
+   *  until it reads aws_review), each with why (`bedrock_refused`): shown greyed on a native role. The server's why only
+   *  marks the model held: the note shown is the locale's (`modelChoice.issues.fableRetention`), the mode in it. */
+  bedrockRefused: Readonly<Record<string, string>>
+  /** (7.614.00) The account's Bedrock data retention mode the deployment recorded (`fable_retention_mode`), which the
+   *  greyed note names; `unknown` when the answer says none. */
+  fableRetentionMode: string
   /** (7.58.00) What a Kiro credit costs here, in USD (`kiro_credit_price_usd`, `-c engineeringKiroCreditPrice`): a
    *  Kiro role's credits are counted at it in the cost caps; null when the answer names none. */
   kiroCreditPrice: number | null
@@ -233,6 +244,8 @@ export function parseCardDetail(raw: unknown): RegistryCardDetail {
   const record = isRecord(raw) ? raw : {}
   return {
     card: card.data, versions: parseEach(CardSchema, record.versions), bedrockEnabled: names.parse(record.bedrock_enabled),
+    bedrockRefused: refusals.parse(record.bedrock_refused),
+    fableRetentionMode: retentionMode.parse(record.fable_retention_mode),
     kiroCreditPrice: creditPrice.parse(record.kiro_credit_price_usd),
   }
 }

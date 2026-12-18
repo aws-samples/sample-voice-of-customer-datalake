@@ -15,7 +15,9 @@
  *
  * No write anywhere else, no delete, no read of a run's objects. Returns the checks' environment (7.58.00: with the
  * models' prices, `ENGINEERING_MODEL_PRICES`, which a model choice is checked against: no grant; and a Kiro credit's,
- * `ENGINEERING_KIRO_CREDIT_PRICE`, which Kiro's credits are shown at).
+ * `ENGINEERING_KIRO_CREDIT_PRICE`, which Kiro's credits are shown at; 7.614.00: the account's Bedrock data retention
+ * mode, `ENGINEERING_FABLE_RETENTION`, which readiness names and a Fable choice waits on, read at deploy time from the
+ * record VocProcessingStack's retention resource writes: engineering-fable-retention.ts).
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -28,6 +30,7 @@ import {
   agentNetworkConfigured, buildMemoryMiB, kiroCreditPrice, maxSessions, modelPrices, runtimeLanguages,
 } from './engineering-agentcore';
 import { engineeringParameterPrefix } from './engineering-broker';
+import { fableRetentionEnvironment } from './engineering-fable-retention';
 import { engineeringHarness, kiroKeyParameterName } from './engineering-kiro';
 import { AGENT_ROLES } from './engineering-runtime';
 
@@ -96,5 +99,12 @@ export function grantEngineeringReadiness(ctx: ApiStackContext, role: iam.Role):
     // 7.58.00: a Kiro credit's price (-c engineeringKiroCreditPrice, as the runtime has it), which the run page's and
     // the model picker's Kiro credits are shown at.
     ENGINEERING_KIRO_CREDIT_PRICE: kiroCreditPrice(stack),
+    // 7.614.00: the account's Bedrock data retention mode as VocProcessingStack's retention resource read it back at its
+    // last run (engineering-fable-retention.ts), taken from its record when this stack deploys (never an export, which
+    // would lock it), so readiness names it and a Fable choice is refused by name until it is aws_review. No grant:
+    // CloudFormation reads it, so VocApiStack updates on every full deploy (your usual full deploy, `npm run
+    // deploy:infra` with the same -c flags; a CDK_DEPLOY_CHANGED=1 deploy that skips VocApiStack keeps the mode it last
+    // took). Switched off, ENGINEERING_FABLE_RETENTION_SWITCH=off too (readiness does not warn of the mode).
+    ...fableRetentionEnvironment(stack, engineeringParameterPrefix(ctx.deploymentPrefix), AGENT_ROLES),
   };
 }

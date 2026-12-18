@@ -41,8 +41,9 @@ function Changed({ card }: Readonly<{ card: RegistryCard }>) {
   return <p className="text-[12px] text-muted">{t('registry.model.changed', { who: by, at: format.at(at) })}</p>
 }
 
-function RoleModelForm({ card, enabled, creditPrice }: Readonly<{
-  card: RegistryCard; enabled: readonly string[]; creditPrice: number | null
+function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: Readonly<{
+  card: RegistryCard; enabled: readonly string[]; refused: Readonly<Record<string, string>>; retentionMode: string
+  creditPrice: number | null
 }>) {
   const { t } = useTranslation('agents')
   const queryClient = useQueryClient()
@@ -62,7 +63,7 @@ function RoleModelForm({ card, enabled, creditPrice }: Readonly<{
       <h3 id="role-model" className="text-sm font-semibold text-text-strong">{t('registry.model.title')}</h3>
       <ModelChoiceField label={t('registry.model.label')} defaultLabel={t('registry.model.default', { model: modelShortName(card.model) })}
         draft={draft} onChange={(next) => { setDraft(next); save.reset() }} harness={card.runs_on} enabled={enabled} creditPrice={creditPrice}
-        disabled={save.isPending} />
+        refused={refused} retentionMode={retentionMode} disabled={save.isPending} />
       <p className="text-[12px] text-text">{runsOn}</p>
       {card.runs_on === 'kiro' && <p className="text-[12px] text-muted">{t('registry.model.kiroStops')}</p>}
       <p className="text-[12px] text-muted">{t('registry.model.nextRun')}</p>
@@ -82,14 +83,18 @@ function RoleModelForm({ card, enabled, creditPrice }: Readonly<{
   )
 }
 
-/** A role's card: the form; a made card: its role's choice, read only; a card never launched (Learn's): nothing. */
-export function RoleModelSetting({ card, enabled, creditPrice = null }: Readonly<{
-  card: RegistryCard; enabled: readonly string[]; creditPrice?: number | null
+/** A role's card: the form; a made card: its role's choice, read only; a card never launched (Learn's): nothing.
+ *  (7.614.00) `refused`: the models held back here for the account's data retention (the Registry's `bedrock_refused`),
+ *  shown greyed with why, naming the recorded mode (`retentionMode`, the Registry's `fable_retention_mode`). */
+export function RoleModelSetting({ card, enabled, refused = {}, retentionMode = 'unknown', creditPrice = null }: Readonly<{
+  card: RegistryCard; enabled: readonly string[]; refused?: Readonly<Record<string, string>>; retentionMode?: string
+  creditPrice?: number | null
 }>) {
   const { t } = useTranslation('agents')
   const text = useModelChoiceText()
   if (card.kind === 'role' && card.launchable) {
-    return <RoleModelForm key={`${card.base_role}:${card.model_choice ?? ''}`} card={card} enabled={enabled} creditPrice={creditPrice} />
+    return <RoleModelForm key={`${card.base_role}:${card.model_choice ?? ''}`} card={card} enabled={enabled} refused={refused}
+      retentionMode={retentionMode} creditPrice={creditPrice} />
   }
   if (card.kind !== 'card') return null
   const choice = card.model_choice === null ? t('registry.model.roleDefault') : text.choice(card.model_choice)

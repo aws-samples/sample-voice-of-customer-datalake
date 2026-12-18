@@ -2096,6 +2096,7 @@
       "memory_setting": "Ustawienie pamięci kompilacji",
       "network": "Sieć",
       "session_storage": "Magazyn sesji",
+      "fable_retention": "Retencja danych Fable 5.2",
       "sandbox": "Piaskownica sesji",
       "kiro": "Środowisko Kiro",
       "fork": "Fork",
@@ -3272,7 +3273,8 @@
       "empty": "Wpisz identyfikator modelu.",
       "format": "Identyfikator modelu zaczyna się od litery lub cyfry i zawiera tylko litery, cyfry oraz . _ : / - (najwyżej 128 znaków, bez spacji i bez adresu URL).",
       "notEnabled": "{{id}} nie jest udostępniony w tym wdrożeniu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
-      "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model."
+      "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model.",
+      "fableRetention": "Fable wymaga, by retencja danych Bedrock na tym koncie była ustawiona na aws_review (Orkiestracja agentów → Automatyzacje → Skonfiguruj lub Zmień konfigurację… → Zanim będzie mogła działać) albo wybierz inny model; przy ostatnim wdrożeniu zapisano {{mode}}. Zmieniono od tego czasu? Uruchom swoje zwykłe pełne wdrożenie (npm run deploy:infra z tymi samymi flagami -c, nie CDK_DEPLOY_CHANGED=1) z nowym -c modelAgreementRetry=<value> (litery, cyfry, . _ -; np. 20261218); przy włączonym przełączniku inherit lub default zostanie ustawione na aws_review; dodaj -c engineeringFableRetention=false, by tylko ją odczytać."
     }
   }
 }

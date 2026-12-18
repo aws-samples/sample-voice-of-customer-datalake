@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lib/app-engineering-bus-upgrade.test.ts::7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead
-digest: 944a8970845cddb06fb6d1b61bea01a7dbbb9e21140060bcc1750e681abc4598
+digest: 61e6a2964b02b251d563c667df4a62750ef4acb8a7b238ade57fb695270208f2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -48,20 +48,20 @@ VocCoreStack builds the voc-engineering table whatever -c engineeringAgents says
 ## Red
 
 ```
- ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 3930ms
+ ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 3863ms
    ❯ 7.608.00's two-deploy upgrade of the engineering bus (2)
-     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3896ms
+     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3827ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead
-AssertionError: expected [ +0, 1, 4, 10 ] to strictly equal [ 1, 1, 4, 10 ]
+AssertionError: expected [ +0, 1, 4, 12 ] to strictly equal [ 1, 1, 4, 12 ]
 - Expected
 + Received
 -   1,
 +   0,
- ❯ lib/app-engineering-bus-upgrade.test.ts:60:8
+ ❯ lib/app-engineering-bus-upgrade.test.ts:61:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3905ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3648ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3893ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3672ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3686ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3810ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -98,4 +98,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8fe7cd1c at 12f9613e8d27930df7165dd2accf0b2865e263e1 with voc-mp-e's 2713e4530 applied, unstaged (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

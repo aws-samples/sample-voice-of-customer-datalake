@@ -86,11 +86,13 @@ updates:
           - patch
 
   - package-ecosystem: pip
-    # requirements-dev.txt (test and lint tools), the four Lambda layer requirements.txt files, and the engineering
+    # requirements-dev.txt (test and lint tools), the Lambda layers' requirements.txt files (bedrock-sdk-deps: the
+    # SDK pair pinned with its closure, its boto3 and botocore moved with requirements-dev.txt's), and the engineering
     # images' code knowledge base pins (tree-sitter and its grammars, hashed: the indexer parses untrusted code, so
     # its pull request needs the codekb tests and the images' `kb.py check`, and requirements-dev.txt moved with it).
     directories:
       - /voc-datalake
+      - /voc-datalake/lambda/layers/bedrock-sdk-deps
       - /voc-datalake/lambda/layers/email-intake-deps
       - /voc-datalake/lambda/layers/ingestion-deps
       - /voc-datalake/lambda/layers/processing-deps

@@ -16,7 +16,16 @@ from typing import Final
 
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION, kiro_model
-from engineering.runtime.harness.model_choice import bedrock_model, native_only, not_enabled, not_on_kiro
+from engineering.runtime.harness.model_choice import FABLE_RETENTION_ENV as MODE_ENV
+from engineering.runtime.harness.model_choice import (
+    bedrock_model,
+    native_only,
+    needs_retention,
+    not_enabled,
+    not_on_kiro,
+    recorded_mode,
+    retention_set,
+)
 from engineering.runtime.interface import RuntimeRefused
 
 HARNESS_ENV: Final = 'ENGINEERING_HARNESS'
@@ -68,6 +77,37 @@ def harness_for(argv: Sequence[str], role: str, env: Mapping[str, str], model: s
 #: The deployment's model prices (``-c engineeringModelPrices`` over ``caps.DEFAULT_TOKEN_PRICES``), the runtime's and
 #: the Agents API's environment.
 MODEL_PRICES_ENV: Final = 'ENGINEERING_MODEL_PRICES'
+#: (7.614.00) This account's Bedrock data retention mode as the deployment's retention resource read it back
+#: (lib/stacks/engineering-fable-retention.ts), the runtime's and the Agents API's environment.
+FABLE_RETENTION_ENV: Final = MODE_ENV
+
+
+def granted_and_priced(env: Mapping[str, str]) -> frozenset[str]:
+    """The models the agents' roles are granted here (the inference scope's) that the deployment also prices."""
+    from engineering.runtime.caps import model_prices
+    from shared.model_config import agent_model_ids, inference_scope
+    return agent_model_ids(inference_scope(env)) & frozenset(model_prices(env.get(MODEL_PRICES_ENV)).prices)
+
+
+def refusal(model: str, env: Mapping[str, str]) -> str:
+    """(7.614.00) Why the native harness cannot run ``model`` here (``model_choice.not_enabled``): for Fable, the
+    retention's sentence with the recorded mode where this deployment's inference scope grants it, else that it is not
+    offered (eu); a Fable id not granted and priced here, that it is not enabled."""
+    from shared.model_config import inference_scope
+    try:
+        held = model in granted_and_priced(env)
+    except RuntimeRefused:
+        held = True   # (a price setting off its shape: the retention, as before, is what is said)
+    return not_enabled(model, granted=inference_scope(env) != 'eu',
+                       mode=recorded_mode(env.get(FABLE_RETENTION_ENV, '')), held=held)
+
+
+def retention_held(env: Mapping[str, str]) -> frozenset[str]:
+    """(7.614.00) The granted and priced models held back only by the account's data retention: those that need
+    ``aws_review`` (``model_choice.needs_retention``) while the recorded mode is anything else, or none."""
+    if retention_set(env.get(FABLE_RETENTION_ENV, '')):
+        return frozenset()
+    return frozenset(model for model in granted_and_priced(env) if needs_retention(model))
 
 
 def native_models(env: Mapping[str, str]) -> frozenset[str]:
@@ -77,11 +117,9 @@ def native_models(env: Mapping[str, str]) -> frozenset[str]:
     one; a model that does not think adaptively runs too (7.58.01: the Converse loop asks only the ones that do for
     their thinking, ``converse_loop.model_request_fields``). Any other is ``model_choice.not_enabled``. (7.607.00) The
     agents' own models (``AGENT_ONLY_MODELS``: Fable 5.2) are granted to the agents' roles too, but only under an
-    inference scope with their profile (``agent_model_ids``: global, never eu), so only there are they run."""
-    from engineering.runtime.caps import model_prices
-    from shared.model_config import INFERENCE_SCOPE_ENV, agent_model_ids
-    scope = 'eu' if env.get(INFERENCE_SCOPE_ENV, '').strip().lower() == 'eu' else 'global'
-    return agent_model_ids(scope) & frozenset(model_prices(env.get(MODEL_PRICES_ENV)).prices)
+    inference scope with their profile (``agent_model_ids``: global, never eu), so only there are they run. (7.614.00)
+    Fable, priced by default, only where the account's data retention reads ``aws_review`` (``retention_held``)."""
+    return granted_and_priced(env) - retention_held(env)
 
 
 def argv_model(argv: Sequence[str]) -> str:
@@ -106,7 +144,7 @@ def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: s
     if model == default:
         return tuple(argv), default
     if model not in native_models(env):
-        raise RuntimeRefused(not_enabled(model))
+        raise RuntimeRefused(refusal(model, env))
     if not default:
         raise RuntimeRefused(f'the {role}\'s harness names no model to replace with {model}')
     items = list(argv)

@@ -86,13 +86,23 @@ export const ALLOWED_FOUNDATION_MODEL_IDS: readonly string[] =
 /**
  * (7.607.00) The engineering agents' own models (lambda/shared/model_config.py AGENT_ONLY_MODELS, which
  * test_model_config.py holds equal to this list): a Registry or run choice of the agents, never a card's default and
- * never on a Settings surface, so NOT in ALLOWED_MODEL_IDS (nor in its agreements: a model's access and data retention
- * are the account owner's). Granted only to the engineering runtime's agent roles (claude-model-grant.ts
- * `agentModels`), and only under an inference scope with a profile for it ({@link agentModelArns}): Fable 5.2 has
- * global and us profiles and none in the EU, so an eu deployment grants it to nobody; and only where the deployment
- * prices it (`-c engineeringModelPrices`), as the harness runs it only then.
+ * never on a Settings surface, so NOT in ALLOWED_MODEL_IDS (nor in BedrockModelAgreements' agreements). (7.614.00) Its
+ * agreement and the account's Bedrock data retention it needs (`aws_review`) are set by the deployment
+ * (lib/stacks/engineering-fable-retention.ts: on by default, `-c engineeringFableRetention=false` leaves the account's
+ * setting alone; the harness refuses Fable by name until the mode reads `aws_review`). Granted only to the engineering
+ * runtime's agent roles (claude-model-grant.ts `agentModels`), and only under an inference scope with a profile for it
+ * ({@link agentModelArns}): Fable 5.2 has global and us profiles and none in the EU, so an eu deployment grants it to
+ * nobody; and only where the deployment prices it (by default since 7.614.00, {@link DEFAULT_PRICED_AGENT_MODEL_IDS},
+ * or `-c engineeringModelPrices`), as the harness runs it only then.
  */
 export const AGENT_ONLY_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
+
+/**
+ * (7.614.00) The agents-only models the runtime prices by default (lambda/engineering/runtime/caps.py
+ * DEFAULT_TOKEN_PRICES' keys among {@link AGENT_ONLY_MODEL_IDS}; test_engineering_fable_native.py holds the two equal),
+ * so a native role is granted them with no `-c engineeringModelPrices` (engineering-runtime-grants.ts `agentModelsOf`).
+ */
+export const DEFAULT_PRICED_AGENT_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
 
 /**
  * Allowlisted models verified to have an `eu.` inference profile (checked with

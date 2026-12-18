@@ -172,12 +172,13 @@ def test_each_models_tokens_are_priced_on_its_ledger_row_the_session_row_and_the
     store.save(replace(moved, tokens={SONNET: {'in': 150_000, 'out': 10_000}, 'unlisted-model': {'in': 1000, 'out': 0}}))
     ledger = _ledger(aws[1])
     prefix = f'DAY#13#WF#wf_hunt#RUN#{RUN}#AGENT#fixer-1#MODEL#'
-    # Sonnet: 150,000 in at $2 and 10,000 out at $10 a million; the unlisted model at the dearest listed (Opus's $4).
+    # Sonnet: 150,000 in at $2 and 10,000 out at $10 a million; the unlisted model at the dearest listed ((7.614.00)
+    # Fable's $8).
     assert ledger[f'{prefix}{SONNET}']['usd'] == Decimal('0.4')
-    assert ledger[f'{prefix}unlisted-model']['usd'] == Decimal('0.004')
-    assert aws[1].get_item(Key=KEY)['Item']['cost_usd'] == Decimal('0.404')
-    assert _ledger(aws[1], 'FLOW#')['FLOW#wf_hunt']['usd'] == Decimal('0.404')
-    assert runs.spend(RUN) == (161_000, 0.404)
+    assert ledger[f'{prefix}unlisted-model']['usd'] == Decimal('0.008')
+    assert aws[1].get_item(Key=KEY)['Item']['cost_usd'] == Decimal('0.408')
+    assert _ledger(aws[1], 'FLOW#')['FLOW#wf_hunt']['usd'] == Decimal('0.408')
+    assert runs.spend(RUN) == (161_000, 0.408)
 
 
 def test_a_models_tokens_past_the_sessions_cap_cost_their_own_price_on_the_shared_row(aws):
@@ -189,9 +190,10 @@ def test_a_models_tokens_past_the_sessions_cap_cost_their_own_price_on_the_share
                                                                   'global.anthropic.claude-haiku-5-5': {'in': 0, 'out': 0}}
     moved = store.save(replace(created, tokens=tokens))
     store.save(replace(moved, tokens={**tokens, 'z-haiku': {'in': 1_000_000, 'out': 0}}))
-    # (z-haiku sorts past the first eight models: its tokens go on '-', at its own price, the dearest listed)
+    # (z-haiku sorts past the first eight models: its tokens go on '-', at its own price, the dearest listed: (7.614.00)
+    # Fable's $8 a million in)
     row = _ledger(aws[1])[f'DAY#13#WF#wf_hunt#RUN#{RUN}#AGENT#fixer-1#MODEL#-']
-    assert (row['tokens_in'], row['usd']) == (1_000_000, Decimal('4'))
+    assert (row['tokens_in'], row['usd']) == (1_000_000, Decimal('8'))
 
 
 def capped_budgets(aws: Any, max_cost_usd: float, pricing: SessionPricing,

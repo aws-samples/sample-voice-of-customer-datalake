@@ -31,7 +31,8 @@ from engineering.runtime.harness.skills import bundle_path
 SONNET = 'global.anthropic.claude-sonnet-5-5'
 HAIKU = 'global.anthropic.claude-haiku-5-5'
 US_SONNET = 'us.anthropic.claude-sonnet-5-5'
-FABLE = 'global.anthropic.claude-fable-5-2'
+#: A made-up model id with no price row (no model of that name exists).
+UNPRICED = 'global.example.unpriced-model-1'
 #: Arm Old's bundle, as the plan names it (literals: the test reads what the driver must use).
 OLD_COMMIT = 'ca7c71ccb7fa6629c47f847a8cb716ab2736a400'
 OLD_PATH = 'voc-datalake/templates/orchestration/bundle.json'
@@ -344,11 +345,12 @@ def test_a_call_is_priced_by_the_profile_it_was_sent_through(tmp_path: Path):
     assert spent == token_usd(PRICES, US_SONNET, *USAGE) == Decimal('0.022')
 
 
-@pytest.mark.parametrize('request_', [{**REQUEST, 'modelId': FABLE}, {'modelId': SONNET, 'messages': []}],
+@pytest.mark.parametrize('request_', [{**REQUEST, 'modelId': UNPRICED}, {'modelId': SONNET, 'messages': []}],
                          ids=['no-price', 'no-output-cap'])
 def test_a_call_the_ledger_cannot_bound_is_never_sent(tmp_path: Path, request_: dict[str, Any]):
-    """A model with no row would be priced at the dearest listed (below Fable's own); a call with no output cap has no
-    worst case: each is refused, and the ledger stops there."""
+    """A model with no row would be priced at the dearest listed (which may be below its own); a call with no output
+    cap has no worst case: each is refused, and the ledger stops there."""
+    assert UNPRICED not in PRICES.prices
     model = Counted()
     with drive.Ledger.open(_ledger_with(tmp_path), Decimal(10), Decimal(150), new=False) as ledger:
         try:

@@ -49,7 +49,8 @@ a bundle's skills) on the benchmark's cases, each session on a metered Converse 
 **The checks run model-written code on this machine** (``runner.py``: not a sandbox; the check's environment is
 emptied, its file system and network are not, and a process of the same user can read this command's environment).
 Run a measured comparison as a user with no other checkouts and no credential files, with short-lived credentials
-allowed only to call the priced models and expired after the run: a Bedrock run refuses to start while this user can
+allowed only to call the arms' models (their bundles' skills name them; none is Fable 5.2, which the tree prices
+since 7.614.00 but no arm calls) and expired after the run: a Bedrock run refuses to start while this user can
 read any of ``CREDENTIAL_PATHS`` unless ``--accept-credential-files`` says so (recorded).
 
 Exit codes: 0 every session ran (a session capped or errored alone is in the out file's ``endings``); 2 refused before

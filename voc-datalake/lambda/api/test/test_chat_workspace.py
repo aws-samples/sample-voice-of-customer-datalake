@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -37,7 +37,7 @@ PLATFORM_ADMIN = {**ADA, 'cognito:groups': '[platform-admins, users]'}
 
 
 @contextmanager
-def _platform_admin_world(lambda_context) -> Iterator[tuple[Any, MagicMock]]:
+def _platform_admin_world(lambda_context) -> Generator[tuple[Any, MagicMock]]:
     """chat_world with the platform admin's live group check answered by a Cognito double: the world, and the double,
     whose ``admin_list_groups_for_user`` a route that never elevates must not call."""
     from shared import platform_admin_gate

@@ -34,6 +34,22 @@ describe('the Registry\'s answers', () => {
     expect(() => parseSavedModel({ model_choice: 'opus' })).toThrow('The answer to saving the model was unreadable')
   })
 
+  it('read the models held back for the account\'s data retention with why (7.614.00), none when missing or off shape', () => {
+    const role = { kind: 'role', id: 'builder', skill: {} }
+    const why = "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → "
+      + 'Set up or Change setup… → Before it can run), or choose another model; recorded as inherit at the last deploy.'
+    expect(parseCardDetail({ card: role, bedrock_refused: { 'global.anthropic.claude-fable-5-2': why } }).bedrockRefused)
+      .toStrictEqual({ 'global.anthropic.claude-fable-5-2': why })
+    expect([undefined, [], { a: 7 }, 'x'].map((refused) => parseCardDetail({ card: role, bedrock_refused: refused }).bedrockRefused))
+      .toStrictEqual([{}, {}, {}, {}])
+  })
+
+  it('read the recorded data retention mode (7.614.00), unknown when missing or off shape', () => {
+    const role = { kind: 'role', id: 'builder', skill: {} }
+    expect([{ fable_retention_mode: 'inherit' }, {}, { fable_retention_mode: 7 }]
+      .map((extra) => parseCardDetail({ card: role, ...extra }).fableRetentionMode)).toStrictEqual(['inherit', 'unknown', 'unknown'])
+  })
+
   it('read what a Kiro credit costs here (7.58.00), none for a missing or impossible price', () => {
     const role = { kind: 'role', id: 'builder', skill: {} }
     expect([0.04, 0, undefined, -1, 11, '0.04'].map((price) => parseCardDetail({ card: role, kiro_credit_price_usd: price })

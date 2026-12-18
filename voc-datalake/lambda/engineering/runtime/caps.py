@@ -171,6 +171,10 @@ class TokenPrice:
 #: AmazonBedrockFoundationModels, regionCode us-west-2, the *_global_standard usage types for input, output, cache read
 #: and cache write tokens, USD per million tokens; published 2026-11-09T22:43:12Z). The defaults of
 #: ``-c engineeringModelPrices``, which a deployment in another region or tier overrides per model.
+#: (7.614.00) Fable 5.2 (an agents-only model, ``shared/model_config.py`` ``AGENT_ONLY_MODELS``): read by the Mac VoC on
+#: 2026-12-17 from the AWS Price List API (service code AmazonBedrockFoundationModels, regionCode us-west-2, the global
+#: standard tier; the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default. The
+#: dearest row, so ``TokenPrices.dearest`` (an unknown model's upper bound) rises to it: the right way for a cap.
 DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = {
     'global.anthropic.claude-haiku-5-5': TokenPrice(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'),
                                                     Decimal('0.125')),
@@ -178,6 +182,8 @@ DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = {
                                                      Decimal('2.50')),
     'global.anthropic.claude-opus-5-5': TokenPrice(Decimal('4.00'), Decimal('20.00'), Decimal('0.20'),
                                                    Decimal('5.00')),
+    'global.anthropic.claude-fable-5-2': TokenPrice(Decimal('8.00'), Decimal('40.00'), Decimal('0.20'),
+                                                    Decimal('10.00')),
 }
 
 

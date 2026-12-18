@@ -13,6 +13,8 @@
 // MOCK_AGENTS_NON_ADMIN=1 makes the caller a non-admin: 403, as the server answers. MOCK_ENGINEERING_DIAL=human makes
 // the enabling administrator human-driven (no stored way of working): the `dial` check fails and links to Users.
 // MOCK_ENGINEERING_SETUP=done starts the guide with every step chosen (a deployment past it).
+// (7.614.00) The `fable_retention` check follows the mode the Registry's mock records (PUT /__mock/fable-retention).
+import { REREAD_HOW, fableRetentionMode } from './mock-engineering-registry.js';
 
 const STEP_IDS = ['prerequisites', 'understand', 'tenets', 'triage', 'bug_fixer', 'feature_builder', 'ready'];
 const STEP_STATES = ['pending', 'skipped', 'done'];
@@ -61,6 +63,23 @@ const check = (id, status, detail, fix = '', docs = DOCS) => ({ id, status, deta
 const ATTESTED = new Set(['storefront']);
 const NOT_READY = 'the agent is not ready to run: fix the failing checks first (GET /agents/engineering/readiness)';
 
+/** (7.614.00) The advice check on the account's data retention as the deployment recorded it (mock-engineering-
+ *  registry.js `fableRetentionMode`; engineering/readiness.py `_fable_retention`, its English word for word): a pass at
+ *  aws_review, else (inherit, as here) a warning with its way out. Never required. */
+const RETENTION_DOCS = 'docs/autonomous-engineering.md#models';
+const RETENTION_REREAD = `The mode shown is the one the deployment's retention resource read at the last deploy. Changed since? ${REREAD_HOW}`;
+const RETENTION_ADVICE_FIX = 'Deploy with -c engineeringFableRetention=true (the default), which sets this account\'s Bedrock '
+  + 'data retention in the region to aws_review from inherit or default, or set it to aws_review yourself (none, '
+  + `provider_data_share and any other mode it leaves as found). ${RETENTION_REREAD}`;
+function fableRetentionCheck(mode) {
+  if (mode === 'aws_review') {
+    return check('fable_retention', 'pass', `Fable 5.2: data retention recorded as aws_review at the last deploy. ${RETENTION_REREAD}`,
+      '', RETENTION_DOCS);
+  }
+  return check('fable_retention', 'warn', `Fable 5.2: data retention is ${mode}, needs aws_review.`, RETENTION_ADVICE_FIX,
+    RETENTION_DOCS);
+}
+
 /** The checks of one engineering agent, from what the mock stores of it (its connection, language and flow), in
  * the server's order. */
 function agentChecks(agent, budgetOf) {
@@ -97,6 +116,7 @@ function agentChecks(agent, budgetOf) {
     check('hard_cap', 'warn', 'The hard cap is off: runs of one flow at once may together pass its budget.',
       'Turn the hard cap on in Agents → Spend.'),
     check('bedrock_models', 'pass', 'Every model of the flow’s agents answers in this Region.'),
+    fableRetentionCheck(fableRetentionMode()),
     check('agentcore_quota', 'warn', 'The session quota is 10 at once: runs of several flows together may wait.',
       'Ask for a higher AgentCore sessions quota, or a lower setting.', 'docs/deployment.md'),
     check('memory_setting', 'pass', 'The build sessions use the default size.'),

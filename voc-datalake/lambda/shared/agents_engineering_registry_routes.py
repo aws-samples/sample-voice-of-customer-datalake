@@ -2,8 +2,10 @@
 ``api/agents_handler.py``).
 
     GET  /agents/engineering/registry?connection=&month=        -> {month, connection, cards: [...], bedrock_enabled,
+                                                                    bedrock_refused, fable_retention_mode,
                                                                     kiro_credit_price_usd}
     GET  /agents/engineering/registry/<card>?connection=&month= -> {card, versions, events, bedrock_enabled,
+                                                                    bedrock_refused, fable_retention_mode,
                                                                     kiro_credit_price_usd}
     POST /agents/engineering/registry/cards                      -> 201 {card}
     PUT  /agents/engineering/registry/<role>/model               -> {role, model_choice, updated_at, updated_by}
@@ -30,7 +32,9 @@
 - **A role's model** (7.58.00, engineering/model_choices.py): every card says its role's model choice in this
   deployment (``model_choice``, the Registry's, null for its card's ``model.id``; who changed it and when) and the
   harness the role runs on (``runs_on``: ``native`` or ``kiro``), and the listing the Bedrock models the
-  native harness may run here (``bedrock_enabled``: granted and priced) and what a Kiro credit costs here
+  native harness may run here (``bedrock_enabled``: granted and priced; 7.614.00, ``bedrock_refused``: the ones
+  granted and priced but held back for the account's data retention, Fable 5.2 below aws_review, each with why, which
+  the Registry shows greyed) and what a Kiro credit costs here
   (``kiro_credit_price_usd``, ``-c engineeringKiroCreditPrice``, which a Kiro role's spend is counted at in the cost
   caps). ``PUT …/registry/<role>/model`` sets it
   (``{model}``: ``auto``, ``opus``, ``sonnet``, ``haiku``, another model id, or null for the role's default), with its
@@ -212,6 +216,22 @@ def _enabled_models() -> list[str]:
     return enabled_models(os.environ)
 
 
+def _refused_models() -> dict[str, str]:
+    """(7.614.00) The models granted and priced here but held back for the account's data retention, each with why
+    (engineering/model_choices.py ``refused_models``): the Registry shows them greyed beside ``bedrock_enabled``."""
+    from engineering.model_choices import refused_models
+
+    return refused_models(os.environ)
+
+
+def _retention_mode() -> dict[str, str]:
+    """(7.614.00) The account's data retention mode the deployment recorded (``fable_retention_mode``: ``unknown``
+    when none is), which the Registry's greyed note says beside ``bedrock_refused``."""
+    from engineering.model_choices import retention_mode
+
+    return {'fable_retention_mode': retention_mode(os.environ)}
+
+
 def _credit_price() -> float:
     """(7.58.00) What a Kiro credit costs here, in USD (``ENGINEERING_KIRO_CREDIT_PRICE``; off its shape, which the stack
     refuses at synth: Kiro's add-on price, as the runtime would refuse to price)."""
@@ -241,7 +261,8 @@ def get_engineering_registry():
         stored = _role_models()
         made = [_with_model(with_skills(card, bundle), stored) for card in RegistryViews(*_engineering_client()).cards()]
         return {'month': month, 'connection': connection, 'cards': _role_cards(connection, month, stored=stored) + made,
-                'bedrock_enabled': _enabled_models(), 'kiro_credit_price_usd': _credit_price()}
+                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
+                'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
 
 
@@ -260,7 +281,8 @@ def get_engineering_registry_card(card: str):
     if card in roles:
         connection, month = _connection(), _month()
         return _answered(lambda: {'card': _role_cards(connection, month, {card})[0], 'versions': [], 'events': [],
-                                  'bedrock_enabled': _enabled_models(), 'kiro_credit_price_usd': _credit_price()},
+                                  'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
+                                  'kiro_credit_price_usd': _credit_price()},
                          'the Registry could not be read: retry')
     if not CARD_ID.fullmatch(card):
         raise NotFoundError(f'the Registry has no card {card[:64]}')
@@ -269,7 +291,8 @@ def get_engineering_registry_card(card: str):
         found, bundle = RegistryViews(*_engineering_client()).card(card), engineering_templates.bundle()
         return {**found, 'card': _with_model(with_skills(found['card'], bundle), _role_models()),
                 'versions': [with_skills(version, bundle) for version in found['versions']],
-                'bedrock_enabled': _enabled_models(), 'kiro_credit_price_usd': _credit_price()}
+                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
+                'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
 
 

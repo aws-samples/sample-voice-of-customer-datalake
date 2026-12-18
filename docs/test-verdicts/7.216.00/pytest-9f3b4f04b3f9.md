@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-digest: bfb7fdb957ae27cd6bb81f6ffe35ea21b2d816601afc311d72c26e0d9702f699
+digest: a6deabd0e6c6f379624812de4c69f8081a67ee0d4f4c06168d0f9494b69256c3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     + tests
 E     + x
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ```
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_h
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval2/1 on tree 8fe7cd1c at 12f9613e8d27930df7165dd2accf0b2865e263e1 with voc-mp-e's 2713e4530 applied, unstaged (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

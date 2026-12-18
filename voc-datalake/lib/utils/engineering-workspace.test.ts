@@ -149,6 +149,22 @@ function documents(synthesized: Template): { id: string; document: z.infer<typeo
 const statementsOf = (synthesized: Template) => documents(synthesized)
   .flatMap(({ id, document }) => document.Statement.map((statement) => ({ id, statement })));
 
+/** (7.614.00) The Bedrock data retention resource's handler: its one variable is the flag's `ENGINEERING_WORKSPACE`. */
+const RETENTION_HANDLER = /^EngineeringRuntimeFableRetentionLambda[0-9A-F]{8}$/;
+const HandlerSchema = z.looseObject({ Properties: z.looseObject({
+  Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+}) });
+
+/** The retention handler without the `Environment` that held `ENGINEERING_WORKSPACE` alone (the unflagged template
+ *  writes none for it); every other resource as it is. */
+function withoutRetentionEnvironment(id: string, resource: unknown): unknown {
+  if (!RETENTION_HANDLER.test(id)) return resource;
+  const handler = HandlerSchema.parse(resource);
+  const { Environment, ...properties } = handler.Properties;
+  const only = Environment !== undefined && Object.keys(Environment.Variables).every((name) => name === ENV);
+  return only ? { ...handler, Properties: properties } : resource;
+}
+
 /** `value` with the id spelled `default` again, `ENGINEERING_WORKSPACE` dropped and each array's repeats removed (a
  *  Deny's two scopes become one), so a flagged template compares with the unflagged one. */
 function mappedBack(value: unknown): unknown {
@@ -304,7 +320,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     const found: string[] = [];
     const flagged = z.looseObject({ Resources: z.record(z.string(), z.unknown()) }).parse(template('scoped').toJSON());
     const Resources = Object.fromEntries(Object.entries(flagged.Resources).map(([id, resource]) =>
-      [id, withoutFlagReach(id, resource, found)]));
+      [id, withoutRetentionEnvironment(id, withoutFlagReach(id, resource, found))]));
     expect(byRole(mappedBack({ ...flagged, Resources }))).toStrictEqual(byRole(mappedBack(template('unscoped').toJSON())));
     // The export's engineering reach is there, all of it, and is all that was left out.
     const byText = (a: string, b: string) => a.localeCompare(b);

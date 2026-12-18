@@ -36,7 +36,17 @@ from typing import Any, Final, Literal, Protocol
 
 from engineering.connectors.hosts import FINE_GRAINED
 from engineering.runtime.harness.kiro_pin import kiro_model
-from engineering.runtime.harness.model_choice import bedrock_model, not_enabled
+from engineering.runtime.harness.model_choice import (
+    FABLE_NOT_OFFERED,
+    RETENTION_MODE,
+    RETENTION_REREAD,
+    bedrock_model,
+    needs_retention,
+    not_enabled,
+    put_refused,
+    recorded_mode,
+    retention_set,
+)
 from engineering.runtime.outputs import PLAN_REVIEWER
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES
 from shared.dynamo_values import string_list as _texts
@@ -57,7 +67,8 @@ READINESS_DOCS: Final = f'{DOCS}#readiness-75000'
 #: fails the ``connection`` check of a flow that pushes, which is).
 CHECK_IDS: Final = ('connection', 'app_installation', 'write_token', 'fork', 'upstream_pr', 'ci_attestation',
                     'ci_protection', 'image', 'pack', 'tenets', 'issues_source', 'issue_label', 'dial', 'budget',
-                    'hard_cap', 'bedrock_models', 'agentcore_quota', 'memory_setting', 'network', 'sandbox', 'kiro',
+                    'hard_cap', 'bedrock_models', 'fable_retention', 'agentcore_quota', 'memory_setting', 'network',
+                    'sandbox', 'kiro',
                     'session_storage')
 #: What a run truly needs (owner decision): Enable is refused while one of these fails.
 REQUIRED: Final = frozenset({'connection', 'ci_attestation', 'image', 'bedrock_models', 'budget', 'dial'})
@@ -172,6 +183,20 @@ class Settings:
     #: runtime/harness_switch.py ``native_models``; empty when not known).
     model_choices: Mapping[str, str] = field(default_factory=dict)
     native_models: frozenset[str] = frozenset()
+    #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
+    #: the mode, with a refused put's mark; '' when none is recorded): Fable runs only where it is exactly
+    #: ``aws_review`` (``model_choice.retention_set``); ``recorded_mode`` and ``put_refused`` read it for display.
+    fable_retention: str = ''
+    #: (7.614.00) Whether the deployment runs with ``-c engineeringFableRetention=false``
+    #: (``ENGINEERING_FABLE_RETENTION_SWITCH`` ``off``): the resource only reads, so readiness does not warn of the mode.
+    fable_retention_off: bool = False
+    #: (7.614.00) The granted-and-priced models held back only by the retention (``harness_switch.retention_held``):
+    #: only they get the retention's line and fix; a typed Fable id not among them is not enabled, as any other model.
+    #: None: not known here (every Fable id is taken as held).
+    retention_held: frozenset[str] | None = None
+    #: (7.614.00) The deployment's inference scope (``BEDROCK_INFERENCE_SCOPE``): under ``eu`` Fable is not offered at
+    #: all, so its retention is never the reason.
+    inference_scope: str = 'global'
     #: (7.60.00) Today (UTC), which a fine-grained token's expiry is read against; None: the clock's.
     today: date | None = None
 
@@ -809,16 +834,131 @@ def _chosen_native(ctx: _Context) -> list[tuple[str, str, bool]]:
             for role in roles if models.get(role)]
 
 
+#: (7.614.00) What a person does when a flow's role runs Fable and the account's data retention is not aws_review.
+_RETENTION_SET: Final = ('Deploy with -c engineeringFableRetention=true (the default), which sets this account\'s '
+                         'Bedrock data retention in the region to aws_review from inherit or default, or set it to '
+                         'aws_review yourself (none, provider_data_share and any other mode it leaves as found)')
+RETENTION_FIX: Final = (f'{_RETENTION_SET}; or choose another model for the role (Agent orchestration → Registry). '
+                        f'{RETENTION_REREAD}')
+#: (7.614.00) The advice check's (``fable_retention``, whatever the flow picks: no role to choose another model for).
+RETENTION_ADVICE_FIX: Final = f'{_RETENTION_SET}. {RETENTION_REREAD}'
+#: What a person does about a chosen model this deployment does not enable.
+REFUSED_FIX: Final = 'Choose another model for the role (Agent orchestration → Registry), or have an admin price it.'
+#: (7.614.00) Under the eu scope with Fable alone refused (not offered: no price to set).
+CHOOSE_FIX: Final = 'Choose another model for the role (Agent orchestration → Registry).'
+#: (7.614.00) The advice check's fix after a refused put: the deploy notice's words (the retention resource's
+#: ``PUT_REFUSED_NOTICE``), then how to read the mode again.
+PUT_REFUSED_FIX: Final = ('Not set: the put was refused ({code}): {cause}; left as found: {mode}. Fable stays refused: '
+                          'set it yourself, then re-read; or deploy with -c engineeringFableRetention=false to stop the '
+                          'attempt.')
+#: (7.614.00) Why a put was refused, by its code (the retention resource's ``PUT_REFUSED_CAUSES``, word for word).
+PUT_REFUSED_CAUSES: Final = {'AccessDeniedException': "the role's policy, an SCP or a permissions boundary denies it",
+                             'ValidationException': 'the region or account refused aws_review'}
+#: (7.614.00) Both in one check: the retention's fix and the refused models', one "choose another model" between them.
+BOTH_FIX: Final = f'{_RETENTION_SET}. {REFUSED_FIX} {RETENTION_REREAD}'
+#: (7.614.00) The modes readiness does not warn of (an owner's choice of no retention, or of sharing with the provider).
+OWNERS_MODES: Final = frozenset({'none', 'provider_data_share'})
+
+
+def _retention(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> str | None:
+    """(7.614.00) Where the deployment offers Fable (not under the eu scope), the flow's roles on it
+    (``model_choice.needs_retention``) while the recorded mode is not ``aws_review`` (``unknown`` when none is
+    recorded): the line naming the mode; None when no such role, or the mode is set."""
+    record = ctx.settings.fable_retention
+    roles = sorted({role for model in models if _held(ctx.settings, model) for role in models[model]})
+    if not roles or retention_set(record) or ctx.settings.inference_scope == 'eu':
+        return None
+    mode = recorded_mode(record) or 'unknown'
+    return f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE} (for {", ".join(roles)}).{_why(record)}'
+
+
+def _held(settings: Settings, model: str) -> bool:
+    """(7.614.00) Whether ``model`` waits on the retention here: a Fable id this deployment grants and prices
+    (``Settings.retention_held``; every Fable id where that is not known)."""
+    return needs_retention(model) and (settings.retention_held is None or model in settings.retention_held)
+
+
+#: (7.614.00) Where a person reads why the record is ``unknown``.
+WHY_UNKNOWN: Final = "Why: VocProcessingStack's FableRetentionNotice output from the last deploy."
+
+
+def _why(record: str) -> str:
+    """(7.614.00) The pointer to why, after a detail whose record is ``unknown`` (else nothing)."""
+    return f' {WHY_UNKNOWN}' if record == 'unknown' else ''
+
+
+def _put_refused_fix(record: str) -> str:
+    """(7.614.00) After a refused put, the deploy notice's words (``PUT_REFUSED_FIX``, its code's cause)."""
+    code = put_refused(record)
+    return PUT_REFUSED_FIX.format(code=code, cause=PUT_REFUSED_CAUSES.get(code, 'refused'), mode=recorded_mode(record))
+
+
+def _refused(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> Check | None:
+    """The flow's roles on a model this deployment does not run, in one failing check: (7.614.00) the retention's line
+    first (``_retention``), then each other refused choice in its own words; None when nothing is refused."""
+    held = _retention(ctx, models)
+    granted = ctx.settings.inference_scope != 'eu'
+    record = ctx.settings.fable_retention
+    mode = recorded_mode(record)
+    chosen = [(role, model) for role, model, ok in _chosen_native(ctx)
+              if not ok and not (held is not None and _held(ctx.settings, model))]
+    refused = [f'The {role}: {not_enabled(model, granted=granted, mode=mode, held=_held(ctx.settings, model))}'
+               for role, model in chosen]
+    if held is None and not refused:
+        return None
+    detail = ' '.join([*([held] if held is not None else []), *refused])
+    # (under eu, Fable alone refused: not offered, so no price an admin could set)
+    not_offered = not granted and all(needs_retention(model) for _, model in chosen)
+    if held is not None and put_refused(record):
+        # (after a refused put: the deploy notice's words, then always another model (the switch off never makes
+        # Fable run), with the other models' price when there are some)
+        fix = ' '.join([_put_refused_fix(record), REFUSED_FIX if refused else CHOOSE_FIX, RETENTION_REREAD])
+    else:
+        fix = (BOTH_FIX if held is not None and refused else RETENTION_FIX if held is not None
+               else CHOOSE_FIX if not_offered else REFUSED_FIX)
+    return Check('bedrock_models', 'fail', detail, fix, MODELS_DOCS)
+
+
+#: (7.614.00) What the check says where the deployment has no retention resource (no native role runs Fable).
+NO_FABLE_ROLE: Final = ('No role here runs Fable 5.2 on the native harness, so this deployment reads no data '
+                        'retention mode.')
+
+
+def _fable_retention(ctx: _Context) -> Check:
+    """(7.614.00) The account's data retention mode as the deployment recorded it, whatever the flow picks: advice,
+    never required (Enable is never held by it; ``bedrock_models`` fails a flow that picks Fable). A warning while it is
+    ``inherit``, ``default``, ``unknown`` or a mode the resource does not know (left as found); it passes, saying
+    Fable is refused
+    and how to change that, at an owner's mode (``OWNERS_MODES``) or with the deployment switched off; under the eu
+    scope, or with no mode recorded (no native role runs Fable), it passes saying so."""
+    record = ctx.settings.fable_retention
+    mode = recorded_mode(record)
+    if ctx.settings.inference_scope == 'eu':
+        return Check('fable_retention', 'pass', FABLE_NOT_OFFERED, '', MODELS_DOCS)
+    if not record:
+        return Check('fable_retention', 'pass', NO_FABLE_ROLE, '', MODELS_DOCS)
+    # (a pass's how-to is in its detail: the page shows a fix only on a check that does not pass)
+    if retention_set(record):
+        return Check('fable_retention', 'pass', f'Fable 5.2: data retention recorded as {mode} at the last deploy. '
+                     f'{RETENTION_REREAD}', '', MODELS_DOCS)
+    if record in OWNERS_MODES or ctx.settings.fable_retention_off:
+        return Check('fable_retention', 'pass', f'Fable 5.2 is refused here while the data retention is {mode}; '
+                     f'nothing to do unless a role should run Fable.{_why(record)} {RETENTION_ADVICE_FIX}', '',
+                     MODELS_DOCS)
+    fix = f'{_put_refused_fix(record)} {RETENTION_REREAD}' if put_refused(record) else RETENTION_ADVICE_FIX
+    return Check('fable_retention', 'warn', f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE}.'
+                 f'{_why(record)}', fix, MODELS_DOCS)
+
+
 def _bedrock_models(ctx: _Context) -> Check:
     models = flow_models(ctx.subject.definition, ctx.settings.run_models())
     if not models:
         return Check('bedrock_models', 'fail', 'The flow names no role with a model.', 'Add the flow\'s steps.',
                      MODELS_DOCS)
+    refused = _refused(ctx, models)
+    if refused is not None:
+        return refused
     chosen = _chosen_native(ctx)
-    refused = [f'The {role}: {not_enabled(model)}' for role, model, ok in chosen if not ok]
-    if refused:
-        return Check('bedrock_models', 'fail', ' '.join(refused),
-                     'Choose another model for the role (Agents → Registry), or have an admin price it.', MODELS_DOCS)
     try:
         answered = ctx.ports.models_access(list(models))
     except ReadFailed:
@@ -1002,7 +1142,8 @@ _CHECKS: Final[Mapping[str, Callable[[_Context], Check]]] = {
     'upstream_pr': _upstream_pr, 'ci_attestation': _ci_attestation,
     'ci_protection': _ci_protection, 'image': _image, 'pack': _pack, 'tenets': _tenets,
     'issues_source': _issues_source, 'issue_label': _issue_label, 'dial': _dial, 'budget': _budget,
-    'hard_cap': _hard_cap, 'bedrock_models': _bedrock_models, 'agentcore_quota': _agentcore_quota,
+    'hard_cap': _hard_cap, 'bedrock_models': _bedrock_models, 'fable_retention': _fable_retention,
+    'agentcore_quota': _agentcore_quota,
     'memory_setting': _memory_setting, 'network': _network, 'sandbox': _sandbox, 'kiro': _kiro,
     'session_storage': _session_storage,
 }

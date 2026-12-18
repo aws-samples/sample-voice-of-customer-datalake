@@ -94,6 +94,47 @@ def test_a_bedrock_id_the_deployment_does_not_price_is_refused_until_it_is_price
     assert UNPRICED in body['bedrock_enabled']
 
 
+FABLE = 'global.anthropic.claude-fable-5-2'
+FABLE_RETENTION = ("Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
+                   'Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as '
+                   'inherit at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with '
+                   'the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, '
+                   'digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; '
+                   'add -c engineeringFableRetention=false to only read it.')
+
+
+def test_fable_is_listed_greyed_with_why_until_the_retention_is_aws_review(
+        lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.614.00) Fable is priced by default: the Registry lists it beside the enabled models, held back with the
+    sentence and the recorded mode while the account's data retention (the resource's read-back) is not aws_review."""
+    monkeypatch.setenv('ENGINEERING_FABLE_RETENTION', 'inherit')
+    for name in ('BEDROCK_INFERENCE_SCOPE', 'ENGINEERING_MODEL_PRICES'):
+        monkeypatch.delenv(name, raising=False)
+    for path in (REGISTRY, f'{REGISTRY}/fixer'):
+        status, body = _call(lambda_context, 'GET', path)
+        assert status == 200, body
+        assert FABLE not in body['bedrock_enabled']
+        assert body.get('bedrock_refused') == {FABLE: FABLE_RETENTION}
+        assert body.get('fable_retention_mode') == 'inherit'
+    status, body = _put(lambda_context, 'fixer', 'fable')
+    assert (status, body['error']) == (400, FABLE_RETENTION)
+    monkeypatch.setenv('ENGINEERING_FABLE_RETENTION', 'aws_review')
+    status, body = _call(lambda_context, 'GET', REGISTRY)
+    assert FABLE in body['bedrock_enabled']
+    assert body.get('bedrock_refused') == {}
+    assert body.get('fable_retention_mode') == 'aws_review'
+    assert _put(lambda_context, 'fixer', 'fable')[0] == 200
+
+
+def test_with_no_recorded_mode_the_registry_says_unknown(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.614.00) A listing where no mode is recorded (no ENGINEERING_FABLE_RETENTION) names it ``unknown``."""
+    monkeypatch.delenv('ENGINEERING_FABLE_RETENTION', raising=False)
+    for path in (REGISTRY, f'{REGISTRY}/fixer'):
+        status, body = _call(lambda_context, 'GET', path)
+        assert status == 200, body
+        assert body.get('fable_retention_mode') == 'unknown'
+
+
 def test_on_kiro_any_id_is_taken_and_the_card_says_kiro(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('ENGINEERING_HARNESS', 'kiro:fixer')
     assert _put(lambda_context, 'fixer', 'claude-sonnet-4.5')[0] == 200

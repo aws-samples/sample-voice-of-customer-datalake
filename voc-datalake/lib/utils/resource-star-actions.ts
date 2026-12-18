@@ -97,6 +97,11 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
   'bedrock:ListFoundationModelAgreementOffers': { reason: MODEL_AGREEMENT },
   'bedrock:CreateFoundationModelAgreement': { reason: MODEL_AGREEMENT },
   'bedrock:PutUseCaseForModelAccess': { reason: MODEL_AGREEMENT },
+  // (7.614.00) The Bedrock data retention resource's role alone (lib/stacks/engineering-fable-retention.ts).
+  'bedrock:GetAccountDataRetention': { reason: `The account's Bedrock data retention mode in the region, read by the Fable 5.2 retention resource; the action ${NO_RESOURCE_TYPE}` },
+  'bedrock:PutAccountDataRetention': {
+    reason: `The Fable 5.2 retention resource sets aws_review from a lower mode; the action ${NO_RESOURCE_TYPE}, and no condition key on the requested mode is verified, so its handler refuses any other mode before the call`,
+  },
 };
 
 /** The condition keys an IAM `Condition` block tests: `{ StringEquals: { 'kms:ViaService': … } }` → `['kms:ViaService']`. */

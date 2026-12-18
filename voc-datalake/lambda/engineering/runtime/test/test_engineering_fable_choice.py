@@ -22,6 +22,8 @@ ARGV = (*HARNESS_ENTRY, '--adapter', 'converse', '--model', SONNET)
 PARAMETER = '/voc/engineering-kiro/api-key'
 PRICED = json.dumps({FABLE: {'input': '8', 'output': '40'}})
 KIRO = {'ENGINEERING_HARNESS': 'kiro', 'ENGINEERING_KIRO_KEY_PARAMETER': PARAMETER}
+#: (7.614.00) The account's data retention as the retention resource read it back: Fable runs only at aws_review.
+RETAINED = {'ENGINEERING_FABLE_RETENTION': 'aws_review'}
 
 
 def _env(**extra: str) -> dict[str, str]:
@@ -36,21 +38,22 @@ def test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in
     assert agent_model_ids('eu') == ALLOWED_MODEL_IDS
 
 
-def test_fable_runs_natively_only_where_the_deployment_prices_it_in_the_global_scope():
-    assert FABLE not in harness_switch.native_models(_env())   # (no default price: an admin prices it)
-    assert FABLE in harness_switch.native_models(_env(ENGINEERING_MODEL_PRICES=PRICED))
+def test_fable_runs_natively_in_the_global_scope_once_the_retention_is_aws_review():
+    # (7.614.00: priced by default, and run only once the account's data retention reads aws_review)
+    assert FABLE in harness_switch.native_models(_env(**RETAINED))
     assert FABLE not in harness_switch.native_models(_env(ENGINEERING_MODEL_PRICES=PRICED,
-                                                          BEDROCK_INFERENCE_SCOPE='eu'))
+                                                          BEDROCK_INFERENCE_SCOPE='eu', **RETAINED))
 
 
-def test_the_fable_choice_swaps_the_native_sessions_model_once_priced():
-    argv, asked = harness_switch.with_model(ARGV, 'fixer', _env(ENGINEERING_MODEL_PRICES=PRICED), 'fable')
+def test_the_fable_choice_swaps_the_native_sessions_model_once_the_retention_is_aws_review():
+    argv, asked = harness_switch.with_model(ARGV, 'fixer', _env(ENGINEERING_MODEL_PRICES=PRICED, **RETAINED), 'fable')
     assert (argv[-1], asked) == (FABLE, FABLE)
-    with pytest.raises(RuntimeRefused, match=f"{FABLE} isn't enabled in this deployment"):
+    # (7.614.00: refused by name until the retention reads aws_review; under eu, never granted: not offered)
+    with pytest.raises(RuntimeRefused, match="Fable needs this account's Bedrock data retention set to aws_review"):
         harness_switch.with_model(ARGV, 'fixer', _env(), 'fable')
-    with pytest.raises(RuntimeRefused, match=f"{FABLE} isn't enabled in this deployment"):
-        harness_switch.with_model(ARGV, 'fixer', _env(ENGINEERING_MODEL_PRICES=PRICED, BEDROCK_INFERENCE_SCOPE='eu'),
-                                  'fable')
+    with pytest.raises(RuntimeRefused, match=r'Fable 5\.2 is not offered under -c inferenceScope=eu'):
+        harness_switch.with_model(ARGV, 'fixer', _env(ENGINEERING_MODEL_PRICES=PRICED, BEDROCK_INFERENCE_SCOPE='eu',
+                                                      **RETAINED), 'fable')
 
 
 @pytest.mark.parametrize('choice', ['fable', FABLE, 'claude-fable-5.2', 'us.anthropic.claude-fable-5-2',
@@ -84,7 +87,7 @@ def test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_na
     with pytest.raises(model_choice.ModelChoiceError, match=r'sol is a Kiro model \(gpt-5\.6-sol\)'):
         model_choices.check('sol', ['fixer'], _env())
     assert model_choices.check('sol', ['fixer'], KIRO) == 'sol'
-    assert model_choices.check('fable', ['fixer'], _env(ENGINEERING_MODEL_PRICES=PRICED)) == 'fable'
+    assert model_choices.check('fable', ['fixer'], _env(ENGINEERING_MODEL_PRICES=PRICED, **RETAINED)) == 'fable'
 
 
 def test_a_run_whose_role_on_kiro_would_run_fable_is_refused_at_its_start(monkeypatch):

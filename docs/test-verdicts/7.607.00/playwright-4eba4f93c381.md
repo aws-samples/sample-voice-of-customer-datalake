@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/frontend/e2e/tests/registry-model-choices.spec.ts::the Registry: a role's model choices follow its harness > a role on Kiro is offered GPT 5.6 and no Fable; a native one neither
-digest: 4d968311aafbb4f4e9bb8a5f1eefd38b2373f114a9138923275e728e08edfae4
+digest: 6c971b03028a4a60e840f04cabd4edd1fb4f1e48d5105d2ed91e5aa9258de84d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -65,17 +65,17 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 [1/1] [admin] › tests/registry-model-choices.spec.ts:31:3 › the Registry: a role's model choices follow its harness › a role on Kiro is offered GPT 5.6 and no Fable; a native one neither
-  1 passed (7.3s)
+  1 passed (9.2s)
 ```
 
 ```
 [1/1] [admin] › tests/registry-model-choices.spec.ts:31:3 › the Registry: a role's model choices follow its harness › a role on Kiro is offered GPT 5.6 and no Fable; a native one neither
-  1 passed (7.2s)
+  1 passed (11.6s)
 ```
 
 ```
 [1/1] [admin] › tests/registry-model-choices.spec.ts:31:3 › the Registry: a role's model choices follow its harness › a role on Kiro is offered GPT 5.6 and no Fable; a native one neither
-  1 passed (7.2s)
+  1 passed (14.1s)
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a playwright test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8fe7cd1c at 12f9613e8d27930df7165dd2accf0b2865e263e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

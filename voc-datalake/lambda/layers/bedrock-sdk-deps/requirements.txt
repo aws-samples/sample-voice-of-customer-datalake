@@ -1,0 +1,15 @@
+# boto3 and botocore as a matched pair (Apache-2.0, the SDK the Lambda runtime ships), for the Bedrock data retention resource
+# alone (lambda/custom_resources/fable_retention/, lib/stacks/engineering-fable-retention.ts, only with
+# -c engineeringAgents=true): the Lambda Python 3.15 runtime's botocore (1.43.127, scripts/audit/layer_dists.py
+# RUNTIME_PROVIDED) may predate GetAccountDataRetention and PutAccountDataRetention. This layer is bundled WITHOUT the
+# SDK strip (python-layer-bundling.ts keepSdk, build-layers.sh SDK_LAYERS), so the pair ships together and shadows the
+# runtime's. The whole closure is pinned exactly (==, test_fable_retention.py holds it so), at the versions of the
+# repo's venv when it was made (botocore 1.44.13, whose service model lists both operations): nothing pip resolves at
+# build time moves it.
+boto3==1.44.13
+botocore==1.44.13
+s3transfer==0.19.3
+jmespath==1.1.0
+python-dateutil==2.9.0.post0
+six==1.17.0
+urllib3==2.8.0

@@ -23,15 +23,20 @@ def test_every_allowed_model_is_priced_or_unpriced_with_a_reason(model_id):
 
 
 def test_the_list_is_dated_and_sourced():
-    assert PRICE_LIST.as_of == '2026-11-16'
+    # (7.614.00: its newest read, Fable 5.2's; the basis names both reads)
+    assert PRICE_LIST.as_of == '2026-12-17'
+    assert '2026-11-16' in PRICE_LIST.basis
+    assert '2026-12-17' in PRICE_LIST.basis
     assert PRICE_LIST.source_url == 'https://aws.amazon.com/bedrock/pricing/'
     assert 'Price List API' in PRICE_LIST.basis
     assert 'global' in PRICE_LIST.basis
     assert 'standard' in PRICE_LIST.basis
 
 
-#: The three models whose figures were read (2026-11-16, the AWS Price List API: engineering/runtime/caps.py).
-PRICED = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-opus-5-5')
+#: The models whose figures were read from the AWS Price List API (engineering/runtime/caps.py): Haiku, Sonnet and
+#: Opus 5.5 on 2026-11-16, and (7.614.00) Fable 5.2, the agents' own model, on 2026-12-17.
+PRICED = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-opus-5-5',
+          'global.anthropic.claude-fable-5-2')
 
 
 @pytest.mark.parametrize('model_id', PRICED)
@@ -55,6 +60,8 @@ def test_the_priced_models_are_exactly_the_engineering_caps_read():
 
 def test_every_other_allowed_model_is_unpriced_until_its_figures_are_read():
     assert sorted(UNPRICED) == sorted(m['id'] for m in ALLOWED_MODELS if m['id'] not in PRICED)
+    # (7.614.00: Fable is the agents' own model, never on the allowlist, so never unpriced either)
+    assert 'global.anthropic.claude-fable-5-2' not in UNPRICED
     assert all('not read' in reason for reason in UNPRICED.values())
 
 

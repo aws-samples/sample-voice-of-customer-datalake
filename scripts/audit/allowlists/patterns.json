@@ -254,6 +254,12 @@
     },
     {
       "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py",
+      "scope": "_bedrock",
+      "reason": "(7.614.00) a CloudFormation custom resource, as model_pin.py: runs once per deploy, never on a request path; its client is built per region named by the resource's properties, and the handler takes a factory so its tests hand it a fake"
+    },
+    {
+      "rule": "boto3-in-function",
       "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py",
       "scope": "handler",
       "reason": "a CloudFormation custom resource, as model_pin.py: runs once per deploy, never on a request path"

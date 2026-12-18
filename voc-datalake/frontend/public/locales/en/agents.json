@@ -1957,6 +1957,7 @@
       "memory_setting": "Build memory setting",
       "network": "Network",
       "session_storage": "Session storage",
+      "fable_retention": "Fable 5.2 data retention",
       "sandbox": "Session sandbox",
       "kiro": "Kiro harness",
       "fork": "Fork",
@@ -3121,7 +3122,8 @@
       "empty": "Type a model ID.",
       "format": "A model ID starts with a letter or a digit and holds only letters, digits and . _ : / - (at most 128 characters, no spaces, no URL).",
       "notEnabled": "{{id}} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).",
-      "notOffered": "{{model}} doesn't run on this run's roles here: choose another model."
+      "notOffered": "{{model}} doesn't run on this run's roles here: choose another model.",
+      "fableRetention": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as {{mode}} at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."
     }
   }
 }

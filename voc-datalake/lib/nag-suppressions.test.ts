@@ -393,7 +393,9 @@ describe('cdk-nag acknowledgements', () => {
       // 172 -> 173 (7.608.00, the plan check step): the engineering runtime's tick role reads the plan reviewers'
       // reviews, `ws/*/runs/*/plan-reviewer-*/commits/*/_review/attempt-*/review.json`, read only
       // (engineering-runtime-grants.ts grantPlanReviewReads, its IAM5).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 173, used: 173 });
+      // 173 -> 174 (7.614.00): the Bedrock data retention resource's handler, `Resource::*` for the account-level
+      // retention pair, the agreement actions and the Marketplace pair, its one role (engineering-fable-retention.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 174, used: 174 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

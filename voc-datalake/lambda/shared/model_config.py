@@ -55,6 +55,7 @@ never break an inference path.
 """
 import os
 import time
+from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 
 from shared.aws import BEDROCK_MODEL_ID, get_dynamodb_resource
@@ -475,9 +476,10 @@ GLOBAL_PROFILE_PREFIX = "global."
 _SCOPE_PREFIXES = {"eu": "eu."}
 
 
-def inference_scope() -> str:
-    """'eu' or 'global' (default; an unknown value is treated as global and logged)."""
-    scope = os.environ.get(INFERENCE_SCOPE_ENV, "").strip().lower()
+def inference_scope(env: Mapping[str, str] | None = None) -> str:
+    """'eu' or 'global' (default; an unknown value is treated as global and logged), read from ``env`` (7.614.00:
+    the caller's environment, the engineering agents' settings and refusals; the process's by default)."""
+    scope = (os.environ if env is None else env).get(INFERENCE_SCOPE_ENV, "").strip().lower()
     if scope and scope != "global" and scope not in _SCOPE_PREFIXES:
         logger.warning(f"Unknown {INFERENCE_SCOPE_ENV} '{scope[:20]}'; using global")
     return scope if scope in _SCOPE_PREFIXES else "global"

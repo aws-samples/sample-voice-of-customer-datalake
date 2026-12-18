@@ -121,4 +121,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.614.00: the shared-data note after the projects' switch, and the delete dialog's last word (the mock's
   // workspaces, a delete; mock only).
   'workspace-says-what-holds',
+  // 7.614.00 (native Fable): Fable greyed in the Registry and warned of in the Set up drawer until the account's data
+  // retention reads aws_review (the mock's recorded mode, which it changes and puts back; mock only).
+  'fable-retention-held',
 ]

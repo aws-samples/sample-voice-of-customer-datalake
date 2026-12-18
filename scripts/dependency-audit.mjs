@@ -72,7 +72,8 @@ const KB_IMAGE_TARGETS = ['3.11', '3.12'].map((version) => [
   '--python-version', version, '--implementation', 'cp', '--only-binary=:all:', '--no-deps', '--require-hashes',
 ])
 export const PIP_TARGETS = [
-  ...['email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps', 'signing-deps'].map((layer) => ({
+  ...['bedrock-sdk-deps', 'email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps',
+    'signing-deps'].map((layer) => ({
     file: `voc-datalake/lambda/layers/${layer}/requirements.txt`,
     gating: true,
     resolveArgs: LAMBDA_TARGET,

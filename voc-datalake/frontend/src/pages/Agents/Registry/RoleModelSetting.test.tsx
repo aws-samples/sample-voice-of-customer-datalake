@@ -28,12 +28,21 @@ const BUILDER = {
   model: 'global.anthropic.claude-sonnet-5-5', tools: ['read_file'], harness: 'converse', caps: {}, inputs: [], outputs: [],
 }
 const PATH = '/agents/engineering/registry/builder/model'
+/** (7.614.00) The greyed note, the recorded mode `inherit` in it: the en locale's sentence (which the server's English
+ *  one equals; the server's value itself only marks Fable held). */
+const RETENTION = "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
+  + 'Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as inherit at the '
+  + 'last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not '
+  + 'CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
+  + 'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it.'
 const NOT_ENABLED = "global.anthropic.claude-opus-5 isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
 
-function renderSetting(card: Record<string, unknown>, enabled: readonly string[] = ENABLED, price: number | null = null) {
+function renderSetting(card: Record<string, unknown>, enabled: readonly string[] = ENABLED, price: number | null = null,
+  refused: Record<string, string> = {}) {
   const detail = parseCardDetail({ card: { ...BUILDER, ...card }, versions: [], bedrock_enabled: enabled,
-    ...(price === null ? {} : { kiro_credit_price_usd: price }) })
-  return renderWithQueryClient(<RoleModelSetting card={detail.card} enabled={detail.bedrockEnabled} creditPrice={detail.kiroCreditPrice} />)
+    bedrock_refused: refused, fable_retention_mode: 'inherit', ...(price === null ? {} : { kiro_credit_price_usd: price }) })
+  return renderWithQueryClient(<RoleModelSetting card={detail.card} enabled={detail.bedrockEnabled}
+    refused={detail.bedrockRefused} retentionMode={detail.fableRetentionMode} creditPrice={detail.kiroCreditPrice} />)
 }
 
 const select = () => screen.getByLabelText('The model this role runs on')
@@ -41,6 +50,9 @@ const save = () => screen.getByRole('button', { name: 'Save model' })
 const modelId = () => screen.getByLabelText('Model ID')
 const enabledModel = () => screen.getByLabelText('Enabled model')
 const options = (element: HTMLElement) => [...element.querySelectorAll('option')].map((option) => option.textContent)
+/** (7.614.00) The held note is shown and describes the model select. */
+const heldNoteDescribesTheSelect = (): boolean =>
+  (select().getAttribute('aria-describedby') ?? '').split(' ').includes(screen.getByText(RETENTION).id)
 
 beforeEach(() => { resetFetchApi() })
 
@@ -99,6 +111,35 @@ describe('Registry: a role\'s model', () => {
   it('offers no Fable on a native role where this deployment does not enable it (7.607.00)', () => {
     renderSetting({ runs_on: 'native' })
     expect(options(select())).not.toContain('Fable 5.2 (native only)')
+  })
+
+  it('shows Fable 5.2 greyed on a native role, with why, while the account\'s data retention holds it back (7.614.00)', () => {
+    renderSetting({ runs_on: 'native' }, ENABLED, null, { [FABLE]: RETENTION })
+    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2 (native only)')
+    expect(fable?.disabled).toBe(true)
+    expect(heldNoteDescribesTheSelect()).toBe(true)
+    // (where it sits once enabled: after Haiku, before Other model…)
+    expect(options(select())).toStrictEqual(["Role's default (Sonnet 5.5)", 'Opus 5.5 (Kiro and native)',
+      'Sonnet 5.5 (Kiro and native)', 'Haiku 5.5 (Kiro and native)', 'Fable 5.2 (native only)', 'Other model…'])
+  })
+
+  it('says why on a role whose saved pick is Fable while the retention holds it back (7.614.00)', () => {
+    renderSetting({ runs_on: 'native', model_choice: 'fable' }, ENABLED, null, { [FABLE]: RETENTION })
+    expect(select()).toHaveValue('fable')
+    expect(heldNoteDescribesTheSelect()).toBe(true)
+    // (the saved pick is the one Fable option: never a greyed one beside it)
+    expect(options(select()).filter((text) => text === 'Fable 5.2 (native only)')).toHaveLength(1)
+  })
+
+  it('shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00)', () => {
+    renderSetting({ runs_on: 'native' }, [...ENABLED, FABLE])
+    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2 (native only)')
+    expect(fable?.disabled).toBe(false)
+    expect(screen.queryByText(RETENTION)).toBeNull()
+    cleanup()
+    renderSetting({ runs_on: 'kiro' }, ENABLED, null, { [FABLE]: RETENTION })
+    expect(options(select())).not.toContain('Fable 5.2 (native only)')
+    expect(screen.queryByText(RETENTION)).toBeNull()
   })
 
   it('offers a GPT 5.6 choice on a role on Kiro only, saying it is Kiro\'s, and never Fable there (7.607.00)', async () => {

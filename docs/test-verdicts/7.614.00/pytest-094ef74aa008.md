@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_failed_status_read_for_a_platform_admin_is_the_routes_service_error
-digest: 73058aaf8a4f0b9534b74ac6d4e49e280a57155c75ea13cd6fc434f3b665b072
+digest: 9a2c45cafd0c5af9697c37914104d26791f93b7a2776a367116a19fc173a6f94
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 83d086ada
-tree: 6606b8aae2d6969e3ff57d543d529769d4f6592e
+sha: 12f9613e8
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 200 != 500
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_failed_status_read_for_a_platform_admin_is_the_routes_service_error
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `request_workspace.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO).
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO). Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00 (at 12f9613e8, tree 8fe7cd1c): train 7.614.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -18,7 +18,7 @@ import { ENGINEERING_PLAN_REVIEW_KEYS, engineeringKeysOf } from './core-buckets'
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { modelPrices } from './engineering-agentcore';
 import { engineeringHarness } from './engineering-kiro';
-import { AGENT_ONLY_MODEL_IDS } from '../utils/model-allowlist';
+import { AGENT_ONLY_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS } from '../utils/model-allowlist';
 import { CACHE_READY_KEYS } from './engineering-cache';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 
@@ -400,12 +400,14 @@ export function grantPlanReviewReads(role: iam.Role, workspaceBucket: s3.IBucket
 
 /**
  * (7.607.00) The agents-only models (Fable 5.2) `agentRole`'s execution role is granted: those the deployment prices
- * (`-c engineeringModelPrices`, as the harness runs only a priced model); none for a role `-c engineeringHarness` puts
- * on Kiro, which never runs one (model_choice.native_only). The inference scope's profiles narrow it further
- * (claude-model-grant.ts).
+ * (as the harness runs only a priced model): (7.614.00) by the runtime's defaults (DEFAULT_PRICED_AGENT_MODEL_IDS,
+ * caps.py's), or by `-c engineeringModelPrices`; none for a role `-c engineeringHarness` puts on Kiro, which never
+ * runs one (model_choice.native_only). The inference scope's profiles narrow it further (claude-model-grant.ts). The
+ * harness still refuses Fable by name until the account's data retention reads aws_review
+ * (engineering-fable-retention.ts): the grant is what a session may call, the mode whether it is started.
  */
 export function agentModelsOf(scope: Construct, agentRole: string, roles: readonly string[]): string[] {
   if (engineeringHarness(scope, roles).kiroRoles.includes(agentRole)) return [];
   const priced = modelPrices(scope);
-  return AGENT_ONLY_MODEL_IDS.filter((id) => id in priced);
+  return AGENT_ONLY_MODEL_IDS.filter((id) => DEFAULT_PRICED_AGENT_MODEL_IDS.includes(id) || id in priced);
 }

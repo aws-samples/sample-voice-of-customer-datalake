@@ -2030,6 +2030,7 @@
       "memory_setting": "Réglage de mémoire de build",
       "network": "Réseau",
       "session_storage": "Stockage des sessions",
+      "fable_retention": "Conservation des données de Fable 5.2",
       "sandbox": "Bac à sable de la session",
       "kiro": "Harnais Kiro",
       "fork": "Fork",
@@ -3194,7 +3195,8 @@
       "empty": "Saisissez un identifiant de modèle.",
       "format": "Un identifiant de modèle commence par une lettre ou un chiffre et ne contient que des lettres, des chiffres et . _ : / - (128 caractères au plus, sans espace ni URL).",
       "notEnabled": "{{id}} n’est pas activé dans ce déploiement. Un administrateur l’ajoute avec -c engineeringModelPrices (docs/deployment.md).",
-      "notOffered": "{{model}} ne s’exécute pas ici sur les rôles de cette exécution : choisissez un autre modèle."
+      "notOffered": "{{model}} ne s’exécute pas ici sur les rôles de cette exécution : choisissez un autre modèle.",
+      "fableRetention": "Fable a besoin que la conservation des données Bedrock de ce compte soit réglée sur aws_review (Orchestration d'agents → Automatisations → Configurer ou Modifier la configuration… → Avant de pouvoir tourner), ou choisissez un autre modèle ; enregistrée comme {{mode}} au dernier déploiement. Modifiée depuis ? Lancez votre déploiement complet habituel (npm run deploy:infra avec les mêmes options -c, pas CDK_DEPLOY_CHANGED=1) avec un nouveau -c modelAgreementRetry=<value> (lettres, chiffres, . _ - ; p. ex. 20261218) ; interrupteur activé, inherit ou default passe à aws_review ; ajoutez -c engineeringFableRetention=false pour seulement la lire."
     }
   }
 }

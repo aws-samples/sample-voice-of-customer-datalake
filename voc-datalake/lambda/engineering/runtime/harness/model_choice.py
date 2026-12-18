@@ -16,6 +16,8 @@ person typed ("Other model…", ``MODEL_ID``: letters, digits and ``._:/-``, at 
 - (7.607.00) ``fable`` (Fable 5.2) is the native harness's alone, the agents' own model (granted only under the global
   inference scope; ``native_only``, ``not_on_kiro``); ``sol``, ``terra`` and ``luna`` (GPT 5.6 by Kiro's names) are
   Kiro's alone (``KIRO_ONLY``; ``not_enabled`` says so on the native harness).
+- (7.614.00) Fable is priced by default, and runs only where the account's Bedrock data retention reads ``aws_review``
+  (``needs_retention``; ``harness_switch.native_models``): until then ``not_enabled`` says ``FABLE_RETENTION``.
 
 Standard library only, as ``kiro_pin.py``: the harness in each image and the Lambdas that launch an agent, check one
 (readiness) or save a choice (the Agents API) share it.
@@ -45,6 +47,72 @@ SHAPE: Final = ('a model is auto, opus, sonnet, haiku, fable, sol, terra or luna
                 '._:/-, at most 128 characters, no spaces, no URL)')
 #: (7.607.00) Fable on Kiro: never (the owner's plan: native harness only), by the named choice or by any id naming it.
 _FABLE = re.compile(r'(?:\A|[^a-z])fable(?:[^a-z]|\Z)')
+#: (7.614.00) The account's Bedrock data retention mode Fable 5.2 runs only at (the design note's section 7: the
+#: retention resource sets ``aws_review`` from ``inherit`` or ``default`` and records what it read back,
+#: ``harness_switch.FABLE_RETENTION_ENV``). Any other mode, or none recorded, refuses it by name (``needs_retention``).
+RETENTION_MODE: Final = 'aws_review'
+#: (7.614.00) The environment variable the recorded mode comes in (the retention resource's read-back).
+FABLE_RETENTION_ENV: Final = 'ENGINEERING_FABLE_RETENTION'
+#: (7.614.00) The record's mark of an Update whose put was refused (``<mode>;put-refused=<code>``: the retention
+#: resource's ``PUT_REFUSED_MARK``; the Agents API's record only, the runtime gets the mode alone).
+PUT_REFUSED_MARK: Final = ';put-refused='
+
+
+def retention_set(record: str) -> bool:
+    """(7.614.00) Whether Fable may run: the record is exactly ``aws_review`` (one rule for every reader)."""
+    return record == RETENTION_MODE
+
+
+def recorded_mode(record: str) -> str:
+    """(7.614.00) The mode a retention record holds, for display only (the record without a refused put's mark):
+    whether Fable may run is ``retention_set``'s."""
+    return record.partition(PUT_REFUSED_MARK)[0]
+
+
+def put_refused(record: str) -> str:
+    """(7.614.00) The AWS code of an Update's refused put the record names ('' when none)."""
+    return record.partition(PUT_REFUSED_MARK)[2]
+
+
+#: (7.614.00) The recorded mode is the retention resource's read at the last full deploy that ran it (it runs again only
+#: when one of its properties changes, and VocApiStack takes it from its SSM parameter on a full deploy): how to read it
+#: again, and what that deploy does.
+REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+                     'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
+                     'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to '
+                     'only read it.')
+REDEPLOY: Final = 'Changed since? ' + REREAD_HOW
+#: Why Fable is not run, as a person reads it (the launch, the Registry's save and greyed note and readiness all say
+#: it, ``fable_retention``; the pointer is where readiness always shows, the automation's Set up drawer): the frontend's
+#: ``modelChoice.issues.fableRetention`` (en) is this, word for word, its ``{{mode}}`` this ``{mode}``.
+FABLE_RETENTION: Final = ("Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
+                          'Automations → Set up or Change setup… → Before it can run), or choose another model; '
+                          'recorded as {mode} at the last deploy. ' + REDEPLOY)
+#: (7.614.00) Why Fable is not run under ``-c inferenceScope=eu``: no ``eu.`` profile, so no role is granted it, and the
+#: account's retention has nothing to do with it.
+FABLE_NOT_OFFERED: Final = ('Fable 5.2 is not offered under -c inferenceScope=eu: Amazon Bedrock has no eu. inference '
+                            'profile for it, so this deployment grants it to no role.')
+#: (7.614.00) What a fix says of the mode it names (readiness).
+RETENTION_REREAD: Final = "The mode shown is the one the deployment's retention resource read at the last deploy. " + REDEPLOY
+
+
+def fable_retention(mode: str) -> str:
+    """(7.614.00) Why Fable is not run here, with the recorded ``mode`` ('' when none: ``unknown``)."""
+    return FABLE_RETENTION.format(mode=mode or 'unknown')
+
+
+def fable_retention_changed() -> str:
+    """(7.614.00) Why a session's Fable fell back on Opus when Bedrock refused it for the data retention (the Converse
+    loop's ``model_fallback`` detail; its fix is ``REREAD_HOW``): the session has no recorded mode (AgentCore sets
+    none), and it ran only because the deployment recorded aws_review, so the retention changed since."""
+    return ('Bedrock refused Fable in this session although the deployment recorded aws_review: the account\'s data '
+            "retention may have changed since (or a narrower scope's setting applies).")
+
+
+def needs_retention(model: str) -> bool:
+    """(7.614.00) Whether ``model`` waits on the account's data retention: any id naming Fable (``native_only``'s token
+    match: ``global.``, ``us.`` or a bare ``fable-5.2``), never one that merely contains the word."""
+    return native_only(model)
 
 
 class ModelChoiceError(ValueError):
@@ -71,8 +139,17 @@ def bedrock_model(choice: str, default: str) -> str:
     return BEDROCK_MODELS.get(choice, choice)
 
 
-def not_enabled(model: str) -> str:
-    """Why a native session cannot run ``model``, as a person reads it: (7.607.00) a Kiro-only choice is Kiro's."""
+def not_enabled(model: str, *, granted: bool = True, mode: str = '', held: bool = True) -> str:
+    """Why a native session cannot run ``model``, as a person reads it: (7.607.00) a Kiro-only choice is Kiro's;
+    (7.614.00) Fable, priced by default, waits on the account's data retention (``fable_retention``, with the recorded
+    ``mode``) where the deployment grants it (``granted``: its inference scope has Fable's profile), else is not offered
+    at all (``FABLE_NOT_OFFERED``, an eu deployment: ``harness_switch.refusal`` says which); a Fable id this deployment
+    does not grant and price (``held`` False: a typed ``us.`` id under the global scope, say) is not enabled, as any
+    other model."""
+    if needs_retention(model) and not granted:
+        return FABLE_NOT_OFFERED
+    if needs_retention(model) and held:
+        return fable_retention(mode)
     if model in KIRO_ONLY:
         return (f'{model} is a Kiro model ({KIRO_ONLY[model]}): it runs only for a role on the Kiro harness '
                 '(-c engineeringHarness, docs/deployment.md).')

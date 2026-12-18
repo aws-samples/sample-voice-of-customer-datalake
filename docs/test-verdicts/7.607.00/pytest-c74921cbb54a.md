@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_never_launched_on_kiro[global.anthropic.claude-fable-5-2]
-digest: 942078b7030d3715fdaf421abd997ae67103893886a110d1dc7c071168103fb7
+digest: 1835b7fd5d7f126a5757ba75ed1d91c93b5b6780c9608e48f8b7fef8900578f9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Only the named choice counts as Fable, so a Fable model id is launched on Kiro. 
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
-@@ -86,1 +86,1 @@
+@@ -163,1 +163,1 @@
 -    return choice == 'fable' or _FABLE.search(choice.lower()) is not None
 +    return choice == 'fable'  # voc-eval2 break
 ```
@@ -44,29 +44,29 @@ Only the named choice counts as Fable, so a Fable model id is launched on Kiro. 
 
 ```
 ___ test_fable_is_never_launched_on_kiro[global.anthropic.claude-fable-5-2] ____
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:59: in test_fable_is_never_launched_on_kiro
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:62: in test_fable_is_never_launched_on_kiro
     with pytest.raises(RuntimeRefused, match=f'{choice} runs only on the native harness: Kiro does not run it here'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE RuntimeRefused
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_never_launched_on_kiro[global.anthropic.claude-fable-5-2]
-============================== 1 failed in 0.17s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_never_launched_on_kiro[global.anthropic.claude-fable-5-2]
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -79,3 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8fe7cd1c at 12f9613e8d27930df7165dd2accf0b2865e263e1 with voc-mp-e's 2713e4530 applied, unstaged (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

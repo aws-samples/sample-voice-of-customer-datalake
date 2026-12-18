@@ -2011,6 +2011,7 @@
       "memory_setting": "빌드 메모리 구성",
       "network": "네트워크",
       "session_storage": "세션 저장소",
+      "fable_retention": "Fable 5.2 데이터 보존",
       "sandbox": "세션 샌드박스",
       "kiro": "Kiro 하네스",
       "fork": "포크",
@@ -3175,7 +3176,8 @@
       "empty": "모델 ID를 입력하세요.",
       "format": "모델 ID는 문자나 숫자로 시작하고 문자, 숫자와 . _ : / -만 포함합니다(최대 128자, 공백과 URL 불가).",
       "notEnabled": "{{id}}은(는) 이 배포에서 사용하도록 설정되어 있지 않습니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
-      "notOffered": "{{model}}은(는) 여기서 이 실행의 역할에서 실행되지 않습니다. 다른 모델을 선택하세요."
+      "notOffered": "{{model}}은(는) 여기서 이 실행의 역할에서 실행되지 않습니다. 다른 모델을 선택하세요.",
+      "fableRetention": "Fable을 사용하려면 이 계정의 Bedrock 데이터 보존을 aws_review로 설정해야 합니다(에이전트 오케스트레이션 → 자동화 → 설정 또는 설정 변경… → 실행하기 전에). 또는 다른 모델을 선택하세요. 마지막 배포 때 {{mode}}(으)로 기록되었습니다. 그 뒤에 바뀌었나요? 새 -c modelAgreementRetry=<value>(문자, 숫자, . _ -; 예: 20261218)로 평소의 전체 배포를 실행하세요(같은 -c 플래그로 npm run deploy:infra, CDK_DEPLOY_CHANGED=1 아님). 스위치가 켜져 있으면 inherit 또는 default는 aws_review로 설정됩니다. 읽기만 하려면 -c engineeringFableRetention=false를 추가하세요."
     }
   }
 }

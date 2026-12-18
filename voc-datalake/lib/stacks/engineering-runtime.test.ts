@@ -731,9 +731,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     }));
     const FABLE_PRICE = JSON.stringify({ 'global.anthropic.claude-fable-5-2': { input: '8', output: '40' } });
 
-    it('grants the agents\' own model (Fable 5.2) to nobody where the deployment does not price it (7.607.00)', () => {
-      expect(agentModelPolicies(on.template)).toStrictEqual([]);
-      expect(JSON.stringify(on.template.toJSON())).not.toContain('claude-fable');
+    it('grants the agents\' own model (Fable 5.2) by default, priced by the runtime\'s defaults (7.614.00)', () => {
+      // (7.607.00 to 7.613.00: to nobody until -c engineeringModelPrices priced it; the harness still waits on the
+      // account's data retention, engineering-fable-retention.test.ts)
+      const [policy, ...more] = agentModelPolicies(on.template);
+      expect(more).toStrictEqual([]);
+      expect(JSON.stringify(policy)).toContain('inference-profile/global.anthropic.claude-fable-5-2');
+      expect(JSON.stringify(policy?.Properties.Roles)).not.toMatch(/EngineeringSupervisorRole|EngineeringDeliveryRole/);
     });
 
     it('grants a priced Fable 5.2 in one policy of its own, to the agent roles alone, and in no other (7.607.00)', () => {

@@ -26,8 +26,16 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.connectors.identity import WORKSPACE
 from engineering.readiness import ReadFailed, SandboxSeen, Settings, Subject, flow_requires
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
-from engineering.runtime.harness_switch import HARNESS_ENV, KEY_PARAMETER_ENV, kiro_roles, native_models
+from engineering.runtime.harness_switch import (
+    FABLE_RETENTION_ENV,
+    HARNESS_ENV,
+    KEY_PARAMETER_ENV,
+    kiro_roles,
+    native_models,
+    retention_held,
+)
 from engineering.runtime.interface import RuntimeRefused
+from shared.model_config import inference_scope
 
 #: AgentCore Runtime's "Active Session Workloads per Account" (its service code is bedrock-agentcore; 5,000 in
 #: us-east-1 and us-west-2, read 2026-11-16 with service-quotas list-service-quotas).
@@ -45,6 +53,8 @@ NETWORK_ENV: Final = 'ENGINEERING_AGENT_NETWORK'
 BUILD_MEMORY_ENV: Final = 'ENGINEERING_BUILD_MEMORY_MIB'
 MAX_SESSIONS_ENV: Final = 'ENGINEERING_MAX_SESSIONS'
 WATERMARKS_TABLE_ENV: Final = 'ENGINEERING_WATERMARKS_TABLE'
+#: (7.614.00) ``off`` where the deployment runs with -c engineeringFableRetention=false (engineering-fable-retention.ts).
+FABLE_RETENTION_SWITCH_ENV: Final = 'ENGINEERING_FABLE_RETENTION_SWITCH'
 #: The agent sessions a deployment runs at once when it names none (engineering-agentcore.ts SESSION_QUOTA).
 DEFAULT_MAX_SESSIONS: Final = 5000
 #: How long the models' access reads may take in all (the Agents API answers within API Gateway's 29 s).
@@ -58,30 +68,45 @@ def _failed(what: str, error: Exception) -> ReadFailed:
 
 
 def settings_from_environment(card_models: Mapping[str, str], region: str,
-                              model_choices: Mapping[str, str] | None = None) -> Settings:
-    """The deployment's settings the checks read, from the Agents API's environment; ``model_choices`` (7.58.00): each
-    role's model choice, the Registry's (a card names none: its model is the default)."""
-    raw_mib = os.environ.get(BUILD_MEMORY_ENV, '0').strip() or '0'
-    raw_sessions = os.environ.get(MAX_SESSIONS_ENV, '').strip()
+                              model_choices: Mapping[str, str] | None = None,
+                              env: Mapping[str, str] | None = None) -> Settings:
+    """The deployment's settings the checks read, from the Agents API's environment (``env``, the process's by default:
+    one environment for every setting); ``model_choices`` (7.58.00): each role's model choice, the Registry's (a card
+    names none: its model is the default)."""
+    env = os.environ if env is None else env
+    raw_mib = env.get(BUILD_MEMORY_ENV, '0').strip() or '0'
+    raw_sessions = env.get(MAX_SESSIONS_ENV, '').strip()
     return Settings(
-        image_languages=frozenset(filter(None, os.environ.get(IMAGE_LANGUAGES_ENV, '').split(','))),
-        network=os.environ.get(NETWORK_ENV) == 'vpc',
+        image_languages=frozenset(filter(None, env.get(IMAGE_LANGUAGES_ENV, '').split(','))),
+        network=env.get(NETWORK_ENV) == 'vpc',
         build_memory_mib=int(raw_mib) if raw_mib.isdigit() else -1,
         region=region,
         max_sessions=int(raw_sessions) if raw_sessions.isdigit() else DEFAULT_MAX_SESSIONS,
-        card_models=dict(card_models), kiro_roles=_kiro_roles(os.environ.get(HARNESS_ENV)),
-        kiro_key_parameter=os.environ.get(KEY_PARAMETER_ENV, ''), kiro_version=KIRO_CLI_VERSION,
-        model_choices=dict(model_choices or {}), native_models=enabled_native_models())
+        card_models=dict(card_models), kiro_roles=_kiro_roles(env.get(HARNESS_ENV)),
+        kiro_key_parameter=env.get(KEY_PARAMETER_ENV, ''), kiro_version=KIRO_CLI_VERSION,
+        model_choices=dict(model_choices or {}), native_models=enabled_native_models(env),
+        fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),
+        fable_retention_off=env.get(FABLE_RETENTION_SWITCH_ENV) == 'off',
+        inference_scope=inference_scope(env))
 
 
-def enabled_native_models() -> frozenset[str]:
+def enabled_native_models(env: Mapping[str, str] | None = None) -> frozenset[str]:
     """(7.58.00) The Bedrock models the native harness may run here (``harness_switch.native_models``: granted and
     priced, from ``ENGINEERING_MODEL_PRICES``); none known for a price setting off its shape (the stack refuses one at
     synth)."""
     try:
-        return native_models(os.environ)
+        return native_models(os.environ if env is None else env)
     except RuntimeRefused:
         return frozenset()
+
+
+def _retention_held(env: Mapping[str, str]) -> frozenset[str] | None:
+    """(7.614.00) The granted-and-priced models held back only by the retention; None (not known) for a price setting
+    off its shape."""
+    try:
+        return retention_held(env)
+    except RuntimeRefused:
+        return None
 
 
 def _kiro_roles(value: str | None) -> frozenset[str]:

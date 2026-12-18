@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/engineering/benchmark/test/test_drive.py::test_a_ledger_changed_under_its_command_stops_it
-digest: 555c4e14e4f11b4c6308cd94c5cc3c08fed3e331f7c18e78264b2f624fdffaaa
+digest: 0b58994f847bf304541b8c486ffbc3a8e1d2ce7a412f4c68866ba18d1351aa5a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 12f9613e8
+tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A write does not check the ledger changed under its command first.
 diff --git a/voc-datalake/lambda/engineering/benchmark/drive.py b/voc-datalake/lambda/engineering/benchmark/drive.py
 --- a/voc-datalake/lambda/engineering/benchmark/drive.py
 +++ b/voc-datalake/lambda/engineering/benchmark/drive.py
-@@ -502,9 +502,7 @@
+@@ -503,9 +503,7 @@
          ``OSError`` when it cannot be written (each stops the command)."""
          if self.write_failed:   # (its bytes may sit past what it knows: nothing is appended after them)
              raise CapReached(self.refused)
@@ -54,13 +54,13 @@ diff --git a/voc-datalake/lambda/engineering/benchmark/drive.py b/voc-datalake/l
 ```
 collected 1 item
 voc-datalake/lambda/engineering/benchmark/test/test_drive.py F           [100%]
-voc-datalake/lambda/engineering/benchmark/test/test_drive.py:227: in test_a_ledger_changed_under_its_command_stops_it
-E   AssertionError: assert (False, {'3af...0212000000')}) == (True, {})
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py:228: in test_a_ledger_changed_under_its_command_stops_it
+E   AssertionError: assert (False, {'3c6...0212000000')}) == (True, {})
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/benchmark/test/test_drive.py::test_a_ledger_changed_under_its_command_stops_it
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `drive.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
 ========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/benchmark/test/test_drive.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of part E's driver (voc-mp-e's aff05e625 and 73ff62da2, pre-judged GO) at ab80989d4.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.614.00 (at 12f9613e8, tree 8fe7cd1c): train 7.614.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

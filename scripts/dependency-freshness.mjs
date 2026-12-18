@@ -34,7 +34,8 @@ export const NPM_DIRS = [
   'tools/kiro-acp-bridge',
 ]
 export const PIP_FILES = [
-  ...['email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps', 'signing-deps']
+  ...['bedrock-sdk-deps', 'email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps',
+    'signing-deps']
     .map((layer) => `voc-datalake/lambda/layers/${layer}/requirements.txt`),
   'voc-datalake/templates/orchestration/images/common/kb/requirements.txt',
   'voc-datalake/requirements-dev.txt',

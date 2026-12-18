@@ -1,6 +1,10 @@
 {
   "entries": [
     {
+      "key": "MESSAGE_GATED_CODES|RETENTION_CODES::lambda/engineering/runtime/harness/converse_loop.py,lambda/shared/model_fallback.py",
+      "reason": "(7.614.00) the same two Bedrock error codes by coincidence of the API, two rules that move apart: shared/model_fallback.py's are the codes whose message decides a model's unavailability (the platform's capacity fallback), the harness's RETENTION_CODES the ones whose message names the account's data retention (Fable's refusal, then Opus); the harness ships in the engineering images without shared/ (test_engineering_images.py SHIPPED_SHARED), so it could not import the other anyway"
+    },
+    {
       "key": "DENIED_CODES|_ACCESS_DENIED::*",
       "reason": "the engineering workspace store's S3 refusals it reads as missing (engineering/workspace/store.py) and the workspace layer's own (shared/ws_repo.py, private to the layer): the same two AWS codes by coincidence of the API, two modules whose rules move apart (7.35.00 merge of voc-autonomous)"
     },

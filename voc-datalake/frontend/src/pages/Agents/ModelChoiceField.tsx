@@ -1,7 +1,8 @@
 /**
  * @fileoverview The model choice's field (7.58.00): a select of the default (the caller's words: a role's default, or
  * each role's own), Auto, Opus 5.5, Sonnet 5.5, Haiku 5.5, (7.607.00) Fable 5.2 (native only), GPT 5.6 Sol, Terra and
- * Luna (Kiro only) and "Other model…", each saying where it is available, a
+ * Luna (Kiro only) and "Other model…", each saying where it is available ((7.614.00) Fable greyed on a native role,
+ * with why, while the account's Bedrock data retention holds it back: `refused`), a
  * note under it on what the pick means on each harness, and, only while "Other model…" is picked, the model: for a
  * role on the native harness a select of the other Bedrock models this deployment enables (no Auto there, which is
  * Kiro's alone: modelChoice.ts `choicesOn`, `otherModelsOn`), else a text field for the model id with the hint of the
@@ -33,6 +34,11 @@ interface Props {
   readonly enabled?: readonly string[] | null
   /** (7.58.00) USD per Kiro credit here (`-c engineeringKiroCreditPrice`): said for a role on Kiro; null: not said. */
   readonly creditPrice?: number | null
+  /** (7.614.00) The models this deployment grants and prices but holds back for the account's Bedrock data retention
+   *  (the Registry's `bedrock_refused`): on a native role Fable 5.2 among them is shown greyed, with why. */
+  readonly refused?: Readonly<Record<string, string>>
+  /** (7.614.00) The account's data retention mode the deployment recorded, which the held note names. */
+  readonly retentionMode?: string
   readonly disabled?: boolean
   /** (7.607.00) A run's field: a named pick its harness does not offer is said to be refused (`notOffered`); the
    *  Registry's shows a saved one as it is. */
@@ -63,7 +69,7 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
 
 /** A native role's other model: one of the Bedrock models this deployment enables beyond the named three (a choice
  * saved earlier that is none of them is shown, said not to be enabled). */
-function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice' | 'refuseUnoffered'>>) {
+function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice' | 'refuseUnoffered' | 'refused' | 'retentionMode'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   const models = otherModelsOn(enabled ?? [], draft.other)
@@ -87,7 +93,7 @@ function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Prop
   )
 }
 
-function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice' | 'refuseUnoffered'>>) {
+function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice' | 'refuseUnoffered' | 'refused' | 'retentionMode'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   // (7.607.00: a run on both harnesses too: an id the native roles are not enabled for is refused at its start)
@@ -114,13 +120,51 @@ function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Om
   )
 }
 
+/** (7.614.00) Whether this deployment holds Fable back on a native role for the account's Bedrock data retention
+ *  (`refused`, the Registry's `bedrock_refused`): then its why is said, whether Fable is greyed or the saved pick. */
+function holdsFable(harness: RunHarness, held: Readonly<Record<string, string>>): boolean {
+  return harness === 'native' && BEDROCK_MODELS.fable in held
+}
+
+/** (7.614.00) The named picks shown greyed, never picked: Fable while it is held and not the saved pick. */
+function heldPicks(holds: boolean, picks: readonly ModelPick[]): ModelPick[] {
+  return holds && !picks.includes('fable') ? ['fable'] : []
+}
+
+/** The select's options in order, each held one where it sits once enabled: before "Other model…" (else last). */
+function ordered(picks: readonly ModelPick[], held: readonly ModelPick[]): { pick: ModelPick; held: boolean }[] {
+  const at = picks.includes('other') ? picks.indexOf('other') : picks.length
+  const open = (some: readonly ModelPick[]) => some.map((pick) => ({ pick, held: false }))
+  return [...open(picks.slice(0, at)), ...held.map((pick) => ({ pick, held: true })), ...open(picks.slice(at))]
+}
+
+/** The select's description: the pick's note and the held pick's why, whichever are shown. */
+function describedBy(id: string, note: string | null, holds: boolean): string | undefined {
+  const parts = [...(note === null ? [] : [`${id}-note`]), ...(holds ? [`${id}-held`] : [])]
+  return parts.length === 0 ? undefined : parts.join(' ')
+}
+
+/** Why Fable is held, with the mode the deployment recorded (one sentence: Fable is the only one). The why shown is
+ *  the locale's (`modelChoice.issues.fableRetention`): the server's value in `refused` only marks the model held. */
+function HeldNote({ id, holds, mode }: Readonly<{ id: string; holds: boolean; mode: string | undefined }>) {
+  const { t } = useTranslation('agents')
+  if (!holds) return null
+  return (
+    <p id={`${id}-held`} className="text-[12px] text-muted">
+      {t('modelChoice.issues.fableRetention', { mode: mode ?? 'unknown' })}
+    </p>
+  )
+}
+
 export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness, enabled = null, creditPrice = null,
-  disabled = false, refuseUnoffered = false }: Props) {
+  disabled = false, refuseUnoffered = false, refused: withheld = {}, retentionMode }: Props) {
   const { t } = useTranslation('agents')
   const id = useId()
   const note = usePickNote(draft.pick, harness)
   const picks = choicesOn(harness, draft.pick, enabled)
   const refused = refuseUnoffered && notOffered(draft.pick, harness, enabled)
+  const holds = holdsFable(harness, withheld)
+  const held = heldPicks(holds, picks)
   const optionText = (pick: ModelPick): string => {
     if (pick === '') return defaultLabel
     return isNamedChoice(pick) ? t(`modelChoice.options.${pick}`) : t('modelChoice.options.other')
@@ -130,14 +174,17 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
       <div className="space-y-1">
         <label htmlFor={id} className="block text-[12px] font-medium text-muted">{label}</label>
         <select id={id} className="select w-full" value={draft.pick} disabled={disabled}
-          aria-describedby={note === null ? undefined : `${id}-note`}
+          aria-describedby={describedBy(id, note, holds)}
           onChange={(event) => {
             const pick = picks.find((value) => value === event.target.value) ?? ''
             onChange({ pick, other: pick === 'other' ? draft.other : '' })
           }}>
-          {picks.map((pick) => <option key={pick || 'default'} value={pick}>{optionText(pick)}</option>)}
+          {ordered(picks, held).map(({ pick, held: greyed }) => (
+            <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick} disabled={greyed}>{optionText(pick)}</option>
+          ))}
         </select>
         {note !== null && <p id={`${id}-note`} className="text-[12px] text-muted">{note}</p>}
+        <HeldNote id={id} holds={holds} mode={retentionMode} />
         {refused && (
           <p role="alert" className="text-[12px] text-danger">
             {t('modelChoice.issues.notOffered', { model: optionText(draft.pick) })}

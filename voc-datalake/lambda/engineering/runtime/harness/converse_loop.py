@@ -16,6 +16,7 @@ tool is nudged once (``nudge``: the coordinator is told to wait while agents wor
 from __future__ import annotations
 
 import contextlib
+import re
 import time
 from typing import Any, Final
 
@@ -23,6 +24,7 @@ from engineering.runtime.harness.effort import claude_effort
 from engineering.runtime.harness.interface import AgentSession, Ending
 from engineering.runtime.harness.knowledge_tools import knowledge_parts
 from engineering.runtime.harness.library_tools import own, with_library
+from engineering.runtime.harness.model_choice import REREAD_HOW, fable_retention_changed
 from engineering.runtime.harness.review_tools import opening_parts
 from engineering.runtime.harness.role_tools import mapper_parts, writer_parts
 from engineering.runtime.harness.skills import SKILLS, Skill, platform_rules
@@ -78,6 +80,26 @@ REFUSALS: Final = frozenset({'refusal', 'content_filtered'})
 #: (7.607.00) The model a session goes on with, in a new conversation, when its own declines: Fable 5.2's is Opus 5.5
 #: (Bedrock has no server-side fallback). Thinking blocks never cross: the new conversation starts from the notes.
 FALLBACK: Final = {'global.anthropic.claude-fable-5-2': 'global.anthropic.claude-opus-5-5'}
+#: (7.614.00) A Converse ``ValidationException`` or ``AccessDeniedException`` whose message names the account's data
+#: retention: Bedrock refusing a model the account's retention mode does not allow (Fable 5.2 below ``aws_review``,
+#: the mode lowered by hand after the deploy read it, say). The session has no recorded mode (AgentCore sets none), and
+#: it ran Fable only because the deployment recorded aws_review: so the record's ``detail`` says the retention changed
+#: since (``model_choice.fable_retention_changed``) and its ``fix`` how to read it again (``model_choice.REREAD_HOW``,
+#: once), and the session
+#: goes on with its model's ``FALLBACK`` as on a refusal, told only that it cannot run here. The service's wording is not
+#: pinned anywhere, so "data retention" or "retention mode" in any case counts; any other error is raised as before.
+RETENTION_ERROR: Final = re.compile(r'data[ _-]?retention|retention[ _-]?mode', re.IGNORECASE)
+RETENTION_CODES: Final = frozenset({'ValidationException', 'AccessDeniedException'})
+
+
+def names_retention(error: Exception) -> bool:
+    """Whether ``error`` is one of ``RETENTION_CODES`` naming the data retention (botocore's ``ClientError`` shape,
+    read without importing botocore)."""
+    response = getattr(error, 'response', None)
+    details = response.get('Error') if isinstance(response, dict) else None
+    if not isinstance(details, dict) or details.get('Code') not in RETENTION_CODES:
+        return False
+    return RETENTION_ERROR.search(str(details.get('Message', ''))) is not None
 
 
 class OutputCut(RuntimeError):
@@ -220,24 +242,34 @@ class ConverseAdapter:
     def _answer(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any], turn: int,
                 fell_back: bool) -> tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]:
         """The model's reply (its usage and its message), or (7.607.00) after a refusal the first message of its
-        ``FALLBACK``'s new conversation; ``ModelDeclined`` for a model with none, or once the session ``fell_back``."""
+        ``FALLBACK``'s new conversation; ``ModelDeclined`` for a model with none, or once the session ``fell_back``.
+        (7.614.00) A ``ValidationException`` or ``AccessDeniedException`` naming the data retention
+        (``names_retention``) falls back the same way, recorded as ``retention_mode``; with no fallback left it is
+        raised as it came."""
         try:
             return self._reply(session, messages, tools, turn)
         except _Declined as declined:
             if fell_back or self._model_id not in FALLBACK:
                 raise ModelDeclined(f'{self._model_id} declined the request (stop reason {declined})') from None
-            return self._fall_back(session, turn, str(declined))
+            return self._fall_back(session, turn, {'stop_reason': str(declined), 'why': 'refusal'})
+        except Exception as error:
+            if fell_back or self._model_id not in FALLBACK or not names_retention(error):
+                raise
+            return self._fall_back(session, turn, {'why': 'retention_mode', 'detail': fable_retention_changed(),
+                                                   'fix': REREAD_HOW})
 
-    def _fall_back(self, session: AgentSession, turn: int, stop: str) -> list[dict[str, Any]]:
+    def _fall_back(self, session: AgentSession, turn: int, why: dict[str, str]) -> list[dict[str, Any]]:
         """(7.607.00) The session goes on with its model's ``FALLBACK``, in a new conversation (its work so far
         checkpointed first; the declined conversation and its thinking never sent again), recorded on the transcript
-        (the run monitor shows both models' tokens): the new conversation's first message."""
+        with ``why`` (the run monitor shows both models' tokens): the new conversation's first message."""
         session.checkpoint(turn=turn)
         declined, self._model_id = self._model_id, FALLBACK[self._model_id]
         if session.context.transcript is not None:
-            session.context.transcript.record('model_fallback', model=declined, to=self._model_id, turn=turn,
-                                              stop_reason=stop)
-        said = (f'{declined} declined to go on with this task, so you continue it on {self._model_id} in a new '
+            session.context.transcript.record('model_fallback', model=declined, to=self._model_id, turn=turn, **why)
+        # (7.614.00) a retention refusal: the model is told only that it goes on (the record keeps the whole text)
+        reason = ('cannot run in this account here' if why.get('why') == 'retention_mode'
+                  else 'declined to go on with this task')
+        said = (f'{declined} {reason}, so you continue it on {self._model_id} in a new '
                 'conversation. Check what is already done before you repeat a step.')
         # (a restored session's opening carries the notes already: never twice)
         notes = ([] if session.restored is not None

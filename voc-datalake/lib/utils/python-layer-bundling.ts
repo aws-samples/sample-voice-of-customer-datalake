@@ -41,9 +41,22 @@ export const LAYER_STRIP = [
   'bin', '*-stubs',
 ] as const;
 
-/** The strip steps, rooted at `pythonDir` (`/asset-output/python` here, `/var/task/python` in build-layers.sh). */
-export function layerStripSteps(pythonDir: string): string {
-  const targets = LAYER_STRIP.map((entry) => `${pythonDir}/${entry}`).join(' ');
+/** The second group of {@link LAYER_STRIP}: what never runs in Lambda, stripped from every layer, an SDK one too. */
+const NEVER_RUNS: readonly string[] = LAYER_STRIP.slice(LAYER_STRIP.indexOf('bin'));
+
+/**
+ * (7.614.00) The layer dirs (lambda/layers/<name>) that ship their own AWS SDK on purpose, as a matched boto3 and
+ * botocore pair (the OPT-OUT below): built with `keepSdk` here and kept off the SDK strip by scripts/build-layers.sh's
+ * `SDK_LAYERS` (the lockstep test holds the two equal). The Bedrock data retention resource's
+ * (engineering-fable-retention.ts), whose operations the runtime's botocore may not know.
+ */
+export const SDK_LAYERS: readonly string[] = ['bedrock-sdk-deps'];
+
+/** The strip steps, rooted at `pythonDir` (`/asset-output/python` here, `/var/task/python` in build-layers.sh);
+ *  `keepSdk` (7.614.00): only what never runs, the SDK closure kept. */
+export function layerStripSteps(pythonDir: string, keepSdk = false): string {
+  const entries: readonly string[] = keepSdk ? NEVER_RUNS : LAYER_STRIP;
+  const targets = entries.map((entry) => `${pythonDir}/${entry}`).join(' ');
   return `rm -rf ${targets}`
     + ` && find ${pythonDir} -name "*.pyi" -type f -delete`
     + ` && find ${pythonDir} -mindepth 2 -type d -name tests -prune -exec rm -rf {} +`;
@@ -88,7 +101,9 @@ export const LAYER_BUILD_STAMP = '.build-stamp';
  * (e.g. a Bedrock API the runtime's boto3 doesn't know yet), do not just
  * pin botocore — vendor boto3 AND botocore together as an explicitly
  * matched pair and remove the strip for that layer, or the pin is
- * silently defeated.
+ * silently defeated. That is `keepSdk` (7.614.00: the Bedrock data
+ * retention resource's bedrock-sdk-deps, {@link SDK_LAYERS}): the SDK
+ * closure stays, everything else is the same recipe.
  *
  * The local `python/` build output from scripts/build-layers.sh is excluded
  * from the asset input: the container installs fresh from requirements.txt,
@@ -97,7 +112,12 @@ export const LAYER_BUILD_STAMP = '.build-stamp';
  * script's `.build-stamp` (its skip-unchanged marker) are excluded for the
  * same hash-stability reason.
  */
-export function pythonLayerCode(layerDir: string): lambda.Code {
+export function pythonLayerCode(layerDir: string, options: { readonly keepSdk?: boolean } = {}): lambda.Code {
+  // (a layer that keeps the SDK must be one build-layers.sh keeps it for too, or a manual build strips it)
+  const name = layerDir.split('/').filter(Boolean).pop() ?? '';
+  if (options.keepSdk === true && !SDK_LAYERS.includes(name)) {
+    throw new Error(`${layerDir} keeps the AWS SDK but is not in SDK_LAYERS (python-layer-bundling.ts, build-layers.sh)`);
+  }
   return lambda.Code.fromAsset(layerDir, {
     exclude: ['python', LAYER_BUILD_STAMP, 'README.md', '**/.DS_Store'],
     bundling: {
@@ -109,7 +129,7 @@ export function pythonLayerCode(layerDir: string): lambda.Code {
         + ` && python -m venv ${BUILD_VENV}`
         + ` && ${BUILD_VENV}/bin/pip install -r requirements.txt -t /asset-output/python`
         + ' --upgrade --quiet --no-cache-dir --root-user-action=ignore --disable-pip-version-check'
-        + ` && ${layerStripSteps('/asset-output/python')}`,
+        + ` && ${layerStripSteps('/asset-output/python', options.keepSdk === true)}`,
       ],
     },
   });

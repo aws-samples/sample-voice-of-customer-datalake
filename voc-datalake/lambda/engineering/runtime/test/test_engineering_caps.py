@@ -101,9 +101,9 @@ def test_tokens_cost_their_models_price_per_million_rounded_up_never_below_what_
 
 def test_a_model_without_a_price_is_priced_at_the_dearest_listed_an_upper_bound():
     prices = caps.TokenPrices()
-    # (a harness's model by another name, a new id): Opus's input and output, the dearest parts listed.
-    assert prices.of('anthropic.claude-new') == prices.of(OPUS) == prices.dearest()
-    assert caps.token_usd(prices, 'microvm-reported', 1_000_000, 1_000_000) == Decimal('24.000000000000')
+    # (a harness's model by another name, a new id): (7.614.00) Fable's input and output, the dearest parts listed.
+    assert prices.of('anthropic.claude-new') == prices.of('global.anthropic.claude-fable-5-2') == prices.dearest()
+    assert caps.token_usd(prices, 'microvm-reported', 1_000_000, 1_000_000) == Decimal('48.000000000000')
     mixed = caps.TokenPrices({'a': caps.TokenPrice(Decimal(5), Decimal(1)),
                               'b': caps.TokenPrice(Decimal(1), Decimal(9))})
     assert mixed.dearest() == caps.TokenPrice(Decimal(5), Decimal(9))

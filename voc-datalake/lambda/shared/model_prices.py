@@ -10,8 +10,10 @@ never a guess.
 
 Since 7.79.00 the three models whose figures were read on 2026-11-16 from the AWS Price List API (the engineering
 agents' cost caps' read, engineering/runtime/caps.py ``DEFAULT_TOKEN_PRICES``, held equal by
-shared/test/test_model_prices.py) are priced on the standard tier: Haiku 5.5, Sonnet 5.5 and Opus 5.5. The other
-allowlisted models are unpriced until their figures are read and recorded here with the date. A deployment that
+shared/test/test_model_prices.py) are priced on the standard tier: Haiku 5.5, Sonnet 5.5 and Opus 5.5; since 7.614.00
+Fable 5.2 too, the engineering agents' own model (never on the allowlist), read on 2026-12-17 from the same API, so
+``as_of`` is that newest read and ``basis`` names both. The other allowlisted models are unpriced until their figures
+are read and recorded here with the date. A deployment that
 calls a model through another inference profile (an ``eu.`` id as sent in an EU deployment) has no price for it
 either: its cost reads unpriced, never the global profile's figure.
 
@@ -67,22 +69,26 @@ class PriceList:
 #: Read on 2026-11-16 from the AWS Price List API (pricing:GetProducts, read only; service code
 #: AmazonBedrockFoundationModels, regionCode us-west-2, the *_global_standard usage types for input, output, cache read
 #: and cache write tokens; published 2026-11-09T22:43:12Z), USD per million tokens. LOCKSTEP with
-#: engineering/runtime/caps.py DEFAULT_TOKEN_PRICES (the same read).
+#: engineering/runtime/caps.py DEFAULT_TOKEN_PRICES (the same read). (7.614.00) Fable 5.2's row: read by the Mac VoC on
+#: 2026-12-17 from the same API (us-west-2, the global standard tier; the ``us.`` in-region rows are 10% more), as caps'.
 _READ_PRICES: Final = {
     'global.anthropic.claude-haiku-5-5': TokenPrices(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'), Decimal('0.125')),
     'global.anthropic.claude-sonnet-5-5': TokenPrices(Decimal('2.00'), Decimal('10.00'), Decimal('0.10'),
                                                       Decimal('2.50')),
     'global.anthropic.claude-opus-5-5': TokenPrices(Decimal('4.00'), Decimal('20.00'), Decimal('0.20'), Decimal('5.00')),
+    'global.anthropic.claude-fable-5-2': TokenPrices(Decimal('8.00'), Decimal('40.00'), Decimal('0.20'),
+                                                     Decimal('10.00')),
 }
 #: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent).
 _STANDARD_TIER: Final = 'default'
 _NOT_READ: Final = 'its figures were not read from the AWS Price List API with the others on 2026-11-16'
 
 PRICE_LIST: Final = PriceList(
-    as_of='2026-11-16',
+    as_of='2026-12-17',
     source_url='https://aws.amazon.com/bedrock/pricing/',
     basis=('read from the AWS Price List API: the global (cross-region) inference profiles, standard tier '
-           '(regionCode us-west-2, applied to the global profile from any source region), USD per million tokens'),
+           '(regionCode us-west-2, applied to the global profile from any source region), USD per million tokens; '
+           'Haiku, Sonnet and Opus 5.5 read on 2026-11-16, Fable 5.2 on 2026-12-17'),
     prices=MappingProxyType({model_id: MappingProxyType({_STANDARD_TIER: prices})
                              for model_id, prices in _READ_PRICES.items()}),
     unpriced=MappingProxyType(dict.fromkeys(sorted(set(ALLOWED_MODEL_IDS) - set(_READ_PRICES)), _NOT_READ)),

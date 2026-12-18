@@ -1,8 +1,8 @@
 /**
  * 7.607.00 (the engineering model plan, part D): a role's Model select in Agents → Registry offers each choice only on
  * the harness that runs it, against the dev mock (mock-engineering-registry.js: the builder runs on Kiro, the fixer
- * on the native harness, and Fable is not enabled there, as on a deployment that has not priced it): on Kiro the GPT
- * 5.6 choices and no Fable; on the native harness neither.
+ * on the native harness): on Kiro the GPT 5.6 choices and no Fable; on the native harness neither (7.614.00: Fable
+ * there, priced by default, is shown greyed while the account's data retention holds it: fable-retention-held.spec.ts).
  *
  * Reads only (nothing is saved). The Registry needs the engineering module: Vite runs with
  * VITE_ENABLE_ENGINEERING=true (the e2e README's mock commands); without it the spec FAILS, never skips.
@@ -39,7 +39,12 @@ test.describe('the Registry: a role\'s model choices follow its harness', () => 
     const native = await modelOptions(page, 'Fixer')
     await assertStep(page, role, 'registry-model-choices-02-native', async () => {
       expect(native).toContain('Opus 5.5 (Kiro and native)')
-      expect(native.filter((text) => /GPT 5\.6|Fable/.test(text))).toStrictEqual([])
+      expect(native.filter((text) => /GPT 5\.6/.test(text))).toStrictEqual([])
+      // (7.614.00: Fable is shown there only greyed, never offered, while the mock's recorded retention holds it back:
+      // each Fable option present is disabled, or there is none)
+      const fable = page.getByLabel('The model this role runs on').locator('option', { hasText: 'Fable 5.2 (native only)' })
+      const enabled = await fable.evaluateAll((options) => options.filter((option) => !(option as HTMLOptionElement).disabled).length)
+      expect(enabled).toBe(0)
     })
   })
 })

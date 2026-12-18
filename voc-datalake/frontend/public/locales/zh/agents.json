@@ -2011,6 +2011,7 @@
       "memory_setting": "构建内存配置",
       "network": "网络",
       "session_storage": "会话存储",
+      "fable_retention": "Fable 5.2 数据保留",
       "sandbox": "会话沙箱",
       "kiro": "Kiro 运行环境",
       "fork": "Fork",
@@ -3175,7 +3176,8 @@
       "empty": "请输入模型 ID。",
       "format": "模型 ID 以字母或数字开头，只包含字母、数字和 . _ : / -（最多 128 个字符，不含空格，不能是 URL）。",
       "notEnabled": "{{id}} 未在此部署中启用。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
-      "notOffered": "{{model}} 在此无法在本次运行的角色上运行：请选择其他模型。"
+      "notOffered": "{{model}} 在此无法在本次运行的角色上运行：请选择其他模型。",
+      "fableRetention": "Fable 需要将此账户的 Bedrock 数据保留设置为 aws_review（智能体编排 → 自动化 → 配置 或 更改配置… → 运行前），或选择其他模型；上次部署时记录为 {{mode}}。之后有更改吗？请使用新的 -c modelAgreementRetry=<value>（字母、数字、. _ -；例如 20261218）运行你常用的完整部署（使用相同 -c 参数的 npm run deploy:infra，而非 CDK_DEPLOY_CHANGED=1）；开关打开时，inherit 或 default 会设置为 aws_review；添加 -c engineeringFableRetention=false 则只读取。"
     }
   }
 }

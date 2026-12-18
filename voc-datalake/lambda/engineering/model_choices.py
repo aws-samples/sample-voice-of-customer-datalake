@@ -26,8 +26,16 @@ from engineering.runtime.harness.model_choice import (
     native_only,
     not_enabled,
     not_on_kiro,
+    recorded_mode,
 )
-from engineering.runtime.harness_switch import HARNESS_ENV, kiro_roles, native_models
+from engineering.runtime.harness_switch import (
+    FABLE_RETENTION_ENV,
+    HARNESS_ENV,
+    kiro_roles,
+    native_models,
+    refusal,
+    retention_held,
+)
 from engineering.runtime.interface import RuntimeRefused
 from engineering.settings import RoleModel
 
@@ -54,6 +62,23 @@ def enabled_models(env: Mapping[str, str]) -> list[str]:
         return []
 
 
+def refused_models(env: Mapping[str, str]) -> dict[str, str]:
+    """(7.614.00) The models this deployment grants and prices but holds back for the account's data retention (Fable
+    5.2 until the mode reads ``aws_review``: ``harness_switch.retention_held``), each with why, as the Registry shows
+    them greyed beside ``enabled_models`` ({} when the price setting is off its shape)."""
+    try:
+        mode = recorded_mode(env.get(FABLE_RETENTION_ENV, ''))
+        return {model: not_enabled(model, mode=mode) for model in sorted(retention_held(env))}
+    except RuntimeRefused:
+        return {}
+
+
+def retention_mode(env: Mapping[str, str]) -> str:
+    """(7.614.00) The account's data retention mode the deployment recorded (``unknown`` when none is), as the Registry
+    says it beside ``refused_models``."""
+    return recorded_mode(env.get(FABLE_RETENTION_ENV, '')) or 'unknown'
+
+
 def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
     """``value`` as a choice for ``roles`` ('' for none), or ``ModelChoiceError``: off its shape, or a Bedrock model
     this deployment does not enable when one of the roles runs on the native harness; (7.607.00) or Fable when one
@@ -65,7 +90,7 @@ def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
         return choice
     model = bedrock_model(choice, '')
     if model and model not in enabled_models(env):
-        raise ModelChoiceError(not_enabled(model))
+        raise ModelChoiceError(refusal(model, env))
     return choice
 
 
