@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_another_workspaces_header_gets_the_404_of_no_workspace_before_any_read[pack]
-digest: 35a66e50f58fbd863c856fdcbdcd757394201c7f418ea7fbbe281aa003236ec7
+digest: c8477b7910a01a5e53e629b78160dc49fc57b1703638797af0da1580edd3f911
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -65,7 +65,7 @@ E     Extra items in the left set:
 E     False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_another_workspaces_header_gets_the_404_of_no_workspace_before_any_read[pack]
-============================== 1 failed in 2.09s ===============================
+============================== 1 failed in 2.08s ===============================
 ```
 
 ## Green
@@ -74,11 +74,11 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_another_workspaces_header_gets_the_404_of_no_workspace_before_any_read[pack]
-============================== 1 passed in 2.07s ===============================
+============================== 1 passed in 2.06s ===============================
 ```
 
 ```
-============================== 1 passed in 2.06s ===============================
+============================== 1 passed in 2.07s ===============================
 ```
 
 ```
@@ -106,4 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.121.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.121.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.121.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

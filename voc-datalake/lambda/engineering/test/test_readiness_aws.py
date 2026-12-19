@@ -153,6 +153,23 @@ def test_each_models_access_is_read_by_its_foundation_id_within_a_budget() -> No
         'global.anthropic.claude-sonnet-5-5': 'available'}
 
 
+def test_the_models_reads_keep_each_agreement_status_without_another_call() -> None:
+    """(7.616.00) ``model_agreement`` gives the agreement status the models' read had, '' for a model it did not read;
+    it makes no call of its own, and a later read replaces what an earlier one kept."""
+    fable, sonnet, haiku = ('global.anthropic.claude-fable-5-2', 'global.anthropic.claude-sonnet-5-5',
+                            'global.anthropic.claude-haiku-5-5')
+    bedrock = Bedrock({'anthropic.claude-fable-5-2': {**AVAILABLE, 'agreementAvailability': {'status': 'PENDING'}},
+                       'anthropic.claude-sonnet-5-5': AVAILABLE,
+                       'anthropic.claude-haiku-5-5': refused('ThrottlingException')})
+    read = ports(bedrock=bedrock)
+    assert read.models_access([fable, sonnet, haiku]) == {fable: 'not_subscribed', sonnet: 'available'}
+    assert [read.model_agreement(model) for model in (fable, sonnet, haiku, 'never-asked')] == [
+        'PENDING', 'AVAILABLE', '', '']
+    assert bedrock.asked == ['anthropic.claude-fable-5-2', 'anthropic.claude-sonnet-5-5', 'anthropic.claude-haiku-5-5']
+    read.models_access([sonnet])
+    assert (read.model_agreement(fable), read.model_agreement(sonnet)) == ('', 'AVAILABLE')
+
+
 def test_the_probe_passes_when_the_bucket_refuses_a_put_without_if_none_match() -> None:
     s3 = S3([refused('PreconditionFailed'), refused('AccessDenied')])
     assert ports(s3=s3).probe_storage() is True

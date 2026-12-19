@@ -1,12 +1,12 @@
 ---
 item: 7.528.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters
-digest: 5ce81eae0d4c5e5564f6a0ac24789f08b76e0c325992e9a7d55413035ba6b5d8
+digest: 089545e2c4893dcb842307a15123051c8e68b04f6a436e9bbeecc3e6bd1ebff0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The discard keeps the SSM grant on the engineering parameters.
 diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/lib/stacks/workspace-delete-worker.ts
 --- a/voc-datalake/lib/stacks/workspace-delete-worker.ts
 +++ b/voc-datalake/lib/stacks/workspace-delete-worker.ts
-@@ -432,7 +432,7 @@
+@@ -438,7 +438,7 @@
    // M4's discard (-c discardWorkspace): no SSM grant at all. The paths carry no workspace segment, so IAM could not
    // hold one to default's id, and default's copies name only the deployment's own credentials, which a discard keeps
    // (sweeps.py `delete_engineering_agents`).
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/l
 ## Red
 
 ```
- ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 2915ms
+ ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 2727ms
    ❯ the voc-workspace-delete job with the engineering agents and -c discardWorkspace (4)
-     × deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 12ms
+     × deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 9ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -71,7 +71,7 @@ AssertionError: expected [ { …(3) } ] to strictly equal []
 +     "resource": "[{\"Fn::Join\":[\"\",[\"arn:\",{\"Ref\":\"AWS::Partition\"},\":ssm:us-east-1:111111111111:parameter/voc/engineering/*\"]]},{\"Fn::Join\":[\"\",[\"arn:\",{\"Ref\":\"AWS::Partition\"},\":ssm:us-east-1:111111111111:parameter/voc/engineering-token/*\"]]}]",
 +   },
 + ]
- ❯ lib/stacks/workspace-delete-worker.test.ts:609:74
+ ❯ lib/stacks/workspace-delete-worker.test.ts:612:74
 ```
 
 The failure is the test's own expectation, shown above.
@@ -81,19 +81,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 12ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 8ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 10ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -108,4 +108,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.528.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

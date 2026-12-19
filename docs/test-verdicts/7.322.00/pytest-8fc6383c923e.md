@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_an_event_naming_a_workspace_never_captures_the_deployments_reference
-digest: 82a38411770f65a40791fd7a7a4e7cd34e5752a05ddda53217cfd879b633dde2
+digest: f12c9efc7d5a153e5f326853564a4c6fc22b7ee765b3f41875f54b63b8078e97
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -46,14 +46,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The capture reads the reference in the deployment's scope whatever the event names. In the scratch tree:
+The capture reads the reference in the deployment's scope whatever the event names. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/design_capture/capture_worker.py b/voc-datalake/lambda/design_capture/capture_worker.py
-index 173a52497..a5c78ff8b 100644
 --- a/voc-datalake/lambda/design_capture/capture_worker.py
 +++ b/voc-datalake/lambda/design_capture/capture_worker.py
-@@ -331,7 +331,7 @@ def with_page_logo(design: dict | None, logo: PageLogo) -> dict | None:
+@@ -331,7 +331,7 @@
  
  def _target(deps: CaptureDeps, ref_id: object, workspace: WorkspaceScope | None) -> dict | None:
      """The website reference to capture, read in the scope the event names (another scope's id reads as none)."""
@@ -66,171 +65,39 @@ index 173a52497..a5c78ff8b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestAWorkspacesWebsiteReference.test_an_event_naming_a_workspace_never_captures_the_deployments_reference _
+collected 1 item
+voc-datalake/lambda/design_capture/test_design_capture_worker.py F       [100%]
 voc-datalake/lambda/design_capture/test_design_capture_worker.py:493: in test_an_event_naming_a_workspace_never_captures_the_deployments_reference
-    assert result == {'status': 'skipped'}
 E   AssertionError: assert {'status': 'ready'} == {'status': 'skipped'}
 E     
 E     Differing items:
 E     {'status': 'ready'} != {'status': 'skipped'}
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"bedrock_call_with_retry:965","message":"[BEDROCK] Attempt 1/1 for step 'design_logo_pick'","timestamp":"2026-12-11 12:00:00,442+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"bedrock_call_with_retry:969","message":"[BEDROCK] Calling client.converse(logo pick) for step 'design_logo_pick'...","timestamp":"2026-12-11 12:00:00,443+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"choose_logo:134","message":"Logo pick call failed: NotImplementedError","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"choose_logo:140","message":"Logo pick answer unusable; rules decide","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"choose_logo:142","message":"Logo picked","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","by":"head_icon","fallback":"touch-icon","candidates":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"record_outcome:809","message":"Design reference archived or removed before its refresh finished; outcome dropped","timestamp":"2026-12-11 12:00:00,514+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"run_capture:432","message":"Design capture finished","timestamp":"2026-12-11 12:00:00,515+0000","service":"test-voc","status":"ready","ref_id":"ref_0123456789ab","host":"kirocrew.dev","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:converse.py:965 [BEDROCK] Attempt 1/1 for step 'design_logo_pick'
-INFO     test-voc:converse.py:969 [BEDROCK] Calling client.converse(logo pick) for step 'design_logo_pick'...
-ERROR    test-voc:converse.py:1010 [BEDROCK] Unexpected error for step 'design_logo_pick' after 0.06s: NotImplementedError: The converse action has not been implemented
-Traceback (most recent call last):
-  File "<scratch>/voc-datalake/lambda/shared/converse.py", line 970, in bedrock_call_with_retry
-    result = call()
-  File "<scratch>/voc-datalake/lambda/shared/converse.py", line 470, in <lambda>
-    lambda: client.converse(**kwargs),
-            ~~~~~~~~~~~~~~~^^^^^^^^^^
-    return self._make_api_call(operation_name, kwargs)
-           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
-    return original(self, operation_name, api_params)
-    return func(*args, **kwargs)
-    http, parsed_response = self._make_request(
-                            ~~~~~~~~~~~~~~~~~~^
-        operation_model, request_dict, request_context
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-    return self._endpoint.make_request(operation_model, request_dict)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._send_request(request_dict, operation_model)
-           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    raise exception
-    responses = self._event_emitter.emit(event_name, request=request)
-    return self._emitter.emit(aliased_event_name, **kwargs)
-           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._emit(event_name, kwargs)
-           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-    response = handler(**kwargs)
-    response = self.process_request(request)
-    status, headers, body = method_to_execute(
-                            ~~~~~~~~~~~~~~~~~^
-        normalized_request,
-        ^^^^^^^^^^^^^^^^^^^
-        normalized_request.raw_url,
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        normalized_request.headers,
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-    return cls()._dispatch(*args, **kwargs)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-    return self.call_action()
-           ~~~~~~~~~~~~~~~~^^
-    raise NotImplementedError(f"The {action} action has not been implemented")
-NotImplementedError: The converse action has not been implemented
-ERROR    test-voc:converse.py:1020 [BEDROCK] Step 'design_logo_pick' failed after 1 attempts: The converse action has not been implemented
-Traceback (most recent call last):
-  File "<scratch>/voc-datalake/lambda/shared/converse.py", line 970, in bedrock_call_with_retry
-    result = call()
-  File "<scratch>/voc-datalake/lambda/shared/converse.py", line 470, in <lambda>
-    lambda: client.converse(**kwargs),
-            ~~~~~~~~~~~~~~~^^^^^^^^^^
-    return self._make_api_call(operation_name, kwargs)
-           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
-    return original(self, operation_name, api_params)
-    return func(*args, **kwargs)
-    http, parsed_response = self._make_request(
-                            ~~~~~~~~~~~~~~~~~~^
-        operation_model, request_dict, request_context
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-    return self._endpoint.make_request(operation_model, request_dict)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._send_request(request_dict, operation_model)
-           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    raise exception
-    responses = self._event_emitter.emit(event_name, request=request)
-    return self._emitter.emit(aliased_event_name, **kwargs)
-           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._emit(event_name, kwargs)
-           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-    response = handler(**kwargs)
-    response = self.process_request(request)
-    status, headers, body = method_to_execute(
-                            ~~~~~~~~~~~~~~~~~^
-        normalized_request,
-        ^^^^^^^^^^^^^^^^^^^
-        normalized_request.raw_url,
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        normalized_request.headers,
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-    return cls()._dispatch(*args, **kwargs)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-    return self.call_action()
-           ~~~~~~~~~~~~~~~~^^
-    raise NotImplementedError(f"The {action} action has not been implemented")
-NotImplementedError: The converse action has not been implemented
-WARNING  test-voc:logo_pick.py:134 Logo pick call failed: NotImplementedError
-INFO     test-voc:logo_pick.py:140 Logo pick answer unusable; rules decide
-INFO     test-voc:logo_pick.py:142 Logo picked
-INFO     test-voc:design_references.py:809 Design reference archived or removed before its refresh finished; outcome dropped
-INFO     test-voc:capture_worker.py:432 Design capture finished
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_an_event_naming_a_workspace_never_captures_the_deployments_reference
-============================== 1 failed in 0.62s ===============================
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `capture_worker.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
-
-============================== 1 passed in 0.48s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ## Reasons
@@ -243,3 +110,4 @@ voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
 - **runs_in_gate**: a `test_` method of a `Test` class in `lambda/design_capture/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

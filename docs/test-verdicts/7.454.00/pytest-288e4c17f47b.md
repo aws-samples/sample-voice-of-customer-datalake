@@ -1,12 +1,12 @@
 ---
 item: 7.454.00
 test: voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_cancel_settles_and_answers_touch_its_rows_only
-digest: 0e4c09bc55a22174221daa977b1769548539e7d1341e447f57d1aa6a8540d67e
+digest: eec36bcd2b77e352d55f247301d2173c7ab03f69283fc2975198d6044884cef2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -41,8 +41,6 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 -    return sum(settle_recipient(table, ask_id, str(row['person_id']), RCPT_CANCELLED, workspace=workspace)
 +    return sum(settle_recipient(table, ask_id, str(row['person_id']), RCPT_CANCELLED, workspace=None)
                 for row in rows if row.get('status') == RCPT_QUEUED)
- 
- 
 ```
 
 ## Red
@@ -55,11 +53,11 @@ E   AssertionError: assert {'per_0000000...03': 'queued'} == {'per_0000000...: '
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'per_0000000000000002': 'queued'} != {'per_0000000000000002': 'cancelled'}
 E     {'per_0000000000000003': 'queued'} != {'per_0000000000000003': 'cancelled'}
+E     {'per_0000000000000002': 'queued'} != {'per_0000000000000002': 'cancelled'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_cancel_settles_and_answers_touch_its_rows_only
-========================= 1 failed, 1 warning in 0.58s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -69,22 +67,20 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +88,4 @@ voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.454.00, for its own evaluator, as voc-eval's 00:05 split of train 31's moved entries by file has it: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.454.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

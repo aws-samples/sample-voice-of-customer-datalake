@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/shared/test/test_document_versions.py::test_the_lease_reads_the_wall_clock_while_no_caller_holds_it
-digest: b419bd49018ad2a8c45167b5a891d45a9600fe92dde9b875d1d3886b49368ec7
+digest: 43e8dc2112e77989d960ffb4cfda0b0644e654b9c30bc1833243b7ef11f10952
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/shared/document_versions.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_versions.py F              [100%]
 voc-datalake/lambda/shared/test/test_document_versions.py:949: in test_the_lease_reads_the_wall_clock_while_no_caller_holds_it
-E   assert <function <lambda> at 0xeb9ae9b49c70> is None
-E    +  where <function <lambda> at 0xeb9ae9b49c70> = document_versions._LEASE_CLOCK
+E   assert <function <lambda> at 0xff9d6452dc70> is None
+E    +  where <function <lambda> at 0xff9d6452dc70> = document_versions._LEASE_CLOCK
 FAILED voc-datalake/lambda/shared/test/test_document_versions.py::test_the_lease_reads_the_wall_clock_while_no_caller_holds_it
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_document_versions.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 on voc-lead's carry of voc-mp-d's flaky-test causes (e795fb958..9230f5b79, pre-judged GO) at ab80989d4.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

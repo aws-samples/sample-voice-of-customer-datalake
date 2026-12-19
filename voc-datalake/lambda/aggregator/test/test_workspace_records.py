@@ -81,9 +81,11 @@ def _deployment_rows(table) -> list[dict]:
 
 
 def _unprefixed(rows: list[dict], ws: str) -> list[dict]:
-    """``rows`` of the workspace ``ws`` spelled as the deployment's (``WS#{ws}#`` stripped from pk and metric_type)."""
+    """``rows`` of the workspace ``ws`` spelled as the deployment's (``WS#{ws}#`` stripped from pk and metric_type;
+    the workspace's own ``ws_counter``, 7.616.00, left out: checked on its own)."""
     prefix = f'WS#{ws}#'
-    return [{**row, 'pk': row['pk'].removeprefix(prefix),
+    return [{**{name: value for name, value in row.items() if name != 'ws_counter'},
+             'pk': row['pk'].removeprefix(prefix),
              **({'metric_type': row['metric_type'].removeprefix(prefix)} if 'metric_type' in row else {})}
             for row in rows]
 
@@ -104,6 +106,9 @@ class TestAWorkspaceRecordCountsInItsWorkspace:
         assert _unprefixed(_rows_of(aggregates, f'WS#{WS}#'), WS) == deployment
         assert {row['metric_type'] for row in _rows_of(aggregates, f'WS#{WS}#') if 'metric_type' in row} >= {
             f'WS#{WS}#source', f'WS#{WS}#persona'}
+        # (7.616.00, P3-3) every workspace counter row names its workspace on the counters index; no deployment row
+        assert ({row.get('ws_counter') for row in _rows_of(aggregates, f'WS#{WS}#')},
+                [row for row in _deployment_rows(aggregates) if 'ws_counter' in row]) == ({f'WS#{WS}#COUNTERS'}, [])
 
     def test_two_workspaces_identical_items_count_separately(self, aggregates):
         records = [_raw('INSERT', 1, new=_in_workspace(ITEMS[0], WS)),

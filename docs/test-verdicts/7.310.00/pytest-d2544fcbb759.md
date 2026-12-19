@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py::test_a_born_deployment_with_the_redact_seeds_profiles_row_gets_it_too
-digest: 30fc46e90a0fc9461b551cb62a94ebcbd00f7dc93b1b9ff996ef8e9d6b0590cb
+digest: 83e59494e0e6902cc30ddb128c33ba8dfe9420fa75551b81c9c328bd65ee16d8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     - written
 E     + windows_in_profiles
 FAILED voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py::test_a_born_deployment_with_the_redact_seeds_profiles_row_gets_it_too
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `retention_defaults_born.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/custom_resources/test/test_retention_defaults_born.py . [100
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.310.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

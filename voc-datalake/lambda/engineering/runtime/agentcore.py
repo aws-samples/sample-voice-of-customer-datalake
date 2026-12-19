@@ -261,7 +261,8 @@ class AgentCoreRuntime:
 
     def status(self, vm: RuntimeSession) -> AgentStatus:
         report = bounded_status(self._invoke(vm, {'op': 'status'}))
-        return AgentStatus(step=report['step'], recent_tools=tuple(report['recent_tools']), tokens=report['tokens'])
+        return AgentStatus(step=report['step'], recent_tools=tuple(report['recent_tools']), tokens=report['tokens'],
+                           model_fallback=report.get('model_fallback'))
 
 
 def runtimes_from(raw: str | None) -> dict[str, dict[str, str]]:

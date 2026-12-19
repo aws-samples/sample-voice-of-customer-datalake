@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_the_report_names_no_key_id_or_value
-digest: eb758c823509b2cd2ba906c89ee049bc61747479784dfddd1558ba58c0636261
+digest: 9c6b3ed01f932e492b347b9b7725bc2f09cb90b08daa5bfae4d1afae45fb9ed1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the report calls a scan that read to the end partial and one stopped by its page cap complete
+The report calls a scan that read to the end partial and one stopped by its page cap complete.
 
 ```diff
 diff --git a/voc-datalake/scripts/projects/scan_projects_ttl.py b/voc-datalake/scripts/projects/scan_projects_ttl.py
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/scripts/projects/scan_projects_ttl.py b/voc-datalake/s
 -    lines.append(f'total: {total} rows with a ttl' + (' (partial: --max-pages reached)' if partial else ''))
 +    lines.append(f'total: {total} rows with a ttl' + (' (partial: --max-pages reached)' if not partial else ''))
      return '\n'.join(lines)
- 
- 
 ```
 
 ## Red
@@ -58,7 +56,7 @@ E
 E     - total: 8 rows with a ttl
 E     + total: 8 rows with a ttl (partial: --max-pages reached)
 FAILED voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_the_report_names_no_key_id_or_value
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -68,12 +66,6 @@ After `scan_projects_ttl.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
 ========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
@@ -83,7 +75,11 @@ voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
 ========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
 
 ## Reasons
 
@@ -94,3 +90,4 @@ voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.552.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

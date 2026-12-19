@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_taker_that_will_not_try_again_is_refused_unmarked
-digest: 821d91a0145ca40e0daafef2a34ad995f858a3531d35d4550d976c677bf55467
+digest: 04b50628abe83e68c0da9ae8a25bbe3a9cf0eec0156bfe73eebfd46b11ddb2be
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_lock.py` line 85, one condition changed: `if mark:` becomes `if no
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -83,7 +83,7 @@
+@@ -84,7 +84,7 @@
              ReturnValues='ALL_OLD')
      except ClientError as error:
          if is_conditional_check_failure(error):
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py F                 [100%]
 voc-datalake/lambda/shared/test/test_migration_lock.py:209: in test_a_taker_that_will_not_try_again_is_refused_unmarked
 E   AssertionError: assert 'erasure-run-1' is None
-E    +  where 'erasure-run-1' = <function wanted at 0xf12c23172ae0>(dynamodb.Table(name='voc-aggregates'), datetime.datetime(2026, 12, 5, 12, 0, tzinfo=datetime.timezone.utc))
-E    +    where <function wanted at 0xf12c23172ae0> = lock.wanted
+E    +  where 'erasure-run-1' = <function wanted at 0xe425138df690>(dynamodb.Table(name='voc-aggregates'), datetime.datetime(2026, 12, 5, 12, 0, tzinfo=datetime.timezone.utc))
+E    +    where <function wanted at 0xe425138df690> = lock.wanted
 FAILED voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_taker_that_will_not_try_again_is_refused_unmarked
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -67,7 +67,13 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
@@ -75,14 +81,6 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
 ========================= 1 passed, 1 warning in 0.48s =========================
 ```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
-```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.344.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

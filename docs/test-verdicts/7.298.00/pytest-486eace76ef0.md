@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_version_lives_under_its_own_keys
-digest: 3f96ad7bcbfe4cc4efa9e1a8c626f49c6a2effdb5669f69ca2c923afab2a2111
+digest: c45df9947ec234b1926e18bb0a3054a8e0535bc588312f81d7e73bec7072d132
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: ('FEEDBACK_FORM', 'FORM#pf_d22eae15dc09d47b') != ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FEEDBACK_FORM', 'FORM#pf_d22eae15dc09d47b')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_version_lives_under_its_own_keys
-========================= 1 failed, 1 warning in 0.70s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `prototype_pins.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19), for its own evaluator, voc-eval3: train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

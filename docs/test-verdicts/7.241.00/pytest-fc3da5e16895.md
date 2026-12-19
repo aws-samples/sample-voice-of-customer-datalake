@@ -1,12 +1,12 @@
 ---
 item: 7.241.00
 test: voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one[viewer]
-digest: fbe98e23c97933664497954cadafebf20bb29a0b58122cd26313859b549389ab
+digest: 8f52e030be38c8c785067cfd7128097ba6895efd0ac7dcbb27963a047f8d3423
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E   AssertionError: assert 0 == 1
 E    +  where 0 = len([])
 E    +    where [] = _rows(dynamodb.Table(name='workspaces'))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one[viewer]
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 1.64s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one[viewer]
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -85,5 +85,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::te
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/173 on voc-lead's carry of voc-mp-d's 6e0b3473a as 7.259.00 (tree cd6aa5ad, at 66e4308c9), the first record of this test, registered under 7.241.00.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.241.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

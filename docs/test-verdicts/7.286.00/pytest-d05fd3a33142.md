@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-digest: ebed0e55dfb7b2887bf5b290471452c440665b3dc6a827f8fcf8707546cea695
+digest: 67029619e77eef651ff416f928a83671a4160c149f0950b08ce9c82d4314f8d9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1391: in test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
 E   AssertionError: assert None == 'incomplete'
-E    +  where None = <function gap_check at 0xf89ad957ba00>(dynamodb.Table(name='projects'))
-E    +    where <function gap_check at 0xf89ad957ba00> = <module 'switch_projects' from 'voc-datalake/scripts/projects/switch_projects.py'>.gap_check
+E    +  where None = <function gap_check at 0xed0f2794fe20>(dynamodb.Table(name='projects'))
+E    +    where <function gap_check at 0xed0f2794fe20> = <module 'switch_projects' from 'voc-datalake/scripts/projects/switch_projects.py'>.gap_check
 E    +      where <module 'switch_projects' from 'voc-datalake/scripts/projects/switch_projects.py'> = <module 'migrate_default' from 'voc-datalake/scripts/workspaces/migrate_default.py'>.s0
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-========================= 1 failed, 1 warning in 0.63s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `switch_projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 4eb4d7caf, tree a3f42673), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda): train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.208.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_queue_urls_region_is_read_from_it
-digest: 2825697ed9165c4262ba18c593d28d1bebf5343b3451f0c27be118bb1a099af0
+digest: 07ea2b43d4c1a2cd1f660f3e6c86797e69f710aa6be768e282fdc708b51e7b32
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -57,10 +57,10 @@ ___________________ test_a_queue_urls_region_is_read_from_it ___________________
     assert script.queue_region(url) is None, url
 E   AssertionError: https://sqs.not-a-region.amazonaws.com/1/q
 E   assert 'not-a-region' is None
-E    +  where 'not-a-region' = <function queue_region at 0xf83f9330d850>('https://sqs.not-a-region.amazonaws.com/1/q')
-E    +    where <function queue_region at 0xf83f9330d850> = <module 'redrive_csv_links' from '<scratch>/voc-datalake/scripts/retention/redrive_csv_links.py'>.queue_region
+E    +  where 'not-a-region' = <function queue_region at 0xfb8bd9f28040>('https://sqs.not-a-region.amazonaws.com/1/q')
+E    +    where <function queue_region at 0xfb8bd9f28040> = <module 'redrive_csv_links' from '<scratch>/voc-datalake/scripts/retention/redrive_csv_links.py'>.queue_region
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_queue_urls_region_is_read_from_it
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 1.74s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_queue_urls_region_is_read_from_it
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.73s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.p
   tables, not values the script computed.
 - **stable_3x**: three green runs, each alone. The clock is injected (no sleep, no wall-clock limit).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

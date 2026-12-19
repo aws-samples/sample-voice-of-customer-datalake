@@ -198,6 +198,19 @@ export function grantKiroListing(role: iam.IRole, agentsTable: dynamodb.ITable):
 }
 
 /**
+ * (7.616.00) A run's first start reads the stored Kiro key's listed models where a judgement seat runs on Kiro with
+ * "Use Fable for the judgement seats" on (lambda/engineering/judgement_fable.py): `GetItem` on `KIRO_LISTING#*` only
+ * (the key's row and the listing's lock are `SETTINGS#engineering`'s, which the start already reads). On the start
+ * function's role alone: the runtime's role holds only its PutItem there (voc-lead's 2026-12-18 09:52).
+ */
+export function grantKiroListingReads(role: iam.IRole, agentsTable: dynamodb.ITable): void {
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'KiroListingReads', actions: ['dynamodb:GetItem'], resources: [agentsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [KIRO_LISTING_PARTITIONS] } },
+  }));
+}
+
+/**
  * 7.51.00, on the runtime's role: a run's row in its month's runs list kept current at its end (runtime/runs.py
  * RunStore._listed: GetItem and UpdateItem of those partitions only), and a child run's seeds (`seed_restart`:
  * lambda/engineering/runtime/restart.py): the parent's working trees read (its agents' checkpoint and submitted

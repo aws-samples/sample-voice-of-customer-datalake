@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py::TestToolGating::test_the_engineering_tools_follow_the_engineering_scope[engineering_run_get]
-digest: 0de67786974b082342e6f44eb672d9e0efa779b56e6c11463a75331158ad9c2c
+digest: 7e7b855ecdc6df018caea6349f1490ce8da2510e3b36958be5c1aa954a45bca9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -68,22 +68,20 @@ After `mcp_global_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py .       [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -23,12 +23,13 @@ from typing import Any, Final
 
 from shared import deployment_freeze, deployment_freeze_routes
 from shared.agents_gate import require_agents_admin
+from shared.engineering_agents import require_engineering_on
 from shared.engineering_workspace import engineering_scope
 from shared.exceptions import ConflictError
 from shared.project_access import Caller, claims_from_event, delegated_op_allowed
 from shared.project_gate import caller_from_event, require_admin_caller
 
-__all__ = ['require_engineering_admin']
+__all__ = ['require_engineering_admin', 'require_engineering_admin_name']
 
 #: The methods that read: a write resolves the caller's role strongly consistent (``fresh``), a read from the cache.
 _READS: Final = frozenset({'GET', 'HEAD', 'OPTIONS'})
@@ -53,3 +54,13 @@ def require_engineering_admin(event: Mapping[str, Any], *, op: str | None = None
                             code=deployment_freeze.MOVED_INTO_DEFAULT_CODE)
     require_agents_admin(event, context)
     return caller
+
+
+def require_engineering_admin_name(event: Mapping[str, Any]) -> str:
+    """The name an engineering write is stored and audited under (the Kiro key's and the judgement seats' routes,
+    7.615.00 and 7.616.00): 404 while the engineering agents are off, before the caller is checked
+    (``require_engineering_on``), then the engineering gate (``require_engineering_admin``: 403 for anyone else); the
+    caller's username, else its subject."""
+    require_engineering_on()
+    caller = require_engineering_admin(event)
+    return caller.username or caller.subject

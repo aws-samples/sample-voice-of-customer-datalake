@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_build_never_reads_the_freeze
-digest: 37d5b3ad56005b5ed191a2368b0ef4120c1bb69fac191bd4719aa0b9ef79588d
+digest: d4ce7cc9e66b244072807eef2a12cd44537d2a328da9bf88914b21bc0cf4672b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ _____________________ test_a_build_never_reads_the_freeze ______________________
 E   AssertionError: Expected 'deployment_frozen' to not have been called. Called 1 times.
 E   Calls: [call(dynamodb.Table(name='workspaces')), call().__bool__()].
 FAILED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_build_never_reads_the_freeze
-============================== 1 failed in 0.25s ===============================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_build_never_reads_the_freeze
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -86,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.378.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.378.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.378.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-digest: eac1fcf60d44a77d9e99daebd128725723712799a86bc450143edab090ba3f0e
+digest: b0f725daeb66fce6a22e315abe9c9ea57da3e2b6e6f3b45816d94af4edb89943
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the participant_tokens entry runs after the participants entry (which drops the index), so the order assertion fails and a whole delete leaves the tokens
+The participant_tokens entry runs after the participants entry (which drops the index), so the order assertion fails and a whole delete leaves the tokens.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1585,9 +1585,9 @@
+@@ -1980,9 +1980,9 @@
      # LAST, so a stopped sweep resumes from it (a project's links to them went with its partition, above). Keys only.
      # The workspace's tokens (7.480.00): each one its index lists released (deployment-wide rows naming the
      # workspace, each only while it does), then its index row; before the participants entry drops the index.
@@ -52,63 +52,39 @@ diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-______ test_the_token_sweep_runs_before_the_participants_index_is_dropped ______
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py F [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:93: in test_the_token_sweep_runs_before_the_participants_index_is_dropped
-    assert names.index('participant_tokens') < names.index('participants')
 E   AssertionError: assert 29 < 28
-E    +  where 29 = <built-in method index of list object at 0xfac45bc55700>('participant_tokens')
-E    +    where <built-in method index of list object at 0xfac45bc55700> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
-E    +  and   28 = <built-in method index of list object at 0xfac45bc55700>('participants')
-E    +    where <built-in method index of list object at 0xfac45bc55700> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
-=========================== short test summary info ============================
+E    +  where 29 = <built-in method index of list object at 0xed0805ac0e80>('participant_tokens')
+E    +    where <built-in method index of list object at 0xed0805ac0e80> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+E    +  and   28 = <built-in method index of list object at 0xed0805ac0e80>('participants')
+E    +    where <built-in method index of list object at 0xed0805ac0e80> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-============================== 1 failed in 0.13s ===============================
+========================= 1 failed, 1 warning in 0.13s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `sweeps.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 0.10s ===============================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 0.10s ===============================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 0.10s ===============================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ## Reasons
@@ -122,3 +98,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

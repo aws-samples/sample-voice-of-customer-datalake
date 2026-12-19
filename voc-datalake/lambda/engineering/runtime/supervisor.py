@@ -31,7 +31,7 @@ A run whose coordinator finished with nothing of it live ends done when its flow
 otherwise (7.71.02, ``_coordinator_done``): at its flow's decision point when it waits at one (7.71.04), and never while
 a person's Resume may still launch its next coordinator. A session that ends, or is continued, has its harness's
 status read once more first (7.71.02, ``_last_count``), so the tokens it used since the tick before are counted, the
-caps' too.
+caps' too (and, 7.616.00, a model fallback it reported since is kept on its row: ``fallback_seen``).
 
 ``signal`` is the server side of the run monitor's controls: Save (checkpoint now), Pause (checkpoint, then
 held for a person), Resume (a held agent continued from its checkpoint; refused for a stopped run or a spent
@@ -50,14 +50,16 @@ import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Final
+from typing import Any, Final
 
 from engineering.runtime.caps import SESSION_LIFE_SECONDS, Timings
 from engineering.runtime.checkout import checkout_commands, checkout_paths, step_name
 from engineering.runtime.checkpoints import CheckpointReader
-from engineering.runtime.harness_switch import is_kiro
+from engineering.runtime.harness.model_choice import FALLBACK, FALLBACK_WHYS
+from engineering.runtime.harness_switch import argv_model, is_kiro
 from engineering.runtime.interface import (
     AgentRuntime,
+    AgentStatus,
     CacheMount,
     Command,
     ExecResult,
@@ -133,6 +135,24 @@ def held_because(point: str) -> str:
     if point == BUDGET_POINT:
         return 'The run reached its budget: checkpoint and pause.'
     return f'The run waits for a person to decide at {point}: checkpoint and pause.'
+
+
+def fallback_seen(session: AgentSession, status: AgentStatus | None) -> dict[str, dict[str, Any]]:
+    """(7.616.00) The inspection data's ``model_fallback`` when its harness reports one now: its own (the models, why,
+    the turn) and the continuation it came in. Nothing otherwise, so the one already kept stays: a continuation is a
+    new harness, which starts on the session's own model again and reports none until it falls back too. The report
+    is in the agent's home, which the session may write: one is kept only where it names the session's own model (its
+    launch's ``--model``), that model's ``FALLBACK`` and one of ``FALLBACK_WHYS``, so the page only ever names the
+    platform's own pair and why."""
+    fallback = None if status is None else status.model_fallback
+    if fallback is None:
+        return {}
+    own = argv_model(session.harness)
+    if fallback.get('from') != own or fallback.get('to') != FALLBACK.get(own):
+        return {}
+    if fallback.get('why') not in FALLBACK_WHYS:
+        return {}
+    return {'model_fallback': {**fallback, 'continuation': session.continuation}}
 
 
 class SessionCallFailed(RuntimeError):
@@ -653,6 +673,7 @@ class Supervisor:
             'microvm_age': now - session.started_at,
             'stuck_why': (f'no progress for {(now - last_progress) // 60} minutes'
                           if session.asked_at is not None and last_progress is not None else ''),
+            **fallback_seen(session, status),
         }
         return self._save(replace(session, inspect=inspect,
                                   tokens=session.reported(status.tokens) if status else session.tokens,
@@ -984,11 +1005,12 @@ class Supervisor:
                                   **self._counted(session, now), last_tick_at=now))
 
     def _last_count(self, session: AgentSession) -> AgentSession:
-        """The session's tokens with its harness's last report (7.71.02), read before its session ends: a harness
-        that exits between two ticks was never read after its last calls (``_observe`` reads only a session still
-        working), and the first live Bug fixer run counted about half of its 858k tokens so, its caps and its health
-        message too. Only a session whose harness started and that runs (a held one runs nothing since it was read);
-        a read that fails is logged and the tokens stay as last read, never keeping the session from its end."""
+        """The session's tokens (and, 7.616.00, its model fallback: ``fallback_seen``) with its harness's last report
+        (7.71.02), read before its session ends: a harness that exits between two ticks was never read after its last
+        calls (``_observe`` reads only a session still working), and the first live Bug fixer run counted about half of
+        its 858k tokens so, its caps and its health message too. Only a session whose harness started and that runs
+        (a held one runs nothing since it was read); a read that fails is logged and the tokens stay as last read,
+        never keeping the session from its end."""
         if session.status not in WITH_SESSION or session.harness_at is None or session.suspended:
             return session
         try:
@@ -997,7 +1019,8 @@ class Supervisor:
             logger.exception('engineering supervisor: a session\'s last tokens could not be read',
                              extra={'run_id': session.run_id, 'agent_id': session.agent_id})
             return session
-        return replace(session, tokens=session.reported(status.tokens))
+        return replace(session, tokens=session.reported(status.tokens),
+                       inspect={**session.inspect, **fallback_seen(session, status)})
 
     def _retry_stop(self, session: AgentSession, now: int) -> AgentSession:
         """Stop again a session whose stop failed; its time since the last tick is counted either way."""

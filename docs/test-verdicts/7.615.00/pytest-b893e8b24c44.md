@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_registry_kiro.py::test_a_roles_own_card_says_the_same
-digest: fd8155c8a4355f9336f123983a86e734716bd54fb7203260dbd6f33fe7065203
+digest: c5429ef354853a0a723e2eebc806884138b6d970c2c243e522ac79971574f5a4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ The backup before the main (my pre-judge's break t615d2 m2). In the scratch tree
 
 ```
 _____________________ test_a_roles_own_card_says_the_same ______________________
-<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_registry_kiro.py:68: in test_a_roles_own_card_says_the_same
+<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_registry_kiro.py:70: in test_a_roles_own_card_says_the_same
     assert (status, kiro.get('main'), kiro.get('backup')) == (200, SONNET, OPUS)
 E   AssertionError: assert (200, 'claude...e-sonnet-5.5') == (200, 'claude...ude-opus-5.5')
 E     
 E     At index 1 diff: 'claude-opus-5.5' != 'claude-sonnet-5.5'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_registry_kiro.py::test_a_roles_own_card_says_the_same
-============================== 1 failed in 2.14s ===============================
+============================== 1 failed in 2.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_registry_kiro.py::test_a_roles_own_card_says_the_same
-============================== 1 passed in 2.10s ===============================
+============================== 1 passed in 2.04s ===============================
 ```
 
 ```
-============================== 1 passed in 2.24s ===============================
+============================== 1 passed in 2.06s ===============================
 ```
 
 ```
-============================== 1 passed in 2.30s ===============================
+============================== 1 passed in 2.12s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_registry_k
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1189,6 +1189,8 @@
     },
     "kiroPick": "Sur Kiro : {{main}}, secours {{backup}}",
     "kiroMainOnly": "Sur Kiro : {{main}} (son modèle de secours n'est pas listé)",
+    "kiroNoKey": "Sur Kiro : aucune clé Kiro n'est enregistrée, le rôle s'exécute donc sur le harnais natif",
+    "kiroNotYetListed": "Sur Kiro : les modèles de cette clé n'ont pas encore été récupérés, le rôle s'exécute donc sur le harnais natif",
     "kiroNotListed": "Sur Kiro : ni {{main}} ni {{backup}} ne figurent dans la liste de cette clé, il tourne donc sur le harnais natif"
   },
   "search": {

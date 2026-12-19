@@ -233,6 +233,8 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_engineering_kiro_routes.py': (_ENGINEERING, frozenset({
         'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh',
     })),
+    # (7.616.00) "Use Fable for the judgement seats": the deployment's, as the roles' models.
+    'agents_engineering_judgement_routes.py': (_ENGINEERING, frozenset({'PUT /agents/engineering/judgement-fable'})),
     'agents_engineering_token_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/token-connections', 'PUT /agents/engineering/connections/<connection_id>/token',
     })),
@@ -390,6 +392,9 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
         "the engineering agents' Kiro API key (its SSM parameter, SETTINGS#engineering / KIRO_KEY and KIRO_MODELS, "
         "and its listings' KIRO_LISTING# rows), the deployment's, scope-free", 'voc-agents', 'deployment_settings',
         'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh'),
+    'agents_engineering_judgement_routes.py': _place(
+        "the judgement seats' Fable setting (SETTINGS#engineering / JUDGEMENT_FABLE), the deployment's, scope-free",
+        'voc-agents', 'deployment_settings', 'PUT /agents/engineering/judgement-fable'),
     'mcp_oauth_routes.py': {
         **_place('the client registration answers a pre-registered client', OUTSIDE, 'nothing_stored',
                  'POST /oauth/register'),

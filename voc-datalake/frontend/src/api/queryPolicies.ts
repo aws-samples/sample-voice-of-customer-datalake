@@ -104,6 +104,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'engineering-knowledge': 'live', // (7.52.00) the setup guide's Knowledge and Tenets reviews: versions a run drafts and a person decides
   'engineering-registry': 'config', // (7.52.00) the Registry's cards (a release, or an administrator making a card, changes them)
   'engineering-kiro': 'config', // (7.615.00) the Kiro key's state and listing (an administrator storing or removing it changes it)
+  'engineering-judgement-fable': 'config', // (7.616.00) "Use Fable for the judgement seats" (an administrator's switch)
   'engineering-templates': 'config', // (7.52.00) a template's source text from the bundle (a release changes it)
   'engineering-github-apps': 'config', // Agents → Connections → Connect GitHub: the deployment's GitHub Apps (change only when an administrator changes them)
   'engineering-public-repositories': 'standard', // (7.57.00) Add a public repository: GitHub's answer to the picker's search (stars and pushes move meanwhile)

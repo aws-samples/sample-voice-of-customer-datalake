@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_failed_read_of_the_mark_raises_never_read_as_no_mark
-digest: 998eff93b3c6c48e6d28e641483efc4286cf2fa08fcd98a2836a207ab23b3029
+digest: 2265f19527976df8b0bd85bd778edaebedbe7e03db8a60f70a8a35655fac2677
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A mark that cannot be read is taken for no mark.
 diff --git a/voc-datalake/lambda/shared/migration_mark.py b/voc-datalake/lambda/shared/migration_mark.py
 --- a/voc-datalake/lambda/shared/migration_mark.py
 +++ b/voc-datalake/lambda/shared/migration_mark.py
-@@ -30,7 +30,10 @@
+@@ -31,7 +31,10 @@
  def marked_workspace(workspaces: Any) -> str | None:
      """The workspace the mark names (``migrated_to``), else None (no mark, or one naming no workspace id): one strongly
      consistent GetItem of its key, ``MARK_READ_ATTRIBUTES`` only. A failed read raises (never read as no mark)."""
@@ -56,8 +56,6 @@ diff --git a/voc-datalake/lambda/shared/migration_mark.py b/voc-datalake/lambda/
 +    except Exception:
 +        ws = None
      return ws if isinstance(ws, str) and is_workspace_id(ws) else None
- 
- 
 ```
 
 ## Red
@@ -68,7 +66,7 @@ voc-datalake/lambda/shared/test/test_migration_mark.py F                 [100%]
 voc-datalake/lambda/shared/test/test_migration_mark.py:95: in test_a_failed_read_of_the_mark_raises_never_read_as_no_mark
 E   Failed: DID NOT RAISE ClientError
 FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_failed_read_of_the_mark_raises_never_read_as_no_mark
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -78,22 +76,20 @@ After `migration_mark.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -105,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.460.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -479,12 +479,13 @@ def requested_model(body: Mapping[str, Any]) -> str:
     (``agents_handler``'s start routes and ``parse_restart``; ``model_choices.check``: ``auto``, ``opus``, ``sonnet``,
     ``haiku`` or another model id, and a Bedrock model this deployment grants and prices while a role runs on the
     native harness), '' for each role's own; 400 otherwise. The run's start checks it again."""
-    from engineering.model_choices import check
+    from engineering.model_choices import check, request_env
     from engineering.runtime.harness.model_choice import ModelChoiceError
     from engineering.runtime.harness_switch import KIRO_ROLES
 
     try:
-        return check(body.get('model'), KIRO_ROLES, os.environ)
+        # (7.616.00: the Fable retention record read for this request, model_choices.request_env)
+        return check(body.get('model'), KIRO_ROLES, request_env())
     except ModelChoiceError as refused:
         raise ValidationError(str(refused)) from None
 

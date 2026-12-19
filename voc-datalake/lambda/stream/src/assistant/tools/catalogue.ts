@@ -73,7 +73,7 @@ export function buildCatalogue(deps: ToolDeps): AssistantToolDefinition[] {
     ...createMemoryClientTools(),
     ...createAgentsClientTools(),
     ...createCompanyClientTools(),
-    ...createPlanClientTools(catalogue),
+    ...createPlanClientTools(catalogue, deps),
     ...createPlanWriteClientTools(),
     ...createPrototypeDraftClientTools(),
     ...createPrototypeWalkthroughClientTools(),

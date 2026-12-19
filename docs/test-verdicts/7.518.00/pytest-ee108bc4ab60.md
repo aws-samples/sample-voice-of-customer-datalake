@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_delete_that_is_not_a_discard_never_touches_the_lock
-digest: e480053d213f2722b2ae785f14cbb5fb5bfd9a4394add968a93f0ff2575aa197
+digest: 06d73fe5302a541672b1eded17d9f20ed7662710b6ca6ca77826c481cc883360
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -54,15 +54,17 @@ diff --git a/voc-datalake/lambda/jobs/workspace_delete/discard_lock.py b/voc-dat
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py F         [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py:227: in test_a_delete_that_is_not_a_discard_never_touches_the_lock
-E   AssertionError: assert {'pk': 'MIGRA...6+00:00', ...} == {}
+E   AssertionError: assert {'pk': 'MIGRA...2+00:00', ...} == {}
 E     
 E     Left contains 5 more items:
 E     {'job_id': 'migration-discard-x',
-E      'locked_at': '2026-12-11T12:00:03.491306+00:00',
+E      'locked_at': '2026-12-19T12:00:03.249472+00:00',
 E      'pk': 'MIGRATION#lock',
-E      'released_at': '2026-12-11T12:00:03.942329+00:00',
+E      'released_at': '2026-12-19T12:00:03.691341+00:00',
 E      'sk': 'LOCK'}
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_delete_that_is_not_a_discard_never_touches_the_lock
+========================= 1 failed, 1 warning in 3.81s =========================
 ```
 
 ## Green
@@ -72,22 +74,20 @@ After `discard_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 2.29s =========================
+========================= 1 passed, 1 warning in 2.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 2.36s =========================
+========================= 1 passed, 1 warning in 2.13s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 2.24s =========================
+========================= 1 passed, 1 warning in 2.11s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +96,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

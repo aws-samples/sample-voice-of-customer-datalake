@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
-digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
+digest: f57ffe0426d5605a88d9cefa1f028b55560ad030492299f4653497f07f370588
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ab314f6812627aaad5376a2c10408a43b9527db3
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ ______ test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight _______
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:451: in test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
     assert world.slept_before_reread == 900 + 2 * script.cutover.CACHE_SECONDS
 E   AssertionError: assert 930 == (900 + (2 * 30))
-E    +  where 930 = <shared.test.test_migrate_rollback.Rollback object at 0xfb7729acd940>.slept_before_reread
+E    +  where 930 = <shared.test.test_migrate_rollback.Rollback object at 0xffaadf629940>.slept_before_reread
 E    +  and   30 = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.CACHE_SECONDS
 E    +    where <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'> = <module 'migrate_rollback' from '<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py'>.cutover
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
-============================== 1 failed in 1.91s ===============================
+============================== 1 failed in 1.77s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight
-============================== 1 passed in 1.88s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ```
-============================== 1 passed in 1.85s ===============================
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-============================== 1 passed in 1.80s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

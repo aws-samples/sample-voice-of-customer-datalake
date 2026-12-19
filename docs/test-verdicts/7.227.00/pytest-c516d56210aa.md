@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_a_count_cached_for_one_scope_is_never_another_scopes
-digest: ec237b254eed54902e4e60d39ce9409ad37bd9d87f256ea0dd6e263c3eed540d
+digest: 82f1c4b85df6c238c5f878f732c8aa30963acc083a56486b0482000b4e326dc1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/lambda/shared/persona_feedback_preview.py b/voc-datala
 -    if workspace is not None:
 -        entry['workspace'] = workspace.ws
      return json.dumps(entry, sort_keys=True, default=str)
- 
- 
 ```
 
 ## Red
@@ -58,7 +56,7 @@ E
 E     At index 1 diff: 2 != 1
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_a_count_cached_for_one_scope_is_never_another_scopes
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -68,22 +66,20 @@ After `persona_feedback_preview.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +93,4 @@ voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.227.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

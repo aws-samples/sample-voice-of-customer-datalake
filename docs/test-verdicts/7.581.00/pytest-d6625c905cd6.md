@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_skips_reason_and_words_name_the_move_or_else_the_freeze[moved]
-digest: 454e382731c49489c2edd516b2f1d6ec1609f93b794ff0b90397bab677bf3965
+digest: 48399351a7f53d457d62a5bbf73e6bcd8594af89fadefe67005bf916820b9c04
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ E
 E     At index 1 diff: "the migration's freeze is set" != 'the deployment moved into default'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_skips_reason_and_words_name_the_move_or_else_the_freeze[moved]
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_skips_reason_and_words_name_the_move_or_else_the_freeze[moved]
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 1.18s ===============================
 ```
 
 ```
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_branch.py::
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

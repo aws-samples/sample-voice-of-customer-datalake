@@ -1,12 +1,12 @@
 ---
 item: 7.425.00
 test: voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs
-digest: c042048fad5183e6fca2b90553043f61eafbd653236900c282cddff35c7cab07
+digest: 263044d4e35eec765e0f37bc8fa5a8019015d8e15c267b8d81fceeeab2c67d9f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ _______ test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs _______
 E   AssertionError: assert 'job_runs' in ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', ...)
 E    +  where ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', ...) = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.WORK
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs
-============================== 1 failed in 0.47s ===============================
+============================== 1 failed in 1.34s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ## Reasons
@@ -83,4 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::tes
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (WORK gained 'engineering_runs' and 'voice_sessions'; only 'job_runs' is dropped (line 96)); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

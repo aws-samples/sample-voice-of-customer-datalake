@@ -18,6 +18,536 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.616.00] - 2026-12-19
+
+A deployment administrator can run the six judgement seats on Fable 5.2, off by default and only where the account's
+retention allows it; native Fable's follow-ups: the run and start dialogs grey Fable with the reason, the Agents API
+reads the retention record at request time, every model the deployment grants is held to the list checked under
+aws_review, readiness names Fable's model agreement, and a session's model fallback shows outside its transcript. A
+workspace's delete now removes every counter it wrote, whatever happened to its items. In a workspace with no reviews,
+the plan imports them first, and a PR/FAQ or PRD is no longer written from no review at all. The Kiro CLI card and
+each role's Kiro line say what they know.
+
+### Fixed (a workspace's counters outlived its delete)
+
+- **A workspace's hard delete now removes every metric counter of the workspace, whatever its items.** The delete's
+  sweep found a workspace's counters only through its stored items, its configured categories and dimensions, and the
+  metric-type index. A counter no stored item named any more stayed after `completed`: a free-text subcategory whose
+  items were erased, or a category an item had left (rows at 0, which carry no TTL). Seen twice on a test deployment,
+  after a category change and after a source erasure.
+  - The aggregator now sets `ws_counter` = `WS#{ws}#COUNTERS` on each workspace counter it writes, the counters and
+    the running averages alike. A new sparse, keys-only index on voc-aggregates, `gsi2-by-workspace-counter`
+    (`ws_counter`, `pk`), lists them. Being keys only, it is written once per new row, never on an increment. A
+    deployment's rows carry none.
+  - The delete's counter stage reads that index for the workspace, a page at a time (stage `ws`, after the metric
+    types), beside what it read before. Its role may Query that index for the workspace's partitions alone.
+  - **Upgrade note: run `scripts/retention/backfill_ws_counter.py` once after the deploy** (docs/deployment.md,
+    "Upgrading to 7.616.00"). Rows written before 7.616.00 carry no `ws_counter`: until it runs, a workspace
+    deleted keeps such a counter whose items are gone, at 0 as before. It costs one keys-only Scan of
+    voc-aggregates and one conditional UpdateItem per row it sets; dry by default.
+- **Tests:**
+  - `test_sweeps.py`:
+    - a free-text subcategory and a category whose items were erased go with the workspace;
+    - an old category's counters at 0, after its item moved, go too;
+    - another workspace's and the deployment's stay.
+    - All three were red before.
+  - `test_families.py` seeds the new family.
+  - `test_backfill_ws_counter_script.py` (moto, both indexes): a dry run counts and writes nothing; the backfill
+    sets each workspace's rows and no deployment or other row, the workspace counters index then listing them
+    as the delete reads it; a second run sets nothing; a row set between the Scan and the write is skipped.
+  - `test_workspace_records.py`: every workspace counter row carries its `ws_counter`, and no deployment row does.
+  - `core-aggregates-counters-index.test.ts`: the index is keys only.
+  - `workspace-delete-worker.test.ts`: the delete's one Query on it.
+
+### Fixed (the Kiro CLI card)
+
+- **Each role's Kiro line says why it runs on the native harness:** no Kiro key stored, a key whose models have not
+  been listed yet, or a listing that names neither of its models (it said "this key's list" with no key at all).
+- **The Kiro CLI card reads the Registry again when a listing ends,** so each role's Kiro line shows its new pick;
+  tenet 7's gap row names the card's 15-second poll, only while a listing is under way.
+
+### Added ("Use Fable for the judgement seats")
+
+- **Use Fable for the judgement seats** (Agents → Registry; `GET` and `PUT /agents/engineering/judgement-fable`,
+  `engineering/judgement_fable.py`; the owner's 2026-12-18 answer). It's a deployment
+  administrator's switch through the engineering gate, audited, and off by default.
+  - **The six judgement seats:** the coordinator, the hunter, the plan, commit and pull request reviewers, and the
+    final go. Their cards are unchanged: Opus 5.5 natively, and Opus main with Sonnet backup on Kiro.
+  - **On the native harness:** with the switch on, a seat runs Fable 5.2 only where this deployment runs Fable at all
+    (7.614.00's retention recorded `aws_review`, a global inference scope, Fable priced). Otherwise it keeps Opus, and
+    the Registry says why in the words Fable's own pick uses.
+  - **On Kiro:** a seat runs Fable only once the stored key's listing names a Fable model. It then runs that listed
+    name, the one choice `native_only` is lifted for (`model_choice.KIRO_FABLE`, applied at a start and never stored
+    as a role's choice). Any other Fable on Kiro is refused as before. Without a listed Fable, the seat keeps its
+    Kiro pick and the Registry says the list names none.
+  - **What wins:** a role's own Registry choice still wins over the switch, and a run's choice for every role wins
+    over both. The setting is the seats' default only, read at a run's first start.
+  - **The Registry's card** says, on or off, what turning it on does for each seat here, and who turned it on or off
+    and when. In nine languages; the dev mock serves the route.
+  - **Grants:** the start function's role may `GetItem` voc-agents' `KIRO_LISTING#*` (`KiroListingReads`), to read
+    the listed models at a start; the runtime's role keeps only its PutItem there. The setting's row is
+    `SETTINGS#engineering` / `JUDGEMENT_FABLE`, which the start already reads and the agents API alone writes.
+
+### Tests (the judgement seats)
+
+- `test_judgement_fable.py`: the seats are exactly the cards whose Kiro main is Opus. Off keeps the interim on both
+  harnesses. On with `aws_review`, every native seat runs Fable; on without it (none recorded, `default`, eu), each
+  keeps Opus and says why. On Kiro, a listed Fable is the seat's Kiro model; without one, the seat keeps its pick and
+  says why; seats split across the harnesses each take their own rule. `native_only` is lifted for a seat's listed
+  Fable on Kiro alone: plain `fable` on Kiro is still refused, and a seat's Kiro Fable is never run natively. A start
+  applies the setting under the roles' own choices; off, a start is as before; on Kiro, a start passes its own check.
+  The row reads off when absent or off its shape. The mark is the setting's alone: a run's or a stored choice naming
+  it is refused (`model_choice.checked`), and `with_model` refuses it for any role that is no judgement seat. A
+  failed read of the setting, or of the listing, refuses the start (`StartReadFailed`), never a start as if off.
+  Red first: the lift refused (`runs only on the native harness`) and the start's hook missing.
+- `test_agents_engineering_judgement_fable.py` (moto): off by default; on and off audited; each seat's line with and
+  without `aws_review` and on Kiro before and after a listed Fable; a body off its shape is 400; a failed change is
+  audited and answers 503; a change saved whose effect can't be read answers 200 with `seats_unread`; a workspace's admin, a delegated caller and a user get 403.
+- `engineering-runtime.test.ts`: the start role holds `KiroListingReads`, `GetItem` on `KIRO_LISTING#*` alone.
+  `JudgementFableSetting.test.tsx`: off by default with each seat's line, turned on at once and said who, and the
+  server's words on a failure. The route inventories name the two routes, and the engineering gate's scan counts 90;
+  `queryPolicies.ts` names the setting's query.
+- `KiroKeyCard.test.tsx`: the Kiro CLI card reads the Registry again once a listing ends, so each role's Kiro line shows
+  the new pick (red first: nothing was invalidated); tenet 7's gap row names the card's 15-second poll while a listing
+  is under way.
+
+### Fixed (the plan in a workspace with no reviews)
+
+- **In a workspace with no reviews, the assistant's plan imports them first,** or asks which app or review page to
+  import, before personas, a PR/FAQ or research; it no longer promises them from the brief alone. `propose_plan`
+  refuses such a plan after one read of the workspace's per-source counts, and a failed or partial read refuses
+  nothing (the jobs' own checks stay the backstop).
+- **A PR/FAQ or a PRD with the feedback as its only evidence is refused,** with what to import, when the workspace
+  holds no reviews in its window; it is no longer written from no review at all (`projects.py`
+  `ensure_document_feedback`, beside the persona and research checks).
+
+### Changed (native Fable's follow-ups)
+
+- **The run and start dialogs grey Fable 5.2 while the account's data retention holds it** (Run now, Start a run,
+  Restart run: `RunNowConfirm.tsx`, `StartRunDialog.tsx`, `RestartRunDialog.tsx`): their model field shows Fable greyed,
+  after Haiku and before "Other model…", with the Registry's note and the recorded mode ("Fable needs this account's
+  Bedrock data retention set to aws_review (…); recorded as ‹mode› at the last deploy. …"), where every launchable
+  role runs natively (where some role runs on Kiro, a run offers no Fable and says no note, as before); once the
+  listing has Fable enabled (the mode reads `aws_review`) it is a normal pick. They take it from the Registry listing
+  they already read
+  (`useRunModelOffer`: its `bedrock_refused` and `fable_retention_mode`, which the listing has carried since 7.614.00),
+  so no route changes, and one field feeds all three from that offer (`RunModelField.tsx`: the harness, the enabled
+  and held models, the mode, and a pick the run's harness does not take said refused); a run started with Fable while
+  it is held is still refused by the server. A Fable pick made before the listing arrived stays selected but greyed,
+  its held note becomes the field's alert, and the dialog starts nothing until another model is picked (Run now's
+  Start is disabled; Start a run and Restart run refuse the start, as they have for a pick the harness does not take
+  since 7.607.00); unlike the Registry's role page, where a saved Fable pick stays a normal option with the muted
+  note. This closes 7.614.00's Known gap "The run and start dialogs hide Fable while the retention holds it".
+- **The Agents API reads the Fable retention record at request time**
+  (`lambda/engineering/runtime/harness/retention_record.py`, `engineering/model_choices.py` `request_env`,
+  lib/stacks/engineering-fable-retention.ts `grantFableRetentionRecord`): VocApiStack's `voc-agents-api` gets the
+  record's SSM parameter by name (`ENGINEERING_FABLE_RETENTION_PARAMETER`,
+  `/[<prefix>-]voc/engineering-fable/retention-mode`) and `ssm:GetParameter` on exactly that parameter's ARN (a String
+  parameter: no key; in a customer-managed policy of its own, `FableRetentionRecordPolicy`, attached to the role,
+  since one more statement split the role's inline policy, which is at its size, into an overflow policy), in place of
+  7.614.00's `ENGINEERING_FABLE_RETENTION` template parameter, which CloudFormation resolved only when VocApiStack
+  deployed. One reader gives a request its record: the parameter, cached 60 s in the warm function (one slot; the
+  clock and the client injected; its client 1 s to connect, 2 s to read, one attempt), else the env's own record. A
+  failed read is never raised to the request and never reads as no record (which says no role runs Fable here): a
+  missing parameter, an AccessDenied or an answer off its shape is the unreadable record,
+  `unreadable;code=<code>`, on which the Agents API refuses Fable choices (a role's model, a run's model, Enable of a
+  flow whose role picks Fable); flows already enabled run on the record the runtime got at its last deploy. Any other
+  failure is transient (a throttle, a timeout, an endpoint or connection error, and also a credential or validation
+  error, which no code tells apart): it keeps the last value read for one more window, once, and only if that value
+  was read at most two windows before (a function idle for longer never revives an old value); with none, an older
+  one, or a second failure in a row, it is the unreadable record too, and every failure clears the kept value.
+  Readiness then says so: `fable_retention` warns "Fable 5.2: the Agents API could not read the data retention record
+  (‹code›), so it refuses Fable choices (…) until it can; flows already enabled run on the record the runtime got at
+  its last deploy. It reads the record again within a minute." with what to check (the deployment's own parameter,
+  named, exists, or, with every role moved to Kiro or under `-c inferenceScope=eu`, deploy VocApiStack, which then
+  stops reading it; the role's `FableRetentionRecordPolicy`; after a throttle, a timeout or a malformed answer, wait a
+  minute: it reads again within a minute), and `bedrock_models` gives a flow's role on Fable the same cause and fix,
+  then another model, never the re-read; the Registry shows the mode `unknown` (a Known gap below). A failure is
+  logged once per window per warm function and cached for it too (so a parameter made again, or a read allowed again,
+  is seen within the window). Every API reader goes through one env built per request: the Registry's listing and
+  cards (`bedrock_enabled`, `bedrock_refused`, `fable_retention_mode`), a role model's save, a run's model (Run now,
+  Start a run, a restart: `requested_model`) and readiness's settings, so one request sees one value; `harness_switch`
+  and the readers that take an env stay pure. The runtime, the start and the delivery functions (VocProcessingStack,
+  the resource's own stack) keep the read-back token as before. So the mode reaches the API within a minute of
+  VocProcessingStack's deploy (within three after a throttle, the last value kept one more window), whatever the
+  deploy mode, a `CDK_DEPLOY_CHANGED=1` deploy that skips VocApiStack no longer leaves it stale, and nothing in
+  VocApiStack's template resolves the parameter, so its deploy or rollback no longer fails once VocProcessingStack
+  has deleted it. This closes [7.614.00]'s Known gap "The Agents API takes the recorded mode only when VocApiStack
+  deploys" and the 7.614.00 commit review's deferred
+  rollback hazard. Load: at most one GetParameter per warm `voc-agents-api` function a minute (the
+  first at its first request that needs the record, not at the cold start), whatever the request rate: about 1.7
+  calls a second at 100 warm functions, against GetParameter's standard 40 a second per account and region
+  (docs/deployment.md, Parameter Store's throughput); the bound is per warm function, so a burst of cold starts can
+  pass it for a minute.
+- **The models checked under `aws_review` are one list, held to every model the deployment grants**
+  (lib/stacks/engineering-fable-retention.ts `AWS_REVIEW_CHECKED`, a list of checks, each with its own date, region
+  and models, and how in a comment above it, so a model checked later is added as a check of its own without re-dating the others, in place of
+  7.614.00's note; and `AWS_REVIEW_NOT_CHECKED`, each model with why, its keys pinned by the test, so it only shrinks
+  by a check). Under `aws_review` Bedrock invokes only models that support the mode, account-wide in the region (a
+  profile and its foundation model taken as one), so a model added to an allowlist and never checked could stop
+  working once a deployment sets it: a test now fails on any model the deployment grants that is in neither list, or
+  in both, and says what to do (invoke it once under `aws_review` in a test account, then add a check of its own,
+  every field filled). And the synth warns wherever the retention resource is (the engineering agents on, some native
+  role granted Fable, not under `inferenceScope=eu`), switched on (it sets the mode) or off (the account may already
+  be at `aws_review`: turning the switch off never lowers it), of each feature it deploys that grants a model no check
+  answered: `voc:awsReviewUnchecked:webSearch` (the GPT models, on by default with the web reviews plugin),
+  `voc:awsReviewUnchecked:voicePersonas` (Nova Sonic) and `voc:awsReviewUnchecked:customModels`. Each is short: what
+  is so (this deployment sets the mode, or, switched off, may run in an account already at it, set by an earlier
+  deploy with the switch on, by hand, or by another deployment or application; the models that no aws_review check
+  has covered, each with why); the ways out that are always safe (check it in a test account, as the others were,
+  each check quoted by region and date, and add a check of its own; the feature's own:
+  `pluginStatus.web_reviews` false in cdk.context.json, `-c voicePersonas=false`, drop them from `-c customModels`;
+  and, switched on, that `-c engineeringFableRetention=false` stops this deployment setting the mode, Fable then
+  refused by name unless the account is already set, but does not lower an account already at `aws_review`); and a
+  pointer to docs/deployment.md `engineeringFableRetention` for the account's mode and how to set it back. It never
+  tells the operator to set the mode back nor to acknowledge it: the way back is in the docs alone, with when it is
+  safe (only where this deployment set it, its `FableRetentionPut` `true`; never an owner's `aws_review`; other
+  applications' and deployments' models first, the mode being account-wide in the region, every deployment's Fable
+  stopping there), where the mode it had is (`inherit` or `default`: the `modeFound` of the retention function's
+  "Data retention in ‹region›: {…}" log line, kept one month, its log group's name containing
+  `FableRetentionLambdaLogs`; `FableRetentionModeFound` only until a later run; past both, the owner's choice), that
+  whether `PutAccountDataRetention` takes `inherit` is not checked yet, the re-read in the readiness fix's words,
+  switched off, and `-c engineeringFableRetention=false` kept on every later deploy (switched on, the next deploy puts
+  `aws_review` again); and that turning the engineering agents off, or every role to Kiro, removes the resource and
+  its warning and leaves the mode.
+  And `voc:awsReviewUnchecked:region` where the deployment's region is no check's region (or is not known at synth):
+  a model counts as checked by its check, and the mode is per account and region. `cdk synth` and `cdk deploy` print
+  each as a warning with its ack id and go on (on VocProcessingStack: a deploy that skips that stack prints none); it
+  changes no template (an annotation is the assembly's metadata). The
+  all-features synth (us-east-1) gives the region, web search and voice warnings (app-template-gates.test.ts expects
+  exactly them); the default synth, with no engineering agents, none. A default engineering deployment in us-east-1,
+  where the web reviews plugin is on by default, prints the region and web search warnings on every synth and deploy
+  until checks of those land. This closes [7.614.00]'s Known gap "The models
+  were checked under `aws_review` by hand on 2026-12-18 (the note in engineering-fable-retention.ts); a test holding
+  that list to the allowlist is a follow-up". The test showed
+  7.614.00's "this deployment's were checked on 2026-12-18 (all answered)" was not true of every deployment: the
+  check covered the Claude models, Fable 5.2, the image model and the embedder, not Nova Sonic
+  (`amazon.nova-2-5-sonic`, `amazon.nova-2-sonic-v1:0`, with `-c voicePersonas=true`) nor the web search surface's GPT
+  models (`WEB_SEARCH_MODELS`, on bedrock-mantle, granted while the web reviews plugin reads with them, on by default),
+  which are now `AWS_REVIEW_NOT_CHECKED` (a Known gap below); nor can any list hold the deployment's own
+  `-c customModels`. docs/deployment.md (the `engineeringFableRetention` row, and "Bring your own model"),
+  docs/autonomous-engineering.md and TENETS.md now say which were checked, in us-west-2 on 2026-12-18 (and the region
+  warning), which were not, that web search is on by default, the safe choices until they are checked (the web reviews
+  plugin disabled, `-c voicePersonas=false`, your own models dropped from `-c customModels`), and that
+  `-c engineeringFableRetention=false` only stops this deployment setting the mode, an account already at
+  `aws_review` keeping it until set back by hand; the [7.614.00] lines stay as they were written. Haiku 4.5 is listed
+  by its granted id, `global.anthropic.claude-haiku-4-5-20251001-v1:0`, taken to be the one checked (7.614.00's note
+  said `claude-haiku-4-5`; the live check asked below is to confirm it).
+- The Agents API's "a new mode reaches it within a minute" now says "(within three after a throttle)" everywhere it
+  stood alone (engineering-fable-retention.ts, retention_record.py's header, docs/deployment.md,
+  docs/autonomous-engineering.md twice): a value kept after a throttle is served at most three windows after it was
+  read (retention_record.py).
+- **Readiness's `bedrock_models` names Fable 5.2's model agreement** (`engineering/readiness.py`, `readiness_aws.py`):
+  once the record reads `aws_review`, the check already read Fable's access from Bedrock
+  (`GetFoundationModelAvailability`, as for every model of the flow) and, its agreement not accepted, failed it as
+  "‹model› (not_subscribed, for ‹roles›)" with the generic fix "In the Bedrock console (Model access), enable each model
+  for this account and region; Administration → AI models shows each one's access.", which neither named the
+  agreement nor `-c modelAgreementRetry`, and pointed at a page that does not list Fable (an agents-only model, on no
+  Settings AI surface). Now the same read's agreement status (Bedrock's `AVAILABLE`, `PENDING`, `NOT_AVAILABLE` or
+  `ERROR`) is kept for the request (`AwsReadinessPorts.model_agreement`: no other call, no new grant), and where Fable
+  is `not_subscribed` with an agreement not `AVAILABLE`, and the record reads `aws_review`, the detail names the
+  agreement's status ("Fable 5.2's model agreement is ‹status›") and the fix says what to do: `PENDING`, wait a few
+  minutes and open the check again, then, still `PENDING`, Model access in the Bedrock console; any other status,
+  switched on, accept it in the Bedrock console or re-run the retention resource, which accepts it while the mode
+  reads `aws_review`, in the shared re-read's words (your usual full deploy, `npm run deploy:infra` with the same `-c`
+  flags, not `CDK_DEPLOY_CHANGED=1`, with a new `-c modelAgreementRetry=<value>`, its format given, since a value off
+  it is ignored); switched off, the console alone (the deployment then only reads it). The console fix adds
+  "Administration → AI models shows each one's access" only where a model it names is one of `ALLOWED_MODELS` (by its
+  exact id: the models that page's access notice and "Test all models" show), so Fable alone (its entitlement
+  missing, its agreement not read, a status other than `not_subscribed`, or not read in time) and an id not in that
+  list (a step's own id in another form, a deployment's own `-c customModels`) get the console without that page. The
+  check's status, `required` and Enable's 409 are as before (it failed already); the agreement is named only where the record reads exactly `aws_review` (checked in the code
+  itself): a record that is not, the eu scope and every role on Kiro never have it named. This closes [7.614.00]'s
+  Known gap "Readiness does not act on Fable's model agreement".
+- **A session's model fallback is shown outside its transcript** (a 7.614.00 follow-up; no
+  [7.614.00] line names it). When Fable 5.2 declines a task, or Bedrock refuses it for the account's data retention,
+  the session goes on with Opus 5.5 (7.607.00, 7.614.00). Until now only the transcript's `model_fallback` and both
+  models' tokens said so. Now:
+  - The session's thread shows the record as a harness line of a new kind, `fallback` ("Model fallback", in the nine
+    locales; `thread_items.KINDS`, `views_thread.fallback_text`, `ThreadItem.tsx`). It names the model that declined
+    (with its stop reason) or that Bedrock refused for the data retention (with the record's detail, redacted and then
+    cut to 300 characters, and fix), at which turn ("turn N", counted from 0 as the thread's checkpoint lines are),
+    that the session went on with its fallback from there, and that a continuation starts on the first model again.
+  - The harness puts it on its status report (`StatusReport.fell_back`, called by `converse_loop._fall_back`: from,
+    to, why, turn). The runner keeps it only in that shape (`unit_runner.bounded_fallback`: `why` is `refusal` or
+    `retention_mode`, the turn below the loop's 150 turns, the models cut to 100 characters and scrubbed, never any
+    text of its own; a report without one is answered as before). `FALLBACK` and the whys now live in
+    `harness/model_choice.py` (the Converse loop's `FALLBACK` is that mapping), the runner's copy held equal to them
+    and to the page's by a test.
+  - The supervisor keeps it on the session row's inspection data with its continuation (`supervisor.fallback_seen`),
+    read on each tick while the session works and once more before it ends or is continued (`_last_count`). The report
+    is in the agent's home, which the session may write, so it is kept only where it names the session's own model
+    (its launch's `--model`), that model's `FALLBACK` and one of the harness's whys (`model_choice.FALLBACK_WHYS`);
+    any other is dropped and the row keeps what it had. A later report with one replaces it, one without leaves it, so
+    the row holds the latest.
+  - The run overview answers it per agent (`run_overview.agent_extras` `model_fallback`, checked again, the
+    continuation below a million; `null` for none), and so does the assistant's `get_engineering_run`, for a live agent
+    and an ended one, its description naming the field's whole shape (from, to, why, the turn and the continuation)
+    among what it reports as data.
+  - The run page says it as a note (`role="note"`, never an alert) under the session's header (`ModelFallbackNote.tsx`),
+    in the info tint: "Fable 5.2 declined to go on with this session's task at one point, so the session went on with
+    Opus 5.5 from there, in a new conversation from its notes; a continuation starts on Fable 5.2 again. Both models'
+    tokens are on the Cost tab." For a retention refusal, in the warning tint: "Bedrock refused Fable 5.2 for part of
+    this session because of the account's data retention, so the session went on with Opus 5.5 from there, in a new
+    conversation from its notes; a continuation starts on Fable 5.2 again. The account's retention may have changed
+    since the last deploy recorded aws_review: Agent orchestration → Automations → Set up or Change setup… → Before it
+    can run shows the recorded mode and how to read it again." The note says the continuation in every case (it does
+    not read the record's `continuation`), so it never reads as the model the session runs on now. Each locale names
+    its own labels. On the run's header (`RunHeader.tsx`), the agents joined as the locale joins a list: "2 sessions
+    went on with another model for part of their work: coordinator-1 and fixer-3".
+
+### Upgrade notes
+
+- `voc-agents-api` gains `ssm:GetParameter` on the Fable retention record's one parameter, in one new resource,
+  the customer-managed policy `FableRetentionRecordPolicy` attached to its role, and
+  `ENGINEERING_FABLE_RETENTION_PARAMETER` in place of `ENGINEERING_FABLE_RETENTION`; VocApiStack's template loses its
+  `AWS::SSM::Parameter::Value<String>` parameter for the record. Where the deployment has no retention resource
+  (`inferenceScope=eu`, every role on Kiro), nothing changes.
+- On this one upgrade, a rollback of VocApiStack goes back to the 7.614.00 template, which still resolves the
+  parameter: if the same deploy also removes the record (every launched role moved to Kiro, `inferenceScope=eu`, or
+  `engineeringAgents` turned off), deploy VocApiStack alone first (`--exclusively`), as 7.614.00's Upgrade notes say.
+  From the next deploy on, VocApiStack never resolves it.
+
+### Known gaps (reported, not fixed here)
+
+- The re-read sentence (`model_choice.py` `REREAD_HOW`, its copy in the retention resource, and the nine locales'
+  `modelChoice.issues.fableRetention`) still says "not CDK_DEPLOY_CHANGED=1": since this release the Agents API no
+  longer needs VocApiStack to deploy, and a new `-c modelAgreementRetry` changes VocProcessingStack, so a changed-only
+  deploy would do; the sentence is still true advice, and changing it in every locale is a follow-up.
+- An unreadable record (the Agents API could not read the parameter) is named by readiness alone: the Registry's
+  greyed Fable note, a role model's save and a run's start still say the locale's sentence with the mode `unknown`
+  ("recorded as unknown at the last deploy" and the re-read), which does not name the failed read nor its fix;
+  naming it there (a sentence of its own in the nine locales) is a follow-up.
+- A lasting unreadable record shows only in readiness and in the Agents API function's log (a warning once a minute per
+  warm function): no metric and no alarm (follow-up). A credential or validation error that outlasts the kept window
+  shows its code in readiness with no fix of its own (the fix names the parameter, the grant, and a throttle, a
+  timeout or a malformed answer).
+- No e2e step shows a run dialog's greyed Fable in a browser: the e2e suite's run guard matches a literal Run now
+  click and expects a run started, so a step that opens the dialog and cancels it needs that guard taught a
+  cancelled dialog first (follow-up).
+- Fable's Bedrock id typed under "Other model…" before the listing arrives, then held, still gets 7.614.00's "isn't
+  enabled in this deployment" alert beside the muted held note, not the held note as the alert as a named pick does
+  (follow-up).
+- Nova Sonic (`amazon.nova-2-5-sonic`, `amazon.nova-2-sonic-v1:0`, with `-c voicePersonas=true`) and the web search
+  surface's GPT models (`openai.gpt-5.6-luna`, `-terra`, `-sol`, `openai.gpt-5.5`, `openai.gpt-5.4`, on bedrock-mantle,
+  where whether `aws_review` applies at all is unknown) are not checked under `aws_review`
+  (`AWS_REVIEW_NOT_CHECKED`): a live check by someone with AWS access, asked for on 2026-12-18 (and to
+  confirm Haiku 4.5's granted id, to check the models in the regions deployments use, us-east-1 first, and whether
+  `PutAccountDataRetention` takes `inherit`, which the docs' way back puts where the mode found was `inherit`: not
+  checked); then each moves to `AWS_REVIEW_CHECKED` as a check of its own, with its date and region. Until then, in
+  an account at `aws_review` (set by this deployment, an earlier one, by hand, or by another deployment or
+  application), either of them may be refused; where the retention resource is, the synth warns of it, switched on or
+  off.
+- A deployment without the retention resource (the engineering agents off, every role on Kiro,
+  `-c inferenceScope=eu`, or another deployment) in an account already at `aws_review` gets no warning, though its
+  unchecked models may be refused there.
+- The deployment's own `-c customModels` are checked against `aws_review` by nobody: the synth warns of each one no
+  check answered (`voc:awsReviewUnchecked:customModels`), and docs/deployment.md ("Bring your own model") says to
+  invoke each once under the mode before listing it, or drop them from `-c customModels`.
+- Readiness says nothing of the models not checked: only the synth's warning does (a readiness note is a follow-up).
+- Until a check in us-east-1 lands, the region warning cannot be cleared there, the default region: every engineering
+  deployment in us-east-1 prints it.
+- Fable's model agreement is acted on by readiness alone: the Registry and the run and start dialogs offer Fable as a
+  normal pick wherever the record reads `aws_review`, its agreement accepted or not, and a session on it then fails at
+  Bedrock. Greying it there needs the agreement in the record (which goes stale: a `PENDING` or a console accept is
+  seen only when the resource runs again) or a Bedrock read per listing; a follow-up.
+- Another model's `not_subscribed` keeps the generic console fix, its agreement not named (its agreements are
+  VocCoreStack's for the allowlisted models, which a new `-c modelAgreementRetry` also re-runs).
+- Where Fable lacks both its model agreement and its Marketplace entitlement, readiness names the agreement first; the
+  console fix for the entitlement follows only once the agreement is accepted.
+- A session's model fallback reaches a person only on the run page (the session's thread and header, the run's header)
+  and through the overview route and the assistant's `get_engineering_run`. There is no notification, no AppSync notice
+  of its own and no mark on the runs list or the Automations rows (follow-up).
+- The session row keeps the latest fallback only: a session refused in two continuations shows the later one (each is
+  a line in its thread).
+- A session's retention refusal does not change readiness: the note points there, and readiness still says what the
+  last deploy recorded until a re-read.
+- A session that fell back before 7.616.00 shows it only in its thread: its harness reported none, so its row has
+  none.
+- The run header lists every agent that went on with another model, uncapped (a cap is a follow-up).
+- The status report is written in the agent's home, which the session may write: a report of the session's own
+  Fable 5.2 to Opus 5.5 fallback, well shaped, is kept on its row and shown on the page, in the run overview and by
+  the assistant's `get_engineering_run`, whether or not it happened (only its shape, its pair and its why are
+  checked). The transcript's `model_fallback` event and both models' tokens
+  stay the record; checking the report against them is a follow-up.
+
+### Tests (native Fable's follow-ups)
+
+- `RunNowConfirm.test.tsx`, `StartRunDialog.test.tsx` and `RunWorkspace.test.tsx` (Restart run), one table each
+  (`@test/registryCardFixtures` `FABLE_CASES`, `expectFableShown`): once the field shows the read listing's offer (its
+  GPT 5.6 choices gone, so a dialog that ignored the listing fails), Fable greyed with the note while held and every
+  role native, a normal option once enabled, and neither the option nor the note where a role runs on Kiro too; a
+  note, where one is wanted, is matched whole with its mode, and a "no note" check looks for its opening, whatever
+  the mode (the listing's own why is a placeholder, so the match proves the locale's sentence with the mode renders).
+  `RunNowConfirm.test.tsx`: a Fable pick made before the listing said it is held is kept, shown greyed, and its held
+  note is the field's alert, alone, never the generic "doesn't run on this run's roles here" (`ModelChoiceField`);
+  Start stays held and a click starts nothing; a GPT 5.6 pick while Fable is held, and a Fable pick refused for
+  another reason (a role on Kiro), still get the not-offered alert; a held Fable pick changed to another model clears
+  the alert and Start comes back; a Fable pick once Fable is enabled is an open option, no alert, Start enabled.
+  `RoleModelSetting.test.tsx` (taking the shared note): a saved Fable pick while held stays an open option, its note
+  never an alert.
+  `useRunModelOffer.test.ts`: the listing's held models and mode passed on, none and `unknown` where it names
+  neither; `engineeringRegistryApi.test.ts`: `parseRunModelOffer`'s two fields and their fallbacks.
+- The greyed Fable note's locale checks move to a vitest (`frontend/src/i18n/fableRetentionLocales.test.ts`): in each
+  of the nine locales `modelChoice.issues.fableRetention` interpolates `{{mode}}` exactly once, and its pointer names
+  that locale's own UI labels (the page, its Automations tab, Set up, Change setup…, Before it can run); the two
+  pytest that read the frontend's files (`test_engineering_fable_native.py`) are removed.
+- The retention resource's floor guard is a function, `worst_call_fits(worst, floor)`, which the module calls at
+  import as before; `test_fable_retention.py` calls it with a worst call below, at and past the floor (the last two
+  refused).
+- `engineering-fable-retention.test.ts`: the retention resource's layer is built with `keepSdk`, so its bundling keeps
+  boto3 and botocore (`pythonLayerCode` asked for `bedrock-sdk-deps` with `{ keepSdk: true }`).
+- `lambda/engineering/runtime/test/test_retention_record.py` (new, a fake client, clock and log): the named
+  parameter's value is the record; a read is cached for the window and read again at exactly 60 s; with no parameter
+  named the env's record is used and no client is built; with no value read before, a not-found, an AccessDenied, a
+  throttle, an endpoint failure (its class name in the code and the warning), a ClientError whose `Error` is not a
+  mapping and five answers off their shape are each the unreadable record with its code, never raised, never
+  `aws_review`, shown as `unknown`; a throttle or an endpoint failure after a good read keeps that value one more
+  window, once, then the unreadable record, and a good read again resets it; a not-found, an AccessDeniedException,
+  an AccessDenied or an answer off its shape after a good read is the unreadable record at once, and clears the value
+  kept, so a throttle a window later is the unreadable record too; a value read for another name is never kept for
+  this one, and that name's failure clears it; a value read exactly two windows before the failure is kept, one read
+  longer before is not; a failure is logged once per window (cached); another parameter name is never served the
+  first's value; the env overlay leaves the env alone.
+- `lambda/api/test/test_agents_engineering_models.py`: one table, the token saying `aws_review` and the parameter
+  `inherit`: the Registry's listing and role card, a role model's save, a run's model (`requested_model`) and
+  readiness's settings each see `inherit`; a listing makes one GetParameter even when every look is past the window
+  (one request, one value); the record's SSM client has 1 s to connect, 2 s to read and one attempt, is built once and
+  never at import (a fresh interpreter's import builds none).
+- `lambda/engineering/runtime/test/test_engineering_fable_native.py`: an unreadable record makes `fable_retention`
+  warn with the cause (what the Agents API refuses, and that enabled flows run on the runtime's record) and what to
+  check, switched on or off (never "No role here runs Fable 5.2"); `bedrock_models` names the same cause for a flow's
+  role on Fable, its fix what to check then another model (or the other models' price), never the re-read nor `-c
+  engineeringFableRetention`; both fixes name the deployment's own parameter when the Agents API is told it, the
+  template otherwise; the Registry's listing holds Fable and says `unknown`.
+- `engineering-fable-retention.test.ts`: VocApiStack's template has no `AWS::SSM::Parameter::Value<String>` parameter
+  for the record; `voc-agents-api` has the parameter's name and no `ENGINEERING_FABLE_RETENTION`; exactly one
+  statement in VocApiStack names the record (inline, attached or managed policies, a managed one counted by the role
+  that attaches it), the Agents API role's `ssm:GetParameter` on that exact ARN (no `*`); the runtime, the start and
+  the delivery functions keep the token and have no parameter name; with every role on Kiro, neither variable; a
+  prefixed deployment (`b`) names and is granted `/b-voc/engineering-fable/retention-mode` alone.
+  `api-engineering-reads.test.ts`: the Agents API's variables name the parameter in place of the record.
+- `lib/stacks/engineering-fable-retention-models.test.ts` (new, 25 tests). The lists: each model named once, in a check
+  or in `AWS_REVIEW_NOT_CHECKED`; `AWS_REVIEW_NOT_CHECKED`'s exact keys pinned; each check's date, region and
+  models; every model not checked with its why (the GPT models' naming bedrock-mantle); every value the lists and flags
+  can take (`ALLOWED_MODEL_IDS`, every `AGENT_ONLY_MODEL_IDS` model, the image model, the embedder, both
+  `-c voiceModelId` values, the web search models) in one of the two lists, a failure naming every field of a new
+  check to fill; docs/deployment.md, docs/autonomous-engineering.md and TENETS.md each giving every check's "checked in
+  <region> on <date>", `AWS_REVIEW_NOT_CHECKED`, Nova Sonic, the GPT models, the region warning, the ways out as the
+  warning gives them, that an account already at `aws_review` keeps it and its unchecked models may be refused there,
+  when setting it back is safe (only where this deployment set it, never an owner's choice, every deployment's Fable
+  refused then), where the mode it had is (the log line, its group's name, kept one month, `FableRetentionModeFound`
+  only until a later run, past both the owner's choice) and the re-read in the readiness fix's words, and never
+  7.614.00's "this deployment's were checked on 2026-12-18 (all answered)" nor "stay refused there"; the month is
+  `LOG_RETENTION`'s, the retention function's log group's 30 days in the synth. The reader, on small fake templates,
+  one case per branch: an inline role policy, an attached and a managed policy and a role policy; actions in any case
+  and with `*` and `?`; one statement for each action the list names as running a model (InvokeModel, its response
+  and bidirectional streams, Converse, ConverseStream, a batch job, an async invoke, RetrieveAndGenerate and its
+  stream, an agent, an inline agent, a flow, Rerank, an evaluation job, a customization job, OptimizePrompt), an Allow
+  with no Effect, a Deny skipped, reviewed actions that run no model read as none; each refusal with its reason (a
+  wildcard or one-character model, NotAction, NotResource, no Resource, an agent's resource, a Bedrock action not
+  reviewed, of `bedrock:`, a `bedrock-*` service or a prefix not granted today, an Action that is a CloudFormation
+  function, an AWS managed policy on a role: the app's roles hold none); bedrock-mantle's inference read as the web
+  search models. It fails closed: a `bedrock` action is read only as one that runs a model, bedrock-mantle's
+  CreateInference, or one of `REVIEWED_NO_MODEL` (those the all-features synth grants today, each with why). The
+  warning, each text and its way-out end written out: web search on (the default, whole), switched on and switched off
+  (the account may already be at `aws_review`), voice personas on, custom models, a model no list holds (its own
+  why); no warning, on or off, telling the operator to set the mode back or to acknowledge it; no custom model a
+  check answered, by its id or a `us.` profile's; the region once where the deployment is in no check's region
+  (us-east-1) or its region is a token, never in us-west-2; none with every unchecked feature off, the template the
+  same with and without it; none with the engineering agents off, every role on Kiro, or under eu. And the whole-app
+  synth with every feature on and the hard delete built (the retention resource in it, each family of models found):
+  every grant names one model each, every one in one of the two lists, nothing unreadable, and the synth (us-east-1)
+  warns of exactly the region, the web search models and Nova Sonic, as `app-template-gates.test.ts` expects of the
+  all-features synth, with no other warning. Red first, each at its own assertion and restored byte for byte (38
+  breaks, and more on the final wording: the short warning's lead, switch clause and pointer, a way back put back in
+  the warning, "in a test account", the checks' quote, each model action and reviewed list dropped, the docs' "may be
+  refused there", the docs' way back): Nova Sonic and the GPT models before `AWS_REVIEW_NOT_CHECKED` existed; an
+  unchecked Claude id in `ALLOWED_MODEL_IDS`; the embedder dropped from the checked list; a stray grant on
+  another model, and a `foundation-model/*` one, in the voice relay's role; the date changed in docs/deployment.md,
+  the region in TENETS.md, 7.614.00's claim put back there, TENETS.md saying the switch sets the account back; the
+  embedder in both lists; a key added to `AWS_REVIEW_NOT_CHECKED`; an agents-only model not priced by default; the
+  warning never given, bin's call removed, given with the engineering agents off, silent switched off, said switched
+  off as switched on, the switched-on and switched-off ways out each changed, the region warning dropped, a token
+  region said as a region, the checked-model filter dropped, the profile prefix kept, each feature's way out changed,
+  voice's or the custom models' dropped; and the reader's NotResource, model actions, bidirectional stream, mantle,
+  managed-policy (not read), no-Effect, role policy, case, `?` and NotAction branches each broken. The reader's action
+  glob is `lib/test-support/iam-action-match.ts` `actionCovers`, which engineering-fable-retention.test.ts's
+  retention-pair check now shares, so that check reads `?` as one character, as IAM does (it took `?` literally). A
+  synth of every stack with and without bin's call gave the same five templates.
+- `test_engineering_fable_native.py` `test_the_models_check_names_fables_agreement_when_bedrock_says_it_is_not_accepted`
+  (one table, the record `aws_review`, the hunter on Fable, a fake models' read): `NOT_AVAILABLE` and `ERROR` switched
+  on, the status named and the console or `-c modelAgreementRetry` fix; `NOT_AVAILABLE` switched off, the console
+  alone; `PENDING`, the wait; the agreement `AVAILABLE` (the entitlement missing), `not_in_region` with an agreement
+  `NOT_AVAILABLE`, an agreement not read and Fable not read in time, no agreement said and the console fix without
+  Administration → AI models; another model `not_subscribed` with an agreement `NOT_AVAILABLE`, the generic fix with
+  that page, its agreement never named; Fable's agreement and another model's `no_access` together, the generic fix
+  then Fable's; Fable's entitlement missing beside another model's `no_access`, the generic fix with that page; each
+  row's status, detail, fix and `required` matched whole.
+  `test_fables_agreement_is_named_only_where_the_record_reads_aws_review`: under the eu scope with the prices not
+  known and no record, an agreement not accepted is not named.
+  `test_the_agreements_re_run_is_said_as_the_shared_re_read_says_it`: the fix's re-run is `REREAD_HOW`'s own clause,
+  the deploy mode and the value's format. `test_readiness_aws.py`
+  `test_the_models_reads_keep_each_agreement_status_without_another_call`: `model_agreement` gives the status the
+  models' read had (`PENDING`, `AVAILABLE`), '' for a throttled or unasked model, makes no call of its own, and a
+  later read replaces what an earlier one kept. The fakes (`test_readiness.py` `Ports`, `api/test/readiness_fakes.py`
+  `ReadyPorts`) answer `model_agreement`. Red first, each at its own assertion and restored byte for byte (18
+  breaks): the agreement never named; the switch off ignored; `PENDING` taken as not accepted; an `AVAILABLE` agreement
+  named; an agreement not read named; any model's agreement named; any status's; any record's; Administration → AI
+  models always, never, and only when every model named is one it lists; the not-read fix built from every model; the
+  re-run's value format, and its deploy mode, dropped; `PENDING`'s next step dropped; the status not kept; kept across
+  reads; a call of its own.
+- The model fallback outside the transcript:
+  - `test_engineering_model_fallback.py` `test_a_fallback_is_on_the_status_report_at_once` (on the report before the
+    fallback's first call) and `test_a_session_that_never_falls_back_reports_none`;
+    `test_engineering_fable_native.py` `test_a_retention_fallback_is_on_the_status_report_as_retention_mode`.
+  - New `test_engineering_fallback_row.py`: the runner keeps a fallback of its shape, up to its limits, and drops
+    fifteen off it, cuts and scrubs its models; the runner's whys and turn limit are the harness's and the page's
+    (`model_choice.FALLBACK_WHYS`, `converse_loop.MAX_TURNS`, the frontend's enum read from `engineeringRunsApi.ts`),
+    and the Converse loop's `FALLBACK` is `model_choice.FALLBACK` itself; `fallback_seen` keeps a fallback of the
+    session's own model and its fallback with its continuation (0 and 2) and none the session could not have made
+    (another model, another fallback, the pair turned round, a why the harness does not have, a session launched on
+    Opus, a launch with no model); a fallback reported just before the session ends is on its row, also over an older
+    one; a later report without one keeps the row's and one with replaces it; the overview answers the row's fallback
+    checked again, its numbers at their limits refused. Its stand-in harnesses write each report only once the test
+    has made a file for it (no race with the ticks).
+  - `test_views_thread.py`: both whys matched whole ("turn 0" said so), a long retention detail cut at exactly 300
+    (the whole line matched: 299 characters and "…") so its fix stays in the line, a detail of 300 kept whole, and a
+    key across the cut redacted before the cut. `test_monitor.py`'s overview and the shared run workspace fixture have
+    `model_fallback: null`.
+  - `ModelFallbackNote.test.tsx`: both notes matched whole (a note, never an alert; the refusal's in the info tint,
+    the retention's in the warning tint; each says a continuation starts on Fable 5.2 again, in every locale), none
+    for a session that kept its model, the run header's count and agents (joined as English and German join a list),
+    the overview's field read leniently, and a turn or a continuation that is not a whole number read as none.
+    `ThreadItem.test.tsx`: the `fallback` line's label and icon. `engineering-run.test.ts`: `get_engineering_run` gives
+    the field for a live agent and an ended one, and its description names the field's whole shape and says to report
+    it as data.
+  - Red first, each at its own assertion and restored byte for byte (67 breaks): the report leaving it out;
+    reported only at the next write; the loop not reporting it; every why reported as a refusal; the runner dropping
+    every fallback; taking any why, a bool turn, a negative turn, an empty model; not cutting, not scrubbing; passing
+    the report on whole; the row without its continuation; the last read before the end, and a tick, keeping none; a
+    later report dropping it; the overview unchecked, and without its continuation; the thread making no item, dropping
+    the detail and fix, saying it as a checkpoint; the kind not a thread item's; the kind's label missing; its icon
+    missing; every note said as a retention refusal; the pointer by fixed English; the models by their raw ids; an
+    alert, not a note; a note for none; the run header naming none, and counting every agent; the overview's why any
+    text, and its field never read; the assistant not picking it for a live agent, and for an ended one; a fallback
+    from another model, to another, and with another why, kept; the runner's numbers unbounded, the continuation's
+    limit past a million, the turn's not the loop's; the runner's whys not the harness's, the page's not the harness's;
+    a tick, and the end, keeping the older fallback; every fallback in continuation 0; the thread line's detail uncut,
+    turn 0 said as "its first turn", the line in a finished past; the page's turn read leniently; a refusal in the
+    warning tint, a retention refusal in the info tint; the English run header in a finished past;
+    the detail cut one longer, much longer, at 300 with `<`, the limit raised, cut before it is redacted; the session's
+    own model taken as Fable whatever its launch; the loop's `FALLBACK` a copy; each English note without its
+    continuation, and one locale's; the refusal note's old wording; the run header's agents joined by a comma; the
+    tool's description without the field's turn and continuation, and without the fallbacks among its data.
+
+Tenets touched by 7.616.00: D5 and D8 (a workspace's delete leaves nothing of it behind, its derived counters
+included); tenet 6 (the judgement seats' setting through the engineering gate, native_only lifted for a judgement
+seat's listed Fable on Kiro alone); tenet 7 (pay per use: a keys-only index written once per new row and read only at
+a workspace's delete, a seat runs Fable only where the deployment already runs it, the Kiro card's poll named in its
+gap row); D4 (each change of the setting audited, a failed one too); tenet 2 (a PR/FAQ or PRD whose only evidence
+is the feedback is refused in a workspace with no reviews in its window, and the plan imports them first).
+
 ## [7.615.00] - 2026-12-18
 
 The Kiro CLI harness, end to end: a deployment's Kiro key stored from the app (an SSM SecureString the API writes and

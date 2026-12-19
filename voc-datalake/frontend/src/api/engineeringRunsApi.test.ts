@@ -93,7 +93,7 @@ describe('parseOverview', () => {
       recent_tools: [], microvm_seconds: 0,
       tokens: [{ model: 'm', input_tokens: 0, output_tokens: 0, credits: null, credits_usd: null }],
       cost_usd: null, attempt: 0, commit: null, skill_label: null, model: null, last_exit: null, last_failure: null,
-      card: null, card_version: null, harness: 'native', model_choice: null,
+      card: null, card_version: null, harness: 'native', model_choice: null, model_fallback: null,
     }])
     expect([overview.totals, overview.run.ended_at]).toStrictEqual([{ messages: 0, microvm_seconds: 0, by_model: [] }, null])
   })

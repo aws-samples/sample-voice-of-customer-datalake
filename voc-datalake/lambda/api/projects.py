@@ -88,6 +88,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.feature_request_context import (
+    DATA_SOURCE_KEY,
     FALLBACK_SKIPPED_FIELD,
     config_context,
     fallback_skipped_note,
@@ -130,6 +131,7 @@ from shared.project_delete_record import (
     record_missing_workspace_project_delete,
 )
 from shared.project_keys import (
+    REFERENCE_DOCUMENT_PREFIXES,
     document_keys,
     document_listing,
     persona_keys,
@@ -1940,6 +1942,66 @@ def ensure_research_feedback(research_config: dict, *, workspace: WorkspaceScope
     if not feedback_exists(filters, workspace=workspace):
         logger.warning("[RESEARCH] No feedback data found for filters")
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
+
+
+DOCUMENT_NO_FEEDBACK_MESSAGE = (
+    'No feedback data found for the given filters: import reviews first, or ground the document in personas or '
+    'documents too'
+)
+
+
+def _selected(items: Iterable[Mapping[str, Any]], prefixes: tuple[str, ...], id_key: str, selected: object) -> bool:
+    """Whether ``items`` hold an artifact of ``prefixes`` the request reads: one of ``selected`` when it names any,
+    else any (the generator's ``_persona_context`` and ``_selected_reference_docs``)."""
+    chosen = {str(i) for i in selected} if isinstance(selected, list) else set()
+    return any(str(item.get('sk', '')).startswith(prefixes) and (not chosen or str(item.get(id_key)) in chosen)
+               for item in items)
+
+
+def document_has_other_evidence(doc_config: Mapping[str, Any], project_items: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether a PR/FAQ or a PRD has evidence beside the feedback that its job will read: a persona the request reads
+    (``personas`` on), a reference document it reads (``documents`` or ``research`` on), or the board requests it asks
+    for (``feature_requests`` on: the deployment's boards, which only their own read can count, so asking counts).
+    ``project_items`` are the project's artifact keys (``sk``, ``document_id``, ``persona_id``), as the methodology
+    forecast reads them."""
+    data_sources = doc_config.get('data_sources')
+    sources = data_sources if isinstance(data_sources, Mapping) else {}
+    items = list(project_items)
+    personas = bool(sources.get('personas')) and _selected(
+        items, ('PERSONA#',), 'persona_id', doc_config.get('selected_persona_ids'))
+    documents = bool(sources.get('documents') or sources.get('research')) and _selected(
+        items, REFERENCE_DOCUMENT_PREFIXES, 'document_id', doc_config.get('selected_document_ids'))
+    return personas or documents or bool(sources.get(DATA_SOURCE_KEY))
+
+
+def ensure_document_feedback(doc_config: Mapping[str, Any], project_items: Iterable[Mapping[str, Any]], *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Synchronous pre-check for a PR/FAQ or a PRD with the feedback as its only evidence (7.616.00, P3-1's follow-up).
+
+    The document job never refused an empty read: it wrote its document from no review at all, the brief-only document
+    the owner's P3-1 ruling refuses. So when ``data_sources`` keeps the feedback on (its default) and the job would read
+    nothing else (:func:`document_has_other_evidence`: a persona or a reference document present, not only asked for),
+    the route reads with exactly the filters the job builds (jobs/document_generator/handler.py ``_feedback_context``:
+    ``feedback_sources``, ``feedback_categories``, ``days``, ``date_basis`` and the captured category scope), in
+    ``workspace``, stopping at the first match (``feedback_exists``: never the whole sampled pool; a read it could not
+    finish counts as a match, as for personas and research), and answers 400 with the import to make before a job row
+    exists or the generator is invoked. A document with other evidence, or with the feedback off, is not read here.
+    ``days`` is the window the route stored (``validate_days``, as research's), so the read and the job read one.
+    """
+    data_sources = doc_config.get('data_sources')
+    sources = data_sources if isinstance(data_sources, Mapping) else {}
+    if sources.get('feedback', True) is False or document_has_other_evidence(doc_config, project_items):
+        return
+    filters = {
+        'sources': doc_config.get('feedback_sources') or [],
+        'categories': doc_config.get('feedback_categories') or [],
+        'days': validate_days(doc_config.get('days'), default=30),
+        'date_basis': validate_date_basis(doc_config.get('date_basis')),
+        category_access.SCOPE_CONFIG_KEY: doc_config.get(category_access.SCOPE_CONFIG_KEY),
+    }
+    if not feedback_exists(filters, workspace=workspace):
+        logger.warning("[DOCUMENT] No feedback data found for filters")
+        raise ValidationError(DOCUMENT_NO_FEEDBACK_MESSAGE)
 
 
 def _format_persona_feedback(feedback_items: list[dict], *, workspace: WorkspaceScope | None) -> tuple[str, str]:

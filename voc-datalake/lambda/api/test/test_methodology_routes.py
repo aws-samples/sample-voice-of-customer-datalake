@@ -21,6 +21,7 @@ def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any], it
             patch('projects_handler._require_project_exists'), \
             patch('projects_handler._methodology_items', return_value=items), \
             patch('projects_handler.ensure_research_feedback'), \
+            patch('projects_handler.ensure_document_feedback'), \
             patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
             patch('projects_handler.invoke_lambda_async'), \
             patch('projects_handler.boto3.client', return_value=MagicMock()), \

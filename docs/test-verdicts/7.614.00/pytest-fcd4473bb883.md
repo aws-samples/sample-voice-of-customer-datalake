@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_a_mode_below_aws_review_is_set_to_it_read_back_and_recorded[inherit-Create]
-digest: 48cdd9fb1dcc6af5405d248d74e5063fa8c86d89549f853f88134bafbc4315bf
+digest: de16db72a4ebfc305eac5b168ae410275876ab2fa2b9c81beac1f7741700d6e1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Inherit is left as found, only default is put.
 diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 --- a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 +++ b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
-@@ -504,14 +504,14 @@
+@@ -511,14 +511,14 @@
      seen['step'] = 'read'
      found = seen['found'] = seen['mode'] = read_mode(client, sleep)
      seen['step'] = 'put'
@@ -60,13 +60,13 @@ diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retentio
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py F      [100%]
-voc-datalake/lambda/custom_resources/test/test_fable_retention.py:141: in test_a_mode_below_aws_review_is_set_to_it_read_back_and_recorded
+voc-datalake/lambda/custom_resources/test/test_fable_retention.py:143: in test_a_mode_below_aws_review_is_set_to_it_read_back_and_recorded
 E   AssertionError: assert [('get_accoun...-fable-5-2'})] == [('get_accoun...tention', {})]
 E     
 E     At index 1 diff: ('get_account_data_retention', {}) != ('put_account_data_retention', {'mode': 'aws_review'})
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_a_mode_below_aws_review_is_set_to_it_read_back_and_recorded[inherit-Create]
-========================= 1 failed, 1 warning in 0.25s =========================
+========================= 1 failed, 1 warning in 0.26s =========================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ After `fable_retention.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.24s =========================
 ```
 
 ```
@@ -88,7 +88,7 @@ voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ## Reasons
@@ -100,3 +100,4 @@ voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_fence_whose_audit_row_failed_gets_it_from_the_next_run
-digest: 4b8eef4efd04296b56ba6cbfe4ce6e6966bc18e09dcc4ab19c139936e84a45d9
+digest: e7f64f4718fd38e67370105c02fd2ea82f8b7b107c027438fe4617f489085177
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Right contains one more item: 'never'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_fence_whose_audit_row_failed_gets_it_from_the_next_run
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `sweep_deleted_project_reviews.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +94,4 @@ voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa; its shared one-off command line moved this test's digest): the same behaviour break; the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.200.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

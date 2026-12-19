@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_deletes_the_guard_naming_this_workspace_and_a_resumed_one_finds_none
-digest: e65f4c704dd907d8cf10eeddd4623264ad28ac9595f615e0d6609fdcc490bce2
+digest: 8bbd8b7c07a89af2a5939bb90a58fac3e9f94dbc35b325540eb6ee6fa3b79d74
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,12 +55,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py F            [100%]
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py:444: in test_a_release_deletes_the_guard_naming_this_workspace_and_a_resumed_one_finds_none
 E   AssertionError: assert {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-01'} is None
-E    +  where {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-01'} = <built-in method get of dict object at 0xf99bd860e180>('Item')
-E    +    where <built-in method get of dict object at 0xf99bd860e180> = {'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'SLUG#default', 'sk': 'META'})
+E    +  where {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-01'} = <built-in method get of dict object at 0xeb0d83191180>('Item')
+E    +    where <built-in method get of dict object at 0xeb0d83191180> = {'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-...t, 19 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-01-...t, 19 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'SLUG#default', 'sk': 'META'})
 E    +        where get_item = dynamodb.Table(name='voc-workspaces').get_item
 FAILED voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_deletes_the_guard_naming_this_workspace_and_a_resumed_one_finds_none
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -70,22 +70,20 @@ After `ws_repo.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +97,4 @@ voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

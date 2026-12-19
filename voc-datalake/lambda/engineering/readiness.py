@@ -46,10 +46,12 @@ from engineering.runtime.harness.model_choice import (
     put_refused,
     recorded_mode,
     retention_set,
+    unreadable_code,
 )
 from engineering.runtime.outputs import PLAN_REVIEWER
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES
 from shared.dynamo_values import string_list as _texts
+from shared.model_config import ALLOWED_MODEL_IDS
 from shared.workflow_engineering import (
     declared_requires,
     flow_pushes,
@@ -184,9 +186,14 @@ class Settings:
     model_choices: Mapping[str, str] = field(default_factory=dict)
     native_models: frozenset[str] = frozenset()
     #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
-    #: the mode, with a refused put's mark; '' when none is recorded): Fable runs only where it is exactly
+    #: the mode, with a refused put's mark; '' when none is recorded; since 7.616.00 its SSM parameter read for the
+    #: request, ``model_choices.request_env``, ``unreadable;code=<code>`` when it cannot be read: ``_fable_retention``
+    #: and ``bedrock_models`` name the cause): Fable runs only where it is exactly
     #: ``aws_review`` (``model_choice.retention_set``); ``recorded_mode`` and ``put_refused`` read it for display.
     fable_retention: str = ''
+    #: (7.616.00) The record's SSM parameter, as the Agents API is told it (``ENGINEERING_FABLE_RETENTION_PARAMETER``;
+    #: '' where it is not), which an unreadable record's fix names.
+    fable_retention_parameter: str = ''
     #: (7.614.00) Whether the deployment runs with ``-c engineeringFableRetention=false``
     #: (``ENGINEERING_FABLE_RETENTION_SWITCH`` ``off``): the resource only reads, so readiness does not warn of the mode.
     fable_retention_off: bool = False
@@ -274,6 +281,12 @@ class ReadinessPorts(Protocol):
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         """Each model's access in this account and region: ``available`` | ``no_access`` | ``not_subscribed`` |
         ``not_in_region`` | ``unknown`` (a model left out of the answer reads ``unknown``)."""
+        ...
+
+    def model_agreement(self, model: str) -> str:
+        """(7.616.00) ``model``'s agreement status (``agreementAvailability.status``: ``AVAILABLE``, ``PENDING``,
+        ``NOT_AVAILABLE``, ``ERROR``) as the last ``models_access`` read it, never another read; '' when it did not
+        read it (late, failed, or not asked)."""
         ...
 
     def session_quota(self) -> float:
@@ -858,6 +871,29 @@ PUT_REFUSED_CAUSES: Final = {'AccessDeniedException': "the role's policy, an SCP
 BOTH_FIX: Final = f'{_RETENTION_SET}. {REFUSED_FIX} {RETENTION_REREAD}'
 #: (7.614.00) The modes readiness does not warn of (an owner's choice of no retention, or of sharing with the provider).
 OWNERS_MODES: Final = frozenset({'none', 'provider_data_share'})
+#: (7.616.00) What a person checks when the Agents API could not read the record (``model_choice.unreadable``): no
+#: mode to set, but the parameter (gone with every role on Kiro or under the eu scope, until VocApiStack deploys and
+#: stops reading it), the API's grant, or a throttle, a timeout or a malformed answer (read again within a minute).
+UNREADABLE_FIX: Final = ('Check that the parameter {parameter} exists (VocProcessingStack writes it; with every role '
+                         'moved to Kiro, or under -c inferenceScope=eu, it is gone: deploy VocApiStack, which then stops '
+                         "reading it), that the Agents API's role has FableRetentionRecordPolicy (VocApiStack), or, "
+                         'after a throttle, a timeout or a malformed answer, wait a minute: it reads again within a '
+                         'minute.')
+#: (7.616.00) The record's name where the Agents API is not told it.
+RECORD_TEMPLATE: Final = '/[<prefix>-]voc/engineering-fable/retention-mode'
+
+
+def _unreadable_fix(settings: Settings) -> str:
+    """(7.616.00) ``UNREADABLE_FIX``, naming this deployment's own parameter when known, else its template."""
+    return UNREADABLE_FIX.format(parameter=settings.fable_retention_parameter or RECORD_TEMPLATE)
+
+
+def _unreadable_said(code: str) -> str:
+    """(7.616.00) What an unreadable record means, with the failed read's ``code``: the Agents API refuses Fable
+    choices until it can read it; flows already enabled run on the runtime's own record (its last deploy's)."""
+    return (f'the Agents API could not read the data retention record ({code}), so it refuses Fable choices (a '
+            "role's model, a run's model, Enable of a flow whose role picks Fable) until it can; flows already enabled "
+            'run on the record the runtime got at its last deploy. It reads the record again within a minute.')
 
 
 def _retention(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> str | None:
@@ -868,6 +904,8 @@ def _retention(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> str | No
     roles = sorted({role for model in models if _held(ctx.settings, model) for role in models[model]})
     if not roles or retention_set(record) or ctx.settings.inference_scope == 'eu':
         return None
+    if code := unreadable_code(record):
+        return f'Fable 5.2 (for {", ".join(roles)}): {_unreadable_said(code)}'
     mode = recorded_mode(record) or 'unknown'
     return f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE} (for {", ".join(roles)}).{_why(record)}'
 
@@ -909,7 +947,10 @@ def _refused(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> Check | No
     detail = ' '.join([*([held] if held is not None else []), *refused])
     # (under eu, Fable alone refused: not offered, so no price an admin could set)
     not_offered = not granted and all(needs_retention(model) for _, model in chosen)
-    if held is not None and put_refused(record):
+    if held is not None and unreadable_code(record):
+        # (7.616.00: an unreadable record: what to check, then another model; no mode to set, no redeploy)
+        fix = f'{_unreadable_fix(ctx.settings)} {REFUSED_FIX if refused else CHOOSE_FIX}'
+    elif held is not None and put_refused(record):
         # (after a refused put: the deploy notice's words, then always another model (the switch off never makes
         # Fable run), with the other models' price when there are some)
         fix = ' '.join([_put_refused_fix(record), REFUSED_FIX if refused else CHOOSE_FIX, RETENTION_REREAD])
@@ -930,11 +971,17 @@ def _fable_retention(ctx: _Context) -> Check:
     ``inherit``, ``default``, ``unknown`` or a mode the resource does not know (left as found); it passes, saying
     Fable is refused
     and how to change that, at an owner's mode (``OWNERS_MODES``) or with the deployment switched off; under the eu
-    scope, or with no mode recorded (no native role runs Fable), it passes saying so."""
+    scope, or with no mode recorded (no native role runs Fable), it passes saying so. (7.616.00) A record the Agents
+    API could not read (``model_choice.unreadable``) warns with the cause and what to check (``_unreadable_fix``),
+    switched on or off."""
     record = ctx.settings.fable_retention
     mode = recorded_mode(record)
     if ctx.settings.inference_scope == 'eu':
         return Check('fable_retention', 'pass', FABLE_NOT_OFFERED, '', MODELS_DOCS)
+    if code := unreadable_code(record):
+        # (7.616.00: the Agents API could not read the record: never "no role runs Fable", nor a mode to set)
+        return Check('fable_retention', 'warn', f'Fable 5.2: {_unreadable_said(code)}', _unreadable_fix(ctx.settings),
+                     MODELS_DOCS)
     if not record:
         return Check('fable_retention', 'pass', NO_FABLE_ROLE, '', MODELS_DOCS)
     # (a pass's how-to is in its detail: the page shows a fix only on a check that does not pass)
@@ -948,6 +995,62 @@ def _fable_retention(ctx: _Context) -> Check:
     fix = f'{_put_refused_fix(record)} {RETENTION_REREAD}' if put_refused(record) else RETENTION_ADVICE_FIX
     return Check('fable_retention', 'warn', f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE}.'
                  f'{_why(record)}', fix, MODELS_DOCS)
+
+
+#: What a person does about a model's access: the console, and the Settings page that shows each model's access,
+#: named only where a model the fix names is one of ``ALLOWED_MODELS`` ((7.616.00) the models Administration → AI
+#: models' access notice and "Test all models" show: shared/model_capacity.py ``capacity_overview``; Fable 5.2, the
+#: agents' own model, is in ``AGENT_ONLY_MODELS``, and a deployment's own ``-c customModels`` are not in that list).
+ACCESS_FIX: Final = 'In the Bedrock console (Model access), enable each model for this account and region'
+ACCESS_PAGE: Final = "; Administration → AI models shows each one's access."
+#: (7.616.00) Bedrock's agreement statuses (``GetFoundationModelAvailability``'s ``agreementAvailability.status``,
+#: botocore 1.44.13's ``AgreementStatus`` enum: ``AVAILABLE``, ``PENDING``, ``NOT_AVAILABLE``, ``ERROR``): an
+#: accepted one, and one Bedrock has not finished (the retention resource says of it after its create "accepted
+#: (PENDING: it may take a few minutes)").
+AGREEMENT_AVAILABLE: Final = 'AVAILABLE'
+AGREEMENT_PENDING: Final = 'PENDING'
+#: (7.616.00) What a person does when Fable 5.2 is ``not_subscribed`` because its agreement is not ``AVAILABLE`` (the
+#: record reading aws_review: ``_agreement``): ``PENDING``, wait, then the console; any other status, switched on, the
+#: console or a re-run of the retention resource, which accepts it while the mode reads aws_review (fable_retention.py
+#: ``agreement_step``), in ``RERUN``'s words, ``model_choice.REREAD_HOW``'s own (a value off its shape,
+#: ``ModelAgreementRetrySchema``, is ignored: engineering-fable-retention.ts ``agreementRetry``; bin/voc-datalake.ts
+#: warns of it); switched off the console alone (the
+#: resource then only reads it).
+AGREEMENT_PENDING_FIX: Final = ("Bedrock has not finished Fable 5.2's model agreement, which may take a few minutes; "
+                                'open this check again (still PENDING later: Model access in the Bedrock console).')
+RERUN: Final = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+                'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
+AGREEMENT_FIX: Final = (f"Accept Fable 5.2's model agreement in the Bedrock console (Model access), or {RERUN}: the "
+                        "retention resource accepts it while the mode reads aws_review (VocProcessingStack's "
+                        'FableRetentionNotice says what it did).')
+AGREEMENT_OFF_FIX: Final = ("Accept Fable 5.2's model agreement in the Bedrock console (Model access): with "
+                            '-c engineeringFableRetention=false the deployment only reads it.')
+
+
+def _access_fix(named: Iterable[str]) -> str:
+    """The console fix for the ``named`` models, with the Settings page's pointer only where one of them is in
+    ``ALLOWED_MODEL_IDS`` (by its exact id)."""
+    return f'{ACCESS_FIX}{ACCESS_PAGE if any(model in ALLOWED_MODEL_IDS for model in named) else "."}'
+
+
+def _agreement(ctx: _Context, model: str, status: str) -> str:
+    """(7.616.00) Fable's agreement status when it is why ``model`` is ``not_subscribed`` (the status the models' read
+    gave: neither '' nor ``AVAILABLE``) and the record reads aws_review (``retention_set``: where the retention
+    resource accepts it, as ``AGREEMENT_FIX`` says); '' for any other model, status, agreement (an entitlement, say) or
+    record."""
+    if status != 'not_subscribed' or not needs_retention(model) or not retention_set(ctx.settings.fable_retention):
+        return ''
+    agreement = ctx.ports.model_agreement(model)
+    return '' if agreement == AGREEMENT_AVAILABLE else agreement
+
+
+def _agreement_fixes(ctx: _Context, agreements: Collection[str]) -> list[str]:
+    """(7.616.00) The fixes for Fable's agreement ``agreements`` (each status once): wait for a ``PENDING`` one; accept
+    any other (``AGREEMENT_FIX``, switched off ``AGREEMENT_OFF_FIX``)."""
+    fixes = [AGREEMENT_PENDING_FIX] if AGREEMENT_PENDING in agreements else []
+    if set(agreements) - {AGREEMENT_PENDING}:
+        fixes.append(AGREEMENT_OFF_FIX if ctx.settings.fable_retention_off else AGREEMENT_FIX)
+    return fixes
 
 
 def _bedrock_models(ctx: _Context) -> Check:
@@ -964,15 +1067,18 @@ def _bedrock_models(ctx: _Context) -> Check:
     except ReadFailed:
         answered = {}
     statuses = {model: str(answered.get(model) or 'unknown') for model in models}
-    missing = [f'{model} ({status}, for {", ".join(models[model])})' for model, status in statuses.items()
-               if status not in (MODEL_AVAILABLE, 'unknown')]
+    missing = [model for model, status in statuses.items() if status not in (MODEL_AVAILABLE, 'unknown')]
     unread = [model for model, status in statuses.items() if status == 'unknown']
-    fix = ('In the Bedrock console (Model access), enable each model for this account and region; Administration → '
-           'AI models shows each one\'s access.')
     if missing:
-        return Check('bedrock_models', 'fail', f'Not available: {"; ".join(missing)}.', fix, MODELS_DOCS)
+        agreements = {model: _agreement(ctx, model, statuses[model]) for model in missing}
+        said = [f'{model} ({statuses[model]}, for {", ".join(models[model])}'
+                + (f": Fable 5.2's model agreement is {agreements[model]})" if agreements[model] else ')')
+                for model in missing]
+        others = [model for model in missing if not agreements[model]]
+        fixes = [*([_access_fix(others)] if others else []), *_agreement_fixes(ctx, set(agreements.values()) - {''})]
+        return Check('bedrock_models', 'fail', f'Not available: {"; ".join(said)}.', ' '.join(fixes), MODELS_DOCS)
     if unread:
-        return Check('bedrock_models', 'unknown', f'Not read: {", ".join(unread)}.', fix, MODELS_DOCS)
+        return Check('bedrock_models', 'unknown', f'Not read: {", ".join(unread)}.', _access_fix(unread), MODELS_DOCS)
     picked = f' Chosen: {", ".join(f"{role} {model} (enabled)" for role, model, _ok in chosen)}.' if chosen else ''
     return Check('bedrock_models', 'pass', f'Available: {", ".join(models)}.{picked}', '', MODELS_DOCS)
 

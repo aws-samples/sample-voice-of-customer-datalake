@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/frontend/src/api/engineeringRegistryApi.test.ts::the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape
-digest: 870f7c377dc904330cf291167fddbc800dee5df426d057a22b2fc8fd1c41db2f
+digest: dfd77f3fdcc7679931dd06520cf23e957467b343f626732992048d625e39d245
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The held models are read as none.
 diff --git a/voc-datalake/frontend/src/api/engineeringRegistryApi.ts b/voc-datalake/frontend/src/api/engineeringRegistryApi.ts
 --- a/voc-datalake/frontend/src/api/engineeringRegistryApi.ts
 +++ b/voc-datalake/frontend/src/api/engineeringRegistryApi.ts
-@@ -244,7 +244,7 @@
+@@ -265,7 +265,7 @@
    const record = isRecord(raw) ? raw : {}
    return {
      card: card.data, versions: parseEach(CardSchema, record.versions), bedrockEnabled: names.parse(record.bedrock_enabled),
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/frontend/src/api/engineeringRegistryApi.ts b/voc-datal
 ## Red
 
 ```
-     × read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 8ms
+     × read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 15ms
  Test Files  1 failed (1)
-      Tests  1 failed | 9 skipped (10)
+      Tests  1 failed | 10 skipped (11)
  FAIL  src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape
 AssertionError: expected {} to strictly equal { …(1) }
 - Expected
@@ -61,7 +61,7 @@ AssertionError: expected {} to strictly equal { …(1) }
 -   "global.anthropic.claude-fable-5-2": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as inherit at the last deploy.",
 - }
 + {}
- ❯ src/api/engineeringRegistryApi.test.ts:42:8
+ ❯ src/api/engineeringRegistryApi.test.ts:44:8
 ```
 
 ## Green
@@ -69,21 +69,21 @@ AssertionError: expected {} to strictly equal { …(1) }
 After `engineeringRegistryApi.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 4ms
+ ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 4ms
+ ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 9ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 4ms
+ ✓ src/api/engineeringRegistryApi.test.ts > the Registry's answers > read the models held back for the account's data retention with why (7.614.00), none when missing or off shape 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ After `engineeringRegistryApi.ts` was copied back and compared byte-identical, t
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

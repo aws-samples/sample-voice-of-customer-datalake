@@ -30,7 +30,7 @@ import type { Construct } from 'constructs';
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
-import { HARD_CAP_PARTITION, viaServices } from './engineering-runtime-grants';
+import { HARD_CAP_PARTITION, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
 const RUN_CAPS = [
@@ -126,6 +126,8 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
     sid: 'StartHardCapSetting', actions: ['dynamodb:GetItem'], resources: [props.agentsTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [HARD_CAP_PARTITION] } },
   }));
+  // (7.616.00) The stored Kiro key's listed models, where a judgement seat on Kiro takes Fable at a start: read only.
+  grantKiroListingReads(role, props.agentsTable);
   role.addToPrincipalPolicy(viaServices(props.kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['dynamodb']));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SwitchTheSupervisorOn', actions: ['events:EnableRule'],

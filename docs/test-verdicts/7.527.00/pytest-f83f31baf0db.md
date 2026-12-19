@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py::test_no_alarm_without_the_hard_delete
-digest: f1ee033d5f5c7827d251f4b7f39af9bb5f3b9aee3c590d2e580428e66aa1e605
+digest: e34c6af2e6def94b4231a562b8de54f9fe86f55bfadb388530673cd94cd6cfb2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The needs-operator alarm is built even without the hard delete.
 diff --git a/voc-datalake/lambda/shared/ops_alerts.py b/voc-datalake/lambda/shared/ops_alerts.py
 --- a/voc-datalake/lambda/shared/ops_alerts.py
 +++ b/voc-datalake/lambda/shared/ops_alerts.py
-@@ -379,7 +379,7 @@
+@@ -420,7 +420,7 @@
      if targets.retention_service:
          alarms.append(_retention_alarm(targets))
          alarms.append(_migration_hold_alarm(targets))   # 7.534.00
@@ -81,8 +81,6 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py . [1
 ========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
-
 ## Reasons
 
 - **Tests the item.** No alarm without the hard delete.
@@ -95,3 +93,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py . [1
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

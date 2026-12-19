@@ -76,6 +76,32 @@ def test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes(
     assert [state['notes'] for state in _checkpoints(w.store)] == ['split the parser', 'split the parser']
 
 
+def test_a_fallback_is_on_the_status_report_at_once(tmp_path, monkeypatch):
+    # (7.616.00) the run page's note: written when the session falls back, before the fallback's first call
+    w = world(tmp_path)
+    bedrock = DecliningBedrock([[use('finish', 't1', summary='fixed')]], declines=frozenset({0}))
+    seen: list[Any] = []
+    original = bedrock.converse
+
+    def converse(**request: Any) -> dict[str, Any]:
+        path = tmp_path / 'home' / '.voc' / 'status.json'
+        seen.append(json.loads(path.read_text()).get('model_fallback') if path.exists() else None)
+        return original(**request)
+
+    monkeypatch.setattr(bedrock, 'converse', converse)
+    assert ConverseAdapter(bedrock, FABLE).run(w.session) == 'done'
+    assert seen == [None, {'from': FABLE, 'to': OPUS, 'why': 'refusal', 'turn': 0}]
+    status = json.loads((tmp_path / 'home' / '.voc' / 'status.json').read_text())
+    assert status['model_fallback'] == {'from': FABLE, 'to': OPUS, 'why': 'refusal', 'turn': 0}
+
+
+def test_a_session_that_never_falls_back_reports_none(tmp_path):
+    w = world(tmp_path)
+    bedrock = DecliningBedrock([[use('finish', 't1', summary='fixed')]], declines=frozenset())
+    assert ConverseAdapter(bedrock, FABLE).run(w.session) == 'done'
+    assert 'model_fallback' not in json.loads((tmp_path / 'home' / '.voc' / 'status.json').read_text())
+
+
 def test_a_restored_sessions_fallback_gives_its_notes_once(tmp_path):
     w = world(tmp_path)
     w.session.restored = {'position': {'turn': 4}, 'notes': 'tried the regex', 'plan': ['next']}

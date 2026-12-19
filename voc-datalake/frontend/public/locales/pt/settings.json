@@ -1189,6 +1189,8 @@
     },
     "kiroPick": "No Kiro: {{main}}, reserva {{backup}}",
     "kiroMainOnly": "No Kiro: {{main}} (o modelo de reserva não está na lista)",
+    "kiroNoKey": "No Kiro: não há nenhuma chave do Kiro guardada, por isso corre no ambiente nativo",
+    "kiroNotYetListed": "No Kiro: os modelos desta chave ainda não foram obtidos, por isso corre no ambiente nativo",
     "kiroNotListed": "No Kiro: nem {{main}} nem {{backup}} estão na lista desta chave, então é executado no harness nativo"
   },
   "search": {

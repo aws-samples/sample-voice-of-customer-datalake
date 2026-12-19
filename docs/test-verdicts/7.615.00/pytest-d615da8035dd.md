@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_erasure_workspace_routes.py::TestStartingAnErasureInAWorkspace::test_a_whole_source_erasure_in_a_workspace_names_its_own_source_and_needs_its_admin[the-deployments-source]
-digest: e6249f739f79a061fa5e17819e3b9b42cab3923c5ef466de158841ed55afdff4
+digest: 0d702bb69d005477e90e3350ed3cdf200a9c3a542a97b7930b3f15cc4108e653
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -53,16 +53,16 @@ E
 E     At index 1 diff: "An erasure in this workspace is by author, source_id, csv_row_id or email: a whole-source erasure is the deployment's here. Send it without X-Workspace-Id as a deployment admin." != 'Unknown source'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_erasure_workspace_routes.py::TestStartingAnErasureInAWorkspace::test_a_whole_source_erasure_in_a_workspace_names_its_own_source_and_needs_its_admin[the-deployments-source]
-============================== 1 failed in 2.17s ===============================
+============================== 1 failed in 2.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_erasure_workspace_routes.py::TestStartingAnErasureInAWorkspace::test_a_whole_source_erasure_in_a_workspace_names_its_own_source_and_needs_its_admin[the-deployments-source]
-============================== 1 passed in 2.07s ===============================
+============================== 1 passed in 2.22s ===============================
 ```
 
 ```
@@ -70,7 +70,7 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_erasure_workspace_routes.py::
 ```
 
 ```
-============================== 1 passed in 2.03s ===============================
+============================== 1 passed in 2.05s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_erasure_workspace_routes.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

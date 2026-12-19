@@ -1,12 +1,12 @@
 ---
 item: 7.558.00
 test: voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_dry_run_counts_what_apply_removes_and_writes_nothing
-digest: 34838695da9b0eb8e0ee59c4da954358d28679d2d1d4341a2d506c4d0e546c74
+digest: ceb3a2746e8ceccdbb8afe45911c1c480ce4c90a08a0aaa5b70c85fa57788edf
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -61,24 +61,24 @@ E
 E     Drill down into differing attribute links:
 E       links: 3 != 2
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_dry_run_counts_what_apply_removes_and_writes_nothing
-============================== 1 failed in 0.96s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_dry_run_counts_what_apply_removes_and_writes_nothing
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_backfill_deleted_project_l
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

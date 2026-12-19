@@ -135,6 +135,129 @@ def test_with_no_recorded_mode_the_registry_says_unknown(lambda_context: Any, mo
         assert body.get('fable_retention_mode') == 'unknown'
 
 
+#: (7.616.00) The record's parameter as the Agents API is told it (engineering-fable-retention.ts).
+RECORD_PARAMETER = '/voc/engineering-fable/retention-mode'
+INHERIT_HELD = FABLE_RETENTION   # (the sentence with the mode `inherit`)
+
+
+class _RecordSsm:
+    """GetParameter of the record alone, answering ``mode``; every call counted."""
+
+    def __init__(self, mode: str) -> None:
+        self.mode, self.calls = mode, 0
+
+    def get_parameter(self, *, Name: str) -> dict[str, Any]:
+        assert Name == RECORD_PARAMETER
+        self.calls += 1
+        return {'Parameter': {'Name': Name, 'Value': self.mode}}
+
+
+def _read_at_request_time(monkeypatch: pytest.MonkeyPatch, *, step: float = 0.0) -> _RecordSsm:
+    """The Agents API told the parameter's name, its stale token saying aws_review, and the parameter itself
+    ``inherit``; ``step``: how far the clock moves at each look (61 s: every look is past the window)."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from engineering import model_choices
+    from engineering.runtime.harness.retention_record import RetentionRecords
+
+    monkeypatch.setenv('ENGINEERING_FABLE_RETENTION', 'aws_review')
+    monkeypatch.setenv('ENGINEERING_FABLE_RETENTION_PARAMETER', RECORD_PARAMETER)
+    for name in ('BEDROCK_INFERENCE_SCOPE', 'ENGINEERING_MODEL_PRICES'):
+        monkeypatch.delenv(name, raising=False)
+    ssm, now = _RecordSsm('inherit'), [0.0]
+
+    def clock() -> float:
+        now[0] += step
+        return now[0]
+
+    monkeypatch.setattr(model_choices, 'RECORDS', RetentionRecords(lambda: ssm, (ClientError, BotoCoreError), clock=clock))
+    return ssm
+
+
+def test_the_records_ssm_client_has_short_timeouts_one_attempt_and_is_built_once_on_first_use(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.616.00 round 1, Q2) The record's SSM client: 1 s to connect, 2 s to read, one attempt (a request waits at most
+    about 3 s on it); built once, on the first read that needs it, never at import (no call is made here)."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from engineering import model_choices
+
+    # (a fresh interpreter on lambda/ alone: a suite's sys.path may hold lambda/shared, whose logging.py would shadow the
+    # standard library's)
+    root = Path(model_choices.__file__).resolve().parents[1]
+    imported = subprocess.run(
+        [sys.executable, '-c', 'import engineering.model_choices as m; print(m._retention_ssm.cache_info().currsize)'],
+        capture_output=True, text=True, check=False, timeout=120, cwd=root,
+        env={**os.environ, 'PYTHONPATH': str(root)})
+    assert (imported.returncode, imported.stdout.strip()) == (0, '0'), imported.stderr[-2000:]
+    monkeypatch.setenv('AWS_DEFAULT_REGION', 'us-east-1')
+    model_choices._retention_ssm.cache_clear()
+    try:
+        client = model_choices._retention_ssm()
+        config = client.meta.config
+        assert (config.connect_timeout, config.read_timeout, config.retries['total_max_attempts']) == (1, 2, 1)
+        assert model_choices._retention_ssm() is client
+        assert model_choices.RECORDS._client is model_choices._retention_ssm
+    finally:
+        model_choices._retention_ssm.cache_clear()
+
+
+def _registry_says_inherit(lambda_context: Any, path: str) -> None:
+    status, body = _call(lambda_context, 'GET', path)
+    assert status == 200, body
+    assert (FABLE in body['bedrock_enabled'], body.get('bedrock_refused'), body.get('fable_retention_mode')) == (
+        False, {FABLE: INHERIT_HELD}, 'inherit')
+
+
+def _save_is_refused(lambda_context: Any, _: str) -> None:
+    status, body = _put(lambda_context, 'fixer', 'fable')
+    assert (status, body.get('error')) == (400, INHERIT_HELD)
+
+
+def _a_run_is_refused(_context: Any, _: str) -> None:
+    from shared.agents_engineering_run_routes import requested_model
+    from shared.exceptions import ValidationError
+
+    with pytest.raises(ValidationError) as refused:
+        requested_model({'model': 'fable'})
+    assert str(refused.value) == INHERIT_HELD
+
+
+def _readiness_reads_inherit(_context: Any, _: str) -> None:
+    import agents_handler
+
+    settings = agents_handler._readiness_settings()
+    assert (settings.fable_retention, FABLE in (settings.retention_held or ()), FABLE in settings.native_models) == (
+        'inherit', True, False)
+
+
+@pytest.mark.parametrize(('reader', 'path'), [
+    (_registry_says_inherit, REGISTRY), (_registry_says_inherit, f'{REGISTRY}/fixer'), (_save_is_refused, ''),
+    (_a_run_is_refused, ''), (_readiness_reads_inherit, ''),
+], ids=['registry-listing', 'registry-role-card', 'role-model-save', 'run-start-model', 'readiness-settings'])
+def test_every_api_reader_takes_the_record_read_at_request_time(
+        lambda_context: Any, monkeypatch: pytest.MonkeyPatch, reader: Any, path: str) -> None:
+    """(7.616.00) The Agents API reads the record's SSM parameter for the request (model_choices ``request_env``),
+    never its stale ``ENGINEERING_FABLE_RETENTION``: the Registry's listing and role card, the role model's save, a
+    run's model (Run now, Start a run, a restart) and readiness's settings all see ``inherit``."""
+    ssm = _read_at_request_time(monkeypatch)
+    reader(lambda_context, path)
+    assert ssm.calls == 1
+
+
+def test_one_request_reads_the_record_once(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.616.00) One request sees one value: with every look past the window (the clock 61 s on at each), a listing
+    still makes one GetParameter, its three fields from it."""
+    ssm = _read_at_request_time(monkeypatch, step=61.0)
+    for path in (REGISTRY, f'{REGISTRY}/fixer'):
+        before = ssm.calls
+        _registry_says_inherit(lambda_context, path)
+        assert ssm.calls == before + 1
+
+
 def test_on_kiro_any_id_is_taken_and_the_card_says_kiro(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('ENGINEERING_HARNESS', 'kiro:fixer')
     assert _put(lambda_context, 'fixer', 'claude-sonnet-4.5')[0] == 200

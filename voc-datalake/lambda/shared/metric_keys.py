@@ -62,6 +62,18 @@ def metric_partition(scope: WorkspaceScope | None, pk: str) -> str:
     return metric_pk(scope, name)
 
 
+#: (7.616.00, P3-3) The attribute every counter row of a workspace carries, ``WS#{ws}#COUNTERS``
+#: (``workspace_counter_partition``, inside the workspace's own keys, as its view requires): the sparse, keys-only ``gsi2-by-workspace-counter`` index lists the workspace's
+#: counters whatever their items, so its delete reaches a counter no stored item, setting or metric type names
+#: (a free-text subcategory whose items were erased, a category an item left). A deployment's rows carry none.
+WORKSPACE_COUNTER_ATTRIBUTE: Final = 'ws_counter'
+
+
+def workspace_counter_partition(scope: WorkspaceScope) -> str:
+    """The ``gsi2-by-workspace-counter`` partition of a workspace's counters: ``WS#{ws}#COUNTERS``."""
+    return scope.key('COUNTERS')
+
+
 def metric_type_partition(scope: WorkspaceScope | None, kind: str) -> str:
     """The ``metric_type`` index partition of ``kind``: itself deployment-wide, ``WS#{ws}#{kind}`` in a workspace."""
     return kind if scope is None else metric_type(scope, kind)

@@ -1,12 +1,12 @@
 ---
 item: 7.202.00
 test: voc-datalake/lambda/shared/test/test_project_delete_record.py::test_a_row_under_its_own_key_counts_whatever_the_window
-digest: 06bdc33b6f59b762ada2fe757dc06d35edbfa01e4d6033f529ca6f8ee036b79a
+digest: e5743ef0adc480fdca5d23978b71ecacf07406dc6fb59adb02edf7f270ea9218
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The deterministic key `project#{id}` is no longer read: only the window of times
 diff --git a/voc-datalake/lambda/shared/project_delete_record.py b/voc-datalake/lambda/shared/project_delete_record.py
 --- a/voc-datalake/lambda/shared/project_delete_record.py
 +++ b/voc-datalake/lambda/shared/project_delete_record.py
-@@ -61,8 +61,6 @@
+@@ -70,8 +70,6 @@
      partition bounded around the delete's finish (timestamped keys only, never the deterministic ones, which sort
      after every time), filtered to the project's own kind and id in the deployment. A META with no usable time
      (never written so) is looked up in every timestamped key, logged."""
@@ -49,60 +49,36 @@ diff --git a/voc-datalake/lambda/shared/project_delete_record.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___________ test_a_row_under_its_own_key_counts_whatever_the_window ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_delete_record.py F          [100%]
 voc-datalake/lambda/shared/test/test_project_delete_record.py:47: in test_a_row_under_its_own_key_counts_whatever_the_window
-    assert project_delete_recorded(table, 'p1', META) is True
 E   AssertionError: assert False is True
 E    +  where False = project_delete_recorded(dynamodb.Table(name='projects'), 'p1', {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'status': 'deleted', ...})
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_delete_record.py::test_a_row_under_its_own_key_counts_whatever_the_window
-============================== 1 failed in 0.53s ===============================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `project_delete_record.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.50s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ## Reasons
@@ -116,3 +92,4 @@ voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 - **Judged** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: d21a4c9ec5b4f5b11bf9e388b084ba1bae60f50a91f25ad7a6413e3fc476acc0
+digest: 772e041ac30ad0855d49bfae9f857f3884a5f0b062b2c5642cc00d203db4db95
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ _ TestTheAsksSenders.test_a_second_erasure_of_the_address_keeps_the_first_record
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:419: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
     assert again._run.get(ASK_SENDER_COUNTER) is None
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xf251b37ca200>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xf251b37ca200> = {'mode': 'erase', 'run_id': 'dab399236e6b', 'started_at': '2026-12-18T12:00:00.682560+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': 'dab399236e6b', 'started_at': '2026-12-18T12:00:00.682560+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xf251b3789310>._run
+E    +  where 1 = <built-in method get of dict object at 0xea68bb8de8c0>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xea68bb8de8c0> = {'mode': 'erase', 'run_id': '02c773bfa712', 'started_at': '2026-12-19T12:00:00.722706+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': '02c773bfa712', 'started_at': '2026-12-19T12:00:00.722706+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xea68bb8a9310>._run
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-============================== 1 failed in 1.09s ===============================
+============================== 1 failed in 1.17s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 1.01s ===============================
+============================== 1 passed in 1.14s ===============================
 ```
 
 ```
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ A second erasure of the same address finds nothing to clear: the first record is
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.327.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.327.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

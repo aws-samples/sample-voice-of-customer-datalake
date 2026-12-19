@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_of_another_workspace_the_maker_is_not_a_member_of_is_a_missing_project
-digest: 41a941ded334948c6633f04e2b732e61a20a43de4c11749600bf319cc0680788
+digest: 72017b973af613ec402c554b453c42c4306072e6da43eece6eabf686ff46eb2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: <class 'shared.exceptions.ValidationError'> != <class 'shared.exceptions.NotFoundError'>
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_of_another_workspace_the_maker_is_not_a_member_of_is_a_missing_project
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `mcp_workspace_pin.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

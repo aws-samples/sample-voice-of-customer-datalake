@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-digest: eb2221c9ec91ec4a6010c158e79eea45396a36abd015fd6f8df073f6b7cb9433
+digest: 8db94632571ebea02eacde6c837ec7fbea5905aa50f5ba2804432ef01df5b03b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/shared/agents_engineering_token_routes.py b/voc
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py F         [100%]
-voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py:709: in test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-E   AssertionError: assert [('agents_eng...on_id>'), ...] == [('agents_eng...on_id>'), ...]
+voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py:710: in test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
+E   AssertionError: assert [('agents_eng...ro-key'), ...] == [('agents_eng...ro-key'), ...]
 E     
-E     At index 38 diff: ('agents_handler.py', 'DELETE /agents/engineering/connections/<connection_id>') != ('agents_engineering_token_routes.py', 'POST /agents/engineering/token-connections')
+E     At index 40 diff: ('agents_handler.py', 'DELETE /agents/engineering/connections/<connection_id>') != ('agents_engineering_token_routes.py', 'POST /agents/engineering/token-connections')
 E     Right contains 2 more items, first extra item: ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/issues')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-======================== 1 failed, 1 warning in 12.31s =========================
+======================== 1 failed, 1 warning in 11.59s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `agents_engineering_token_routes.py` was copied back and compared byte-ide
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 12.15s =========================
+======================== 1 passed, 1 warning in 11.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 11.39s =========================
+======================== 1 passed, 1 warning in 11.26s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 11.03s =========================
+======================== 1 passed, 1 warning in 11.30s =========================
 ```
 
 ## Reasons
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 17:24 (7.613.00 carried as 1745a8fdf).
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

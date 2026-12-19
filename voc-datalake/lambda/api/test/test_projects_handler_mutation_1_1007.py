@@ -95,6 +95,7 @@ def world(api_gateway_event, lambda_context, monkeypatch) -> Iterator[World]:
         # The "no matching feedback" 400 prechecks read the feedback table; here feedback exists.
         patch.object(projects_handler, 'ensure_persona_feedback', return_value=None),
         patch.object(projects_handler, 'ensure_research_feedback', return_value=None),
+        patch.object(projects_handler, 'ensure_document_feedback', return_value=None),
     ):
         yield World(api_gateway_event, lambda_context, create_job, invoke, boto_client, scope, aggregates)
 
@@ -354,7 +355,7 @@ class TestTheDocumentJob:
         status, body, _ = world.call('POST', '/projects/p1/document',
                                      body={'doc_type': doc_type, 'title': 'Spec (v3)', 'x': 1})
         assessment = methodology.assess(doc_type, [])
-        config = {'doc_type': doc_type, 'title': 'Spec', 'x': 1, **NO_DOCUMENT_FEATURE_REQUESTS,
+        config = {'doc_type': doc_type, 'title': 'Spec', 'x': 1, 'days': 30, **NO_DOCUMENT_FEATURE_REQUESTS,
                   SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'methodology': assessment}
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'pending',
                                         'message': message, 'methodology': assessment})
@@ -368,7 +369,7 @@ class TestTheDocumentJob:
 
     def test_without_a_state_machine_the_generator_is_invoked(self, world):
         world.call('POST', '/projects/p1/document', body={'x': 1})
-        config = {'x': 1, 'doc_type': 'prd', 'title': 'Untitled', **NO_DOCUMENT_FEATURE_REQUESTS,
+        config = {'x': 1, 'doc_type': 'prd', 'title': 'Untitled', 'days': 30, **NO_DOCUMENT_FEATURE_REQUESTS,
                   SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'methodology': methodology.assess('prd', [])}
         world.invoke.assert_called_once_with(
             projects_handler.DOCUMENT_GENERATOR_FUNCTION,

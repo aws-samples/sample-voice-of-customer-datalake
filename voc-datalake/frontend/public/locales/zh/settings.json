@@ -1152,6 +1152,8 @@
     },
     "kiroPick": "Kiro:{{main}},备用 {{backup}}",
     "kiroMainOnly": "Kiro:{{main}}(其备用模型不在列表中)",
+    "kiroNoKey": "在 Kiro 上：未存储 Kiro 密钥，因此在原生运行环境上运行",
+    "kiroNotYetListed": "在 Kiro 上：尚未获取此密钥的模型，因此在原生运行环境上运行",
     "kiroNotListed": "Kiro:{{main}} 和 {{backup}} 都不在此密钥的列表中,因此在原生 harness 上运行"
   },
   "search": {

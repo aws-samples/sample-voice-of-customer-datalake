@@ -3,7 +3,7 @@
  * pull request, MicroVM time and tokens, the flow's budget), with the budget this run used against its cap (its
  * tokens at their prices, Learn's apart), what an ended run's manifest recorded, and the runs it was restarted from
  * and as (a child run is a new run of an ended one: D51-3), (7.58.00) the model a person chose for every role of this
- * run when they started it, and the run's control bar.
+ * run when they started it, (7.616.00) the sessions that went on with another model, and the run's control bar.
  *
  * @module pages/Agents/RunWorkspace/RunHeader
  */
@@ -90,11 +90,27 @@ function RunModel({ run }: Readonly<{ run: EngineeringOverview['run'] }>) {
   return <p className="text-[13px] text-muted">{t('runWorkspace.header.model', { model: text.choice(choice) })}</p>
 }
 
+/** (7.616.00) The sessions that went on with another model (their agents' `model_fallback`), by agent id; nothing for
+ * none, joined as the locale joins a list. Each session's header says which models and why. A note: nothing waits on
+ * the person. */
+function RunFallbacks({ agents }: Readonly<{ agents: EngineeringOverview['agents'] }>) {
+  const { t, i18n } = useTranslation('agents')
+  const fell = agents.filter((agent) => agent.model_fallback !== null).map((agent) => agent.agent)
+  if (fell.length === 0) return null
+  const listed = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(fell)
+  return (
+    <p role="note" className="text-[13px] text-text break-words">
+      {t('runWorkspace.header.modelFallback', { count: fell.length, agents: listed })}
+    </p>
+  )
+}
+
 /** The header, with the run's control bar (RunControlBar.tsx) at its foot. */
 export function RunHeader({ overview, controls }: Readonly<{ overview: EngineeringOverview; controls: ReactNode }>) {
   return (
     <EngineeringRunHeader overview={overview}>
       <RunModel run={overview.run} />
+      <RunFallbacks agents={overview.agents} />
       <RunCost run={overview.run} />
       <RunLineage overview={overview} />
       {controls}

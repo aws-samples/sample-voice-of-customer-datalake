@@ -31,7 +31,7 @@ const CONCURRENT_CONTEXT = 'voiceMaxConcurrent';
 const COMPANION_SETTINGS = [MODEL_CONTEXT, MONTHLY_CONTEXT, SESSION_CONTEXT, CONCURRENT_CONTEXT] as const;
 
 /** The model ids the flag takes, the default first (lambda/shared/voice_sessions.py VOICE_MODEL_IDS, pinned). */
-const VOICE_MODEL_IDS = ['amazon.nova-2-5-sonic', 'amazon.nova-2-sonic-v1:0'] as const;
+export const VOICE_MODEL_IDS = ['amazon.nova-2-5-sonic', 'amazon.nova-2-sonic-v1:0'] as const;
 /** Where both models run in-Region (no cross-Region profile exists). */
 export const VOICE_REGIONS = ['us-east-1', 'us-west-2', 'eu-north-1', 'ap-northeast-1'] as const;
 

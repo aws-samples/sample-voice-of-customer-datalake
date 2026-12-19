@@ -21,7 +21,7 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
 import { engineeringRunsApi } from '../../api/engineeringRunsApi'
 import { useActionError } from './engineeringRunText'
-import { ModelChoiceField } from './ModelChoiceField'
+import { RunModelField } from './RunModelField'
 import { blocksStart, useRunModelOffer } from './useRunModelOffer'
 import { draftOf, modelChoiceOf } from './modelChoice'
 import { engineeringRunPagePath, flowRunsPath } from './workflowPaths'
@@ -121,8 +121,8 @@ export function StartRunDialog({ workflow, onClose }: Readonly<{ workflow: Workf
             inputRef={(element) => { fields.current.goal = element }} onChange={change('goal')} />
           <StartRunTextField field="issue" value={form.issue} issue={issueText('issue')}
             inputRef={(element) => { fields.current.issue = element }} onChange={change('issue')} />
-          <ModelChoiceField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
-            harness={offer.harness} enabled={offer.enabled} refuseUnoffered disabled={start.isPending} />
+          <RunModelField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
+            offer={offer} disabled={start.isPending} />
           <p className="text-[12px] text-muted">{t('startRun.modelNote')}</p>
           <p className="text-[12px] text-muted">
             {budget === null ? t('startRun.noBudget') : t('startRun.budget', { amount: budget })}

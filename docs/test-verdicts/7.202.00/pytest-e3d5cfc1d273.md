@@ -1,12 +1,12 @@
 ---
 item: 7.202.00
 test: voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_a_second_run_finds_nothing_and_writes_nothing
-digest: e638d25c721f7890e250ff923e9d672a35db4e0c3d834f11747445be43c95cfa
+digest: e17c678c3780a679c3117969c58d9882adecf6afd0676a6369d88c896b2352c8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 0 diff: [('gone', {'pk': 'PROJECT#gone', 'sk': 'META', 'project_i
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_a_second_run_finds_nothing_and_writes_nothing
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -69,22 +69,20 @@ After `backfill_project_delete_audit.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +94,4 @@ voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa), the first record of this test: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.202.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

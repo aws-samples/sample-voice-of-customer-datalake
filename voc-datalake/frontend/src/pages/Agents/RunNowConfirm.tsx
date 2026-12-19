@@ -17,7 +17,7 @@ import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { DEFAULT_WORKFLOW_ID, workflowsApi, workflowsKeys } from '../../api/workflowsApi'
 import { ScopeSummary } from './AgentBadges'
-import { ModelChoiceField } from './ModelChoiceField'
+import { RunModelField } from './RunModelField'
 import { blocksStart, useRunModelOffer } from './useRunModelOffer'
 import { modelChoiceOf, draftOf } from './modelChoice'
 import { typedIssue } from './startRunRules'
@@ -100,8 +100,8 @@ export function RunNowConfirm({ agent, starting, onConfirm, onCancel }: Readonly
       {engineering && <IssueField required={feature} value={issueText} onChange={setIssueText} />}
       {engineering && (
         <div className="mt-3">
-          <ModelChoiceField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
-            harness={offer.harness} enabled={offer.enabled} refuseUnoffered disabled={starting} />
+          <RunModelField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
+            offer={offer} disabled={starting} />
         </div>
       )}
     </ConfirmModal>

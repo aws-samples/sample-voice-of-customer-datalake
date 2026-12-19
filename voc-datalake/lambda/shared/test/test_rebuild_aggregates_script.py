@@ -176,6 +176,55 @@ def test_a_workspace_rebuild_matches_what_the_aggregator_produced_in_it(rebuild,
     assert sum(again.written.values()) == 0  # idempotent: the stored rows are read back under the workspace
 
 
+def _counters_index(table, prefix: str) -> dict[tuple[str, str], str | None]:
+    """Each stored counter row of one scope and the ``ws_counter`` it carries (P3-3's keys-only index: None, none)."""
+    return {(row['pk'], row['sk']): row.get('ws_counter') for row in table.scan()['Items']
+            if row['pk'].startswith(f'{prefix}METRIC#') and row['pk'] != f'{prefix}METRIC#meta'}
+
+
+def test_a_workspace_rebuild_keeps_every_row_on_the_workspaces_counters_index(rebuild, tables):
+    """voc-lead's 12-19 08:54 MUST-FIX (P3-3): a ``--workspace`` rebuild (after a cancelled delete, M3's counters)
+    writes each row whole, so each one, a zeroed one included, names its workspace's counters partition as the
+    aggregator does; else it falls off ``gsi2-by-workspace-counter`` and outlives the workspace's hard delete."""
+    mine = [{**item, 'pk': f"WS#{WS}#{item['pk']}"} for item in ITEMS]
+    _put_feedback(tables['feedback'], mine)
+    stale = {'pk': f'WS#{WS}#METRIC#daily_category#gone', 'sk': '2026-02-11', 'count': 4, 'updated_at': _OLD,
+             'ws_counter': f'WS#{WS}#COUNTERS'}
+    tables['rebuilt'].put_item(Item=stale)
+
+    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, scope=rebuild._workspace(WS))
+
+    index = _counters_index(tables['rebuilt'], f'WS#{WS}#')
+    assert plan.zeroed['METRIC#daily_category#*'] == 1
+    assert len(index) == len(plan.targets)
+    assert set(index.values()) == {f'WS#{WS}#COUNTERS'}
+
+
+def test_a_stored_row_off_the_counters_index_is_rewritten_not_taken_as_unchanged(rebuild, tables):
+    """A row written before 7.616.00 (or by an older rebuild) holds the right counts but no ``ws_counter``: the next
+    ``--workspace`` rebuild writes it again, so a second run puts back what the first one missed."""
+    mine = [{**item, 'pk': f"WS#{WS}#{item['pk']}"} for item in ITEMS]
+    _put_feedback(tables['feedback'], mine)
+    first = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, scope=rebuild._workspace(WS))
+    for row in tables['rebuilt'].scan()['Items']:
+        if 'ws_counter' in row:
+            tables['rebuilt'].put_item(Item={key: value for key, value in row.items() if key != 'ws_counter'})
+
+    again = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, scope=rebuild._workspace(WS))
+
+    assert (sum(first.written.values()), sum(again.written.values())) == (len(first.targets), len(first.targets))
+    assert set(_counters_index(tables['rebuilt'], f'WS#{WS}#').values()) == {f'WS#{WS}#COUNTERS'}
+
+
+def test_the_deployments_rebuild_writes_no_workspace_counters_partition(rebuild, tables):
+    """The deployment's own rows name no workspace, as the aggregator writes them (no scope, no ``ws_counter``)."""
+    _put_feedback(tables['feedback'], ITEMS)
+
+    rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
+
+    assert set(_counters_index(tables['rebuilt'], '').values()) == {None}
+
+
 def test_the_workspace_option_refuses_what_is_not_a_workspace_id(rebuild):
     with pytest.raises(rebuild.argparse.ArgumentTypeError):
         rebuild._workspace('ws_not-an-id')

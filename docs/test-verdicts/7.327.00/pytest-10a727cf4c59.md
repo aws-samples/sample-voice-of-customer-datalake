@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-digest: d21a4c9ec5b4f5b11bf9e388b084ba1bae60f50a91f25ad7a6413e3fc476acc0
+digest: 772e041ac30ad0855d49bfae9f857f3884a5f0b062b2c5642cc00d203db4db95
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -52,9 +52,9 @@ ____________ test_every_call_on_voc_participants_is_one_iam_grants _____________
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1647: in test_every_call_on_voc_participants_is_one_iam_grants
     assert _sender(people, sent) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_5e21b82cc816cc85')
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_12908f98460df085')
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-============================== 1 failed in 1.37s ===============================
+============================== 1 failed in 1.58s ===============================
 ```
 
 ## Green
@@ -63,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-============================== 1 passed in 1.35s ===============================
+============================== 1 passed in 1.66s ===============================
 ```
 
 ```
-============================== 1 passed in 1.31s ===============================
+============================== 1 passed in 1.43s ===============================
 ```
 
 ```
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 1.44s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ The whole erasure, the asks' walk included, run through a client held to the ret
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

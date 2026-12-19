@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/frontend/src/pages/Settings/KiroKeyCard.test.tsx::the Kiro CLI card > removes the key only once its confirm is accepted
-digest: d16bc0ad9f4e23439138f6c512a386f10b7012c19a8d58cffd5b5a1cb95b463f
+digest: aa24972e7516b217391a0ee035d36f473621f7a3303bc886e6ba00d8f68f39cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -43,11 +43,11 @@ My pre-judge's break g615d2c#k4. In the scratch tree:
 ## Red
 
 ```
- ❯ src/pages/Settings/KiroKeyCard.test.tsx (10 tests | 1 failed | 9 skipped) 5132ms
-   ❯ the Kiro CLI card (10)
-     × removes the key only once its confirm is accepted 5130ms
+ ❯ src/pages/Settings/KiroKeyCard.test.tsx (11 tests | 1 failed | 10 skipped) 5192ms
+   ❯ the Kiro CLI card (11)
+     × removes the key only once its confirm is accepted 5190ms
  Test Files  1 failed (1)
-      Tests  1 failed | 9 skipped (10)
+      Tests  1 failed | 10 skipped (11)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted
 TestingLibraryElementError: Unable to find role="dialog"
@@ -76,21 +76,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 149ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 202ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 156ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 170ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 151ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > removes the key only once its confirm is accepted 192ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ## Reasons
@@ -103,3 +103,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

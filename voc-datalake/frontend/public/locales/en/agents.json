@@ -1795,7 +1795,11 @@
       "for": "for {{age}}",
       "ago": "{{age}} ago",
       "started": "Started",
-      "microvmTime": "{{seconds, number}} s of MicroVM time"
+      "microvmTime": "{{seconds, number}} s of MicroVM time",
+      "modelFallback": {
+        "refusal": "{{from}} declined to go on with this session's task at one point, so the session went on with {{to}} from there, in a new conversation from its notes; a continuation starts on {{from}} again. Both models' tokens are on the {{cost}} tab.",
+        "retention_mode": "Bedrock refused {{from}} for part of this session because of the account's data retention, so the session went on with {{to}} from there, in a new conversation from its notes; a continuation starts on {{from}} again. The account's retention may have changed since the last deploy recorded aws_review: {{page}} → {{tab}} → {{setUp}} or {{changeSetup}} → {{readiness}} shows the recorded mode and how to read it again."
+      }
     },
     "noAgents": "No agent has started yet.",
     "noTasks": "The board has no tasks yet.",
@@ -2155,7 +2159,8 @@
         "signal": "Signal",
         "checkpoint": "Checkpoint",
         "crash": "Crash",
-        "end": "End"
+        "end": "End",
+        "fallback": "Model fallback"
       },
       "tool": {
         "event": "The call",
@@ -2258,7 +2263,9 @@
         "resume": "Resumed as run",
         "restart": "Restarted as run"
       },
-      "model": "Model for this run: {{model}} (every role)"
+      "model": "Model for this run: {{model}} (every role)",
+      "modelFallback_one": "{{count, number}} session went on with another model for part of its work: {{agents}}",
+      "modelFallback_other": "{{count, number}} sessions went on with another model for part of their work: {{agents}}"
     },
     "inspector": {
       "label": "Inspector",
@@ -2792,6 +2799,19 @@
     }
   },
   "registry": {
+    "judgementFable": {
+      "title": "Fable for the judgement seats",
+      "description": "The six judgement seats (the coordinator, the hunter, the plan, commit and pull request reviewers and the final go) run Opus 5.5. Turned on, they run Fable 5.2 instead where this deployment can: natively once the account's data retention allows it, and on Kiro once the key's model list names a Fable model. A role's own model choice still wins.",
+      "label": "Use Fable for the judgement seats",
+      "seats": "What it does for each seat",
+      "seatNative": "runs Fable 5.2 on the native harness",
+      "seatKiro": "runs {{model}} on Kiro",
+      "seatKeeps": "keeps its model: {{reason}}",
+      "turnedOn": "Turned on by {{who}} on {{when}}",
+      "turnedOff": "Turned off by {{who}} on {{when}}",
+      "failed": "The setting could not be saved. Try again.",
+      "unread": "The judgement seats setting could not be read."
+    },
     "hint": "Each agent is a card: a role on one of its skill versions, with its model, tools, caps, inputs and outputs. Make a card from an accepted skill version to give it a name and a purpose.",
     "notAvailable": "The Registry is for administrators, where the engineering agents are on.",
     "loading": "Loading the Registry…",

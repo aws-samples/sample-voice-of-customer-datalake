@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
-digest: 01b32c3c72c6987dce1fe71fe5d747653009667a3e8d0a5cd8affc8a93c5930e
+digest: 01286e162aa52ac88b1d0e1b35ce9322c9080c199df5509e6520946e597df570
 verdict: ACCEPT
-evaluator: voc-eval/190
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: da712ce10
-tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line names every read, ones the caller lacks too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -325,7 +325,7 @@
+@@ -333,7 +333,7 @@
  ] as const;
  
  export function setupReadsGuidance(names: ReadonlySet<string>): string {
@@ -55,25 +55,21 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
 AssertionError: expected '- What is set up and running: list_sc…' not to contain 'get_source_run'
-Expected: "get_source_run"
-Received: "- What is set up and running: list_scrapers (scrapers, app connectors, review pages), get_scraper_status (a scraper’s latest run), get_source_run (one run by execution_id), list_source_runs (when each source last ran by hand, whether one is running: no execution id needed; scheduled imports leave no run), list_import_runs (the recent import runs). Asked when something last ran or whether anything is running, read these before answering, and never ask the user for an execution id. Read them too before proposing a new source or import, and never set up again one that already exists."
- ❯ src/assistant/tools/guidance.mutation.test.ts:133:22
+ ❯ src/assistant/tools/guidance.mutation.test.ts:134:22
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `guidance.ts` was copied back and compared byte-identical to the staged file:
+After `guidance.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
@@ -93,3 +89,4 @@ After `guidance.ts` was copied back and compared byte-identical to the staged fi
 - **Fails on the break.** With the break (the setup reads line names every read, ones the caller lacks too), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

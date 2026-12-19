@@ -1,12 +1,12 @@
 ---
 item: 7.381.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py::test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others
-digest: 20b4eddcadb88ff5d20ee461dfb4c2f2856cef816de2d1ff38e0001b662733b1
+digest: 06a6bf491207f77eef56833d368d2ecd041379a4453c5796200343e5eeb372a2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `lambda/jobs/workspace_delete/sweeps.py`, `'AGENT': agent_pk, 'WORKFLOW': wor
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -858,7 +858,7 @@
+@@ -883,7 +883,7 @@
  #: of the wrong shape): since 3g3-c also an engineering setting's (``ENGINEERING#engineering``,
  #: ``ENGINEERING#engineering_setup``, shared/engineering_settings_rows.py), with its history.
  _AGENT_REGISTRY_KINDS: Final[Mapping[str, Callable[[WorkspaceScope, str], str]]] = {
@@ -52,9 +52,9 @@ collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py F [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py:48: in test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others
 E   assert not True
-E    +  where True = any(<generator object test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others.<locals>.<genexpr> at 0xea3c11c80e50>)
+E    +  where True = any(<generator object test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others.<locals>.<genexpr> at 0xf95320e796c0>)
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py::test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others
-========================= 1 failed, 1 warning in 2.47s =========================
+========================= 1 failed, 1 warning in 2.55s =========================
 ```
 
 ## Green
@@ -64,7 +64,7 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.44s =========================
+========================= 1 passed, 1 warning in 2.42s =========================
 ```
 
 ```
@@ -76,10 +76,8 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.p
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.48s =========================
+========================= 1 passed, 1 warning in 2.46s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +85,4 @@ A workspace's hard delete must take its engineering settings with it: the real `
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.381.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.381.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.381.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

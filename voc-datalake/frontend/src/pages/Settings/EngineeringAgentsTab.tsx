@@ -36,10 +36,17 @@ import KiroKeyCard from './KiroKeyCard'
 const SHARED = ''
 
 /** (7.615.00) A role's Kiro main and backup under the key's listing, or that its two are not listed (it stays native). */
+/** Why a role with Kiro defaults runs natively: no key stored, the key not listed yet, or its list naming neither. */
+function notOnKiro(kiro: NonNullable<RegistryCard['kiro']>): string {
+  if (!kiro.key_set) return 'agentsTab.kiroNoKey'
+  return kiro.listed_at === null ? 'agentsTab.kiroNotYetListed' : 'agentsTab.kiroNotListed'
+}
+
 function KiroLine({ kiro }: Readonly<{ kiro: NonNullable<RegistryCard['kiro']> }>) {
   const { t } = useTranslation('settings')
   if (!kiro.on_kiro) {
-    return <span className="text-xs text-muted">{t('agentsTab.kiroNotListed', kiro.defaults)}</span>
+    // (O6, 12-18: no key, a key not listed yet and a listing without the role's models each say their own)
+    return <span className="text-xs text-muted">{t(notOnKiro(kiro), kiro.defaults)}</span>
   }
   return (
     <span className="text-xs text-muted">

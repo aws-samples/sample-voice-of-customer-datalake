@@ -1,12 +1,12 @@
 ---
 item: 7.204.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
-digest: 2825697ed9165c4262ba18c593d28d1bebf5343b3451f0c27be118bb1a099af0
+digest: 07ea2b43d4c1a2cd1f660f3e6c86797e69f710aa6be768e282fdc708b51e7b32
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -60,10 +60,10 @@ ________ test_each_audit_row_names_the_aws_identity_the_run_is_made_as _________
 <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:485: in test_each_audit_row_names_the_aws_identity_the_run_is_made_as
     assert row['reason'].endswith('; run as assumed-role/VocOperators')
 E   AssertionError: assert False
-E    +  where False = <built-in method endswith of str object at 0xf98af7b36870>('; run as assumed-role/VocOperators')
-E    +    where <built-in method endswith of str object at 0xf98af7b36870> = 'the processing DLQ redrive of a csv_links batch (scripts/retention/redrive_csv_links.py); run as arn:aws:sts::123456789012:assumed-role/VocOperators/jane.doe@example.com'.endswith
+E    +  where False = <built-in method endswith of str object at 0xe7571e5888f0>('; run as assumed-role/VocOperators')
+E    +    where <built-in method endswith of str object at 0xe7571e5888f0> = 'the processing DLQ redrive of a csv_links batch (scripts/retention/redrive_csv_links.py); run as arn:aws:sts::123456789012:assumed-role/VocOperators/jane.doe@example.com'.endswith
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
-============================== 1 failed in 2.05s ===============================
+============================== 1 failed in 3.16s ===============================
 ```
 
 ## Green
@@ -72,15 +72,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 2.82s ===============================
 ```
 
 ```
-============================== 1 passed in 2.00s ===============================
+============================== 1 passed in 2.83s ===============================
 ```
 
 ```
-============================== 1 passed in 2.12s ===============================
+============================== 1 passed in 2.86s ===============================
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.p
   tables, not values the script computed.
 - **stable_3x**: three green runs, each alone. The clock is injected (no sleep, no wall-clock limit).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

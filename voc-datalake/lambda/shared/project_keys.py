@@ -100,6 +100,9 @@ DEPLOYMENT_SERIES_REGISTRY_PK: Final = 'COMMENT_SERIES_IDS'
 REVIEW_REGISTRIES_MARKER_SK: Final = 'MIGRATION#review-registries'
 #: The marker's key, the one copy (the backfill and the switch's reader, shared/project_scope.py, both name it).
 REVIEW_REGISTRIES_MARKER_KEY: Final = {'pk': DEPLOYMENT_LINK_REGISTRY_PK, 'sk': REVIEW_REGISTRIES_MARKER_SK}
+#: The project artifacts a PR/FAQ, a PRD or a merge reads as reference documents (their sort keys' prefixes): the
+#: generator's and the merger's reads, and the document route's no-feedback check (api/projects.py).
+REFERENCE_DOCUMENT_PREFIXES: Final = ('RESEARCH#', 'PRD#', 'PRFAQ#', 'DOC#')
 #: The project access gate (shared/project_access.py, shared/project_gate.py): since 7.101.00 (3h-S2) it decides a
 #: workspace's project from the caller's membership there, but the callers that hold no membership yet (the persona
 #: copy, the voice sessions, the persona grounding, the participants' gate) refuse a workspace under this name.

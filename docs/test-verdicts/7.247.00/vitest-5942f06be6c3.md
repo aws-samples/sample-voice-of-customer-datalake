@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then
-digest: 01b32c3c72c6987dce1fe71fe5d747653009667a3e8d0a5cd8affc8a93c5930e
+digest: 01286e162aa52ac88b1d0e1b35ce9322c9080c199df5509e6520946e597df570
 verdict: ACCEPT
-evaluator: voc-eval/190
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: da712ce10
-tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line is given on the scrapers page too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -346,7 +346,7 @@
+@@ -354,7 +354,7 @@
    // Only with the write it ends in: a view-only caller (project writes dropped) is never interviewed.
    if (names.has('update_product_context')) sections.push(PRODUCT_INTERVIEW_GUIDANCE);
    // The setup reads (the chat's PAGE_READ_TOOLS, or a thread tail's) on a page without the scrapers pack's guidance.
@@ -50,34 +50,32 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 4ms
+     × adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 5ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then
-AssertionError: expected [ '## Tools', …(33) ] to not include '- What is set up and running: list_sc…'
- ❯ src/assistant/tools/guidance.mutation.test.ts:125:60
+AssertionError: expected [ '## Tools', …(34) ] to not include '- What is set up and running: list_sc…'
+ ❯ src/assistant/tools/guidance.mutation.test.ts:126:60
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `guidance.ts` was copied back and compared byte-identical to the staged file:
+After `guidance.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
@@ -91,3 +89,4 @@ After `guidance.ts` was copied back and compared byte-identical to the staged fi
 - **Fails on the break.** With the break (the setup reads line is given on the scrapers page too), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

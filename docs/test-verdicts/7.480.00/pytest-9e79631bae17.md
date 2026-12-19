@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-digest: eac1fcf60d44a77d9e99daebd128725723712799a86bc450143edab090ba3f0e
+digest: b0f725daeb66fce6a22e315abe9c9ea57da3e2b6e6f3b45816d94af4edb89943
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,14 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) the token sweep releases only each listed token's RESPONSE row, so the workspace's UNSUB tokens stay live
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) the token sweep releases only each listed token's RESPONSE row, so the workspace's UNSUB tokens stay live.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-index adc47cecb..b8ce1f071 100644
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1338,7 +1338,7 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
+@@ -1723,7 +1723,7 @@
                             extra={'workspace_id': ctx.scope.ws})
              ctx.count('participant_token_rows_malformed')
              continue
@@ -50,72 +49,38 @@ index adc47cecb..b8ce1f071 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_a_whole_delete_leaves_no_token_of_the_workspace _____________
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py F [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:87: in test_a_whole_delete_leaves_no_token_of_the_workspace
-    assert [_live(world, token) for token in tokens['mine']] == [False] * 4
 E   assert [False, True, False, True] == [False, False, False, False]
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-11 12:00:00,291+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log setup ------------------------------
-WARNING  test-voc:handler.py:331 IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time
------------------------------ Captured stdout call -----------------------------
-{"level":"WARNING","location":"_release_tokens:1697","message":"Workspace delete skipped an index row not shaped like a token","timestamp":"2026-12-11 12:00:02,063+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"_complete:500","message":"Workspace deleted","timestamp":"2026-12-11 12:00:02,723+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counts":{"credentials":2,"tombstones_written":18,"feedback":14,"counters":59,"source_runs":2,"failures":1,"circuits":1,"logs":2,"scraper_runs":2,"plugin_configs":2,"feedback_forms":2,"import_runs":2,"erasure_jobs":2,"web_review_methods":1,"watermarks":2,"memory_events":8,"memory":6,"export_uploads_aborted":1,"exports":1,"uploads_aborted":1,"objects":9,"import_uploads_aborted":1,"import_objects":5,"projects":5,"project_claims_released":1,"project_ids":1,"participant_tokens_not_released":2,"participant_tokens_released":2,"participant_token_rows_malformed":1,"participant_tokens":5,"participants":28,"engineering_not_its_scope":1,"engineering_agents_not_its_scope":1,"conversations":12,"control_rows":9,"work_partition":180}}
------------------------------- Captured log call -------------------------------
-WARNING  test-voc:sweeps.py:1697 Workspace delete skipped an index row not shaped like a token
-INFO     test-voc:handler.py:500 Workspace deleted
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-============================== 1 failed in 2.83s ===============================
+========================= 1 failed, 1 warning in 2.62s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `sweeps.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 2.81s ===============================
+========================= 1 passed, 1 warning in 2.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 2.78s ===============================
+========================= 1 passed, 1 warning in 2.57s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 2.86s ===============================
+========================= 1 passed, 1 warning in 2.83s =========================
 ```
 
 ## Reasons
@@ -129,3 +94,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

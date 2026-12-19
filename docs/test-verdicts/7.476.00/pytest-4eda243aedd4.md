@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace
-digest: ba30c362769c55ccaf9bd95672e944e82dcca351bbb39b177ac2fdd2f0214957
+digest: b843bbbfcff60c88b02f93abb1a7017c133371cce0847ad4df784f75cc286856
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/shared/migration_mark.py`, `return None` became `return 
 diff --git a/voc-datalake/lambda/shared/migration_mark.py b/voc-datalake/lambda/shared/migration_mark.py
 --- a/voc-datalake/lambda/shared/migration_mark.py
 +++ b/voc-datalake/lambda/shared/migration_mark.py
-@@ -56,7 +56,7 @@
+@@ -84,7 +84,7 @@
      row) still lets it run. A failed read raises."""
      row = consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES)
      if row is None:
@@ -47,63 +47,40 @@ diff --git a/voc-datalake/lambda/shared/migration_mark.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___ test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_mark_strict.py F          [100%]
 voc-datalake/lambda/shared/test/test_migration_mark_strict.py:56: in test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace
-    assert mark_names(workspaces) is None
 E   AssertionError: assert 'ws_00000000000000000000000000' is None
 E    +  where 'ws_00000000000000000000000000' = mark_names(dynamodb.Table(name='voc-workspaces'))
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace
-============================== 1 failed in 0.50s ===============================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_mark.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark_strict.py .          [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark_strict.py .          [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark_strict.py .          [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ## Reasons
 
 `test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace`: as its name says. Real path: the strict mark reader (shared/migration_mark.py ``mark_names``, shared/platform_workspaces.py ``migrating_default`` and ``marks_the_default``) on moto's voc-workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

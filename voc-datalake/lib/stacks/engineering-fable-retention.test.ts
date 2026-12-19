@@ -2,22 +2,32 @@
  * (7.614.00) The Bedrock data retention resource (engineering-fable-retention.ts; the design note's section 7, test 9):
  * on by default in the engineering runtime's stack where some native role is granted Fable, `-c
  * engineeringFableRetention=false` keeping it to reads (and its grants to the read actions); its handler's role alone
- * holds the retention pair; its read-back reaches the runtime's and the Agents API's `ENGINEERING_FABLE_RETENTION`; the
+ * holds the retention pair; its read-back reaches the runtime's `ENGINEERING_FABLE_RETENTION`, and (7.616.00) the Agents
+ * API reads its record at request time (`ENGINEERING_FABLE_RETENTION_PARAMETER`, GetParameter on that ARN alone); the
  * deploy output says the sentence docs/deployment.md says, word for word; under `-c inferenceScope=eu` there is none.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { buildApiStack, serviceEnvironment } from '../test-support/api-stack-template';
+import { actionCovers } from '../test-support/iam-action-match';
 import { engineeringOnStack, functionEnv, runtimeStack, supervisorEnv } from '../test-support/engineering-runtime-fixture';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { BEDROCK_SDK_LAYER_DIR } from '../utils/dependency-layers';
+import { pythonLayerCode } from '../utils/python-layer-bundling';
 import {
   FABLE_RETENTION_SENTENCE, FABLE_RETENTION_TYPE, fableRetentionParameterName, fableRetentionSentence,
 } from './engineering-fable-retention';
+
+// (the layer recipe as it is, every call recorded: the retention resource's layer must ask to keep the SDK)
+vi.mock('../utils/python-layer-bundling', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../utils/python-layer-bundling')>();
+  return { ...original, pythonLayerCode: vi.fn(original.pythonLayerCode) };
+});
 
 /** The record's name on an unprefixed deployment (the connections' path is `/voc/engineering/`). */
 const FABLE_RETENTION_PARAMETER = '/voc/engineering-fable/retention-mode';
@@ -58,8 +68,7 @@ function retentionResources(template: Template): Record<string, { Properties?: R
 
 /** Whether an IAM action pattern (`bedrock:*`, `bedrock:Put*`, `*`, case-insensitive as IAM reads it) covers `action`. */
 function covers(pattern: string, action: string): boolean {
-  const regex = new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
-  return regex.test(action);
+  return actionCovers(pattern, action);
 }
 
 /** Every Allow action pattern each role holds: its inline `Policies`, and the policies attached to it. */
@@ -103,6 +112,46 @@ function handlerStatements(template: Template): z.infer<typeof StatementSchema>[
   return Object.values(policies).flatMap((policy) => PolicySchema.parse(policy.Properties).PolicyDocument.Statement);
 }
 
+let cachedApi: Template | undefined;
+/** VocApiStack with the engineering agents on (synthesized once). */
+function apiTemplate(): Template {
+  cachedApi ??= Template.fromStack(buildApiStack({ engineeringAgents: true }));
+  return cachedApi;
+}
+
+/** (7.616.00) Every IAM statement of `template` whose resource names the record, with whether it is the Agents API
+ *  role's: inline role policies, attached policies and managed policies (by their `Roles`, or a role's
+ *  `ManagedPolicyArns` that Ref them). */
+function recordStatements(template: Template): { agentsApi: boolean; statement: z.infer<typeof StatementSchema> }[] {
+  const resources = Object.entries(ResourcesSchema.parse(template.toJSON()).Resources);
+  const attachedBy = (policyId: string): string[] => resources.filter(([, resource]) => resource.Type === 'AWS::IAM::Role'
+    && JSON.stringify(RoleSchema.parse(resource.Properties ?? {}).ManagedPolicyArns ?? []).includes(`{"Ref":"${policyId}"}`))
+    .map(([id]) => id);
+  const documents = resources.flatMap(([id, resource]) => {
+    if (resource.Type === 'AWS::IAM::Role') {
+      return (RoleSchema.parse(resource.Properties ?? {}).Policies ?? [])
+        .map((policy) => ({ roles: id, document: policy.PolicyDocument }));
+    }
+    if (resource.Type !== 'AWS::IAM::Policy' && resource.Type !== 'AWS::IAM::ManagedPolicy') return [];
+    const policy = PolicySchema.parse(resource.Properties);
+    return [{ roles: JSON.stringify([...(policy.Roles ?? []), ...attachedBy(id)]), document: policy.PolicyDocument }];
+  });
+  return documents.flatMap(({ roles, document }) => document.Statement
+    .filter((statement) => JSON.stringify(statement.Resource ?? '').includes('engineering-fable'))
+    .map((statement) => ({ agentsApi: /AgentsLambdaRole/.test(roles), statement })));
+}
+
+/** (7.616.00) The one statement naming the record `name`: the Agents API role's GetParameter on its exact ARN. */
+function recordGrant(name: string): { agentsApi: boolean; statement: unknown } {
+  return {
+    agentsApi: true,
+    statement: expect.objectContaining({
+      Effect: 'Allow', Action: 'ssm:GetParameter',
+      Resource: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:ssm:us-east-1:111111111111:parameter${name}`]] },
+    }),
+  };
+}
+
 describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const on = engineeringOnStack();
   afterAll(cleanupAssemblyDirs);
@@ -128,7 +177,8 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     expect(supervisorEnv(template).ENGINEERING_FABLE_RETENTION).toBeUndefined();
     const api = serviceEnvironment(Template.fromStack(buildApiStack({ engineeringAgents: true, engineeringHarness: 'kiro' })),
       'voc-agents-api');
-    expect(api.ENGINEERING_FABLE_RETENTION).toBeUndefined();
+    expect([api.ENGINEERING_FABLE_RETENTION, api.ENGINEERING_FABLE_RETENTION_PARAMETER])
+      .toStrictEqual([undefined, undefined]);
   });
 
   it('runs its handler on a layer of its own that keeps the SDK, from its own small directory', () => {
@@ -138,6 +188,15 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     // (5 minutes: every call and wait fits, the handler stopping with 30 s left)
     expect(fn?.Properties).toMatchObject({ Runtime: 'python3.15', Architectures: ['arm64'], Timeout: 300 });
     expect(JSON.stringify(fn?.Properties?.Layers)).toMatch(/FableRetentionSdkLayer/);
+  });
+
+  it('builds that layer with keepSdk, so its bundling keeps boto3 and botocore', () => {
+    // (synthesized here, the calls cleared first: the earlier tests' synths (the switched-off one, the Kiro one) and
+    // the suite's beforeAll call it too, so a count over them would depend on the tests' order)
+    vi.mocked(pythonLayerCode).mockClear();
+    runtimeStack({ engineeringAgents: 'true' });
+    const builds = vi.mocked(pythonLayerCode).mock.calls.filter(([dir]) => dir === BEDROCK_SDK_LAYER_DIR);
+    expect(builds.map(([, options]) => options)).toStrictEqual([{ keepSdk: true }]);
   });
 
   it('grants its handler\'s role the retention pair and Fable\'s agreement, in the stack\'s region alone', () => {
@@ -162,6 +221,10 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     expect(supervisorEnv(on.template).ENGINEERING_FABLE_RETENTION).toStrictEqual(mode);
     expect(functionEnv(on.template, 'voc-engineering-start').ENGINEERING_FABLE_RETENTION).toStrictEqual(mode);
     expect(functionEnv(on.template, 'voc-engineering-delivery').ENGINEERING_FABLE_RETENTION).toStrictEqual(mode);
+    // (7.616.00: the same stack's token, so no parameter to read: the parameter's name is the Agents API's alone)
+    expect([supervisorEnv(on.template), functionEnv(on.template, 'voc-engineering-start'),
+      functionEnv(on.template, 'voc-engineering-delivery')].map((env) => env.ENGINEERING_FABLE_RETENTION_PARAMETER))
+      .toStrictEqual([undefined, undefined, undefined]);
     // (the record: the mode, and after an Update's refused put its mark and code, which only the Agents API reads)
     on.template.hasResourceProperties('AWS::SSM::Parameter', {
       Name: FABLE_RETENTION_PARAMETER, Value: { 'Fn::GetAtt': [id, 'record'] },
@@ -206,18 +269,34 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     expect(FABLE_RETENTION_SENTENCE).toContain('It also accepts Fable 5.2\'s model agreement.');
   });
 
-  it('reaches the Agents API through the very parameter it writes, never an export', () => {
-    const api = Template.fromStack(buildApiStack({ engineeringAgents: true }));
+  it('names its record to the Agents API, which reads it at request time: no template parameter', () => {
+    const api = apiTemplate();
     const env = serviceEnvironment(api, 'voc-agents-api');
-    const ref = z.object({ Ref: z.string() }).parse(env.ENGINEERING_FABLE_RETENTION);
-    const parameter = ParametersSchema.parse(api.toJSON()).Parameters?.[ref.Ref];
-    expect(parameter).toStrictEqual(expect.objectContaining({
-      Type: 'AWS::SSM::Parameter::Value<String>', Default: FABLE_RETENTION_PARAMETER,
-    }));
+    expect([env.ENGINEERING_FABLE_RETENTION_PARAMETER, env.ENGINEERING_FABLE_RETENTION])
+      .toStrictEqual([FABLE_RETENTION_PARAMETER, undefined]);
+    // (7.616.00: nothing CloudFormation resolves at deploy, so neither a deploy that skips VocApiStack nor its rollback
+    // once VocProcessingStack has deleted the record can stale or fail it)
+    const parameters = Object.values(ParametersSchema.parse(api.toJSON()).Parameters ?? {});
+    expect(parameters.filter((parameter) => parameter.Type.startsWith('AWS::SSM::Parameter::Value')
+      && JSON.stringify(parameter.Default ?? '').includes('engineering-fable'))).toStrictEqual([]);
+  });
+
+  it('grants the Agents API GetParameter on that ARN alone, and no other role in VocApiStack anything on it', () => {
+    // (every statement in VocApiStack whose resource names the record: the Agents API's role's one GetParameter, its
+    // resource the exact ARN, so no wildcard)
+    expect(recordStatements(apiTemplate())).toStrictEqual([recordGrant(FABLE_RETENTION_PARAMETER)]);
+  });
+
+  it('names and grants a prefixed deployment\'s own record alone', () => {
+    // (7.616.00 round 1, S1: `/b-voc/…`, never the unprefixed deployment's)
+    const prefixed = Template.fromStack(buildApiStack({ engineeringAgents: true }, [], 'b'));
+    const name = '/b-voc/engineering-fable/retention-mode';
+    expect(serviceEnvironment(prefixed, 'voc-agents-api').ENGINEERING_FABLE_RETENTION_PARAMETER).toBe(name);
+    expect(recordStatements(prefixed)).toStrictEqual([recordGrant(name)]);
   });
 
   it('tells the Agents API the deployment is switched off, so readiness does not warn of the mode', () => {
-    const on = serviceEnvironment(Template.fromStack(buildApiStack({ engineeringAgents: true })), 'voc-agents-api');
+    const on = serviceEnvironment(apiTemplate(), 'voc-agents-api');
     expect(on.ENGINEERING_FABLE_RETENTION_SWITCH).toBeUndefined();
     const off = serviceEnvironment(Template.fromStack(buildApiStack({ engineeringAgents: true,
       engineeringFableRetention: 'false' })), 'voc-agents-api');

@@ -64,6 +64,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/registry-effort.spec.ts': 'dev mock only (it reads the mock\'s shipped engineering bundle: its cards\' efforts)',
   'tests/registry-model-choices.spec.ts': 'dev mock only (it needs the mock\'s harnesses)',
   'tests/fable-retention-held.spec.ts': 'dev mock only (it changes the mock\'s recorded data retention mode)',
+  'tests/judgement-fable-setting.spec.ts': 'dev mock only (it turns the deployment\'s judgement seats setting on)',
   'tests/workflow-plan-check.spec.ts': 'dev mock only (it reads the mock\'s seeded Feature builder workflow)',
   'tests/cleanup.spec.ts': 'the shared teardown, run by every group',
 }

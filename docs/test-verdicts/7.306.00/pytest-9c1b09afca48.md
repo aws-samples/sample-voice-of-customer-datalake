@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_prefix_whose_objects_were_all_deleted_still_counts_its_versions
-digest: cce3ec6e7c2220fe2feb4cab305349f356dc3fd7639c7b78f6867dc5688a3816
+digest: 5365112726f0e02e82586f2713f992d8e39345ecb99fdc27f125d190dded5ca6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_quiet.py` line 444, one condition changed: `if version.get('IsLate
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -595,7 +595,7 @@
+@@ -644,7 +644,7 @@
                                             **({'VersionIdMarker': version_marker} if version_marker else {}))
          for version in response.get('Versions', []):
              entry = counts.setdefault(*_entry(prefix, kind, split, str(version['Key'])))
@@ -60,7 +60,7 @@ E     Differing items:
 E     {'engineering/': (1, 0, 1)} != {'engineering/': (0, 1, 1)}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_prefix_whose_objects_were_all_deleted_still_counts_its_versions
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 1.44s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_prefix_whose_objects_were_all_deleted_still_counts_its_versions
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.42s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 1.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 1.40s ===============================
 ```
 
 ## Reasons
@@ -94,5 +94,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.306.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.306.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

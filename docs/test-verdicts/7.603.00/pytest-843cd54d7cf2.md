@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_stale_tombstone_under_a_later_run_leaves_the_copy_to_the_run
-digest: 575fff54a97fa9288d113bd46b2a9fa6558d88788bc68796ce0e16034dc4c92d
+digest: 9bb098e9d9cd95eac1a4aeb36266c2bb6b307329e6ea78842d32acfa6cff86e5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-a key whose tombstone is too old for it is never offered to rule B
+A key whose tombstone is too old for it is never offered to rule B.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/gone_labels.py b/voc-datalake/lambda/shared/gone_labels.py
 --- a/voc-datalake/lambda/shared/gone_labels.py
 +++ b/voc-datalake/lambda/shared/gone_labels.py
-@@ -202,8 +202,8 @@
+@@ -198,8 +198,8 @@
  
      def kind(item: Mapping[str, str]) -> str:
          tombstone = covered.get(labels[(item['family'], item['key'])])
@@ -60,7 +60,7 @@ E
 E     - erased
 E     + gone (no tombstone)
 FAILED voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_stale_tombstone_under_a_later_run_leaves_the_copy_to_the_run
-========================= 1 failed, 1 warning in 0.42s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -70,22 +70,20 @@ After `gone_labels.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_gone_labels.py .                    [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_gone_labels.py .                    [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_gone_labels.py .                    [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +94,4 @@ voc-datalake/lambda/shared/test/test_gone_labels.py .                    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 62 as 7.603.00 (at dd2bfd2a0, tree 25d6973d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

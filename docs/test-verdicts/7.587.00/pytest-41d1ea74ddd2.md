@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_with_the_seam_off_a_session_is_the_deployments_whatever_the_header[persona]
-digest: 9059af6c3b539d4c057a6b7c3018efa01e3fede1098ee0bd2d91e8fede85e89f
+digest: 0ee3db9537909d3cbe7cb2e2491ced0162d86b93591e66ce746e9e052e9ffa0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Right contains one more item: {'Key': 'voc-scratch', 'Value': 'voice'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_with_the_seam_off_a_session_is_the_deployments_whatever_the_header[persona]
-========================= 1 failed, 1 warning in 1.02s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `voice_sessions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.587.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patches on ad7ff392c (d2aec24a, 3eaad675; as 7.607.00), on this same break or its refit.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

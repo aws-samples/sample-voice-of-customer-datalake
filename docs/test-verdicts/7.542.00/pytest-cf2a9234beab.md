@@ -1,12 +1,12 @@
 ---
 item: 7.542.00
 test: voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_another_workspaces_row_is_never_reached
-digest: 60309c7d5625f1440ad4a91697447acef3573833c749015ca22d98583a675c78
+digest: 80d5248fbb165ef04e7ecca8a64cbca86f1ebb9c374c451dbff522db756cec37
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -48,62 +48,39 @@ diff --git a/voc-datalake/lambda/shared/plugin_configs.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_________________ test_another_workspaces_row_is_never_reached _________________
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_settings_delete.py F      [100%]
 voc-datalake/lambda/shared/test/test_workspace_settings_delete.py:125: in test_another_workspaces_row_is_never_reached
-    assert theirs is not None
 E   assert None is not None
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_another_workspaces_row_is_never_reached
-============================== 1 failed in 0.51s ===============================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `plugin_configs.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_settings_delete.py .      [100%]
-
-============================== 1 passed in 0.47s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_settings_delete.py .      [100%]
-
-============================== 1 passed in 0.47s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_settings_delete.py .      [100%]
-
-============================== 1 passed in 0.47s ===============================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
 
 `test_another_workspaces_row_is_never_reached`: as its name says. Real path: M3's delta of the plugins, design-tools and radar-exa steps (scripts/workspaces/migrate_copy.py) through the store's real wiring over moto's tables, parameters and secrets, and the delete helpers (shared/plugin_configs.py delete_configs, shared/workspace_credentials.py) over moto; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-c's d4739c64c, voc-lead.md 13:xx), its breaks run again here on the freeze.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

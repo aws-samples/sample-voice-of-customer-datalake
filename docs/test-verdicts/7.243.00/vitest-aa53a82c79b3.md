@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack)
-digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
+digest: 42716053eecab2f61d37e960266ef00d3cd63ae817f127a2677cf74378956c77
 verdict: ACCEPT
-evaluator: voc-eval/158
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3d986600e
-tree: cc513ce5cfb93fe7455719f43b622c70db514af7
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Any error of a run is wrapped as a harness error (a bug loses its type).
 diff --git a/voc-datalake/lambda/stream/src/evals/compare.ts b/voc-datalake/lambda/stream/src/evals/compare.ts
 --- a/voc-datalake/lambda/stream/src/evals/compare.ts
 +++ b/voc-datalake/lambda/stream/src/evals/compare.ts
-@@ -82,7 +82,6 @@
+@@ -87,7 +87,6 @@
          .catch((error: unknown) => {
            // A run that cannot be scored (a harness error) stops the comparison: say where, and what was spent before it.
            // Anything else is a bug and goes on as it is (its type and stack).
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/compare.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × passes any other error of a run on as it is (a bug keeps its type and stack) 12ms
+     × passes any other error of a run on as it is (a bug keeps its type and stack) 15ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack)
@@ -61,23 +61,21 @@ AssertionError: expected EvalError: account@global.anthropic.claud… to be Type
 + EvalError {
 +   "message": "account@global.anthropic.claude-haiku-5-5: x is not a function (the comparison spent 0.0000 USD on 0 scored run(s) before it)",
 +   "name": "EvalError",
- ❯ src/evals/account.test.ts:323:154
+ ❯ src/evals/account.test.ts:328:154
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `compare.ts` was copied back and compared byte-identical to the staged file:
+After `compare.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack) 2ms
+ ✓ src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
 
 ```
- ✓ src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack) 2ms
+ ✓ src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack) 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
@@ -97,3 +95,4 @@ After `compare.ts` was copied back and compared byte-identical to the staged fil
 - **Fails on the break.** With the break (any error of a run is wrapped as a harness error (a bug loses its type)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

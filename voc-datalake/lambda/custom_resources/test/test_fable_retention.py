@@ -12,7 +12,9 @@ A fake client throughout: no network, no AWS call.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -735,7 +737,30 @@ def test_the_worst_call_fits_under_the_runs_floor():
     config = resource.CLIENT_CONFIG
     tries = config['retries']['total_max_attempts']
     worst = tries * (config['connect_timeout'] + config['read_timeout']) + resource.BACKOFF_ALLOWANCE_SECONDS
+    assert worst == resource.WORST_CALL_SECONDS
     assert worst < resource.MIN_LEFT_SECONDS
+    # (the guard the module runs at import: below the floor passes; at it, or past it, is refused)
+    floor = resource.MIN_LEFT_SECONDS
+    resource.worst_call_fits(floor - 0.5, floor)
+    for over in (floor, floor + 0.5):
+        with pytest.raises(RuntimeError, match=re.escape(f'over the {floor} s floor')):
+            resource.worst_call_fits(over, floor)
+
+
+def _module_run(source: str) -> None:
+    """``source`` run as the module is at import, in a namespace of its own (the imported module untouched)."""
+    path = str(Path(resource.__file__))
+    exec(compile(source, path, 'exec'), {'__name__': 'fable_retention_import_check', '__file__': path})  # noqa: S102
+
+
+def test_the_module_refuses_at_import_a_client_whose_worst_call_reaches_the_floor():
+    # (the module's own source, its read timeout raised until one call's worst time passes the floor)
+    source = Path(resource.__file__).read_text(encoding='utf-8')
+    slow = source.replace('_READ_TIMEOUT: Final = 10\n', '_READ_TIMEOUT: Final = 20\n', 1)
+    assert slow != source
+    _module_run(source)
+    with pytest.raises(RuntimeError, match=re.escape(f'over the {resource.MIN_LEFT_SECONDS} s floor')):
+        _module_run(slow)
 
 
 class RunClock:

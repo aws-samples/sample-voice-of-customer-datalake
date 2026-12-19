@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus[ValidationException-This model requires the account data retention mode aws_review; the mode is inherit.]
-digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
+digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,11 +36,11 @@ A retention fallback tells the model it declined.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py b/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
-@@ -267,7 +267,7 @@
-         if session.context.transcript is not None:
-             session.context.transcript.record('model_fallback', model=declined, to=self._model_id, turn=turn, **why)
+@@ -277,7 +277,7 @@
+         # (7.616.00) and on the status report, which the supervisor keeps on the session row for the run page
+         session.context.status.fell_back(declined, self._model_id, why['why'], turn)
          # (7.614.00) a retention refusal: the model is told only that it goes on (the record keeps the whole text)
--        reason = ('cannot run in this account here' if why.get('why') == 'retention_mode'
+-        reason = ('cannot run in this account here' if why.get('why') == FALLBACK_RETENTION
 +        reason = ('cannot run in this account here' if False  # voc-eval break
                    else 'declined to go on with this task')
          said = (f'{declined} {reason}, so you continue it on {self._model_id} in a new '
@@ -52,15 +52,21 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py b/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:305: in test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus
-E   AssertionError: assert 'global.anthropic.claude-fable-5-2 cannot run in this account here, so you continue it on global.anthropic.claude-opus-5-5' in 'Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 809dabbc5c641371>>>...\nYour notes and plan:\n<<<DATA checkpoint 809dabbc5c641371>>>\n\nplan: []\n<<<END DATA checkpoint 809dabbc5c641371>>>'
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:280: in test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus
+E   AssertionError: assert 'global.anthropic.claude-fable-5-2 cannot run in this account here, so you continue it on global.anthropic.claude-opus-5-5' in 'Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 a9370578cffae6c6>>>...\nYour notes and plan:\n<<<DATA checkpoint a9370578cffae6c6>>>\n\nplan: []\n<<<END DATA checkpoint a9370578cffae6c6>>>'
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus[ValidationException-This model requires the account data retention mode aws_review; the mode is inherit.]
-========================= 1 failed, 1 warning in 0.22s =========================
+========================= 1 failed, 1 warning in 0.21s =========================
 ```
 
 ## Green
 
 After `converse_loop.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
+========================= 1 passed, 1 warning in 0.18s =========================
+```
 
 ```
 collected 1 item
@@ -71,13 +77,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (the why is model_choice's FALLBACK_RETENTION now). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
-digest: 82cbd49fa03d60d907ca5f804bde6692bf3ffbb0a4ddc6641bd314433c660e6f
+digest: d229ddf5ffd202b9956f7b1ab7b8192066acf1f867b46e1715616fd302881dbf
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,7 +33,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -958,1 +958,1 @@
+@@ -959,1 +959,1 @@
 -            return report(status, reason=reason, **_opening_stop_fields(kept), **told)
 +            return report(status, reason=reason, **told)  # voc-eval3 break
 ```
@@ -47,7 +47,7 @@ ________ test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze ________
                               ^^^^^^^^^^^^^^^^^^^^^^^^
 E   KeyError: 'opening_reason'
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
-============================== 1 failed in 1.69s ===============================
+============================== 1 failed in 1.73s ===============================
 ```
 
 ## Green
@@ -56,15 +56,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
-============================== 1 passed in 1.68s ===============================
-```
-
-```
-============================== 1 passed in 1.67s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
 ============================== 1 passed in 1.69s ===============================
+```
+
+```
+============================== 1 passed in 1.67s ===============================
 ```
 
 ## Reasons
@@ -75,4 +75,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_re
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00, for its own evaluator, voc-eval3: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_hold.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Refitted** by voc-eval2/1 at 4eb4d7caf18563639092f51a545aad77e6f5cd79: the Break above is the earlier one's rule on the code as 7.610.00's TTL commits left resume's lines (a stopped step 7's opening fields dropped; the report's shown fields are now ``told``); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

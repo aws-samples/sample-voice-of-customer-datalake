@@ -10,6 +10,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleDashed, RefreshCw, Terminal } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { engineeringKiroApi, KIRO_KEY, kiroKeys } from '../../api/engineeringKiroApi'
 import type { KiroState } from '../../api/engineeringKiroApi'
@@ -107,6 +108,17 @@ function KeyForm({ state }: Readonly<{ state: KiroState }>) {
   )
 }
 
+/** Once a listing that was under way has ended, the Registry is read again, so each role's Kiro line shows the
+ * pick the new listing gives (7.615.00's commit review: the role lines stayed stale). */
+function useRegistryAfterListing(underWay: boolean): void {
+  const queryClient = useQueryClient()
+  const wasUnderWay = useRef(underWay)
+  useEffect(() => {
+    if (wasUnderWay.current && !underWay) void queryClient.invalidateQueries({ queryKey: engineeringRegistryKeys.all() })
+    wasUnderWay.current = underWay
+  }, [underWay, queryClient])
+}
+
 export default function KiroKeyCard() {
   const { t } = useTranslation('settings')
   const configured = useConfigStore((s) => s.config.apiEndpoint) !== ''
@@ -115,6 +127,7 @@ export default function KiroKeyCard() {
     // (read again only while a listing is under way: it ends within its 15-minute cap)
     refetchInterval: (query) => (query.state.data?.under_way === true ? LISTING_POLL_MS : false),
   })
+  useRegistryAfterListing(read.data?.under_way === true)
   return (
     <section className="card space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">

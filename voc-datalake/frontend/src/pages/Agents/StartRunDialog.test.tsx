@@ -12,6 +12,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { said } from '@test/describedField'
+import { FABLE_CASES, expectFableShown, fableListing } from '@test/registryCardFixtures'
 import { ApiError } from '../../lib/errors'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
 import type { WorkflowSummary } from '../../api/workflowsApi'
@@ -28,8 +29,8 @@ const FLOW: WorkflowSummary = {
   monthly_budget_usd: 49.99,
 }
 
-function renderDialog(start?: Handler, workflow: WorkflowSummary = FLOW) {
-  routeFetchApi(start === undefined ? {} : { 'POST /agents/engineering/runs': start })
+function renderDialog(start?: Handler, workflow: WorkflowSummary = FLOW, routes: Record<string, Handler> = {}) {
+  routeFetchApi({ ...routes, ...(start === undefined ? {} : { 'POST /agents/engineering/runs': start }) })
   const onClose = vi.fn()
   const router = createMemoryRouter([
     { path: '/agents/workflows/wf_1', element: <StartRunDialog workflow={workflow} onClose={onClose} /> },
@@ -187,6 +188,13 @@ describe('the Start a run dialog\'s model for this run (7.58.00)', () => {
     expect(start.mock.calls).toStrictEqual([[{ workflow_id: 'wf_1', connection: 'conn-storefront', commit: COMMIT,
       language: 'python', goal: 'Fix the paging bugs', model: 'opus' }]])
   })
+
+  it.each(FABLE_CASES)('shows Fable as the listing says ($listing): greyed with the note only while held (7.616.00)',
+    async (want) => {
+      const { dialog } = renderDialog(undefined, FLOW,
+        { 'GET /agents/engineering/registry': () => fableListing(want.state, want.kiro) })
+      await expectFableShown(within(dialog).getByLabelText('Model for this run'), dialog, want)
+    })
 
   it('shows the model id field only for Other model…, and holds the start until the id has its shape', async () => {
     const start = vi.fn((_body: unknown) => started())

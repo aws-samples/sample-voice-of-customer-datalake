@@ -1,12 +1,12 @@
 ---
 item: 7.528.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern
-digest: 5ce81eae0d4c5e5564f6a0ac24789f08b76e0c325992e9a7d55413035ba6b5d8
+digest: 089545e2c4893dcb842307a15123051c8e68b04f6a436e9bbeecc3e6bd1ebff0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The job's engineering grants are built for a fixed placeholder id, not the disca
 diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/lib/stacks/workspace-delete-worker.ts
 --- a/voc-datalake/lib/stacks/workspace-delete-worker.ts
 +++ b/voc-datalake/lib/stacks/workspace-delete-worker.ts
-@@ -394,7 +394,7 @@
+@@ -400,7 +400,7 @@
   */
  function grantEngineering(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering): void {
    const partitions = engineeringPartitionsOf(workspace);
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/l
 ## Red
 
 ```
- ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 2717ms
+ ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 3020ms
    ❯ the voc-workspace-delete job with the engineering agents and -c discardWorkspace (4)
-     × reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 9ms
+     × reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 11ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -63,7 +63,7 @@ AssertionError: expected [ Array(1) ] to strictly equal [ Array(1) ]
 + Received
 -     "ws/ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA/*",
 +     "ws/ws_??????????????????????????/*",
- ❯ lib/stacks/workspace-delete-worker.test.ts:600:8
+ ❯ lib/stacks/workspace-delete-worker.test.ts:603:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -79,7 +79,7 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 6ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -100,4 +100,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.528.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

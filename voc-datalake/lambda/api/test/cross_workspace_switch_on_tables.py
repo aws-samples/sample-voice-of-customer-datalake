@@ -44,6 +44,8 @@ NOT_YET_SWITCHED: dict[tuple[str, str], str] = {
     ('agents_engineering_registry_routes.py', 'PUT /agents/engineering/registry/<role>/model'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_engineering_kiro_routes.py', 'DELETE /agents/engineering/kiro-key'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_engineering_kiro_routes.py', 'GET /agents/engineering/kiro'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
+    ('agents_engineering_judgement_routes.py', 'GET /agents/engineering/judgement-fable'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
+    ('agents_engineering_judgement_routes.py', 'PUT /agents/engineering/judgement-fable'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_engineering_kiro_routes.py', 'POST /agents/engineering/kiro/refresh'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_engineering_kiro_routes.py', 'PUT /agents/engineering/kiro-key'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_engineering_run_routes.py', 'GET /agents/engineering/<run_id>/agents/<agent_id>/changes'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',

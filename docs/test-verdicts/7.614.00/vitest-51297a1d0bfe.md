@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/frontend/src/pages/Agents/Registry/RoleModelSetting.test.tsx::Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00)
-digest: 9dd79bee7d3887996e9b2aea62516974cfaeb8df9d3c607d02e18eb7865aa2d7
+digest: fc6763dab5832f053a92821ec00fd8f322b9d531144a36b5c7b41fb638212863
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ Fable held back is offered as a normal pick.
 diff --git a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx b/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
 --- a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
 +++ b/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
-@@ -180,7 +180,7 @@
-             onChange({ pick, other: pick === 'other' ? draft.other : '' })
+@@ -198,7 +198,7 @@
            }}>
            {ordered(picks, held).map(({ pick, held: greyed }) => (
--            <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick} disabled={greyed}>{optionText(pick)}</option>
-+            <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick}>{optionText(pick)}</option>
+             <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick}
+-              disabled={greyed || (blocked && pick === 'fable')}>{optionText(pick)}</option>
++              disabled={blocked && pick === 'fable'}>{optionText(pick)}</option>
            ))}
          </select>
          {note !== null && <p id={`${id}-note`} className="text-[12px] text-muted">{note}</p>}
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx b/voc-d
 ## Red
 
 ```
-     × shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 40ms
+     × shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 38ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
  FAIL  src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00)
@@ -59,7 +59,7 @@ AssertionError: expected false to be true // Object.is equality
 + Received
 - true
 + false
- ❯ src/pages/Agents/Registry/RoleModelSetting.test.tsx:127:29
+ ❯ src/pages/Agents/Registry/RoleModelSetting.test.tsx:123:29
 ```
 
 ## Green
@@ -67,19 +67,19 @@ AssertionError: expected false to be true // Object.is equality
 After `ModelChoiceField.tsx` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 57ms
+ ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 40ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 51ms
+ ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 45ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 42ms
+ ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows Fable 5.2 greyed on a native role, with why, while the account's data retention holds it back (7.614.00) 40ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
@@ -94,3 +94,4 @@ After `ModelChoiceField.tsx` was copied back and compared byte-identical, three 
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (7.616.00's run dialogs widened the option's disabled). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

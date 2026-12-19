@@ -1849,7 +1849,11 @@
       "for": "已 {{age}}",
       "ago": "{{age}}前",
       "started": "开始",
-      "microvmTime": "MicroVM 时间 {{seconds, number}} 秒"
+      "microvmTime": "MicroVM 时间 {{seconds, number}} 秒",
+      "modelFallback": {
+        "refusal": "{{from}} 在某一时刻拒绝继续此会话的任务，因此会话从那里起改用 {{to}}，根据其笔记在新对话中继续；续接时会再次从 {{from}} 开始。两个模型的 token 都在“{{cost}}”标签页中。",
+        "retention_mode": "由于账户的数据保留设置，Bedrock 在此会话的一部分中拒绝了 {{from}}，因此会话从那里起改用 {{to}}，根据其笔记在新对话中继续；续接时会再次从 {{from}} 开始。自上次部署记录 aws_review 以来，账户的数据保留可能已更改：{{page}} → {{tab}} → {{setUp}} 或 {{changeSetup}} → {{readiness}} 会显示记录的模式以及如何重新读取。"
+      }
     },
     "noAgents": "还没有智能体开始工作。",
     "noTasks": "看板上还没有任务。",
@@ -2209,7 +2213,8 @@
         "signal": "信号",
         "checkpoint": "检查点",
         "crash": "崩溃",
-        "end": "结束"
+        "end": "结束",
+        "fallback": "模型切换"
       },
       "tool": {
         "event": "调用",
@@ -2312,7 +2317,9 @@
         "resume": "继续为运行",
         "restart": "重新开始为运行"
       },
-      "model": "此次运行的模型：{{model}}（所有角色）"
+      "model": "此次运行的模型：{{model}}（所有角色）",
+      "modelFallback_one": "{{count, number}} 个会话的部分工作改用另一个模型继续：{{agents}}",
+      "modelFallback_other": "{{count, number}} 个会话的部分工作改用另一个模型继续：{{agents}}"
     },
     "inspector": {
       "label": "检查器",
@@ -2846,6 +2853,19 @@
     }
   },
   "registry": {
+    "judgementFable": {
+      "title": "评判角色使用 Fable",
+      "description": "六个评判角色（协调者、查找者、计划/提交/拉取请求审阅者和最终批准）使用 Opus 5.5。开启后，在本部署可行的地方改用 Fable 5.2：原生运行环境在账户的数据保留允许后生效，Kiro 在密钥的模型列表包含 Fable 模型后生效。角色自己的模型选择仍然优先。",
+      "label": "评判角色使用 Fable",
+      "seats": "对每个角色的影响",
+      "seatNative": "在原生运行环境上使用 Fable 5.2",
+      "seatKiro": "在 Kiro 上使用 {{model}}",
+      "seatKeeps": "保留其模型：{{reason}}",
+      "turnedOn": "{{who}} 于 {{when}} 开启",
+      "turnedOff": "{{who}} 于 {{when}} 关闭",
+      "failed": "无法保存设置。请重试。",
+      "unread": "无法读取评判角色设置。"
+    },
     "hint": "每个智能体都是一张卡片：一个角色及其某个技能版本，带有模型、工具、上限、输入和输出。从已接受的技能版本创建卡片，为它命名并说明用途。",
     "notAvailable": "注册表供启用了工程智能体的部署中的管理员使用。",
     "loading": "正在加载注册表…",

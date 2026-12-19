@@ -53,3 +53,15 @@ describe('the thinking and an unanswered call', () => {
     expect(screen.getByLabelText('Running')).toHaveClass('animate-spin')
   })
 })
+
+describe('a model fallback (7.616.00)', () => {
+  it('is an event line labelled as one, with the harness\'s words', () => {
+    const text = 'Fable declined this task at turn 4 (stop reason content_filtered), so the session went on with Opus.'
+    show(item({ kind: 'fallback', from: { kind: 'system', id: 'harness' }, update: '', text }))
+    const line = screen.getByText(text).closest('p')
+    expect(line?.textContent).toBe(`Model fallback${text}`)
+    expect(line).not.toHaveClass('text-danger')
+    // (its own icon, never the unknown kind's circle)
+    expect(line?.querySelector('svg.lucide-arrow-right-left')).not.toBeNull()
+  })
+})

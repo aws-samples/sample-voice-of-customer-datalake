@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_a_channel_read_walks_the_workspaces_channel_partition
-digest: 9106c04bf514337b042b4a85d7f30ddcb1bb3005f2727d23c989ad202d283960
+digest: 44aefbd586b30cbd8fc21e4342eb9a462edb38461ee122c67f68d6a20e645485
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ __________ test_a_channel_read_walks_the_workspaces_channel_partition __________
     assert walk.call_args.kwargs['scope'] == A
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_a_channel_read_walks_the_workspaces_channel_partition
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 1.44s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_a_channel_read_walks_the_workspaces_channel_partition
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 1.42s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.41s ===============================
 ```
 
 ## Reasons
@@ -83,5 +83,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py::tes
 - **Fails on the break.** With no scope, the walk reads the deployment's channel (line 65).
 - **Stable.** Green 3/3 after the restore (and the two files, 41 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.195.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

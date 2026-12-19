@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_an_apply_whose_outcome_is_unknown_is_said_uncertain_and_recorded[error0]
-digest: 01bca829ffa6c061fac7a1570f06bd9eea33cf16c318d20bd348cec8ef633eed
+digest: a7643863708a0eb2a7aaab916a12f76c98de95327b3079790a55fba421e5dec1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An apply whose outcome is unknown is said failed instead of uncertain.
 diff --git a/voc-datalake/scripts/workspaces/migrate_discard.py b/voc-datalake/scripts/workspaces/migrate_discard.py
 --- a/voc-datalake/scripts/workspaces/migrate_discard.py
 +++ b/voc-datalake/scripts/workspaces/migrate_discard.py
-@@ -252,7 +252,7 @@
+@@ -255,7 +255,7 @@
          return report(m1.REFUSED, reason=REQUEST_REFUSED, detail=str(error), workspace_id=ws, **record)
      except (ClientError, BotoCoreError) as error:
          # An AWS error the request could not settle: it may have committed (D4: recorded, never a refusal).
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'failed' != 'discard_outcome_unknown'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_an_apply_whose_outcome_is_unknown_is_said_uncertain_and_recorded[error0]
-========================= 1 failed, 1 warning in 0.65s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `migrate_discard.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

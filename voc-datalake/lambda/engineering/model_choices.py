@@ -11,11 +11,19 @@ role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_
   (``harness_switch.native_models``, from the Agents API's own ``ENGINEERING_MODEL_PRICES``): refused when it is saved,
   and again at the run's start (``runtime/handler.py`` ``_start_models``), never by widening a grant;
 - on Kiro, any id Kiro's model service takes: Kiro checks it when the session starts (``harness/kiro.py``).
+
+(7.616.00) The account's Fable retention record is read for each request (``request_env``: the record's SSM
+parameter, cached 60 s in the warm function, ``harness/retention_record.py``): each route builds that env once and
+passes it to every reader here, so one request sees one value.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable, Mapping
+from functools import cache
 from typing import Any, Literal
+
+from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.runtime.harness.effort import CLAUDE_EFFORT
 from engineering.runtime.harness.kiro_pin import KIRO_EFFORT, kiro_model
@@ -28,6 +36,7 @@ from engineering.runtime.harness.model_choice import (
     not_on_kiro,
     recorded_mode,
 )
+from engineering.runtime.harness.retention_record import RetentionRecords
 from engineering.runtime.harness_switch import (
     FABLE_RETENTION_ENV,
     HARNESS_ENV,
@@ -40,6 +49,28 @@ from engineering.runtime.interface import RuntimeRefused
 from engineering.settings import RoleModel
 
 Harness = Literal['native', 'kiro']
+
+
+@cache
+def _retention_ssm() -> Any:
+    """(7.616.00) SSM for the retention record's one GetParameter, with short timeouts and one attempt (a request
+    waits at most about 3 s on it; a failure is the unreadable record, or once the last value, read again after the
+    window)."""
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client('ssm', config=Config(connect_timeout=1, read_timeout=2, retries={'total_max_attempts': 1}))
+
+
+#: (7.616.00) The Agents API's one reader of the record (its warm function's cache).
+RECORDS = RetentionRecords(_retention_ssm, (ClientError, BotoCoreError))
+
+
+def request_env() -> dict[str, str]:
+    """(7.616.00) The Agents API's environment for one request, its ``ENGINEERING_FABLE_RETENTION`` the record read
+    now (``RECORDS``: the parameter the env names, cached; else the env's own): built once per request and passed to
+    every reader, so one request sees one value."""
+    return RECORDS.env_with_record(os.environ)
 
 
 def on_kiro(env: Mapping[str, str]) -> frozenset[str]:

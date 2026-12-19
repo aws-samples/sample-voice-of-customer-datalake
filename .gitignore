@@ -11,6 +11,8 @@ dist/
 # the directory as an asset. Moving it to TypeScript would mean a NodejsFunction
 # with esbuild, which would retire this file and this negation.)
 !voc-datalake/lambda/custom_resources/*.d.ts
+# Hand-written too: it types the frontend's eslint.config.js for src/eslintConfig.test.ts.
+!voc-datalake/frontend/eslint.config.d.ts
 
 # CDK
 cdk.out/

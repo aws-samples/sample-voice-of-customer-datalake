@@ -120,7 +120,7 @@ function kiroPick(template) {
   const offered = order.filter((name) => KIRO.models.includes(name));
   return { defaults: { ...template.kiro }, main: offered[0] ?? null, backup: offered[1] ?? null,
     not_listed: order.filter((name) => !KIRO.models.includes(name)), on_kiro: offered.length > 0,
-    listed_at: KIRO.listed_at };
+    listed_at: KIRO.listed_at, key_set: KIRO.set };
 }
 
 /** The skill a scope runs of a role (the fixer's shared v3 and storefront's v1; the template elsewhere). */
@@ -368,6 +368,35 @@ function read(path, connection, params) {
 
 const MODEL_PATH = /^\/agents\/engineering\/registry\/([^/]+)\/model$/;
 
+/** (7.616.00) "Use Fable for the judgement seats": off by default; every seat is native in the mock, so, as the API
+ *  (engineering/judgement_fable.py), each runs Fable where the recorded retention mode is aws_review, else says why. */
+const JUDGEMENT_SEATS = ['commit-reviewer', 'coordinator', 'final-go', 'hunter', 'plan-reviewer', 'pr-reviewer'];
+const JUDGEMENT = { on: false, by: null, at: null };
+const judgementState = () => ({
+  ...JUDGEMENT,
+  seats: Object.fromEntries(JUDGEMENT_SEATS.map((seat) => [seat, recordedRetention === 'aws_review'
+    ? { applies: true, model: 'fable', reason: null }
+    : { applies: false, model: null, reason: fableRetention(recordedRetention) }])),
+});
+
+function handleJudgementRoute(req, res, path, send, shared) {
+  if (path !== '/agents/engineering/judgement-fable') return false;
+  if (!['GET', 'PUT'].includes(req.method)) send(405, { message: 'Method not allowed' });
+  else if (!isAdmin()) send(403, { message: 'Admin access required' });
+  else if (req.method === 'GET') send(200, judgementState());
+  else {
+    shared.collectJson(req, res, (body) => {
+      if (!body || Object.keys(body).join() !== 'on' || typeof body.on !== 'boolean') {
+        send(400, { message: 'the body is {on: true | false}' });
+        return;
+      }
+      Object.assign(JUDGEMENT, { on: body.on, by: 'admin-demo', at: new Date().toISOString() });
+      send(200, judgementState());
+    });
+  }
+  return true;
+}
+
 /** The Kiro key's routes and the methods each takes. */
 const KIRO_ROUTES = {
   '/agents/engineering/kiro': ['GET'],
@@ -409,7 +438,7 @@ export function handleEngineeringRegistryRoutes(req, res, url, send, shared) {
     retentionControl(req, res, send, shared);
     return true;
   }
-  if (handleKiroRoutes(req, res, path, send, shared)) return true;
+  if (handleKiroRoutes(req, res, path, send, shared) || handleJudgementRoute(req, res, path, send, shared)) return true;
   const modelMatch = MODEL_PATH.exec(path);
   if (modelMatch) {
     if (req.method !== 'PUT') send(405, { message: 'Method not allowed' });

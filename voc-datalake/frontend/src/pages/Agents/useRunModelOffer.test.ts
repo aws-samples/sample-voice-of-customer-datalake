@@ -6,7 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createQueryWrapper } from '@test/query-client'
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
-import { launchableRoleCard as card } from '@test/registryCardFixtures'
+import { fableListing, launchableRoleCard as card } from '@test/registryCardFixtures'
+import { BEDROCK_MODELS } from './modelChoice'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -42,12 +43,24 @@ describe('useRunModelOffer', () => {
       [false, false])
   })
 
+  it('passes on the listing\'s held models and mode (7.616.00), none and unknown where it names neither', async () => {
+    routeFetchApi({ 'GET /agents/engineering/registry': () => fableListing('held') })
+    const held = renderHook(() => useRunModelOffer(), { wrapper: createQueryWrapper() })
+    await waitFor(() => { expect(held.result.current.harness).toBe('native') })
+    expect([held.result.current.refused, held.result.current.retentionMode]).toStrictEqual(
+      [{ [BEDROCK_MODELS.fable]: 'held for retention' }, 'inherit'])
+    routeFetchApi({ 'GET /agents/engineering/registry': () => ({ cards: [card('fixer', 'native')], bedrock_enabled: [] }) })
+    const bare = renderHook(() => useRunModelOffer(), { wrapper: createQueryWrapper() })
+    await waitFor(() => { expect(bare.result.current.harness).toBe('native') })
+    expect([bare.result.current.refused, bare.result.current.retentionMode]).toStrictEqual([{}, 'unknown'])
+  })
+
   it('reads nothing while the field is not shown, and is for any harness until it reads', async () => {
     const listing = vi.fn(() => ({ cards: [card('fixer', 'native')], bedrock_enabled: [] }))
     routeFetchApi({ 'GET /agents/engineering/registry': listing })
     const idle = renderHook(() => useRunModelOffer(false), { wrapper: createQueryWrapper() })
     await new Promise((resolve) => { setTimeout(resolve, 50) })
     expect(listing).not.toHaveBeenCalled()
-    expect(idle.result.current).toStrictEqual({ harness: 'any', enabled: null, check: null })
+    expect(idle.result.current).toStrictEqual({ harness: 'any', enabled: null, check: null, refused: {}, retentionMode: 'unknown' })
   })
 })

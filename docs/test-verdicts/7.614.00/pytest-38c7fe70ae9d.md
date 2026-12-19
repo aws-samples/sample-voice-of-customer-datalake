@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_runs_start_refuses_a_native_fable_by_name
-digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
+digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The launch's refusal does not name the recorded mode.
 diff --git a/voc-datalake/lambda/engineering/runtime/handler.py b/voc-datalake/lambda/engineering/runtime/handler.py
 --- a/voc-datalake/lambda/engineering/runtime/handler.py
 +++ b/voc-datalake/lambda/engineering/runtime/handler.py
-@@ -1015,7 +1015,7 @@
+@@ -1050,7 +1050,7 @@
          chosen = model_choice.chosen(choice, roles.get(role, ''))
          model = model_choice.bedrock_model(chosen, '')
          if model and model not in enabled:
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/engineering/runtime/handler.py b/voc-datalake/l
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:197: in test_a_runs_start_refuses_a_native_fable_by_name
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:172: in test_a_runs_start_refuses_a_native_fable_by_name
 E   AssertionError: assert 'the builder ...only read it.' == 'the builder ...only read it.'
 E     
 E     Skipping 218 identical leading characters in diff, use -v to show
@@ -62,7 +62,7 @@ E     ?           ^ ^^^^^
 E     + corded as unknown at the l
 E     ?           ^ ^^^^^
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_runs_start_refuses_a_native_fable_by_name
-========================= 1 failed, 1 warning in 0.23s =========================
+========================= 1 failed, 1 warning in 0.22s =========================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
@@ -97,3 +97,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

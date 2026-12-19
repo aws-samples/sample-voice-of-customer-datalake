@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithQueryClient } from '@test/query-client'
+import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { useConfigStore } from '../../store/configStore'
 import { ApiError } from '../../lib/errors'
 import type { KiroState } from '../../api/engineeringKiroApi'
@@ -157,6 +157,25 @@ describe('the Kiro CLI card', () => {
       await screen.findByText(/Listing this key's models/)
       await act(async () => { await vi.advanceTimersByTimeAsync(16_000) })
       expect([idle, state.mock.calls.length]).toStrictEqual([1, 2])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reads the Registry again once a listing ends, so each role's Kiro line shows the new pick", async () => {
+    // (7.615.00's commit review: the card's end of a listing invalidated nothing, and the role lines stayed stale)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      state.mockResolvedValueOnce({ ...STORED, under_way: true }).mockResolvedValue({ ...STORED, under_way: false })
+      const client = createTestQueryClient()
+      const invalidated = vi.spyOn(client, 'invalidateQueries')
+      renderWithQueryClient(<KiroKeyCard />, client)
+      await screen.findByText(/Listing this key's models/)
+      const before = invalidated.mock.calls.length
+      await act(async () => { await vi.advanceTimersByTimeAsync(16_000) })
+      await waitFor(() => expect(screen.queryByText(/Listing this key's models/)).toBeNull())
+      expect([before, invalidated.mock.calls.slice(before).map(([filters]) => filters?.queryKey)]).toStrictEqual(
+        [0, [['engineering-registry']]])
     } finally {
       vi.useRealTimers()
     }

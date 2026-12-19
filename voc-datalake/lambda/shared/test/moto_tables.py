@@ -91,9 +91,22 @@ def mark_review_registries_backfilled(projects_table):
 
 
 def create_aggregates_table_with_metric_index(table_name: str, resource=None):
-    """voc-aggregates as in core-stack.ts: ``pk`` + ``sk`` plus the ``gsi1-by-metric-type`` index
-    (``metric_type`` HASH, ``pk`` RANGE, all attributes projected)."""
-    return _create_pk_sk_table_with_index(table_name, resource, 'gsi1-by-metric-type', 'metric_type', 'pk')
+    """voc-aggregates as in core-stack.ts: ``pk`` + ``sk`` plus the ``gsi1-by-metric-type`` index (``metric_type``
+    HASH, ``pk`` RANGE, all attributes projected) and (7.616.00) ``gsi2-by-workspace-counter`` (``ws_counter`` HASH,
+    ``pk`` RANGE, keys only)."""
+    resource = resource or boto3.resource('dynamodb', region_name='us-east-1')
+    return resource.create_table(
+        TableName=table_name, BillingMode='PAY_PER_REQUEST',
+        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
+        AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'}
+                              for name in ('pk', 'sk', 'metric_type', 'ws_counter')],
+        GlobalSecondaryIndexes=[
+            {'IndexName': 'gsi1-by-metric-type', 'Projection': {'ProjectionType': 'ALL'}, 'KeySchema': [
+                {'AttributeName': 'metric_type', 'KeyType': 'HASH'}, {'AttributeName': 'pk', 'KeyType': 'RANGE'}]},
+            {'IndexName': 'gsi2-by-workspace-counter', 'Projection': {'ProjectionType': 'KEYS_ONLY'}, 'KeySchema': [
+                {'AttributeName': 'ws_counter', 'KeyType': 'HASH'}, {'AttributeName': 'pk', 'KeyType': 'RANGE'}]},
+        ],
+    )
 
 
 def create_projects_table_with_meta(table_name: str, project_id: str = 'p1'):

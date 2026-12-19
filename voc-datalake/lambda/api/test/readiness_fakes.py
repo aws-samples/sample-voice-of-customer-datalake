@@ -80,6 +80,10 @@ class ReadyPorts:
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         return dict.fromkeys(model_ids, self.access)
 
+    def model_agreement(self, model: str) -> str:
+        del model
+        return ''
+
     def session_quota(self) -> float:
         return 5000.0
 

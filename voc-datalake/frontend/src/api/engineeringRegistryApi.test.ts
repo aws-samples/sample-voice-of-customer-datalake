@@ -4,7 +4,9 @@
  * publish are read strictly; a role's card names no version, a made card its own.
  */
 import { describe, it, expect } from 'vitest'
-import { parseCardDetail, parseGates, parseRegistry, parseSavedModel, parseTemplateSource } from './engineeringRegistryApi'
+import {
+  parseCardDetail, parseGates, parseRegistry, parseRunModelOffer, parseSavedModel, parseTemplateSource,
+} from './engineeringRegistryApi'
 import { parseKnowledge, parseKnowledgeVersion, parsePreview, parsePublished, parseTenets, isPublishRefusal } from './engineeringKnowledgeApi'
 
 describe('the Registry\'s answers', () => {
@@ -48,6 +50,16 @@ describe('the Registry\'s answers', () => {
     const role = { kind: 'role', id: 'builder', skill: {} }
     expect([{ fable_retention_mode: 'inherit' }, {}, { fable_retention_mode: 7 }]
       .map((extra) => parseCardDetail({ card: role, ...extra }).fableRetentionMode)).toStrictEqual(['inherit', 'unknown', 'unknown'])
+  })
+
+  it('read a run\'s offer with the held models and the mode (7.616.00), none and unknown when missing or off shape', () => {
+    const fable = 'global.anthropic.claude-fable-5-2'
+    const cards = [{ kind: 'role', id: 'fixer', skill: {}, launchable: true, runs_on: 'native' }]
+    const held = parseRunModelOffer({ cards, bedrock_refused: { [fable]: 'why' }, fable_retention_mode: 'inherit' })
+    expect([held.refused, held.retentionMode]).toStrictEqual([{ [fable]: 'why' }, 'inherit'])
+    expect([{}, { bedrock_refused: ['x'], fable_retention_mode: 7 }, { bedrock_refused: { [fable]: 7 }, fable_retention_mode: '' }]
+      .map((extra) => parseRunModelOffer({ cards, ...extra })).map((offer) => [offer.refused, offer.retentionMode]))
+      .toStrictEqual([[{}, 'unknown'], [{}, 'unknown'], [{}, 'unknown']])
   })
 
   it('read what a Kiro credit costs here (7.58.00), none for a missing or impossible price', () => {

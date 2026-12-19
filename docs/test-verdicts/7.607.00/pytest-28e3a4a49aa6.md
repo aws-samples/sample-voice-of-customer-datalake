@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_the_fallback_declining_too_is_a_crash
-digest: 20cb6ad875ba489df640f53269935853128cddbaaab83c3716e908b883ff8966
+digest: 5a358a2d5cca8a25f42db684fa6166ae320473a402d0b06e70fbb7f1a31e61b5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A refusal the session cannot fall back from (here the fallback declining too) is
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
-@@ -253,1 +253,1 @@
+@@ -260,1 +260,1 @@
 -                raise ModelDeclined(f'{self._model_id} declined the request (stop reason {declined})') from None
 +                return self._reply(session, messages, tools, turn)  # voc-eval2 break
 ```
@@ -44,12 +44,12 @@ A refusal the session cannot fall back from (here the fallback declining too) is
 
 ```
 __________________ test_the_fallback_declining_too_is_a_crash __________________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:118: in test_the_fallback_declining_too_is_a_crash
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:144: in test_the_fallback_declining_too_is_a_crash
     with pytest.raises(ModelDeclined, match=f'{OPUS} declined the request'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ModelDeclined
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_the_fallback_declining_too_is_a_crash
-============================== 1 failed in 0.66s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_the_fallback_declining_too_is_a_crash
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

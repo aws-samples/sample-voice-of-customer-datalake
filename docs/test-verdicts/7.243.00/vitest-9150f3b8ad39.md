@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access
-digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
+digest: 42716053eecab2f61d37e960266ef00d3cd63ae817f127a2677cf74378956c77
 verdict: ACCEPT
-evaluator: voc-eval/158
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3d986600e
-tree: cc513ce5cfb93fe7455719f43b622c70db514af7
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 27ms
+     × answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 21ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access
@@ -59,29 +59,27 @@ AssertionError: expected [ …(6) ] to strictly equal [ …(6) ]
 + Received
 -     "status": "never_run",
 +     "status": "never",
- ❯ src/evals/account.test.ts:185:8
+ ❯ src/evals/account.test.ts:190:8
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `account.ts` was copied back and compared byte-identical to the staged file:
+After `account.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
-```
-
-```
- ✓ src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 6ms
+ ✓ src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
 
 ```
  ✓ src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 3ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/evals/account.test.ts > the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
@@ -95,3 +93,4 @@ After `account.ts` was copied back and compared byte-identical to the staged fil
 - **Fails on the break.** With the break (a source never run answers `never`, not `never_run`), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

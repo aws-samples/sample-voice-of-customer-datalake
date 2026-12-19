@@ -80,6 +80,8 @@ const DEFAULT_SLUG_GUARD = 'SLUG#default';
 /** The indexes the sweeps read (lambda/shared/indexes.py). */
 const FEEDBACK_BY_DATE_INDEX = 'gsi1-by-date';
 const AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type';
+/** (7.616.00, P3-3) A workspace's every counter row, keys only (lambda/shared/indexes.py). */
+const AGGREGATES_BY_WORKSPACE_COUNTER_INDEX = 'gsi2-by-workspace-counter';
 const MEMORY_BY_STATUS_INDEX = 'gsi1-by-memory-status';
 const FEATURE_REQUESTS_LISTING_INDEX = 'gsi1';
 /** The memory partitions read by their own key (the personal memories through the status index). */
@@ -272,6 +274,10 @@ function grantOnAggregates(role: iam.Role, which: DeleteGrant, aggregatesTable: 
       return true;
     case 'metricTypeIndex':
       query(role, `${aggregatesTable.tableArn}/index/${AGGREGATES_BY_METRIC_TYPE_INDEX}`, [WORKSPACE_PARTITIONS]);
+      return true;
+    case 'workspaceCounterIndex':
+      // (7.616.00, P3-3: the workspace's every counter, `ws_counter` = `WS#{ws}#COUNTERS`, keys only)
+      query(role, `${aggregatesTable.tableArn}/index/${AGGREGATES_BY_WORKSPACE_COUNTER_INDEX}`, [WORKSPACE_PARTITIONS]);
       return true;
     case 'tombstones':
       grantKeyScopedWrites(aggregatesTable, role, ['PutItem'], [TOMBSTONE_PARTITIONS]);

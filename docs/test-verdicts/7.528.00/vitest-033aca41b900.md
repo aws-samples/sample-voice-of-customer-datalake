@@ -1,12 +1,12 @@
 ---
 item: 7.528.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job with the engineering agents and -c discardWorkspace > gives the workspace export nothing engineering
-digest: 5ce81eae0d4c5e5564f6a0ac24789f08b76e0c325992e9a7d55413035ba6b5d8
+digest: 089545e2c4893dcb842307a15123051c8e68b04f6a436e9bbeecc3e6bd1ebff0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,24 +33,17 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 The workspace export is given the discard's engineering grants.
 
 ```diff
-diff --git a/voc-datalake/lib/stacks/processing-stack-consolidated.ts b/voc-datalake/lib/stacks/processing-stack-consolidated.ts
 --- a/voc-datalake/lib/stacks/processing-stack-consolidated.ts
 +++ b/voc-datalake/lib/stacks/processing-stack-consolidated.ts
-@@ -356,7 +356,7 @@
-       workspacesTable: props.workspacesTable,
-       memoryTable: props.memoryTable,
-       conversationsTable: props.conversationsTable, projectsTable, jobsTable, participantsTable: props.participantsTable,
--      agentsTable: props.agentsTable, rawDataBucket, engineering: engineering.exported,
-+      agentsTable: props.agentsTable, rawDataBucket, engineering: engineering.deleted,  // voc-eval3 break
-     });
-     // An export's end reaches the admin who started it (lambda/jobs/workspace_export/handler.py, docs/realtime.md).
-     grantRealtimePublish(props.realtime, 'jobs', [workspaceExportWorker]);
+@@ -359,1 +359,1 @@
+-      agentsTable: props.agentsTable, radarTable: props.radarTable, rawDataBucket, engineering: engineering.exported,
++      agentsTable: props.agentsTable, radarTable: props.radarTable, rawDataBucket, engineering: engineering.deleted,  // voc-eval2 refit
 ```
 
 ## Red
 
 ```
- ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 3128ms
+ ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 2802ms
    ❯ the voc-workspace-delete job with the engineering agents and -c discardWorkspace (4)
      × gives the workspace export nothing engineering 6ms
  Test Files  1 failed (1)
@@ -58,12 +51,12 @@ diff --git a/voc-datalake/lib/stacks/processing-stack-consolidated.ts b/voc-data
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > gives the workspace export nothing engineering
-AssertionError: expected { FEEDBACK_TABLE: { …(1) }, …(15) } to not have property "ENGINEERING_TABLE"
+AssertionError: expected { FEEDBACK_TABLE: { …(1) }, …(16) } to not have property "ENGINEERING_TABLE"
 - Expected:
 + Received:
- ❯ lib/stacks/workspace-delete-worker.test.ts:614:27
-    614|     expect(variables).not.toHaveProperty('ENGINEERING_TABLE');
-    615|     expect(variables).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPAC…
+ ❯ lib/stacks/workspace-delete-worker.test.ts:617:27
+    617|     expect(variables).not.toHaveProperty('ENGINEERING_TABLE');
+    618|     expect(variables).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPAC…
 ```
 
 The failure is the test's own expectation, shown above.
@@ -73,7 +66,7 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > gives the workspace export nothing engineering 5ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > gives the workspace export nothing engineering 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -100,4 +93,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.528.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at e25cf6149: the Break above is the earlier one's rule on the code as 7.616.00 left it (the export handed the delete's engineering grants, on the line as it reads now (it gained the Radar table)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

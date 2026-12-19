@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
-digest: 4b8eef4efd04296b56ba6cbfe4ce6e6966bc18e09dcc4ab19c139936e84a45d9
+digest: e7f64f4718fd38e67370105c02fd2ea82f8b7b107c027438fe4617f489085177
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,11 +55,11 @@ ___ test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing ___
     assert _rows(table) == before
 E   AssertionError: assert [{'pk': 'AUDI...e', ...}, ...] == [{'pk': 'COMM...e', ...}, ...]
 E     
-E     At index 0 diff: {'pk': 'AUDIT#delete', 'sk': 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'kind': 'comment_series', 'target': {'project_id': 'gone', 'series_id': 'ser_aaaaaaaaaaaaaaaaaaaaaaaa'}, 'actor': {'sub': 'system', 'kind': 'system'}, 'deleted_at': '2026-12-11T12:00:00.522802+00:00', 'reason': 'swept: left by a project deleted before its delete removed review links and threads (scripts/projects/sweep_deleted_project_reviews.py)', 'threads_deleted': Decimal('2')} != {'pk': 'COMMENT_SERIES_IDS', 'sk': 'company_personas#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'project...
+E     At index 0 diff: {'pk': 'AUDIT#delete', 'sk': 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'kind': 'comment_series', 'target': {'project_id': 'gone', 'series_id': 'ser_aaaaaaaaaaaaaaaaaaaaaaaa'}, 'actor': {'sub': 'system', 'kind': 'system'}, 'deleted_at': '2026-12-19T12:00:01.210003+00:00', 'reason': 'swept: left by a project deleted before its delete removed review links and threads (scripts/projects/sweep_deleted_project_reviews.py)', 'threads_deleted': Decimal('2')} != {'pk': 'COMMENT_SERIES_IDS', 'sk': 'company_personas#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'project...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
-============================== 1 failed in 0.62s ===============================
+============================== 1 failed in 1.61s ===============================
 ```
 
 ## Green
@@ -68,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_revi
 - **Fails on the break.** With the dry run applying, rows go (line 74).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.200.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

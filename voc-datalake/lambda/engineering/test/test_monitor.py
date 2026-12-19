@@ -169,7 +169,8 @@ def test_the_overview_shows_the_run_and_its_agents_as_the_supervisor_saw_them(ru
         'cost_usd': 0.0, 'attempt': 1, 'commit': 'a' * 40, 'skill_label': None, 'model': None,
         'harness': 'native', 'model_choice': None,   # (7.58.00: its own harness, no model chosen)
         'card': None, 'card_version': None,   # (7.52.00: a role's own step, made from no Registry card)
-        'transcript_cursor': TAIL, 'last_exit': None, 'last_failure': None}   # (7.51.04: it has not failed)
+        'transcript_cursor': TAIL, 'last_exit': None, 'last_failure': None,   # (7.51.04: it has not failed)
+        'model_fallback': None}   # (7.616.00: its model did all of it)
     assert (view['lanes'], view['gates'], view['children']) == ({}, {}, [])
     assert (coordinator['task_id'], coordinator['heartbeat_age'], len(coordinator['stuck_why'])) == (None, None, MAX_LINE)
     assert view['totals'] == {'messages': 12, 'microvm_seconds': 300, 'by_model': [

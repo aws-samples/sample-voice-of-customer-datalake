@@ -1,12 +1,12 @@
 ---
 item: 7.613.00
 test: voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-digest: a158eef63ed2280f7c99eee5bfa21f50a1e92dc2b247c5407100b271f849051d
+digest: fdba9d751211c37aa9967eca16f7197d02c60a4f270c24008c049bcff8267450
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     At index 1 diff: [] != ['web_acme_reviews']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-============================== 1 failed in 1.95s ===============================
+============================== 1 failed in 2.11s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_every_workspace_lists_its_own_person_sources_never_anothers
-============================== 1 passed in 1.88s ===============================
+============================== 1 passed in 2.01s ===============================
 ```
 
 ```
-============================== 1 passed in 1.90s ===============================
+============================== 1 passed in 2.05s ===============================
 ```
 
 ```
-============================== 1 passed in 1.91s ===============================
+============================== 1 passed in 2.32s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_default_whole_source_erasure_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Refitted** by voc-eval2/1 at fc2b52645: the Break above is the earlier one's rule on the code as 7.613.00 left it (`person_sources` answered empty, on the line that now takes the route's one profile read); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

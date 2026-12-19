@@ -1152,6 +1152,8 @@
     },
     "kiroPick": "On Kiro: {{main}}, backup {{backup}}",
     "kiroMainOnly": "On Kiro: {{main}} (its backup is not listed)",
+    "kiroNoKey": "On Kiro: no Kiro key is stored, so it runs on the native harness",
+    "kiroNotYetListed": "On Kiro: this key's models haven't been listed yet, so it runs on the native harness",
     "kiroNotListed": "On Kiro: neither {{main}} nor {{backup}} is in this key's list, so it runs on the native harness"
   },
   "search": {

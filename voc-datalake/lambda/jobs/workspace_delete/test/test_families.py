@@ -319,6 +319,9 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # A tag counter no stored item names: found through the metric-type index.
     'metric_type': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_tag', 'fam-tag'), day(1), count=1,
                                         metric_type=metric_type(SCOPE, 'tag')),
+    # (7.616.00, P3-3) A free-text subcategory counter no item, setting or metric type names: the counters index's.
+    'COUNTERS': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_subcategory', 'delivery', 'free_text'), day(1),
+                                     count=0, ws_counter=SCOPE.key('COUNTERS')),
     'source_run_pk': lambda w: _aggregate(w, source_run_pk(SCOPE, 'webscraper')),
     'scraper_run_pk': lambda w: _aggregate(w, scraper_run_pk(SCOPE, 's1')),
     'FAILURES': lambda w: _aggregate(w, SCOPE.key('FAILURES', 'webscraper')),

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
-digest: 262f888fdb56c81edc9a9f7047767e32c37ca4496b42bac5ddc0e9082cda6f35
+digest: e552a303c7fcaa78fe97fcb3ddd0b53b4d530e049c28eb618f7434a26dfa8aa3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 46489e50f
-tree: 2f0adac58e26357d6b5ea53988a193ba3ce8f14c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E                  'items': 6,...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/shared/test/test_migration_counters.py::test_a_hold_lost_during_the_drift_read_stops_lock_lost_never_unread
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
@@ -74,19 +74,19 @@ After `migration_counters.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
-========================= 1 passed, 1 warning in 1.36s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ## Reasons
@@ -101,3 +101,5 @@ voc-datalake/lambda/shared/test/test_migration_counters.py .             [100%]
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval2/1 on tree a760b4aa at a6d0f373d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.610.00's carry (at 46489e50f, tree 2f0adac5), for its own evaluator, voc-eval2: train 7.610.00's carry edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

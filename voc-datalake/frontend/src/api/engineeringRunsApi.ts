@@ -51,6 +51,15 @@ const LastExitSchema = z.object({
   exit_code: maybeCount, timed_out: z.boolean().catch(false), duration_seconds: maybeCount, stderr_tail: text,
 }).nullable().catch(null)
 export type AgentLastExit = NonNullable<z.output<typeof LastExitSchema>>
+/** (7.616.00) The session's model fallback as the supervisor kept it (`engineering/run_overview.py`): the model that
+ *  declined (`refusal`) or that Bedrock refused for the data retention (`retention_mode`), the one the session went on
+ *  with from there, at which turn, in which continuation. A `why` it does not know, or a turn or a
+ *  continuation that is not a whole number, makes it null. */
+const ModelFallbackSchema = z.object({
+  from: z.string().min(1), to: z.string().min(1), why: z.enum(['refusal', 'retention_mode']),
+  turn: z.number().int().nonnegative(), continuation: z.number().int().nonnegative(),
+}).nullable().catch(null)
+export type AgentModelFallback = NonNullable<z.output<typeof ModelFallbackSchema>>
 
 const AgentSchema = z.object({
   agent: z.string().min(1),
@@ -85,6 +94,7 @@ const AgentSchema = z.object({
    *  none: its skill's model, on Kiro by Kiro's name for it). */
   harness: z.enum(['native', 'kiro']).catch('native'),
   model_choice: maybeText.optional().transform((choice) => choice ?? null),
+  model_fallback: ModelFallbackSchema.optional().transform((fallback) => fallback ?? null),
 })
 export type EngineeringAgent = z.output<typeof AgentSchema>
 

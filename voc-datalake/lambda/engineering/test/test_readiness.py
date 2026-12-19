@@ -72,6 +72,8 @@ class Ports:
     hard_cap: Any = True
     spent: Any = Decimal('12.5')
     access: Any = None
+    #: (7.616.00) Each model's agreement status as the models' read gave it ('' for one not read).
+    agreements: dict[str, str] = field(default_factory=dict)
     quota: Any = 5000.0
     probe: Any = True
     walls: Any = field(default_factory=lambda: NAMESPACES_SEEN)
@@ -140,6 +142,9 @@ class Ports:
         self.asked.append(f'models {",".join(model_ids)}')
         answer = self._answer(self.access)
         return dict.fromkeys(model_ids, 'available') if answer is None else answer
+
+    def model_agreement(self, model: str) -> str:
+        return self.agreements.get(model, '')
 
     def session_quota(self) -> float:
         return self._answer(self.quota)

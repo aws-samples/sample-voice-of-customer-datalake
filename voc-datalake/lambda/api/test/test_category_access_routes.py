@@ -213,6 +213,7 @@ class TestProjectJobsCaptureScope:
         # The project-exists read before every job row is covered by test_project_jobs_access.py
         # against moto; here it is doubled so only the scope capture is under test.
         with self._scoped_project(), \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async') as invoke_async, \
                 patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': '', 'DOCUMENT_STATE_MACHINE_ARN': ''}), \

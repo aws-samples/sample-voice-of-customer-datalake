@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/frontend/src/pages/Agents/RunNowConfirm.test.tsx::RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
-digest: 0c8a0605ba5a32b601197575186d3739f35d39b248dd2f735e5e4aafb47a083b
+digest: 4de8876040044f5f8beef76a0f4907e0d0b291804d31e1cf496ce327ab516144
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 5115aaa68
-tree: 434fb577fee33b55284e33da1327ae269c78df43
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -43,11 +43,11 @@ On the native harness Fable is hidden exactly where the deployment enables it, s
 ## Red
 
 ```
- ❯ src/pages/Agents/RunNowConfirm.test.tsx (14 tests | 1 failed | 13 skipped) 154ms
-   ❯ RunNowConfirm: the model for this run (7.58.00) (12)
-     × offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 152ms
+ ❯ src/pages/Agents/RunNowConfirm.test.tsx (22 tests | 1 failed | 21 skipped) 163ms
+   ❯ RunNowConfirm: the model for this run (7.58.00) (20)
+     × offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 161ms
  Test Files  1 failed (1)
-      Tests  1 failed | 13 skipped (14)
+      Tests  1 failed | 21 skipped (22)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
 AssertionError: expected [ 'Each role\'s own model', …(4) ] to include 'Fable 5.2 (native only)'
@@ -61,21 +61,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 151ms
- Test Files  1 passed (1)
-      Tests  1 passed | 13 skipped (14)
-```
-
-```
- ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 157ms
- Test Files  1 passed (1)
-      Tests  1 passed | 13 skipped (14)
-```
-
-```
  ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 156ms
  Test Files  1 passed (1)
-      Tests  1 passed | 13 skipped (14)
+      Tests  1 passed | 21 skipped (22)
+```
+
+```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 158ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 21 skipped (22)
+```
+
+```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 160ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 21 skipped (22)
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.588.00
 test: voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheSession::test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
-digest: 1ec915f86979278a1a0f0b976f416d52405cc841bf5ae0a50e3d5c70b294ec89
+digest: 1ef08b9d73e76f0c606ce58398e5bbb28d75f697f48d19a6333c1f883b7c41f0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-lead/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E    +  where False = isinstance(EvidenceGone("The voice session's evidence is g
 E    +    where EvidenceGone("The voice session's evidence is gone: its transcript is not filed") = <ExceptionInfo EvidenceGone("The voice session's evidence is gone: its transcript is not filed") tblen=4>.value
 E    +    and   <class 'botocore.exceptions.ClientError'> = type(ClientError('An error occurred (SlowDown) when calling the GetObject operation: Please reduce your request rate.'))
 FAILED voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheSession::test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
@@ -69,22 +69,20 @@ After `voice_transcripts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.588.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patch on bee37161e (450c7aa6; as 7.608.00), on this same break or its refit.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

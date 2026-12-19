@@ -126,4 +126,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.614.00 (native Fable): Fable greyed in the Registry and warned of in the Set up drawer until the account's data
   // retention reads aws_review (the mock's recorded mode, which it changes and puts back; mock only).
   'fable-retention-held',
+  // 7.616.00: Use Fable for the judgement seats in the Registry, off by default; on, each seat's line follows the
+  // account's data retention (the mock's setting and recorded mode, which it changes and puts back; mock only).
+  'judgement-fable-setting',
 ]

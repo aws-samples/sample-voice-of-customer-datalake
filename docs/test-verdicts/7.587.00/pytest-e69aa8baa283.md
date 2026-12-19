@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheProductInterview::test_deletes_its_scratch_files_and_runs_once
-digest: 1ec915f86979278a1a0f0b976f416d52405cc841bf5ae0a50e3d5c70b294ec89
+digest: 1ef08b9d73e76f0c606ce58398e5bbb28d75f697f48d19a6333c1f883b7c41f0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,10 +55,10 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py F              [100%]
 voc-datalake/lambda/shared/test/test_voice_transcripts.py:308: in test_deletes_its_scratch_files_and_runs_once
 E   assert ([{'ETag': '"...n', ...}], []) == ([], [])
 E     
-E     At index 0 diff: [{'ETag': '"3fbed8ad9f33c1fd7b4f64ee5d8e18a4"', 'Size': 83, 'StorageClass': 'STANDARD', 'Key': 'scratch/voice/00000000-0000-4000-8000-000000000002/evidence.json', 'VersionId': 'f43011cd-607b-4ca6-9f8c-46b7f1f69263', 'IsLatest': True, 'LastModified': datetime.datetime(2026, 12, 13, 12, 0, tzinfo=tzlocal()), 'Owner': {'DisplayName': 'webfile', 'ID': '75aa57f09aa0c8caeab4f8c24e
+E     At index 0 diff: [{'ETag': '"3fbed8ad9f33c1fd7b4f64ee5d8e18a4"', 'Size': 83, 'StorageClass': 'STANDARD', 'Key': 'scratch/voice/00000000-0000-4000-8000-000000000002/evidence.json', 'VersionId': '471190df-8dba-4733-bb96-13a9e70bf2e0', 'IsLatest': True, 'LastModified': datetime.datetime(2026, 12, 19, 12, 0, tzinfo=tzlocal()), 'Owner': {'DisplayName': 'webfile', 'ID': '75aa57f09aa0c8caeab4f8c24e
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheProductInterview::test_deletes_its_scratch_files_and_runs_once
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.71s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `voice_transcripts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.587.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patches on ad7ff392c (d2aec24a, 3eaad675; as 7.607.00), on this same break or its refit.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

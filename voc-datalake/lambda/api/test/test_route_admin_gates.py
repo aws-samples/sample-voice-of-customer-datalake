@@ -70,9 +70,12 @@ LIBRARY_GATE = 'require_library_admin'
 # one operation, then `require_admin_caller` while the engineering scope is `default` and default's admin acting for
 # themselves (`require_agents_admin` in default's resolved context) once it is default's id (pinned below).
 ENGINEERING_GATE = 'require_engineering_admin'
+# `require_engineering_admin_name` (``shared.engineering_gate``, 7.616.00): the Kiro key's and the judgement seats'
+# routes' one gate, 404 while the engineering agents are off, then `require_engineering_admin` (pinned below).
+ENGINEERING_NAME_GATE = 'require_engineering_admin_name'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
                              TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE,
-                             ENGINEERING_GATE})
+                             ENGINEERING_GATE, ENGINEERING_NAME_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -181,6 +184,8 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key',
         'POST /agents/engineering/kiro/refresh',   # (its models listed again, slice D2b-2)
     }),
+    # "Use Fable for the judgement seats" (7.616.00): an admin's, through the engineering gate.
+    'agents_engineering_judgement_routes.py': frozenset({'PUT /agents/engineering/judgement-fable'}),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting
@@ -1489,6 +1494,22 @@ def test_the_engineering_gate_checks_each_path():
     assert isinstance(branches[2].body[0], ast.Raise)
     last_call = [stmt for stmt in body if isinstance(stmt, ast.Expr)][-1]
     assert _called_name(last_call.value) == AGENTS_GATE
+
+
+def test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam():
+    """`require_engineering_admin_name`: three unconditional statements, the engineering agents' 404 seam
+    (`require_engineering_on`), then `require_engineering_admin` on the event, then the caller's name: a route
+    calling it is gated as one calling the engineering gate itself."""
+    functions = _module_functions(ast.parse((SHARED_DIR / 'engineering_gate.py').read_text(encoding='utf-8')))
+    body = functions[ENGINEERING_NAME_GATE].body[1:]   # after its docstring
+    assert [type(stmt) for stmt in body] == [ast.Expr, ast.Assign, ast.Return]
+    seam, gate, name = body
+    assert isinstance(seam, ast.Expr)
+    assert isinstance(gate, ast.Assign)
+    assert isinstance(name, ast.Return)
+    assert [_called_name(seam.value), _called_name(gate.value)] == ['require_engineering_on', ENGINEERING_GATE]
+    assert name.value is not None
+    assert ast.unparse(name.value) == 'caller.username or caller.subject'
 
 
 def test_the_boards_two_path_gate_checks_each_path():

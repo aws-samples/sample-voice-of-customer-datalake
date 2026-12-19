@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_models.py::test_fable_is_listed_greyed_with_why_until_the_retention_is_aws_review
-digest: 01687fa07b4f12f0099af6a2ec5270c3538b1182b88aa272819eee9340e3f9a5
+digest: 8343de9f6ed4845abe8638e710ece37cdfabd5c51f896de6c18376f9e43f7fb8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,13 @@ The Registry's listing has no bedrock_refused.
 diff --git a/voc-datalake/lambda/shared/agents_engineering_registry_routes.py b/voc-datalake/lambda/shared/agents_engineering_registry_routes.py
 --- a/voc-datalake/lambda/shared/agents_engineering_registry_routes.py
 +++ b/voc-datalake/lambda/shared/agents_engineering_registry_routes.py
-@@ -261,7 +261,7 @@
-         stored = _role_models()
-         made = [_with_model(with_skills(card, bundle), stored) for card in RegistryViews(*_engineering_client()).cards()]
-         return {'month': month, 'connection': connection, 'cards': _role_cards(connection, month, stored=stored) + made,
--                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
-+                'bedrock_enabled': _enabled_models(), **_retention_mode(),  # voc-eval break
-                 'kiro_credit_price_usd': _credit_price()}
-     return _answered(read, 'the Registry could not be read: retry')
+@@ -243,7 +243,7 @@
+     note says."""
+     from engineering.model_choices import enabled_models, refused_models, retention_mode
+ 
+-    return {'bedrock_enabled': enabled_models(env), 'bedrock_refused': refused_models(env),
++    return {'bedrock_enabled': enabled_models(env),  # voc-eval break
+             'fable_retention_mode': retention_mode(env)}
 ```
 
 ## Red
@@ -53,10 +52,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py F         [100%]
 voc-datalake/lambda/api/test/test_agents_engineering_models.py:117: in test_fable_is_listed_greyed_with_why_until_the_retention_is_aws_review
 E   assert None == {'global.anthropic.claude-fable-5-2': "Fable needs this account's Bedrock data retention set to aws_review (Agent orch... with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."}
-E    +  where None = <built-in method get of dict object at 0xf32a525cb7c0>('bedrock_refused')
-E    +    where <built-in method get of dict object at 0xf32a525cb7c0> = {'month': '2026-12', 'connection': '', 'cards': [{'kind': 'role', 'id': 'mapper', 'base_role': 'mapper', 'title': 'map...: ['global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'], ...}.get
+E    +  where None = <built-in method get of dict object at 0xf485653f22c0>('bedrock_refused')
+E    +    where <built-in method get of dict object at 0xf485653f22c0> = {'month': '2026-12', 'connection': '', 'cards': [{'kind': 'role', 'id': 'mapper', 'base_role': 'mapper', 'title': 'map...: ['global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'], ...}.get
 FAILED voc-datalake/lambda/api/test/test_agents_engineering_models.py::test_fable_is_listed_greyed_with_why_until_the_retention_is_aws_review
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -66,19 +65,19 @@ After `agents_engineering_registry_routes.py` was copied back and compared byte-
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ## Reasons
@@ -90,3 +89,4 @@ voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (the three model fields are built by one `_models` now). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_models.py::test_with_no_recorded_mode_the_registry_says_unknown
-digest: 01687fa07b4f12f0099af6a2ec5270c3538b1182b88aa272819eee9340e3f9a5
+digest: 8343de9f6ed4845abe8638e710ece37cdfabd5c51f896de6c18376f9e43f7fb8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Registry's mode is blank when none is recorded.
 diff --git a/voc-datalake/lambda/engineering/model_choices.py b/voc-datalake/lambda/engineering/model_choices.py
 --- a/voc-datalake/lambda/engineering/model_choices.py
 +++ b/voc-datalake/lambda/engineering/model_choices.py
-@@ -76,7 +76,7 @@
+@@ -107,7 +107,7 @@
  def retention_mode(env: Mapping[str, str]) -> str:
      """(7.614.00) The account's data retention mode the deployment recorded (``unknown`` when none is), as the Registry
      says it beside ``refused_models``."""
@@ -57,7 +57,7 @@ E   AssertionError: assert '' == 'unknown'
 E     
 E     - unknown
 FAILED voc-datalake/lambda/api/test/test_agents_engineering_models.py::test_with_no_recorded_mode_the_registry_says_unknown
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `model_choices.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_agents_engineering_models.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

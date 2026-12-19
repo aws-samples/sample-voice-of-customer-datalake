@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_an_absent_row_refuses_an_allow_source_of_the_deployment
-digest: 9eaca1b029d183fe64f0f44243afe8f9974a8edfc6acf1960f877fbc2735dfd6
+digest: eaa3e58a6299e7082e8311f527b45b2312566eea24f4d95b823af7c764c72a9b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-m0c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ _________ test_an_absent_row_refuses_an_allow_source_of_the_deployment _________
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE SourceProfilesUnavailable
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_an_absent_row_refuses_an_allow_source_of_the_deployment
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_an_absent_row_refuses_an_allow_source_of_the_deployment
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 1.48s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ## Reasons
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py
 - **Fails on the break.** With the profile answered as stored, the source keeps its profile's older window (line 63, `(400, 'Old copy') == (90, 'Contract clause 4')`).
 - **Stable.** Green 3/3 after the restore (and its files, 21 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.133.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

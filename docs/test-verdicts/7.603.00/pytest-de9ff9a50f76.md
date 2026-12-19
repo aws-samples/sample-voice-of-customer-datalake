@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-digest: b692183cf9117de9226b6f204b4234f58aaff00350abf5c1bef1a9e7e933c53a
+digest: 34130b57b232c91f1eec87b961f6d835a63ff8adeea20807dcd3d1f64e2ac838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-============================== 1 failed in 1.68s ===============================
+============================== 1 failed in 1.63s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on
-============================== 1 passed in 1.73s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 1.72s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

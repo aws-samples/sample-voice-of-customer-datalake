@@ -10,7 +10,10 @@
   supervisor's inspection data holds it: ``last_exit`` (its failed command's exit code, whether it timed out, how long
   it ran and its stderr's tail; never its stdout) and ``last_failure`` (the supervisor's own words: "the boot took too
   long"), each shown as the thread shows text (redacted, no control character: views_thread.display) and bounded,
-  None for none.
+  None for none; and (7.616.00) ``model_fallback``: ``{from, to, why, turn, continuation}`` when its harness reported
+  that its model declined (``refusal``) or Bedrock refused it for the data retention (``retention_mode``) and the
+  session went on with the model ``to`` from there (the supervisor keeps the latest of the session's own model and
+  its fallback: ``supervisor.fallback_seen``), None for none.
 - (7.51.04) A run at a person: ``waiting_detail``, the plain reason its supervisor gave for it (META's
   ``needs_human_detail``, written since 7.51.03 beside the decision point, as at ``checkout_failed``: "The repository
   checkout failed (git clone, exit 128): …"), shown the same way; None for none, and for a run that is not at a person
@@ -41,6 +44,7 @@ from engineering.run_objects import RunObjects
 from engineering.runtime.harness_switch import is_kiro
 from engineering.runtime.manifest import MAX_VERSIONS, manifest_key
 from engineering.runtime.sessions import AgentSession
+from engineering.runtime.unit_runner import bounded_fallback
 from engineering.views_thread import TAIL, Subject, display
 
 MAX_CHILDREN: Final = 50
@@ -51,6 +55,9 @@ MAX_REASON: Final = 500
 #: META's plain reason for a run at a person (7.51.03, and its ``RUNLOG#`` row's ``detail``), beside ``needs_human``
 #: (the decision point it waits at).
 NEEDS_HUMAN_DETAIL: Final = 'needs_human_detail'
+#: (7.616.00) The whole numbers a session row's model fallback holds: the harness's turn and the continuation it came
+#: in.
+FALLBACK_KEYS: Final = ('turn', 'continuation')
 
 
 def usd(value: Decimal) -> float:
@@ -74,7 +81,9 @@ def agent_extras(run_id: str, session: AgentSession, row: Mapping[str, Any] | No
             'card_version': int(version) if version.isdigit() and version[0] != '0' else None,
             'transcript_cursor': TAIL if subject.transcripts else None,
             'last_exit': last_exit(session.inspect),
-            'last_failure': shown(session.inspect.get('last_failure'), MAX_REASON)}
+            'last_failure': shown(session.inspect.get('last_failure'), MAX_REASON),
+            # (7.616.00) Its model fallback as the supervisor kept it (None: none, or one off its shape).
+            'model_fallback': bounded_fallback(session.inspect.get('model_fallback'), keys=FALLBACK_KEYS)}
 
 
 def shown(value: Any, limit: int) -> str | None:

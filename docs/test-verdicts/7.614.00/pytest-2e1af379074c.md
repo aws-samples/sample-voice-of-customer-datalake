@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_any_other_mode_is_left_as_found_and_recorded_and_no_agreement_is_accepted[none]
-digest: 48cdd9fb1dcc6af5405d248d74e5063fa8c86d89549f853f88134bafbc4315bf
+digest: de16db72a4ebfc305eac5b168ae410275876ab2fa2b9c81beac1f7741700d6e1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Aws_review is put from any mode but aws_review (none, provider_data_share, unkno
 diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 --- a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 +++ b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
-@@ -504,14 +504,14 @@
+@@ -511,14 +511,14 @@
      seen['step'] = 'read'
      found = seen['found'] = seen['mode'] = read_mode(client, sleep)
      seen['step'] = 'put'
@@ -60,10 +60,10 @@ diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retentio
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py F      [100%]
-voc-datalake/lambda/custom_resources/test/test_fable_retention.py:165: in test_any_other_mode_is_left_as_found_and_recorded_and_no_agreement_is_accepted
+voc-datalake/lambda/custom_resources/test/test_fable_retention.py:167: in test_any_other_mode_is_left_as_found_and_recorded_and_no_agreement_is_accepted
 E   AssertionError: assert 'put_account_data_retention' not in ['get_account_data_retention', 'put_account_data_retention', 'get_account_data_retention', 'get_foundation_model_availability', 'list_foundation_model_agreement_offers', 'create_foundation_model_agreement', ...]
 E    +  where ['get_account_data_retention', 'put_account_data_retention', 'get_account_data_retention', 'get_foundation_model_availability', 'list_foundation_model_agreement_offers', 'create_foundation_model_agreement', ...] = names()
-E    +    where names = <custom_resources.test.test_fable_retention.FakeBedrock object at 0xefcd454cdfd0>.names
+E    +    where names = <custom_resources.test.test_fable_retention.FakeBedrock object at 0xf363f7186270>.names
 FAILED voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_any_other_mode_is_left_as_found_and_recorded_and_no_agreement_is_accepted[none]
 ========================= 1 failed, 1 warning in 0.26s =========================
 ```
@@ -75,19 +75,19 @@ After `fable_retention.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.24s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
+========================= 1 passed, 1 warning in 0.24s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
 ========================= 1 passed, 1 warning in 0.22s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
 ```
 
 ## Reasons
@@ -99,3 +99,4 @@ voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

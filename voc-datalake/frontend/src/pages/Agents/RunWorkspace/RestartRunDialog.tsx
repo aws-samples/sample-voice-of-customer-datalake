@@ -18,7 +18,7 @@ import RadioChoices from '../../../components/RadioChoices/RadioChoices'
 import { ApiError } from '../../../lib/errors'
 import { RESTART_BASES, RESTART_MODES } from '../../../api/engineeringRunWorkspaceApi'
 import { useActionError } from '../engineeringRunText'
-import { ModelChoiceField } from '../ModelChoiceField'
+import { RunModelField } from '../RunModelField'
 import { blocksStart, useRunModelOffer } from '../useRunModelOffer'
 import { draftOf, modelChoiceOf } from '../modelChoice'
 import { useRestartRun } from './useRunWorkspace'
@@ -81,9 +81,8 @@ export function RestartRunDialog({ runId, agents, onClose }: Readonly<Props>) {
             ))}
           </fieldset>
         )}
-        <ModelChoiceField label={t('runWorkspace.restartRun.model')} defaultLabel={t('runWorkspace.restartRun.modelDefault')}
-          draft={model} onChange={setModel} harness={offer.harness} enabled={offer.enabled} refuseUnoffered
-          disabled={restart.isPending} />
+        <RunModelField label={t('runWorkspace.restartRun.model')} defaultLabel={t('runWorkspace.restartRun.modelDefault')}
+          draft={model} onChange={setModel} offer={offer} disabled={restart.isPending} />
         {restart.isError && (
           <p role="alert" className="text-[12px] text-danger">
             {errorText(restart.error)}

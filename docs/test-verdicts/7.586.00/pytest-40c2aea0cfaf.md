@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/shared/test/test_route_marked.py::test_once_moved_the_address_is_defaults_read_from_its_own_meta
-digest: a90c1aa60792615ae868fab31e9f5ff719ee1e03aed54e7c5374aaa9483bcfae
+digest: 02fe8b0fe4e2da7efd53c8f4ae44d3d48c948cc6bd4b24838b97171982a5cca6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Once moved, the routed workspace is built from the mark's value and default's ow
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -292,1 +292,1 @@
+@@ -296,1 +296,1 @@
 -    return route_workspace_id(workspaces, mark.get(MIGRATED_TO))
 +    return RoutedWorkspace(WorkspaceScope(mark.get(MIGRATED_TO)))  # voc-eval2 break
 ```
@@ -52,24 +52,24 @@ E
 E     Right contains one more item: {'pk': 'WS#ws_01M9ARCS2EFQAKPB5HH2WG2Q6T', 'sk': 'META'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_once_moved_the_address_is_defaults_read_from_its_own_meta
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 1.68s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_once_moved_the_address_is_defaults_read_from_its_own_meta
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_once
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

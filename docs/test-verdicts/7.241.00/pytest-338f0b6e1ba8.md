@@ -1,12 +1,12 @@
 ---
 item: 7.241.00
 test: voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
-digest: fbe98e23c97933664497954cadafebf20bb29a0b58122cd26313859b549389ab
+digest: 8f52e030be38c8c785067cfd7128097ba6895efd0ac7dcbb27963a047f8d3423
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agents API compares the workspace role itself again (not through the helper)
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -259,7 +259,7 @@
+@@ -299,7 +299,7 @@
  def _admin(caller: Caller, context: WorkspaceContext | None) -> bool:
      """An administrator of the request's scope acting for themselves: the workspace's admin in one (the deployment's
      ``admins`` group grants nothing there), the deployment's without one."""
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 _______ test_no_route_compares_a_workspace_role_but_through_the_helpers ________
 <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py:262: in test_no_route_compares_a_workspace_role_but_through_the_helpers
     assert found == []
-E   AssertionError: assert ['api/agents_handler.py:262'] == []
+E   AssertionError: assert ['api/agents_handler.py:302'] == []
 E     
-E     Left contains one more item: 'api/agents_handler.py:262'
+E     Left contains one more item: 'api/agents_handler.py:302'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
-============================== 1 failed in 2.15s ===============================
+============================== 1 failed in 2.98s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
-============================== 1 passed in 2.13s ===============================
+============================== 1 passed in 2.87s ===============================
 ```
 
 ```
-============================== 1 passed in 1.89s ===============================
+============================== 1 passed in 2.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.89s ===============================
+============================== 1 passed in 2.92s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::te
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/149 on voc-lead's carry of voc-mp-d's 4ef123313 + d5ca79243 as 7.241.00 (tree 3f04835e, at acd4c5135), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.241.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

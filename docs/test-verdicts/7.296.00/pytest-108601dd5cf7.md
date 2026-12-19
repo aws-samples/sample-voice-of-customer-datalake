@@ -1,12 +1,12 @@
 ---
 item: 7.296.00
 test: voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_criteria_are_extracted_from_the_workspaces_prd_and_saved_in_its_block
-digest: 58b4ca2ccb77d4b6a30a60442d95442a45622353838dc0eb860c829f6a553346
+digest: 959b664ddb13016734d9ab7490586ca1e47f754d8db576568fbf1fbfba38ad58
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/lambda/shared/project_validation_routes.py b/voc-datal
 -                            actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED, workspace=workspace)
 +                            actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED, workspace=None)
      return {'validation': block}
- 
- 
 ```
 
 ## Red
@@ -59,7 +57,7 @@ E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_criteria_are_extracted_from_the_workspaces_prd_and_saved_in_its_block
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -69,22 +67,20 @@ After `project_validation_routes.py` was copied back and compared byte-identical
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +96,4 @@ voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.296.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.296.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

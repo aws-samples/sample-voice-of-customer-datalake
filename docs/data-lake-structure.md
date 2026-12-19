@@ -211,7 +211,11 @@ items in place; see [Categories](categories.md).
 ### Aggregates table
 
 The index `gsi1-by-metric-type` (`metric_type`, `pk`) finds the metric partitions of one kind,
-such as every source or persona counter. Common key families include:
+such as every source or persona counter. Since 7.616.00 the index `gsi2-by-workspace-counter` (`ws_counter`, `pk`,
+keys only, sparse) finds every counter partition of one workspace: the aggregator sets `ws_counter` =
+`WS#{ws}#COUNTERS` on each workspace counter it writes, which writes the index once per new row and never on an
+increment, and the workspace's hard delete reads it, so no counter outlives the workspace whatever its items. A
+deployment's rows carry no `ws_counter`. Common key families include:
 
 | Key pattern | Purpose |
 |-------------|---------|

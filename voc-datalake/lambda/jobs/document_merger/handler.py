@@ -31,7 +31,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import JobContext, every_work, job_handler
 from shared.logging import logger
 from shared.persona_context import personas_prompt_context
-from shared.project_keys import document_listing, project_pk
+from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
 from shared.project_writes import create_counted_project_child
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
@@ -43,7 +43,6 @@ from shared.ws_repo import WorkspaceScope
 PROJECTS_TABLE = os.environ.get('PROJECTS_TABLE', '')
 FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 
-SOURCE_DOCUMENT_PREFIXES = ('RESEARCH#', 'PRD#', 'PRFAQ#', 'DOC#')
 # Reviews a merge prompt quotes (the first of a newest-first fetch of 100).
 MERGE_FEEDBACK_REVIEWS = 20
 SYSTEM_PROMPTS = {
@@ -206,7 +205,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
 
     selected_docs = [
         i for i in all_items
-        if _text(i, 'sk').startswith(SOURCE_DOCUMENT_PREFIXES) and i.get('document_id') in selected_doc_ids
+        if _text(i, 'sk').startswith(REFERENCE_DOCUMENT_PREFIXES) and i.get('document_id') in selected_doc_ids
     ]
     if len(selected_docs) < 2:
         raise ValueError("At least 2 documents are required for merging")

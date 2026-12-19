@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_each_name_is_its_rules_logical_id_in_the_stacks
-digest: 5fb2f9fa575a9cbc128f1a1df5a67fbdd89c13c4868fb283016f318c13195777
+digest: a8a8403e4df9247ede773613f90883e3f319858e0ada94efc4ad31dc7a5c8440
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The retention window's schedule construct is renamed, so its logical id is no lo
 diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stacks/retention-worker.ts
 --- a/voc-datalake/lib/stacks/retention-worker.ts
 +++ b/voc-datalake/lib/stacks/retention-worker.ts
-@@ -876,7 +876,7 @@
+@@ -877,7 +877,7 @@
    if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
  
    createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
@@ -58,7 +58,7 @@ E
 E     Left contains one more item: ('RetentionWorkerRetentionSchedule', 'stacks/retention-worker.ts', "scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),")
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_each_name_is_its_rules_logical_id_in_the_stacks
-============================== 1 failed in 0.64s ===============================
+============================== 1 failed in 1.20s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_each_name_is_its_rules_logical_id_in_the_stacks
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 1.21s ===============================
 ```
 
 ## Reasons
@@ -90,4 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.426.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

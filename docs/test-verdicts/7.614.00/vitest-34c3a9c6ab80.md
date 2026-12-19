@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/frontend/src/pages/Agents/Registry/RoleModelSetting.test.tsx::Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00)
-digest: 9dd79bee7d3887996e9b2aea62516974cfaeb8df9d3c607d02e18eb7865aa2d7
+digest: fc6763dab5832f053a92821ec00fd8f322b9d531144a36b5c7b41fb638212863
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A Kiro role shows the greyed Fable.
 diff --git a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx b/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
 --- a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
 +++ b/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx
-@@ -123,7 +123,7 @@
+@@ -124,7 +124,7 @@
  /** (7.614.00) Whether this deployment holds Fable back on a native role for the account's Bedrock data retention
   *  (`refused`, the Registry's `bedrock_refused`): then its why is said, whether Fable is greyed or the saved pick. */
  function holdsFable(harness: RunHarness, held: Readonly<Record<string, string>>): boolean {
@@ -44,18 +44,18 @@ diff --git a/voc-datalake/frontend/src/pages/Agents/ModelChoiceField.tsx b/voc-d
 +  return BEDROCK_MODELS.fable in held // voc-eval break
  }
  
- /** (7.614.00) The named picks shown greyed, never picked: Fable while it is held and not the saved pick. */
+ /** (7.616.00) Whether a run's field says `pick` is not offered on its harness: never for a Fable pick while it is held,
 ```
 
 ## Red
 
 ```
-     × shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 50ms
+     × shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 58ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
  FAIL  src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00)
 AssertionError: expected [ …(10) ] to not include 'Fable 5.2 (native only)'
- ❯ src/pages/Agents/Registry/RoleModelSetting.test.tsx:149:35
+ ❯ src/pages/Agents/Registry/RoleModelSetting.test.tsx:147:35
 ```
 
 ## Green
@@ -63,19 +63,19 @@ AssertionError: expected [ …(10) ] to not include 'Fable 5.2 (native only)'
 After `ModelChoiceField.tsx` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 43ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
- ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 49ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
  ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 52ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
+```
+
+```
+ ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 50ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
+```
+
+```
+ ✓ src/pages/Agents/Registry/RoleModelSetting.test.tsx > Registry: a role's model > shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00) 45ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
@@ -90,3 +90,4 @@ After `ModelChoiceField.tsx` was copied back and compared byte-identical, three 
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

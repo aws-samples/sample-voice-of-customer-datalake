@@ -1,12 +1,12 @@
 ---
 item: 7.295.00
 test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_another_workspaces_session_named_in_a_is_answered_as_one_that_exists_nowhere[status-persona]
-digest: 9059af6c3b539d4c057a6b7c3018efa01e3fede1098ee0bd2d91e8fede85e89f
+digest: 0ee3db9537909d3cbe7cb2e2491ced0162d86b93591e66ce746e9e052e9ffa0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,6 @@ diff --git a/voc-datalake/lambda/shared/voice_sessions.py b/voc-datalake/lambda/
 +    if not isinstance(row, dict) or not matches(row, subject):
          raise NotFoundError('Voice session not found')
      return row
- 
 ```
 
 ## Red
@@ -57,10 +56,10 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py F            [100%]
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py:279: in test_another_workspaces_session_named_in_a_is_answered_as_one_that_exists_nowhere
 E   AssertionError: assert ((200, {'sess... not found'})) == ((404, {'succ... not found'}))
 E     
-E     At index 0 diff: (200, {'session_id': 'sess-0001', 'kind': 'persona_interview', 'persona_id': 'persona_1', 'status': 'minted', 'seconds': 0, 'cost_cents': 0.0, 'end_reason': None, 'started_at': '2026-12-13T12:00:00.814898+00:00', 'ended_at': None, 'transcript_document_id': None, 'source_doc_id': None, 'over_source_cap': False, 'job_id': None}) != (404, {'success': False, 'error': 'Voice sess
+E     At index 0 diff: (200, {'session_id': 'sess-0001', 'kind': 'persona_interview', 'persona_id': 'persona_1', 'status': 'minted', 'seconds': 0, 'cost_cents': 0.0, 'end_reason': None, 'started_at': '2026-12-19T12:00:00.827458+00:00', 'ended_at': None, 'transcript_document_id': None, 'source_doc_id': None, 'over_source_cap': False, 'job_id': None}) != (404, {'success': False, 'error': 'Voice sess
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_another_workspaces_session_named_in_a_is_answered_as_one_that_exists_nowhere[status-persona]
-========================= 1 failed, 1 warning in 1.00s =========================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
@@ -70,22 +69,20 @@ After `voice_sessions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +96,4 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.295.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -17,6 +17,7 @@ FAMILIES: Final = {
     'date_pk': 'feedback', 'category_pk': 'feedback', 'urgency_pk': 'feedback', 'feedback_id_pk': 'feedback',
     'channel_pk': 'feedback',  # index partitions of the feedback items: they go with the items
     'metric_pk': 'counters', 'metric_type': 'counters',
+    'COUNTERS': 'counters',  # (7.616.00) the counters index's partition, ws_counter: it goes with the rows
     'source_run_pk': 'source_runs', 'scraper_run_pk': 'scraper_runs',
     'FAILURES': 'failures', 'CIRCUIT': 'circuits', 'LOGS': 'logs',
     'erasure_job_pk': 'erasure_jobs', 'reprocess_job_pk': 'reprocess_jobs', 'export_job_pk': 'exports',

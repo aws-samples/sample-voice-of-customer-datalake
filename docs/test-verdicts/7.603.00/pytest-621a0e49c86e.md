@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_token_is_read_strongly_consistent
-digest: 441c4282ccc0cbe69af2dc5fc272567022f85e8f5a08e8078211c3766c4035d9
+digest: 45391725b850049f54f5c45b1b007f8f8219e1b75f3ba51c1b9e61099a24820d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -47,30 +47,30 @@ ___________________ test_a_token_is_read_strongly_consistent ___________________
 <scratch>/voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:211: in test_a_token_is_read_strongly_consistent
     assert table.get_item.call_args.kwargs.get('ConsistentRead') is True
 E   AssertionError: assert False is True
-E    +  where False = <built-in method get of dict object at 0xff8f10331c40>('ConsistentRead')
-E    +    where <built-in method get of dict object at 0xff8f10331c40> = {'Key': {'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, 'ConsistentRead': False}.get
+E    +  where False = <built-in method get of dict object at 0xfaecbd916640>('ConsistentRead')
+E    +    where <built-in method get of dict object at 0xfaecbd916640> = {'Key': {'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, 'ConsistentRead': False}.get
 E    +      where {'Key': {'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, 'ConsistentRead': False} = call(Key={'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, ConsistentRead=False).kwargs
-E    +        where call(Key={'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, ConsistentRead=False) = <MagicMock name='mock.get_item' id='280989957188176'>.call_args
-E    +          where <MagicMock name='mock.get_item' id='280989957188176'> = <MagicMock id='280989957187168'>.get_item
+E    +        where call(Key={'pk': 'TOKEN#b14ab63da1ac5b777c278adc989ba9941c3a97ed753f02ce7f946dd3fd1f2778', 'sk': 'UNSUB'}, ConsistentRead=False) = <MagicMock name='mock.get_item' id='275894699960912'>.call_args
+E    +          where <MagicMock name='mock.get_item' id='275894699960912'> = <MagicMock id='275894699958896'>.get_item
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_token_is_read_strongly_consistent
-============================== 1 failed in 0.47s ===============================
+============================== 1 failed in 1.43s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_token_is_read_strongly_consistent
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 1.36s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 1.46s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_participant_tokens_workspa
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

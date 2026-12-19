@@ -108,7 +108,7 @@ from shared.logging import logger, metrics
 from shared.model_config import surface_context_window_tokens
 from shared.model_profile import model_profile_scope, payload_fields, profile_from_payload
 from shared.persona_context import personas_prompt_context
-from shared.project_keys import document_listing, project_pk
+from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
 from shared.prototype_drafts import (
@@ -405,7 +405,7 @@ REFERENCE_DOCUMENT_CAP = 3
 def _selected_reference_docs(project_items: list, doc_config: dict) -> list:
     """The project documents a request selected (every one when it names none), in partition order."""
     selected_ids = doc_config.get('selected_document_ids', [])
-    docs = [i for i in project_items if str(i.get('sk')).startswith(('RESEARCH#', 'PRD#', 'PRFAQ#', 'DOC#'))]
+    docs = [i for i in project_items if str(i.get('sk')).startswith(REFERENCE_DOCUMENT_PREFIXES)]
     if selected_ids:
         docs = [d for d in docs if d.get('document_id') in selected_ids]
     return docs

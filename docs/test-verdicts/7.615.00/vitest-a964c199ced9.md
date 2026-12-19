@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/frontend/src/pages/Settings/KiroKeyCard.test.tsx::the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way
-digest: d16bc0ad9f4e23439138f6c512a386f10b7012c19a8d58cffd5b5a1cb95b463f
+digest: aa24972e7516b217391a0ee035d36f473621f7a3303bc886e6ba00d8f68f39cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ My pre-judge's break g615d2b2#u2. In the scratch tree:
 ```diff
 --- a/voc-datalake/frontend/src/pages/Settings/KiroKeyCard.tsx
 +++ b/voc-datalake/frontend/src/pages/Settings/KiroKeyCard.tsx
-@@ -74,1 +74,1 @@
+@@ -75,1 +75,1 @@
 -      <button type="button" className="btn btn-secondary btn-sm" disabled={state.under_way || refresh.isPending}
 +      <button type="button" className="btn btn-secondary btn-sm" disabled={refresh.isPending}
 ```
@@ -43,11 +43,11 @@ My pre-judge's break g615d2b2#u2. In the scratch tree:
 ## Red
 
 ```
- ❯ src/pages/Settings/KiroKeyCard.test.tsx (10 tests | 1 failed | 9 skipped) 160ms
-   ❯ the Kiro CLI card (10)
-     × refreshes the models and reads the state again, which then says a listing is under way 158ms
+ ❯ src/pages/Settings/KiroKeyCard.test.tsx (11 tests | 1 failed | 10 skipped) 170ms
+   ❯ the Kiro CLI card (11)
+     × refreshes the models and reads the state again, which then says a listing is under way 167ms
  Test Files  1 failed (1)
-      Tests  1 failed | 9 skipped (10)
+      Tests  1 failed | 10 skipped (11)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way
 Error: expect(element).toBeDisabled()
@@ -62,21 +62,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 156ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 154ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 152ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 149ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 198ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > refreshes the models and reads the state again, which then says a listing is under way 165ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

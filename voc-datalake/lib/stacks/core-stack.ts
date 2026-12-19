@@ -310,6 +310,15 @@ export class VocCoreStack extends VocStack {
       sortKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
     });
+    // (7.616.00, P3-3) A workspace's every counter row, sparse and keys only: the aggregator sets `ws_counter`
+    // (`WS#{ws}#COUNTERS`) on each workspace counter it writes, so the index is written once per new row, never on
+    // an increment, and the workspace's delete lists its counters whatever their items (lambda/shared/metric_keys.py).
+    this.aggregatesTable.addGlobalSecondaryIndex({
+      indexName: 'gsi2-by-workspace-counter',
+      partitionKey: { name: 'ws_counter', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+    });
 
     // Watermarks Table
     this.watermarksTable = this.createEncryptedTable('WatermarksTable', 'voc-watermarks', {

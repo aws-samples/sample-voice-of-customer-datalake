@@ -164,6 +164,8 @@ class AgentStatus:
     recent_tools: tuple[str, ...] = ()
     #: Tokens per model: ``{model_id: {'in': n, 'out': n}}``, and a Kiro session's ``micro_credits`` (7.58.00).
     tokens: dict[str, dict[str, int]] = field(default_factory=dict)
+    #: (7.616.00) Its model fallback, ``{from, to, why, turn}`` (``unit_runner.bounded_fallback``); None for none.
+    model_fallback: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

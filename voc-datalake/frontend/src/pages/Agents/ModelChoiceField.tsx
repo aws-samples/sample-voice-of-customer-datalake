@@ -13,6 +13,7 @@
  * @module pages/Agents/ModelChoiceField
  */
 import { useId } from 'react'
+import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import {
   BEDROCK_MODELS, KIRO_MODELS, choicesOn, isBedrockChoice, isKiroChoice, isNamedChoice, modelIssue, notOffered,
@@ -126,6 +127,18 @@ function holdsFable(harness: RunHarness, held: Readonly<Record<string, string>>)
   return harness === 'native' && BEDROCK_MODELS.fable in held
 }
 
+/** (7.616.00) Whether a run's field says `pick` is not offered on its harness: never for a Fable pick while it is held,
+ *  which the held note alone says why of (the start stays blocked: useRunModelOffer's blocksStart). */
+function saysNotOffered(pick: ModelPick, harness: RunHarness, enabled: readonly string[] | null, holds: boolean): boolean {
+  return notOffered(pick, harness, enabled) && !(holds && pick === 'fable')
+}
+
+/** (7.616.00) Whether a run's pick (`refuseUnoffered`) is the held Fable: kept, shown greyed, its note the field's alert;
+ *  the Registry's saved pick stays a normal option. */
+function heldRunPick(refuseUnoffered: boolean, holds: boolean, pick: ModelPick): boolean {
+  return refuseUnoffered && holds && pick === 'fable'
+}
+
 /** (7.614.00) The named picks shown greyed, never picked: Fable while it is held and not the saved pick. */
 function heldPicks(holds: boolean, picks: readonly ModelPick[]): ModelPick[] {
   return holds && !picks.includes('fable') ? ['fable'] : []
@@ -146,11 +159,14 @@ function describedBy(id: string, note: string | null, holds: boolean): string | 
 
 /** Why Fable is held, with the mode the deployment recorded (one sentence: Fable is the only one). The why shown is
  *  the locale's (`modelChoice.issues.fableRetention`): the server's value in `refused` only marks the model held. */
-function HeldNote({ id, holds, mode }: Readonly<{ id: string; holds: boolean; mode: string | undefined }>) {
+function HeldNote({ id, holds, mode, blocks }: Readonly<{
+  id: string; holds: boolean; mode: string | undefined; blocks: boolean
+}>) {
   const { t } = useTranslation('agents')
   if (!holds) return null
+  // (7.616.00) the reason a run's start is held (its pick is the held Fable): said as the field's alert, alone
   return (
-    <p id={`${id}-held`} className="text-[12px] text-muted">
+    <p id={`${id}-held`} role={blocks ? 'alert' : undefined} className={clsx('text-[12px]', blocks ? 'text-danger' : 'text-muted')}>
       {t('modelChoice.issues.fableRetention', { mode: mode ?? 'unknown' })}
     </p>
   )
@@ -162,8 +178,9 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
   const id = useId()
   const note = usePickNote(draft.pick, harness)
   const picks = choicesOn(harness, draft.pick, enabled)
-  const refused = refuseUnoffered && notOffered(draft.pick, harness, enabled)
   const holds = holdsFable(harness, withheld)
+  const refused = refuseUnoffered && saysNotOffered(draft.pick, harness, enabled, holds)
+  const blocked = heldRunPick(refuseUnoffered, holds, draft.pick)
   const held = heldPicks(holds, picks)
   const optionText = (pick: ModelPick): string => {
     if (pick === '') return defaultLabel
@@ -180,11 +197,12 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
             onChange({ pick, other: pick === 'other' ? draft.other : '' })
           }}>
           {ordered(picks, held).map(({ pick, held: greyed }) => (
-            <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick} disabled={greyed}>{optionText(pick)}</option>
+            <option key={greyed ? `held-${pick}` : pick || 'default'} value={pick}
+              disabled={greyed || (blocked && pick === 'fable')}>{optionText(pick)}</option>
           ))}
         </select>
         {note !== null && <p id={`${id}-note`} className="text-[12px] text-muted">{note}</p>}
-        <HeldNote id={id} holds={holds} mode={retentionMode} />
+        <HeldNote id={id} holds={holds} mode={retentionMode} blocks={blocked} />
         {refused && (
           <p role="alert" className="text-[12px] text-danger">
             {t('modelChoice.issues.notOffered', { model: optionText(draft.pick) })}

@@ -32,6 +32,9 @@ FEEDBACK_BY_CHANNEL_INDEX = 'gsi5-by-channel'
 
 # voc-aggregates table
 AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type'
+# (7.616.00, P3-3) A workspace's every counter row, keys only: ``ws_counter`` = ``WS#{ws}#COUNTERS``, sorted by ``pk``
+# (shared/metric_keys.py ``WORKSPACE_COUNTER_ATTRIBUTE``), the workspace's delete's one complete listing of them.
+AGGREGATES_BY_WORKSPACE_COUNTER_INDEX = 'gsi2-by-workspace-counter'
 
 # voc-projects table
 PROJECTS_BY_TYPE_INDEX = 'gsi1-by-type'

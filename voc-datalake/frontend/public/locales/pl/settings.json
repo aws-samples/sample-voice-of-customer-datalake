@@ -1226,6 +1226,8 @@
     },
     "kiroPick": "W Kiro: {{main}}, zapasowy {{backup}}",
     "kiroMainOnly": "W Kiro: {{main}} (jego model zapasowy nie jest na liście)",
+    "kiroNoKey": "Na Kiro: nie zapisano klucza Kiro, więc rola działa w natywnym środowisku",
+    "kiroNotYetListed": "Na Kiro: modele tego klucza nie zostały jeszcze pobrane, więc rola działa w natywnym środowisku",
     "kiroNotListed": "W Kiro: ani {{main}}, ani {{backup}} nie ma na liście tego klucza, więc rola działa w natywnej uprzęży"
   },
   "search": {

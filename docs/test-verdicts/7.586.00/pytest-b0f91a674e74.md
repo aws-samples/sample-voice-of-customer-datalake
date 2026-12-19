@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/shared/test/test_route_marked.py::test_with_no_mark_the_deployment_has_not_moved_and_only_the_mark_is_read
-digest: a90c1aa60792615ae868fab31e9f5ff719ee1e03aed54e7c5374aaa9483bcfae
+digest: 02fe8b0fe4e2da7efd53c8f4ae44d3d48c948cc6bd4b24838b97171982a5cca6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ route_marked reads the freeze row even when there is no mark, so the mark is no 
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -290,1 +290,1 @@
--    if mark is None or deployment_frozen(workspaces):
-+    if deployment_frozen(workspaces) or mark is None:  # voc-eval2 break
+@@ -294,1 +294,1 @@
+-    if mark is None or (deployment_frozen(workspaces) if frozen is None else frozen):
++    if (deployment_frozen(workspaces) if frozen is None else frozen) or mark is None:  # voc-eval2 refit
 ```
 
 ## Red
@@ -52,24 +52,24 @@ E
 E     Left contains one more item: {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_with_no_mark_the_deployment_has_not_moved_and_only_the_mark_is_read
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 1.68s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_with_no_mark_the_deployment_has_not_moved_and_only_the_mark_is_read
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 1.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.57s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_route_marked.py::test_with
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at e25cf6149: the Break above is the earlier one's rule on the code as 7.616.00 left it (the freeze read before the mark, on the line as it reads now (a freeze read once passed in)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

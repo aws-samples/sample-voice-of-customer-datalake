@@ -1,12 +1,12 @@
 ---
 item: 7.558.00
 test: voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_workspaces_delete_leaves_the_deployments_links_with_the_same_ids
-digest: a0d8b8bea7ceb113a1839d2b856323e50f09a6b4980ec2d81736a5643176c2ec
+digest: 5e61ef13e339f877359267f8343576bbe8975312dea3eb1e6599aabeaf5a41b7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ A project's delete removes the deployment's links of its id, whatever its scope.
 ```diff
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1498,1 +1498,1 @@
+@@ -1506,1 +1506,1 @@
 -    delete_project_links(participants, project_id, workspace=workspace)
 +    delete_project_links(participants, project_id, workspace=None)
 ```
@@ -57,24 +57,24 @@ E
 E     At index 0 diff: [] != ['lst_0123456789abcdef']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_workspaces_delete_leaves_the_deployments_links_with_the_same_ids
-============================== 1 failed in 0.97s ===============================
+============================== 1 failed in 3.22s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_workspaces_delete_leaves_the_deployments_links_with_the_same_ids
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 2.11s ===============================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 2.21s ===============================
 ```
 
 ```
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 2.22s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_participant_li
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

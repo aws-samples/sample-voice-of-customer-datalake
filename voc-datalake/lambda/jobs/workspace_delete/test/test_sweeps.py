@@ -222,7 +222,70 @@ class TestTheTimeInsideAPage:
         assert delete.ctx.counts['tombstones_written'] == FEEDBACK_ITEMS + len(extra)
 
 
+def _written_by_the_aggregator(world: World, monkeypatch: pytest.MonkeyPatch, pk: str, day_: str) -> str:
+    """One counter row as the aggregator writes it for a workspace's item (its own request, in the workspace's scope),
+    so the row carries whatever the aggregator puts on it; its stored pk."""
+    from aggregator import handler as aggregator
+
+    monkeypatch.setattr(aggregator, 'aggregates_table', world.aggregates)
+    token = aggregator._record_scope.set(WorkspaceScope(WS))
+    try:
+        aggregator.update_counter(pk, day_, 'count', 1)
+    finally:
+        aggregator._record_scope.reset(token)
+    return f'WS#{WS}#{pk}'
+
+
 class TestCounters:
+    def test_a_free_text_subcategory_whose_items_were_erased_goes_with_the_workspace(self, seeded, monkeypatch):
+        """P3-3 (12-18, pass 4 on b-): a source's items erased before the delete, their subcategory free text the
+        workspace never configured; no stored item, no setting and no metric-type index named its counter, so it
+        outlived the completed delete. Every counter the aggregator writes for the workspace goes, whatever its items."""
+        orphans = [_written_by_the_aggregator(seeded, monkeypatch, 'METRIC#daily_subcategory#delivery#parcel_lost', day(1)),
+                   _written_by_the_aggregator(seeded, monkeypatch, 'METRIC#daily_category#retired_name', day(1))]
+
+        run(seeded, 'feedback', 'counters')
+
+        assert [pk for pk in orphans if _partition(seeded.aggregates, pk)] == []
+
+    def test_a_workspace_whose_counters_fill_many_pages_of_its_index_keeps_none(self, seeded, monkeypatch):
+        """voc-eval2's 00:32: the ``ws`` stage reads the workspace counters index a page at a time (``PAGE * 5``); with
+        the page made small, twelve free-text counters no item names span three pages, and every one goes."""
+        orphans = [_written_by_the_aggregator(seeded, monkeypatch, f'METRIC#daily_subcategory#delivery#free_{n}', day(1))
+                   for n in range(12)]
+
+        with patch.object(sweeps, 'PAGE', 1):
+            run(seeded, 'feedback', 'counters')
+
+        assert [pk for pk in orphans if _partition(seeded.aggregates, pk)] == []
+
+    def test_an_old_categorys_counters_go_after_its_item_moved_to_another(self, seeded, monkeypatch):
+        """P3-3 (12-18, pass 3): an item changed category, leaving its old category's rows at 0 that no item names any
+        more; the workspace's delete takes them too."""
+        old = [_written_by_the_aggregator(seeded, monkeypatch, pk, day(2)) for pk in (
+            'METRIC#daily_category#moved_from', 'METRIC#category_sentiment#moved_from#negative',
+            'METRIC#daily_subcategory#moved_from#late')]
+        for pk in old:   # (the item's change took each to 0, as the aggregator's decrement leaves them)
+            seeded.aggregates.update_item(Key={'pk': pk, 'sk': day(2)}, UpdateExpression='SET #c = :z',
+                                          ExpressionAttributeNames={'#c': 'count'},
+                                          ExpressionAttributeValues={':z': 0})
+
+        run(seeded, 'feedback', 'counters')
+
+        assert [pk for pk in old if _partition(seeded.aggregates, pk)] == []
+
+    def test_another_workspaces_and_the_deployments_counters_stay(self, seeded, monkeypatch):
+        """The counters the workspace's own index lists are its own: OTHER's and the deployment's stay."""
+        mine = _written_by_the_aggregator(seeded, monkeypatch, 'METRIC#daily_subcategory#delivery#only_mine', day(1))
+        others = f'WS#{OTHER}#METRIC#daily_subcategory#delivery#only_mine'
+        seeded.aggregates.put_item(Item={'pk': others, 'sk': day(1), 'count': 1, 'ws_counter': f'WS#{OTHER}#COUNTERS'})
+        seeded.aggregates.put_item(Item={'pk': 'METRIC#daily_subcategory#delivery#only_mine', 'sk': day(1), 'count': 1})
+
+        run(seeded, 'feedback', 'counters')
+
+        assert (_partition(seeded.aggregates, mine), len(_partition(seeded.aggregates, others)),
+                len(_partition(seeded.aggregates, 'METRIC#daily_subcategory#delivery#only_mine'))) == ([], 1, 1)
+
     def test_every_listed_fixed_and_indexed_counter_goes(self, seeded):
         counts = run(seeded, 'feedback', 'counters')
 

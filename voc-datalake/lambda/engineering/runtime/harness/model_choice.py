@@ -37,6 +37,16 @@ BEDROCK_MODELS: Final[Mapping[str, str]] = {'opus': 'global.anthropic.claude-opu
                                             'sonnet': 'global.anthropic.claude-sonnet-5-5',
                                             'haiku': 'global.anthropic.claude-haiku-5-5',
                                             'fable': 'global.anthropic.claude-fable-5-2'}
+#: (7.607.00) The model a session goes on with, in a new conversation, when its own declines: Fable 5.2's is Opus 5.5
+#: (Bedrock has no server-side fallback; ``converse_loop._fall_back``). (7.616.00) Here, so the supervisor keeps a
+#: reported fallback only where it is this one (``supervisor.fallback_seen``: the status report is the session's own).
+FALLBACK: Final[Mapping[str, str]] = {BEDROCK_MODELS['fable']: BEDROCK_MODELS['opus']}
+#: (7.614.00, 7.616.00) Why a session fell back (the transcript's ``model_fallback`` and the status report's ``why``):
+#: its model declined the task, or Bedrock refused it for the account's data retention (the supervisor keeps a reported
+#: fallback with no other: ``supervisor.fallback_seen``).
+FALLBACK_REFUSAL: Final = 'refusal'
+FALLBACK_RETENTION: Final = 'retention_mode'
+FALLBACK_WHYS: Final = (FALLBACK_REFUSAL, FALLBACK_RETENTION)
 #: (7.607.00) The named choices only Kiro runs, by Kiro's names (``kiro_pin.KIRO_CHOICES`` holds them too): GPT 5.6
 #: through kiro-cli (the owner's option B). On the native harness, which runs Claude alone, each is refused in its
 #: own words (``not_enabled``).
@@ -46,12 +56,25 @@ MODEL_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z')
 SHAPE: Final = ('a model is auto, opus, sonnet, haiku, fable, sol, terra or luna, or a model id (letters, digits and '
                 '._:/-, at most 128 characters, no spaces, no URL)')
 #: (7.607.00) Fable on Kiro: never (the owner's plan: native harness only), by the named choice or by any id naming it.
+#: (7.616.00) A judgement seat's Fable on Kiro, the listed Kiro name after it (engineering/judgement_fable.py): applied at
+#: a start, never stored as a choice, and the one choice ``native_only`` is lifted for (harness_switch.py ``with_model``).
+KIRO_FABLE: Final = 'kiro-fable:'
+#: (7.616.00) The judgement seats, the only roles the mark is lifted for (engineering/judgement_fable.py ``SEATS``).
+JUDGEMENT_SEATS: Final = frozenset({'commit-reviewer', 'coordinator', 'final-go', 'hunter', 'plan-reviewer',
+                                    'pr-reviewer'})
+
+
+def seat_kiro_fable(role: str, choice: str) -> bool:
+    """(7.616.00) Whether ``choice`` is the judgement seats' setting's Fable on Kiro for ``role``: the mark, a name after
+    it, and a judgement seat. Every other use of the mark is refused (``checked``; harness_switch.py ``with_model``)."""
+    return role in JUDGEMENT_SEATS and choice.startswith(KIRO_FABLE) and len(choice) > len(KIRO_FABLE)
 _FABLE = re.compile(r'(?:\A|[^a-z])fable(?:[^a-z]|\Z)')
 #: (7.614.00) The account's Bedrock data retention mode Fable 5.2 runs only at (the design note's section 7: the
 #: retention resource sets ``aws_review`` from ``inherit`` or ``default`` and records what it read back,
 #: ``harness_switch.FABLE_RETENTION_ENV``). Any other mode, or none recorded, refuses it by name (``needs_retention``).
 RETENTION_MODE: Final = 'aws_review'
-#: (7.614.00) The environment variable the recorded mode comes in (the retention resource's read-back).
+#: (7.614.00) The environment variable the recorded mode comes in (the retention resource's read-back); the Agents API
+#: (7.616.00) has its parameter's name instead and reads it per request (``retention_record.py``).
 FABLE_RETENTION_ENV: Final = 'ENGINEERING_FABLE_RETENTION'
 #: (7.614.00) The record's mark of an Update whose put was refused (``<mode>;put-refused=<code>``: the retention
 #: resource's ``PUT_REFUSED_MARK``; the Agents API's record only, the runtime gets the mode alone).
@@ -65,7 +88,10 @@ def retention_set(record: str) -> bool:
 
 def recorded_mode(record: str) -> str:
     """(7.614.00) The mode a retention record holds, for display only (the record without a refused put's mark):
-    whether Fable may run is ``retention_set``'s."""
+    whether Fable may run is ``retention_set``'s. (7.616.00) An unreadable record (``UNREADABLE_MARK``) shows as
+    ``unknown``: no mode was read."""
+    if record.startswith(UNREADABLE_MARK):
+        return 'unknown'
     return record.partition(PUT_REFUSED_MARK)[0]
 
 
@@ -74,9 +100,27 @@ def put_refused(record: str) -> str:
     return record.partition(PUT_REFUSED_MARK)[2]
 
 
+#: (7.616.00) The record the Agents API's reader gives when it could not read the record's parameter
+#: (``retention_record.py``): ``unreadable;code=<code>``, never '' (no record named: no role runs Fable here) and never
+#: ``aws_review``, so Fable stays refused (``retention_set``) and readiness names the cause, not a mode to set.
+UNREADABLE_MARK: Final = 'unreadable;code='
+
+
+def unreadable(code: str) -> str:
+    """(7.616.00) The unreadable record for a failed read's ``code``."""
+    return f'{UNREADABLE_MARK}{code}'
+
+
+def unreadable_code(record: str) -> str:
+    """(7.616.00) The code of an unreadable record ('' for any other record)."""
+    return record.removeprefix(UNREADABLE_MARK) if record.startswith(UNREADABLE_MARK) else ''
+
+
 #: (7.614.00) The recorded mode is the retention resource's read at the last full deploy that ran it (it runs again only
-#: when one of its properties changes, and VocApiStack takes it from its SSM parameter on a full deploy): how to read it
-#: again, and what that deploy does.
+#: when one of its properties changes; since 7.616.00 the Agents API reads its SSM parameter at request time, within a
+#: minute: ``retention_record.py``): how to read it again, and what that deploy does. (Its "not CDK_DEPLOY_CHANGED=1"
+#: is no longer needed since 7.616.00, a new -c modelAgreementRetry changing VocProcessingStack; kept, with the nine
+#: locales that say it, as a follow-up.)
 REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
                      'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
                      'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to '
@@ -127,6 +171,8 @@ def checked(value: object) -> str:
         raise ModelChoiceError(SHAPE)
     text = value.strip()
     if text and (not MODEL_ID.fullmatch(text) or '//' in text):
+        raise ModelChoiceError(SHAPE)
+    if text.startswith(KIRO_FABLE):   # (7.616.00: the judgement seats' setting's mark alone, never a person's choice)
         raise ModelChoiceError(SHAPE)
     return text
 

@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_source_a_tombstone_covers_is_erased
-digest: 575fff54a97fa9288d113bd46b2a9fa6558d88788bc68796ce0e16034dc4c92d
+digest: 9bb098e9d9cd95eac1a4aeb36266c2bb6b307329e6ea78842d32acfa6cff86e5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The tombstone read's answer is dropped, so a source a tombstone covers is not na
 ```diff
 --- a/voc-datalake/lambda/shared/gone_labels.py
 +++ b/voc-datalake/lambda/shared/gone_labels.py
-@@ -194,1 +194,1 @@
+@@ -190,1 +190,1 @@
 -    covered = erased(found) if found else {}
 +    covered = {} if found else {}  # voc-eval2 break
 ```
@@ -51,24 +51,24 @@ E
 E     At index 0 diff: {'family': 'silver', 'key': 'silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', 'kind': 'gone (no tombstone)'} != {'family': 'silver', 'key': 'silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', 'kind': 'erased'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_source_a_tombstone_covers_is_erased
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 1.33s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_source_a_tombstone_covers_is_erased
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 1.35s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_gone_labels.py::test_a_sou
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

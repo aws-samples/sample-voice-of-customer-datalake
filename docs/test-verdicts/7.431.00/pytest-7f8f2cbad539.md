@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-digest: b692183cf9117de9226b6f204b4234f58aaff00350abf5c1bef1a9e7e933c53a
+digest: 34130b57b232c91f1eec87b961f6d835a63ff8adeea20807dcd3d1f64e2ac838
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ __________ test_the_wait_is_slept_in_parts_each_followed_by_a_renewal __________
 E   assert 0 == 960
 E    +  where 0 = sum([])
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 failed in 1.60s ===============================
+============================== 1 failed in 1.59s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_the_wait_is_slept_in_parts_each_followed_by_a_renewal
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.59s ===============================
+```
+
+```
+============================== 1 passed in 1.66s ===============================
 ```
 
 ```
 ============================== 1 passed in 1.57s ===============================
-```
-
-```
-============================== 1 passed in 1.58s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

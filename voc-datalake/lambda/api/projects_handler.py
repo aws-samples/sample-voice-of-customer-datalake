@@ -57,6 +57,7 @@ from projects import (
     delete_persona,
     delete_project,
     duplicate_document,
+    ensure_document_feedback,
     ensure_persona_feedback,
     ensure_research_feedback,
     feedback_filters_from_body,
@@ -1456,6 +1457,8 @@ def api_generate_document(project_id: str):
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
     doc_config = {
         **body, 'doc_type': doc_type, 'title': title,
+        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00).
+        'days': validate_days(body.get('days'), default=30),
         **options,
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
@@ -1472,10 +1475,14 @@ def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, 
     The project's artifacts, the job row and its event are the request's scope's (3h-S8, part 4).
     """
     doc_type = doc_config['doc_type']
-    assessment = methodology.for_document_request(
-        doc_type, _methodology_items(project_id, workspace=_request_scope().workspace), doc_config)
+    items = _methodology_items(project_id, workspace=_request_scope().workspace)
+    assessment = methodology.for_document_request(doc_type, items, doc_config)
     doc_config['methodology'] = assessment
-    job_id = _started_job(project_id, f'generate_{doc_type}', 'doc_config', doc_config, status='pending')
+    # A document with the feedback as its only evidence is refused on an empty window, as personas' are (7.616.00).
+    job_id = _started_job(
+        project_id, f'generate_{doc_type}', 'doc_config', doc_config, status='pending',
+        precheck=lambda: ensure_document_feedback(doc_config, items, workspace=_request_scope().workspace),
+    )
 
     state_machine_arn = os.environ.get('DOCUMENT_STATE_MACHINE_ARN', '')
     # The constant, not a second copy of its literal: a re-declared allowlist

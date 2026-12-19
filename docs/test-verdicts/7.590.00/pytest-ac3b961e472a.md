@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_deployments_admin_passes_and_anyone_else_is_refused
-digest: 0f5099f486986d754f6320b5d750986860993e62b37cb2d0443a17a69c24736c
+digest: 57228935eb4ffaaeac5fb5814aa5f72abdd5957bc0697d61cb9b55f1864c322d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 2f3f88774a5a5b7d445ebcc94decbb8d3e8bf17c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/shared/test/test_engineering_gate.py F               [100%]
 voc-datalake/lambda/shared/test/test_engineering_gate.py:59: in test_the_deployments_admin_passes_and_anyone_else_is_refused
 E   Failed: DID NOT RAISE AuthorizationError
 FAILED voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_deployments_admin_passes_and_anyone_else_is_refused
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
@@ -72,16 +72,14 @@ voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +90,4 @@ voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090, tree 2f3f8877), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

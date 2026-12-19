@@ -118,7 +118,7 @@ from typing import TYPE_CHECKING, Any, Final, TypeGuard
 from aws_lambda_powertools.metrics import MetricUnit
 from botocore.exceptions import BotoCoreError, ClientError
 
-from engineering import readiness
+from engineering import judgement_fable, readiness
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, MAX_AGENTS, BoardError, BoardStore
 from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
@@ -983,8 +983,42 @@ def _start_models(event: Mapping[str, Any], definition: str) -> tuple[str, dict[
     (``harness_switch.native_models``): never a launch that cannot run, never a wider grant."""
     choice = _checked_choice(event)
     roles = _role_model_choices()
+    # (7.616.00) "Use Fable for the judgement seats": the seats' default where it applies, under the roles' own choices
+    setting = _judgement_fable()
+    if setting.on:
+        on_kiro = judgement_fable.SEATS & harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
+        listed = _kiro_listed() if on_kiro else []
+        roles = {**judgement_fable.applied(setting, os.environ, listed).choices, **roles}
     _refuse_native(choice, roles, definition)
     return choice, roles
+
+
+def _judgement_fable() -> judgement_fable.Setting:
+    """(7.616.00) The setting as the agents API stored it (voc-agents' ``SETTINGS#engineering`` / ``JUDGEMENT_FABLE``),
+    off for a deployment that names no settings table; a read that fails refuses the start, saying so."""
+    table = os.environ.get('ENGINEERING_SETTINGS_TABLE')
+    if not table:
+        return judgement_fable.Setting()
+    from shared.engineering_settings_rows import setting_partition
+    try:
+        item = _settings_table(table).get_item(
+            Key={'pk': setting_partition('engineering', None), 'sk': judgement_fable.SETTING_SK}).get('Item')
+    except (ClientError, BotoCoreError) as error:
+        logger.exception('engineering runtime: the judgement seats\' Fable setting could not be read')
+        raise StartReadFailed('the judgement seats\' Fable setting could not be read: start the run again') from error
+    return judgement_fable.read_setting(item)
+
+
+def _kiro_listed() -> list[str]:
+    """(7.616.00) The stored Kiro key's listed models (shared/engineering_kiro_key.py ``stored_listing``: the key's row
+    and the listing's lock in ``SETTINGS#engineering``, its result in ``KIRO_LISTING#``), read where a seat runs on
+    Kiro with the setting on; a read that fails refuses the start."""
+    from shared.engineering_kiro_key import stored_listing
+    try:
+        return list(stored_listing(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE']))['models'])
+    except (ClientError, BotoCoreError, KeyError) as error:
+        logger.exception('engineering runtime: the Kiro key\'s listing could not be read')
+        raise StartReadFailed('the Kiro key\'s models could not be read: start the run again') from error
 
 
 def _checked_choice(event: Mapping[str, Any]) -> str:
@@ -1007,7 +1041,8 @@ def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> No
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
     for role in sorted(launched & kiro):
         chosen = model_choice.chosen(choice, roles.get(role, ''))
-        if chosen and model_choice.native_only(chosen):
+        # (7.616.00: a judgement seat's listed Fable on Kiro is the one Fable Kiro runs; the mark anywhere else is not)
+        if chosen and not model_choice.seat_kiro_fable(role, chosen) and model_choice.native_only(chosen):
             raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.not_on_kiro(chosen)}')
     native = (launched & harness_switch.KIRO_ROLES) - kiro
     enabled = harness_switch.native_models(os.environ)

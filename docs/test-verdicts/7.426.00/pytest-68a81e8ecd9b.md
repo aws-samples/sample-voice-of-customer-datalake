@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_daily_one_held_out_runs_nothing
-digest: 5fb2f9fa575a9cbc128f1a1df5a67fbdd89c13c4868fb283016f318c13195777
+digest: a8a8403e4df9247ede773613f90883e3f319858e0ada94efc4ad31dc7a5c8440
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,18 +33,11 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 A daily window held out by the migration lock completes without saying it was skipped for it.
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1604,7 +1604,7 @@
-             # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
-             # day's run covers the same windows, and a chain of waiting windows would bill its sleep and repeat their
-             # deletes.
+@@ -1679,1 +1679,1 @@
 -            state['skipped'] = migration_hold.SKIPPED_FOR
 +            state['skipped'] = None  # voc-eval break
-             return _finish(aggregates_table, state, STATUS_COMPLETED)
-         if held == migration_hold.LOCKED_OUT:
-             return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)
 ```
 
 ## Red
@@ -55,7 +48,7 @@ _ test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_daily_
     assert "state['skipped'] = migration_hold.SKIPPED_FOR" in handler
 E   assert "state['skipped'] = migration_hold.SKIPPED_FOR" in '"""voc-retention: the opt-in per-source retention and erasure worker.\n\nThe only Lambda that deletes customer feedba...nstrumented_handler\ndef lambda_handler(event: dict, context: Any) -> dict:\n    return handle_event(event, context)\n'
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_daily_one_held_out_runs_nothing
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
@@ -64,15 +57,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_daily_one_held_out_runs_nothing
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 1.22s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 1.21s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 1.22s ===============================
 ```
 
 ## Reasons
@@ -88,4 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.426.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.426.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Refitted** by voc-eval2/1 at e25cf6149: the Break above is the earlier one's rule on the code as 7.616.00 left it (the same line, its context moved); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

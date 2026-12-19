@@ -214,12 +214,14 @@ def _with_model(card: dict[str, Any], stored: Mapping[str, Any]) -> dict[str, An
 def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
     """(7.615.00) Each card with its role's Kiro main and backup under the key's stored listing (``kiro``:
     engineering/kiro_models.py ``pick``, from its card's defaults; a made card's are its base role's): the defaults,
-    the main and backup the listing has, the defaults it does not list, whether the role runs on Kiro and when the
-    key was listed; None for a role with no Kiro defaults (the coach)."""
+    the main and backup the listing has, the defaults it does not list, whether the role runs on Kiro, when the
+    key was listed and (7.616.00) whether a key is stored at all; None for a role with no Kiro defaults (the coach)."""
     from engineering.kiro_models import pick
 
     defaults = {str(agent['id']): agent['kiro'] for agent in bundle['agents'] if agent.get('kiro')}
-    listing = kiro_key.stored_listing(_agents_table())
+    table = _agents_table()
+    listing = kiro_key.stored_listing(table)
+    key_set = kiro_key.read_state(table).set
 
     def kiro_of(card: Mapping[str, Any]) -> dict[str, Any] | None:
         named = defaults.get(str(card.get('base_role') or card.get('id', '')))
@@ -227,31 +229,29 @@ def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[d
             return None
         chosen = pick(named, set(listing['models']))
         return {'defaults': dict(named), 'main': chosen.main, 'backup': chosen.backup,
-                'not_listed': list(chosen.not_listed), 'on_kiro': chosen.on_kiro, 'listed_at': listing['listed_at']}
+                'not_listed': list(chosen.not_listed), 'on_kiro': chosen.on_kiro, 'listed_at': listing['listed_at'],
+                'key_set': key_set}
 
     return [{**card, 'kiro': kiro_of(card)} for card in cards]
 
 
-def _enabled_models() -> list[str]:
-    from engineering.model_choices import enabled_models
+def _models(env: Mapping[str, str]) -> dict[str, Any]:
+    """The Registry's models for one request, all from ``env`` (engineering/model_choices.py ``request_env``, built
+    once per request, so the three say one record): ``bedrock_enabled``; (7.614.00) ``bedrock_refused``, the models
+    granted and priced here but held back for the account's data retention, each with why, which the Registry shows
+    greyed beside them; and ``fable_retention_mode``, the recorded mode (``unknown`` when none is), which the greyed
+    note says."""
+    from engineering.model_choices import enabled_models, refused_models, retention_mode
 
-    return enabled_models(os.environ)
-
-
-def _refused_models() -> dict[str, str]:
-    """(7.614.00) The models granted and priced here but held back for the account's data retention, each with why
-    (engineering/model_choices.py ``refused_models``): the Registry shows them greyed beside ``bedrock_enabled``."""
-    from engineering.model_choices import refused_models
-
-    return refused_models(os.environ)
+    return {'bedrock_enabled': enabled_models(env), 'bedrock_refused': refused_models(env),
+            'fable_retention_mode': retention_mode(env)}
 
 
-def _retention_mode() -> dict[str, str]:
-    """(7.614.00) The account's data retention mode the deployment recorded (``fable_retention_mode``: ``unknown``
-    when none is), which the Registry's greyed note says beside ``bedrock_refused``."""
-    from engineering.model_choices import retention_mode
+def _request_env() -> dict[str, str]:
+    """(7.616.00) The request's env, the Fable retention record read now (engineering/model_choices.py)."""
+    from engineering.model_choices import request_env
 
-    return {'fable_retention_mode': retention_mode(os.environ)}
+    return request_env()
 
 
 def _credit_price() -> float:
@@ -284,8 +284,7 @@ def get_engineering_registry():
         made = [_with_model(with_skills(card, bundle), stored) for card in RegistryViews(*_engineering_client()).cards()]
         return {'month': month, 'connection': connection,
                 'cards': _with_kiro(_role_cards(connection, month, stored=stored) + made, bundle),
-                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(),
-                **_retention_mode(), 'kiro_credit_price_usd': _credit_price()}
+                **_models(_request_env()), 'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
 
 
@@ -305,8 +304,7 @@ def get_engineering_registry_card(card: str):
         connection, month = _connection(), _month()
         return _answered(lambda: {'card': _with_kiro(_role_cards(connection, month, {card}),
                                                      engineering_templates.bundle())[0],
-                                  'versions': [], 'events': [], 'bedrock_enabled': _enabled_models(),
-                                  'bedrock_refused': _refused_models(), **_retention_mode(),
+                                  'versions': [], 'events': [], **_models(_request_env()),
                                   'kiro_credit_price_usd': _credit_price()},
                          'the Registry could not be read: retry')
     if not CARD_ID.fullmatch(card):
@@ -318,8 +316,7 @@ def get_engineering_registry_card(card: str):
         shown = _with_kiro([_with_model(with_skills(found['card'], bundle), _role_models())], bundle)[0]
         return {**found, 'card': shown,
                 'versions': [with_skills(version, bundle) for version in found['versions']],
-                'bedrock_enabled': _enabled_models(), 'bedrock_refused': _refused_models(), **_retention_mode(),
-                'kiro_credit_price_usd': _credit_price()}
+                **_models(_request_env()), 'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
 
 
@@ -346,7 +343,7 @@ def put_engineering_role_model(role: str):
     if set(body) != {'model'}:
         raise ValidationError('the body is {model: auto | opus | sonnet | haiku | <a model id> | null}')
     try:
-        choice = check(body['model'], [role], os.environ)
+        choice = check(body['model'], [role], _request_env())
     except ModelChoiceError as refused:
         raise ValidationError(str(refused)) from None
     try:

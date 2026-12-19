@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_the_default_slugs_guard_is_released_by_a_discard_alone[discard]
-digest: e480053d213f2722b2ae785f14cbb5fb5bfd9a4394add968a93f0ff2575aa197
+digest: 06d73fe5302a541672b1eded17d9f20ed7662710b6ca6ca77826c481cc883360
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A discard marks default's slug deleted instead of releasing it.
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1758,7 +1758,7 @@
+@@ -1783,7 +1783,7 @@
      """The slug guard, last: a discard of the migration's ``default`` releases it, so a later M2 can make a new
      ``default`` (the owner's decision, 2026-12-09); every other delete marks it and keeps it, never reused."""
      slug = str(ctx.job.get('slug') or '')
@@ -55,7 +55,7 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py F         [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py:197: in test_the_default_slugs_guard_is_released_by_a_discard_alone
 E   AssertionError: assert {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'created_at': '2026-11-01T00:00:00+00:00', ...} is None
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_the_default_slugs_guard_is_released_by_a_discard_alone[discard]
-========================= 1 failed, 1 warning in 5.14s =========================
+========================= 1 failed, 1 warning in 3.64s =========================
 ```
 
 ## Green
@@ -65,22 +65,20 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 3.84s =========================
+========================= 1 passed, 1 warning in 3.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 5.17s =========================
+========================= 1 passed, 1 warning in 3.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 4.36s =========================
+========================= 1 passed, 1 warning in 3.59s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

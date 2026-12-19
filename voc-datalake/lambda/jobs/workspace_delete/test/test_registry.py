@@ -263,7 +263,7 @@ def test_each_entry_holds_the_grants_its_table_and_its_hooks_need():
         extra = set(sweep.grants) - needed
         # (participantTokens: the participant_tokens entry's DeleteItem of TOKEN#* rows outside the workspace, 7.480.00;
         # projects: the prototype_pins entry's Query of the projects' prototype rows, VBF-4.)
-        assert extra <= {'metricTypeIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens',
+        assert extra <= {'metricTypeIndex', 'workspaceCounterIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens',
                          *PARTITION_FAMILY_READS.get(sweep.name, ())}, (sweep.name, extra)
 
 

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_registry_shows_fable_held_by_the_retention_with_the_sentence
-digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
+digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Registry lists no greyed model.
 diff --git a/voc-datalake/lambda/engineering/model_choices.py b/voc-datalake/lambda/engineering/model_choices.py
 --- a/voc-datalake/lambda/engineering/model_choices.py
 +++ b/voc-datalake/lambda/engineering/model_choices.py
-@@ -68,7 +68,7 @@
+@@ -99,7 +99,7 @@
      them greyed beside ``enabled_models`` ({} when the price setting is off its shape)."""
      try:
          mode = recorded_mode(env.get(FABLE_RETENTION_ENV, ''))
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/lambda/engineering/model_choices.py b/voc-datalake/lam
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:219: in test_the_registry_shows_fable_held_by_the_retention_with_the_sentence
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:194: in test_the_registry_shows_fable_held_by_the_retention_with_the_sentence
 E   assert {} == {'global.anth...nly read it.'}
 E     
 E     Right contains 1 more item:
@@ -63,7 +63,7 @@ E                                           'choose another model; recorded as '
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_registry_shows_fable_held_by_the_retention_with_the_sentence
-========================= 1 failed, 1 warning in 0.21s =========================
+========================= 1 failed, 1 warning in 0.20s =========================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.439.00
 test: voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_promotes_no_pending_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]
-digest: ae5fe7a69bfd5ae9e679d7d90de2ba082e427e5373e0285a89a1140eb48ba9db
+digest: 44747fba1d4eec25b43b706200934905ad2a2fe67c160d341819ab8798a7d9bc
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1723,7 +1723,7 @@
+@@ -1724,7 +1724,7 @@
          return None
      item = company_context.get_design_system_row(table, workspace=workspace)
      current = company_logo.uploaded_logo_key(item.get(LOGO_KEY_ATTR), workspace)
@@ -55,7 +55,7 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py F           [100%]
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py:93: in test_get_promotes_no_pending_key_that_is_not_an_uploaded_logos
 E   AssertionError: assert 'logo_url' not in {'tokens': {'colors': [], 'typography': []}, 'guidelines': 'Calm.', 'components': [], 'references': [], ...}
 FAILED voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_promotes_no_pending_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.439.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

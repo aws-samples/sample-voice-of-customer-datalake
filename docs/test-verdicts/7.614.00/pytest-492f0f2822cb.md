@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_every_reader_enables_fable_only_on_exactly_aws_review
-digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
+digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Fable runs at no recorded mode (aws_review misspelt).
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
-@@ -60,7 +60,7 @@
+@@ -83,7 +83,7 @@
  
  def retention_set(record: str) -> bool:
      """(7.614.00) Whether Fable may run: the record is exactly ``aws_review`` (one rule for every reader)."""
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py b/v
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:155: in test_every_reader_enables_fable_only_on_exactly_aws_review
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:130: in test_every_reader_enables_fable_only_on_exactly_aws_review
 E   assert (False, False) == (True, False)
 E     
 E     At index 0 diff: False != True
@@ -74,7 +74,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
@@ -93,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

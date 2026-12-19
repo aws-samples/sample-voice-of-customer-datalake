@@ -1152,6 +1152,8 @@
     },
     "kiroPick": "Auf Kiro: {{main}}, Ersatz {{backup}}",
     "kiroMainOnly": "Auf Kiro: {{main}} (sein Ersatzmodell ist nicht gelistet)",
+    "kiroNoKey": "Auf Kiro: Es ist kein Kiro-Schlüssel gespeichert, daher läuft die Rolle im nativen Harness",
+    "kiroNotYetListed": "Auf Kiro: Die Modelle dieses Schlüssels wurden noch nicht abgerufen, daher läuft die Rolle im nativen Harness",
     "kiroNotListed": "Auf Kiro: weder {{main}} noch {{backup}} steht in der Liste dieses Schlüssels, daher läuft die Rolle auf dem nativen Harness"
   },
   "search": {

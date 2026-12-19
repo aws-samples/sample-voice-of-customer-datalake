@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_the_delete_removes_its_sessions_scratch_every_version_and_no_other
-digest: aff3484d0c0df134ba202398be204634d0f397f9759f16df4a6dd59b5df6d4e5
+digest: a6ff22589b03b15926d5ab630cc763446a460e5e56c6020ad0399025dee94f0f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E
 E     At index 0 diff: 2 != 0
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_the_delete_removes_its_sessions_scratch_every_version_and_no_other
-========================= 1 failed, 1 warning in 2.60s =========================
+========================= 1 failed, 1 warning in 2.51s =========================
 ```
 
 ## Green
@@ -69,22 +69,20 @@ After `ws_repo.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.60s =========================
+========================= 1 passed, 1 warning in 2.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.57s =========================
+========================= 1 passed, 1 warning in 2.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.57s =========================
+========================= 1 passed, 1 warning in 2.53s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.587.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patches on ad7ff392c (d2aec24a, 3eaad675; as 7.607.00), on this same break or its refit.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

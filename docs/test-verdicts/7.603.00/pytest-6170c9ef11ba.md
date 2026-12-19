@@ -1,12 +1,12 @@
 ---
 item: 7.603.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_lines_steps_are_the_real_ones_and_size_lazily
-digest: 654a557176b489fa2059160032f498060310ad72bf56a1837198e7ee93c4075e
+digest: f57ffe0426d5605a88d9cefa1f028b55560ad030492299f4653497f07f370588
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ab314f6812627aaad5376a2c10408a43b9527db3
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ ________ test_the_command_lines_steps_are_the_real_ones_and_size_lazily ________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:603: in test_the_command_lines_steps_are_the_real_ones_and_size_lazily
     assert aws.client.return_value.describe_table.call_count == 0
 E   AssertionError: assert 1 == 0
-E    +  where 1 = <MagicMock name='mock.client().describe_table' id='262125550051616'>.call_count
-E    +    where <MagicMock name='mock.client().describe_table' id='262125550051616'> = <MagicMock name='mock.client()' id='262125550051280'>.describe_table
-E    +      where <MagicMock name='mock.client()' id='262125550051280'> = <MagicMock name='mock.client' id='262125550050608'>.return_value
-E    +        where <MagicMock name='mock.client' id='262125550050608'> = <MagicMock id='262125550049600'>.client
+E    +  where 1 = <MagicMock name='mock.client().describe_table' id='255981420192032'>.call_count
+E    +    where <MagicMock name='mock.client().describe_table' id='255981420192032'> = <MagicMock name='mock.client()' id='255981420191696'>.describe_table
+E    +      where <MagicMock name='mock.client()' id='255981420191696'> = <MagicMock name='mock.client' id='255981420191024'>.return_value
+E    +        where <MagicMock name='mock.client' id='255981420191024'> = <MagicMock id='255981420190016'>.client
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_lines_steps_are_the_real_ones_and_size_lazily
-============================== 1 failed in 1.89s ===============================
+============================== 1 failed in 1.82s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_lines_steps_are_the_real_ones_and_size_lazily
-============================== 1 passed in 1.88s ===============================
+============================== 1 passed in 1.82s ===============================
 ```
 
 ```
-============================== 1 passed in 1.86s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.84s ===============================
+============================== 1 passed in 1.79s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

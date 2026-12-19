@@ -1152,6 +1152,8 @@
     },
     "kiroPick": "Kiro: {{main}}, 예비 {{backup}}",
     "kiroMainOnly": "Kiro: {{main}} (예비 모델은 목록에 없음)",
+    "kiroNoKey": "Kiro: 저장된 Kiro 키가 없어 기본 하네스에서 실행됩니다",
+    "kiroNotYetListed": "Kiro: 이 키의 모델을 아직 가져오지 않아 기본 하네스에서 실행됩니다",
     "kiroNotListed": "Kiro: {{main}}과(와) {{backup}} 모두 이 키의 목록에 없으므로 네이티브 하네스에서 실행됩니다"
   },
   "search": {

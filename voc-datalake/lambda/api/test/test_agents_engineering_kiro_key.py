@@ -19,8 +19,8 @@ from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills
 
 from engineering.connectors.connections import PARAMETER_KEY_ENV
 from engineering.runtime.harness_switch import KEY_PARAMETER_ENV
-from shared import agents_engineering_kiro_routes as kiro_routes
 from shared import agents_store as store
+from shared import engineering_gate
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_kiro_listing as kiro_listing
 from shared.exceptions import AuthorizationError
@@ -158,7 +158,7 @@ def test_every_route_goes_through_the_engineering_gate_as_every_engineering_writ
                                                                                  stack: dict[str, Any]) -> None:
     """The engineering gate, never the directory's group alone (default's admins once the agents are its; the roles'
     models' round-2 security finding): it refuses, so each route answers 403 and writes nothing."""
-    with patch.object(kiro_routes, 'require_engineering_admin', create=True,
+    with patch.object(engineering_gate, 'require_engineering_admin',
                       side_effect=AuthorizationError('not an engineering admin')) as gate:
         answers = [_call(lambda_context, method, path, body=body)[0] for method, path, body in (
             ('PUT', KEY_ROUTE, {'key': CANARY}), ('DELETE', KEY_ROUTE, None), ('GET', STATE_ROUTE, None))]

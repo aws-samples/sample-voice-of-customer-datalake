@@ -213,6 +213,14 @@ MAX_MODELS: Final = 20
 MICRO_CREDITS: Final = 'micro_credits'
 #: The most millionths of a credit one session reports (a billion credits): past it, a count is off its shape.
 MAX_MICRO_CREDITS: Final = 10**15
+#: (7.616.00) Why a session's model fell back (harness/converse_loop.py ``_fall_back``): Fable 5.2 declined the task
+#: (``refusal``), or Bedrock refused it for the account's data retention (``retention_mode``). This file ships alone,
+#: so it names them itself (``harness/model_choice.py`` ``FALLBACK_WHYS``: a test keeps the two equal).
+FALLBACK_WHYS: Final = ('refusal', 'retention_mode')
+MAX_MODEL_CHARACTERS: Final = 100
+#: (7.616.00) Each whole number of a fallback, below its limit: the turn below the Converse loop's turns in one session
+#: (``converse_loop.MAX_TURNS``, a test keeps them equal), the session row's continuation below a million.
+FALLBACK_LIMITS: Final = {'turn': 150, 'continuation': 10**6}
 
 
 def scrub_text(text: str) -> str:
@@ -366,7 +374,8 @@ def sandboxed_argv(argv: list[str], *, repository_code: bool, network: bool,
 
 def bounded_status(raw: object) -> dict[str, Any]:
     """The harness's report, cut to what the run monitor shows: a step, ten tool names, token counts (and a Kiro
-    session's millionths of a credit, 7.58.00: a whole number from 0 to ``MAX_MICRO_CREDITS``, else none)."""
+    session's millionths of a credit, 7.58.00: a whole number from 0 to ``MAX_MICRO_CREDITS``, else none), and
+    (7.616.00) its model fallback, only when it has one of its shape (``bounded_fallback``)."""
     report: dict[str, Any] = raw if isinstance(raw, dict) else {}
     listed, counted = report.get('recent_tools'), report.get('tokens')
     tools: list[Any] = listed if isinstance(listed, list) else []
@@ -379,9 +388,26 @@ def bounded_status(raw: object) -> dict[str, Any]:
             if isinstance(micro, int) and not isinstance(micro, bool) and 0 <= micro <= MAX_MICRO_CREDITS:
                 kept[MICRO_CREDITS] = micro
             tokens[str(model)[:100]] = kept
+    fallback = bounded_fallback(report.get('model_fallback'))
     return {'step': scrub_text(str(report.get('step', '')))[:MAX_STEP_CHARACTERS],
             'recent_tools': [str(tool)[:64] for tool in tools[-MAX_RECENT_TOOLS:]],
-            'tokens': tokens}
+            'tokens': tokens, **({'model_fallback': fallback} if fallback is not None else {})}
+
+
+def bounded_fallback(raw: object, *, keys: tuple[str, ...] = ('turn',)) -> dict[str, Any] | None:
+    """(7.616.00) A session's model fallback as the run page shows it: ``{from, to, why}`` and the whole numbers
+    ``keys`` name (the harness's ``turn``; the session row's ``continuation`` too), its models two non-empty texts,
+    scrubbed and cut to ``MAX_MODEL_CHARACTERS``, its ``why`` one of ``FALLBACK_WHYS``; None for anything off that
+    shape (never a text of its own: the page words each ``why`` itself), a number at or past its ``FALLBACK_LIMITS``
+    or a bool among them."""
+    if not isinstance(raw, dict):
+        return None
+    declined, to, why = raw.get('from'), raw.get('to'), raw.get('why')
+    if not (isinstance(declined, str) and declined and isinstance(to, str) and to and why in FALLBACK_WHYS
+            and all(type(raw.get(key)) is int and 0 <= raw[key] < FALLBACK_LIMITS[key] for key in keys)):
+        return None
+    return {'from': scrub_text(declined)[:MAX_MODEL_CHARACTERS], 'to': scrub_text(to)[:MAX_MODEL_CHARACTERS],
+            'why': why, **{key: raw[key] for key in keys}}
 
 
 class CommandJob:

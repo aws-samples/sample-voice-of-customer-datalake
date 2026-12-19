@@ -1,12 +1,12 @@
 ---
 item: 7.513.00
 test: voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_deployments_boards_still_admit_when_a_workspace_is_named
-digest: c8023b7aac8ec30d0e9b6c393f357e35c63f585a0ea87fa52f98cdb05516a861
+digest: 70b617a5a5445d42eb01ebffacd8223864ac0cf9d8326edd23dfb5c55f7c4c1a
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -47,65 +47,42 @@ diff --git a/voc-datalake/lambda/auth/board_triggers.py b/voc-datalake/lambda/au
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-______ test_the_deployments_boards_still_admit_when_a_workspace_is_named _______
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py F   [100%]
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py:178: in test_the_deployments_boards_still_admit_when_a_workspace_is_named
-    assert workspace_reads == []
 E   AssertionError: assert [{'Key': {'pk...': 'status'}}] == []
 E     
 E     Left contains 2 more items, first extra item: {'Key': {'pk': 'SLUG#team-b', 'sk': 'META'}, 'ConsistentRead': True, 'ProjectionExpression': '#pk, #sk, #workspace_id,..., 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#workspace_id': 'workspace_id', '#deleted_at': 'deleted_at'}}
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_deployments_boards_still_admit_when_a_workspace_is_named
-============================== 1 failed in 0.42s ===============================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `board_triggers.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.38s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
 
 Adding a workspace never narrows: the deployment's company board admits example.com, no workspace read. Real path: the board pool's PreSignUp trigger (auth/board_triggers.py) on moto's tables (the slug guard, the status and the workspace's own rows); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

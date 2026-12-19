@@ -12,6 +12,7 @@ import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import { parseCardDetail } from '../../../api/engineeringRegistryApi'
+import { fableRetentionNote } from '@test/registryCardFixtures'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -28,13 +29,8 @@ const BUILDER = {
   model: 'global.anthropic.claude-sonnet-5-5', tools: ['read_file'], harness: 'converse', caps: {}, inputs: [], outputs: [],
 }
 const PATH = '/agents/engineering/registry/builder/model'
-/** (7.614.00) The greyed note, the recorded mode `inherit` in it: the en locale's sentence (which the server's English
- *  one equals; the server's value itself only marks Fable held). */
-const RETENTION = "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
-  + 'Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as inherit at the '
-  + 'last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not '
-  + 'CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
-  + 'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it.'
+/** (7.614.00) The greyed note, the recorded mode `inherit` in it (the server's value itself only marks Fable held). */
+const RETENTION = fableRetentionNote('inherit')
 const NOT_ENABLED = "global.anthropic.claude-opus-5 isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
 
 function renderSetting(card: Record<string, unknown>, enabled: readonly string[] = ENABLED, price: number | null = null,
@@ -135,8 +131,10 @@ describe('Registry: a role\'s model', () => {
     renderSetting({ runs_on: 'native', model_choice: 'fable' }, ENABLED, null, { [FABLE]: RETENTION })
     expect(select()).toHaveValue('fable')
     expect(heldNoteDescribesTheSelect()).toBe(true)
-    // (the saved pick is the one Fable option: never a greyed one beside it)
-    expect(options(select()).filter((text) => text === 'Fable 5.2 (native only)')).toHaveLength(1)
+    // (the saved pick is the one Fable option: never a greyed one beside it; unlike a run's field, it stays an open
+    // option and its note stays muted, never an alert)
+    const fable = [...select().querySelectorAll('option')].filter((option) => option.textContent === 'Fable 5.2 (native only)')
+    expect([fable.length, fable[0]?.disabled, screen.queryByRole('alert')]).toStrictEqual([1, false, null])
   })
 
   it('shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00)', () => {

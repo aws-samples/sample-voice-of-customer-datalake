@@ -4368,7 +4368,7 @@ what its roles do: a flow with a committer or a PR author a pushing way of worki
 | `dial` | yes | the STORED way of working of the person the runs follow (the enabling administrator, else the one asking), against the flow's `requires.dial`; nothing saved fails as "Not set yet: choose AI-assisted or AI-driven for <name>" (7.50.02: a run pushes nothing, whatever the documents' default), a saved Human-driven as Human-driven; the check names the person and each way of working by its name (Human-driven, AI-assisted, AI-driven) | Administration → Privacy & access → Users, the person's editor (`/admin/access/users/<username>`); in the Set up dialog, **Set my way of working to AI-driven** (the caller's own) |
 | `budget` | yes | the flow's monthly budget | the flow's Workflow tab |
 | `hard_cap` | | the hard cap's setting and this month's spend of the flow (`warn` while it is off) | Agents → Spend |
-| `bedrock_models` | yes | Bedrock access (`GetFoundationModelAvailability`) of every model the flow's roles run on (their cards' models, since 7.58.00 their model choices' on the native harness, a step's own `model`, Learn's); a chosen model the deployment does not grant and price fails ([Choosing the model](#choosing-the-model-75800)); since 7.614.00 a role on Fable 5.2 fails while the account's data retention is not `aws_review` ("Fable 5.2: data retention is ‹mode›, needs aws_review", [Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)) | Model access in the Bedrock console; another model in Agents → Registry, or its price (`-c engineeringModelPrices`); for Fable, `-c engineeringFableRetention=true` (the default); the mode shown is the one read at the last deploy: changed since, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` |
+| `bedrock_models` | yes | Bedrock access (`GetFoundationModelAvailability`) of every model the flow's roles run on (their cards' models, since 7.58.00 their model choices' on the native harness, a step's own `model`, Learn's); a chosen model the deployment does not grant and price fails ([Choosing the model](#choosing-the-model-75800)); since 7.614.00 a role on Fable 5.2 fails while the account's data retention is not `aws_review` ("Fable 5.2: data retention is ‹mode›, needs aws_review", [Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)); since 7.616.00, once the mode is `aws_review`, a Fable 5.2 that Bedrock answers `not_subscribed` because its model agreement is not `AVAILABLE` is named with the agreement's status ("‹model› (not_subscribed, for ‹roles›: Fable 5.2's model agreement is ‹status›)", from the same `GetFoundationModelAvailability` read, no other call) | Model access in the Bedrock console (Administration → AI models shows each model's access, named only where a model the fix names is one of `ALLOWED_MODELS`, by its exact id: Fable 5.2 is on no Settings AI surface); another model in Agents → Registry, or its price (`-c engineeringModelPrices`); for Fable, `-c engineeringFableRetention=true` (the default); the mode shown is the one read at the last deploy: changed since, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>`; for Fable's agreement (7.616.00): `PENDING`, wait a few minutes and open the check again (still `PENDING` later: Model access in the Bedrock console); any other status, accept it in the Bedrock console (Model access), or, switched on, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` (letters, digits, `.`, `_`, `-`; e.g. 20261218: a value off that shape is ignored) (the retention resource accepts it while the mode reads `aws_review`); switched off (`-c engineeringFableRetention=false`) the console alone, since the deployment then only reads it |
 | `fable_retention` | | (7.614.00) the account's Bedrock data retention mode as the deployment recorded it, whatever the flow picks: a warning while it is `inherit`, `default`, `unknown` or a mode the resource does not know (left as found); passes, saying Fable is refused here and how to change that, at `none` or `provider_data_share` or with the deployment switched off; passes saying so under `-c inferenceScope=eu` (Fable not offered) or where no native role runs Fable (no mode recorded) | as for `bedrock_models`' Fable fix, without choosing another model (no role to choose for; [Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)) |
 | `agentcore_quota` | | AgentCore's "Active Session Workloads per Account" (`L-3E5722B2`) against `-c engineeringMaxSessions` | a quota increase, or a lower setting |
 | `memory_setting` | | `-c engineeringBuildMemoryMiB`: 8192 fails in a region whose CloudFormation does not take a runtime's resource configuration | deploy with `0` |
@@ -4464,9 +4464,42 @@ default; the evals decide between them, and no tier equivalence is claimed:
 conversation: its work is checkpointed first, the refused conversation and its thinking are never sent again, the new
 conversation opens with the task, the session's notes and the inbox messages it had since its last save (done only
 once the new model saves its notes), and the transcript records `model_fallback` (the run page
-shows both models' tokens). Bedrock has no server-side fallback, so the harness does this. A refusal on any other
-model, or on the fallback, is a crash after a checkpoint (`ModelDeclined`), never a session that ends as done: the
-supervisor continues a crash at most twice (`caps.max_crash_continuations`), then the agent's task fails.
+shows both models' tokens). Bedrock has no server-side fallback, so the harness does this. Only
+`global.anthropic.claude-fable-5-2` has a fallback (`model_choice.FALLBACK`). A continuation of the session is a new
+harness, which starts on Fable again. A refusal on any other model, or on the fallback, is a crash after a checkpoint
+(`ModelDeclined`), never a session that ends as done: the supervisor continues a crash at most twice
+(`caps.max_crash_continuations`), then the agent's task fails.
+
+**Shown outside the transcript (7.616.00).** The session's thread shows the record as a harness line of its own kind,
+`fallback` ("Model fallback"): which model declined (with its stop reason) or which model Bedrock refused for the data
+retention (with the record's detail, redacted and then cut to 300 characters, and fix), at which turn ("turn N",
+counted from 0, as the thread's checkpoint lines are), that the session went on with its fallback from there, and that
+a continuation starts on the first model again. The harness also puts it on its status report (`model_fallback`:
+from, to, why, turn). The runner keeps it only in that shape (`unit_runner.bounded_fallback`: `why` is `refusal` or
+`retention_mode`, the turn below the loop's 150 turns, the models cut and scrubbed, never any text of the record's
+own). The report is in the agent's home, which the session may write, so the supervisor keeps it on the session row's
+inspection data only where it names the session's own model (its launch's `--model`), that model's fallback and one
+of the harness's whys, with the continuation it came in. It reads it on each tick while the session works and once
+more before the session ends or is continued (where its last tokens are read); a later report with one replaces it,
+one without leaves it, so the row holds the latest. Only its shape, its pair and its why are checked: a session can
+still report a well-shaped fallback of its own Fable 5.2 to Opus 5.5 that never happened, and the page, the run
+overview and the assistant then show it; the transcript's
+`model_fallback` event and both models' tokens stay the record. The run overview answers it per agent
+(`model_fallback`, `null` for none, its shape checked again, the continuation below a million), and so does the
+assistant's `get_engineering_run`, the record's continuation included (the page's note does not read it). The run
+page says it in two places, each as a note, never an alert: one under the header of each session that fell back, and
+one line on the run's header. Under the session's header: "Fable 5.2 declined to go on with this
+session's task at one point, so the session went on with Opus 5.5 from there, in a new conversation from its notes; a
+continuation starts on Fable 5.2 again. Both models' tokens are on the Cost tab." (the info tint). For a retention
+refusal, in the warning tint: "Bedrock refused Fable 5.2 for part of this session because of the account's data
+retention, so the session went on with Opus 5.5 from there, in a new conversation from its notes; a continuation
+starts on Fable 5.2 again. The account's retention may have changed since the last deploy recorded aws_review: Agent
+orchestration → Automations → Set up or Change setup… → Before it can run shows the recorded mode and how to read it
+again." Saying the continuation every time keeps the note from reading as the model the session runs on now. On the
+run's header, the agents joined as the locale joins a list: "2 sessions went on with another model for part of their
+work: coordinator-1 and fixer-3". The nine locales name the page's own labels. Nothing else says it: no notification,
+and readiness does not change on a session's refusal. A session that fell back before 7.616.00 shows it only in its
+thread.
 
 **Append only.** Fable refuses a replayed thinking block after any edit to the system prompt, the tools or an earlier
 turn, on every account. The Converse loop only ever appends: the system prompt and the tools are the same on every
@@ -4590,9 +4623,36 @@ detection flags may be reviewed by people at AWS; nothing goes to the model's pr
 region, account-wide: every application in the account that calls Fable there is under it, not only this deployment.
 AWS's extra retention and review apply only to Fable's calls; but under `aws_review` Bedrock invokes only models that
 support the mode (botocore's words above), so every model invoked in the account and region, by any application, must
-support it: this deployment's were checked on 2026-12-18 (all answered); other applications' were not: check them
-first, or deploy with `-c engineeringFableRetention=false`. What the agents send Fable may include customer feedback and issue text:
-AWS keeps it for up to 30 days and may review it, and a person's erasure in this platform cannot reach that copy.
+support it. Of this deployment's, the Claude models (Haiku 4.5's granted id to be confirmed), Fable 5.2, the image
+model and the embedder were checked in us-west-2 on 2026-12-18 (all answered; the checks are `AWS_REVIEW_CHECKED` in
+voc-datalake/lib/stacks/engineering-fable-retention.ts, which, with AWS_REVIEW_NOT_CHECKED, a test holds to every model
+the deployment grants; a model counts as checked by its check, and as the mode is per account and region the synth
+warns, `voc:awsReviewUnchecked:region`, wherever the deployment's region is no check's region); Nova Sonic (with
+`-c voicePersonas=true`) and the web search surface's GPT models (granted while the web reviews plugin is enabled,
+which it is by default; on bedrock-mantle, where whether the mode applies is unknown) were not
+(`AWS_REVIEW_NOT_CHECKED`), nor are the deployment's own `-c customModels`, nor other applications' models; wherever
+the retention resource is, switched on or off, the synth warns of each such feature it deploys
+(`voc:awsReviewUnchecked:<feature>`). Until they are checked, the safe choices are the web reviews plugin disabled
+(`pluginStatus.web_reviews` false in cdk.context.json), `-c voicePersonas=false`, and, for your own models, drop them
+from `-c customModels`. `-c engineeringFableRetention=false` only stops this deployment setting the mode (Fable is then
+refused by name unless the account is already set): an account already at aws_review (set by an earlier deploy with
+the switch on, by hand, or by another deployment or application) keeps it, and its unchecked models may be refused
+there. To set it back: only where this deployment set it, which the run that set it says (its `FableRetentionPut`
+output `true`, its `FableRetentionNotice` the deploy sentence), never where the account's owner chose aws_review; and
+first check the other applications' and deployments' models in the account and region, since the mode is
+account-wide in the region: Fable then stops for every deployment there (one whose record still says aws_review has
+its Fable calls refused by Bedrock until it re-reads, then refuses Fable by name). The mode it had is `inherit` or
+`default` (the resource puts aws_review from those alone): the `modeFound` of the "Data retention in ‹region›: {…}"
+line in the retention function's log group (its name contains `FableRetentionLambdaLogs`) of the run that set it,
+kept one month (and, with `-c protectData=false`, deleted with the stack); `FableRetentionModeFound` shows it only
+until a later deploy runs the resource again, which then shows what that run found; past both, which of the two to
+put is the owner's choice. Put it with Bedrock's `PutAccountDataRetention` (whether it takes `inherit` is not checked
+yet: a refusal leaves aws_review), then re-read with the switch off: your usual full deploy (`npm run deploy:infra`
+with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` and
+`-c engineeringFableRetention=false`, and keep `-c engineeringFableRetention=false` on every later deploy (switched
+on, the next deploy puts aws_review again). CloudTrail's `PutAccountDataRetention` event dates the change. What the
+agents send Fable may include customer feedback and issue text: AWS keeps it for up to 30 days and may review it, and
+a person's erasure in this platform cannot reach that copy.
 
 **What the deployment does** (`lambda/custom_resources/fable_retention/fable_retention.py`,
 `lib/stacks/engineering-fable-retention.ts`): where some native role is granted Fable, a custom resource reads the
@@ -4640,8 +4700,20 @@ it in the Bedrock console, then re-read." (after "Left as found: aws_review;"),
 aws_review: set it yourself, then re-read (…)" (another mode left, switched on or off), "The read failed (‹why›);
 recorded as unknown. Fable stays refused." (switched off), or one of the notices above. Where the mode is
 `aws_review` it accepts Fable 5.2's model agreement when it is not accepted (best effort: a failed agreement is
-reported, `UNAVAILABLE`, never a failed deploy). It records the mode: the stack outputs, the runtime's and the Agents
-API's `ENGINEERING_FABLE_RETENTION`. Removing the stack leaves the mode as it is, and so does a rolled-back deploy. With
+reported, `UNAVAILABLE`, never a failed deploy). It records the mode: the stack outputs, the runtime's
+`ENGINEERING_FABLE_RETENTION`, and the SSM parameter `/[<prefix>-]voc/engineering-fable/retention-mode`, which the
+Agents API reads at request time (7.616.00: `ssm:GetParameter` on that one parameter, cached up to 60 s in each warm
+function, so a new mode reaches it within a minute of VocProcessingStack's deploy (within three after a throttle); one
+it cannot read, missing or denied, is the unreadable record, `unreadable;code=‹code›`: the Agents API refuses Fable
+choices (a role's model, a run's model, Enable of a flow whose role picks Fable) until it can read it, while flows
+already enabled run on the record the runtime got at its last deploy; readiness's `fable_retention` warns "the Agents API could not read the data
+retention record (‹code›)" with what to check, the deployment's own parameter (with every role moved to Kiro or
+under `-c inferenceScope=eu` it is gone: deploy VocApiStack, which then stops reading it), the role's
+`FableRetentionRecordPolicy`, or, after a throttle, a timeout or a malformed answer, a minute's wait (it reads again
+within a minute), and `bedrock_models` names the same cause; the Registry shows the mode `unknown`; any other
+failure, a throttle, a timeout, a connection error, a credential or validation error, keeps the last value read for
+one more minute, once, only if it was read within the two minutes before, and with no such value the read is the
+unreadable record too). Removing the stack leaves the mode as it is, and so does a rolled-back deploy. With
 `-c engineeringFableRetention=false` it only reads and records (a read that fails, whatever the error, records
 `unknown`, never a failed deploy), and its role holds the two reads alone. Under
 `-c inferenceScope=eu`, where Fable is granted to nobody, or with every role on Kiro, there is no resource. Its role
@@ -4652,8 +4724,8 @@ so, recording `unknown`, if the loaded SDK lacks either.
 **The mode recorded is the one read at the resource's last run.** It runs again only when one of its properties
 changes (a new `-c modelAgreementRetry=<value>`, the switch, or a release that changes the deploy sentence, its
 `notice`), so a mode changed by hand afterwards is not seen: to read it again, run your usual full deploy
-(`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`: VocApiStack takes the mode from its
-SSM parameter only when it deploys) with a new `-c modelAgreementRetry=<value>` (letters, digits, `.`, `_`, `-`;
+(`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`; the Agents API then sees the new mode
+within a minute (within three after a throttle)) with a new `-c modelAgreementRetry=<value>` (letters, digits, `.`, `_`, `-`;
 e.g. 20261218); with the switch on, `inherit` or `default` is set to `aws_review`, so add
 `-c engineeringFableRetention=false` to only read it. A Fable call the account then refuses falls back to Opus 5.5
 (below).
@@ -4674,13 +4746,25 @@ re-read), warns while the recorded mode is `inherit`, `default`, `unknown` or a 
 here while the data retention is ‹mode›; nothing to do unless a role should run Fable", with the fix. When a flow's
 role picks Fable, the `bedrock_models` check fails: "Fable 5.2: data retention is ‹mode›, needs aws_review"
 (`unknown` when nothing is recorded), beside any other model the check refuses, with one "choose another model" in
-its fix (under `-c inferenceScope=eu`, with Fable alone refused, only that). A Converse `ValidationException` or
-`AccessDeniedException` whose message says "data retention" or "retention mode" on a Fable call falls back the same
+its fix (under `-c inferenceScope=eu`, with Fable alone refused, only that). Once the mode is `aws_review` (7.616.00),
+the same check reads Fable's access from Bedrock as for every model; where Bedrock answers `not_subscribed` because
+Fable's model agreement is not `AVAILABLE` (`PENDING`, `NOT_AVAILABLE` or `ERROR`), it names the status ("Fable 5.2's
+model agreement is ‹status›") and the fix: `PENDING`, open the check again in a few minutes (still `PENDING` later:
+Model access in the Bedrock console); any other status, accept it in the Bedrock console (Model access) or, switched
+on, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a
+new `-c modelAgreementRetry=<value>` (letters, digits, `.`, `_`, `-`; e.g. 20261218; a value off that shape is
+ignored), which accepts it while the mode reads `aws_review`; switched off, the console alone. Where Fable lacks both
+the agreement and the Marketplace entitlement, the agreement is named first; the console fix for the entitlement
+follows once the agreement is accepted.
+The status is Bedrock's own, read when the check runs, never the deploy's `FableRetentionAgreement`; the Registry and
+the run dialogs still offer Fable while its agreement is missing, and a session on it then fails at Bedrock.
+A Converse `ValidationException` or `AccessDeniedException` whose message says "data retention" or "retention mode" on a Fable call falls back the same
 way: the session goes on with Opus 5.5 in a new conversation, told only that Fable "cannot run in this account here"
 and it continues on Opus (no deploy instructions), and the transcript's `model_fallback` says
 `why: retention_mode`, its `detail` "Bedrock refused Fable in this session although the deployment recorded
 aws_review: the account's data retention may have changed since (or a narrower scope's setting applies)." and its
-`fix` how to read it again (a session has no recorded mode of its own). Any other error is raised as before. Under
+`fix` how to read it again (a session has no recorded mode of its own). Since 7.616.00 the run page says it too,
+pointing at readiness ("Shown outside the transcript (7.616.00)", above). Any other error is raised as before. Under
 `-c inferenceScope=eu` the refusal says Fable is not offered there, never the retention; a Fable id this deployment
 does not grant and price (a typed `us.` id under the global scope, say) is said not to be enabled, as any other
 model.

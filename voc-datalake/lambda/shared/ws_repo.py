@@ -218,7 +218,8 @@ RUN_SCOPE_FIELD: Final = 'run_scope'
 #: (a Scan, a stream) leaves rows whose partition starts with it to the workspace paths.
 WORKSPACE_KEY_PREFIX: Final = 'WS#'
 #: Item attributes that are partition keys of the table or of one of its indexes: each must be in the scope.
-PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'metric_type')
+PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'metric_type',
+                               'ws_counter')
 #: voc-watermarks' partition key (its only key), never a ``pk`` table's partition nor an index's.
 WATERMARK_PARTITION: Final = 'source'
 #: The partition keys of the data-path tables: ``pk`` (voc-feedback, voc-aggregates), ``source`` (voc-watermarks).

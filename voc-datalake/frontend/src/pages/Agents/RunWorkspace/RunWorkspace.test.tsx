@@ -12,6 +12,7 @@ import { SIGNED_IN_SUB, adminFlag, resetFetchApi, sentFetchApiBody, stubResizeOb
 import { withMemoryLocalStorage } from '@test/memoryLocalStorage'
 import { AGENT, FAILED_ORCHESTRATOR, FAILED_PATH, RUN_PATH, calledEndpoints, endpointOf, renderWorkspace, workspaceRoutes } from '@test/runWorkspaceHarness'
 import fixture from '@test/engineeringRunWorkspace.json'
+import { FABLE_CASES, expectFableShown, fableListing } from '@test/registryCardFixtures'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
@@ -531,8 +532,9 @@ describe('Restart run on an ended run', () => {
   const CHILD = `/agents/engineering/${fixture.child_run_id}`
   const ENDED_AGENTS = [{ agent: 'fixer-1', role: 'fixer', task_id: 'task-export', status: 'stopped', attempt: 1 }]
 
-  function endedRoutes(restart: RouteHandler = () => fixture.restart.answer) {
+  function endedRoutes(restart: RouteHandler = () => fixture.restart.answer, routes: Record<string, RouteHandler> = {}) {
     workspaceRoutes({
+      ...routes,
       [`GET ${ENDED}`]: () => ({ ...fixture.ended_overview.answer, agents: ENDED_AGENTS }),
       [`GET ${CHILD}`]: () => fixture.child_overview.answer,
       [`POST ${fixture.restart.path}`]: restart,
@@ -593,6 +595,15 @@ describe('Restart run on an ended run', () => {
       await waitFor(() => expect(sentFetchApiBody(fixture.restart.path, 'POST'))
         .toStrictEqual({ mode: 'resume', base: 'same', model: 'sonnet', confirm: true }))
     })
+
+    it.each(FABLE_CASES)('shows Fable as the listing says ($listing): greyed with the note only while held (7.616.00)',
+      async (want) => {
+        endedRoutes(undefined, { 'GET /agents/engineering/registry': () => fableListing(want.state, want.kiro) })
+        renderWorkspace(ENDED)
+        await openDialog()
+        const dialog = screen.getByRole('dialog', { name: 'Restart this run?' })
+        await expectFableShown(within(dialog).getByRole('combobox', { name: 'Model for the new run' }), dialog, want)
+      })
 
     it('names the child to open when the answer could not be read, and starts no other', async () => {
       endedRoutes(() => { throw new ApiError(503, 'run C1 may have been started: open it before you restart this run again', undefined, 'C1') })

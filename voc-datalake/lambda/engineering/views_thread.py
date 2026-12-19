@@ -7,9 +7,10 @@
   <chunk:04d>.jsonl``, one redacted JSON event a line, its chunks create-only): its words (``said``), its reasoning
   (``thought``, when the model returned its text: an empty reasoning block is not an item), what the harness told it
   (``message`` from the platform), each tool call with its result as one ``tool`` item, its checkpoints and session
-  starts (``checkpoint``), a crash and its end; a model call's numbers are not an item. (7.54.00) A call of a tool
-  whose input is the agent's reply (``REPLY_TOOLS``: ``report_progress``, ``submit_work``, ``finish``) is also its
-  words, a ``said`` item just before the call (its ref with ``.1``; a page takes both or neither);
+  starts (``checkpoint``), a crash and its end, (7.616.00) a model fallback (``fallback``: ``fallback_text``); a model
+  call's numbers are not an item. (7.54.00) A call of a tool whose input is the agent's reply (``REPLY_TOOLS``:
+  ``report_progress``, ``submit_work``, ``finish``) is also its words, a ``said`` item just before the call (its ref
+  with ``.1``; a page takes both or neither);
 - the run's conversation (conversation/store.py) where it is about the agent: what it sent, what was sent to it (a
   relayed steer, an answer), a signal or a board change of its task at its attempt, steering relayed to its role; for
   the run's coordinator (the orchestrator) also what went to or came from the conductor, and the signals and events of
@@ -53,6 +54,7 @@ from engineering.quality_gate.text import redact
 from engineering.rows import TAIL_WINDOW, amount_attr, get_row, next_after, run_pk, string_attr, window_start
 from engineering.run_objects import Read, RunObjects
 from engineering.runtime.checkpoints import artifact_prefix
+from engineering.runtime.harness.model_choice import FALLBACK_RETENTION
 from engineering.runtime.harness.transcript import MAX_TEXT as MAX_EVENT_TEXT
 from engineering.runtime.interface import RuntimeRefused
 from engineering.thread_items import thread_item
@@ -78,6 +80,9 @@ MAX_RESULT_LINE: Final = 300
 #: The session statuses after which an agent writes nothing more (runtime/sessions.py).
 ENDED: Final = frozenset({'done', 'failed', 'stopped', 'reposted', 'needs_human'})
 HARNESS: Final = {'kind': 'system', 'id': 'harness'}
+#: (7.616.00) The most of a retention fallback's ``detail`` its thread line shows, so its fix after it stays in the
+#: item's text (``thread_items.MAX_TEXT``).
+MAX_FALLBACK_DETAIL: Final = 300
 #: (7.54.00) The tools whose input is the agent's reply in its own words, by the field that holds it
 #: (runtime/harness/tools.py): what it did and is doing now, what it hands in, what it did and found. Most of what a
 #: model on the Converse loop says reaches a person here, not as text beside its calls.
@@ -98,6 +103,24 @@ def display(text: str) -> str:
     character (but new lines and tabs), redacted again."""
     unwrapped = DATA_FENCE.sub(lambda match: f'[{match.group(1)}]\n{match.group(3)}', text)
     return redact(_CONTROL.sub('', unwrapped))
+
+
+def fallback_text(event: Mapping[str, Any]) -> str:
+    """(7.616.00) A ``model_fallback`` event (harness/converse_loop.py ``_fall_back``) as one line: the model that
+    declined (a refusal, with its stop reason) or that Bedrock refused for the data retention (with the record's
+    detail, shown as the thread shows text and then cut to ``MAX_FALLBACK_DETAIL``, and fix), at which turn ("turn N",
+    from 0, as the thread's checkpoint lines say it), that the session went on with its fallback from there, and that a
+    continuation starts on the first model again."""
+    declined, to, turn = str(event.get('model', '')), str(event.get('to', '')), event.get('turn', '?')
+    at = f'turn {turn}'
+    on = (f'so the session went on with {to} from there, in a new conversation from its notes; a continuation starts '
+          f'on {declined} again.')
+    if event.get('why') == FALLBACK_RETENTION:
+        detail = display(str(event.get('detail', '')))   # (redacted first: a cut never leaves part of a secret)
+        detail = detail if len(detail) <= MAX_FALLBACK_DETAIL else f'{detail[:MAX_FALLBACK_DETAIL - 1]}…'
+        said = f'Bedrock refused {declined} at {at} for the account\'s data retention, {on}'
+        return ' '.join(part for part in (said, detail, str(event.get('fix', ''))) if part)
+    return f'{declined} declined this task at {at} (stop reason {event.get("stop_reason", "")}), {on}'
 
 
 def cleaned(value: Any, limit: int = MAX_EVENT_TEXT) -> Any:
@@ -420,6 +443,8 @@ class _Transcript:
             return [thread_item(ref=ref, at=at, kind='crash', sender=HARNESS, text=display(str(data.get('error', ''))))]
         if kind == 'end':
             return [thread_item(ref=ref, at=at, kind='end', sender=HARNESS, text=f'Session ended: {data.get("ending", "")}')]
+        if kind == 'model_fallback':
+            return [thread_item(ref=ref, at=at, kind='fallback', sender=HARNESS, text=display(fallback_text(data)))]
         if kind == 'steer':   # (the steering the harness rendered for the model: relayed by the orchestrator)
             return [thread_item(ref=ref, at=at, kind='steer', sender={'kind': 'conductor', 'id': str(data.get('by', ''))},
                                 text=display(str(data.get('text', ''))))]

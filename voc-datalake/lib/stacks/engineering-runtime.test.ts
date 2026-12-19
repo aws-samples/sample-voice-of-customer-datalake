@@ -159,9 +159,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('EngineeringStartRole') }]) },
       })).flatMap((policy) => policy.Properties?.PolicyDocument?.Statement ?? []));
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
-      .toStrictEqual(['HandTheLaunchOn', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent', 'StartBrokerHead',
-        'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting', 'StartRunRows', 'StopRunReads',
-        'SwitchTheSupervisorOn']);
+      .toStrictEqual(['HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
+        'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting', 'StartRunRows',
+        'StopRunReads', 'SwitchTheSupervisorOn']);
+    // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
+    expect(statements.find((statement) => statement.Sid === 'KiroListingReads')).toMatchObject({
+      Action: 'dynamodb:GetItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } },
+    });
     const invokes = statements.filter((statement) => JSON.stringify(statement.Action) === '"lambda:InvokeFunction"');
     // (the runtime by its function's name, the broker through its function URL alone)
     expect(invokes.map((statement) => JSON.stringify(statement.Resource))).toStrictEqual([

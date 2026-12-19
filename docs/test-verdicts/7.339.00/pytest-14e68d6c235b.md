@@ -1,12 +1,12 @@
 ---
 item: 7.339.00
 test: voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_a_scraper_naming_a_brand_its_workspace_does_not_list_is_refused[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9]
-digest: 6a942aa9aebb56428d6f90a488a2b683007f498465d2a84a97223071c5f92efb
+digest: 320c0f50ca9a623e44089c324dfbc7afdc1147f79c2b9880b9aaa1d3a11211ba
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -69,22 +69,20 @@ After `workspace_request.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.09s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +94,4 @@ voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.339.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.339.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1152,6 +1152,8 @@
     },
     "kiroPick": "Kiro: {{main}}、予備 {{backup}}",
     "kiroMainOnly": "Kiro: {{main}}(予備のモデルは一覧にありません)",
+    "kiroNoKey": "Kiro: Kiro キーが保存されていないため、ネイティブハーネスで動作します",
+    "kiroNotYetListed": "Kiro: このキーのモデルがまだ取得されていないため、ネイティブハーネスで動作します",
     "kiroNotListed": "Kiro: {{main}} も {{backup}} もこのキーの一覧にないため、ネイティブハーネスで実行されます"
   },
   "search": {

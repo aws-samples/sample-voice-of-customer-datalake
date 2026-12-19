@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lib/stacks/engineering-fable-retention.test.ts::the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too
-digest: 102e3b31ae785ddd1ab8cf9368d478a25c406213f107af0e55a4aebf4cd5de64
+digest: 869b6e526a820095c49a960f22ff0a0183961c6b0afaf49c77a616f60f0cb94b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Another role than the handler's is given the retention put (inline).
 diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datalake/lib/stacks/engineering-fable-retention.ts
 --- a/voc-datalake/lib/stacks/engineering-fable-retention.ts
 +++ b/voc-datalake/lib/stacks/engineering-fable-retention.ts
-@@ -222,6 +222,7 @@
+@@ -409,6 +409,7 @@
      logGroup: lambdaLogGroup(stack, 'FableRetentionLambdaLogs'),
    });
    grantRetention(handler, setMode);
@@ -49,9 +49,9 @@ diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datala
 ## Red
 
 ```
-     × gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 5820ms
+     × gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 6875ms
  Test Files  1 failed (1)
-      Tests  1 failed | 17 skipped (18)
+      Tests  1 failed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too
 AssertionError: expected [ …(2) ] to have a length of 1 but got 2
@@ -59,7 +59,7 @@ AssertionError: expected [ …(2) ] to have a length of 1 but got 2
 + Received
 - 1
 + 2
- ❯ lib/stacks/engineering-fable-retention.test.ts:245:21
+ ❯ lib/stacks/engineering-fable-retention.test.ts:324:21
 ```
 
 ## Green
@@ -67,23 +67,23 @@ AssertionError: expected [ …(2) ] to have a length of 1 but got 2
 After `engineering-fable-retention.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 5954ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 8138ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 6192ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 6486ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 6154ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > gives no role but its handler's the retention actions, wildcards, inline and managed policies read too 6387ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
@@ -96,3 +96,4 @@ After `engineering-fable-retention.ts` was copied back and compared byte-identic
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

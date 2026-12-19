@@ -243,6 +243,7 @@ class TestWorkspaceTable:
                                       ExpressionAttributeNames={'#f': 'gsi4pk'},
                                       ExpressionAttributeValues={':f': feedback_id_pk(B, 'f1')}),
         lambda repo: repo.put_item({**feedback_key(A, 'web', 'f1'), 'metric_type': 'source'}),
+        lambda repo: repo.put_item({**feedback_key(A, 'web', 'f1'), 'ws_counter': f'WS#{OTHER_WS}#COUNTERS'}),
         lambda repo: repo.update_item(feedback_key(B, 'web', 'f1'), UpdateExpression='SET a = :a',
                                       ExpressionAttributeValues={':a': 1}),
         lambda repo: repo.query('pk', f'WS#{OTHER_WS}#SOURCE#web'),
@@ -273,6 +274,8 @@ class TestWorkspaceTable:
         ('REMOVE gsi3pk', None, None),
         ('SET a = :a REMOVE #u', {'#u': 'gsi3pk'}, {':a': 1}),
         ('SET metric_type = :m', None, {':m': 'source'}),
+        ('SET a = :a, ws_counter = :w', None, {':a': 1, ':w': f'WS#{OTHER_WS}#COUNTERS'}),
+        ('SET #w = :w', {'#w': 'ws_counter'}, {':w': 'COUNTERS'}),
     ])
     def test_an_update_may_set_a_partition_only_inside_the_scope(self, expression, names, values):
         backing = MagicMock()
@@ -293,6 +296,8 @@ class TestWorkspaceTable:
         ('SET text_pk = :t, pk_note = :n, #m.pk = :p', {'#m': 'metadata'}, {':t': 1, ':n': 2, ':p': 3}),
         ('ADD #c :one', {'#c': 'count'}, {':one': 1}),
         ('set gsi2pk = :g remove stale', None, {':g': f'WS#{WS}#CATEGORY#x'}),
+        ('SET #field = if_not_exists(#field, :zero) + :inc, updated_at = :now, ws_counter = :ws_counter',
+         {'#field': 'count'}, {':inc': 1, ':zero': 0, ':now': 'n', ':ws_counter': f'WS#{WS}#COUNTERS'}),
     ])
     def test_an_update_inside_the_scope_is_passed_on(self, expression, names, values):
         backing = MagicMock()

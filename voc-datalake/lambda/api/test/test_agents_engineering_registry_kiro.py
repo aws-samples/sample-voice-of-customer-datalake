@@ -11,31 +11,20 @@ from typing import Any
 import pytest
 from agents_handler_fixtures import call as _call
 from engineering_skills_fixtures import engineering_skills
+from kiro_listing_fixtures import LISTED_AT
+from kiro_listing_fixtures import stored_listing as _listing
 
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
-from shared import engineering_kiro_listing as kiro_listing
 
 REGISTRY = '/agents/engineering/registry'
 OPUS, SONNET, HAIKU = 'claude-opus-5.5', 'claude-sonnet-5.5', 'claude-haiku-5.5'
-LISTED_AT = '2026-12-18T05:00:00+00:00'
 
 
 @pytest.fixture(autouse=True)
 def tables(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     with engineering_skills(monkeypatch):
         yield
-
-
-def _listing(models: list[str]) -> None:
-    """A stored key and its ended listing (D2b-2's rows: the lock naming the listing, the runtime's result)."""
-    table, stored_at, listing_id = store.get_agents_table(), '2026-12-18T04:00:00+00:00', '01KDK3Q8Z6W9R4T2Y7V5N3M1BC'
-    table.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'abcd',
-                         'stored_at': stored_at, 'stored_by': 'alice'})
-    table.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_listing.MODELS_SK,
-                         'listing': {'id': listing_id, 'started_at': 1, 'by': 'alice', 'key_at': stored_at}})
-    table.put_item(Item={'pk': kiro_listing.LISTING_PK, 'sk': listing_id, 'models': models, 'listed_at': LISTED_AT,
-                         'cli_version': '3.12.0', 'unread': ''})
 
 
 def _kiro(lambda_context: Any) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -48,7 +37,20 @@ def test_with_no_listing_every_role_shows_its_defaults_and_stays_native(lambda_c
     cards, _body = _kiro(lambda_context)
     assert (cards['fixer'], cards['coach']) == ({
         'defaults': {'main': SONNET, 'backup': OPUS}, 'main': None, 'backup': None, 'not_listed': [SONNET, OPUS],
-        'on_kiro': False, 'listed_at': None}, None)
+        'on_kiro': False, 'listed_at': None, 'key_set': False}, None)
+
+
+def test_each_roles_kiro_says_whether_a_key_is_stored_and_listed(lambda_context: Any) -> None:
+    """(7.616.00, O6 of the 12-18 end-to-end pass) The card's line needs to tell no key from a key not listed yet from a
+    listing without the role's models: ``key_set`` beside ``listed_at``."""
+    none = _kiro(lambda_context)[0]['fixer'] or {}
+    store.get_agents_table().put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK, 'set': True,
+                                           'last4': 'abcd', 'stored_at': '2026-12-18T04:00:00+00:00'})
+    unlisted = _kiro(lambda_context)[0]['fixer'] or {}
+    _listing(['gpt-5.6-sol'])
+    listed = _kiro(lambda_context)[0]['fixer'] or {}
+    assert [(kiro.get('key_set'), kiro.get('listed_at'), kiro.get('on_kiro')) for kiro in (none, unlisted, listed)] == [
+        (False, None, False), (True, None, False), (True, LISTED_AT, False)]
 
 
 def test_under_a_listing_each_role_runs_the_first_of_its_two_it_has_and_flags_the_others(lambda_context: Any) -> None:

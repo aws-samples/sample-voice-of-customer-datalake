@@ -1,12 +1,12 @@
 ---
 item: 7.372.00
 test: voc-datalake/lambda/shared/test/test_workspace_routing.py::test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to
-digest: b62974174654b59c7b42a218ca8f90a63bf3152a72e50e3ed106d44a6b22d690
+digest: bbd5ddc3bd1f1d88a54ae358d108730d1b3a67102e30285774593252b9ba364c
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -32,81 +32,55 @@ The lookup claim writes a field outside the routing fields: `claim_lookup`'s ite
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/workspace_routing.py b/voc-datalake/lambda/shared/workspace_routing.py
-index 4af43e3af..04af96c44 100644
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -134,7 +134,7 @@ def route_workspace_id(table: Any, ws: object) -> RoutedWorkspace:
+@@ -160,7 +160,7 @@
  def claim_lookup(table: Any, form_id: str, scope: WorkspaceScope, at: str) -> None:
      """Write the lookup row of a new form of ``scope`` (a conditional put: an id already routed raises the
      ``ConditionalCheckFailedException``, nothing overwritten)."""
 -    table.put_item(Item={**lookup_key(form_id), WORKSPACE_FIELD: scope.ws, 'created_at': at},
 +    table.put_item(Item={**lookup_key(form_id), WORKSPACE_FIELD: scope.ws, 'created_at': at, 'claimed_by': 'projects'},
                     ConditionExpression='attribute_not_exists(pk)')
- 
- 
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____ test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to _____
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_routing.py F              [100%]
 voc-datalake/lambda/shared/test/test_workspace_routing.py:233: in test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to
-    assert set(kwargs['Item']) <= allowed
 E   AssertionError: assert {'claimed_by'...workspace_id'} <= {'created_at'...workspace_id'}
 E     
 E     Extra items in the left set:
 E     'claimed_by'
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_workspace_routing.py::test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to
-============================== 1 failed in 0.37s ===============================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `workspace_routing.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_routing.py .              [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_routing.py .              [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_routing.py .              [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ## Reasons
 
 The claim's real put request (the table faked at its edge) names no attribute outside the IAM list `PIN_FORM_LOOKUP_ATTRIBUTES`, read from the TypeScript source: its item, its condition's names. It asks for no returned values. So a field added to the claim fails here, not as an AccessDenied in AWS after the flip. Red on this break: the item carries `claimed_by`. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

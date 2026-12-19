@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_mark_that_fails_leaves_the_refusal_standing
-digest: 821d91a0145ca40e0daafef2a34ad995f858a3531d35d4550d976c677bf55467
+digest: 04b50628abe83e68c0da9ae8a25bbe3a9cf0eec0156bfe73eebfd46b11ddb2be
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_lock.py` line 66, one condition changed: `def take(table: Any, hol
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -64,7 +64,7 @@
+@@ -65,7 +65,7 @@
      only past its cap of waits: jobs/retention/migration_hold.py)."""
  
  
@@ -57,11 +57,13 @@ E   AssertionError: assert {'Key': {'pk'...job_id'}, ...} == {'Key': {'pk'...job
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'ExpressionAttributeValues': {':stale': '2026-12-05T11:00:00+00:00', ':me': 'erasure-run-1', ':now': '2026-12-05T12:00:00+00:00'}} != {'ExpressionAttributeValues': {':me': 'erasure-run-1', ':now': '2026-12-05T12:00:00+00:00'}}
-E     {'ExpressionAttributeNames': {'#released': 'released_at', '#locked': 'locked_at', '#holder': 'job_id'}} != {'ExpressionAttributeNames': {'#wanted_by': 'wanted_by', '#wanted_at': 'wanted_at', '#holder': 'job_id'}}
-E     {'ConditionExpression': 'attribute_not_exists(pk) OR attribute_exists(#release...
+E     {'UpdateExpression': 'SET #holder = :me, #locked = :now REMOVE #released'} != {'UpdateExpression': 'SET #wanted_by = :me, #wanted_at = :now'}
+E     {'ConditionExpression': 'attribute_not_exists(pk) OR attribute_exists(#released) OR attribute_not_exists(#locked) OR #locked < :stale OR #holder = :me'} != {'ConditionExpression': 'attribute_exists(pk) AND #holder <> :me'}
+E     {'ExpressionAttributeNames': {'#released': 'released_at', '#locked': 'locked_at', '#holder': 'job_id'}} != {'ExpressionAttributeNames': {'#wanted_by': 'wa...
 E     
+E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_mark_that_fails_leaves_the_refusal_standing
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -71,22 +73,20 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.344.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

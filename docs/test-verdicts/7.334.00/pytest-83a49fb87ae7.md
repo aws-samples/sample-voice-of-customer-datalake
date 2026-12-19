@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_writes_the_membership_and_its_audit_row_as_the_migration
-digest: 1bbe58b255456014fe270012f32716e8e839324d66a711324ae954a63915df84
+digest: 998587f1933d54b31bf9e3d27ed4bd83fb6217c63f6757b0031cf8edc0763741
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `workspace_members.py` line 508, one condition changed: `return any(table.get
 diff --git a/voc-datalake/lambda/shared/workspace_members.py b/voc-datalake/lambda/shared/workspace_members.py
 --- a/voc-datalake/lambda/shared/workspace_members.py
 +++ b/voc-datalake/lambda/shared/workspace_members.py
-@@ -635,7 +635,7 @@
+@@ -632,7 +632,7 @@
  def _user_row_alone(table: Any, ws: str, sub: str) -> bool:
      """Whether a row of ``sub``'s membership of ``ws`` exists though the caller read no role: the "my workspaces" row,
      or a ``MEMBER#`` row whose role is not one of ``ROLES`` (each read strongly consistent)."""
@@ -58,7 +58,7 @@ E
 E     - added
 E     + membership_rows_inconsistent
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_writes_the_membership_and_its_audit_row_as_the_migration
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_writes_the_membership_and_its_audit_row_as_the_migration
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ## Reasons
@@ -93,4 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_members.py::t
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.334.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -4,8 +4,8 @@
  * tool, whether it worked and a one-line input) that expands on click into its whole event and result (read then,
  * `…/thread/<ref>`), the harness's messages to the model folded, the conversation's messages (an agent's own question
  * with a Reply), a person's steering marked, and the run's events (gate results, findings, signals, checkpoints, a
- * crash, the end) inline; (7.51.04) the supervisor's own lines in plain words, their raw text behind "Details"
- * (SupervisorLine.tsx).
+ * crash, the end, and since 7.616.00 a model fallback) inline; (7.51.04) the supervisor's own lines in plain words,
+ * their raw text behind "Details" (SupervisorLine.tsx).
  *
  * Transcript text is the model's and the tools': rendered through the app's one safe-Markdown policy for model text
  * (7.52.00: components/Document/read/markdownPolicy.ts `model`): no raw HTML (shown as its inert source), no images
@@ -23,8 +23,8 @@ import { useId, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import {
-  Activity, AlertTriangle, Bot, Brain, CheckCircle2, ChevronRight, Circle, CircleSlash, Compass, Flag, Loader2, Radio, Save, Search,
-  ShieldCheck, User, Workflow, XCircle,
+  Activity, AlertTriangle, ArrowRightLeft, Bot, Brain, CheckCircle2, ChevronRight, Circle, CircleSlash, Compass, Flag,
+  Loader2, Radio, Save, Search, ShieldCheck, User, Workflow, XCircle,
 } from 'lucide-react'
 import MarkdownRead from '../../../components/Document/read/MarkdownRead'
 import { markdownPolicy } from '../../../components/Document/read/markdownPolicy'
@@ -153,6 +153,8 @@ function ToolLine({ runId, agent, item, ended }: Readonly<{ runId: string; agent
 
 const EVENT_ICONS: Readonly<Record<string, LucideIcon>> = {
   gate: ShieldCheck, finding: Search, signal: Radio, checkpoint: Save, crash: AlertTriangle, end: Flag,
+  // (7.616.00) the session's model declined or was refused, and the session went on with another
+  fallback: ArrowRightLeft,
 }
 
 function EventLine({ item }: Readonly<{ item: ThreadItem }>) {

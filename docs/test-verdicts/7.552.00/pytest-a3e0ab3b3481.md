@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_page_cap_under_one_is_refused
-digest: eb758c823509b2cd2ba906c89ee049bc61747479784dfddd1558ba58c0636261
+digest: 9c6b3ed01f932e492b347b9b7725bc2f09cb90b08daa5bfae4d1afae45fb9ed1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-a page cap of zero is accepted instead of refused
+A page cap of zero is accepted instead of refused.
 
 ```diff
 diff --git a/voc-datalake/scripts/projects/scan_projects_ttl.py b/voc-datalake/scripts/projects/scan_projects_ttl.py
@@ -44,7 +44,6 @@ diff --git a/voc-datalake/scripts/projects/scan_projects_ttl.py b/voc-datalake/s
 +    if pages < 0:  # voc-eval break
          raise argparse.ArgumentTypeError('--max-pages takes 1 or more')
      return pages
- 
 ```
 
 ## Red
@@ -55,18 +54,12 @@ voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py F       [100%]
 voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py:121: in test_a_page_cap_under_one_is_refused
 E   Failed: DID NOT RAISE SystemExit
 FAILED voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_page_cap_under_one_is_refused
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
 
 After `scan_projects_ttl.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
 
 ```
 collected 1 item
@@ -80,7 +73,11 @@ voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
 ========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
 
 ## Reasons
 
@@ -91,3 +88,4 @@ voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.552.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

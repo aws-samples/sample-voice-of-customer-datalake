@@ -1,13 +1,13 @@
 /**
  * @fileoverview One session open in the workspace (7.51.00): an agent's thread, or the orchestrator's, as a
  * Slack-like conversation in time order (ThreadItem.tsx), its header (who, role, its status in its tone, model and
- * skill, why it looks stuck, and for an admin on a run under way the agent's Stop and ⋯), and the composer that steers
- * the orchestrator about it (its Send the primary button only in the session in focus). An agent's own question in
- * the thread carries a Reply (QuestionReply.tsx), its thread read from the run's conversation. Each is shown by its own
- * flag (7.51.02): the agent's Stop and ⋯ where its signals reach the run (the start function), the Reply and the
- * composer where steering and replies do (the bus); where the deployment names no bus for the Agents API, an admin's
- * composer is shown off with why. One conversation, one
- * session: the thread is the run's own record, read live, never a private copy.
+ * skill, why it looks stuck, since 7.616.00 that it went on with another model and why, and for an admin on a run
+ * under way the agent's Stop and ⋯), and the composer that steers the orchestrator about it (its Send the primary
+ * button only in the session in focus). An agent's own question in the thread carries a Reply (QuestionReply.tsx),
+ * its thread read from the run's conversation. Each is shown by its own flag (7.51.02): the agent's Stop and ⋯ where
+ * its signals reach the run (the start function), the Reply and the composer where steering and replies do (the bus);
+ * where the deployment names no bus for the Agents API, an admin's composer is shown off with why. One conversation,
+ * one session: the thread is the run's own record, read live, never a private copy.
  *
  * The list follows its end while the reader is at it, and stays where they scrolled to otherwise. (7.51.04) The
  * supervisor's lines read in plain words, a run of its same health line as one line (supervisorLines.ts), and the
@@ -31,6 +31,7 @@ import { foldRepeats } from './supervisorLines'
 import { ThreadItemView } from './ThreadItem'
 import { SteerComposer } from './SteerComposer'
 import { AgentControls } from './AgentControls'
+import { ModelFallbackNote } from './ModelFallbackNote'
 import { useAgentThread } from './useRunWorkspace'
 import { statusChipClass, takesSignals } from './agentStatus'
 import type { ReactNode } from 'react'
@@ -95,6 +96,7 @@ function SessionHeader({ agent, orchestrator, tools }: Readonly<Pick<Props, 'age
           {t('engineeringRun.agent.stuck', { reason: agent.stuck_why })}
         </p>
       )}
+      <ModelFallbackNote fallback={agent.model_fallback} />
     </div>
   )
 }

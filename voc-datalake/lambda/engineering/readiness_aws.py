@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -26,6 +26,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.connectors.identity import WORKSPACE
 from engineering.readiness import ReadFailed, SandboxSeen, Settings, Subject, flow_requires
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
+from engineering.runtime.harness.retention_record import FABLE_RETENTION_PARAMETER_ENV
 from engineering.runtime.harness_switch import (
     FABLE_RETENTION_ENV,
     HARNESS_ENV,
@@ -86,6 +87,7 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
         kiro_key_parameter=env.get(KEY_PARAMETER_ENV, ''), kiro_version=KIRO_CLI_VERSION,
         model_choices=dict(model_choices or {}), native_models=enabled_native_models(env),
         fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),
+        fable_retention_parameter=env.get(FABLE_RETENTION_PARAMETER_ENV, ''),
         fable_retention_off=env.get(FABLE_RETENTION_SWITCH_ENV) == 'off',
         inference_scope=inference_scope(env))
 
@@ -144,6 +146,8 @@ class AwsReadinessPorts:
     issues: Any = None
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     clock: Callable[[], float] = time.monotonic
+    #: (7.616.00) Each model's agreement status (``agreementAvailability.status``) from the last ``models_access``.
+    agreements: dict[str, str] = field(default_factory=dict)
 
     def connection(self, connection_id: str) -> Mapping[str, Any] | None:
         from shared import engineering_agent_runs as eng_runs
@@ -291,10 +295,13 @@ class AwsReadinessPorts:
 
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         """Each model's access (``shared.model_access``), read in turn until ``MODELS_BUDGET_SECONDS`` have passed: a
-        model not read by then, or whose read failed, is left out (``unknown``), so the answer always comes in time."""
-        from shared.model_access import access_status
+        model not read by then, or whose read failed, is left out (``unknown``), so the answer always comes in time.
+        (7.616.00) Each answer's agreement status is kept for ``model_agreement`` (these ports are built per request:
+        agents_handler.py ``_readiness_ports``)."""
+        from shared.model_access import access_status, availability_fields
         from shared.model_config import GLOBAL_PROFILE_PREFIX
         found: dict[str, str] = {}
+        self.agreements.clear()
         deadline = self.clock() + MODELS_BUDGET_SECONDS
         for model in model_ids:
             if self.clock() >= deadline:
@@ -305,7 +312,12 @@ class AwsReadinessPorts:
             except _AWS_ERRORS:
                 continue
             found[model] = access_status(answer)
+            self.agreements[model] = availability_fields(answer)['agreement']
         return found
+
+    def model_agreement(self, model: str) -> str:
+        """(7.616.00) ``model``'s agreement status as the last ``models_access`` read it ('' when it did not): no call."""
+        return self.agreements.get(model, '')
 
     def session_quota(self) -> float:
         try:

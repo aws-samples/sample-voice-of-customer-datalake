@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_an_older_form_enabled_as_a_string_refuses_when_its_id_is_not_routed
-digest: 70db2830ddea88c5e6fe06543b9a1b3a73a71a55a50e87017cf0f534566a3d48
+digest: ed161ca45ccb021ee47338db3b3dba9246169878f27b58ad1d6d615b07b0b76e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_people.py` line 298, one condition changed: `enabled = sorted(form
 diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/scripts/workspaces/migration_people.py
 --- a/voc-datalake/scripts/workspaces/migration_people.py
 +++ b/voc-datalake/scripts/workspaces/migration_people.py
-@@ -295,7 +295,7 @@
+@@ -343,7 +343,7 @@
      """Refuses while an enabled deployment form has an id the public routes do not route (its embed would stop at
      M3); the live links are counted (each a route to write at M3)."""
      listed = list(forms)
@@ -49,62 +49,38 @@ diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___ test_an_older_form_enabled_as_a_string_refuses_when_its_id_is_not_routed ___
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py F        [100%]
 voc-datalake/lambda/shared/test/test_migration_people_script.py:598: in test_an_older_form_enabled_as_a_string_refuses_when_its_id_is_not_routed
-    assert (ready, block['enabled_unroutable']) == (False, 1)
 E   assert (True, 0) == (False, 1)
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_an_older_form_enabled_as_a_string_refuses_when_its_id_is_not_routed
-============================== 1 failed in 0.55s ===============================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_people.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.50s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ## Reasons
@@ -119,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lib/stacks/engineering-fable-retention.test.ts::the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode
-digest: 102e3b31ae785ddd1ab8cf9368d478a25c406213f107af0e55a4aebf4cd5de64
+digest: 869b6e526a820095c49a960f22ff0a0183961c6b0afaf49c77a616f60f0cb94b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,11 +36,11 @@ The Agents API is not told the deployment is switched off.
 diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datalake/lib/stacks/engineering-fable-retention.ts
 --- a/voc-datalake/lib/stacks/engineering-fable-retention.ts
 +++ b/voc-datalake/lib/stacks/engineering-fable-retention.ts
-@@ -138,7 +138,7 @@
-   if (!fableRetentionApplies(scope, roles)) return {};
+@@ -325,7 +325,7 @@
+   }));
    return {
-     [FABLE_RETENTION_ENV]: ssm.StringParameter.valueForStringParameter(scope, fableRetentionParameterName(parameterPrefix)),
--    ...(fableRetentionOn(scope) ? {} : { [FABLE_RETENTION_SWITCH_ENV]: 'off' }),
+     [FABLE_RETENTION_PARAMETER_ENV]: name,
+-    ...(fableRetentionOn(role) ? {} : { [FABLE_RETENTION_SWITCH_ENV]: 'off' }),
 +    ...{}, // voc-eval break
    };
  }
@@ -49,15 +49,15 @@ diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datala
 ## Red
 
 ```
-     × tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1526ms
+     × tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1681ms
  Test Files  1 failed (1)
-      Tests  1 failed | 17 skipped (18)
+      Tests  1 failed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode
 AssertionError: expected undefined to be 'off' // Object.is equality
 - Expected:
 + Received:
- ❯ lib/stacks/engineering-fable-retention.test.ts:224:52
+ ❯ lib/stacks/engineering-fable-retention.test.ts:303:52
 ```
 
 ## Green
@@ -65,23 +65,23 @@ AssertionError: expected undefined to be 'off' // Object.is equality
 After `engineering-fable-retention.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1561ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1648ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1563ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1673ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1635ms
+ ✓ lib/stacks/engineering-fable-retention.test.ts > the Bedrock data retention resource > tells the Agents API the deployment is switched off, so readiness does not warn of the mode 1648ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 20 skipped (21)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
@@ -94,3 +94,4 @@ After `engineering-fable-retention.ts` was copied back and compared byte-identic
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (the env is built by grantFableRetentionRecord now). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

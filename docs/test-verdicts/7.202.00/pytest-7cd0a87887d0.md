@@ -1,12 +1,12 @@
 ---
 item: 7.202.00
 test: voc-datalake/lambda/shared/test/test_project_delete_record.py::test_the_finish_time_is_read_in_utc_or_not_at_all[another-zone-in-utc]
-digest: 06bdc33b6f59b762ada2fe757dc06d35edbfa01e4d6033f529ca6f8ee036b79a
+digest: e5743ef0adc480fdca5d23978b71ecacf07406dc6fb59adb02edf7f270ea9218
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The finish time is kept in its own zone, not read in UTC.
 diff --git a/voc-datalake/lambda/shared/project_delete_record.py b/voc-datalake/lambda/shared/project_delete_record.py
 --- a/voc-datalake/lambda/shared/project_delete_record.py
 +++ b/voc-datalake/lambda/shared/project_delete_record.py
-@@ -39,7 +39,7 @@
+@@ -48,7 +48,7 @@
      if at is None:
          return None
      try:
@@ -49,64 +49,40 @@ diff --git a/voc-datalake/lambda/shared/project_delete_record.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_the_finish_time_is_read_in_utc_or_not_at_all[another-zone-in-utc] ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_delete_record.py F          [100%]
 voc-datalake/lambda/shared/test/test_project_delete_record.py:113: in test_the_finish_time_is_read_in_utc_or_not_at_all
-    assert (at.isoformat() if at else None) == expected
 E   AssertionError: assert '2026-11-20T12:00:05+02:00' == '2026-11-20T10:00:05+00:00'
 E     
 E     - 2026-11-20T10:00:05+00:00
 E     ?             ^        ^
 E     + 2026-11-20T12:00:05+02:00
 E     ?             ^        ^
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_delete_record.py::test_the_finish_time_is_read_in_utc_or_not_at_all[another-zone-in-utc]
-============================== 1 failed in 0.37s ===============================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `project_delete_record.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ## Reasons
@@ -120,3 +96,4 @@ voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 - **Judged** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -83,7 +83,12 @@ from shared.feature_requests_store import requests_partition
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.github_rest import GITHUB_NUMBER
 from shared.import_runs import LIST_PK
-from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX, FEATURE_REQUESTS_LISTING_INDEX, FEEDBACK_BY_DATE_INDEX
+from shared.indexes import (
+    AGGREGATES_BY_METRIC_TYPE_INDEX,
+    AGGREGATES_BY_WORKSPACE_COUNTER_INDEX,
+    FEATURE_REQUESTS_LISTING_INDEX,
+    FEEDBACK_BY_DATE_INDEX,
+)
 from shared.library_keys import library_pk, listed_chunk_partitions
 from shared.logging import logger
 from shared.memory_partitions import memory_partitions
@@ -99,8 +104,10 @@ from shared.metric_keys import (
     SUBCATEGORY_PREFIX,
     URGENT_PK,
     USEFULNESS_METRIC_TYPE,
+    WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
     metric_type_partition,
+    workspace_counter_partition,
 )
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, release_token
@@ -744,9 +751,13 @@ def _closed_counters(ctx: Context) -> Iterator[str]:
 
 def _counter_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """Stage ``types`` first: the fixed counters, the closed families' (``_closed_counters``), and every partition
-    the ``metric_type`` index names for each fixed type, listed beside the ones the feedback pages listed; then each
-    listed partition's rows (``walk_listed``). What this cannot list (a tag or channel value no stored item holds any
-    more) expires on the counters' 90-day TTL, or stays as counts (TENETS.md D5's gaps)."""
+    the ``metric_type`` index names for each fixed type, listed beside the ones the feedback pages listed; then
+    (7.616.00, P3-3) stage ``ws``: every counter partition the aggregator wrote for the workspace, read through its
+    keys-only ``gsi2-by-workspace-counter`` index (``ws_counter`` = ``WS#{ws}#COUNTERS``), so a counter no stored item, setting
+    or metric type names any more (a free-text subcategory whose items were erased, a category an item left, rows at
+    0: counter rows carry no TTL) goes too; then each listed partition's rows (``walk_listed``). Only a row written
+    before 7.616.00 carries no ``ws_counter``: such a row the other stages miss stays as counts (TENETS.md D5's gaps)
+    until an operator's backfill sets it."""
     if cursor is None:
         note(ctx, 'counter', (*(metric_partition(ctx.scope, pk) for pk in (*_FIXED_COUNTERS, *_closed_counters(ctx))),
                               meta_partition(ctx.scope)))
@@ -754,12 +765,21 @@ def _counter_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     if cursor.get('stage') == 'types':
         index = int(cursor['i'])
         if index >= len(_METRIC_TYPES):
-            return Batch([], {'stage': 'rows', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
+            return Batch([], {'stage': 'ws', 'start': None})
         page = _page(ctx.aggregates, 'metric_type', metric_type_partition(ctx.scope, _METRIC_TYPES[index]),
                      cursor.get('start'), IndexName=AGGREGATES_BY_METRIC_TYPE_INDEX, Limit=PAGE * 5)
         note(ctx, 'counter', (str(row.get('pk')) for row in items(page) if ctx.scope.owns(row.get('pk'))))
         following = last_key(page)
         return Batch([], {'stage': 'types', 'i': index if following else index + 1, 'start': following})
+    if cursor.get('stage') == 'ws':
+        page = _page(ctx.aggregates, WORKSPACE_COUNTER_ATTRIBUTE, workspace_counter_partition(ctx.scope),
+                     cursor.get('start'), IndexName=AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, Limit=PAGE * 5)
+        # (a page holds a row per partition and day: the partitions noted once each)
+        note(ctx, 'counter', dict.fromkeys(str(row.get('pk')) for row in items(page) if ctx.scope.owns(row.get('pk'))))
+        following = last_key(page)
+        if following:
+            return Batch([], {'stage': 'ws', 'start': following})
+        return Batch([], {'stage': 'rows', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
     return walk_listed(ctx, ctx.aggregates, 'counter', cursor)
 
 
@@ -1921,7 +1941,7 @@ SWEEPS: Final = (
     Sweep('feedback', 'feedback', _feedback_pages, delete_keys(lambda ctx: ctx.feedback),
           tombstone=_tombstone_feedback, note=_note_counters, grants=('feedback', 'aggregates', 'tombstones')),
     Sweep('counters', 'aggregates', _counter_pages, delete_keys(lambda ctx: ctx.aggregates),
-          grants=('aggregates', 'metricTypeIndex')),
+          grants=('aggregates', 'metricTypeIndex', 'workspaceCounterIndex')),
     *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
                                  'prototype_pins', 'feedback_forms')),
     owner_list_sweep('import_runs', OWNER_LISTS['import_runs']),

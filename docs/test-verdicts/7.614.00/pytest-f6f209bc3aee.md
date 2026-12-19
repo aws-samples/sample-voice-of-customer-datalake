@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
-digest: 5b8696975837bbf73300e57171a783146e52a9e2ee1c649cb13d1c6b0b79a3c0
+digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ The code reads the retention under another variable than the stack sets.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
-@@ -52,7 +52,7 @@
- #: ``harness_switch.FABLE_RETENTION_ENV``). Any other mode, or none recorded, refuses it by name (``needs_retention``).
+@@ -75,7 +75,7 @@
  RETENTION_MODE: Final = 'aws_review'
- #: (7.614.00) The environment variable the recorded mode comes in (the retention resource's read-back).
+ #: (7.614.00) The environment variable the recorded mode comes in (the retention resource's read-back); the Agents API
+ #: (7.616.00) has its parameter's name instead and reads it per request (``retention_record.py``).
 -FABLE_RETENTION_ENV: Final = 'ENGINEERING_FABLE_RETENTION'
 +FABLE_RETENTION_ENV: Final = 'ENGINEERING_FABLE_RETENTION_MODE'  # voc-eval break
  #: (7.614.00) The record's mark of an Update whose put was refused (``<mode>;put-refused=<code>``: the retention
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py b/v
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:175: in test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:150: in test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
 E   assert "FABLE_RETENTION_ENV = 'ENGINEERING_FABLE_RETENTION_MODE'" in "/**\n * (7.614.00) The Bedrock data retention resource, in the engineering runtime's stack (VocProcessingStack, with\...ion] of said) {\n    new cdk.CfnOutput(scope, id, { value: resource.getAttString(attribute), description });\n  }\n}\n"
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_env_name_and_the_model_id_are_the_same_in_the_stack_and_the_code
 ========================= 1 failed, 1 warning in 0.20s =========================
@@ -71,7 +71,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
@@ -90,3 +90,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

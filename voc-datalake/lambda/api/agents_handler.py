@@ -129,6 +129,7 @@ from shared import (
     agent_run_decisions,
     agent_run_resume,
     agent_seed,
+    agents_engineering_judgement_routes,
     agents_engineering_kiro_routes,
     agents_engineering_knowledge_routes,
     agents_engineering_learn_routes,
@@ -2061,7 +2062,7 @@ def _readiness_ssm_client() -> Any:
 def _readiness_settings() -> Any:
     """The deployment's settings the checks read: its environment, each role's card model (the templates), and since
     7.58.00 each role's model choice (the Registry's; one the row cannot say is left out, logged)."""
-    from engineering.model_choices import deployment_choices
+    from engineering.model_choices import deployment_choices, request_env
     from engineering.readiness_aws import settings_from_environment
     from engineering.settings import read_role_models
     from engineering.skills.templates import bundled
@@ -2072,8 +2073,9 @@ def _readiness_settings() -> Any:
     except (ClientError, BotoCoreError):
         logger.exception('engineering readiness: the roles\' model choices could not be read')
         stored = {}
+    # (7.616.00: the Fable retention record read for this request, model_choices.request_env)
     return settings_from_environment(templates.card_models(), os.environ.get('AWS_REGION', ''),
-                                     deployment_choices(stored))
+                                     deployment_choices(stored), env=request_env())
 
 
 def _readiness(subject: Any, *, required_only: bool = False, ports: Any = None) -> Any:
@@ -2332,6 +2334,9 @@ app.include_router(agents_engineering_token_routes.app)
 # The Kiro API key, stored write-only in Secrets Manager (7.615.00, PUT/DELETE …/kiro-key and GET …/kiro:
 # shared/agents_engineering_kiro_routes.py), before /agents/engineering/<run_id>.
 app.include_router(agents_engineering_kiro_routes.app)
+# "Use Fable for the judgement seats" (7.616.00, GET/PUT …/judgement-fable: shared/agents_engineering_judgement_routes.py),
+# before /agents/engineering/<run_id>.
+app.include_router(agents_engineering_judgement_routes.app)
 
 
 # The repository connections (engineering/connectors/connections.py; docs/autonomous-engineering.md, "Repository

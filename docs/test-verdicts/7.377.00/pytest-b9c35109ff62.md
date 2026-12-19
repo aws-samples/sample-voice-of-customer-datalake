@@ -1,12 +1,12 @@
 ---
 item: 7.377.00
 test: voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_completed_run_that_recorded_an_error_leaves_the_file_waiting
-digest: 57c937366720cfc747a688a1145263362269d895f28683a8b155eee72dbddbe9
+digest: 96c6c5b7a010dbe5437bbed26c0ea1392ec7573dc8b1b8da549e014d5afd272e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A completed run that recorded an error is taken as a clean import.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -795,7 +795,7 @@
+@@ -903,7 +903,7 @@
          uri, started = str(row.get('raw_s3_key') or ''), _parsed(row.get('started_at'))
          if not uri.startswith(location) or started is None:
              continue
@@ -54,21 +54,15 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py F       [100%]
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py:107: in test_a_completed_run_that_recorded_an_error_leaves_the_file_waiting
 E   AssertionError: assert 0 == 1
-E    +  where 0 = _waiting(<module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>, <shared.test.test_migration_import_waiting._Bucket object at 0xe0bbb0e278c0>, dynamodb.Table(name='voc-aggregates'))
-E    +    where <shared.test.test_migration_import_waiting._Bucket object at 0xe0bbb0e278c0> = _Bucket({'reviews/a.csv': datetime.datetime(2026, 12, 4, 9, 0, tzinfo=datetime.timezone.utc)})
+E    +  where 0 = _waiting(<module 'migration_quiet' from 'voc-datalake/scripts/workspaces/migration_quiet.py'>, <shared.test.test_migration_import_waiting._Bucket object at 0xfce91dfc6900>, dynamodb.Table(name='voc-aggregates'))
+E    +    where <shared.test.test_migration_import_waiting._Bucket object at 0xfce91dfc6900> = _Bucket({'reviews/a.csv': datetime.datetime(2026, 12, 4, 9, 0, tzinfo=datetime.timezone.utc)})
 FAILED voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_completed_run_that_recorded_an_error_leaves_the_file_waiting
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
 
 After `migration_quiet.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
-```
 
 ```
 collected 1 item
@@ -82,7 +76,11 @@ voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
 ========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.377.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.377.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

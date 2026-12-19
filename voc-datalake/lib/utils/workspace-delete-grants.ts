@@ -88,7 +88,7 @@
  * Reserved: MCP tokens, once phase 3 pins one to a workspace (sweeps.py says so).
  */
 export type DeleteGrant =
-  | 'aggregates' | 'metricTypeIndex' | 'tombstones' | 'exportJobs' | 'feedback'
+  | 'aggregates' | 'metricTypeIndex' | 'workspaceCounterIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
   | 'docshares' | 'participants' | 'participantTokens' | 'conversations' | 'agents' | 'engineering'
   | 'engineeringAgents'
@@ -98,7 +98,7 @@ export type DeleteGrant =
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
   credentials: ['credentials', 'aggregates'],
   feedback: ['feedback', 'aggregates', 'tombstones'],
-  counters: ['aggregates', 'metricTypeIndex'],
+  counters: ['aggregates', 'metricTypeIndex', 'workspaceCounterIndex'],
   source_runs: ['aggregates'],
   failures: ['aggregates'],
   circuits: ['aggregates'],

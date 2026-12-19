@@ -4,7 +4,8 @@
  *
  * - Agents (`/agents/registry`): every role's card and the cards made from a skill (RegistryCards.tsx), for a scope
  *   (`?connection=`: the shared skills, or one connection's head); a card opens its page (`/agents/registry/<card>`,
- *   AgentCardDetail.tsx). **Create from a skill** makes one (CreateCardSheet.tsx, on the side sheet).
+ *   AgentCardDetail.tsx). **Create from a skill** makes one (CreateCardSheet.tsx, on the side sheet). Above them,
+ *   (7.616.00) **Use Fable for the judgement seats** (JudgementFableSetting.tsx).
  * - Quality gates (`/agents/registry/gates`): the gate packs with their steps, tools and briefs (QualityGates.tsx); a
  *   brief opens on a page of its own (`/agents/registry/gates/briefs/<id>`, GateBrief.tsx).
  *
@@ -26,6 +27,7 @@ import { ScopePicker } from '../ScopePicker'
 import { AgentCardDetail } from './AgentCardDetail'
 import { CreateCardSheet } from './CreateCardSheet'
 import { GateBriefPage } from './GateBrief'
+import { JudgementFableSetting } from './JudgementFableSetting'
 import { QualityGates } from './QualityGates'
 import { RegistryCards } from './RegistryCards'
 import { useRegistryList } from './useRegistryList'
@@ -39,7 +41,12 @@ function CardsView({ connection, search, onCreate }: Readonly<{ connection: stri
   if (read.isError || read.data === undefined) {
     return <LoadFailed message={t('registry.failed')} onRetry={() => void read.refetch()} retrying={read.isFetching} />
   }
-  return <RegistryCards cards={read.data} search={search} onCreate={onCreate} />
+  return (
+    <>
+      <JudgementFableSetting />
+      <RegistryCards cards={read.data} search={search} onCreate={onCreate} />
+    </>
+  )
 }
 
 /** The place's body: the cards, one card, the quality gates or one brief. */

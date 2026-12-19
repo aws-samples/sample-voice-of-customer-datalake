@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read
-digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
+digest: 42716053eecab2f61d37e960266ef00d3cd63ae817f127a2677cf74378956c77
 verdict: ACCEPT
-evaluator: voc-eval/158
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 3d986600e
-tree: cc513ce5cfb93fe7455719f43b622c70db514af7
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,21 +36,20 @@ A run sends a 7-day window, not the browser's 14.
 diff --git a/voc-datalake/lambda/stream/src/evals/runner.ts b/voc-datalake/lambda/stream/src/evals/runner.ts
 --- a/voc-datalake/lambda/stream/src/evals/runner.ts
 +++ b/voc-datalake/lambda/stream/src/evals/runner.ts
-@@ -90,7 +90,7 @@
+@@ -100,7 +100,7 @@
  
  /** The window the browser sends a person who has not picked one (frontend/src/store/timeRanges.ts DEFAULT_TIME_RANGE,
-  *  '14d', by import date as it sends it): with none, the prompt would say 7 days while the tools read 30. */
+  *  '14d', by import date as it sends it); with none, the prompt and the tools take DEFAULT_WINDOW_DAYS, also 14. */
 -const PAGE_WINDOW_DAYS = 14;
 +const PAGE_WINDOW_DAYS = 7;
  
  interface CollectedCall { name: string; args: string; result: string | undefined }
- 
 ```
 
 ## Red
 
 ```
-     × is the one the browser sends a new person (14 days): the model is told the window its tools read 62ms
+     × is the one the browser sends a new person (14 days): the model is told the window its tools read 31ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read
@@ -61,29 +60,27 @@ AssertionError: expected [ false, false ] to strictly equal [ true, true ]
 -   true,
 +   false,
 +   false,
- ❯ src/evals/account.test.ts:285:8
+ ❯ src/evals/account.test.ts:290:8
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `runner.ts` was copied back and compared byte-identical to the staged file:
-
-```
- ✓ src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read 30ms
- Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
-```
-
-```
- ✓ src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read 25ms
- Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
-```
+After `runner.ts` was copied back and compared byte-identical, three runs:
 
 ```
  ✓ src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read 24ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read 17ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/evals/account.test.ts > the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read 26ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
@@ -97,3 +94,4 @@ After `runner.ts` was copied back and compared byte-identical to the staged file
 - **Fails on the break.** With the break (a run sends a 7-day window, not the browser's 14), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

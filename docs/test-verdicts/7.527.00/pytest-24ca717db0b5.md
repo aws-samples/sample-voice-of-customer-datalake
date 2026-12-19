@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discards_tombstones_are_voc_retentions_own_d4_record
-digest: e480053d213f2722b2ae785f14cbb5fb5bfd9a4394add968a93f0ff2575aa197
+digest: 06d73fe5302a541672b1eded17d9f20ed7662710b6ca6ca77826c481cc883360
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,13 @@ A discard's tombstones lose the request's legal basis.
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -673,7 +673,7 @@
- def _record(ctx: Context, store: str) -> dict[str, Any]:
-     """What every tombstone of this job carries: no content, the job, the basis, the time."""
+@@ -684,7 +684,7 @@
+     after it as before it; voc-retention's record carries the same field for every store, jobs/retention/copies.py:
+     a memory's tombstone carries it too, though the processor reads only the feedback stores')."""
      return {'store': store, 'mode': MODE, 'run_id': _run_id(ctx),
--            'legal_basis': str(ctx.job.get('legal_basis') or ''), 'deleted_at': ctx.now().isoformat()}
-+            'legal_basis': '', 'deleted_at': ctx.now().isoformat()}  # voc-eval3 break
- 
- 
- def _tombstone_each(ctx: Context, kind_and_ids: Iterable[tuple[str, str, Mapping[str, Any]]]) -> int:
+-            'legal_basis': str(ctx.job.get('legal_basis') or ''), 'deleted_at': ctx.now().isoformat(),
++            'legal_basis': '', 'deleted_at': ctx.now().isoformat(),  # voc-eval break
+             'kind': erased_items.KIND_REQUEST}
 ```
 
 ## Red
@@ -58,7 +56,7 @@ E
 E     At index 0 diff: '' != 'Customer contract ended (ticket 4512)'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discards_tombstones_are_voc_retentions_own_d4_record
-========================= 1 failed, 1 warning in 3.90s =========================
+========================= 1 failed, 1 warning in 3.75s =========================
 ```
 
 ## Green
@@ -68,22 +66,20 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 4.35s =========================
+========================= 1 passed, 1 warning in 3.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 4.42s =========================
+========================= 1 passed, 1 warning in 3.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 4.02s =========================
+========================= 1 passed, 1 warning in 3.69s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +93,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (the record gained a field after the time). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.295.00
 test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_deployments_admins_group_ends_no_one_elses_session_in_a_workspace
-digest: 9059af6c3b539d4c057a6b7c3018efa01e3fede1098ee0bd2d91e8fede85e89f
+digest: 0ee3db9537909d3cbe7cb2e2491ced0162d86b93591e66ce746e9e052e9ffa0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -43,8 +43,6 @@ diff --git a/voc-datalake/lambda/shared/voice_session_routes.py b/voc-datalake/l
 -                               ends_any=lambda: admin_bypass(caller, scope.membership))
 +                               ends_any=lambda: admin_bypass(caller, None))
      return Response(status_code=202, content_type=content_types.APPLICATION_JSON, body=json.dumps(ended))
- 
- 
 ```
 
 ## Red
@@ -55,7 +53,7 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py F            [100%]
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py:479: in test_the_deployments_admins_group_ends_no_one_elses_session_in_a_workspace
 E   assert 202 == 403
 FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_deployments_admins_group_ends_no_one_elses_session_in_a_workspace
-========================= 1 failed, 1 warning in 0.96s =========================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
@@ -65,22 +63,20 @@ After `voice_session_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +90,4 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.295.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

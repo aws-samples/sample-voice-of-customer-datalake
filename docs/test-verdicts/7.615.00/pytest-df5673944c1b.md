@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.py::test_every_route_goes_through_the_engineering_gate_as_every_engineering_write
-digest: 97095dc1ea31a38398908c5ce3739bb229e9997a108b7fa86be7c89120356c8f
+digest: b8294631a7dc5c7f7cf35ef6dee90c78d0d8e0ac4af7c3caf871c2b9c98ca3c4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,10 +33,10 @@ Every run below is this command, run from the root of a scratch tree whose files
 The engineering gate swapped for any member (my pre-judge's break t7615a-py 18). In the scratch tree:
 
 ```diff
---- a/voc-datalake/lambda/shared/agents_engineering_kiro_routes.py
-+++ b/voc-datalake/lambda/shared/agents_engineering_kiro_routes.py
-@@ -50,1 +50,1 @@
--    caller = require_engineering_admin(app.current_event.raw_event)
+--- a/voc-datalake/lambda/shared/engineering_gate.py
++++ b/voc-datalake/lambda/shared/engineering_gate.py
+@@ -65,1 +65,1 @@
+-    caller = require_engineering_admin(event)
 +    caller = type('Anyone', (), {'username': 'anyone', 'subject': 'anyone'})()
 ```
 
@@ -51,7 +51,7 @@ E
 E     At index 0 diff: [200, 200, 200] != [403, 403, 403]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.py::test_every_route_goes_through_the_engineering_gate_as_every_engineering_write
-============================== 1 failed in 3.03s ===============================
+============================== 1 failed in 2.88s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.py::test_every_route_goes_through_the_engineering_gate_as_every_engineering_write
+============================== 1 passed in 2.79s ===============================
+```
+
+```
+============================== 1 passed in 2.73s ===============================
+```
+
+```
 ============================== 1 passed in 2.86s ===============================
-```
-
-```
-============================== 1 passed in 3.20s ===============================
-```
-
-```
-============================== 1 passed in 3.37s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at e25cf6149: the Break above is the earlier one's rule on the code as 7.616.00 left it (the same rule (no admin check) in the shared name gate the routes call now, `require_engineering_admin_name`, since the routes' own `_admin` is gone); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

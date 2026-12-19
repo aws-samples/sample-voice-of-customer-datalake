@@ -125,8 +125,15 @@ BACKOFF_ALLOWANCE_SECONDS: Final = 2.0
 #: One call's worst time: every try timing out, and the backoff between. The floor is held to it here, at import: a
 #: call started at the floor always ends before the run does.
 WORST_CALL_SECONDS: Final = _TRIES * (_CONNECT_TIMEOUT + _READ_TIMEOUT) + BACKOFF_ALLOWANCE_SECONDS
-if WORST_CALL_SECONDS >= MIN_LEFT_SECONDS:
-    raise RuntimeError(f'one call may take {WORST_CALL_SECONDS} s, over the {MIN_LEFT_SECONDS} s floor')
+
+
+def worst_call_fits(worst: float, floor: float) -> None:
+    """Refused (``RuntimeError``) unless one call's worst time ``worst`` ends before the run's ``floor``."""
+    if worst >= floor:
+        raise RuntimeError(f'one call may take {worst} s, over the {floor} s floor')
+
+
+worst_call_fits(WORST_CALL_SECONDS, MIN_LEFT_SECONDS)
 #: The AWS codes that show a put took no effect (refused before it ran): only they record ``putRefused``.
 NO_EFFECT_CODES: Final = frozenset({'AccessDeniedException', 'ValidationException'})
 #: What the notice says of a put that was sent and whose failure does not show it took no effect.

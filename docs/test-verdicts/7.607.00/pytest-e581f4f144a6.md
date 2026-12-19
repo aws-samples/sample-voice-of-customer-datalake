@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_every_request_is_the_one_before_it_with_turns_appended
-digest: 20cb6ad875ba489df640f53269935853128cddbaaab83c3716e908b883ff8966
+digest: 5a358a2d5cca8a25f42db684fa6166ae320473a402d0b06e70fbb7f1a31e61b5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Each request's system prompt names its turn, so the system prompt changes betwee
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py
-@@ -306,1 +306,1 @@
+@@ -316,1 +316,1 @@
 -                                           system=[{'text': system_prompt(session.context, session.tools.skill)}],
 +                                           system=[{'text': system_prompt(session.context, session.tools.skill) + f' (turn {turn})'}],  # voc-eval2 break
 ```
@@ -44,7 +44,7 @@ Each request's system prompt names its turn, so the system prompt changes betwee
 
 ```
 _________ test_every_request_is_the_one_before_it_with_turns_appended __________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:153: in test_every_request_is_the_one_before_it_with_turns_appended
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:179: in test_every_request_is_the_one_before_it_with_turns_appended
     assert after['system'] == before['system']
 E   AssertionError: assert [{'text': '# ...t. (turn 1)'}] == [{'text': '# ...t. (turn 0)'}]
 E     
@@ -52,7 +52,7 @@ E     At index 0 diff: {'text': '# Platform rules\n\nThese rules come with every
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_every_request_is_the_one_before_it_with_turns_appended
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_every_request_is_the_one_before_it_with_turns_appended
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

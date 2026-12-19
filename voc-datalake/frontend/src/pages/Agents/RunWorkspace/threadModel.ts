@@ -47,8 +47,8 @@ export type ItemLook = 'said' | 'thought' | 'tool' | 'folded' | 'message' | 'ste
 /**
  * An item's look: the agent's words (Markdown), its thinking (collapsed), a tool call (one line), the harness's
  * messages to the model (folded: the task and the platform's notes, ACP's user message chunks), the conversation's
- * messages, a person's steering, or a run event on one line (gate, finding, signal, checkpoint, crash, end). An
- * unknown kind reads as an event, by its name.
+ * messages, a person's steering, or a run event on one line (gate, finding, signal, checkpoint, crash, end, and since
+ * 7.616.00 fallback). An unknown kind reads as an event, by its name.
  */
 export function lookOf(item: ThreadItem): ItemLook {
   switch (item.kind) {

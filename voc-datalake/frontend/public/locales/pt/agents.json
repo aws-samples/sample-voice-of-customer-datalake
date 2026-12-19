@@ -1868,7 +1868,11 @@
       "for": "há {{age}}",
       "ago": "há {{age}}",
       "started": "Começou",
-      "microvmTime": "{{seconds, number}} s de MicroVM"
+      "microvmTime": "{{seconds, number}} s de MicroVM",
+      "modelFallback": {
+        "refusal": "{{from}} recusou, a certa altura, continuar a tarefa desta sessão, por isso a sessão continuou com {{to}} a partir dali, numa conversa nova a partir das suas notas; uma continuação começa de novo com {{from}}. Os tokens dos dois modelos estão na aba {{cost}}.",
+        "retention_mode": "O Bedrock recusou {{from}} em parte desta sessão por causa da retenção de dados da conta, por isso a sessão continuou com {{to}} a partir dali, numa conversa nova a partir das suas notas; uma continuação começa de novo com {{from}}. A retenção da conta pode ter mudado desde que a última implantação registrou aws_review: {{page}} → {{tab}} → {{setUp}} ou {{changeSetup}} → {{readiness}} mostra o modo registrado e como lê-lo de novo."
+      }
     },
     "noAgents": "Ainda nenhum agente começou.",
     "noTasks": "O quadro ainda não tem tarefas.",
@@ -2228,7 +2232,8 @@
         "signal": "Sinal",
         "checkpoint": "Ponto de controle",
         "crash": "Travamento",
-        "end": "Fim"
+        "end": "Fim",
+        "fallback": "Troca de modelo"
       },
       "tool": {
         "event": "A chamada",
@@ -2331,7 +2336,10 @@
         "resume": "Retomada como a execução",
         "restart": "Reiniciada como a execução"
       },
-      "model": "Modelo desta execução: {{model}} (todos os papéis)"
+      "model": "Modelo desta execução: {{model}} (todos os papéis)",
+      "modelFallback_one": "{{count, number}} sessão continuou com outro modelo em parte do seu trabalho: {{agents}}",
+      "modelFallback_many": "{{count, number}} sessões continuaram com outro modelo em parte do seu trabalho: {{agents}}",
+      "modelFallback_other": "{{count, number}} sessões continuaram com outro modelo em parte do seu trabalho: {{agents}}"
     },
     "inspector": {
       "label": "Inspetor",
@@ -2865,6 +2873,19 @@
     }
   },
   "registry": {
+    "judgementFable": {
+      "title": "Fable para as funções de avaliação",
+      "description": "As seis funções de avaliação (o coordenador, o caçador, os revisores do plano, do commit e do pull request e a aprovação final) usam o Opus 5.5. Ativado, passam a usar o Fable 5.2 onde esta implementação o permitir: no ambiente nativo quando a retenção de dados da conta o permitir, e no Kiro quando a lista de modelos da chave incluir um modelo Fable. A escolha de modelo própria de uma função continua a prevalecer.",
+      "label": "Usar o Fable nas funções de avaliação",
+      "seats": "O que faz em cada função",
+      "seatNative": "usa o Fable 5.2 no ambiente nativo",
+      "seatKiro": "usa {{model}} no Kiro",
+      "seatKeeps": "mantém o seu modelo: {{reason}}",
+      "turnedOn": "Ativado por {{who}} em {{when}}",
+      "turnedOff": "Desativado por {{who}} em {{when}}",
+      "failed": "Não foi possível guardar a definição. Tente novamente.",
+      "unread": "Não foi possível ler a definição das funções de avaliação."
+    },
     "hint": "Cada agente é um cartão: um papel sobre uma das suas versões de habilidade, com o seu modelo, ferramentas, limites, entradas e saídas. Crie um cartão a partir de uma versão de habilidade aceite para lhe dar um nome e um propósito.",
     "notAvailable": "O Registo é para administradores, onde os agentes de engenharia estão ativos.",
     "loading": "A carregar o Registo…",

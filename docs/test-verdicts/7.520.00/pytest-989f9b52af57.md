@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_erasure_by_email_finds_the_copies_through_defaults_listing
-digest: 3e61e5265851f2605ee3cae19fcb4fd74db2b3756d862ebb74e9bd73e40bcadd
+digest: 87abaebb559d067aacfffc3b5bfddba5a36f4cb073e41da2e4f18005208dbf9f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -34,13 +34,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A copy loses an attribute. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:
+A copy loses an attribute. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_feature_boards.py b/voc-datalake/scripts/workspaces/migration_feature_boards.py
 --- a/voc-datalake/scripts/workspaces/migration_feature_boards.py
 +++ b/voc-datalake/scripts/workspaces/migration_feature_boards.py
-@@ -165,7 +165,7 @@
+@@ -161,7 +161,7 @@
          raise Refused(NOT_ITS_LISTING)
      if {'pk': item['pk'], 'sk': item['sk']} != key:
          raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
@@ -62,7 +62,7 @@ E
 E     Right contains one more item: 'META'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_erasure_by_email_finds_the_copies_through_defaults_listing
-========================= 1 failed, 1 warning in 1.22s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -72,22 +72,20 @@ After `migration_feature_boards.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d), for its own evaluator, voc-eval2: train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

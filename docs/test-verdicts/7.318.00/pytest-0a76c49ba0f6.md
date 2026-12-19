@@ -1,12 +1,12 @@
 ---
 item: 7.318.00
 test: voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_the_deltas_rewrite_moves_nothing_and_an_edit_of_a_copy_rebuckets
-digest: 1af3f2615bce75b1b0bb463a7727043530fedc8bdc4fc9ac0b43bf1089974776
+digest: 7be8dcf9e2a12dba34758fafc37c5235b153270ee8bab3b487f4e8ccd368206d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 53ac56bdd
-tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E     Differing items:
 E     {'results': [{'status': 'skipped', 'reason': "the migration's own write"}]} != {'results': [{'status': 'success'}]}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_the_deltas_rewrite_moves_nothing_and_an_edit_of_a_copy_rebuckets
-========================= 1 failed, 1 warning in 0.63s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -66,22 +66,20 @@ After `migration_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
 - **Recorded again** by voc-eval/230 after the carry's landing fix (at 6c53138ce): the aggregator's moto world with the dedupe table became one helper, `aggregator_fixtures.moto_aggregates_with_dedupe`, which moved the test's digest. Same tests and tables; the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.318.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 53ac56bdd, tree 156bc207): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_every_reviewer_route_answers_the_link_gone_404_once_the_project_is_deleted[reply]
-digest: 7e4522d9105a6569b6e6a8431f05abc4ef198496314e798e0b32ed3162cfc613
+digest: 4b904d529182616cf1fcd638a978d18fe0f25bc4abc2f90c3e4c649cbd15d99e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
-index bab6c5cf2..9dec1990c 100644
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1772,7 +1772,7 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
+@@ -1780,7 +1780,7 @@
      # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
      # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
      # before the documents that name a series go with the partition below.
@@ -47,10 +46,9 @@ index bab6c5cf2..9dec1990c 100644
      # reads them again.
      _delete_project_participant_links(participants, project_id, workspace=workspace)
 diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake/lambda/shared/document_review_routes.py
-index d275ac711..65121207d 100644
 --- a/voc-datalake/lambda/shared/document_review_routes.py
 +++ b/voc-datalake/lambda/shared/document_review_routes.py
-@@ -347,7 +347,7 @@ def reply_review_comment(share_id: str, comment_id: str):
+@@ -348,7 +348,7 @@
      replies into the deleted series)."""
      viewer, share, workspace = _reviewer_writing(share_id)
      text = comments.validate_reply(json_object_body(app))
@@ -63,79 +61,38 @@ index d275ac711..65121207d 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_every_reviewer_route_answers_the_link_gone_404_once_the_project_is_deleted[reply] _
+collected 1 item
+voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
 voc-datalake/lambda/api/test/test_project_delete_review_links.py:87: in test_every_reviewer_route_answers_the_link_gone_404_once_the_project_is_deleted
-    assert (response['statusCode'], answer) == (404, LINK_GONE)
 E   AssertionError: assert (200, {'threa...on': 2, ...}}) == (404, {'succe... turned off'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-11 12:00:00,618+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273665773979696'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,619+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","cpu_ms":13.4,"wall_ms":13.4,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
-{"_aws":{"Timestamp":1796990400619,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273665773979696'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","cpu_ms":11.7,"wall_ms":11.7,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log setup ------------------------------
-INFO     test-voc-api:projects_handler.py:6104 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:projects_handler.py:6104 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-11 12:00:00,651+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273665773979696'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,651+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273665813894480'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273665773980032'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273665773980368'>","cpu_ms":9.5,"wall_ms":9.5,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6104 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_every_reviewer_route_answers_the_link_gone_404_once_the_project_is_deleted[reply]
-============================== 1 failed in 0.74s ===============================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `projects.py`, `document_review_routes.py` were copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-
-============================== 1 passed in 0.71s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-
-============================== 1 passed in 0.69s ===============================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-
-============================== 1 passed in 0.69s ===============================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ## Reasons
@@ -152,3 +109,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its Break's own changed lines refitted where only their context moved, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

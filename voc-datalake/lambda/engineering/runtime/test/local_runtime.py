@@ -113,7 +113,8 @@ class LocalAgentRuntime:
 
     def status(self, vm: RuntimeSession) -> AgentStatus:
         report = self._running(vm).runner.status()
-        return AgentStatus(step=report['step'], recent_tools=tuple(report['recent_tools']), tokens=report['tokens'])
+        return AgentStatus(step=report['step'], recent_tools=tuple(report['recent_tools']), tokens=report['tokens'],
+                           model_fallback=report.get('model_fallback'))
 
 
 def close_sockets(runner: Runner) -> None:

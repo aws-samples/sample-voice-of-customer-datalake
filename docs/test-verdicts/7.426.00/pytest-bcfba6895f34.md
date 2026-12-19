@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-digest: 5fb2f9fa575a9cbc128f1a1df5a67fbdd89c13c4868fb283016f318c13195777
+digest: a8a8403e4df9247ede773613f90883e3f319858e0ada94efc4ad31dc7a5c8440
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 _____ test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause _____
 <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py:128: in test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
     assert not [row for row in rows if 'trial' in row]
-E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M9ZBJGZHCEHD9MKFTHWAKMT1', 'workspace_id': 'ws_01M9ZBJGZHCEHD9MKFTHWAKMT1', ...: 'Default', ...}, {'pk': 'WS#ws_01M9ZBJGZHCEHD9MKFTHWAKMT1', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
+E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01MA72RPP71HV4V0V8TS1FRV7G', 'workspace_id': 'ws_01MA72RPP71HV4V0V8TS1FRV7G', ...: 'Default', ...}, {'pk': 'WS#ws_01MA72RPP71HV4V0V8TS1FRV7G', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 1.62s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_rules.p
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.426.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

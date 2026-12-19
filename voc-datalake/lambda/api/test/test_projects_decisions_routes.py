@@ -34,6 +34,7 @@ class TestDecisionRoutes:
     def test_pursue_starts_a_prfaq_job_with_the_decision_as_reference(self, api_gateway_event, lambda_context):
         with patch('shared.decision_records.stored_decision', return_value=DECISION), \
                 patch('shared.decision_records.record_seeded_prfaq') as record, \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async'):
             response, body = _call(api_gateway_event, lambda_context, 'POST', '/decisions/doc_1/pursue')

@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_support_given_after_m2_and_erased_is_copied_under_its_new_key
-digest: 3e61e5265851f2605ee3cae19fcb4fd74db2b3756d862ebb74e9bd73e40bcadd
+digest: 87abaebb559d067aacfffc3b5bfddba5a36f4cb073e41da2e4f18005208dbf9f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:651: in test_a_support_given_after_m2_and_erased_is_copied_under_its_new_key
-E   AssertionError: {'status': 'refused', 'step': 'feature-boards', 'applied': True, 'checked_at': '2026-12-16T12:00:01.203308+00:00', ...}
+E   AssertionError: {'status': 'refused', 'step': 'feature-boards', 'applied': True, 'checked_at': '2026-12-19T12:00:00.957132+00:00', ...}
 E   assert ('refused', N...mily_differs') == ('ready', 'copied', None)
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_support_given_after_m2_and_erased_is_copied_under_its_new_key
-========================= 1 failed, 1 warning in 1.31s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
@@ -67,22 +67,20 @@ After `boards_rekey.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.36s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.33s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.32s =========================
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +88,4 @@ kim's +1 is given after M2 (default holds no copy of it), then erased by its own
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.535.00, after its REJECT (voc-eval3/1): 7.560.00 (75e92aa4a) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

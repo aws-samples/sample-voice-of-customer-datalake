@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_the_product_reports_work_reads_and_saves_in_its_workspace
-digest: 8096f6ee2893b0a435612d32ac3ddcff5b526a6dd523ef86bbbce24e56ee2a10
+digest: 67b01f7d2ac209a563bec0c85c2a59381b9a6bd9a09b173556fa1992a4b19144
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The product report's prompt takes the deployment's project's product context and
 diff --git a/voc-datalake/lambda/api/product_context.py b/voc-datalake/lambda/api/product_context.py
 --- a/voc-datalake/lambda/api/product_context.py
 +++ b/voc-datalake/lambda/api/product_context.py
-@@ -794,7 +794,7 @@
+@@ -798,7 +798,7 @@
              'Add at least one product context field or upload an internal document before generating a report.'
          )
  
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/product_context.py b/voc-datalake/lambda/ap
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_generator_routes_workspace.py:242: in test_the_product_reports_work_reads_and_saves_in_its_workspace
+voc-datalake/lambda/api/test/test_generator_routes_workspace.py:365: in test_the_product_reports_work_reads_and_saves_in_its_workspace
 E   AssertionError: assert [] == ['alderbrook']
 E     
 E     Right contains one more item: 'alderbrook'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_the_product_reports_work_reads_and_saves_in_its_workspace
-========================= 1 failed, 1 warning in 0.92s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `product_context.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +96,4 @@ voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

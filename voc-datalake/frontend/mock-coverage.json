@@ -5768,6 +5768,29 @@
     ]
   },
   {
+    "file": "api/engineeringJudgementApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/judgement-fable'",
+    "probes": [
+      {
+        "path": "/agents/engineering/judgement-fable"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringJudgementApi.ts",
+    "method": "PUT",
+    "call": "'/agents/engineering/judgement-fable'",
+    "probes": [
+      {
+        "path": "/agents/engineering/judgement-fable",
+        "body": {
+          "on": true
+        }
+      }
+    ]
+  },
+  {
     "file": "api/engineeringKiroApi.ts",
     "method": "POST",
     "call": "'/agents/engineering/kiro/refresh'",

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_switched_off_a_read_that_fails_records_unknown_and_never_fails_the_deploy[broken0]
-digest: 48cdd9fb1dcc6af5405d248d74e5063fa8c86d89549f853f88134bafbc4315bf
+digest: de16db72a4ebfc305eac5b168ae410275876ab2fa2b9c81beac1f7741700d6e1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The switch off still sets the mode.
 diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 --- a/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
 +++ b/voc-datalake/lambda/custom_resources/fable_retention/fable_retention.py
-@@ -563,7 +563,7 @@
+@@ -570,7 +570,7 @@
      for an optional model, and a rollback can never stick); its notice says only what is known
      (``_failure_notice``), its agreement is ``NOT_TRIED`` and its ``put`` is ``unknown`` when a sent put may have
      taken effect."""
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/custom_resources/fable_retention/fable_retentio
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py F      [100%]
-voc-datalake/lambda/custom_resources/test/test_fable_retention.py:247: in test_switched_off_a_read_that_fails_records_unknown_and_never_fails_the_deploy
-E   assert 'Switched off, the mode could not be read' in "WARNING  root:fable_retention.py:575 Not done, recorded as 'unknown' (AwsRefused: reading the account's Bedrock data ...neeringFableRetention=false to only read it. Or deploy with -c engineeringFableRetention=false to stop the attempt.)\n"
-E    +  where "WARNING  root:fable_retention.py:575 Not done, recorded as 'unknown' (AwsRefused: reading the account's Bedrock data ...neeringFableRetention=false to only read it. Or deploy with -c engineeringFableRetention=false to stop the attempt.)\n" = <_pytest.logging.LogCaptureFixture object at 0xf1013b4c5d30>.text
+voc-datalake/lambda/custom_resources/test/test_fable_retention.py:249: in test_switched_off_a_read_that_fails_records_unknown_and_never_fails_the_deploy
+E   assert 'Switched off, the mode could not be read' in "WARNING  root:fable_retention.py:582 Not done, recorded as 'unknown' (AwsRefused: reading the account's Bedrock data ...neeringFableRetention=false to only read it. Or deploy with -c engineeringFableRetention=false to stop the attempt.)\n"
+E    +  where "WARNING  root:fable_retention.py:582 Not done, recorded as 'unknown' (AwsRefused: reading the account's Bedrock data ...neeringFableRetention=false to only read it. Or deploy with -c engineeringFableRetention=false to stop the attempt.)\n" = <_pytest.logging.LogCaptureFixture object at 0xe9f75d32dfd0>.text
 FAILED voc-datalake/lambda/custom_resources/test/test_fable_retention.py::test_switched_off_a_read_that_fails_records_unknown_and_never_fails_the_deploy[broken0]
-========================= 1 failed, 1 warning in 0.25s =========================
+========================= 1 failed, 1 warning in 0.26s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `fable_retention.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.24s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ voc-datalake/lambda/custom_resources/test/test_fable_retention.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.614.00's (voc-mp-e's 2713e4530, pre-judged GO at 10:27; its 4c50d1068 at 07:55) at 12f9613e8 with 2713e4530 and 5a324920c in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

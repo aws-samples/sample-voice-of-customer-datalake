@@ -10,17 +10,22 @@ the state machine's input) names the workspace (api/projects_handler.py ``_job_e
 product context and sources and saves its document there. Until the flip (3h-S12) ``RESOLVE`` is off, so every job is
 the deployment's, exactly as before (pinned below).
 
-The cases build on test_jobs_workspace.py's world (test_product_routes_workspace.py's A, B and the deployment's
-project, each with a ready product source and a product context naming its scope, and voc-jobs), and add a Pursue
-decision ``dec1`` in each scope and a persona in A's project only.
+The cases build on test_job_work_routes_workspace.py's world (test_jobs_workspace.py's, on
+test_product_routes_workspace.py's A, B and the deployment's project, each with a ready product source and a product
+context naming its scope, and voc-jobs; then voc-feedback, two reviews in A and one each in B and the deployment), and
+add a Pursue decision ``dec1``
+in each scope and a persona in A's project only. A PRD or a PR/FAQ with the feedback as its only evidence is refused
+in a workspace with no reviews (7.616.00).
 """
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, NamedTuple
 from unittest.mock import MagicMock, patch
 
 import pytest
+from test_job_work_routes_workspace import world as job_work_world
 from test_jobs_workspace import OUTSIDERS, SCOPES, JobWorld
 from test_jobs_workspace import world as job_world
 from test_product_routes_workspace import DEPLOYMENT_ADMIN as DAN
@@ -39,28 +44,32 @@ from workspace_route_cases import (
 )
 
 import product_context
+import projects
 import projects_handler
 from shared import project_request_scope
+from shared.feedback_partitions import date_partition
 from shared.ws_repo import WorkspaceScope
 
-#: test_product_routes_workspace.py's world (the seam on), which test_jobs_workspace.py's ``world`` builds on, and
-#: that world (voc-jobs), under the name this file's own ``world`` builds on.
+#: test_product_routes_workspace.py's world (the seam on), which test_jobs_workspace.py's ``world`` builds on; that
+#: world (voc-jobs); and test_job_work_routes_workspace.py's on it (voc-feedback: two reviews in A, one each in B and
+#: the deployment), which this file's own ``world`` builds on, as a PRD or a PR/FAQ on the feedback alone reads it.
 products = product_world
 jobs_world = job_world
+feedback_world = job_work_world
 
 PROJECTS: Final = {'A': (WS_A, P_A), 'B': (WS_B, P_B), 'deployment': (None, P_DEP)}
 
 
 @pytest.fixture
-def world(jobs_world: JobWorld) -> JobWorld:
-    table = jobs_world.world.projects
+def world(feedback_world: JobWorld) -> JobWorld:
+    table = feedback_world.world.projects
     for ws, project_id in PROJECTS.values():
         table.put_item(Item={'pk': _pk(ws, project_id), 'sk': 'DOC#dec1', 'document_id': 'dec1',
                              'document_type': 'decision', 'title': 'Ship the importer', 'content': 'x', 'revision': 1,
                              'created_at': NOW, 'decision': {'verdict': 'pursue', 'rationale': 'Most asked for',
                                                              'history': []}})
     table.put_item(Item={'pk': _pk(WS_A, P_A), 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Pat'})
-    return jobs_world
+    return feedback_world
 
 
 class Route(NamedTuple):
@@ -129,6 +138,120 @@ def test_a_members_generation_starts_its_job_in_their_workspace(world, name):
     assert (event.get('workspace_id'), event['project_id'], event['job_id'], event['doc_config']['doc_type']) == (
         WS_A, P_A, job_id, ROUTES[name].doc_type)
     assert rows_outside(world, WS_A) == others
+
+
+# ── A document on the feedback alone, in a workspace with no reviews (7.616.00, P3-1's follow-up) ──────────────────
+
+#: The route's 400 (api/projects.py DOCUMENT_NO_FEEDBACK_MESSAGE): the import to make, or other evidence to add.
+NO_REVIEWS: Final = ('No feedback data found for the given filters: import reviews first, or ground the document in '
+                     'personas or documents too')
+
+
+def _reviews_of(ws: str | None) -> list[dict[str, Any]]:
+    """``ws``'s review rows (None: the deployment's)."""
+    rows = projects.feedback_table.scan(ConsistentRead=True)['Items']
+    return [row for row in rows if (row['pk'].startswith(f'WS#{ws}#') if ws else not row['pk'].startswith('WS#'))]
+
+
+def _without_reviews(ws: str | None = WS_A) -> None:
+    """``ws``'s reviews removed (A's by default; None: the deployment's); the other scopes keep theirs."""
+    for row in _reviews_of(ws):
+        projects.feedback_table.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
+
+
+def _a_reviews_aged(days: int) -> None:
+    """A's reviews imported ``days`` ago instead of today (B and the deployment keep theirs)."""
+    day = (datetime.now(UTC) - timedelta(days=days)).strftime('%Y-%m-%d')
+    for row in _reviews_of(WS_A):
+        projects.feedback_table.put_item(Item={
+            **row, 'date': day, 'gsi1pk': date_partition(WorkspaceScope(WS_A), day),
+            'gsi1sk': f'{day}T09:00:00+00:00#{row["feedback_id"]}', 'source_created_at': f'{day}T08:00:00Z'})
+
+
+def _started_or_refused(world: JobWorld, extra: dict[str, Any]) -> tuple[int, int]:
+    """A's PR/FAQ on the feedback alone with ``extra`` in its body: its status and how many reads the check made."""
+    route = ROUTES['prfaq']
+    with patch.object(projects, 'feedback_exists', wraps=projects.feedback_exists) as probe:
+        status, _answer = call(world, route, ED, P_A, WS_A, {**route.body, **extra})
+    return status, probe.call_count
+
+
+@pytest.mark.parametrize(('name', 'extra'), [
+    ('prd', {}),
+    ('prfaq', {}),
+    # Asked for, but none there for the job to read: still the feedback alone.
+    ('prfaq', {'data_sources': {'feedback': True, 'personas': True}, 'selected_persona_ids': ['pe_gone']}),
+    ('prfaq', {'data_sources': {'feedback': True, 'documents': True}, 'selected_document_ids': ['doc_gone']}),
+    # A crafted window: bounded and stored as the job's (one day), so read, never skipped.
+    ('prfaq', {'days': True}),
+    ('prfaq', {'days': '30'}),
+])
+def test_a_document_on_the_feedback_alone_is_refused_in_a_workspace_with_no_reviews(world, name, extra):
+    """A's reviews removed (B and the deployment keep theirs): the 400 naming the import, after one read, before any job
+    row or work. The job used to write it from no review at all."""
+    _without_reviews()
+    route = ROUTES[name]
+    with nothing_changes(world), patch.object(projects, 'feedback_exists', wraps=projects.feedback_exists) as probe:
+        status, answer = call(world, route, ED, P_A, WS_A, {**route.body, **extra})
+    assert (status, answer.get('error'), probe.call_count) == (400, NO_REVIEWS, 1)
+
+
+@pytest.mark.parametrize(('name', 'body'), [
+    ('pursue', None),  # its decision (a reference document) and A's persona ground it
+    ('prfaq', {'data_sources': {'feedback': True, 'personas': True}}),  # A's persona pe1
+    ('prfaq', {'data_sources': {'feedback': True, 'documents': True}}),  # A's decision dec1
+    ('prfaq', {'data_sources': {'feedback': False}}),
+])
+def test_a_document_grounded_otherwise_starts_without_reviews_and_without_the_read(world, name, body):
+    _without_reviews()
+    route = ROUTES[name]
+    with patch.object(projects, 'feedback_exists', wraps=projects.feedback_exists) as probe:
+        answer = call(world, route, ED, P_A, WS_A, None if body is None else {**route.body, **body})
+    job_id, _row = a_job_started_in(world, 'A', answer, 'sub-ed')
+    assert (the_one_invoke(world)[1]['job_id'], probe.call_count) == (job_id, 0)
+
+
+# The read is the job's own: A's reviews (two, `web`, `delivery`, imported today) outside what the document reads are
+# none to it, and inside it they are found (voc-eval's G1-G3).
+
+@pytest.mark.parametrize(('sources', 'status'), [(['app_store'], 400), (['web'], 200)])
+def test_the_read_is_of_the_documents_own_sources(world, sources, status):
+    assert _started_or_refused(world, {'feedback_sources': sources}) == (status, 1)
+
+
+@pytest.mark.parametrize(('days', 'status'), [(30, 400), (60, 200)])
+def test_the_read_is_of_the_documents_own_window(world, days, status):
+    _a_reviews_aged(40)
+    assert _started_or_refused(world, {'days': days}) == (status, 1)
+
+
+@pytest.mark.parametrize(('categories', 'status'), [(['billing'], 400), (['delivery'], 200)])
+def test_the_read_is_in_the_callers_own_categories(world, categories, status):
+    """A caller whose categories leave A's reviews out finds none, as the job, which reads in the captured scope. (The
+    source named keeps the read on the by-date index, which this world's table has; the scope is judged per row.)"""
+    scope = {'all': False, 'categories': categories}
+    with patch.object(projects_handler, '_caller_category_scope', return_value=scope):
+        assert _started_or_refused(world, {'feedback_sources': ['web']}) == (status, 1)
+
+
+@pytest.mark.parametrize(('days', 'stored'), [(99999, 9999), (True, 1)])
+def test_the_job_reads_the_window_the_route_stored(world, days, stored):
+    """The route stores the bounded window (validate_days, as research's), so the job's event carries the one the check
+    read, never the body's."""
+    route = ROUTES['prfaq']
+    a_job_started_in(world, 'A', call(world, route, ED, P_A, WS_A, {**route.body, 'days': days}), 'sub-ed')
+    window = the_one_invoke(world)[1]['doc_config']['days']
+    assert (window, type(window)) == (stored, int)  # `true` is 1 and an int here, never the body's bool
+
+
+def test_the_deployments_document_asking_for_board_requests_starts_unread_with_no_review(world, monkeypatch):
+    """Board requests ground it (only their own read could count them, voc-eval's G4): no read, though the
+    deployment holds no review."""
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
+    _without_reviews(None)
+    with patch.object(projects, 'feedback_exists', wraps=projects.feedback_exists) as probe:
+        status, _answer = world('POST', f'/projects/{P_DEP}/document', DAN, ws=WS_A, body=WITH_REQUESTS)
+    assert (status, probe.call_count) == (200, 0)
 
 
 @pytest.mark.parametrize('name', ['prd', 'prfaq', 'pursue'])

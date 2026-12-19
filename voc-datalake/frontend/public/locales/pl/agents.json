@@ -1934,7 +1934,11 @@
       "for": "od {{age}}",
       "ago": "{{age}} temu",
       "started": "Start",
-      "microvmTime": "{{seconds, number}} s czasu MicroVM"
+      "microvmTime": "{{seconds, number}} s czasu MicroVM",
+      "modelFallback": {
+        "refusal": "{{from}} w pewnym momencie odmówił kontynuowania zadania tej sesji, więc od tego miejsca sesja była kontynuowana z {{to}}, w nowej rozmowie na podstawie notatek; kontynuacja zaczyna się znowu od {{from}}. Tokeny obu modeli są na karcie {{cost}}.",
+        "retention_mode": "Bedrock odrzucił {{from}} w części tej sesji z powodu retencji danych konta, więc od tego miejsca sesja była kontynuowana z {{to}}, w nowej rozmowie na podstawie notatek; kontynuacja zaczyna się znowu od {{from}}. Retencja konta mogła się zmienić od chwili, gdy ostatnie wdrożenie zapisało aws_review: {{page}} → {{tab}} → {{setUp}} lub {{changeSetup}} → {{readiness}} pokazuje zapisany tryb i jak odczytać go ponownie."
+      }
     },
     "noAgents": "Żaden agent jeszcze nie zaczął.",
     "noTasks": "Tablica nie ma jeszcze zadań.",
@@ -2296,7 +2300,8 @@
         "signal": "Sygnał",
         "checkpoint": "Punkt kontrolny",
         "crash": "Awaria",
-        "end": "Koniec"
+        "end": "Koniec",
+        "fallback": "Zmiana modelu"
       },
       "tool": {
         "event": "Wywołanie",
@@ -2399,7 +2404,11 @@
         "resume": "Wznowiony jako przebieg",
         "restart": "Uruchomiony ponownie jako przebieg"
       },
-      "model": "Model dla tego przebiegu: {{model}} (każda rola)"
+      "model": "Model dla tego przebiegu: {{model}} (każda rola)",
+      "modelFallback_one": "{{count, number}} sesja była kontynuowana z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_few": "{{count, number}} sesje były kontynuowane z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_many": "{{count, number}} sesji było kontynuowanych z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_other": "{{count, number}} sesji było kontynuowanych z innym modelem w części swojej pracy: {{agents}}"
     },
     "inspector": {
       "label": "Inspektor",
@@ -2943,6 +2952,19 @@
     }
   },
   "registry": {
+    "judgementFable": {
+      "title": "Fable dla ról oceniających",
+      "description": "Sześć ról oceniających (koordynator, łowca, recenzenci planu, commitu i pull requesta oraz ostateczna zgoda) działa na Opus 5.5. Po włączeniu działają na Fable 5.2 tam, gdzie to wdrożenie może: natywnie, gdy pozwala na to przechowywanie danych konta, i na Kiro, gdy lista modeli klucza zawiera model Fable. Własny wybór modelu roli nadal ma pierwszeństwo.",
+      "label": "Używaj Fable dla ról oceniających",
+      "seats": "Co zmienia dla każdej roli",
+      "seatNative": "działa na Fable 5.2 w natywnym środowisku",
+      "seatKiro": "działa na {{model}} w Kiro",
+      "seatKeeps": "zachowuje swój model: {{reason}}",
+      "turnedOn": "Włączone przez {{who}} {{when}}",
+      "turnedOff": "Wyłączone przez {{who}} {{when}}",
+      "failed": "Nie udało się zapisać ustawienia. Spróbuj ponownie.",
+      "unread": "Nie udało się odczytać ustawienia ról oceniających."
+    },
     "hint": "Każdy agent to karta: rola na jednej z wersji swojej umiejętności, z modelem, narzędziami, limitami, wejściami i wyjściami. Utwórz kartę z zaakceptowanej wersji umiejętności, aby nadać jej nazwę i cel.",
     "notAvailable": "Rejestr jest dla administratorów, tam gdzie agenci inżynieryjni są włączeni.",
     "loading": "Wczytywanie Rejestru…",

@@ -81,7 +81,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from retention_common import is_conditional_failure, resolve_tables, scan_all, table_parser
 
 from shared.earliest_date import lower_watermark_request, meta_partition, parse_iso_date
-from shared.metric_keys import metric_partition, metric_type_partition
+from shared.metric_keys import (
+    WORKSPACE_COUNTER_ATTRIBUTE,
+    metric_partition,
+    metric_type_partition,
+    workspace_counter_partition,
+)
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope, partition_scope, ws_table
 
@@ -248,11 +253,15 @@ def zero_targets(plan: Plan) -> None:
 def desired_item(pk: str, day: str, values: dict[str, Any], now_iso: str,
                  scope: WorkspaceScope | None = None) -> dict[str, Any]:
     """The full row a put writes: values, `updated_at`, `metric_type` where the GSI needs it, no ttl; `pk` (the
-    deployment's spelling) and `metric_type` named in the workspace with `scope`, as the aggregator names them."""
+    deployment's spelling) and `metric_type` named in the workspace with `scope`, as the aggregator names them; and
+    with `scope`, `ws_counter` (7.616.00, P3-3: the workspace's counters partition, on every row the aggregator writes
+    for it), so a rebuilt or zeroed row stays on `gsi2-by-workspace-counter` and goes with the workspace's delete."""
     item: dict[str, Any] = {'pk': metric_partition(scope, pk), 'sk': day, **values, 'updated_at': now_iso}
     metric_type = _aggregator().get_metric_type(pk)
     if metric_type:
         item['metric_type'] = metric_type_partition(scope, metric_type)
+    if scope is not None:
+        item[WORKSPACE_COUNTER_ATTRIBUTE] = workspace_counter_partition(scope)
     return item
 
 

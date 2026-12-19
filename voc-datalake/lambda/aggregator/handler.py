@@ -289,8 +289,10 @@ from shared.metric_keys import (
     URGENT_PK,
     USEFULNESS_METRIC_TYPE,
     USEFULNESS_PREFIX,
+    WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
     metric_type_partition,
+    workspace_counter_partition,
 )
 from shared.migration_writes import is_migration_write
 from shared.source_profile import profile_counter_pks
@@ -807,6 +809,9 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
     # deployment's spelling of `pk`, then named in the record's scope (see "Two paths").
     metric_type = get_metric_type(pk)
     metric_type_values = {':metric_type': metric_type_partition(scope, metric_type)} if metric_type else {}
+    # (7.616.00, P3-3) A workspace's row names its workspace on the keys-only counters index, so its delete lists
+    # it whatever its items: set on every write, the index written only when the row is made (KEYS_ONLY).
+    workspace_values = {':ws_counter': workspace_counter_partition(scope)} if scope is not None else {}
     # A DEcrement may not create a row and may not go below zero — see
     # `update_counter`. Decided here rather than bolted on afterwards, so the
     # condition, its `:floor` and the refused-item request travel together.
@@ -826,6 +831,7 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
             'SET #field = if_not_exists(#field, :zero) + :inc, '
             'updated_at = :now'
             + (', metric_type = :metric_type' if metric_type else '')
+            + (f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter' if workspace_values else '')
         ),
         'ExpressionAttributeNames': {'#field': field},
         'ExpressionAttributeValues': {
@@ -833,6 +839,7 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
             ':zero': 0,
             ':now': now.isoformat(),
             **metric_type_values,
+            **workspace_values,
             **floor_value,
         },
         **conditional,
@@ -863,12 +870,15 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
     may not.
     """
     now = datetime.now(UTC)
+    scope = _scope()
+    workspace_values = {':ws_counter': workspace_counter_partition(scope)} if scope is not None else {}
     return {
-        'Key': {'pk': metric_partition(_scope(), pk), 'sk': sk},
+        'Key': {'pk': metric_partition(scope, pk), 'sk': sk},
         'UpdateExpression': (
             'SET #sum = if_not_exists(#sum, :zero) + :val, '
             '#count = if_not_exists(#count, :zero) + :one, '
             'updated_at = :now'
+            + (f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter' if workspace_values else '')
         ),
         'ExpressionAttributeNames': {'#sum': 'sum', '#count': 'count'},
         'ExpressionAttributeValues': {
@@ -876,6 +886,7 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
             ':one': sign,
             ':zero': Decimal('0'),
             ':now': now.isoformat(),
+            **workspace_values,
         },
     }
 

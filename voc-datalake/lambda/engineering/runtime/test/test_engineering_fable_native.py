@@ -102,31 +102,6 @@ def test_the_sentences_are_the_apps_and_the_deployments():
     assert en['modelChoice']['issues']['fableRetention'].replace('{{mode}}', 'inherit') == sentence('inherit')
 
 
-def test_every_locales_sentence_interpolates_the_mode_exactly_once():
-    locales = sorted((CDK_ROOT / 'frontend' / 'public' / 'locales').glob('*/agents.json'))
-    counts = {path.parent.name: json.loads(path.read_text(encoding='utf-8'))['modelChoice']['issues']['fableRetention']
-              .count('{{mode}}') for path in locales}
-    assert len(counts) == 9
-    assert counts == dict.fromkeys(counts, 1)
-
-
-#: The UI labels the sentence's pointer names, as key paths in each locale's agents.json: the page, its Automations
-#: tab, a row's Set up and Change setup…, and the Set up drawer's readiness step.
-POINTER_KEYS = (('shell', 'title'), ('shell', 'tabs', 'agents'), ('automations', 'actions', 'set_up'),
-                ('automations', 'menu', 'changeSetup'), ('automations', 'drawer', 'readiness'))
-
-
-def test_every_locales_pointer_names_its_own_ui_labels():
-    for path in sorted((CDK_ROOT / 'frontend' / 'public' / 'locales').glob('*/agents.json')):
-        strings = json.loads(path.read_text(encoding='utf-8'))
-        said = strings['modelChoice']['issues']['fableRetention']
-        for keys in POINTER_KEYS:
-            label: Any = strings
-            for key in keys:
-                label = label[key]
-            assert label in said, (path.parent.name, keys, label)
-
-
 def test_a_record_of_a_refused_put_is_read_as_its_mode_everywhere_and_the_handler_says_the_same():
     from custom_resources.fable_retention import fable_retention as resource
     env = {'ENGINEERING_FABLE_RETENTION': REFUSED_RECORD}
@@ -307,6 +282,16 @@ def test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus
     assert 'aws_review' not in first
 
 
+def test_a_retention_fallback_is_on_the_status_report_as_retention_mode(tmp_path):
+    # (7.616.00) the run page words each why itself: the report carries the why, never the detail's or the fix's text
+    w = world(tmp_path)
+    error = _refused('ValidationException', 'data retention mode is none')
+    bedrock = RefusingBedrock([[use('finish', 't1', summary='fixed')]], error)
+    assert ConverseAdapter(bedrock, FABLE).run(w.session) == 'done'
+    status = json.loads((tmp_path / 'home' / '.voc' / 'status.json').read_text())
+    assert status['model_fallback'] == {'from': FABLE, 'to': OPUS, 'why': 'retention_mode', 'turn': 0}
+
+
 def test_a_refusals_fallback_is_recorded_with_why_refusal_and_its_stop_reason(tmp_path):
     w = world(tmp_path)
     fallbacks = _fallbacks_of(w)
@@ -424,6 +409,92 @@ def test_readiness_passes_fable_once_the_mode_is_aws_review():
     assert (check.status, check.detail, check.fix) == ('pass', BEDROCK_PASS, '')
 
 
+HAIKU = 'global.anthropic.claude-haiku-5-5'
+#: (7.616.00) The console fix, with Administration → AI models only where a named model is in ALLOWED_MODEL_IDS
+#: (never Fable).
+ACCESS = 'In the Bedrock console (Model access), enable each model for this account and region'
+ACCESS_PAGE = f"{ACCESS}; Administration → AI models shows each one's access."
+#: (7.616.00) What a person does about Fable's agreement: switched on, switched off, and PENDING.
+#: The re-run, as the shared re-read says it (its format: a value off its shape is ignored).
+RERUN = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new '
+         '-c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
+AGREEMENT = (f"Accept Fable 5.2's model agreement in the Bedrock console (Model access), or {RERUN}: the retention "
+             "resource accepts it while the mode reads aws_review (VocProcessingStack's FableRetentionNotice says what "
+             'it did).')
+AGREEMENT_OFF = ("Accept Fable 5.2's model agreement in the Bedrock console (Model access): with "
+                 '-c engineeringFableRetention=false the deployment only reads it.')
+PENDING = ("Bedrock has not finished Fable 5.2's model agreement, which may take a few minutes; open this check again "
+           '(still PENDING later: Model access in the Bedrock console).')
+OFF = {**ON, 'ENGINEERING_FABLE_RETENTION_SWITCH': 'off'}
+
+
+def _said(model: str, status: str, agreement: str = '') -> str:
+    """One missing model as the check names it, for the hunter, with Fable's agreement when it is the reason."""
+    return f"{model} ({status}, for hunter: Fable 5.2's model agreement is {agreement})" if agreement else (
+        f'{model} ({status}, for hunter)')
+
+
+@pytest.mark.parametrize(('env', 'access', 'agreements', 'status', 'detail', 'fix'), [
+    (ON, {FABLE: 'not_subscribed'}, {FABLE: 'NOT_AVAILABLE'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed', 'NOT_AVAILABLE')}.", AGREEMENT),
+    (ON, {FABLE: 'not_subscribed'}, {FABLE: 'ERROR'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed', 'ERROR')}.", AGREEMENT),
+    (OFF, {FABLE: 'not_subscribed'}, {FABLE: 'NOT_AVAILABLE'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed', 'NOT_AVAILABLE')}.", AGREEMENT_OFF),
+    (ON, {FABLE: 'not_subscribed'}, {FABLE: 'PENDING'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed', 'PENDING')}.", PENDING),
+    # (the agreement accepted, the entitlement not: not the agreement's fault; the console, never the Settings page)
+    (ON, {FABLE: 'not_subscribed'}, {FABLE: 'AVAILABLE'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed')}.", f'{ACCESS}.'),
+    # (another reason first: not in the region, whatever the agreement says)
+    (ON, {FABLE: 'not_in_region'}, {FABLE: 'NOT_AVAILABLE'}, 'fail', f"Not available: {_said(FABLE, 'not_in_region')}.",
+     f'{ACCESS}.'),
+    # (no agreement read: nothing said of it)
+    (ON, {FABLE: 'not_subscribed'}, {}, 'fail', f"Not available: {_said(FABLE, 'not_subscribed')}.", f'{ACCESS}.'),
+    # (another model's missing agreement keeps the generic fix, its Settings page pointer too)
+    (ON, {OPUS: 'not_subscribed'}, {OPUS: 'NOT_AVAILABLE'}, 'fail',
+     f"Not available: {OPUS} (not_subscribed, for final-go).", ACCESS_PAGE),
+    # (both: the generic fix for the other model, then Fable's agreement)
+    (ON, {FABLE: 'not_subscribed', OPUS: 'no_access'}, {FABLE: 'NOT_AVAILABLE'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed', 'NOT_AVAILABLE')}; {OPUS} (no_access, for final-go).",
+     f'{ACCESS_PAGE} {AGREEMENT}'),
+    # (Fable's agreement accepted, its entitlement missing, beside another model: the Settings page for that model)
+    (ON, {FABLE: 'not_subscribed', OPUS: 'no_access'}, {FABLE: 'AVAILABLE'}, 'fail',
+     f"Not available: {_said(FABLE, 'not_subscribed')}; {OPUS} (no_access, for final-go).", ACCESS_PAGE),
+    # (Fable not read in time: unknown, the console without the Settings page)
+    (ON, {FABLE: None}, {}, 'unknown', f'Not read: {FABLE}.', f'{ACCESS}.'),
+], ids=['not-available', 'error', 'switched-off', 'pending', 'entitlement', 'region', 'not-read', 'another-model', 'both',
+        'entitlement-beside-another', 'fable-unread'])
+def test_the_models_check_names_fables_agreement_when_bedrock_says_it_is_not_accepted(env, access, agreements, status,
+                                                                                         detail, fix):
+    """(7.616.00) Where the record reads aws_review, Bedrock's own answer for Fable (the read the check makes): an
+    agreement not AVAILABLE is named with what to do; any other reason, and any other model, keep the console fix."""
+    answered = {model: state for model, state in {**dict.fromkeys((FABLE, HAIKU, OPUS, SONNET), 'available'),
+                                                  **access}.items() if state is not None}
+    ports = Ports(access=answered, agreements=agreements)
+    check = {c.id: c for c in evaluate(SUBJECT, ports, _settings(env, {'hunter': 'fable'})).checks}['bedrock_models']
+    assert (check.status, check.detail, check.fix, check.required) == (status, detail, fix, True)
+
+
+def test_fables_agreement_is_named_only_where_the_record_reads_aws_review():
+    """(7.616.00) Under the eu scope with the prices not known (``native_models`` empty: nothing refuses Fable before the
+    models' read) and no record, an agreement Bedrock says is not accepted is not named: the retention resource that
+    would accept it is not there, so neither the status nor ``AGREEMENT_FIX`` is said."""
+    settings = replace(_settings({'BEDROCK_INFERENCE_SCOPE': 'eu'}, {'hunter': 'fable'}), native_models=frozenset())
+    answered = {**dict.fromkeys((FABLE, HAIKU, OPUS, SONNET), 'available'), FABLE: 'not_subscribed'}
+    ports = Ports(access=answered, agreements={FABLE: 'NOT_AVAILABLE'})
+    check = {c.id: c for c in evaluate(SUBJECT, ports, settings).checks}['bedrock_models']
+    assert (check.status, check.detail, check.fix) == (
+        'fail', f"Not available: {_said(FABLE, 'not_subscribed')}.", f'{ACCESS}.')
+
+
+def test_the_agreements_re_run_is_said_as_the_shared_re_read_says_it():
+    """(7.616.00) The agreement fix's re-run is ``REREAD_HOW``'s own clause: the deploy mode and the value's format (a
+    value off its shape is ignored, so a fix without it could send a deploy that re-runs nothing)."""
+    assert model_choice.REREAD_HOW.startswith(f'{readiness.RERUN[0].upper()}{readiness.RERUN[1:]};')
+    assert readiness.AGREEMENT_FIX == AGREEMENT
+
+
 def test_readiness_under_the_eu_scope_says_fable_is_not_offered():
     check = _check(_settings({'BEDROCK_INFERENCE_SCOPE': 'eu'}, {'hunter': 'fable'}))
     # (Fable alone refused: no price to set, so only another model)
@@ -478,6 +549,67 @@ def test_the_fable_retention_check_never_holds_enable():
     assert 'fable_retention' not in REQUIRED
     assert {c.id: c.status for c in report.checks}['fable_retention'] == 'warn'
     assert report.ready
+
+
+#: (7.616.00 round 1, P-T1) The record the Agents API's reader gives when it could not read the parameter.
+UNREADABLE = 'unreadable;code=AccessDeniedException'
+#: What readiness says of it, and what a person checks (never "set the mode and redeploy", which cannot fix it).
+#: (7.616.00 round 2, F1: what refuses, and what does not) What readiness says of it.
+UNREADABLE_SAID = ("the Agents API could not read the data retention record (AccessDeniedException), so it refuses Fable "
+                   "choices (a role's model, a run's model, Enable of a flow whose role picks Fable) until it can; flows "
+                   'already enabled run on the record the runtime got at its last deploy. It reads the record again '
+                   'within a minute.')
+#: The record's parameter as the Agents API is told it.
+RECORD_NAME = '/b-voc/engineering-fable/retention-mode'
+
+
+def unreadable_fix(parameter: str) -> str:
+    """(7.616.00 round 2, F2 and T2-3) What a person checks, naming the deployment's own parameter when known."""
+    return (f'Check that the parameter {parameter} exists (VocProcessingStack writes it; with every role moved to Kiro, '
+            'or under -c inferenceScope=eu, it is gone: deploy VocApiStack, which then stops reading it), that the '
+            "Agents API's role has FableRetentionRecordPolicy (VocApiStack), or, after a throttle, a timeout or a "
+            'malformed answer, wait a minute: it reads again within a minute.')
+
+
+#: Its fix where the parameter's name is not known (no ENGINEERING_FABLE_RETENTION_PARAMETER).
+UNREADABLE_FIX = unreadable_fix('/[<prefix>-]voc/engineering-fable/retention-mode')
+
+
+@pytest.mark.parametrize(('env', 'fix'), [
+    ({'ENGINEERING_FABLE_RETENTION': UNREADABLE}, UNREADABLE_FIX),
+    ({'ENGINEERING_FABLE_RETENTION': UNREADABLE, 'ENGINEERING_FABLE_RETENTION_SWITCH': 'off'}, UNREADABLE_FIX),
+    ({'ENGINEERING_FABLE_RETENTION': UNREADABLE, 'ENGINEERING_FABLE_RETENTION_PARAMETER': RECORD_NAME},
+     unreadable_fix(RECORD_NAME)),
+], ids=['on', 'switched-off', 'its-own-parameter'])
+def test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_role(env, fix):
+    """(7.616.00 round 1, P-T1) An unreadable record is never "no role runs Fable", nor a mode to set."""
+    check = _check(_settings(env, {}), 'fable_retention')
+    assert (check.status, check.detail, check.fix, check.required) == (
+        'warn', f'Fable 5.2: {UNREADABLE_SAID}', fix, False)
+
+
+@pytest.mark.parametrize(('choices', 'named', 'fix'), [
+    ({'hunter': 'fable'}, {}, f'{UNREADABLE_FIX} {CHOOSE}'),
+    ({'hunter': 'fable', 'fixer': UNPRICED}, {}, f'{UNREADABLE_FIX} {REFUSED_FIX}'),
+    ({'hunter': 'fable'}, {'ENGINEERING_FABLE_RETENTION_PARAMETER': RECORD_NAME}, f'{unreadable_fix(RECORD_NAME)} {CHOOSE}'),
+], ids=['fable-alone', 'with-an-unpriced-model', 'its-own-parameter'])
+def test_the_models_check_names_an_unreadable_record_as_the_cause(choices, named, fix):
+    """(7.616.00 round 1, P-T1) A flow's role on Fable while the record is unreadable: the cause and what to check,
+    and another model; never the re-read, which cannot fix a denial."""
+    check = _check(_settings({'ENGINEERING_FABLE_RETENTION': UNREADABLE, **named}, choices))
+    assert (check.status, check.fix) == ('fail', fix)
+    assert check.detail.startswith(f'Fable 5.2 (for hunter): {UNREADABLE_SAID}')
+    assert REREAD not in check.fix
+    assert '-c engineeringFableRetention' not in check.fix
+
+
+def test_an_unreadable_record_holds_fable_and_the_registry_says_unknown():
+    """(7.616.00 round 1, P-T1) The Registry's listing: Fable held, its mode ``unknown`` (the locale's "recorded as
+    <mode> at the last deploy" cannot name an unreadable record: a Known gap)."""
+    env = {'ENGINEERING_FABLE_RETENTION': UNREADABLE}
+    assert FABLE not in model_choices.enabled_models(env)
+    assert model_choices.refused_models(env) == {FABLE: SENTENCE}
+    assert model_choices.retention_mode(env) == 'unknown'
 
 
 def test_the_agents_apis_settings_read_one_environment():

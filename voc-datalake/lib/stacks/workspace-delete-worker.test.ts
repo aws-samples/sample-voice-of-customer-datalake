@@ -210,8 +210,9 @@ describe('the voc-workspace-delete job', () => {
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'engineeringAgents', 'exportJobs', 'featureRequests', 'feedback',
       'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'projects',
-      'radar', 'tombstones', 'watermarks']);
+      'radar', 'tombstones', 'watermarks', 'workspaceCounterIndex']);
   });
+
 
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
     expect(AGENT_PARTITIONS).toStrictEqual([`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`, `WS#${ONE}#WORKFLOW#*`,
@@ -308,6 +309,8 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:PutItem'], index: null, condition: keys(['AUDIT#tombstone#*']) },
       { actions: ['dynamodb:UpdateItem'], index: null, condition: keys([`WS#${ONE}#JOB#export`]) },
       { actions: ['dynamodb:Query'], index: 'gsi1-by-metric-type', condition: keys([`WS#${ONE}#*`]) },
+      // (7.616.00, P3-3) the workspace's every counter, on the keys-only counters index: a Query, nothing else
+      { actions: ['dynamodb:Query'], index: 'gsi2-by-workspace-counter', condition: keys([`WS#${ONE}#*`]) },
       // M4's discard: the migration lock's one row, nothing else of the deployment's (discard_lock.py).
       { actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'], index: null, condition: keys(['MIGRATION#lock']) },
     ]));

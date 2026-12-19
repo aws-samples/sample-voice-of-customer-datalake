@@ -7,16 +7,20 @@
  *     schema): a valid plan ends the run with the ordinary approval interrupt and
  *     the SPA shows a plan card; an invalid one is answered with the error list
  *     so the model can fix it — no card (in a workspace, so is a plan that runs an agent: none starts there yet).
+ *     Its precheck refuses a plan whose personas, document or research job has no import before it when the
+ *     workspace holds no reviews in the jobs' window (plan/review-rules.ts, P3-1); a failed read refuses nothing.
  *     On approval the SPA calls
  *     `POST /agents/plans` and resumes with `{status:'executed', data:{plan_id}}`.
  *     Never a plan step itself (`PLAN_CONTROL_TOOLS`) and never pre-approvable.
  *   - `cancel_plan {plan_id}`: the SPA calls `POST /agents/plans/{plan_id}/cancel`.
  */
 import { z } from 'zod';
-import type { ClientToolDefinition } from '../../types.js';
+import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
+import type { ToolDeps } from '../deps.js';
+import { holdsReviews, jobsWithoutImport, noReviewsErrors, SOURCES_IN_JOB_WINDOW } from '../../plan/review-rules.js';
 import { workspacePlanErrors } from '../../plan/workspace-plan-rules.js';
 import { catalogueArgsSchemaFor } from '../../plan/catalogue-args.js';
-import { PLAN_FIELD_LIMITS, PLAN_LIMITS, PLAN_SCHEMA } from '../../plan/schema.js';
+import { PLAN_FIELD_LIMITS, PLAN_LIMITS, PLAN_SCHEMA, planSchema } from '../../plan/schema.js';
 import { validatePlan } from '../../plan/validate.js';
 import { clip } from '../format.js';
 import { toolSpec } from '../spec.js';
@@ -47,7 +51,27 @@ function errorText(errors: readonly { step?: string; field?: string; message: st
   return clip(`${PLAN_NOT_VALID} — fix every error and propose it again: ${JSON.stringify(errors)}`, MAX_ERROR_TEXT);
 }
 
-function proposePlan(catalogue: CatalogueSource): ClientToolDefinition {
+/**
+ * The plan's refusal when a feedback job has no import before it and the workspace holds no reviews in the jobs'
+ * window (plan/review-rules.ts); undefined to go on. Reads only for such a plan, and fails open: a read that fails or
+ * a count it cannot read refuses nothing, as the jobs' routes still refuse an empty window.
+ */
+async function reviewsRefusal(
+  deps: ToolDeps, args: Record<string, unknown>, ctx: AssistantRunContext,
+): Promise<string | undefined> {
+  const parsed = planSchema.safeParse(args);
+  const steps = parsed.success ? jobsWithoutImport(parsed.data) : [];
+  if (steps.length === 0) return undefined;
+  try {
+    const holds = holdsReviews(await deps.invoke(SOURCES_IN_JOB_WINDOW, ctx.claims));
+    return holds === false ? errorText(noReviewsErrors(steps)) : undefined;
+  } catch {
+    console.warn('propose_plan: the reviews check could not read the sources; the plan goes on');
+    return undefined;
+  }
+}
+
+function proposePlan(catalogue: CatalogueSource, deps: ToolDeps): ClientToolDefinition {
   return {
     kind: 'client',
     name: 'propose_plan',
@@ -70,6 +94,7 @@ function proposePlan(catalogue: CatalogueSource): ClientToolDefinition {
       const refused = workspacePlanErrors(result.plan, ctx);
       return refused.length === 0 ? { ok: true, args: result.plan } : { ok: false, error: errorText(refused) };
     },
+    precheck: (args, ctx) => reviewsRefusal(deps, args, ctx),
     summarize(args) {
       const goal = typeof args.goal === 'string' ? args.goal : 'the plan';
       const steps = Array.isArray(args.steps) ? args.steps.length : 0;
@@ -88,7 +113,7 @@ const cancelPlan = defineClientTool({
   summarize: (args) => `Cancel plan ${args.plan_id}.`,
 });
 
-export function createPlanClientTools(catalogue: CatalogueSource): ClientToolDefinition[] {
-  return [proposePlan(catalogue), cancelPlan];
+export function createPlanClientTools(catalogue: CatalogueSource, deps: ToolDeps): ClientToolDefinition[] {
+  return [proposePlan(catalogue, deps), cancelPlan];
 }
 

@@ -1,12 +1,12 @@
 ---
 item: 7.530.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_found.py::test_a_pin_form_deleted_from_the_forms_page_leaves_no_pins_after_the_hard_delete
-digest: 6ccd557f2f9d2a6386b23e66ac5770764a7400a783bed7c568337751cd6af8aa
+digest: 0c4456f97c0e58324e34e1cce54268882806a35649a7dd58b91009fcc06b75f1
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The fix reverted: the pins' listing reads the forms partition alone. In the scra
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -832,1 +832,1 @@
+@@ -857,1 +857,1 @@
 -    found = {*forms, *_prototype_forms(ctx)}
 +    found = set(forms)
 ```
@@ -56,11 +56,11 @@ E   AssertionError: assert {'stored': Tr...oyment': True} == {'stored': Fa...oym
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
-E     {'legacy': True} != {'legacy': False}
 E     {'stored': True} != {'stored': False}
+E     {'legacy': True} != {'legacy': False}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_found.py::test_a_pin_form_deleted_from_the_forms_page_leaves_no_pins_after_the_hard_delete
-============================== 1 failed in 2.70s ===============================
+============================== 1 failed in 3.21s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_found.py::test_a_pin_form_deleted_from_the_forms_page_leaves_no_pins_after_the_hard_delete
-============================== 1 passed in 3.02s ===============================
+============================== 1 passed in 3.11s ===============================
 ```
 
 ```
-============================== 1 passed in 2.65s ===============================
+============================== 1 passed in 3.17s ===============================
 ```
 
 ```
-============================== 1 passed in 2.73s ===============================
+============================== 1 passed in 3.27s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_f
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

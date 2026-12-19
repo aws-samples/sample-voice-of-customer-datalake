@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
-digest: 862c6d477f339464815e8176730d63b53a6c593cef1816f61fbde4708998d334
+digest: 243ffacaa6a80afc6eb6cdd2f38469e6cc7d0e098da72933b1ba22fba9fecce4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/jobs/workspace_delete/sweeps.py`, `deleted = _remove(_en
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1168,7 +1168,7 @@
+@@ -1193,7 +1193,7 @@
      stages = {row.get(_STAGE) for row in batch.rows}
      if stages == {_ROWS}:
          keys = [_own_engineering_key(ctx, row) for row in batch.rows]
@@ -57,7 +57,7 @@ E     At index 8 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AMEM#PERSON#sub-
 E     Left contains 7 more items, first extra item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#AMEM#PERSON#sub-ada', 'sk': 'MEM#m1', 'body': 'kept by ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
-========================= 1 failed, 1 warning in 3.86s =========================
+========================= 1 failed, 1 warning in 3.61s =========================
 ```
 
 ## Green
@@ -67,22 +67,20 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.68s =========================
+========================= 1 passed, 1 warning in 2.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.73s =========================
+========================= 1 passed, 1 warning in 2.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.63s =========================
+========================= 1 passed, 1 warning in 2.49s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +89,4 @@ The delete leaves the `default` originals M2 keeps, another workspace's rows and
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.424.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

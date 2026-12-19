@@ -189,6 +189,29 @@ proposes:
 The assistant says which path it took and why, and names the condition that failed. The shared fixture
 `valid-agent-route-after-imports.json` is that plan.
 
+Personas, a document and research read the reviews the workspace imported in the jobs' window (the plan's 30 days).
+When it holds none, their routes answer 400 (a document only when the feedback is its one source: with personas,
+documents or research too it is written from those). So the plan imports first when there are none, and never plans
+those jobs from the brief alone (since 7.616.00). Before such a plan, the assistant reads `get_metrics` `sources` over
+30 days. With no reviews, the plan puts the connectors, `run_source` and its `source_run` wait before the jobs, or the
+assistant asks which app or review page to import. `propose_plan` holds it to that before any card
+(`stream/src/assistant/plan/review-rules.ts`):
+
+- a `generate_personas`, `generate_document` or `start_research` step with no import in its `after` chain (a
+  `source_run` or `scraper_run` wait), except a document step that names `persona_ids` or `document_ids` (it has
+  evidence beside the feedback, which the route re-checks; the plan refuses no more than the route), makes the tool
+  read `GET /metrics/sources` over 30 days, in the caller's workspace. That is the dashboard's own read: for an
+  unrestricted caller one query of the source counters' partition, for a restricted one a walk of the window's
+  feedback in their categories and sources, both bounded, a cut-short count marked partial;
+- when that count is whole and holds no review, each such step comes back as an error, and the assistant puts the
+  import first;
+- a plan with an import first, or with none of those jobs, reads nothing. A failed read or a partial count refuses
+  nothing, as the routes still refuse an empty window. The counters trail an import by
+  seconds, so a plan proposed just after an import made outside it may be told to import first.
+
+The shared fixture `valid-jobs-without-import.json` is that plan's shape: valid by every validator, and refused by
+`propose_plan` only in a workspace with no reviews.
+
 In a workspace that still shares the deployment's data (before the flip; read by the chat run from the workspace's own
 `META`, the server's rule), a plan with a project's, an automation's or a flow's create comes back from `propose_plan`
 as errors in the server's sentence, before any card, and the stream itself shows the user that sentence, once per

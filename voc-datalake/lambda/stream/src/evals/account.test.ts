@@ -7,7 +7,9 @@ import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { bedrockEvents, streamOf } from '../assistant/runtime/__fixtures__/fakes.js';
+import { PLAN_FIXTURES } from '../assistant/plan/plan-fixtures.js';
 import { NEW_TOOL_VALID_ARGS, SAMPLE_WORKFLOW } from '../assistant/tools/client/new-tools-fixtures.js';
 import { AssistantToolError } from '../assistant/tools/errors.js';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
@@ -77,6 +79,9 @@ const CLIENT_INPUTS: Readonly<Record<string, Record<string, unknown>>> = {
   import_reviews: { source_name: 'Survey', source_id: 'survey', items: [{ text: 'Checkout keeps failing.' }] },
   create_users: { users: [{ email: 'p1@example.com', role: 'users' }] },
   add_participants: { list_id: 'lst_0123456789abcdef', people: [{ email: 'p1@example.com' }] },
+  // Personas with no import before them, so its precheck reads the workspace's sources (plan/review-rules.ts, P3-1).
+  propose_plan: z.record(z.string(), z.unknown())
+    .parse(PLAN_FIXTURES.find((fixture) => fixture.name === 'valid-jobs-without-import')?.plan),
 };
 
 const NOT_FOUND = new AssistantToolError('not_found', 'Not found.');

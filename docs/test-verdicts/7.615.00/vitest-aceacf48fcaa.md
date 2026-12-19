@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/frontend/src/pages/Settings/KiroKeyCard.test.tsx::the Kiro CLI card > reads the state again every 15 s only while a listing is under way
-digest: d16bc0ad9f4e23439138f6c512a386f10b7012c19a8d58cffd5b5a1cb95b463f
+digest: aa24972e7516b217391a0ee035d36f473621f7a3303bc886e6ba00d8f68f39cd
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ My pre-judge's break g615d2c#k7. In the scratch tree:
 ```diff
 --- a/voc-datalake/frontend/src/pages/Settings/KiroKeyCard.tsx
 +++ b/voc-datalake/frontend/src/pages/Settings/KiroKeyCard.tsx
-@@ -34,1 +34,1 @@
+@@ -35,1 +35,1 @@
 -      <CheckCircle2 size={12} aria-hidden="true" />{t('kiroCard.set', { last4: state.last4 ?? '' })}
 +      <CheckCircle2 size={12} aria-hidden="true" />{t('kiroCard.set', { last4: '' })}
 ```
@@ -43,11 +43,11 @@ My pre-judge's break g615d2c#k7. In the scratch tree:
 ## Red
 
 ```
- ❯ src/pages/Settings/KiroKeyCard.test.tsx (10 tests | 1 failed | 9 skipped) 5059ms
-   ❯ the Kiro CLI card (10)
-     × reads the state again every 15 s only while a listing is under way 5057ms
+ ❯ src/pages/Settings/KiroKeyCard.test.tsx (11 tests | 1 failed | 10 skipped) 5108ms
+   ❯ the Kiro CLI card (11)
+     × reads the state again every 15 s only while a listing is under way 5105ms
  Test Files  1 failed (1)
-      Tests  1 failed | 9 skipped (10)
+      Tests  1 failed | 10 skipped (11)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way
 TestingLibraryElementError: Unable to find an element with the text: Stored (…b3H6). This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
@@ -63,21 +63,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way 98ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 10 skipped (11)
+```
+
+```
  ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way 97ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way 105ms
+ ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way 100ms
  Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
-```
-
-```
- ✓ src/pages/Settings/KiroKeyCard.test.tsx > the Kiro CLI card > reads the state again every 15 s only while a listing is under way 96ms
- Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
+      Tests  1 passed | 10 skipped (11)
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

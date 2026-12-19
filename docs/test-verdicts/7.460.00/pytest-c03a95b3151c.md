@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
-digest: 998eff93b3c6c48e6d28e641483efc4286cf2fa08fcd98a2836a207ab23b3029
+digest: 2265f19527976df8b0bd85bd778edaebedbe7e03db8a60f70a8a35655fac2677
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -40,14 +40,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: 7.483.00 rewrote migrating_default (the guard read once, the freeze first, the mark through marks_the_default); the same rule broken there.) A migrating default is judged by the mark too. In the scratch tree:
+(Refitted to the code as it is now, the same rule: 7.483.00 rewrote migrating_default (the guard read once, the freeze first, the mark through marks_the_default); the same rule broken there.) A migrating default is judged by the mark too. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
-index 5b2907fad..141d28ee5 100644
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -248,8 +248,6 @@ def migrating_default(table: Any) -> str | None:
+@@ -248,8 +248,6 @@
              raise FaultyGuard('the slug guard names no workspace under the cut-over freeze')
          return None
      status = _status(table, holder)
@@ -60,65 +59,37 @@ index 5b2907fad..141d28ee5 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_while_default_is_migrating_the_mark_is_never_read ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_mark.py F                 [100%]
 voc-datalake/lambda/shared/test/test_migration_mark.py:109: in test_while_default_is_migrating_the_mark_is_never_read
-    assert migrating_default(Counting()) == ws
-E   AssertionError: assert None == 'ws_01M9JFJXYJAZ10N3DFKMJWH9NZ'
-E    +  where None = migrating_default(<shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xf42c4227f8c0>)
-E    +    where <shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xf42c4227f8c0> = <class 'shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting'>()
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,471+0000","service":"test-shared","workspace_id":"ws_01M9JFJXYJAZ10N3DFKMJWH9NZ"}
------------------------------- Captured log call -------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E   AssertionError: assert None == 'ws_01MA72RP0CAFZ47P7EF7D869Y2'
+E    +  where None = migrating_default(<shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xea4da6e54590>)
+E    +    where <shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xea4da6e54590> = <class 'shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting'>()
 FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
-============================== 1 failed in 0.58s ===============================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `platform_workspaces.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.53s ===============================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.50s ===============================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.48s ===============================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ## Reasons
@@ -131,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

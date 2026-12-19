@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.py::test_removing_deletes_a_key_an_operator_stored_by_hand_before_7_615
-digest: 97095dc1ea31a38398908c5ce3739bb229e9997a108b7fa86be7c89120356c8f
+digest: b8294631a7dc5c7f7cf35ef6dee90c78d0d8e0ac4af7c3caf871c2b9c98ca3c4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -48,10 +48,10 @@ _____ test_removing_deletes_a_key_an_operator_stored_by_hand_before_7_615 ______
     assert (status, body['set'], _stored(stack)) == (200, False, [])
 E   AssertionError: assert (200, False, ...cal()), ...}]) == (200, False, [])
 E     
-E     At index 2 diff: [{'Name': '/test-voc/engineering-kiro/api-key', 'Type': 'SecureString', 'KeyId': 'arn:aws:kms:us-east-1:123456789012:key/22da7d9b-249c-4b44-b372-824da293699a', 'LastModifiedDate': datetime.datetime(2026, 12, 18, 12, 0, 2, 413000, tzinfo=tzlocal()), 'LastModifiedUser': 'N/A', 'Version': 1, 'Tier': 'Standard', 'DataType': 'text'}] != []
+E     At index 2 diff: [{'Name': '/test-voc/engineering-kiro/api-key', 'Type': 'SecureString', 'KeyId': 'arn:aws:kms:us-east-1:123456789012:key/b832f16f-c889-4db7-832f-4db1803a7fbf', 'LastModifiedDate': datetime.datetime(2026, 12, 19, 12, 0, 2, 393000, tzinfo=tzlocal()), 'LastModifiedUser': 'N/A', 'Version': 1, 'Tier': 'Standard', 'DataType': 'text'}] != []
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.py::test_removing_deletes_a_key_an_operator_stored_by_hand_before_7_615
-============================== 1 failed in 3.03s ===============================
+============================== 1 failed in 2.95s ===============================
 ```
 
 ## Green
@@ -64,11 +64,11 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.p
 ```
 
 ```
-============================== 1 passed in 3.01s ===============================
+============================== 1 passed in 2.62s ===============================
 ```
 
 ```
-============================== 1 passed in 2.69s ===============================
+============================== 1 passed in 2.70s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_kiro_key.p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

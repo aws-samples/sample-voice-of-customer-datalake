@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_a_mappers_sparse_checkout_of_one_shard_holds_the_ci_workflow
-digest: 449a59c3d2350002bf776a2aef9d2c2a99c89b47085f97cacc55f69c6271da3d
+digest: ddb32c9b97c6419d441c3e67ed7654800cc9afc83030345b75deadaeae160d47
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -55,9 +55,9 @@ ______ test_a_mappers_sparse_checkout_of_one_shard_holds_the_ci_workflow _______
     assert (tree / '.github' / 'workflows' / 'test.yml').is_file()
 E   AssertionError: assert False
 E    +  where False = is_file()
-E    +    where is_file = (((PosixPath('<tmp>/voc-agent-mapper-2-9ga5e9lt/work/repo') / '.github') / 'workflows') / 'test.yml').is_file
+E    +    where is_file = (((PosixPath('<tmp>/voc-agent-mapper-2-ktuzd36n/work/repo') / '.github') / 'workflows') / 'test.yml').is_file
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_a_mappers_sparse_checkout_of_one_shard_holds_the_ci_workflow
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 1.04s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_a_mappers_sparse_checkout_of_one_shard_holds_the_ci_workflow
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/175 on voc-lead's carry (tree 5a08ddf8, at 4bd8925fe): the jscpd fix rewrote the file's checkout helper as a loop over the same git steps, which moved its digest; its assertions are unchanged. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

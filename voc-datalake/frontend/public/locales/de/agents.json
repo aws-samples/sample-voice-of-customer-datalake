@@ -1849,7 +1849,11 @@
       "for": "seit {{age}}",
       "ago": "vor {{age}}",
       "started": "Gestartet",
-      "microvmTime": "{{seconds, number}} s MicroVM-Zeit"
+      "microvmTime": "{{seconds, number}} s MicroVM-Zeit",
+      "modelFallback": {
+        "refusal": "{{from}} hat es an einer Stelle abgelehnt, die Aufgabe dieser Sitzung fortzusetzen, daher ging die Sitzung ab dort mit {{to}} weiter, in einer neuen Unterhaltung aus ihren Notizen; eine Fortsetzung beginnt wieder mit {{from}}. Die Tokens beider Modelle stehen im Tab {{cost}}.",
+        "retention_mode": "Bedrock hat {{from}} für einen Teil dieser Sitzung wegen der Datenaufbewahrung des Kontos abgelehnt, daher ging die Sitzung ab dort mit {{to}} weiter, in einer neuen Unterhaltung aus ihren Notizen; eine Fortsetzung beginnt wieder mit {{from}}. Die Aufbewahrung des Kontos hat sich vielleicht geändert, seit der letzte Deploy aws_review erfasst hat: {{page}} → {{tab}} → {{setUp}} oder {{changeSetup}} → {{readiness}} zeigt den erfassten Modus und wie er neu gelesen wird."
+      }
     },
     "noAgents": "Noch kein Agent hat begonnen.",
     "noTasks": "Das Board hat noch keine Aufgaben.",
@@ -2209,7 +2213,8 @@
         "signal": "Signal",
         "checkpoint": "Sicherungspunkt",
         "crash": "Absturz",
-        "end": "Ende"
+        "end": "Ende",
+        "fallback": "Modellwechsel"
       },
       "tool": {
         "event": "Der Aufruf",
@@ -2312,7 +2317,9 @@
         "resume": "Fortgesetzt als Lauf",
         "restart": "Neu gestartet als Lauf"
       },
-      "model": "Modell für diesen Lauf: {{model}} (jede Rolle)"
+      "model": "Modell für diesen Lauf: {{model}} (jede Rolle)",
+      "modelFallback_one": "{{count, number}} Sitzung ging für einen Teil ihrer Arbeit mit einem anderen Modell weiter: {{agents}}",
+      "modelFallback_other": "{{count, number}} Sitzungen gingen für einen Teil ihrer Arbeit mit einem anderen Modell weiter: {{agents}}"
     },
     "inspector": {
       "label": "Inspektor",
@@ -2846,6 +2853,19 @@
     }
   },
   "registry": {
+    "judgementFable": {
+      "title": "Fable für die Bewertungsrollen",
+      "description": "Die sechs Bewertungsrollen (Koordinator, Hunter, die Plan-, Commit- und Pull-Request-Prüfer und die finale Freigabe) laufen mit Opus 5.5. Eingeschaltet laufen sie stattdessen mit Fable 5.2, wo diese Bereitstellung es kann: nativ, sobald die Datenaufbewahrung des Kontos es erlaubt, und auf Kiro, sobald die Modellliste des Schlüssels ein Fable-Modell nennt. Die eigene Modellwahl einer Rolle hat weiterhin Vorrang.",
+      "label": "Fable für die Bewertungsrollen verwenden",
+      "seats": "Was es für jede Rolle bewirkt",
+      "seatNative": "läuft mit Fable 5.2 im nativen Harness",
+      "seatKiro": "läuft mit {{model}} auf Kiro",
+      "seatKeeps": "behält ihr Modell: {{reason}}",
+      "turnedOn": "Eingeschaltet von {{who}} am {{when}}",
+      "turnedOff": "Ausgeschaltet von {{who}} am {{when}}",
+      "failed": "Die Einstellung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "unread": "Die Einstellung der Bewertungsrollen konnte nicht gelesen werden."
+    },
     "hint": "Jeder Agent ist eine Karte: eine Rolle auf einer ihrer Skill-Versionen, mit Modell, Werkzeugen, Limits, Eingaben und Ausgaben. Erstellen Sie eine Karte aus einer angenommenen Skill-Version, um ihr einen Namen und einen Zweck zu geben.",
     "notAvailable": "Die Registry ist für Administratoren, wo die Engineering-Agenten aktiv sind.",
     "loading": "Die Registry wird geladen…",

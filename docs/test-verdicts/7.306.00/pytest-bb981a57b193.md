@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_batch_of_projects_and_every_projects_documents_are_read
-digest: cce3ec6e7c2220fe2feb4cab305349f356dc3fd7639c7b78f6867dc5688a3816
+digest: 5365112726f0e02e82586f2713f992d8e39345ecb99fdc27f125d190dded5ca6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_quiet.py` line 191, one condition changed: `if response.get('Unpro
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -213,7 +213,7 @@
+@@ -235,7 +235,7 @@
          response = dynamodb.batch_get_item(RequestItems={projects.name: {
              'Keys': keys, 'ProjectionExpression': '#l, #e',
              'ExpressionAttributeNames': {'#l': 'lock_id', '#e': 'started_epoch'}}})
@@ -54,10 +54,10 @@ ______ test_every_batch_of_projects_and_every_projects_documents_are_read ______
 <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py:269: in test_every_batch_of_projects_and_every_projects_documents_are_read
     assert quiet.extract_locks_held(dynamodb, projects, 10, NOW) == 3
 E   AssertionError: assert None == 3
-E    +  where None = <function extract_locks_held at 0xef96b48864b0>(dynamodb.ServiceResource(), dynamodb.Table(name='voc-projects'), 10, datetime.datetime(2026, 12, 4, 12, 0, tzinfo=datetime.timezone.utc))
-E    +    where <function extract_locks_held at 0xef96b48864b0> = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.extract_locks_held
+E    +  where None = <function extract_locks_held at 0xe6534bb5e560>(dynamodb.ServiceResource(), dynamodb.Table(name='voc-projects'), 10, datetime.datetime(2026, 12, 4, 12, 0, tzinfo=datetime.timezone.utc))
+E    +    where <function extract_locks_held at 0xe6534bb5e560> = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.extract_locks_held
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_batch_of_projects_and_every_projects_documents_are_read
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 1.78s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_batch_of_projects_and_every_projects_documents_are_read
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 1.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.92s ===============================
 ```
 
 ```
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 2.05s ===============================
 ```
 
 ## Reasons
@@ -91,5 +91,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.306.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.306.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

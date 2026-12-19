@@ -213,7 +213,8 @@
      "card_version": null,
      "transcript_cursor": "eyJ0IjoxLCJ2IjoxfQ",
      "last_exit": null,
-     "last_failure": null
+     "last_failure": null,
+     "model_fallback": null
     },
     {
      "agent": "final-go-5",
@@ -248,7 +249,8 @@
      "card_version": null,
      "transcript_cursor": "eyJ0IjoxLCJ2IjoxfQ",
      "last_exit": null,
-     "last_failure": null
+     "last_failure": null,
+     "model_fallback": null
     },
     {
      "agent": "fixer-3",
@@ -283,7 +285,8 @@
      "card_version": 2,
      "transcript_cursor": "eyJ0IjoxLCJ2IjoxfQ",
      "last_exit": null,
-     "last_failure": null
+     "last_failure": null,
+     "model_fallback": null
     },
     {
      "agent": "gate-runner-4",
@@ -318,7 +321,8 @@
      "card_version": null,
      "transcript_cursor": "eyJ0IjoxLCJ2IjoxfQ",
      "last_exit": null,
-     "last_failure": null
+     "last_failure": null,
+     "model_fallback": null
     }
    ],
    "lanes": {
@@ -676,7 +680,8 @@
       "duration_seconds": 2,
       "stderr_tail": "fatal: detected dubious ownership in repository at '/mnt/voc-cache/storefront/0123456789ab'"
      },
-     "last_failure": "The repository checkout failed (git clone, exit 128): fatal: detected dubious ownership in repository at '/mnt/voc-cache/storefront/0123456789ab'"
+     "last_failure": "The repository checkout failed (git clone, exit 128): fatal: detected dubious ownership in repository at '/mnt/voc-cache/storefront/0123456789ab'",
+     "model_fallback": null
     }
    ],
    "lanes": {},

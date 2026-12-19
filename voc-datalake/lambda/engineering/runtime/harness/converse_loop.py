@@ -24,7 +24,13 @@ from engineering.runtime.harness.effort import claude_effort
 from engineering.runtime.harness.interface import AgentSession, Ending
 from engineering.runtime.harness.knowledge_tools import knowledge_parts
 from engineering.runtime.harness.library_tools import own, with_library
-from engineering.runtime.harness.model_choice import REREAD_HOW, fable_retention_changed
+from engineering.runtime.harness.model_choice import FALLBACK as SHARED_FALLBACK
+from engineering.runtime.harness.model_choice import (
+    FALLBACK_REFUSAL,
+    FALLBACK_RETENTION,
+    REREAD_HOW,
+    fable_retention_changed,
+)
 from engineering.runtime.harness.review_tools import opening_parts
 from engineering.runtime.harness.role_tools import mapper_parts, writer_parts
 from engineering.runtime.harness.skills import SKILLS, Skill, platform_rules
@@ -79,7 +85,8 @@ ADAPTIVE_THINKING: Final = frozenset({
 REFUSALS: Final = frozenset({'refusal', 'content_filtered'})
 #: (7.607.00) The model a session goes on with, in a new conversation, when its own declines: Fable 5.2's is Opus 5.5
 #: (Bedrock has no server-side fallback). Thinking blocks never cross: the new conversation starts from the notes.
-FALLBACK: Final = {'global.anthropic.claude-fable-5-2': 'global.anthropic.claude-opus-5-5'}
+#: (7.616.00: ``model_choice.FALLBACK`` itself, the one mapping the supervisor checks a reported fallback against.)
+FALLBACK: Final = SHARED_FALLBACK
 #: (7.614.00) A Converse ``ValidationException`` or ``AccessDeniedException`` whose message names the account's data
 #: retention: Bedrock refusing a model the account's retention mode does not allow (Fable 5.2 below ``aws_review``,
 #: the mode lowered by hand after the deploy read it, say). The session has no recorded mode (AgentCore sets none), and
@@ -251,23 +258,26 @@ class ConverseAdapter:
         except _Declined as declined:
             if fell_back or self._model_id not in FALLBACK:
                 raise ModelDeclined(f'{self._model_id} declined the request (stop reason {declined})') from None
-            return self._fall_back(session, turn, {'stop_reason': str(declined), 'why': 'refusal'})
+            return self._fall_back(session, turn, {'stop_reason': str(declined), 'why': FALLBACK_REFUSAL})
         except Exception as error:
             if fell_back or self._model_id not in FALLBACK or not names_retention(error):
                 raise
-            return self._fall_back(session, turn, {'why': 'retention_mode', 'detail': fable_retention_changed(),
+            return self._fall_back(session, turn, {'why': FALLBACK_RETENTION, 'detail': fable_retention_changed(),
                                                    'fix': REREAD_HOW})
 
     def _fall_back(self, session: AgentSession, turn: int, why: dict[str, str]) -> list[dict[str, Any]]:
         """(7.607.00) The session goes on with its model's ``FALLBACK``, in a new conversation (its work so far
         checkpointed first; the declined conversation and its thinking never sent again), recorded on the transcript
-        with ``why`` (the run monitor shows both models' tokens): the new conversation's first message."""
+        with ``why`` (the run monitor shows both models' tokens) and, since 7.616.00, on the status report (its from,
+        to, why and turn: the run page's note): the new conversation's first message."""
         session.checkpoint(turn=turn)
         declined, self._model_id = self._model_id, FALLBACK[self._model_id]
         if session.context.transcript is not None:
             session.context.transcript.record('model_fallback', model=declined, to=self._model_id, turn=turn, **why)
+        # (7.616.00) and on the status report, which the supervisor keeps on the session row for the run page
+        session.context.status.fell_back(declined, self._model_id, why['why'], turn)
         # (7.614.00) a retention refusal: the model is told only that it goes on (the record keeps the whole text)
-        reason = ('cannot run in this account here' if why.get('why') == 'retention_mode'
+        reason = ('cannot run in this account here' if why.get('why') == FALLBACK_RETENTION
                   else 'declined to go on with this task')
         said = (f'{declined} {reason}, so you continue it on {self._model_id} in a new '
                 'conversation. Check what is already done before you repeat a step.')

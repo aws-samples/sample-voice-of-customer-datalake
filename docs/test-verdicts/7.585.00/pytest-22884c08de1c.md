@@ -1,12 +1,12 @@
 ---
 item: 7.585.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails
-digest: 37d5b3ad56005b5ed191a2368b0ef4120c1bb69fac191bd4719aa0b9ef79588d
+digest: d4ce7cc9e66b244072807eef2a12cd44537d2a328da9bf88914b21bc0cf4672b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ E   AssertionError: Regex pattern did not match.
 E     Expected regex: "migration's freeze or the mark cannot be read"
 E     Actual message: "WORKSPACES_TABLE is not configured: the migration's freeze cannot be read"
 FAILED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails
-============================== 1 failed in 0.26s ===============================
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

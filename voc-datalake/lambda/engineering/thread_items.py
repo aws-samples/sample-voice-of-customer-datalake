@@ -20,7 +20,8 @@ order, the agent's transcript events (runtime/harness/transcript.py) and the run
 - ``update``: the ACP ``session/update`` kind the item is (``ACP_UPDATES``), so 7.53.00's ACP channel and the thread
   are one stream (an agent's words ``agent_message_chunk``, its reasoning ``agent_thought_chunk``, a tool call
   ``tool_call`` and its result ``tool_call_update``, a person's or a relayed message ``user_message_chunk``, and
-  ``''`` for an item ACP has no update for: a gate result, a finding, a checkpoint, the session's end).
+  ``''`` for an item ACP has no update for: a gate result, a finding, a checkpoint, the session's end, and since
+  7.616.00 a model fallback, ``fallback``: the session's model declined or was refused, and it went on with another).
 """
 from __future__ import annotations
 
@@ -32,14 +33,14 @@ from engineering.quality_gate.text import redact
 from engineering.runtime.harness.transcript import TOOL_STATUSES, tool_kind
 
 KINDS: Final = ('said', 'thought', 'tool', 'gate', 'finding', 'steer', 'signal', 'checkpoint', 'crash', 'end',
-                'message')
+                'message', 'fallback')
 MAX_TEXT: Final = 4 * 1024
 MAX_TOOL_INPUT: Final = 300
 #: Each kind's ACP ``session/update`` kind ('' for none). A tool item is ``tool_call`` until its result, then
 #: ``tool_call_update``.
 ACP_UPDATES: Final = {'said': 'agent_message_chunk', 'thought': 'agent_thought_chunk', 'tool': 'tool_call',
                       'steer': 'user_message_chunk', 'message': 'user_message_chunk', 'signal': '', 'gate': '',
-                      'finding': '', 'checkpoint': '', 'crash': '', 'end': ''}
+                      'finding': '', 'checkpoint': '', 'crash': '', 'end': '', 'fallback': ''}
 ACP_TOOL_RESULT: Final = 'tool_call_update'
 
 

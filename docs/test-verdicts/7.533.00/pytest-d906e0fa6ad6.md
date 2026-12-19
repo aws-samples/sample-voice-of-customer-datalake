@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_refuses_a_hold_over_four_hours_before_any_read
-digest: 952947fff8128410ce0451ce0fddec03150c6e5a416800d58f7f1b84c8db1b8a
+digest: c2148021b7cf6dab88bd954bf9e36185aecda8b640965ce01d2882fd42c8f90e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,7 +33,7 @@ A hold over four hours is still refused before any read, but under the reason ru
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1487,1 +1487,1 @@
+@@ -1488,1 +1488,1 @@
 -        return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
 +        return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=RUN_APPLY_NEEDS_HOLD)  # voc-eval break
 ```
@@ -49,7 +49,7 @@ E
 E     At index 1 diff: 'run_apply_needs_hold' != 'hold_max_too_long'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_refuses_a_hold_over_four_hours_before_any_read
-============================== 1 failed in 1.77s ===============================
+============================== 1 failed in 2.89s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_refuses_a_hold_over_four_hours_before_any_read
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 2.11s ===============================
 ```
 
 ```
-============================== 1 passed in 1.74s ===============================
+============================== 1 passed in 1.86s ===============================
 ```
 
 ```
-============================== 1 passed in 1.74s ===============================
+============================== 1 passed in 2.08s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_hold_report.py::te
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.533.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.533.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. The Break is the earlier verdict's own changed lines, refitted to the file as it is now (only their context moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Refitted** by voc-eval2/1 at 4eb4d7caf18563639092f51a545aad77e6f5cd79: the Break above is the earlier one's rule on the code as 7.610.00's TTL commits left resume's lines (a hold over four hours refused under the wrong reason, the same line); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

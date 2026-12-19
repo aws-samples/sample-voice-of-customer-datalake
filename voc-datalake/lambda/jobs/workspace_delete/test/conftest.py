@@ -192,6 +192,7 @@ def _counter_rows(ws: str, item: dict) -> list[dict]:
         row: dict[str, Any] = {'pk': metric_partition(scope, pk), 'sk': item.get('date') or day(0), 'count': 1}
         if (kind := aggregator.get_metric_type(pk)) is not None:
             row['metric_type'] = metric_type_partition(scope, kind)
+        row['ws_counter'] = f'WS#{ws}#COUNTERS'   # (7.616.00: every workspace counter, on the keys-only counters index)
         rows.append(row)
     return rows
 

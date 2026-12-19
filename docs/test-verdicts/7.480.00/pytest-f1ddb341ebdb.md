@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
-digest: 441c4282ccc0cbe69af2dc5fc272567022f85e8f5a08e8078211c3766c4035d9
+digest: 45391725b850049f54f5c45b1b007f8f8219e1b75f3ba51c1b9e61099a24820d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the deployment form refuses only a NULL workspace_id, so a token naming workspace A is attributed (ref returned, not None)
+The deployment form refuses only a NULL workspace_id, so a token naming workspace A is attributed (ref returned, not None).
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/feedback_form_participants.py b/voc-datalake/lambda/shared/feedback_form_participants.py
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/lambda/shared/feedback_form_participants.py b/voc-data
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:196: in test_a_deployment_form_never_attributes_a_workspaces_token
-E   AssertionError: assert {'person_id': 'per_f829e0805a032631', 'ask_id': 'ask_11c3113a41a005e6'} is None
-E    +  where {'person_id': 'per_f829e0805a032631', 'ask_id': 'ask_11c3113a41a005e6'} = <function resolve_participant at 0xec3beb269a60>({'participant_token': '549_9pkjio-QXQnR6ms90dYi11bwgY-O'})
-E    +    where <function resolve_participant at 0xec3beb269a60> = feedback_form_participants.resolve_participant
+E   AssertionError: assert {'person_id': 'per_9ecb5f95a8d8b06b', 'ask_id': 'ask_d139906c4d8d9146'} is None
+E    +  where {'person_id': 'per_9ecb5f95a8d8b06b', 'ask_id': 'ask_d139906c4d8d9146'} = <function resolve_participant at 0xf1410d5f16f0>({'participant_token': 'we-EQRY9sAPoqAMi18LS8QOSMS5YFzom'})
+E    +    where <function resolve_participant at 0xf1410d5f16f0> = feedback_form_participants.resolve_participant
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -67,22 +67,20 @@ After `feedback_form_participants.py` was copied back and compared byte-identica
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +95,4 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

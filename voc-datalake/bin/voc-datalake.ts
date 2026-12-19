@@ -11,6 +11,8 @@ import { VocIngestionStack } from '../lib/stacks/ingestion-stack';
 import { VocProcessingStack } from '../lib/stacks/processing-stack-consolidated';
 import { VocApiStack } from '../lib/stacks/api-stack';
 import { addVoiceRelay } from '../lib/stacks/voice-relay';
+import { warnAwsReviewUnchecked } from '../lib/stacks/engineering-fable-retention';
+import { AGENT_ROLES } from '../lib/stacks/engineering-runtime';
 import { addTrialExpiry } from '../lib/stacks/trial-expiry';
 import { VocWebSearchStack } from '../lib/stacks/web-search-stack';
 import {
@@ -322,6 +324,10 @@ const voiceRuntimeArn = addVoiceRelay(processingStack, {
   deploymentPrefix, projectsTable: coreStack.projectsTable, aggregatesTable: coreStack.aggregatesTable,
   rawDataBucket: coreStack.rawDataBucket, kmsKey: coreStack.kmsKey,
 });
+// (7.616.00) Where the engineering agents' retention resource sets the account's Bedrock data retention to aws_review,
+// a warning for each feature that grants models never checked under it (lib/stacks/engineering-fable-retention.ts):
+// the web search surface's GPT models, Nova Sonic, the deployment's own custom models. No template changes.
+warnAwsReviewUnchecked(processingStack, AGENT_ROLES, { webSearchModels });
 // A trial workspace's end (7.71.00, lib/stacks/trial-expiry.ts): its one-time schedules' group and voc-trial-expiry on
 // VocProcessingStack, which pause a trial and delete nothing; the workspaces API builds the same names for its grants.
 addTrialExpiry(processingStack, {

@@ -1,12 +1,12 @@
 ---
 item: 7.451.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
-digest: e034ebbf9f97340ae5a921007e0e41a76e2b056ac0288bc3299c34db63de9f1b
+digest: dab9cfbdb728a9bd932b6a53695410e75b68f022a0790295c271e6d06c55836c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -44,12 +44,12 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 _______ TestTheDeploymentsErasure.test_an_archived_agent_is_reached_too ________
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py:172: in test_an_archived_agent_is_reached_too
     assert named(agents, None)['meta'] == NOBODY['meta']
-E   AssertionError: assert ('5c022e61-59...778', 'avery') == (None, None, 'Team member')
+E   AssertionError: assert ('b676dbae-3b...c17', 'avery') == (None, None, 'Team member')
 E     
-E     At index 0 diff: '5c022e61-590e-4a5b-aecb-293b88725778' != None
+E     At index 0 diff: 'b676dbae-3bc0-4741-abc4-4a98366d7c17' != None
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
-============================== 1 failed in 1.39s ===============================
+============================== 1 failed in 1.43s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.42s ===============================
 ```
 
 ```
-============================== 1 passed in 1.36s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ```
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.47s ===============================
 ```
 
 ## Reasons
@@ -76,4 +76,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_field
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (_following gained an engineering argument and its starts tuple's later lines were reshaped; the agents walk's first line is the same and is broken alone); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

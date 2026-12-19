@@ -18,10 +18,12 @@
  * - to the runtime, the start and the delivery functions as `ENGINEERING_FABLE_RETENTION` (the same stack: the
  *   attribute itself);
  * - to an SSM parameter, `/[<prefix>-]voc/engineering-fable/retention-mode` (beside the connections' path, never under
- *   it, so no grant on the connections reaches it), which VocApiStack's Agents API takes when that stack deploys
- *   (`ssm.StringParameter.valueForStringParameter`, a template parameter CloudFormation resolves): an export would lock
- *   the value (CloudFormation refuses to change an export another stack imports), and the mode moves the day the switch
- *   is turned on. The five templates stay five;
+ *   it, so no grant on the connections reaches it), which VocApiStack's Agents API reads at request time (7.616.00:
+ *   by name, `ssm:GetParameter` on that one ARN, cached up to 60 s per warm function: {@link grantFableRetentionRecord};
+ *   7.614.00's template parameter, resolved only when VocApiStack deployed, went: stale after a deploy that skipped it,
+ *   and its deploy or rollback failed once the parameter was deleted). Never an export: it would lock the value
+ *   (CloudFormation refuses to change an export another stack imports), and the mode moves the day the switch is
+ *   turned on. The five templates stay five;
  * - to the stack outputs: the mode, the mode found, whether it put, the agreement's availability, and the notice,
  *   switched on or off (when it set the mode, the sentence `FABLE_RETENTION_SENTENCE` docs/deployment.md says word for
  *   word).
@@ -48,6 +50,10 @@ import { ModelAgreementRetrySchema } from './bedrock-access-stack';
 import { BEDROCK_SDK_LAYER_DIR, dependencyLayer } from '../utils/dependency-layers';
 import { inferenceScopeOf } from '../utils/inference-scope';
 import { AGENT_ONLY_MODEL_IDS, toFoundationModelId } from '../utils/model-allowlist';
+import { stackCustomModels } from '../utils/custom-models';
+import { voiceSettings } from '../utils/voice-personas';
+import { WEB_SEARCH_MODELS } from '../utils/web-search-models';
+import { engineeringAgentsEnabled } from './engineering-broker';
 import { agentModelsOf } from './engineering-runtime-grants';
 import { acknowledgeNag } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions } from '../utils/nag-suppressions';
@@ -57,9 +63,12 @@ import { lambdaLogGroup } from './core-auth';
 const FABLE_RETENTION_CONTEXT = 'engineeringFableRetention';
 /** The resource's own type. */
 export const FABLE_RETENTION_TYPE = 'Custom::FableRetention';
-/** The environment variable the runtime and the Agents API read it as (lambda/engineering/runtime/harness_switch.py
+/** The environment variable the runtime reads it as (lambda/engineering/runtime/harness_switch.py
  *  FABLE_RETENTION_ENV). */
 const FABLE_RETENTION_ENV = 'ENGINEERING_FABLE_RETENTION';
+/** (7.616.00) The record's parameter, by name, the Agents API reads at request time
+ *  (lambda/engineering/runtime/harness/retention_record.py FABLE_RETENTION_PARAMETER_ENV). */
+const FABLE_RETENTION_PARAMETER_ENV = 'ENGINEERING_FABLE_RETENTION_PARAMETER';
 /** `off` on the Agents API where the deployment is switched off (engineering/readiness_aws.py
  *  FABLE_RETENTION_SWITCH_ENV). */
 const FABLE_RETENTION_SWITCH_ENV = 'ENGINEERING_FABLE_RETENTION_SWITCH';
@@ -87,12 +96,74 @@ export const FABLE_RETENTION_SENTENCE = 'This deployment sets Amazon Bedrock\'s 
   + 'account\'s setting alone, deploy with -c engineeringFableRetention=false (Fable is then refused by name unless '
   + 'the account is already set).';
 
-/*
- * The models checked under `aws_review` (us-west-2, 2026-12-18; the lead's ask): global.anthropic.claude-haiku-5-5,
- * claude-haiku-4-5, claude-sonnet-5-5, claude-sonnet-5, claude-sonnet-4-6, claude-opus-5-5, claude-opus-5,
- * claude-opus-4-8, global.anthropic.claude-fable-5-2, stability.stable-image-core-v1:1 and amazon.titan-embed-text-v2:0
- * all answered. A model added to the deployment later is checked under `aws_review` too before it ships.
+/**
+ * (7.616.00) One live check of models under `aws_review`: when, in which region, and the models that answered; how
+ * they were invoked and what they answered is the comment above each check (the warning quotes region and date only).
  */
+interface AwsReviewCheck {
+  /** The day of the check, `YYYY-MM-DD`. */
+  readonly date: string;
+  /** The region it ran in (the mode is per account and region). */
+  readonly region: string;
+  /** The models that answered, by the id the deployment grants. */
+  readonly models: readonly string[];
+}
+
+/**
+ * (7.616.00) The live checks of models under `aws_review`, the one list (7.614.00's note, the lead's ask): under that
+ * mode Bedrock invokes only models that support it, account-wide in the region, so every model this deployment grants
+ * must be in one of these checks or in {@link AWS_REVIEW_NOT_CHECKED}, never both (engineering-fable-retention-models
+ * .test.ts reads every model list and every Bedrock grant of a whole-app synth). A new model is checked before it
+ * ships: invoke it once in a test account and region whose data retention reads `aws_review`; when it answers, add a
+ * check of its own (its date, region and model, and how in the comment above it), never re-dating an earlier one. A cross-region profile and
+ * its foundation model are taken as one model (`global.anthropic.x` is `anthropic.x`). A model counts as checked by
+ * its check, whatever the deployment's region; the mode is per account and region, so where the deployment's region is
+ * no check's region the synth warns of it (`voc:awsReviewUnchecked:region`, {@link warnAwsReviewUnchecked}).
+ */
+export const AWS_REVIEW_CHECKED: readonly AwsReviewCheck[] = [
+  // How: each invoked once with the account's Bedrock data retention in the region at aws_review; every one answered
+  // (Haiku 4.5 noted by its short name, claude-haiku-4-5: its granted id taken to be the one invoked, to be confirmed).
+  {
+    date: '2026-12-18',
+    region: 'us-west-2',
+    models: [
+      'global.anthropic.claude-haiku-5-5',
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+      'global.anthropic.claude-sonnet-5-5',
+      'global.anthropic.claude-sonnet-5',
+      'global.anthropic.claude-sonnet-4-6',
+      'global.anthropic.claude-opus-5-5',
+      'global.anthropic.claude-opus-5',
+      'global.anthropic.claude-opus-4-8',
+      'global.anthropic.claude-fable-5-2',
+      'stability.stable-image-core-v1:1',
+      'amazon.titan-embed-text-v2:0',
+    ],
+  },
+];
+
+/** Why the web search surface's models are not checked: they run on bedrock-mantle's Responses API. */
+const MANTLE_UNCHECKED = 'not checked live under aws_review yet; whether aws_review applies to bedrock-mantle\'s '
+  + 'Responses API at all is unknown (the web search surface, web-search-models.ts)';
+/** Why the voice personas' models are not checked. */
+const VOICE_UNCHECKED = 'not checked live under aws_review yet (the voice personas, -c voicePersonas=true)';
+
+/**
+ * (7.616.00) The models this deployment can grant that were NOT checked under `aws_review`, each with why (the docs
+ * name them: docs/deployment.md `engineeringFableRetention`): a live check by someone with AWS access moves each one to
+ * {@link AWS_REVIEW_CHECKED}, with its date. A model named nowhere fails the test, which also pins this list's exact
+ * keys (growing it is a visible test edit, never a way out of a check); a synth that grants one of them warns
+ * ({@link warnAwsReviewUnchecked}).
+ */
+export const AWS_REVIEW_NOT_CHECKED: Readonly<Record<string, string>> = {
+  'amazon.nova-2-5-sonic': VOICE_UNCHECKED,
+  'amazon.nova-2-sonic-v1:0': VOICE_UNCHECKED,
+  'openai.gpt-5.6-luna': MANTLE_UNCHECKED,
+  'openai.gpt-5.6-terra': MANTLE_UNCHECKED,
+  'openai.gpt-5.6-sol': MANTLE_UNCHECKED,
+  'openai.gpt-5.5': MANTLE_UNCHECKED,
+  'openai.gpt-5.4': MANTLE_UNCHECKED,
+};
 
 /** {@link FABLE_RETENTION_SENTENCE} for `region`. */
 export function fableRetentionSentence(region: string): string {
@@ -120,6 +191,101 @@ function fableRetentionOn(scope: Construct): boolean {
     `Use -c ${FABLE_RETENTION_CONTEXT}=true (the default) or false.`);
 }
 
+/** The foundation id of a model (a cross-region profile and its foundation model are one model). */
+function foundationOf(id: string): string {
+  return id.replace(/^(?:global|us|eu|apac)\./, '');
+}
+
+/** Every model one of {@link AWS_REVIEW_CHECKED}'s checks answered, by its foundation id. */
+function checkedModels(): Set<string> {
+  return new Set(AWS_REVIEW_CHECKED.flatMap((check) => check.models.map(foundationOf)));
+}
+
+/** Why a custom model is in the warning: no list can hold the deployment's own models. */
+const CUSTOM_UNCHECKED = 'the deployment\'s own -c customModels: nothing checks them under aws_review';
+/** Why a granted model is in the warning when AWS_REVIEW_NOT_CHECKED does not name it (its test then fails too). */
+const UNLISTED = 'in no check and not in AWS_REVIEW_NOT_CHECKED';
+/** Where the warning sends the operator for the account's mode and the way back (written there once, not here). */
+const SEE_DOCS = 'To see the account\'s mode and how to set it back, see docs/deployment.md, engineeringFableRetention.';
+
+/** What is so, by the switch: this deployment sets the mode, or may run in an account already at it. */
+function modeSaid(on: boolean): string {
+  return (on
+    ? 'This deployment sets this account\'s Bedrock data retention in the region to aws_review '
+      + `(-c ${FABLE_RETENTION_CONTEXT})`
+    : `This deployment (-c ${FABLE_RETENTION_CONTEXT}=false) may run in an account already at aws_review in the region `
+      + '(set by an earlier deploy with the switch on, by hand, or by another deployment or application)')
+    + ', under which Bedrock invokes only models that support it';
+}
+
+/** Switched on, what turning the switch off does and does not do; switched off, nothing more. */
+function switchWayOut(on: boolean): string {
+  return on
+    ? `; and -c ${FABLE_RETENTION_CONTEXT}=false stops this deployment setting the mode (Fable is then refused by name `
+      + 'unless the account is already set) but does not lower an account already at aws_review'
+    : '';
+}
+
+/** The warning's text for `models` one feature grants, with that feature's own way out. */
+function uncheckedWarning(feature: string, models: readonly string[], turnOff: string, on: boolean): string {
+  // (the models that share a why, named together before it)
+  const byWhy = new Map<string, string[]>();
+  for (const id of models) {
+    const why = feature === 'customModels' ? CUSTOM_UNCHECKED : (AWS_REVIEW_NOT_CHECKED[id] ?? UNLISTED);
+    byWhy.set(why, [...(byWhy.get(why) ?? []), id]);
+  }
+  const named = [...byWhy].map(([why, ids]) => `${ids.join(', ')} (${why})`);
+  const checks = AWS_REVIEW_CHECKED.map((check) => `${check.region}, ${check.date}`).join('; ');
+  return `${modeSaid(on)}; it grants models that no aws_review check has covered: ${named.join('; ')}. Check each `
+    + `under aws_review in a test account as the others were (${checks}) and add it as a check of its own to `
+    + `AWS_REVIEW_CHECKED (lib/stacks/engineering-fable-retention.ts); or ${turnOff}${switchWayOut(on)}. ${SEE_DOCS}`;
+}
+
+/** The region warning's text: the checks' regions, and this deployment's (or that it is not known at synth). */
+function regionWarning(region: string, on: boolean): string {
+  const regions = [...new Set(AWS_REVIEW_CHECKED.map((check) => check.region))].join(', ');
+  const here = cdk.Token.isUnresolved(region) ? 'this deployment\'s region is not known at synth'
+    : `this deployment is in ${region}`;
+  return `${modeSaid(on)}; the models in AWS_REVIEW_CHECKED were checked under aws_review in ${regions} only, and `
+    + `${here} (the mode is per account and region). Check them in a test account in this region and add a check of `
+    + `this region to AWS_REVIEW_CHECKED (lib/stacks/engineering-fable-retention.ts)${switchWayOut(on)}. ${SEE_DOCS}`;
+}
+
+/**
+ * (7.616.00) A synth-time warning (`cdk synth` and `cdk deploy` print it with its ack id, `voc:awsReviewUnchecked:<id>`;
+ * it fails neither, and changes no template: an annotation is in the assembly's metadata, never in a template)
+ * wherever the retention resource is (the engineering agents on, {@link fableRetentionApplies}): switched on it sets
+ * the mode, switched off the account may already be at it (switching off never lowers it), and the text says which.
+ * One for each feature that grants models no check in {@link AWS_REVIEW_CHECKED} answered: the web search surface's GPT
+ * models (`webSearch`: an enabled plugin reads with them, web-search-models.ts webSearchModelsInUse, on by default
+ * with the web reviews plugin; only bin/ knows the plugins), the voice relay's Nova Sonic (`voicePersonas`) and the
+ * deployment's own `-c customModels` (`customModels`); and one (`region`) where the stack's region is no check's
+ * region, or is not known at synth. Returns the ack ids it warned.
+ */
+export function warnAwsReviewUnchecked(stack: cdk.Stack, roles: readonly string[],
+  features: { readonly webSearchModels: boolean }): string[] {
+  if (!engineeringAgentsEnabled(stack) || !fableRetentionApplies(stack, roles)) return [];
+  const on = fableRetentionOn(stack);
+  const checked = checkedModels();
+  const voice = voiceSettings(stack);
+  const granted: [string, readonly string[], string][] = [
+    ['webSearch', features.webSearchModels ? WEB_SEARCH_MODELS : [],
+      'disable the web reviews plugin (pluginStatus.web_reviews false in cdk.context.json; its web search reads with them)'],
+    ['voicePersonas', voice === undefined ? [] : [voice.modelId], 'deploy with -c voicePersonas=false'],
+    ['customModels', stackCustomModels(stack).map((model) => model.id), 'drop them from -c customModels'],
+  ];
+  const warnings = granted.map(([feature, models, turnOff]) => {
+    const unchecked = models.filter((id) => !checked.has(foundationOf(id)));
+    return [feature, unchecked.length === 0 ? undefined : uncheckedWarning(feature, unchecked, turnOff, on)] as const;
+  });
+  const checkedHere = AWS_REVIEW_CHECKED.some((check) => check.region === stack.region);
+  const all = [...warnings, ['region', checkedHere ? undefined : regionWarning(stack.region, on)] as const];
+  const warned = all.flatMap(([id, text]): [string, string][] => (text === undefined ? []
+    : [[`voc:awsReviewUnchecked:${id}`, text]]));
+  for (const [id, text] of warned) cdk.Annotations.of(stack).addWarningV2(id, text);
+  return warned.map(([id]) => id);
+}
+
 /** The record's name beside the connections' path (`parameterPrefix` is `/[<prefix>-]voc/engineering/`). */
 export function fableRetentionParameterName(parameterPrefix: string): string {
   if (!parameterPrefix.endsWith(CONNECTIONS_SEGMENT)) {
@@ -128,17 +294,38 @@ export function fableRetentionParameterName(parameterPrefix: string): string {
   return `${parameterPrefix.slice(0, -CONNECTIONS_SEGMENT.length)}${RETENTION_PARAMETER_PATH}`;
 }
 
-/** The Agents API's `ENGINEERING_FABLE_RETENTION`: the record as its stack reads it at deploy time (a template
- *  parameter CloudFormation resolves each time VocApiStack deploys, so VocApiStack now updates on every full deploy:
- *  your usual full deploy, `npm run deploy:infra` with the same -c flags, never a CDK_DEPLOY_CHANGED=1 deploy that
- *  skips it); switched off, `ENGINEERING_FABLE_RETENTION_SWITCH` `off` too, so readiness does not warn of the mode
- *  (engineering/readiness_aws.py); none where the deployment has no resource ({@link fableRetentionApplies}). */
-export function fableRetentionEnvironment(scope: Construct, parameterPrefix: string,
+/** (7.616.00) The Agents API's record: `ENGINEERING_FABLE_RETENTION_PARAMETER`, the parameter's name, and
+ *  `ssm:GetParameter` on exactly that parameter's ARN (a String parameter: no key; in a managed policy of its own,
+ *  `FableRetentionRecordPolicy`, attached to `role`), so the API reads it at request
+ *  time, cached up to 60 s in each warm function (lambda/engineering/runtime/harness/retention_record.py): a mode the
+ *  resource records reaches it within a minute of VocProcessingStack's deploy (within three after a throttle),
+ *  whatever the deploy mode, and nothing in
+ *  VocApiStack's template resolves it, so neither its deploy nor its rollback fails once VocProcessingStack has
+ *  deleted it (the API then reads the unreadable record: Fable refused, readiness names the failed read). Switched off,
+ *  `ENGINEERING_FABLE_RETENTION_SWITCH` `off` too, so readiness does not warn of the mode
+ *  (engineering/readiness_aws.py); no grant and no variable where the deployment has no resource
+ *  ({@link fableRetentionApplies}). */
+export function grantFableRetentionRecord(role: iam.IRole, parameterPrefix: string,
   roles: readonly string[]): Record<string, string> {
-  if (!fableRetentionApplies(scope, roles)) return {};
+  if (!fableRetentionApplies(role, roles)) return {};
+  const name = fableRetentionParameterName(parameterPrefix);
+  const stack = cdk.Stack.of(role);
+  // A customer-managed policy of its own: the Agents API role's inline policy is at its size (one more statement split
+  // it into an overflow policy: api-stack-freeze-read.test.ts). Attached by the role (its ManagedPolicyArns Ref it), so
+  // the function, which uses the role, deploys after it and never reads before it may.
+  role.addManagedPolicy(new iam.ManagedPolicy(stack, 'FableRetentionRecordPolicy', {
+    description: 'The Agents API reads the Bedrock data retention record VocProcessingStack writes (GetParameter, one '
+      + 'String parameter)',
+    statements: [new iam.PolicyStatement({
+      sid: 'FableRetentionRecordRead', actions: ['ssm:GetParameter'],
+      resources: [stack.formatArn({
+        service: 'ssm', resource: 'parameter', resourceName: name.slice(1), arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+      })],
+    })],
+  }));
   return {
-    [FABLE_RETENTION_ENV]: ssm.StringParameter.valueForStringParameter(scope, fableRetentionParameterName(parameterPrefix)),
-    ...(fableRetentionOn(scope) ? {} : { [FABLE_RETENTION_SWITCH_ENV]: 'off' }),
+    [FABLE_RETENTION_PARAMETER_ENV]: name,
+    ...(fableRetentionOn(role) ? {} : { [FABLE_RETENTION_SWITCH_ENV]: 'off' }),
   };
 }
 

@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-digest: 441c4282ccc0cbe69af2dc5fc272567022f85e8f5a08e8078211c3766c4035d9
+digest: 45391725b850049f54f5c45b1b007f8f8219e1b75f3ba51c1b9e61099a24820d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-a workspace ask's delete never matches a recipient's response_token_hash (bytes, not str), so the RESPONSE token still resolves
+A workspace ask's delete never matches a recipient's response_token_hash (bytes, not str), so the RESPONSE token still resolves.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lambda/shared/participants_asks.py
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:170: in test_a_workspaces_ask_delete_releases_its_recipients_tokens
-E   AssertionError: assert {'pk': 'TOKEN#fd18856fe413f08f586e4188d7818c198ff3bc751bfb92f808c3161374047975', 'sk': 'RESPONSE', 'ask_id': 'ask_f454d04d21f31d85', 'person_id': 'per_81cf86e42cf78530', ...} is None
-E    +  where {'pk': 'TOKEN#fd18856fe413f08f586e4188d7818c198ff3bc751bfb92f808c3161374047975', 'sk': 'RESPONSE', 'ask_id': 'ask_f454d04d21f31d85', 'person_id': 'per_81cf86e42cf78530', ...} = resolve_token(dynamodb.Table(name='test-participants'), 'yQzeA7QQrhUGeSR-6YQjBTC4LoolsePP', 'RESPONSE')
+E   AssertionError: assert {'pk': 'TOKEN#db383f6dbbd5b1db738055f262e27d3781ed3330c4c3d501be2e0a196ed7bc64', 'sk': 'RESPONSE', 'ask_id': 'ask_ca1193f1070e294d', 'person_id': 'per_52ba8adc30f055c3', ...} is None
+E    +  where {'pk': 'TOKEN#db383f6dbbd5b1db738055f262e27d3781ed3330c4c3d501be2e0a196ed7bc64', 'sk': 'RESPONSE', 'ask_id': 'ask_ca1193f1070e294d', 'person_id': 'per_52ba8adc30f055c3', ...} = resolve_token(dynamodb.Table(name='test-participants'), 'q1nRIFEz0M3074cZSN9cj0RXJTu9wunt', 'RESPONSE')
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -66,22 +66,20 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 62 (at dd2bfd2a0, tree 25d6973d): train 62 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

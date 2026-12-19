@@ -1,12 +1,12 @@
 ---
 item: 7.425.00
 test: voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_reader_past_its_cap_is_not_read_never_a_part
-digest: c042048fad5183e6fca2b90553043f61eafbd653236900c282cddff35c7cab07
+digest: 263044d4e35eec765e0f37bc8fa5a8019015d8e15c267b8d81fceeeab2c67d9f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k
-sha: dd2bfd2a0
-tree: 25d6973d9e1b3ac29043c2697a8645dc1185b541
+sha: e25cf614918ad899bc071cee3ad20432c762d71a
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -33,18 +33,11 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 Past its cap the reader counts the rows it read, never refusing.
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/shared/scheduled_runs.py
 --- a/voc-datalake/lambda/shared/scheduled_runs.py
 +++ b/voc-datalake/lambda/shared/scheduled_runs.py
-@@ -116,7 +116,7 @@
-         'ProjectionExpression': '#job, #started, #ends, #ended',
-         'ExpressionAttributeNames': {'#job': 'job', '#started': 'started_at', '#ends': 'ends_by',
-                                      '#ended': 'ended_at'}}, max_items=max_rows + 1)
+@@ -152,1 +152,1 @@
 -    if len(rows) > max_rows:
 +    if False:  # voc-eval break
-         raise RowsExceeded(f'more than {max_rows} rows of {RUNS_PARTITION}')
-     counted: dict[str, int] = {}
-     for item in rows:
 ```
 
 ## Red
@@ -56,7 +49,7 @@ ____________ test_m1s_reader_past_its_cap_is_not_read_never_a_part _____________
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE CapReached
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_reader_past_its_cap_is_not_read_never_a_part
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
 
 ## Green
@@ -65,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_reader_past_its_cap_is_not_read_never_a_part
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ## Reasons
@@ -89,4 +82,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_job_runs.py::tes
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.425.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 25d6973d at dd2bfd2a0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's split of train 62's records (12-15 22:32), which gave voc-eval2 the entries train 62 alone moved.
+- **Refitted** by voc-eval2/1 at e25cf6149: the Break above is the earlier one's rule on the code as 7.616.00 left it (the same line, its context moved); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

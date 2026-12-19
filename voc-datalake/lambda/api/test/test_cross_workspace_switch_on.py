@@ -699,13 +699,14 @@ def test_the_engineering_refusal_hides_exactly_the_routes_the_scan_reaches_it_fr
 
 def test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan():
     """With the seam followed, the scan following cross_workspace_closure.py ``SCOPED_ONLY``'s engineering gate after
-    all counts exactly the 88 engineering routes of NOT_YET_SWITCHED (7.615.00: and the Kiro key's 4) as acting in the
+    all counts exactly the 90 engineering routes of NOT_YET_SWITCHED (7.615.00: and the Kiro key's 4; 7.616.00: the
+    judgement seats' Fable setting's 2) as acting in the
     workspace, and nothing else: so
     the entry hides those routes and no other (with the scope unset, as in every native deployment and this suite's
     worlds, each held by test_cross_workspace_switch_on_reasons.py's NOT_YET_SWITCHED check)."""
     reaching, followed = _reaching(), _reaching(without=('shared.engineering_gate', 'require_engineering_admin'))
     engineering = {key for key in NOT_YET_SWITCHED if key[0] != 'feature_requests_routes.py'}
-    assert len(engineering) == 88
+    assert len(engineering) == 90
     assert sorted(followed - reaching) == sorted(engineering)
     assert reaching <= followed
 

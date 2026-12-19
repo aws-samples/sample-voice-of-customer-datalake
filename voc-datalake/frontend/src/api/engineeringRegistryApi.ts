@@ -53,6 +53,8 @@ const KiroPickSchema = z.object({
   not_listed: names,
   on_kiro: z.boolean().catch(false),
   listed_at: maybeText,
+  /** (7.616.00) Whether a Kiro key is stored at all: the role's line tells no key from a key not listed yet. */
+  key_set: z.boolean().catch(false),
 })
 
 /** The skill a card runs: the store's version the scope resolves to, or the role's bundled template. */
@@ -239,17 +241,22 @@ export function parseRegistry(raw: unknown): RegistryCard[] {
 }
 
 /** (7.607.00) What a run's model field may offer here: the harness each launchable role runs on, by role, and the
- *  Bedrock models the deployment grants and prices (the listing's `runs_on` and `bedrock_enabled`). */
+ *  Bedrock models the deployment grants and prices (the listing's `runs_on` and `bedrock_enabled`); (7.616.00) the
+ *  ones held back for the account's data retention, with why, and the mode recorded (`bedrock_refused`,
+ *  `fable_retention_mode`), which the field shows greyed as the Registry's role page does. */
 export interface RunModelOffer {
   readonly runsOn: Readonly<Record<string, 'native' | 'kiro'>>
   readonly enabled: readonly string[]
+  readonly refused: Readonly<Record<string, string>>
+  readonly retentionMode: string
 }
 
-function parseRunModelOffer(raw: unknown): RunModelOffer {
+export function parseRunModelOffer(raw: unknown): RunModelOffer {
   const record = isRecord(raw) ? raw : {}
   const roles = parseRegistry(raw).filter((card) => card.kind === 'role' && card.launchable)
   return { runsOn: Object.fromEntries(roles.map((card) => [card.id, card.runs_on])),
-    enabled: names.parse(record.bedrock_enabled) }
+    enabled: names.parse(record.bedrock_enabled), refused: refusals.parse(record.bedrock_refused),
+    retentionMode: retentionMode.parse(record.fable_retention_mode) }
 }
 
 export function parseCardDetail(raw: unknown): RegistryCardDetail {

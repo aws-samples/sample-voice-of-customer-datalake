@@ -5,6 +5,7 @@
  */
 import { TOOL_PACKS, type ToolPack } from '../contract.js';
 import { PLAN_FIELD_LIMITS, PLAN_LIMITS } from '../plan/schema.js';
+import { DEFAULT_PLAN_DAYS } from '../plan/write-requests.js';
 import type { AssistantToolset } from '../types.js';
 import { PRODUCT_INTERVIEW_GUIDANCE } from './product-interview.js';
 
@@ -104,6 +105,13 @@ const PLAN_GUIDANCE = [
     + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
     + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
     + 'yet" and "no agent run starts in a workspace"), and propose the plan above.',
+  // P3-1 (7.616.00): propose_plan refuses such a plan when the workspace holds none (plan/review-rules.ts).
+  `- Personas, a PR/FAQ and research read the reviews the workspace imported in the last ${DEFAULT_PLAN_DAYS} days: `
+    + 'before a plan with them, plan_lookup {tool: "get_metrics", args: {metric: "sources", days: '
+    + `${DEFAULT_PLAN_DAYS}}}. With no reviews there, the plan imports first (the connectors, run_source and its `
+    + 'source_run wait, as above) and those jobs come after the waits; never plan them from the brief alone or "before '
+    + 'the reviews are imported". When the user named no app or review page to import, ask which before you propose '
+    + 'the plan. propose_plan refuses such a plan with no import first.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '

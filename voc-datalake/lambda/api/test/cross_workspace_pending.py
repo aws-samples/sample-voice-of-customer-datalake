@@ -181,6 +181,11 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /agents/engineering/kiro/refresh',
         'PUT /agents/engineering/kiro-key',
     }),
+    # "Use Fable for the judgement seats" (7.616.00): a SETTINGS#engineering row beside the roles' models.
+    'agents_engineering_judgement_routes.py': frozenset({
+        'GET /agents/engineering/judgement-fable',
+        'PUT /agents/engineering/judgement-fable',
+    }),
     # A repository connected with a fine-grained token (7.60.00): a connection, the deployment's like every one (D8),
     # until the connections move in 3g3 (docs/multi-workspace.md).
     'agents_engineering_token_routes.py': frozenset({

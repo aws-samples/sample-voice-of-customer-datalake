@@ -15,6 +15,7 @@ from engineering.runtime.checkpoints import artifact_prefix
 from engineering.test import run_workspace_world as world
 from engineering.thread_items import MAX_TEXT, is_thread_item
 from engineering.views_thread import (
+    MAX_FALLBACK_DETAIL,
     TAIL,
     Cursor,
     CursorError,
@@ -118,6 +119,57 @@ def test_only_a_reply_tools_own_field_is_said_redacted_and_unfenced() -> None:
     assert said == [('2.1.0.1', 'Read the helper; <redacted>'), ('2.1.100.1', '[notes]\nDone.')]
     assert [item['tool']['name'] for item in items if item['kind'] == 'tool'] == [
         'report_progress', 'finish', 'finish', 'finish', 'write_file', 'post_comment']
+
+
+FABLE, OPUS = 'global.anthropic.claude-fable-5-2', 'global.anthropic.claude-opus-5-5'
+
+
+def test_a_model_fallback_is_one_harness_item_of_its_own_kind_with_its_why() -> None:
+    # (7.616.00) the transcript's model_fallback events (harness/converse_loop.py _fall_back), as they are recorded
+    items = _built([
+        {'kind': 'model_fallback', 'at': '2026-12-18T10:00:00.000000Z', 'model': FABLE, 'to': OPUS, 'turn': 4,
+         'why': 'refusal', 'stop_reason': 'content_filtered'},
+        {'kind': 'model_fallback', 'at': '2026-12-18T10:05:00.000000Z', 'model': FABLE, 'to': OPUS, 'turn': 0,
+         'why': 'retention_mode', 'detail': 'The retention may have changed.', 'fix': 'Run your usual full deploy.'},
+    ])
+    assert all(is_thread_item(item) for item in items)
+    assert [(item['kind'], item['from'], item['update']) for item in items] == [
+        ('fallback', {'kind': 'system', 'id': 'harness'}, '')] * 2
+    refused = (f'{FABLE} declined this task at turn 4 (stop reason content_filtered), so the session went on with '
+               f'{OPUS} from there, in a new conversation from its notes; a continuation starts on {FABLE} again.')
+    # (turn 0 said as the checkpoint lines say it: "turn 0")
+    retention = (f"Bedrock refused {FABLE} at turn 0 for the account's data retention, so the session went on "
+                 f'with {OPUS} from there, in a new conversation from its notes; a continuation starts on {FABLE} '
+                 'again. The retention may have changed. Run your usual full deploy.')
+    assert [item['text'] for item in items] == [refused, retention]
+
+
+def _retention_line(detail: str) -> dict[str, Any]:
+    [item] = _built([{'kind': 'model_fallback', 'at': '2026-12-18T10:05:00.000000Z', 'model': FABLE, 'to': OPUS,
+                      'turn': 2, 'why': 'retention_mode', 'detail': detail, 'fix': 'Run your usual full deploy.'}])
+    return item
+
+
+RETENTION_OPENING = (f"Bedrock refused {FABLE} at turn 2 for the account's data retention, so the session went on with "
+                     f'{OPUS} from there, in a new conversation from its notes; a continuation starts on {FABLE} '
+                     'again.')
+
+
+def test_a_retention_fallbacks_long_detail_is_cut_at_300_so_its_fix_stays_in_the_line() -> None:
+    item = _retention_line('d' * 5000)
+    assert item['text'] == f"{RETENTION_OPENING} {'d' * 299}… Run your usual full deploy."
+    assert item['cut'] is False
+    # (a detail of 300 characters is kept whole)
+    assert _retention_line('e' * 300)['text'] == f"{RETENTION_OPENING} {'e' * 300} Run your usual full deploy."
+    assert MAX_FALLBACK_DETAIL == 300
+
+
+def test_a_retention_fallbacks_detail_is_redacted_before_it_is_cut() -> None:
+    # (a key across the cut: cut first, its start would be no longer key-shaped and would stay)
+    key = 'AKIA' + 'EXAMPLEKEY000000'
+    text = _retention_line(f"{'d' * 290} {key} and more")['text']
+    assert 'AKIA' not in text
+    assert text == f"{RETENTION_OPENING} {'d' * 290} <redacte… Run your usual full deploy."
 
 
 def test_a_reply_answered_in_the_same_read_keeps_its_words_and_its_calls_result() -> None:

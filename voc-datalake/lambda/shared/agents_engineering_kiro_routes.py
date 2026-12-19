@@ -32,8 +32,7 @@ from shared import engineering_kiro_key as kiro_key
 from shared.agents_store import require_agents_table as _agents_table
 from shared.aws import get_ssm_client
 from shared.engineering_agent_runs import start_client as _start_client
-from shared.engineering_agents import require_engineering_on as _engineering_on
-from shared.engineering_gate import require_engineering_admin
+from shared.engineering_gate import require_engineering_admin_name
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
@@ -41,14 +40,6 @@ from shared.request_body import json_object_body
 __all__ = ['app']
 
 app = Router()
-
-
-def _admin() -> str:
-    """The administrator acting for themselves who calls, as stored and audited: the engineering gate, as every
-    engineering write (a deployment administrator, default's admins once the agents are its; 403 for anyone else)."""
-    _engineering_on()
-    caller = require_engineering_admin(app.current_event.raw_event)
-    return caller.username or caller.subject
 
 
 def _store() -> tuple[Any, str]:
@@ -127,7 +118,7 @@ def _ask(table: Any, kind: str, by: str) -> dict[str, str]:
 @tracer.capture_method(capture_response=False)
 def put_engineering_kiro_key():
     """``{key}`` → the key's state: stored (or replaced), audited; 400 for a key off its shape (nothing stored)."""
-    by = _admin()
+    by = require_engineering_admin_name(app.current_event.raw_event)
     body = json_object_body(app)
     if set(body) != {'key'}:
         raise ValidationError('the body is {key: <the Kiro API key>}')
@@ -161,7 +152,7 @@ def refresh_engineering_kiro_models():
     runtime's, audited; 409 while a listing is under way, with no key stored, or when the runtime refuses it (its
     reason); 503 when the runtime or the table is out of reach (the lock given back), or when the start's answer did
     not come back in time (the listing may be under way: its lock kept until it ends or its cap)."""
-    by = _admin()
+    by = require_engineering_admin_name(app.current_event.raw_event)
     if json_object_body(app):
         raise ValidationError('the body is {}')
     asked = _ask(_agents_table(), 'kiro_models.refresh', by)
@@ -179,7 +170,7 @@ def refresh_engineering_kiro_models():
 def delete_engineering_kiro_key():
     """→ the key's state, removed: the parameter deleted (whoever stored it), its listing no longer shown (one under
     way keeps its lock), audited."""
-    by = _admin()
+    by = require_engineering_admin_name(app.current_event.raw_event)
     ssm, name = _store()
     try:
         state = kiro_key.remove_key(ssm=ssm, table=_agents_table(), name=name, by=by, at=datetime.now(UTC))
@@ -195,7 +186,7 @@ def delete_engineering_kiro_key():
 @tracer.capture_method(capture_response=False)
 def get_engineering_kiro():
     """→ the key's state and its models' listing (``listed_at``, ``models``), never the key's value."""
-    _admin()
+    require_engineering_admin_name(app.current_event.raw_event)
     table = _agents_table()
     try:
         return {**kiro_key.read_state(table).view(), **_listing(table)}

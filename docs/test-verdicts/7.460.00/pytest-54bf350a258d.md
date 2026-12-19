@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_once_writes_open_the_freeze_lifted_the_reach_ends
-digest: 998eff93b3c6c48e6d28e641483efc4286cf2fa08fcd98a2836a207ab23b3029
+digest: 2265f19527976df8b0bd85bd778edaebedbe7e03db8a60f70a8a35655fac2677
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -40,84 +40,53 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: 7.483.00 rewrote migrating_default (the guard read once, the freeze first, the mark through marks_the_default); the same rule broken there.) The reach past the mark does not end with the freeze. In the scratch tree:
+(Refitted to the code as it is now, the same rule: 7.483.00 rewrote migrating_default (the guard read once, the freeze first, the mark through marks_the_default); the same rule broken there.) The reach past the mark does not end with the freeze. In the scratch tree:.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
-index 5d9bb856e..da5648139 100644
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -235,8 +235,6 @@ def migrating_default(table: Any) -> str | None:
+@@ -251,8 +251,6 @@
      if status == MIGRATING:
          return holder
      # under the freeze only, and strictly: a faulty mark raises (fails closed), never reaches nothing
 -    if not deployment_frozen(table):
 -        return None
      return holder if marks_the_default(table, holder) else None
- 
- 
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_once_writes_open_the_freeze_lifted_the_reach_ends ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_mark.py F                 [100%]
 voc-datalake/lambda/shared/test/test_migration_mark.py:53: in test_once_writes_open_the_freeze_lifted_the_reach_ends
-    assert migrating_default(workspaces) is None
-E   AssertionError: assert 'ws_01M9JFJXWDNVBF4T7ZY2FCRWFR' is None
-E    +  where 'ws_01M9JFJXWDNVBF4T7ZY2FCRWFR' = migrating_default(dynamodb.Table(name='voc-workspaces'))
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,401+0000","service":"test-shared","workspace_id":"ws_01M9JFJXWDNVBF4T7ZY2FCRWFR"}
------------------------------- Captured log call -------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E   AssertionError: assert 'ws_01MA72RPCMC5AD5BVREXXQ73SN' is None
+E    +  where 'ws_01MA72RPCMC5AD5BVREXXQ73SN' = migrating_default(dynamodb.Table(name='voc-workspaces'))
 FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_once_writes_open_the_freeze_lifted_the_reach_ends
-============================== 1 failed in 0.50s ===============================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `platform_workspaces.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 1.20s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.87s ===============================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
-
-============================== 1 passed in 0.48s ===============================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ## Reasons
@@ -131,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f), for its own evaluator, voc-eval3: train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

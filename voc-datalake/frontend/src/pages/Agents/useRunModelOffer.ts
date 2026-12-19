@@ -19,11 +19,17 @@ export interface RunModelFieldOffer {
   /** What an "Other model…" id is checked against before the start: the enabled models where a native role takes
    *  the choice (`native`, `mixed`), else none (`modelChoice.modelIssue`). */
   readonly check: readonly string[] | null
+  /** (7.616.00) The models held back for the account's data retention, with why (the listing's `bedrock_refused`), and
+   *  the mode recorded: the field greys Fable with the note, as the Registry's role page does. */
+  readonly refused: Readonly<Record<string, string>>
+  readonly retentionMode: string
 }
 
 /** Whether a run's ``draft`` keeps its dialog from starting: an Other id off its shape or not enabled where checked, or
- *  naming Fable where every role runs on Kiro, or a named pick the offer's harness does not take (``notOffered``). */
-export function blocksStart(draft: ModelDraft, offer: RunModelFieldOffer): boolean {
+ *  naming Fable where every role runs on Kiro, or a named pick the offer's harness does not take (``notOffered``). Its
+ *  type is narrowed to the harness, the enabled models and the check because those are all it reads: a Fable held for
+ *  the data retention is not enabled, so it is refused as any pick not offered, with no need of the held models. */
+export function blocksStart(draft: ModelDraft, offer: Pick<RunModelFieldOffer, 'harness' | 'enabled' | 'check'>): boolean {
   const fableOnKiro = offer.harness === 'kiro' && draft.pick === 'other' && namesFable(draft.other)
   return modelIssue(draft, offer.check) !== null || notOffered(draft.pick, offer.harness, offer.enabled) || fableOnKiro
 }
@@ -39,7 +45,8 @@ export function useRunModelOffer(active = true): RunModelFieldOffer {
   const configured = useConfigStore((s) => s.config.apiEndpoint) !== ''
   const read = useQuery({ queryKey: engineeringRegistryKeys.offer(), queryFn: engineeringRegistryApi.offer,
     enabled: configured && active, retry: false, retryOnMount: false, staleTime: OFFER_STALE_MS })
-  if (read.data === undefined) return { harness: 'any', enabled: null, check: null }
+  if (read.data === undefined) return { harness: 'any', enabled: null, check: null, refused: {}, retentionMode: 'unknown' }
   const harness = runHarness(Object.values(read.data.runsOn))
-  return { harness, enabled: read.data.enabled, check: harness === 'native' || harness === 'mixed' ? read.data.enabled : null }
+  return { harness, enabled: read.data.enabled, check: harness === 'native' || harness === 'mixed' ? read.data.enabled : null,
+    refused: read.data.refused, retentionMode: read.data.retentionMode }
 }

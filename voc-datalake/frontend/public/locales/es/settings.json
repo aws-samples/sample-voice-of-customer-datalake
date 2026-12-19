@@ -1189,6 +1189,8 @@
     },
     "kiroPick": "En Kiro: {{main}}, respaldo {{backup}}",
     "kiroMainOnly": "En Kiro: {{main}} (su modelo de respaldo no está en la lista)",
+    "kiroNoKey": "En Kiro: no hay ninguna clave de Kiro guardada, así que se ejecuta en el entorno nativo",
+    "kiroNotYetListed": "En Kiro: aún no se han obtenido los modelos de esta clave, así que se ejecuta en el entorno nativo",
     "kiroNotListed": "En Kiro: ni {{main}} ni {{backup}} están en la lista de esta clave, así que se ejecuta en el arnés nativo"
   },
   "search": {
