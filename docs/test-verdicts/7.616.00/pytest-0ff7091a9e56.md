@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_role[on]
-digest: 8599f02b1fac23bf65c2825adc8e424532bedbb1cfb17f8d01e60d648af0da2e
+digest: 5ee2de5aa3a876f012a6da5e47ba838f7af0922773222e19997a6324537bb4b4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -52,18 +52,24 @@ diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:587: in test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_role
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:629: in test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_role
 E   AssertionError: assert ('warn', 'Fab...inute.', True) == ('warn', 'Fab...nute.', False)
 E     
 E     At index 3 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_role[on]
-========================= 1 failed, 1 warning in 0.21s =========================
+========================= 1 failed, 1 warning in 0.22s =========================
 ```
 
 ## Green
 
 After `readiness.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
+========================= 1 passed, 1 warning in 0.18s =========================
+```
 
 ```
 collected 1 item
@@ -74,13 +80,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's P3-1 at 22:28 and the document check at 01:56 and 02:23) at e25cf6149 with 7.616.00 in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

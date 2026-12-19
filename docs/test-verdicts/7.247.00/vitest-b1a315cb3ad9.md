@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
-digest: 01286e162aa52ac88b1d0e1b35ce9322c9080c199df5509e6520946e597df570
+digest: f3779223ef0fcd72cc3f0ccfbdb3797828d09295463e11b28b2eea7a9b1ae040
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line names every read, ones the caller lacks too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -333,7 +333,7 @@
+@@ -334,7 +334,7 @@
  ] as const;
  
  export function setupReadsGuidance(names: ReadonlySet<string>): string {
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 6ms
+     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 5ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
@@ -63,13 +63,13 @@ AssertionError: expected '- What is set up and running: list_sc…' not to conta
 After `guidance.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
@@ -90,3 +90,4 @@ After `guidance.ts` was copied back and compared byte-identical, three runs:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

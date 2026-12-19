@@ -295,6 +295,11 @@ FORMS: Final[tuple[Form, ...]] = (
     # (7.615.00) the Kiro key's models listings (engineering_kiro_listing.py ``LISTING_PK``): the deployment's key's,
     # scope-free as the key is; each row the listed names and when, no person in it
     *_forms('voc-agents', KEPT, 'deployment_settings', 'KIRO_LISTING#engineering'),
+    # (W1, 7.617.00) the heartbeat's registry of the workspaces with an agent on (shared/agents_on.py ``AGENTS_ON`` /
+    # ``WS#{ws}``, and its walk's ``CURSOR``): one partition for every workspace by design, each row naming its
+    # workspace in its sort key and put when one of its agents is turned on; kept, never copied (a workspace's own row
+    # goes with its hard delete); no person in it
+    *_forms('voc-agents', KEPT, 'agents_on', 'AGENTS_ON'),
     # (personal: a scan's ``LAST`` names who asked for it, ``requested_by``; the settings rows their ``updated_by``)
     *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#', personal=True),
     # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker by

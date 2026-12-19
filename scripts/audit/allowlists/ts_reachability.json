@@ -1,10 +1,6 @@
 {
   "entries": [
     {
-      "key": "frontend:eslint.config.d.ts#*",
-      "reason": "Hand-written types of eslint.config.js (7.616.00), so src/eslintConfig.test.ts imports its named exports with no tsconfig reading the config's JavaScript: ESLint itself reads the config (the default export) and only that spec the two named ones, so the declarations show as dead and test-only."
-    },
-    {
       "key": "stream:src/voice/protocol.ts#*",
       "reason": "The voice personas' wire contract (7.69.00), shared with the SPA: frontend/src imports it through @stream, which the stream program does not see, so the names only the SPA reads (the voices, the languages, the microphone's frame) and the documented close codes stay exported here."
     },

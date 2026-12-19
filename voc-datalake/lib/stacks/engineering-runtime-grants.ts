@@ -181,7 +181,55 @@ function grantIssueTriage(role: iam.IRole, workspaceBucket: s3.IBucket, agentsTa
 }
 
 /** A Kiro key's models listings in voc-agents (7.615.00, slice D2b-2: `KIRO_LISTING#engineering` / `<listing id>`). */
-const KIRO_LISTING_PARTITIONS = 'KIRO_LISTING#*';
+export const KIRO_LISTING_PARTITIONS = 'KIRO_LISTING#*';
+/** The Sid of {@link kiroListingDenyStatement} (7.617.00). */
+export const KIRO_LISTING_DENY_SID = 'DenyKiroListingWrites';
+/** The id of the managed policy, one per stack, that holds it for that stack's voc-agents writers. */
+const KIRO_LISTING_DENY_POLICY = 'DenyKiroListingWritesPolicy';
+
+/**
+ * (7.617.00) An explicit Deny of every write on a Kiro key's models listings, for a role that may write voc-agents
+ * elsewhere (the Agents API, the heartbeat, the agents' runtime): the engineering runtime's create-only put is their
+ * one writer ({@link grantKiroListing}), so the models an administrator's card names are only ever a listing run's,
+ * never a forged row. In a customer-managed policy of the role's stack, one for every such role there (the roles'
+ * inline policies are near their size limit), attached to each. `ForAnyValue`, as {@link denyHardCapWrites}.
+ */
+export function denyKiroListingWrites(scope: Construct, role: iam.IRole, agentsTable: dynamodb.ITable): void {
+  // (only with the engineering module: without it no listing exists and the default synth stays as it was)
+  if (!engineeringAgentsEnabled(scope)) return;
+  const stack = cdk.Stack.of(role);
+  const found = stack.node.tryFindChild(KIRO_LISTING_DENY_POLICY);
+  const policy = found instanceof iam.ManagedPolicy ? found
+    : new iam.ManagedPolicy(stack, KIRO_LISTING_DENY_POLICY, { statements: [kiroListingDenyStatement(agentsTable)] });
+  policy.attachToRole(role);
+}
+
+/**
+ * Every Deny a voc-agents writer other than the Agents API and the engineering runtime holds: the hard cap's and the
+ * connections' rows ({@link denyHardCapWrites}), an issue's trusted triage ({@link denyIssueTriageWrites}) and a Kiro
+ * key's models listings ({@link denyKiroListingWrites}); the agents' runtime's roles take it.
+ */
+export function denyOtherWritersRows(scope: Construct, role: iam.IRole, agentsTable: dynamodb.ITable): void {
+  denyHardCapWrites(role, agentsTable);
+  denyIssueTriageWrites(scope, role, agentsTable);
+  denyKiroListingWrites(scope, role, agentsTable);
+}
+
+/** The same three Denies as statements, for a customer-managed policy that writes voc-agents (the retention's). */
+export function otherWritersDenyStatements(agentsTable: dynamodb.ITable): iam.PolicyStatement[] {
+  return [hardCapDenyStatement(agentsTable), issueTriageDenyStatement(agentsTable), kiroListingDenyStatement(agentsTable)];
+}
+
+/** {@link denyKiroListingWrites}' statement, for a customer-managed policy that writes voc-agents. */
+export function kiroListingDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid: KIRO_LISTING_DENY_SID,
+    effect: iam.Effect.DENY,
+    actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
+    resources: [agentsTable.tableArn],
+    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [KIRO_LISTING_PARTITIONS] } },
+  });
+}
 
 /**
  * A Kiro key's models listing (7.615.00, slice D2b-2: lambda/engineering/runtime/kiro_models_run.py), on the runtime's

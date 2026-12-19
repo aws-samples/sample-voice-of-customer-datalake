@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-digest: 18a900ae2782bdc373aaeae3bd9c9298dd16717719ff8eb5d15c7492c44235b9
+digest: 3f4174d738a77a142e960a3efbaac56faf9c15ef68dcaee52e4dbafbbad1cb7b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree w
 diff --git a/voc-datalake/lambda/shared/jobs.py b/voc-datalake/lambda/shared/jobs.py
 --- a/voc-datalake/lambda/shared/jobs.py
 +++ b/voc-datalake/lambda/shared/jobs.py
-@@ -459,7 +459,7 @@
+@@ -466,7 +466,7 @@
                      return {'success': True, 'skipped': True}
  
              # Create context for progress updates
@@ -46,72 +46,41 @@ diff --git a/voc-datalake/lambda/shared/jobs.py b/voc-datalake/lambda/shared/job
 +            ctx = JobContext(project_id, job_id, workspace=None, lambda_context=lambda_context)
  
              config = _job_config(event)
- 
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_a_workspaces_extract_job_runs_in_its_workspace ______________
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py F [100%]
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py:67: in test_a_workspaces_extract_job_runs_in_its_workspace
-    assert run.call_args.args[0].workspace == WorkspaceScope(WS)
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +  where None = <shared.jobs.JobContext object at 0xedfb05c75940>.workspace
+E    +  where None = <shared.jobs.JobContext object at 0xe8d9b1c95d30>.workspace
 E    +  and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"wrapper:474","message":"[JOB] Starting handle_job for project=p1, job=job_1","timestamp":"2026-12-11 12:00:00,464+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"wrapper:486","message":"[JOB] Completed handle_job for job=job_1","timestamp":"2026-12-11 12:00:00,464+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:jobs.py:474 [JOB] Starting handle_job for project=p1, job=job_1
-INFO     test-voc:jobs.py:486 [JOB] Completed handle_job for job=job_1
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-============================== 1 failed in 0.56s ===============================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `jobs.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-
-============================== 1 passed in 1.22s ===============================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ## Reasons
@@ -126,3 +95,5 @@ voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.p
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8), for its own evaluator, voc-eval3: train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

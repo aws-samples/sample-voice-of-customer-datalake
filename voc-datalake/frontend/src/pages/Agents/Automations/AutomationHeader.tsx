@@ -60,7 +60,7 @@ export function AutomationHeader({ agent, isAdmin, header }: Readonly<{
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-bg-hover text-muted" aria-hidden="true">
           <AutomationTileIcon agent={agent} size={20} />
         </span>
-        <div className="mr-auto min-w-0 flex-1 space-y-0.5">
+        <div className="mr-auto min-w-[min(16rem,100%)] flex-1 space-y-0.5">
           <h1 className="text-2xl font-bold tracking-tight text-text-strong break-words [overflow-wrap:anywhere]">{agent.name}</h1>
           {agent.description !== '' && <p className="text-sm text-muted max-w-prose">{agent.description}</p>}
           <MetaLine agent={agent} />

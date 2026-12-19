@@ -40,7 +40,7 @@ import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
 import { engineeringRunCaps } from './engineering-start';
 import { SKILL_PARTITIONS } from './engineering-runtime';
-import { denyIssueTriageWrites } from './engineering-runtime-grants';
+import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#default#RUNREQ#queue`). */
 export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
@@ -335,6 +335,8 @@ export function createAssistantLambdas(
   agentsTable.grant(agentsRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
   // (an issue's trusted triage rows: the engineering runtime's alone, 7.50.00)
   denyIssueTriageWrites(ctx.stack, agentsRole, agentsTable);
+  // (a Kiro key's models listings: the engineering runtime's alone, 7.617.00)
+  denyKiroListingWrites(ctx.stack, agentsRole, agentsTable);
   // Category access (which agents a user may see), category config, model picker — all GetItem.
   aggregatesTable.grant(agentsRole, 'dynamodb:GetItem');
   // The stack's key only through the services that encrypt what this role reads and writes with it (7.03.01 audit):

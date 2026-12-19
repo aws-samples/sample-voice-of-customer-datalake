@@ -675,7 +675,7 @@ def feedback_context_exists(feedback_table, filters: dict, *, workspace: Workspa
     window, filters and scope as the job's read, stopping at the first match
     instead of reading the whole pool.
     """
-    request = _pool_request(feedback_table, **_context_query_args(filters), workspace=workspace)
+    request = _pool_request(feedback_table, **context_query_args(filters), workspace=workspace)
     if request is None:
         return False
     # The probe sits on a synchronous REST call: a bounded read, and a read it could
@@ -694,7 +694,7 @@ def context_request(feedback_table, filters: dict, *,
     For the wizards' live count (``shared/persona_feedback_preview.py``): the same window,
     partitions and predicate the generation's sample is drawn from.
     """
-    return _pool_request(feedback_table, **_context_query_args(filters), workspace=workspace)
+    return _pool_request(feedback_table, **context_query_args(filters), workspace=workspace)
 
 
 def read_context_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget) -> FeedbackPool:
@@ -720,11 +720,12 @@ def get_feedback_context(feedback_table, filters: dict, limit: int = 50, *,
     Returns:
         An even sample (see :func:`query_feedback_by_date`) of the matching feedback
     """
-    return query_feedback_by_date(feedback_table, limit=limit, **_context_query_args(filters), workspace=workspace)
+    return query_feedback_by_date(feedback_table, limit=limit, **context_query_args(filters), workspace=workspace)
 
 
-def _context_query_args(filters: dict) -> dict:
-    """The :func:`query_feedback_by_date` keyword arguments a stored filters dict means."""
+def context_query_args(filters: dict) -> dict:
+    """The :func:`query_feedback_by_date` keyword arguments a stored filters dict means (also a document job's read,
+    shared/document_feedback.py)."""
     return {
         'days': filters.get('days', 30),
         'sources': filters.get('sources'),

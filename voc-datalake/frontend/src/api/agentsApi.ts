@@ -14,7 +14,7 @@ import { del, post, put } from './requestKit'
 import { z } from 'zod'
 import { AGENT_SCHEDULE_EVERY, AGENT_THRESHOLD_PER, AGENT_VISIBILITIES } from '@stream/assistant/tools/agent-limits'
 import { fetchApi as fetchInScope } from './client'
-import { deploymentCallScope } from '../workspace/workspacesRequired'
+import { agentsCallScope } from '../workspace/agentsCallScope'
 import { nextAfterOf } from './seqPages'
 import { lenientList } from './lenientFields'
 import { optionalMethodologyBlock } from './methodologySchema'
@@ -426,14 +426,12 @@ export const agentsKeys = {
 }
 
 /**
- * Every agents call goes in the deployment's scope (no `X-Workspace-Id`), inside a workspace too: since 7.80.00 the
- * agents API acts in the workspace a request names (docs/multi-workspace.md 3g3-a), and the web app keeps the
- * deployment's agents until a workspace's Agents page ships (3g3-ui-agents). Once the deployment has moved into
- * default (the route split, slice E) its agents are default's, so the calls name the current workspace
- * (workspace/workspacesRequired.ts `deploymentCallScope`).
+ * Every agents call goes in the scope of the agents the page shows (workspace/agentsCallScope.ts, W1 7.617.00): the
+ * current workspace's when it has its own data or the deployment has moved into default, the deployment's outside a
+ * workspace or in one that still shares the deployment's data; the call waits for the workspace's answer first.
  */
-const fetchApi = <T,>(endpoint: string, options?: RequestInit): Promise<T> =>
-  fetchInScope<T>(endpoint, options, deploymentCallScope())
+const fetchApi = async <T,>(endpoint: string, options?: RequestInit): Promise<T> =>
+  fetchInScope<T>(endpoint, options, await agentsCallScope())
 
 const agentApiPath = (id: string, suffix = '') => `/agents/${encodeURIComponent(id)}${suffix}`
 const runPath = (id: string, runId: string, suffix = '') => agentApiPath(id, `/runs/${encodeURIComponent(runId)}${suffix}`)

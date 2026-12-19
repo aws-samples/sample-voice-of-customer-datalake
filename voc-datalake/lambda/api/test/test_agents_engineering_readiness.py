@@ -14,6 +14,8 @@ from agents_handler_fixtures import call as _call
 from engineering.readiness import CHECK_IDS, REQUIRED
 
 PATH = '/agents/engineering/readiness'
+#: (7.617.00) The handler's own readiness settings, before the fixture stands them in.
+_HANDLERS_SETTINGS = readiness_fakes.agents_handler._readiness_settings
 DELEGATED_ADMIN = {'sub': 'mcp:tok_1', 'cognito:username': 'alice', 'voc:acting_subject': 'admin-sub',
                    'cognito:groups': 'admins'}
 
@@ -136,6 +138,39 @@ def test_an_advisory_check_never_refuses_enable(lambda_context: Any,
     monkeypatch.setattr(ports, 'issues_source_reads', lambda _repository: False)
     status, body = _call(lambda_context, 'POST', f"/agents/{bug['agent_id']}/enable")
     assert status == 200, body
+
+
+def test_the_fable_price_record_is_read_for_the_request(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.617.00) The route reads the price record's parameter at request time (``model_choices.readiness_env``):
+    a read that raised Fable's output warns, as advice (never required: ``test_readiness_fable_price.py``)."""
+    import json
+
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from engineering import model_choices
+    from engineering.runtime.harness.retention_record import PRICE_RECORD, RetentionRecords
+
+    name = '/voc/engineering-fable/price-read'
+    record = json.dumps({'status': 'read', 'why': '', 'region': 'us-east-1', 'published': '2026-12-18T21:30:14Z',
+                         'prices': {'global.anthropic.claude-fable-5-2': {'input': '8', 'output': '44'}}})
+
+    class Ssm:
+        def get_parameter(self, *, Name: str) -> dict[str, Any]:
+            return {'Parameter': {'Name': Name, 'Value': record}}
+
+    monkeypatch.setattr(model_choices, 'PRICE_RECORDS',
+                        RetentionRecords(Ssm, (ClientError, BotoCoreError), names=PRICE_RECORD))
+    # (the handler's own settings, not the fixture's stand-in: they read the record)
+    monkeypatch.setattr(readiness_fakes.agents_handler, '_readiness_settings', _HANDLERS_SETTINGS)
+    monkeypatch.setenv('ENGINEERING_FABLE_PRICE_PARAMETER', name)
+    monkeypatch.delenv('ENGINEERING_MODEL_PRICE_READ', raising=False)
+    bug = _bug_fixer(lambda_context)
+    _set_up(lambda_context, bug)
+    status, body = _call(lambda_context, 'GET', PATH, query={'automation': bug['agent_id']})
+    assert status == 200, body
+    price = next(check for check in body['checks'] if check['id'] == 'fable_price')
+    assert (price['status'], price['required']) == ('warn', False)
+    assert 'output 44 (default 40)' in price['detail']
 
 
 # ── 7.50.01: the Set up dialog's preview (``connection`` and ``language`` on an automation) ──────────────────────

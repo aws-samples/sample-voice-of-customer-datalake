@@ -70,6 +70,7 @@ from shared.derivation import (
     build_derivation,
     derivation_source,
 )
+from shared.document_feedback import document_feedback_query
 from shared.document_revision import pass_llm_metadata
 from shared.document_versions import (
     get_versioned_document_by_allocation,
@@ -212,9 +213,49 @@ def _chain_inputs(
 ) -> ChainInputs:
     """The feedback, documents and personas, then the product context, then the grounding, in that order."""
     gathered = _gather_context(ctx, projects_table, feedback_table, project_id, doc_config, workspace=workspace)
+    if _grounded_in_nothing(doc_config, gathered):
+        raise ValidationError(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)
     product_context_str, included = _product_context(project_id, workspace=workspace)
     grounding = _document_grounding(doc_config, workspace=workspace)
     return ChainInputs(gathered, _with_org_context(product_context_str, grounding), included, grounding)
+
+
+def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
+    """Whether a document that keeps the feedback on got nothing to ground it: no review, board request, persona or
+    reference document reached its prompts (7.617.00). The route refuses the feedback alone on an empty window
+    (api/projects.py ``ensure_document_feedback``) but counts board requests by their flag, and feedback can go between
+    its read and this one, so the job keeps its own check: a 4xx, so the job ends with the text and no alarm
+    (shared/jobs.py ``_is_terminal_user_outcome``). With the feedback off, the document is generated as before."""
+    if doc_config.get('data_sources', {}).get('feedback', True) is False:
+        return False
+    inputs = gathered.derivation_inputs
+    return (not inputs.get('sources') and not inputs.get('persona_ids') and not gathered.feature_request_ids
+            and gathered.feedback.items_used == 0)
+
+
+#: The persona rows of a project (the route counts them the same way, api/projects.py ``document_has_other_evidence``).
+PERSONA_PREFIXES: Final = ('PERSONA#',)
+#: What the prompt and the derivation read of a reference document (``_reference_documents``,
+#: ``_capped_reference_ids``).
+REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content')
+
+
+def _project_rows(projects_table, project_id: str, prefixes: tuple[str, ...], *, workspace: WorkspaceScope | None,
+                  fields: tuple[str, ...] = ()) -> list[dict]:
+    """The project's rows under ``prefixes``, in partition order: one paged ``begins_with`` query per prefix, so the
+    partition's META, comments and any other row are never read (tenet 7: a project's partition grows with its work).
+
+    Consistent: a persona or a document a plan's step wrote just before (P3-1's flow) is read, so a document grounded
+    in it is never refused for a replica that had not caught up. ``fields`` projects each row (a
+    reference document is read for what its prompt holds); a persona is read whole, its prompt reading its nested
+    sections (shared/persona_context.py).
+    """
+    pk = project_pk(project_id, workspace=workspace)
+    projection = ({'ProjectionExpression': ', '.join(f'#f{i}' for i in range(len(fields))),
+                   'ExpressionAttributeNames': {f'#f{i}': name for i, name in enumerate(fields)}} if fields else {})
+    return [row for prefix in sorted(prefixes) for row in iter_query(projects_table, {
+        'KeyConditionExpression': Key('pk').eq(pk) & Key('sk').begins_with(prefix), 'ConsistentRead': True,
+        **projection})]
 
 
 def _gather_context(
@@ -258,24 +299,21 @@ def _gather_context(
     if feature_requests.section:
         feedback_context = f"{feedback_context}{feature_requests.section}"
 
-    # Query project items once if we need personas or documents
-    wants_documents = data_sources.get('documents') or data_sources.get('research')
-    if data_sources.get('personas') or wants_documents:
-        resp = projects_table.query(KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=workspace)))
-        all_project_items = resp.get('Items', [])
+    # Gather personas
+    if data_sources.get('personas'):
+        ctx.update_progress(30, 'fetching_personas')
+        personas = _project_rows(projects_table, project_id, PERSONA_PREFIXES, workspace=workspace)
+        personas_context, used_persona_ids = _persona_context(personas, doc_config)
 
-        # Gather personas
-        if data_sources.get('personas'):
-            ctx.update_progress(30, 'fetching_personas')
-            personas_context, used_persona_ids = _persona_context(all_project_items, doc_config)
-
-        # Gather reference documents and append to feedback context
-        if wants_documents:
-            ctx.update_progress(40, 'fetching_documents')
-            doc_text, used_sources, selected_document_count = _reference_documents(all_project_items, doc_config)
-            skipped_document_ids = _capped_reference_ids(all_project_items, doc_config)
-            if doc_text:
-                feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
+    # Gather reference documents and append to feedback context
+    if data_sources.get('documents') or data_sources.get('research'):
+        ctx.update_progress(40, 'fetching_documents')
+        documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
+                                  fields=REFERENCE_DOCUMENT_FIELDS)
+        doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
+        skipped_document_ids = _capped_reference_ids(documents, doc_config)
+        if doc_text:
+            feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
 
     inputs = {
         'sources': used_sources,
@@ -345,18 +383,10 @@ def _feedback_context(feedback_table, doc_config: dict, *, workspace: WorkspaceS
         window_tokens=surface_context_window_tokens('documents'),
     )
     fetch_limit = feedback_item_limit(char_budget)
+    # The route's pre-check reads these very filters (shared/document_feedback.py): the window bounded, the date
+    # basis validated (issue #150) and the starter's scope captured at job start (projects_handler).
     feedback_items = query_feedback_by_date(
-        feedback_table,
-        days=doc_config.get('days', 30),
-        sources=doc_config.get('feedback_sources') or None,
-        categories=doc_config.get('feedback_categories') or None,
-        limit=fetch_limit,
-        # doc_config is the raw request body, so validate here (issue #150).
-        date_basis=validate_date_basis(doc_config.get('date_basis')),
-        # The starter's scope, captured at job start (projects_handler).
-        category_scope=category_access.scope_from_config(
-            doc_config.get(category_access.SCOPE_CONFIG_KEY)),
-        workspace=workspace,
+        feedback_table, **document_feedback_query(doc_config), limit=fetch_limit, workspace=workspace,
     )
     context, items_used, char_cap_applied = truncate_feedback_context(
         format_feedback_for_llm(feedback_items, load_prompt_labels(_aggregates_table(), workspace=workspace)),

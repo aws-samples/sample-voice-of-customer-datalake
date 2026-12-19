@@ -54,7 +54,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import agent_run_decisions, workflow_schema
+from shared import agent_run_decisions, agents_on, workflow_schema
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.agent_run_decisions import RUN_NEEDS_HUMAN
 from shared.aws import (
@@ -787,11 +787,25 @@ def list_agents(table: Any, *, workspace: WorkspaceScope | None) -> list[dict]:
     return _query_index(table, AGENTS_GSI_PK, 'list agents', workspace)
 
 
+def _mark_on(table: Any, fields: Mapping[str, Any], workspace: WorkspaceScope | None, stamp: str) -> None:
+    """(W1, 7.617.00) A write turning a workspace's agent on puts its workspace's row of the heartbeat's registry
+    (shared/agents_on.py) first, on the table itself (the row is the registry's, outside the workspace's keys): a write
+    that then fails leaves a row the next tick drops, never an agent on that no tick wakes."""
+    if workspace is None or fields.get('enabled') is not True:
+        return
+    try:
+        agents_on.mark_on(table, workspace.ws, stamp)
+    except (ClientError, BotoCoreError) as exc:
+        raise _service_error('turn the agent on', exc) from exc
+
+
 def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now: datetime,
                  workspace: WorkspaceScope | None) -> dict:
-    """A new agent; in a workspace, its registry row in the same transaction."""
+    """A new agent; in a workspace, its registry row in the same transaction (and, turned on, the heartbeat's
+    registry's row of its workspace first: ``_mark_on``)."""
     agent_id = new_agent_id()
     stamp = iso(now)
+    _mark_on(table, fields, workspace, stamp)
     item = {
         **agent_key(agent_id, workspace=workspace),
         'gsi1pk': listing_pk(AGENTS_GSI_PK, workspace=workspace),
@@ -825,7 +839,9 @@ def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, update
     """SET ``fields`` (plus updated_by/at) on an existing agent; 404 when missing/archived. Given ``owner_read``
     (7.462.00: the ``owner_sub`` the route read, None for none), only while the agent's ``owner_sub`` is still that
     one (none: missing, null or empty), 409 ``OWNER_MOVED`` otherwise: an erasure's turn-off between the route's read
-    and this write is never undone by a write that keeps the owner it read."""
+    and this write is never undone by a write that keeps the owner it read. Turning a workspace's agent on puts its
+    workspace's row of the heartbeat's registry first (``_mark_on``)."""
+    _mark_on(table, fields, workspace, iso(now))
     to_set = {**fields, 'updated_by': updated_by, 'updated_at': iso(now)}
     if 'name' in fields:
         to_set['gsi1sk'] = fields['name']

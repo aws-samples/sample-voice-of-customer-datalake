@@ -114,7 +114,8 @@ def test_a_prd_job_reads_and_writes_its_own_scopes_rows(ws, no_company_knowledge
     assert stores.scopes() == {'feedback': scope, 'labels': scope, 'product': scope, 'allocation': scope,
                                'persist': scope, 'status': scope, 'notice': scope}
     assert stores.status.call_args.args[2] == 'completed'
-    stores.projects.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq(_pk(ws)))
+    stores.projects.query.assert_called_once_with(
+        KeyConditionExpression=Key('pk').eq(_pk(ws)) & Key('sk').begins_with('PERSONA#'), ConsistentRead=True)
     assert no_company_knowledge.call_args.kwargs['workspace'] == _scope(ws)
     item_fields = stores.persist.call_args.args[5]
     assert item_fields['gsi1pk'] == f'{_pk(ws)}#DOCUMENTS'
@@ -167,7 +168,8 @@ def test_the_gather_step_reads_its_runs_scope(ws, state, no_company_knowledge):
     scope = {_scope(ws)}
     assert stores.scopes() == {'feedback': scope, 'labels': scope, 'product': scope, 'allocation': scope,
                                'status': scope}
-    stores.projects.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq(_pk(ws)))
+    stores.projects.query.assert_called_once_with(
+        KeyConditionExpression=Key('pk').eq(_pk(ws)) & Key('sk').begins_with('PERSONA#'), ConsistentRead=True)
     assert no_company_knowledge.call_args.kwargs['workspace'] == _scope(ws)
 
 

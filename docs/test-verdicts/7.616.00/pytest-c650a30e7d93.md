@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_sweeps.py::TestCounters::test_another_workspaces_and_the_deployments_counters_stay
-digest: fd8a8c0a15b592f80e325292a29ef435ad224bacc8b128bd6ceed1943e36e115
+digest: 0b9bd758aebfbd44e2319e9e069ae2e565fcc196c2028a0d264306c0fa1fa684
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The delete skips its ws stage (my pre-judge's t616p33s.json#b2). In the scratch 
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -768,1 +768,1 @@
+@@ -776,1 +776,1 @@
 -            return Batch([], {'stage': 'ws', 'start': None})
 +            return Batch([], {'stage': 'rows', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
 ```
@@ -48,27 +48,27 @@ ____ TestCounters.test_another_workspaces_and_the_deployments_counters_stay ____
     assert (_partition(seeded.aggregates, mine), len(_partition(seeded.aggregates, others)),
 E   AssertionError: assert ([{'pk': 'WS#..., ...}], 1, 1) == ([], 1, 1)
 E     
-E     At index 0 diff: [{'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_subcategory#delivery#only_mine', 'sk': '2026-12-18', 'count': Decimal('1'), 'updated_at': '2026-12-19T12:00:01.296597+00:00', 'ws_counter': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#COUNTERS'}] != []
+E     At index 0 diff: [{'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_subcategory#delivery#only_mine', 'sk': '2026-12-18', 'count': Decimal('1'), 'updated_at': '2026-12-19T12:00:01.393229+00:00', 'ws_counter': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#COUNTERS'}] != []
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_sweeps.py::TestCounters::test_another_workspaces_and_the_deployments_counters_stay
-============================== 1 failed in 2.21s ===============================
+============================== 1 failed in 2.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_sweeps.py::TestCounters::test_another_workspaces_and_the_deployments_counters_stay
-============================== 1 passed in 2.20s ===============================
+============================== 1 passed in 2.35s ===============================
 ```
 
 ```
-============================== 1 passed in 2.27s ===============================
+============================== 1 passed in 2.36s ===============================
 ```
 
 ```
-============================== 1 passed in 2.23s ===============================
+============================== 1 passed in 2.38s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_delete/test/test_sweeps.py::
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

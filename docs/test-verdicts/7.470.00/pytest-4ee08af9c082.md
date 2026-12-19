@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row[stop-completed]
-digest: 23725fb0cc8ff3bf37e55b7b7bf3c3e6d3aa4e5f2a710aacb7e9c6ae63cdaeda
+digest: 598e538a7f504f19944c936ca2a3ec92d51f91483642e4b2d1f3b71233b045cb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/api/agents_handler.py`, `workspace = _scope(context)` be
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -1029,7 +1029,7 @@
+@@ -1010,7 +1010,7 @@
          raise ValidationError(f"decision must be one of {', '.join(view['actions'])} for this run")
      table, now = _agents_table(), store.utc_now()
      record = agent_run_resume.decision_record(decision, note, username=caller.username, sub=caller.subject, now=now)
@@ -50,16 +50,19 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py F                  [100%]
-voc-datalake/lambda/api/test/test_agents_workspace.py:336: in test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row
-E   AssertionError: assert {'pk': 'AGENT...440f5d6', ...} == {'pk': 'AGENT...440f5d6', ...}
+voc-datalake/lambda/api/test/test_agents_workspace.py:348: in test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row
+E   AssertionError: assert {'pk': 'AGENT...47d6e78', ...} == {'pk': 'AGENT...47d6e78', ...}
 E     
 E     Omitting 7 identical items, use -vv to show
 E     Differing items:
 E     {'status': 'completed'} != {'status': 'needs_human'}
 E     Left contains 2 more items:
-E     {'decision': {'at': '2026-12-13T12:00:00+00:00',
+E     {'decision': {'at': '2026-12-19T12:00:00+00:00',
 E                   'by_sub': 'sub-wendy',...
+E     
+E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row[stop-completed]
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -69,13 +72,13 @@ After `agents_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
@@ -83,8 +86,6 @@ collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 ========================= 1 passed, 1 warning in 0.75s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +94,4 @@ M2's copy of a deployment run (7.433.00) names no ``workspace_id``: it is still 
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval3: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

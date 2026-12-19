@@ -69,6 +69,7 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
+import { addFablePrice } from './engineering-fable-price';
 import { addFableRetention } from './engineering-fable-retention';
 import { wireKiroHarness } from './engineering-kiro';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
@@ -193,10 +194,11 @@ class EngineeringRuntime extends Construct {
     // The supervisor runs commands in a session; the delivery wakes and continues sessions, never a command.
     grantSessions(supervisorRole, sessions.runtimeArns, true);
     grantSessions(deliveryRole, sessions.runtimeArns, false);
-    // (7.614.00) The account's Bedrock data retention for Fable 5.2, and its read-back (engineering-fable-retention.ts).
-    const retention = addFableRetention(this,
-      { uniqueName: props.uniqueName, parameterPrefix: props.peers.connectionParameters.prefix, roles: AGENT_ROLES });
-    const environment = { ...this.environment(props, agentRoles, ruleName, sessions), ...kiro, ...retention };
+    // (7.614.00) The account's Bedrock data retention for Fable 5.2 and its read-back (engineering-fable-retention.ts);
+    // (7.617.00) Fable 5.2's price as the deploy read it from the Price List (engineering-fable-price.ts).
+    const fableEnv = Object.fromEntries([addFableRetention, addFablePrice].flatMap((add) => Object.entries(add(this, {
+      uniqueName: props.uniqueName, parameterPrefix: props.peers.connectionParameters.prefix, roles: AGENT_ROLES }))));
+    const environment = { ...this.environment(props, agentRoles, ruleName, sessions), ...kiro, ...fableEnv };
     // The checkout cache's writer: the supervisor fills a run's commit before its coordinator's launch (only it: the
     // start and the delivery never launch an agent).
     const cacheWriter = this.grantCheckoutCache(props, supervisorRole);

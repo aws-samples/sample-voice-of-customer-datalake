@@ -9,6 +9,7 @@ from dataclasses import replace
 
 import pytest
 
+from engineering import judgement_fable
 from engineering.readiness import REQUIRED, evaluate, flow_models
 from engineering.readiness_aws import enabled_native_models, settings_from_environment
 from engineering.test.test_readiness import BUG_FLOW, CARDS, HAIKU, OPUS, SETTINGS, SONNET, SUBJECT, Ports, checks
@@ -67,3 +68,29 @@ def test_the_agents_apis_settings_read_the_choices_and_the_price_setting(monkeyp
     assert {'global.anthropic.claude-opus-5', SONNET, HAIKU, OPUS} <= settings.native_models
     monkeypatch.setenv('ENGINEERING_MODEL_PRICES', 'not json')
     assert enabled_native_models() == frozenset()
+
+
+# (7.617.00) "Use Fable for the judgement seats" on, a seat on Kiro: its line names the Fable the stored key's listing
+# names, the model the setting makes it run (engineering/judgement_fable.py applied), never its card's.
+_ON = judgement_fable.Setting(on=True)
+_KIRO_HUNTER = {'ENGINEERING_HARNESS': 'kiro:hunter', 'ENGINEERING_KIRO_KEY_PARAMETER': '/voc/engineering-kiro/api-key'}
+_LISTED = ['claude-opus-5.5', 'claude-fable-5.2', 'claude-sonnet-5.5']
+
+
+def _kiro_line(judgement, listed, choices=None) -> str:
+    settings = settings_from_environment(CARDS, 'us-east-1', choices or {}, env=_KIRO_HUNTER, judgement=judgement,
+                                         listed=listed)
+    return checks(settings=settings)['kiro'].detail
+
+
+def test_with_the_setting_on_a_kiro_seats_line_names_the_listed_fable_it_runs():
+    assert 'Models on Kiro: hunter claude-fable-5.2.' in _kiro_line(_ON, _LISTED)
+
+
+def test_with_no_listed_fable_a_kiro_seats_line_names_its_kiro_pick():
+    assert 'Models on Kiro: hunter claude-sonnet-5.5.' in _kiro_line(_ON, ['claude-opus-5.5', 'claude-sonnet-5.5'])
+
+
+def test_with_the_setting_off_or_a_roles_own_choice_the_line_is_as_before():
+    assert 'Models on Kiro: hunter claude-sonnet-5.5.' in _kiro_line(judgement_fable.Setting(), _LISTED)
+    assert 'Models on Kiro: hunter claude-opus-5.5.' in _kiro_line(_ON, _LISTED, {'hunter': 'opus'})

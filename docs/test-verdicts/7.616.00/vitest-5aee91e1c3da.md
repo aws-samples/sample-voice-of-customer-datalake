@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lib/stacks/engineering-fable-retention-models.test.ts::the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template
-digest: cde7505bb4eb5c71965fd24eb7cfd8b772d0d33d91f414cfdccd92e2845c7f19
+digest: 7f3b5713edfd44636842049186ecc07a90bbfc2a3d5f5410bb9851531682ec24
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The web search models are not warned of.
 diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datalake/lib/stacks/engineering-fable-retention.ts
 --- a/voc-datalake/lib/stacks/engineering-fable-retention.ts
 +++ b/voc-datalake/lib/stacks/engineering-fable-retention.ts
-@@ -269,7 +269,7 @@
+@@ -274,7 +274,7 @@
    const checked = checkedModels();
    const voice = voiceSettings(stack);
    const granted: [string, readonly string[], string][] = [
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datala
 ## Red
 
 ```
-     × warns of nothing with every unchecked feature off, and changes no template 306ms
+     × warns of nothing with every unchecked feature off, and changes no template 969ms
  Test Files  1 failed (1)
       Tests  1 failed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template
 AssertionError: expected '1 warned: {"Resources":{"Queue":{"Typ…' to be '2 warned: {"Resources":{"Queue":{"Typ…' // Object.is equality
- ❯ lib/stacks/engineering-fable-retention-models.test.ts:562:28
+ ❯ lib/stacks/engineering-fable-retention-models.test.ts:560:28
 ```
 
 ## Green
@@ -64,7 +64,14 @@ AssertionError: expected '1 warned: {"Resources":{"Queue":{"Typ…' to be '2 war
 After `engineering-fable-retention.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template 296ms
+ ✓ lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template 753ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 24 skipped (25)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+```
+
+```
+ ✓ lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template 598ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -72,13 +79,6 @@ After `engineering-fable-retention.ts` was copied back and compared byte-identic
 
 ```
  ✓ lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template 296ms
- Test Files  1 passed (1)
-      Tests  1 passed | 24 skipped (25)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
-```
-
-```
- ✓ lib/stacks/engineering-fable-retention-models.test.ts > the synth-time warning for models never checked under aws_review > warns of nothing with every unchecked feature off, and changes no template 304ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -93,3 +93,4 @@ After `engineering-fable-retention.ts` was copied back and compared byte-identic
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's P3-1 at 22:28) at e25cf6149 with 7.616.00 in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

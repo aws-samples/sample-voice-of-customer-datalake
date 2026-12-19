@@ -218,16 +218,12 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # list: the promote's, the copy-sources' library and project list, a persona count, the source's META and the two
 # copies take the request's scope).
 LITERAL_NONE: Final[dict[str, int]] = {
-    'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
     # agent runs take a workspace (3g3-r).
     # +1 (company context per workspace): the design system's read (`design_system_block`) joins the keyword; an
     # agent run's design system is the deployment's for the same reason.
-    'lambda/agents/context_blocks.py': 2,
     # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
-    'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +2 (S1c-c): the project pick's categories config (a category's owners, its label); the agents' runs are 3g3.
-    'lambda/agents/nodes/select_or_create_project.py': 2,
     # (3h-S7: feedback_form_handler.py's 1, the public submit's pin row, left with the submit part: it is the form's
     # scope's, from its lookup row.)
     # +1 (3h-S1b): a deleted product doc's citing documents (`mark_citing_documents`).

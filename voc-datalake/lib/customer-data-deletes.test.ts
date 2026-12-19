@@ -198,13 +198,16 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   MemoryTable: { [DELETE_ROLE]: WORKSPACE_DELETE },
   // A workspace's hard delete (7.80.00, lambda/jobs/workspace_delete/sweeps.py `agents`): its agents registry and the
   // agents', workflows', runs' and (3g3-c) engineering settings' partitions it names, never the deployment's agents,
-  // plans or engineering rows.
+  // plans or engineering rows; and (W6, 7.617.00, `agents_on`) the heartbeat's registry row of the workspace in
+  // AGENTS_ON, which names no workspace's partition: the code deletes it only while it names this workspace; and (W6b,
+  // `plans`) the plans its registry lists, PLAN#*, outside every workspace's partitions: the code deletes a plan's rows
+  // only once its META names this workspace (lambda/shared/plans_store.py workspace_plan).
   AgentsTable: {
     [DELETE_ROLE]: {
-      scope: [`WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
+      scope: ['AGENTS_ON', 'PLAN#*', `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
         `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
-      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, and their registry',
+      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, and (W6b) the plans approved in it',
     },
   },
   RadarTable: {
@@ -668,10 +671,15 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
     const families = [`CONNECTIONS#${ENGINEERING_SCOPE_ID}`, `CONNECTIONS#${ENGINEERING_SCOPE_ID}#CI#*`,
       `CONNECTIONS#${ENGINEERING_SCOPE_ID}#SETUP`, `ISSUE_RUN#${ENGINEERING_SCOPE_ID}`,
       `ISSUE_TRIAGE#${ENGINEERING_SCOPE_ID}`];
+    // (with, since W6, the heartbeat's registry row of the workspace, AGENTS_ON, and since W6b the plans, PLAN#*,
+    // which every build holds)
     expect(deleteGrants.filter(onTable('Agents'))
       .filter((grant) => grant.actions.includes('dynamodb:DeleteItem'))
       .map((grant) => [grant.managed, grant.actions, [...scopeOf(grant)].sort(byCodeUnit)]))
-      .toStrictEqual([[false, ['dynamodb:DeleteItem'], [...families].sort(byCodeUnit)]]);
+      .toStrictEqual([
+        [false, ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'], ['PLAN#*']],
+        [false, ['dynamodb:DeleteItem'], ['AGENTS_ON']],
+        [false, ['dynamodb:DeleteItem'], [...families].sort(byCodeUnit)]]);
   });
 
   it('(3g3-c part 4) with the engineering grants, no delete of the workspace delete is in a managed policy', () => {

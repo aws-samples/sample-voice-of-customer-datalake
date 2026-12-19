@@ -42,7 +42,7 @@ import { grantMigrationLockHold } from '../utils/migration-lock-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { type DeleteGrant, deleteGrants } from '../utils/workspace-delete-grants';
+import { AGENTS_ON_PARTITIONS, type DeleteGrant, deleteGrants, PLAN_GRANTS } from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_ENV } from '../utils/workspace-hard-delete';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { workspaceParameterEnv } from '../utils/workspace-secrets';
@@ -451,15 +451,20 @@ function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: d
   }]);
 }
 
+/** `actions` (DeleteItem alone, no read, by default) on rows in the partitions `on`, whose keys name no workspace: the
+ *  code's condition or check keeps it to the workspace's own. */
+const onKeys = (role: iam.Role, t: dynamodb.ITable, on: readonly string[], actions = ['dynamodb:DeleteItem']) =>
+  role.addToPolicy(new iam.PolicyStatement({ actions: [...actions], resources: [t.tableArn], conditions: keys(on) }));
+
 /** The grants built by a function of their own: voc-projects' (`PROJECTS_TABLE_GRANTS`) and the engineering scope's
  * (nothing without the engineering agents and -c engineeringWorkspace: no table, bucket or id to reach). */
 const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   (role: iam.Role, props: WorkspaceDeleteWorkerProps) => void>> = {
   ...PROJECTS_TABLE_GRANTS,
-  participantTokens: (role, { participantsTable }) => {
-    role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'],
-      resources: [participantsTable.tableArn], conditions: keys(PARTICIPANT_TOKEN_PARTITIONS) }));
-  },
+  participantTokens: (role, { participantsTable }) => onKeys(role, participantsTable, PARTICIPANT_TOKEN_PARTITIONS),
+  agentsOn: (role, { agentsTable }) => onKeys(role, agentsTable, AGENTS_ON_PARTITIONS),
+  // (W6b) The plans the workspace's registry lists and their approvers' slots: workspace-delete-grants.ts `plans`.
+  plans: (role, { agentsTable }) => PLAN_GRANTS.forEach(([actions, on]) => onKeys(role, agentsTable, on, [...actions])),
   engineering: (role, { engineering }) => {
     if (engineering !== undefined) grantEngineering(role, engineering);
   },

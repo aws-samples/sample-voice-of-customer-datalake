@@ -2016,6 +2016,7 @@
       "network": "Netzwerk",
       "session_storage": "Sitzungsspeicher",
       "fable_retention": "Fable-5.2-Datenaufbewahrung",
+      "fable_price": "Fable-5.2-Preis",
       "sandbox": "Sitzungs-Sandbox",
       "kiro": "Kiro CLI",
       "fork": "Fork",

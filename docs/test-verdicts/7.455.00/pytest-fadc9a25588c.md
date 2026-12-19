@@ -1,12 +1,12 @@
 ---
 item: 7.455.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group[board-edit]
-digest: 587990d12b107c1f97e26e3cf9221391b0ca7e6d8f466bc750b1be5ebdef4572
+digest: 817e9e1818353d45ed6c17e84de38de95b1d6735619eba73b4d47d82349af88a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py F   [100%]
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:142: in test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group
 E   assert 200 == 403
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group[board-edit]
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `feature_boards_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.455.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

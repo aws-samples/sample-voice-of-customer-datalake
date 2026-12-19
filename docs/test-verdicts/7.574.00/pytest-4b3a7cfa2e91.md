@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-digest: bb709b9975d3e9978d443ed9f903d02061c24986e8dd3517261fe6f3039e1dfc
+digest: 4eb0cab80a2460ac28baaba5af147578e66f641dd44aed872b506df331552de1
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 59f896d7e
-tree: 6e0b06796a3fa915c03b5a155a208bd78c62885e
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Under M3's hold the refusal is still retryable but no longer carries the freeze'
 ```diff
 --- a/voc-datalake/lambda/api/mcp_global_handler.py
 +++ b/voc-datalake/lambda/api/mcp_global_handler.py
-@@ -484,1 +484,1 @@
+@@ -524,1 +524,1 @@
 -            raise DeploymentMovingRoute(DEPLOYMENT_MOVING_MESSAGE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS)
 +            raise DeploymentMovingRoute('The deployment is moving', DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS)  # voc-eval2 break
 ```
@@ -52,7 +52,7 @@ E
 E     At index 0 diff: 'The deployment is moving' != 'This deployment is moving into its workspace; please try again shortly.'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 6e0b0679 at 59f896d7e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

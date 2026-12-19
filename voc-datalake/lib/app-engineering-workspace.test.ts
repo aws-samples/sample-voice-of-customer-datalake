@@ -132,14 +132,10 @@ const EXPORT_REACH_SIDS = new Set(['ScanEngineeringScope', 'ListEngineeringScope
   'DecryptEngineeringScopeObjects']);
 const EXPORT_REACH_ENV = ['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET'];
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
-/** And the heartbeat's (3g3-r2b, agent-runtime.ts): its read of default's workspace's members, whose runs it wakes. */
-const HEARTBEAT_REACH_SIDS = new Set(['ReadDefaultsMembers']);
-const HEARTBEAT_ROLE = /^AgentRuntimeAgentHeartbeatRole/;
-
-/** The flag-only statements' Sids of the resource `id` (the export worker's, the heartbeat role's), or null. */
+/** The flag-only statements' Sids of the resource `id` (the export worker's), or null. (W1, 7.617.00: the heartbeat
+ *  reads every workspace's members whatever the flag, so the flag adds nothing to its role.) */
 function reachSidsOf(id: string): ReadonlySet<string> | null {
-  if (EXPORT_WORKER.test(id)) return EXPORT_REACH_SIDS;
-  return HEARTBEAT_ROLE.test(id) ? HEARTBEAT_REACH_SIDS : null;
+  return EXPORT_WORKER.test(id) ? EXPORT_REACH_SIDS : null;
 }
 
 /** `template` without the export's engineering reach, and how many of its 4 parts it held. */
@@ -238,7 +234,7 @@ describe('engineeringWorkspace=<id>', () => {
     });
     expect(differing).toStrictEqual([]);
     // The export's engineering reach is there, all of it, and is all that was left out.
-    expect(exportReach).toBe(EXPORT_REACH_SIDS.size + EXPORT_REACH_ENV.length + HEARTBEAT_REACH_SIDS.size);
+    expect(exportReach).toBe(EXPORT_REACH_SIDS.size + EXPORT_REACH_ENV.length);
   }, SYNTH_TIMEOUT_MS);
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {

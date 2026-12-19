@@ -1962,6 +1962,7 @@
       "network": "Network",
       "session_storage": "Session storage",
       "fable_retention": "Fable 5.2 data retention",
+      "fable_price": "Fable 5.2 price",
       "sandbox": "Session sandbox",
       "kiro": "Kiro CLI",
       "fork": "Fork",

@@ -2,7 +2,7 @@
 import pytest
 
 from shared.project_keys import (
-    AGENT_RUNS_STORE,
+    PROJECT_JOB_WORK_STORE,
     PROJECT_PREFIX,
     PROJECT_TYPE_PK,
     NotPerWorkspaceError,
@@ -121,9 +121,9 @@ def test_project_id_of_reads_a_partition_for_one_scope(partition_key, scope, exp
 
 
 def test_a_store_not_per_workspace_refuses_one():
-    require_deployment(None, AGENT_RUNS_STORE)
-    with pytest.raises(NotPerWorkspaceError, match=r'^Agent runs is not per workspace yet$'):
-        require_deployment(A, AGENT_RUNS_STORE)
+    require_deployment(None, PROJECT_JOB_WORK_STORE)
+    with pytest.raises(NotPerWorkspaceError, match=r'^Project job work is not per workspace yet$'):
+        require_deployment(A, PROJECT_JOB_WORK_STORE)
 
 
 def test_the_review_link_triggers_key_spellings_are_the_stores():

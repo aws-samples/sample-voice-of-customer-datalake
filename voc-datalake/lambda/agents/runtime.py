@@ -47,8 +47,8 @@ def build_context(event: dict) -> NodeContext:
     """Agent + running run + node + the conductor's envelope for this step.
 
     The run's workspace is its state's ``run_scope`` (shared/ws_repo.py ``event_scope``, since 7.29.00): the
-    deployment's, or the one workspace a run may be in (shared/agent_runs_scope.py ``run_scope``, 3g3-r2a); any other
-    is refused (``NotPerWorkspaceError``) before anything is read. The runtime store keys every row in it
+    deployment's, or the workspace it names (shared/agent_runs_scope.py ``run_scope``; W1: a workspace's product agents
+    run in it); a malformed one is refused (``ValueError``) before anything is read. The runtime store keys every row in it
     (``store.bind_scope``), and it reaches the context and the claims (``voc:workspace``)."""
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
     workspace = run_scope(event_scope(event))

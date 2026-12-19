@@ -1,12 +1,12 @@
 ---
 item: 7.359.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_is_drafted_from_its_base_and_stored_under_its_own_keys
-digest: 697493c10ee07780e194d843b2d09daaab70f898e6edcc20ad37e0543a04798b
+digest: d083e3dc85315fe72acf326adbfa82f676765f2770c8f380cb8b45592e4e64f6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The request's workspace dropped where the slice threads it: in `jobs/document_ge
 diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datalake/lambda/jobs/document_generator/handler.py
 --- a/voc-datalake/lambda/jobs/document_generator/handler.py
 +++ b/voc-datalake/lambda/jobs/document_generator/handler.py
-@@ -1068,7 +1068,7 @@
+@@ -1098,7 +1098,7 @@
      client-supplied id here without a separate ownership check. Read in ``workspace``'s project.
      """
      resp = projects_table.get_item(
@@ -42,7 +42,6 @@ diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datala
 +        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'{sk_prefix}{document_id}'},
      )
      return resp.get('Item') or None
- 
 ```
 
 ## Red
@@ -59,7 +58,10 @@ E     Left contains 1 more item:
 E     {'error': 'Document generation failed: The prototype version this draft was '
 E               'asked on no longer exists.'}
 E     Right contains 1 more item:
+E     {'draft_id': 'job_0123456789abcdef'}
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_is_drafted_from_its_base_and_stored_under_its_own_keys
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
@@ -69,25 +71,25 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 What it asserts: A's base HTML is the prompt's (never the deployment's of the same ids), the project's name is A's, the detail is on A's job row and the object under A's prefix; the deployment's draft key holds nothing. Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: the request's workspace dropped where the slice threads it: in `jobs/document_generator/handler.py`, `Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{sk_prefix}{document_id}'},` hands `workspace=None` (the deployment's) instead. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.359.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

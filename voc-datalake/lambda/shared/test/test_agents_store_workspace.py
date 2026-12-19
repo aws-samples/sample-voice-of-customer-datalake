@@ -8,14 +8,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
-from shared import agent_seed, engineering_templates, workflow_schema
+from shared import agent_seed, agents_on, engineering_templates, workflow_schema
 from shared import agents_store as store
-from shared.exceptions import NotFoundError, ValidationError
+from shared.exceptions import NotFoundError, ServiceError, ValidationError
 from shared.project_access import Caller
 from shared.test.agents_fixtures import CATEGORIES, agent_body, agents_env
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
@@ -376,3 +377,48 @@ def test_the_workspace_layer_refuses_a_key_of_another_workspace():
         theirs = store.create_agent(env.agents, _fields(), created_by='s', now=NOW, workspace=B)
         with pytest.raises(OutOfScopeError):
             store._calls(env.agents, A).get_item(Key=store.agent_key(theirs['agent_id'], workspace=B))
+
+
+class TestTheRegistryOfWorkspacesWithAnAgentOn:
+    """(W1, 7.617.00) Every write that turns a workspace's agent on puts its workspace's row of the heartbeat's
+    registry (shared/agents_on.py) before the agent's own write; any other write, and the deployment's agents, none."""
+
+    def test_an_agent_created_on_in_a_workspace_registers_it(self):
+        with agents_env() as env:
+            store.create_agent(env.agents, _fields(enabled=True), created_by='s', now=NOW, workspace=A)
+            store.create_agent(env.agents, _fields(), created_by='s', now=NOW, workspace=B)
+            assert agents_on.listed(env.agents) == ([(WS_A, store.iso(NOW))], None)
+
+    def test_an_update_turning_an_agent_on_registers_its_workspace_and_any_other_does_not(self):
+        with agents_env() as env:
+            agent = store.create_agent(env.agents, _fields(), created_by='s', now=NOW, workspace=B)
+            store.update_agent(env.agents, agent['agent_id'], {'name': 'Renamed'}, updated_by='s', now=NOW,
+                               workspace=B)
+            assert agents_on.listed(env.agents) == ([], None)
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': True}, updated_by='s', now=NOW, workspace=B)
+            assert agents_on.listed(env.agents) == ([(WS_B, store.iso(NOW))], None)
+
+    def test_a_create_whose_registry_put_fails_writes_no_agent(self):
+        """voc-lead's 12:56 item 2: the row is put before the agent's write, so a put that fails stops the create (a
+        503), and no agent is left on that no tick would see."""
+        failing = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
+        with agents_env() as env, patch.object(agents_on, 'mark_on', side_effect=failing):
+            with pytest.raises(ServiceError):
+                store.create_agent(env.agents, _fields(enabled=True), created_by='s', now=NOW, workspace=A)
+            assert _rows(env.agents) == []
+
+    def test_an_update_turning_an_agent_on_whose_registry_put_fails_leaves_it_off(self):
+        failing = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
+        with agents_env() as env:
+            agent = store.create_agent(env.agents, _fields(), created_by='s', now=NOW, workspace=A)
+            with patch.object(agents_on, 'mark_on', side_effect=failing), pytest.raises(ServiceError):
+                store.update_agent(env.agents, agent['agent_id'], {'enabled': True}, updated_by='s', now=NOW,
+                                   workspace=A)
+            assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('enabled') is not True
+
+    def test_the_deployments_agents_register_nothing(self):
+        with agents_env() as env:
+            agent = store.create_agent(env.agents, _fields(enabled=True), created_by='s', now=NOW, workspace=None)
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': True}, updated_by='s', now=NOW,
+                               workspace=None)
+            assert agents_on.listed(env.agents) == ([], None)

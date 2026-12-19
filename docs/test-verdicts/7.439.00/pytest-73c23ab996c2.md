@@ -1,12 +1,12 @@
 ---
 item: 7.439.00
 test: voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_a_save_carries_over_no_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]
-digest: 44747fba1d4eec25b43b706200934905ad2a2fe67c160d341819ab8798a7d9bc
+digest: 552e5648e668607d5ce72022ab930e33ee25fbdeb7611293947a42912ce16d05
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py:107: in test_a_save
 E   AssertionError: assert 'logo_s3_key' not in {'pk': 'SETTINGS#design_system', 'sk': 'config', 'tokens': {'colors': [], 'typography': []}, 'guidelines': 'Bold.', ...}
 E    +  where 'logo_s3_key' = settings_handler.LOGO_KEY_ATTR
 FAILED voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_a_save_carries_over_no_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -66,7 +66,7 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
@@ -78,7 +78,7 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

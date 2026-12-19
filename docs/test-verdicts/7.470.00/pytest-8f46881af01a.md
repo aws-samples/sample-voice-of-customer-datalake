@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_its_run_is_cancelled_in_its_own_keys
-digest: 23725fb0cc8ff3bf37e55b7b7bf3c3e6d3aa4e5f2a710aacb7e9c6ae63cdaeda
+digest: 598e538a7f504f19944c936ca2a3ec92d51f91483642e4b2d1f3b71233b045cb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -28,21 +28,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/api/agents_handler.py`, `if context is not None and not runs_in(scope_of(context)):` became `if context is not None:  # voc-eval3 break`. In my scratch tree at train 29's frozen sha (e1b8b3850, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+A workspace's run is cancelled in the deployment's keys, not its own.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -303,7 +303,7 @@
- def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:
-     """409 in a workspace for anything that would turn an agent on or touch a run (before any write), but the one
-     workspace a run may be in (shared/agent_runs_scope.py ``runs_in``, 3g3-r2a: default's, the engineering scope)."""
--    if context is not None and not runs_in(scope_of(context)):
-+    if context is not None:  # voc-eval3 break
-         raise ConflictError(RUNS_NOT_IN_WORKSPACE, code=RUNS_NOT_IN_WORKSPACE_CODE)
- 
- 
+@@ -967,7 +967,7 @@
+         # (its run monitor's Stop ends the engineering run; the heartbeat then ends this one)
+         raise ConflictError(STOP_FROM_MONITOR)
+     table, now, workspace = _agents_table(), store.utc_now(), _scope(context)
+-    cancelled = store.finish_run(table, agent_id, run_id, store.RUN_CANCELLED, now=now, workspace=workspace)
++    cancelled = store.finish_run(table, agent_id, run_id, store.RUN_CANCELLED, now=now, workspace=None)  # voc-eval break
+     if cancelled is None:
+         raise ConflictError('This run has already finished')
+     execution_arn = store.execution_arn_for(run)
 ```
 
 ## Red
@@ -50,10 +50,10 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py F                  [100%]
-voc-datalake/lambda/api/test/test_agents_workspace.py:303: in test_its_run_is_cancelled_in_its_own_keys
+voc-datalake/lambda/api/test/test_agents_workspace.py:315: in test_its_run_is_cancelled_in_its_own_keys
 E   assert 409 == 200
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_its_run_is_cancelled_in_its_own_keys
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
@@ -63,22 +63,20 @@ After `agents_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +85,4 @@ voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval3: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4 with W1a in the tree): W1 removed the guard the earlier Break opened (every workspace's runs in its own now), so the Break is the rule this test holds today: the cancel in the run's own keys. The Red and Green above are this run's; the Item, Command and Reasons are the earlier verdict's, which still hold.

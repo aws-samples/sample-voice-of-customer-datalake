@@ -37,6 +37,11 @@ interface PrototypePinsReviewProps {
 
 // Below lg the panels stack under the frame in a pane that grows: the frame keeps half the viewport of its own.
 const FRAME_CLASS = 'w-full h-full min-h-[50vh] lg:min-h-0 border-0 rounded-lg'
+// From lg the frame's row has a height of its own (7.617.00, the owner's "i can not see the full height of the demo"):
+// the window less the page's header and padding (10rem), at most 900 px, so once the page is scrolled to it the whole
+// frame is in view (a phone prototype's walkthrough popup and bottom bar included) beside the pins panel and the
+// walkthrough editor, whatever the page above it holds; the page scrolls, the row never stretches or squeezes.
+const ROW_CLASS = 'flex-1 overflow-hidden flex flex-col lg:flex-row gap-3 min-h-0 lg:flex-none lg:h-[min(calc(100vh-10rem),900px)]'
 
 /** The row above the frame: Pins (reviewers), Show walkthrough (a version with steps), Walkthrough (editors). */
 function ReviewToolbar({ reviewable, panelOpen, onPins, steps, onShow, editable, editorOpen, onEditor }: Readonly<{
@@ -78,7 +83,11 @@ export default function PrototypePinsReview({
   const [frameEpoch, setFrameEpoch] = useState(0)
   const reviewable = canEdit && Boolean(url)
   const person = useAuthStore((state) => state.user?.sub ?? '')
-  const walkthrough = useWalkthroughHost({ person, projectId, seriesKey: seriesKey === '' ? documentId : seriesKey, documentId })
+  const rowRef = useRef<HTMLDivElement>(null)
+  // A walkthrough's popup sits at the frame's foot: bring the whole frame into view when one starts.
+  const reveal = () => rowRef.current?.scrollIntoView({ block: 'nearest' })
+  const walkthrough = useWalkthroughHost({ person, projectId, seriesKey: seriesKey === '' ? documentId : seriesKey, documentId },
+    reveal)
 
   const widgetPort = usePinBridge(frameRef, {
     onReady: (review) => {
@@ -109,7 +118,7 @@ export default function PrototypePinsReview({
           steps={walkthrough.steps} onShow={walkthrough.show}
           editable={editorSave !== undefined} editorOpen={editorOpen} onEditor={() => setEditorOpen((open) => !open)} />
       ) : null}
-      <div className="flex-1 overflow-hidden flex flex-col lg:flex-row gap-3 min-h-0">
+      <div ref={rowRef} className={ROW_CLASS}>
         {frame}
         {reviewable && panelOpen ? (
           <PrototypePinsPanel projectId={projectId} documentId={documentId} widgetPortRef={widgetPort}

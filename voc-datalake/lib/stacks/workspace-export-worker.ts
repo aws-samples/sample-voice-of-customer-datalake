@@ -32,9 +32,11 @@
  *     do); nor can IAM pin the sort key or the attributes, or tell a deleted project's partitions from a live one's:
  *     only the code reads the listed row kinds, exports the allowlisted or classified fields and exports none of the
  *     rows of a project its registry marks deleted (lambda/jobs/workspace_export/projects.py, test_projects.py);
- *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*` and `WORKFLOW#*`
- *     partitions and (3g3-c) its `SETTINGS#engineering` and `SETTINGS#engineering_setup`, on the table; no write, no
- *     index, no run's journal (lambda/jobs/workspace_export/agents.py);
+ *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*`, (W6c) `RUN#*` (a
+ *     run's journal) and `WORKFLOW#*` partitions and (3g3-c) its `SETTINGS#engineering` and
+ *     `SETTINGS#engineering_setup`, on the table; no write, no index (lambda/jobs/workspace_export/agents.py); and
+ *     (W6b, 7.617.00) GetItem and Query of `PLAN#*`, every plan's rows, outside every workspace's partitions: the code reads a plan's rows only once its
+ *     META names the export's workspace (lambda/shared/plans_store.py `workspace_plan`, the hard delete's check too);
  *   - the raw data bucket, under `ws/{one id}/exports/*` only: PutObject, PutObjectTagging, GetObject,
  *     AbortMultipartUpload and ListMultipartUploadParts, and DeleteObject on `…/exports/*\/work/*` only (the work
  *     objects of an export that may not go on);
@@ -154,12 +156,13 @@ export const PROJECT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT_IDS
 export const PROJECT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
 /**
  * One workspace's partitions in voc-agents the job reads (7.80.00, lambda/jobs/workspace_export/agents.py): its
- * registry of its agents' and workflows' partitions, each agent's and each workflow's, and (3g3-c) the engineering
- * agents' two settings partitions. Never a run's journal (`#RUN#*`), the deployment's rows (`AGENT#`, `WORKFLOW#`,
- * `PLAN#`, the engineering agents') or the listing index.
+ * registry of its agents' and workflows' partitions, each agent's (with its runs) and each workflow's, (W6c,
+ * 7.617.00) each run's journal (`#RUN#*`), and (3g3-c) the engineering agents' two settings partitions. Never the
+ * deployment's rows (`AGENT#`, `WORKFLOW#`, `RUN#`, the engineering agents') or the listing index; the plans
+ * (`PLAN#*`) have a statement of their own.
  */
 export const AGENT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#AGENT_REGISTRY`,
-  `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`, `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`, `WS#${WORKSPACE_ID_PATTERN}#RUN#*`, `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`,
   `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`, `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering_setup`];
 /** A workspace's two control-plane partitions in voc-workspaces (lambda/shared/ws_repo.py `control_query`). */
 export const CONTROL_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`, `AUDIT#WS#${WORKSPACE_ID_PATTERN}`];
@@ -362,6 +365,13 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     actions: ['dynamodb:Query'],
     resources: [agentsTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': AGENT_TABLE_PARTITIONS } },
+  }));
+  // (W6b) The plans the workspace's registry lists: read only once their META names the workspace (the module doc).
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ReadWorkspacePlans',
+    actions: ['dynamodb:GetItem', 'dynamodb:Query'],
+    resources: [agentsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PLAN#*'] } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'WriteWorkspaceExports',

@@ -920,10 +920,9 @@ An approved AI-assistant plan (`voc-plan/1`, [docs/assistant-plan-mode.md](assis
 `Start` choice to the plan branch; agent runs keep `{agent_id, run_id}` and `Init`. Before `Start`, the `RunScope`
 choice sets `$.run_scope` (`{}` for every run and plan today, whose input names no `workspace_id`), which every Lambda
 payload passes on beside its ids (7.29.00, [docs/multi-workspace.md](multi-workspace.md#the-project-plan-phase-3));
-no run starts in a workspace (since 7.80.00 a workspace's agents and workflows are its own, kept and edited there, but
-enable and Run now are refused: [3g3-a](multi-workspace.md#the-project-plan-phase-3)), so the conductor and the steps
-refuse a state that names a workspace, but for
-the two failure states, which still mark the run's or the plan's own row failed when it is of the run's scope. A plan
+since W1 (7.617.00) a workspace's agents run in it ([the 7.617.00 row](multi-workspace.md)), so the conductor and the
+steps bind a state's workspace before any read (`run_scope`), and the two failure states mark the run's or the plan's
+own row failed only when it is of the run's scope. A plan
 approved in a workspace waits on its source and scraper runs in that workspace (its META's `workspace_id`); approving
 it needs membership there, and the approver's membership is re-checked before every step and wait. Its agent steps
 and its `agent_run` wait are kept only in the one workspace a run may be in (default's, with the engineering scope

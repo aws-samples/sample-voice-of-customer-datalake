@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -23,14 +23,17 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from engineering import judgement_fable
 from engineering.connectors.identity import WORKSPACE
 from engineering.readiness import ReadFailed, SandboxSeen, Settings, Subject, flow_requires
+from engineering.runtime.caps import MODEL_PRICE_READ_ENV
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
-from engineering.runtime.harness.retention_record import FABLE_RETENTION_PARAMETER_ENV
+from engineering.runtime.harness.retention_record import FABLE_PRICE_PARAMETER_ENV, FABLE_RETENTION_PARAMETER_ENV
 from engineering.runtime.harness_switch import (
     FABLE_RETENTION_ENV,
     HARNESS_ENV,
     KEY_PARAMETER_ENV,
+    MODEL_PRICES_ENV,
     kiro_roles,
     native_models,
     retention_held,
@@ -70,11 +73,24 @@ def _failed(what: str, error: Exception) -> ReadFailed:
 
 def settings_from_environment(card_models: Mapping[str, str], region: str,
                               model_choices: Mapping[str, str] | None = None,
-                              env: Mapping[str, str] | None = None) -> Settings:
+                              env: Mapping[str, str] | None = None,
+                              judgement: judgement_fable.Setting | None = None,
+                              listed: Iterable[str] = ()) -> Settings:
     """The deployment's settings the checks read, from the Agents API's environment (``env``, the process's by default:
     one environment for every setting); ``model_choices`` (7.58.00): each role's model choice, the Registry's (a card
-    names none: its model is the default)."""
+    names none: its model is the default); ``judgement`` (7.617.00): the stored "Use Fable for the judgement seats"
+    (None: off), whose native seats' choices (``judgement_fable.applied`` on ``env``, as at a start) sit beneath the
+    roles' own (``Settings.judgement_choices``); ``listed`` (7.617.00): the stored Kiro key's listed models, read where
+    a seat runs on Kiro with the setting on, whose listed Fable such a seat runs (``Settings.judgement_kiro``)."""
     env = os.environ if env is None else env
+    try:
+        applied = judgement_fable.applied(judgement or judgement_fable.Setting(), env, listed).choices
+    except RuntimeRefused:   # (a harness switch off its shape: the stack refuses one at synth; `_kiro_roles` too)
+        applied = {}
+    judgement_choices = {seat: choice for seat, choice in applied.items()
+                         if not choice.startswith(judgement_fable.KIRO_FABLE)}
+    judgement_kiro = {seat: choice.removeprefix(judgement_fable.KIRO_FABLE) for seat, choice in applied.items()
+                      if choice.startswith(judgement_fable.KIRO_FABLE)}
     raw_mib = env.get(BUILD_MEMORY_ENV, '0').strip() or '0'
     raw_sessions = env.get(MAX_SESSIONS_ENV, '').strip()
     return Settings(
@@ -85,11 +101,14 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
         max_sessions=int(raw_sessions) if raw_sessions.isdigit() else DEFAULT_MAX_SESSIONS,
         card_models=dict(card_models), kiro_roles=_kiro_roles(env.get(HARNESS_ENV)),
         kiro_key_parameter=env.get(KEY_PARAMETER_ENV, ''), kiro_version=KIRO_CLI_VERSION,
-        model_choices=dict(model_choices or {}), native_models=enabled_native_models(env),
+        model_choices=dict(model_choices or {}), judgement_choices=judgement_choices, judgement_kiro=judgement_kiro,
+        native_models=enabled_native_models(env),
         fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),
         fable_retention_parameter=env.get(FABLE_RETENTION_PARAMETER_ENV, ''),
         fable_retention_off=env.get(FABLE_RETENTION_SWITCH_ENV) == 'off',
-        inference_scope=inference_scope(env))
+        inference_scope=inference_scope(env),
+        fable_price=env.get(MODEL_PRICE_READ_ENV, ''), fable_price_parameter=env.get(FABLE_PRICE_PARAMETER_ENV, ''),
+        model_prices=env.get(MODEL_PRICES_ENV, ''))
 
 
 def enabled_native_models(env: Mapping[str, str] | None = None) -> frozenset[str]:

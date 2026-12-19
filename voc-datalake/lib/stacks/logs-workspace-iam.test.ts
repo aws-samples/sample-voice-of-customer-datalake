@@ -30,8 +30,7 @@ describe('the logs API in a workspace', () => {
       .toStrictEqual([[['dynamodb:BatchWriteItem'], ['LOGS#validation#*', `WS#${ONE_WORKSPACE}#LOGS#validation#*`]]]);
   });
 
-  it("puts only the deployment clear's AUDIT#delete row in voc-aggregates (a workspace clear's is the resolution "
-    + "policy's AUDIT#WS#* put)", () => {
+  it("puts only the deployment clear's AUDIT#delete row in voc-aggregates", () => {
     // The stack's one resolution policy (lib/utils/workspace-resolution-grants.ts, its own tests) holds the other put.
     const puts = statements().filter((s) => s.actions.includes('dynamodb:PutItem'));
     expect(puts.map((s) => [s.actions, s.resource.includes('Aggregates'), leadingKeys(s.condition)]))

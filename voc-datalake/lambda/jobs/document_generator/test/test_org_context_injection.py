@@ -75,7 +75,7 @@ def _capture_chain_steps(monkeypatch, builder_name: str, doc_type: str) -> dict:
     monkeypatch.setattr(handler, builder_name, builder)
     monkeypatch.setattr(handler, 'get_versioned_document_by_allocation', lambda *_a, **_k: None)
     monkeypatch.setattr(handler, '_gather_context', lambda *_a, **_k: handler.GatheredContext('', '', {
-        'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': []},
+        'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': ['pe1']},
         handler.NO_FEEDBACK))
     monkeypatch.setattr(handler, '_product_context', lambda _pid, **_k: (handler.NO_PRODUCT_CONTEXT, False))
     monkeypatch.setattr(handler, '_document_grounding', lambda _cfg, **_k: handler.Grounding(text=COMPANY))

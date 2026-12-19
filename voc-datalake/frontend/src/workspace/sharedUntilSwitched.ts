@@ -79,8 +79,9 @@ export function useWorkspaceCheckFailed(): boolean {
   return workspace !== null && server.isError
 }
 
-/** A new automation's refusal: the deployment write's (the web app's agents calls carry no workspace before the move
- *  into default, and name the current one after it: workspacesRequired.ts `deploymentCallScope`). */
+/** A new automation's refusal: the deployment write's, in a workspace that still shares the deployment's data (the
+ *  web app's agents calls name the current workspace when it has its own data, or once the deployment moved into
+ *  default: workspace/agentsCallScope.ts, W1). */
 export function useAutomationRefused(): boolean {
   return useSharedStoreWriteRefused()
 }

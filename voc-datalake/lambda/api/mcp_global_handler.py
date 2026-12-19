@@ -456,12 +456,12 @@ def _minter_still_admin(row: Mapping[str, Any], tool: GlobalTool | None = None) 
 
 
 #: The tools a token minted inside a workspace is never offered (7.80.00): it sends that workspace's X-Workspace-Id
-#: to the agents API too, where a delegated caller writes nothing and no run starts (shared/agents_gate.py,
-#: agents_handler.py ``RUNS_NOT_IN_WORKSPACE``), so ``agents_run`` would always be refused. Its ``agents_list`` is the
-#: workspace's own agents. The engineering tools: ``engineering_offered``.
+#: to the agents API too, where a delegated caller writes nothing (shared/agents_gate.py: since W1, 7.617.00, a run
+#: there is started by one of its admins acting for themselves), so ``agents_run`` would always be refused. Its
+#: ``agents_list`` is the workspace's own agents. The engineering tools: ``engineering_offered``.
 NOT_OFFERED_TO_A_WORKSPACE_TOKEN: Final = frozenset({'agents_run'})
-REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agent runs are not '
-                                    'open in a workspace yet, so no token can start one there')
+REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: a run there is '
+                                    'started by one of its admins, signed in, never by a token')
 #: An engineering tool for a token made in another workspace than the engineering agents' (3g3-c slice 3b).
 ENGINEERING_NOT_IN_THIS_WORKSPACE: Final = ("{tool} is not available to a token made in this workspace: the "
                                             'engineering agents are not in it')

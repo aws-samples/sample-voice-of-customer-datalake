@@ -132,8 +132,8 @@ from shared.api import (
     require_admin,
     validate_bool,
     validate_date_basis,
-    validate_days,
     validate_int,
+    validate_requested_days,
 )
 from shared.aws import (
     cancelled_by_condition,
@@ -146,6 +146,7 @@ from shared.company_personas import is_company_container
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event
 from shared.document_comments import TEAM_MEMBER_NAME
+from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS
 from shared.document_versions import MERGE_OUTPUT_TYPES, MERGE_VERSIONED_DOCUMENT_TYPES, split_versioned_title
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
@@ -1273,7 +1274,8 @@ def api_run_research(project_id: str):
         'sources': body.get('sources', []),
         'categories': body.get('categories', []),
         'sentiments': body.get('sentiments', []),
-        'days': validate_days(body.get('days'), default=30),
+        # A bool or a non-number is a 400; a number is bounded and stored (7.617.00).
+        'days': validate_requested_days(body.get('days'), default=30),
         'date_basis': validate_date_basis(body.get('date_basis')),
         'selected_persona_ids': body.get('selected_persona_ids', []),
         'selected_document_ids': body.get('selected_document_ids', []),
@@ -1457,8 +1459,9 @@ def api_generate_document(project_id: str):
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
     doc_config = {
         **body, 'doc_type': doc_type, 'title': title,
-        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00).
-        'days': validate_days(body.get('days'), default=30),
+        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00); a bool or
+        # a non-number is a 400 (7.617.00).
+        'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
         **options,
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }

@@ -287,8 +287,12 @@ function PrototypePane({
       // editor and the pins panel stack under the frame, so the pane grows
       // (at least 70vh) and the frame keeps its own 50vh minimum
       // (PrototypePinsReview); before, a phone's frame was an iframe's default
-      // 150 px.
-      className={clsx(PANE, 'min-h-[70vh] lg:min-h-0 lg:h-[70vh] lg:overflow-hidden')}
+      // 150 px. 7.617.00: a fixed 70vh pane left the frame what its title,
+      // notices and actions did not take (a 938×214 strip on a 772 px tall
+      // window: the owner's priority-0 bug), so the pane now grows with its
+      // content and the frame's row holds its own height from lg
+      // (PrototypePinsReview ROW_CLASS); the page is the one scroll area.
+      className={clsx(PANE, 'min-h-[70vh]')}
     >
       <div className="h-full flex flex-col">
         <div className="flex items-start justify-between mb-4 gap-2">

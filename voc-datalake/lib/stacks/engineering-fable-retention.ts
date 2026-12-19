@@ -77,11 +77,16 @@ const READS = ['bedrock:GetAccountDataRetention', 'bedrock:GetFoundationModelAva
 const RETENTION_ACTIONS = ['bedrock:GetAccountDataRetention', 'bedrock:PutAccountDataRetention'];
 const AGREEMENT_ACTIONS = ['bedrock:ListFoundationModelAgreementOffers', 'bedrock:CreateFoundationModelAgreement',
   'bedrock:GetFoundationModelAvailability'];
-/** The record's last path segments, beside the connections' `/[<prefix>-]voc/engineering/`. */
+/** The record's last path segments, beside the connections' `/[<prefix>-]voc/engineering/`; (7.617.00) and the Fable
+ *  price record's (engineering-fable-price.ts), beside it. */
 const RETENTION_PARAMETER_PATH = '/engineering-fable/retention-mode';
+const PRICE_PARAMETER_PATH = '/engineering-fable/price-read';
+/** (7.617.00) The price record's SSM parameter, by name, which the Agents API's readiness reads
+ *  (lambda/engineering/runtime/harness/retention_record.py FABLE_PRICE_PARAMETER_ENV). */
+const FABLE_PRICE_PARAMETER_ENV = 'ENGINEERING_FABLE_PRICE_PARAMETER';
 const CONNECTIONS_SEGMENT = '/engineering/';
 /** Fable 5.2's global inference profile id (its agreement is the foundation model's: `toFoundationModelId`). */
-const FABLE_MODEL_ID = 'global.anthropic.claude-fable-5-2';
+export const FABLE_MODEL_ID = 'global.anthropic.claude-fable-5-2';
 /** The handler's own directory (only it ships: no shared/). */
 const HANDLER_DIR = path.join(__dirname, '../../lambda/custom_resources/fable_retention');
 
@@ -180,7 +185,7 @@ const NEVER_LAUNCHED = 'coach';
  * setting, so the account's mode is never touched nor read, and the runtime and the Agents API have no
  * `ENGINEERING_FABLE_RETENTION` (Fable refused).
  */
-function fableRetentionApplies(scope: Construct, roles: readonly string[]): boolean {
+export function fableRetentionApplies(scope: Construct, roles: readonly string[]): boolean {
   return inferenceScopeOf(scope) !== 'eu'
     && roles.some((role) => role !== NEVER_LAUNCHED && agentModelsOf(scope, role, roles).length > 0);
 }
@@ -294,6 +299,12 @@ export function fableRetentionParameterName(parameterPrefix: string): string {
   return `${parameterPrefix.slice(0, -CONNECTIONS_SEGMENT.length)}${RETENTION_PARAMETER_PATH}`;
 }
 
+/** (7.617.00) The Fable price record's name (engineering-fable-price.ts), beside the retention record's. */
+export function fablePriceParameterName(parameterPrefix: string): string {
+  const folder = fableRetentionParameterName(parameterPrefix).slice(0, -RETENTION_PARAMETER_PATH.length);
+  return `${folder}${PRICE_PARAMETER_PATH}`;
+}
+
 /** (7.616.00) The Agents API's record: `ENGINEERING_FABLE_RETENTION_PARAMETER`, the parameter's name, and
  *  `ssm:GetParameter` on exactly that parameter's ARN (a String parameter: no key; in a managed policy of its own,
  *  `FableRetentionRecordPolicy`, attached to `role`), so the API reads it at request
@@ -304,27 +315,33 @@ export function fableRetentionParameterName(parameterPrefix: string): string {
  *  deleted it (the API then reads the unreadable record: Fable refused, readiness names the failed read). Switched off,
  *  `ENGINEERING_FABLE_RETENTION_SWITCH` `off` too, so readiness does not warn of the mode
  *  (engineering/readiness_aws.py); no grant and no variable where the deployment has no resource
- *  ({@link fableRetentionApplies}). */
+ *  ({@link fableRetentionApplies}). (7.617.00) The same statement reads the Fable price record
+ *  (`ENGINEERING_FABLE_PRICE_PARAMETER`, {@link fablePriceParameterName}: engineering-fable-price.ts), which
+ *  readiness's `fable_price` reads the same way. */
 export function grantFableRetentionRecord(role: iam.IRole, parameterPrefix: string,
   roles: readonly string[]): Record<string, string> {
   if (!fableRetentionApplies(role, roles)) return {};
   const name = fableRetentionParameterName(parameterPrefix);
+  // (7.617.00: the Fable price record, which the price resource writes where this one is: readiness reads it)
+  const price = fablePriceParameterName(parameterPrefix);
   const stack = cdk.Stack.of(role);
   // A customer-managed policy of its own: the Agents API role's inline policy is at its size (one more statement split
   // it into an overflow policy: api-stack-freeze-read.test.ts). Attached by the role (its ManagedPolicyArns Ref it), so
   // the function, which uses the role, deploys after it and never reads before it may.
   role.addManagedPolicy(new iam.ManagedPolicy(stack, 'FableRetentionRecordPolicy', {
-    description: 'The Agents API reads the Bedrock data retention record VocProcessingStack writes (GetParameter, one '
-      + 'String parameter)',
+    description: 'The Agents API reads the Bedrock data retention record and the Fable price record VocProcessingStack '
+      + 'writes (GetParameter, two String parameters)',
     statements: [new iam.PolicyStatement({
       sid: 'FableRetentionRecordRead', actions: ['ssm:GetParameter'],
-      resources: [stack.formatArn({
-        service: 'ssm', resource: 'parameter', resourceName: name.slice(1), arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
-      })],
+      resources: [name, price].map((parameter) => stack.formatArn({
+        service: 'ssm', resource: 'parameter', resourceName: parameter.slice(1),
+        arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+      })),
     })],
   }));
   return {
     [FABLE_RETENTION_PARAMETER_ENV]: name,
+    [FABLE_PRICE_PARAMETER_ENV]: price,
     ...(fableRetentionOn(role) ? {} : { [FABLE_RETENTION_SWITCH_ENV]: 'off' }),
   };
 }
@@ -340,7 +357,7 @@ export interface FableRetentionProps {
 
 /** `-c modelAgreementRetry`, when set: a new value re-runs the resource (an Update), as it re-runs the agreements; a
  *  value off its shape is ignored here (bin/voc-datalake.ts warns of it). */
-function agreementRetry(scope: Construct): string | undefined {
+export function agreementRetry(scope: Construct): string | undefined {
   const retry = ModelAgreementRetrySchema.safeParse(scope.node.tryGetContext('modelAgreementRetry'));
   return retry.success ? retry.data : undefined;
 }

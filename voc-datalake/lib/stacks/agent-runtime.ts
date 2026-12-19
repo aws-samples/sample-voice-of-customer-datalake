@@ -47,12 +47,12 @@ import {
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import {
-  grantMigrationFreezeRead, grantMigrationMarkRead, grantOneWorkspaceMembershipReads, grantWorkspaceMembershipReads,
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
 } from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
-import { denyHardCapWrites, denyIssueTriageWrites } from './engineering-runtime-grants';
+import { WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
+import { denyOtherWritersRows } from './engineering-runtime-grants';
 import { createPlanStepFunction } from './plan-step-lambda';
 import { REALTIME_HTTP_DNS_ENV, type RealtimePublishing } from '../utils/realtime';
 
@@ -148,9 +148,9 @@ export class AgentRuntime extends Construct {
     const role = workerRole(this, `${id}Role`);
     agentsTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
     // (never the engineering hard cap's row, the repository connections' rows or their history: the Agents API is
-    // their one writer)
-    denyHardCapWrites(role, agentsTable);
-    denyIssueTriageWrites(this, role, agentsTable);   // (an issue's trusted triage: the engineering runtime's alone)
+    // their one writer; nor an issue's trusted triage or, 7.617.00, a Kiro key's models listings: the engineering
+    // runtime's alone)
+    denyOtherWritersRows(this, role, agentsTable);
     aggregatesTable.grant(role, ...spec.aggregatesActions);
     kmsKey.grantEncryptDecrypt(role);
     // agent_* surfaces are picker surfaces (and per-agent overrides), so every
@@ -229,9 +229,11 @@ export class AgentRuntime extends Construct {
       timeout: cdk.Duration.minutes(15),
       // Model picker, company context, design system, category owners, fallback owner.
       aggregatesActions: ['dynamodb:GetItem', 'dynamodb:Query'],
-      // final_review reads the built prototype it judges; custom_llm searches the web.
+      // final_review reads the built prototype it judges, the deployment's or (W1, 7.617.00) its workspace's run's;
+      // custom_llm searches the web.
       grant: (role) => {
         rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
         if (webSearchGatewayArn && webSearch) {
           role.addToPrincipalPolicy(new iam.PolicyStatement({
             actions: ['bedrock-agentcore:InvokeGateway'], resources: [webSearchGatewayArn],
@@ -257,8 +259,11 @@ export class AgentRuntime extends Construct {
       handler: 'agents/persona_panel/handler.lambda_handler',
       timeout: cdk.Duration.minutes(5),
       aggregatesActions: ['dynamodb:GetItem'],
-      // The prototype under review.
-      grant: (role) => rawDataBucket.grantRead(role, 'prototypes/*'),
+      // The prototype under review, the deployment's or (W1, 7.617.00) its workspace's run's.
+      grant: (role) => {
+        rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
+      },
       environment: { RAW_DATA_BUCKET: rawDataBucket.bucketName },
       // Persona + document reads go through the Projects API (its access rules).
       invokes: { PROJECTS_FUNCTION: PROJECTS_API_FUNCTION_BASE_NAME },
@@ -310,8 +315,9 @@ export class AgentRuntime extends Construct {
     const role = workerRole(this, 'AgentHeartbeatRole');
     // Enabled agents (index), cursors, the queued RUN row it creates.
     agentsTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
-    denyHardCapWrites(role, agentsTable);   // (the hard cap's and the connections' rows: the Agents API's alone)
-    denyIssueTriageWrites(this, role, agentsTable);   // (it reads an issue's trusted triage: the runtime writes it)
+    // (the hard cap's and the connections' rows: the Agents API's alone; it reads an issue's trusted triage, which the
+    // runtime writes, as it does a Kiro key's models listings, 7.617.00)
+    denyOtherWritersRows(this, role, agentsTable);
     // new_reviews trigger: in-scope reviews since the agent's cursor (date index).
     feedbackTable.grant(role, 'dynamodb:Query');
     // threshold trigger: METRIC#daily_category / daily_subcategory rows.
@@ -325,10 +331,10 @@ export class AgentRuntime extends Construct {
     // put in voc-aggregates.
     grantMigrationFreezeRead(role, this.props.workspacesTable);
     grantMigrationMarkRead(role, this.props.workspacesTable);
-    // With -c engineeringWorkspace (3g3-r2b), the tick also wakes default's agents in default's workspace, each run
-    // acting as its owner: their membership there is read first, in that one workspace's partition only.
-    const runsWorkspace = engineeringWorkspaceOf(this);
-    if (runsWorkspace !== undefined) grantOneWorkspaceMembershipReads(role, this.props.workspacesTable, runsWorkspace);
+    // The tick wakes every workspace's agents (W1, 7.617.00: the registry of workspaces with an agent on,
+    // shared/agents_on.py; with -c engineeringWorkspace default's too, 3g3-r2b), each run acting as its owner: their
+    // membership in that workspace is read first (heartbeat `_owner_left`), the resolver's projections only.
+    grantWorkspaceMembershipReads(this.props.workspacesTable, role);
     grantScheduledRunRecord(role, aggregatesTable);
     // The engineering agents' runs (7.47.00), only with -c engineeringAgents=true (agent-heartbeat-engineering.ts).
     const engineering = grantHeartbeatEngineering(this, role, {

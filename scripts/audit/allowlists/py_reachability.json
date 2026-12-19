@@ -6,6 +6,11 @@
       "reason": "(7.614.00) The Bedrock data retention resource's handler (lib/stacks/engineering-fable-retention.ts) is built only with -c engineeringAgents=true under the global inference scope (Fable has no eu. profile, so an eu deployment has no resource), and neither audit synth has both: the default synth is without the engineering agents, the gated one is eu (py_assembly.py GATED_CONTEXT). Its own directory is its whole bundle (Code.fromAsset, stdlib and boto3 from its bedrock-sdk-deps layer); lambda/custom_resources/test/test_fable_retention.py drives it and lib/stacks/engineering-fable-retention.test.ts pins the function, its layer and its grants."
     },
     {
+      "key": "lambda/custom_resources/fable_price/fable_price.py",
+      "kind": "unbundled-module",
+      "reason": "(7.617.00) The Fable price resource's handler (lib/stacks/engineering-fable-price.ts) is built exactly where the retention resource is (above), so neither audit synth has it. Its own directory is its whole bundle (Code.fromAsset, stdlib and the Lambda runtime's boto3); lambda/custom_resources/test/test_fable_price.py drives it and lib/stacks/engineering-fable-price.test.ts pins the function and its grants."
+    },
+    {
       "key": "lambda/api/settings_handler.py::LOGO_KEY_PREFIX",
       "reason": "The company logo's key prefix, re-exported from shared/company_logo.py: since 7.439.00 the handler checks a logo key with company_logo.uploaded_logo_key, so only its tests read this name (test_settings_handler_mutation.py, test_settings_company_context.py and test_company_context_workspace.py). Moving them to company_logo.LOGO_KEY_PREFIX would change the digests of about 30 accepted roadmap-gate verdicts (7.300.00 to 7.341.00) for no behaviour; remove the name and this entry when those files are next re-recorded."
     },

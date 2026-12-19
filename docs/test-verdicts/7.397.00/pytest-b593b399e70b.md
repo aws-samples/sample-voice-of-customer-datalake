@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_claims_its_pin_forms_lookup_row_and_names_its_form
-digest: fbd4dee78e5796c8afa5b943de5f0c06309933852b7f062a64062f3a7816474f
+digest: f983c3305688fe2e817caa207547ee896628d286af57d94bb9b751370beb47cd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datalake/lambda/jobs/document_generator/handler.py
 --- a/voc-datalake/lambda/jobs/document_generator/handler.py
 +++ b/voc-datalake/lambda/jobs/document_generator/handler.py
-@@ -462,7 +462,7 @@
+@@ -492,7 +492,7 @@
          return html
      try:
          if workspace is not None:
@@ -53,7 +53,7 @@ voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py:119: in test_a_workspaces_build_claims_its_pin_forms_lookup_row_and_names_its_form
 E   assert None is not None
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_claims_its_pin_forms_lookup_row_and_names_its_form
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.68s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.67s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
 ========================= 1 passed, 1 warning in 0.66s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ## Reasons
@@ -84,3 +84,5 @@ The version's pin form is A's own id, in A's forms partition, named on the row; 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.397.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.397.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

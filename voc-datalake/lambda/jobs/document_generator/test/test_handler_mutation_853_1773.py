@@ -712,7 +712,7 @@ class TestBuildSteps:
         spec = MagicMock()
         spec.build_steps.return_value = [{'s': 1}, {'s': 2}]
         gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback='SAMPLE',
-                             derivation_inputs={'sources': []}, feature_request_ids=())
+                             derivation_inputs={'sources': [], 'persona_ids': ['pe1']}, feature_request_ids=())
         allocation = MagicMock(return_value=None)
         gather = MagicMock(return_value=gathered)
         config = {'doc_type': 'prfaq', 'title': 'T', 'feature_idea': 'idea', 'response_language': 'ko'}

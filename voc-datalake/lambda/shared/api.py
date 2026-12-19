@@ -5,10 +5,11 @@ Provides common helpers, encoders, validators, and decorators.
 
 import json
 import os
+import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig, Response, content_types
 
@@ -115,6 +116,33 @@ def validate_days(
     concrete day count with `effective_window_days`.
     """
     return validate_int(value, default=default, min_val=min_val, max_val=max_val)
+
+
+#: The 400 of a ``days`` window that is no whole number (a document's and research's request, 7.617.00).
+DAYS_NOT_A_NUMBER_MESSAGE: Final = 'days must be a whole number of days (0 = all time)'
+_WHOLE_NUMBER_RE: Final = re.compile(r'[+-]?[0-9]+', re.ASCII)
+
+
+def _whole_number(value: int | str) -> bool:
+    """Whether ``value`` reads as a whole number: an int (never a bool) or its ASCII digits, one optional sign."""
+    if isinstance(value, bool):
+        return False
+    return isinstance(value, int) or _WHOLE_NUMBER_RE.fullmatch(value.strip()) is not None
+
+
+def validate_requested_days(value: object, default: int) -> int:
+    """A request's ``days`` window, bounded as :func:`validate_days` bounds it; absent or null is ``default``.
+
+    A bool or a value that is no whole number is a 400 (:data:`DAYS_NOT_A_NUMBER_MESSAGE`): ``validate_days`` would
+    read ``true`` as 1 day and an unreadable value as ``default``, a window nobody chose (``validate_int``'s note).
+    """
+    if value is None:
+        return validate_days(None, default=default)
+    if isinstance(value, float) and value.is_integer():
+        return validate_days(int(value), default=default)
+    if isinstance(value, int | str) and _whole_number(value):
+        return validate_days(value, default=default)
+    raise ValidationError(DAYS_NOT_A_NUMBER_MESSAGE)
 
 
 def effective_window_days(days: int, earliest_date: str | None, today: date) -> int:

@@ -605,7 +605,11 @@ test('a spec that starts an agent run checks the target first and records what t
   expect(startsAgentRun("await apiCall('admin', 'POST', `/agents/${id}/run`, {})")).toBe(true)
   // A refused probe as the user starts nothing.
   expect(startsAgentRun("['POST', `/agents/${aid}/run`, {}]")).toBe(false)
-  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)))
+  // A spec skipped everywhere but the dev mock runs the mock's agents, whose runs write no deployment's project.
+  const mockOnly = (source: string): boolean => /test\.skip\(!MOCK\b/.test(source)
+  expect(mockOnly("test.skip(!MOCK, 'dev mock only')")).toBe(true)
+  expect(mockOnly("test.skip(MOCK, 'not on the mock')")).toBe(false)
+  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)) && !mockOnly(specSource(file)))
   expect(runners).toContain('s2-agents.spec.ts')
   for (const file of runners) {
     const source = specSource(file)

@@ -215,7 +215,6 @@ ASYNC_API_WORKERS: Final = frozenset({'lambda/api/manual_import_processor.py'})
 # 7.224.00 (S1c-b) did the same for the agents stores (AGENT_ACCESSORS): 37 calls that took the default, now counted,
 # each module's beside its entry ("S1c-b:"); the memory store is on no accessor list, its calls the guard's alone.
 ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
-    'lambda/agents/artifacts.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/agents/context_blocks.py': (3, {'Table': 1}),
     # 7.47.00: an engineering agent's run status, one GetItem of voc-engineering's run META (the engineering agents'
     # own table, the deployment's like every agents module's until agents move per workspace: 3g3).
@@ -403,7 +402,17 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3g3-c part 4: +1 Table, voc-agents itself for the engineering scope's families the engineering module keys by
     # the scope's id outside WS#{ws}# (CONNECTIONS#{ws}…, ISSUE_RUN#{ws}, ISSUE_TRIAGE#{ws}); sweeps.py checks each
     # partition is that one id's before any call, and the role's grants name that id alone.
-    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 3, 'ingest_table(None)': 1}),
+    # W6 (7.617.00): +1 Table, voc-agents itself for the heartbeat's registry row of the workspace (the AGENTS_ON
+    # partition, outside every workspace's partitions by design; the agents_on entry), deleted only while it names this
+    # workspace (shared/agents_on.py release's condition), the role's DeleteItem held to AGENTS_ON. W6b: +1 Table,
+    # voc-agents itself for the plans the workspace's agents registry lists, keyed by plan outside every workspace's
+    # partitions by design (the plans entry); each is read and written only once its META names this workspace, by
+    # the store's own check, and the role's calls are held to the plans' and their slots' prefixes.
+    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 5, 'ingest_table(None)': 1}),
+    # W6b (7.617.00): voc-agents itself for the plans the workspace's agents registry lists, keyed by plan outside
+    # every workspace's partitions by design (jobs/workspace_export/plans.py); each is read only once its META names
+    # this workspace, by the store's own check, and the role's reads are held to the plans' prefix.
+    'lambda/jobs/workspace_export/handler.py': (3, {'Table': 1}),
     'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 3}),
     'lambda/memory/scanner/handler.py': (3, {'Table': 1}),
     # The processor's two paths (docs/multi-workspace.md) go through shared/ingest_tables.py `table_view` (its message's

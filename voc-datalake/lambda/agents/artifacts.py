@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from html.parser import HTMLParser
 
-from agents import principal
+from agents import principal, store
 from agents.fields import dict_field
 from shared.aws import get_s3_client
 from shared.prototypes import prototype_s3_key
@@ -75,7 +75,7 @@ def load_text(project_id: str, document_id: str, claims: dict[str, str]) -> tupl
     if document_type == 'prototype' or sk.startswith('PROTOTYPE#'):
         bucket = os.environ.get('RAW_DATA_BUCKET', '')
         try:
-            key = prototype_s3_key(project_id, document_id, workspace=None)
+            key = prototype_s3_key(project_id, document_id, workspace=store.bound_scope())
             body = get_s3_client().get_object(Bucket=bucket, Key=key)['Body']
             return 'prototype', visible_text(body.read().decode('utf-8', errors='replace'))
         except Exception as exc:

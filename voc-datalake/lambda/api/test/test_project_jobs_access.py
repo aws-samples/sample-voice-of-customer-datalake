@@ -18,6 +18,7 @@ from moto import mock_aws
 from moto_helpers import pk_sk_table
 from projects_handler_tables import handler_on_tables
 
+from shared.api import DAYS_NOT_A_NUMBER_MESSAGE
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 EDITOR = {'sub': 'editor-sub', 'cognito:username': 'eddie', 'email': 'eddie@example.com'}
@@ -203,6 +204,24 @@ class TestTheJobsListIsNewestFirst:
         assert len(ids) == 50
         assert ids[0] == 'job_000'
         assert ids[-1] == 'job_049'
+
+
+@pytest.mark.usefixtures('existing_project')
+class TestAWindowThatIsNoNumberIsA400BeforeAnyRead:
+    """7.617.00: a research's or a document's ``days`` that is a bool or no whole number is refused with the window's
+    own 400, before the no-feedback probe or any job; ``validate_days`` used to read `true` as 1 day."""
+
+    @pytest.mark.parametrize('days', [True, 'thirty', [30], 30.5], ids=['a-bool', 'a-word', 'a-list', 'a-fraction'])
+    @pytest.mark.parametrize('path', [f'/projects/{PROJECT}/research', f'/projects/{PROJECT}/document'],
+                             ids=['research', 'document'])
+    def test_answers_400_and_starts_nothing(self, call, tables, feedback_read, path, days):
+        body = {'question': 'Why?', 'days': days} if path.endswith('/research') else {
+            'doc_type': 'prfaq', 'title': 'Faster refunds', 'feature_idea': 'Refund in a day', 'days': days}
+
+        status, response, started = call(EDITOR, 'POST', path, body)
+
+        assert (status, response) == (400, {'success': False, 'error': DAYS_NOT_A_NUMBER_MESSAGE})
+        assert (_job_rows(tables), started, feedback_read.call_count) == ([], 0, 0)
 
 
 @pytest.mark.usefixtures('existing_project')

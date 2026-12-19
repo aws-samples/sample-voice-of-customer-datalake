@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace
-digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
+digest: 33092a239e596edcd0f5448d353281a310b383384acaa64a0ced1e9a1e7b956a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ A workspace's archive deletes no copies and records nothing (7.313.00's rule put
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1998,7 +1998,8 @@
+@@ -1999,7 +1999,8 @@
      item = _reference_or_404(table, ref_id, workspace)
      table_view(workspace, table).update_item(company_context.reference_key(ref_id, workspace=workspace),
                                               **_archive_update(item))
@@ -69,12 +69,18 @@ E     At index 3 diff: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/
 E     Left contains 3 more items, first extra item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9/company-context/design/icons_ref_0000000000a1/d1.png'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace
-========================= 1 failed, 1 warning in 0.89s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
 
 After `settings_handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.95s =========================
+```
 
 ```
 collected 1 item
@@ -85,13 +91,7 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ## Reasons
@@ -111,3 +111,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.320.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

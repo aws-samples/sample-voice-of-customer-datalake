@@ -67,6 +67,15 @@
  *     deployment's `AGENT#`, `WORKFLOW#`, `RUN#`, `PLAN#` or engineering rows; every Query for the keys alone
  *     (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no instructions, flow
  *     or history is read; sweeps.py `KEYS_ONLY`);
+ *   - `agentsOn` (the `agents_on` sweep, W6, 7.617.00, after `agents`): in voc-agents, DeleteItem (no read) of the
+ *     heartbeat's registry rows `AGENTS_ON` (one per workspace with an agent on, keyed `WS#{id}` in its sort key, so
+ *     outside every workspace's partitions): the code deletes the workspace's own only while it names this workspace
+ *     (lambda/shared/agents_on.py release's condition);
+ *   - `plans` (the `plans` sweep, W6b, 7.617.00, before `agents`): in voc-agents, GetItem, Query, UpdateItem and
+ *     DeleteItem of `PLAN#*` (each plan the workspace's agents registry lists: its META, steps and journal, keyed
+ *     outside every workspace's partitions) and UpdateItem of `PLANCAP#*` (an active plan's cancel gives its approver's
+ *     slot back in the same transaction): the code reads or writes a plan's rows only once its META names this
+ *     workspace (lambda/shared/plans_store.py `workspace_plan`, the export's check too);
  *   - `engineering` (3g3-c part 3), built only with the engineering agents (-c engineeringAgents=true) and
  *     -c engineeringWorkspace naming the scope's workspace id: in voc-engineering, a keys-only Scan (`dynamodb:Attributes`
  *     `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`) and BatchWriteItem of `WS#<that id>#*`
@@ -90,9 +99,25 @@
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'workspaceCounterIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
-  | 'docshares' | 'participants' | 'participantTokens' | 'conversations' | 'agents' | 'engineering'
+  | 'docshares' | 'participants' | 'participantTokens' | 'conversations' | 'agents' | 'agentsOn' | 'plans'
+  | 'engineering'
   | 'engineeringAgents'
   | 'featureRequests';
+
+/** (W6, 7.617.00) The `agentsOn` grant's one partition, the heartbeat's registry of workspaces with an agent on
+ *  (lambda/shared/agents_on.py): DeleteItem alone there, the code's condition keeping it to the workspace's own row. */
+export const AGENTS_ON_PARTITIONS: readonly string[] = ['AGENTS_ON'];
+
+/** (W6b, 7.617.00) The `plans` grant's partitions: every plan's (its META, steps and journal) and every approver's
+ *  slot counter (lambda/shared/plans_store.py), the code's META check keeping them to the workspace's own plans. */
+export const PLAN_PARTITIONS: readonly string[] = ['PLAN#*'];
+export const PLAN_SLOT_PARTITIONS: readonly string[] = ['PLANCAP#*'];
+/** The `plans` grant's statements, each its actions and its partitions: read a plan, cancel it and delete its rows,
+ *  and give its approver's slot back. */
+export const PLAN_GRANTS: readonly (readonly [readonly string[], readonly string[]])[] = [
+  [['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'], PLAN_PARTITIONS],
+  [['dynamodb:UpdateItem'], PLAN_SLOT_PARTITIONS],
+];
 
 /** Each sweep (SWEEPS' names, in order) and the grants it needs. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
@@ -128,7 +153,9 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   participants: ['participants'],
   participant_settings: ['participants', 'aggregates'],
   library: ['projects'],
+  plans: ['agents', 'aggregates', 'plans'],
   agents: ['agents'],
+  agents_on: ['agents', 'agentsOn'],
   engineering: ['engineering'],
   engineering_agents: ['engineeringAgents', 'aggregates'],
   conversations: ['conversations'],
@@ -146,7 +173,7 @@ export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
   'category_access', 'user_contexts', 'docshares', 'projects', 'participant_tokens', 'participants',
-  'participant_settings', 'library', 'agents', 'engineering', 'engineering_agents', 'conversations',
+  'participant_settings', 'library', 'plans', 'agents', 'agents_on', 'engineering', 'engineering_agents', 'conversations',
   'control_rows',
 ];
 

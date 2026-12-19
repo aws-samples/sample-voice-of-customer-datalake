@@ -24,7 +24,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from jobs.workspace_delete.test.families import FAMILIES
-from shared import agents_store, radar_store, workflow_schema
+from shared import agents_on, agents_store, radar_store, workflow_schema
 from shared import feature_boards_store as feature_boards
 from shared import feature_requests_store as feature_requests
 from shared.adoption import rollup_partition
@@ -516,7 +516,8 @@ def _radar(world: World, partition: str, sort_key: str) -> Probe:
 def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
     """7.80.00: the workspace's agents, their pause history, workflows and registry go; another workspace's and the
     deployment's stay; a registry row of an unknown kind or naming a malformed id names no partition (and goes with
-    the registry)."""
+    the registry). W6 (7.617.00): the heartbeat's registry row of the workspace (``AGENTS_ON`` / ``WS#{ws}``, put by
+    its agents' turning on) goes too, another workspace's stays."""
     seed_workspace(world, WS, status='deleting')
     seed_workspace(world, OTHER, status='active')
     seed_deployment(world)
@@ -535,8 +536,11 @@ def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
             kept.append(agents_store.agent_key(agent['agent_id'], workspace=scope))
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'PLAN#pl_0123456789ab'})
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'AGENT#ag_x'})
+    ours = agents_on.registry_key(WS)
+    assert 'Item' in world.agents.get_item(Key=ours)
+    assert 'Item' in world.agents.get_item(Key=agents_on.registry_key(OTHER))
     before_other = sorted(json.dumps(row, sort_keys=True, default=str) for row in world.agents.scan()['Items']
-                          if not str(row['pk']).startswith(f'WS#{WS}#'))
+                          if not str(row['pk']).startswith(f'WS#{WS}#') and {'pk': row['pk'], 'sk': row['sk']} != ours)
 
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
 
@@ -544,6 +548,9 @@ def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
     assert [row for row in rows if str(row['pk']).startswith(f'WS#{WS}#')] == []
     assert sorted(json.dumps(row, sort_keys=True, default=str) for row in rows) == before_other
     assert all('Item' in world.agents.get_item(Key=key) for key in kept)
+    assert 'Item' not in world.agents.get_item(Key=ours)
+    # (W6a) the release was the agents_on entry's own, counted once
+    assert world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': WS})['Item']['counts']['agents_on_released'] == 1
 
 
 def _present(world: World, probe: Probe) -> bool:

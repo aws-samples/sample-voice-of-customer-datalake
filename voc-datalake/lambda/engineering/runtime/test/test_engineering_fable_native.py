@@ -476,6 +476,48 @@ def test_the_models_check_names_fables_agreement_when_bedrock_says_it_is_not_acc
     assert (check.status, check.detail, check.fix, check.required) == (status, detail, fix, True)
 
 
+def _seats_check(choices: dict[str, str], *, on: bool, fable: str = 'not_subscribed') -> Any:
+    """``bedrock_models`` for the bug flow (its seats: the run's coordinator, commit-reviewer, final-go and hunter) with
+    ``aws_review`` recorded,
+    the roles' own ``choices``, the judgement setting ``on`` or off, and Bedrock answering ``fable`` for Fable (its
+    agreement NOT_AVAILABLE) and every other model available."""
+    from engineering.judgement_fable import Setting
+
+    answered = {**dict.fromkeys((FABLE, HAIKU, OPUS, SONNET), 'available'), FABLE: fable}
+    ports = Ports(access=answered, agreements={FABLE: 'NOT_AVAILABLE'})
+    settings = settings_from_environment(CARDS, 'us-west-2', choices, env=ON, judgement=Setting(on=on))
+    return {c.id: c for c in evaluate(SUBJECT, ports, settings).checks}['bedrock_models']
+
+
+def test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats():
+    """voc-lead's 12-19 09:45 should-fix: on, with no role picking Fable and ``aws_review`` recorded, the seats run
+    Fable at a start (runtime/handler.py ``_start_models``), so readiness reads Fable for them too: its agreement not
+    accepted fails Enable, never a pass on the cards' Opus and Sonnet."""
+    check = _seats_check({}, on=True)
+    assert (check.status, check.fix) == ('fail', AGREEMENT)
+    assert check.detail.startswith(f"Not available: {FABLE} (not_subscribed, for ")
+    assert all(seat in check.detail for seat in ('commit-reviewer', 'coordinator', 'final-go', 'hunter'))
+    assert "Fable 5.2's model agreement is NOT_AVAILABLE" in check.detail
+
+
+def test_a_roles_own_choice_still_wins_over_the_judgement_setting_in_readiness():
+    """As at a start: the setting sits beneath the roles' own choices, so a seat that chose Sonnet asks for Sonnet
+    (every seat here, the run's coordinator included)."""
+    from engineering.judgement_fable import SEATS
+
+    check = _seats_check(dict.fromkeys(SEATS, 'sonnet'), on=True)
+    assert (check.status, FABLE in check.detail) == ('pass', False)
+
+
+def test_with_the_judgement_setting_off_readiness_reads_the_cards_and_names_no_seat_chosen():
+    """Off: the cards' models, as before 7.616.00 (Fable's missing agreement concerns no role); on and available: the
+    seats' Fable is not listed as a person's choice (``Chosen:`` names the Registry's choices only)."""
+    off = _seats_check({}, on=False)
+    on = _seats_check({}, on=True, fable='available')
+    assert (off.status, FABLE in off.detail) == ('pass', False)
+    assert (on.status, FABLE in on.detail, 'Chosen:' in on.detail) == ('pass', True, False)
+
+
 def test_fables_agreement_is_named_only_where_the_record_reads_aws_review():
     """(7.616.00) Under the eu scope with the prices not known (``native_models`` empty: nothing refuses Fable before the
     models' read) and no record, an agreement Bedrock says is not accepted is not named: the retention resource that

@@ -25,10 +25,11 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 // (7.58.00: and the models' prices, which a role's or a run's model choice is checked against, and a Kiro credit's, which
 // Kiro's credits are shown at: api-engineering-readiness.ts)
 // (7.614.00: and the account's Bedrock data retention mode, read back by the retention resource: readiness names it;
-// 7.616.00: by its record's parameter name, read at request time)
+// 7.616.00: by its record's parameter name, read at request time; 7.617.00: and the Fable price record's, which
+// readiness reads)
 const ENGINEERING_ENV = ['ENGINEERING_AGENTS', 'ENGINEERING_AGENT_NETWORK', 'ENGINEERING_APP_TOKENS_FUNCTION',
   'ENGINEERING_BOARD_FUNCTION', 'ENGINEERING_BUILD_MEMORY_MIB', 'ENGINEERING_BUS_NAME',
-  'ENGINEERING_FABLE_RETENTION_PARAMETER',
+  'ENGINEERING_FABLE_PRICE_PARAMETER', 'ENGINEERING_FABLE_RETENTION_PARAMETER',
   'ENGINEERING_HARNESS',
   'ENGINEERING_IMAGE_LANGUAGES', 'ENGINEERING_KIRO_CREDIT_PRICE', 'ENGINEERING_KIRO_KEY_PARAMETER',
   'ENGINEERING_MAX_SESSIONS', 'ENGINEERING_MODEL_PRICES',

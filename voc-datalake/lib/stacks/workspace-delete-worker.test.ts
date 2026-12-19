@@ -16,7 +16,7 @@ import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support
 import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
-  REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
+  AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS, REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
 } from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { MIGRATION_LOCK_PARTITION } from '../utils/migration-lock-grant';
@@ -207,9 +207,9 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toStrictEqual([...REQUIRED_DELETE_SWEEPS]);
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('participant_settings');
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
-    expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
+    expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'agentsOn', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'engineeringAgents', 'exportJobs', 'featureRequests', 'feedback',
-      'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'projects',
+      'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'plans', 'projects',
       'radar', 'tombstones', 'watermarks', 'workspaceCounterIndex']);
   });
 
@@ -217,7 +217,17 @@ describe('the voc-workspace-delete job', () => {
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
     expect(AGENT_PARTITIONS).toStrictEqual([`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`, `WS#${ONE}#WORKFLOW#*`,
       `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`]);
+    // (W6, 7.617.00) and the heartbeat's registry row of the workspace: DeleteItem alone in AGENTS_ON, the code's
+    // condition keeping it to the workspace's own; no read.
+    // (W6b) and the plans its registry lists, outside its keys, with their approvers' slots: the code's META check
+    // keeping them to the workspace's own plans (lambda/shared/plans_store.py workspace_plan).
+    expect([AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS]).toStrictEqual([['AGENTS_ON'], ['PLAN#*'],
+      ['PLANCAP#*']]);
     expect(on('Agents')).toStrictEqual(sorted([
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['AGENTS_ON']) },
+      { actions: ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'], index: null,
+        condition: keys(['PLAN#*']) },
+      { actions: ['dynamodb:UpdateItem'], index: null, condition: keys(['PLANCAP#*']) },
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(AGENT_PARTITIONS) },
       { actions: ['dynamodb:Query'], index: null, condition: keysOnly(AGENT_PARTITIONS) },
     ]));

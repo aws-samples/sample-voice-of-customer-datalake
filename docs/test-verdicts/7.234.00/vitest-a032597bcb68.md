@@ -1,12 +1,12 @@
 ---
 item: 7.234.00
 test: voc-datalake/frontend/src/api/client.test.ts::the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too
-digest: a6321c0b9cd5bebd82aa4f2321fb4082cee7dd43b3040556813d220cd919c864
+digest: ae9923929a8fd76ad3c14d983bda456348c4fe29c2723044fa4156fc17bf5d51
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-getSourceRunStatus ignores the scope it is given.
+GetSourceRunStatus ignores the scope it is given.
 
 ```diff
 diff --git a/voc-datalake/frontend/src/api/client.ts b/voc-datalake/frontend/src/api/client.ts
 --- a/voc-datalake/frontend/src/api/client.ts
 +++ b/voc-datalake/frontend/src/api/client.ts
-@@ -366,7 +366,7 @@
+@@ -367,7 +367,7 @@
        completed_at?: string;
        items_found?: number;
        errors?: string[]
@@ -50,36 +50,36 @@ diff --git a/voc-datalake/frontend/src/api/client.ts b/voc-datalake/frontend/src
 ## Red
 
 ```
-     × reads a source's run in the deployment's scope when asked, inside a workspace too 5ms
+     × reads a source's run in the deployment's scope when asked, inside a workspace too 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 161 skipped (162)
+      Tests  1 failed | 186 skipped (187)
  FAIL  src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too
 AssertionError: expected 'ws_01JCACME0000000000000000A1' to be undefined
 - Expected:
 + Received:
- ❯ src/api/client.test.ts:454:39
+ ❯ src/api/client.test.ts:457:39
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+After `client.ts` was copied back and compared byte-identical, three runs:
 
 ```
-✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+ ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 161 skipped (162)
-```
-
-```
-✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
- Test Files  1 passed (1)
-      Tests  1 passed | 161 skipped (162)
+      Tests  1 passed | 186 skipped (187)
 ```
 
 ```
-✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+ ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 161 skipped (162)
+      Tests  1 passed | 186 skipped (187)
+```
+
+```
+ ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 186 skipped (187)
 ```
 
 ## Reasons
@@ -93,3 +93,5 @@ After the file was copied back and compared byte-identical:
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 53 (at 76fb3cb56): 7.569.00 (slice E) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

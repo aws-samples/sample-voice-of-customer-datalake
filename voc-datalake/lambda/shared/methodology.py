@@ -217,6 +217,14 @@ def data_source_use(data_sources: Mapping[str, Any], selected_document_ids: list
     }
 
 
+#: A PR/FAQ's or a PRD's refusal when the feedback is its only evidence and none is found: the route's (api/projects.py
+#: ``ensure_document_feedback``) and the document job's, when nothing at all reached its prompts.
+DOCUMENT_NO_FEEDBACK_MESSAGE: Final = (
+    'No feedback data found for the given filters: import reviews first, or ground the document in personas or '
+    'documents too'
+)
+
+
 def data_sources_with_defaults(data_sources: object) -> dict[str, Any]:
     """A PR/FAQ / PRD request's ``data_sources`` with ``feedback`` ON when absent (M1).
 

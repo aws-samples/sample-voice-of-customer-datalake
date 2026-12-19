@@ -47,7 +47,7 @@ from shared.scoped_keys import scoped_object_key, scoped_pk
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
-__all__ = ['AGENT_RUNS_STORE', 'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREFIX',
+__all__ = ['ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREFIX',
            'DEPLOYMENT_LINK_REGISTRY_PK', 'DEPLOYMENT_PROJECT_REGISTRY_PK', 'DEPLOYMENT_SERIES_REGISTRY_PK',
            'PRODUCT_CONTEXT_SK',
            'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX',
@@ -115,10 +115,8 @@ PROJECT_GATE_STORE: Final = 'Project gate'
 #: still reads the deployment's feedback, labels, company context or objects, so a job event of it that names a
 #: workspace marks its own row failed and does nothing else.
 PROJECT_JOB_WORK_STORE: Final = 'Project job work'
-#: voc-agent-run's agent runs and plans (agents/conductor, agents/nodes, agents/persona_panel): the agent rows are the
-#: deployment's, and a plan takes its workspace from its own META, so a state that names one is refused (since 7.29.00),
-#: but for the failure states, which mark the run's or the plan's own row failed.
-AGENT_RUNS_STORE: Final = 'Agent runs'
+#: (voc-agent-run's agent runs, refused in a workspace by name since 7.29.00, refuse none since W1, 7.617.00: a run's
+#: steps bind the workspace their state names, shared/agent_runs_scope.py ``run_scope``.)
 #: (The Prototype builder, refused in a workspace by name since the merge in 7.37.00, refuses none since 3h-S7's
 #: card, 7.398.00: its store, versions, objects, pin forms, pins, drafts, build and the Validate card take their scope.)
 #: A workspace's registry of its project ids, one row per project, ``WS#{ws}#PROJECT_IDS`` / ``{id}``.

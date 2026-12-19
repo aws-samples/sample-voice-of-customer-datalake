@@ -133,5 +133,5 @@ def test_a_failed_read_is_never_let_through_and_never_kept(freeze, frozen: Any, 
 
 def test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs():
     assert h.REFUSED_INSIDE_A_WORKSPACE.format(tool='agents_run') == (
-        'agents_run is not available to a token made inside a workspace: agent runs are not open in a workspace yet, '
-        'so no token can start one there')
+        'agents_run is not available to a token made inside a workspace: a run there is started by '
+        'one of its admins, signed in, never by a token')

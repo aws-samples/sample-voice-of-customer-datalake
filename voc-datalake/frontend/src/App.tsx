@@ -12,12 +12,14 @@ import { watchFeedbackJobs } from './api/feedbackDataWatch'
 import { bindQueryCacheToUser } from './api/userCacheScope'
 import { watchRealtimeSession } from './realtime/session'
 import { PAGE_BASENAME } from './workspace/workspacePath'
+import { bindAgentsCallScope } from './workspace/agentsCallScope'
 
 // Caching policy per key family (api/queryPolicies.ts); app-lifetime watchers,
 // so their unsubscribes are deliberately not kept.
 const queryClient = createAppQueryClient()
 watchFeedbackJobs(queryClient)
 bindQueryCacheToUser(queryClient)
+bindAgentsCallScope(queryClient)
 
 // Inside a workspace (`/workspace/{slug}/…`, workspace/workspacePath.ts) the whole route table lives under that base
 // path, so every existing route and link works unchanged; switching workspaces is a full page load.

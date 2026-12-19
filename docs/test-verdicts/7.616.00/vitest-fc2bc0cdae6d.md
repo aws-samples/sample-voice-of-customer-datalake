@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/frontend/src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx::a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0
-digest: 35ac32ca0b1460ebe349c42e5e8c6ee030f3d3442d05dbe0b86ae2104c250fdd
+digest: 780cd04656258e00f025ba287f734bd01642836e3f9efe3facdb5e016ce56ac5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/frontend/src/api/engineeringRunsApi.ts b/voc-datalake/
 ## Red
 
 ```
-     × reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 37ms
+     × reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 29ms
  Test Files  1 failed (1)
       Tests  1 failed | 7 skipped (8)
  FAIL  src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0
@@ -80,19 +80,19 @@ AssertionError: expected [ { …(5) }, null, { …(5) }, null ] to strictly equa
 After `engineeringRunsApi.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 13ms
+ ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
 
 ```
- ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 20ms
+ ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
 
 ```
- ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 16ms
+ ✓ src/pages/Agents/RunWorkspace/ModelFallbackNote.test.tsx > a session's model fallback > reads a turn or a continuation that is not a whole number as no fallback, never as turn 0 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
@@ -106,3 +106,4 @@ After `engineeringRunsApi.ts` was copied back and compared byte-identical, three
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's P3-1 at 22:28) at e25cf6149 with 7.616.00 in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

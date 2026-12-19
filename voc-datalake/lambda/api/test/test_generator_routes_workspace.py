@@ -142,7 +142,7 @@ def test_a_members_generation_starts_its_job_in_their_workspace(world, name):
 
 # ── A document on the feedback alone, in a workspace with no reviews (7.616.00, P3-1's follow-up) ──────────────────
 
-#: The route's 400 (api/projects.py DOCUMENT_NO_FEEDBACK_MESSAGE): the import to make, or other evidence to add.
+#: The route's 400 (shared/methodology.py DOCUMENT_NO_FEEDBACK_MESSAGE): the import to make, or other evidence to add.
 NO_REVIEWS: Final = ('No feedback data found for the given filters: import reviews first, or ground the document in '
                      'personas or documents too')
 
@@ -182,8 +182,7 @@ def _started_or_refused(world: JobWorld, extra: dict[str, Any]) -> tuple[int, in
     # Asked for, but none there for the job to read: still the feedback alone.
     ('prfaq', {'data_sources': {'feedback': True, 'personas': True}, 'selected_persona_ids': ['pe_gone']}),
     ('prfaq', {'data_sources': {'feedback': True, 'documents': True}, 'selected_document_ids': ['doc_gone']}),
-    # A crafted window: bounded and stored as the job's (one day), so read, never skipped.
-    ('prfaq', {'days': True}),
+    # A window as digits: bounded and stored as the job's (thirty days), so read, never skipped.
     ('prfaq', {'days': '30'}),
 ])
 def test_a_document_on_the_feedback_alone_is_refused_in_a_workspace_with_no_reviews(world, name, extra):
@@ -234,14 +233,47 @@ def test_the_read_is_in_the_callers_own_categories(world, categories, status):
         assert _started_or_refused(world, {'feedback_sources': ['web']}) == (status, 1)
 
 
-@pytest.mark.parametrize(('days', 'stored'), [(99999, 9999), (True, 1)])
+def _with_the_category_index(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """voc-feedback as deployed for this read (by date, by category, by id), holding the world's reviews, each also
+    keyed on its category (shared/feedback_partitions.py ``category_partition``); its query spied on."""
+    import boto3
+    from moto_helpers import indexed_table
+
+    from shared.feedback_partitions import category_partition
+
+    table = indexed_table(boto3.resource('dynamodb', region_name='us-east-1'), 'feedback-by-category', {
+        'gsi1-by-date': ('gsi1pk', 'gsi1sk'), 'gsi2-by-category': ('gsi2pk', 'gsi2sk'),
+        'gsi4-by-feedback-id': ('gsi4pk', None)})
+    for row in projects.feedback_table.scan(ConsistentRead=True)['Items']:
+        ws = row['pk'].split('#')[1] if row['pk'].startswith('WS#') else None
+        table.put_item(Item={**row, 'gsi2pk': category_partition(WorkspaceScope(ws) if ws else None, row['category']),
+                             'gsi2sk': f"-0.5#{row['source_created_at']}"})
+    spy = MagicMock(wraps=table.query)
+    monkeypatch.setattr(table, 'query', spy)
+    monkeypatch.setattr(projects, 'feedback_table', table)
+    return spy
+
+
+@pytest.mark.parametrize(('categories', 'status'), [(['billing'], 400), (['delivery'], 200)])
+def test_a_restricted_caller_naming_no_source_is_read_on_the_category_index(world, monkeypatch, categories, status):
+    """G3 where it walks: a caller restricted to categories who names no source reads those categories' partitions
+    of ``gsi2-by-category`` (shared/feedback.py ``_PoolRequest.by_category``), A's own: A's two `delivery` reviews are
+    none to a `billing` caller, and found by a `delivery` one."""
+    spy = _with_the_category_index(monkeypatch)
+    scope = {'all': False, 'categories': categories}
+    with patch.object(projects_handler, '_caller_category_scope', return_value=scope):
+        assert _started_or_refused(world, {}) == (status, 1)
+    assert {call.kwargs.get('IndexName') for call in spy.call_args_list} == {'gsi2-by-category'}
+
+
+@pytest.mark.parametrize(('days', 'stored'), [(99999, 9999), ('45', 45), (None, 30)])
 def test_the_job_reads_the_window_the_route_stored(world, days, stored):
-    """The route stores the bounded window (validate_days, as research's), so the job's event carries the one the check
-    read, never the body's."""
+    """The route stores the bounded window (validate_requested_days, as research's), so the job's event carries the one
+    the check read, never the body's."""
     route = ROUTES['prfaq']
     a_job_started_in(world, 'A', call(world, route, ED, P_A, WS_A, {**route.body, 'days': days}), 'sub-ed')
     window = the_one_invoke(world)[1]['doc_config']['days']
-    assert (window, type(window)) == (stored, int)  # `true` is 1 and an int here, never the body's bool
+    assert (window, type(window)) == (stored, int)  # an int here, never the body's digits
 
 
 def test_the_deployments_document_asking_for_board_requests_starts_unread_with_no_review(world, monkeypatch):

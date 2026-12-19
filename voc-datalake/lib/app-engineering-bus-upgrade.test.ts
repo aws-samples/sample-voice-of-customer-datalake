@@ -57,7 +57,8 @@ describe("7.608.00's two-deploy upgrade of the engineering bus", () => {
       .filter(([id, resource]) => resource.startsWith(`${type} `) && !(off.get(name)?.has(id) ?? false));
     expect([removed('VocCoreStack', 'AWS::DynamoDB::Table').length, removed('VocCoreStack', 'AWS::S3::Bucket').length,
       removed('VocProcessingStack', 'AWS::ECR::Repository').length, removed('VocProcessingStack', 'AWS::Logs::LogGroup').length])
-      // (7.614.00: 10 -> 12, the Bedrock data retention resource's handler's and provider's log groups)
-      .toStrictEqual([1, 1, 4, 12]);
+      // (7.614.00: 10 -> 12, the Bedrock data retention resource's handler's and provider's log groups; 7.617.00:
+      // 12 -> 14, the Fable price resource's)
+      .toStrictEqual([1, 1, 4, 14]);
   }, SYNTH_TIMEOUT_MS);
 });

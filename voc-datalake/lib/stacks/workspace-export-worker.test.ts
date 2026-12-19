@@ -139,10 +139,13 @@ describe('the voc-workspace-export job', () => {
 
   it('only Queries one workspace\'s agents registry, agents, workflows and engineering settings of voc-agents, on the table (7.80.00, 3g3-c)', () => {
     expect(AGENT_TABLE_PARTITIONS).toStrictEqual([`WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#AGENT#*`,
-      `WS#${ONE_WORKSPACE}#WORKFLOW#*`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering`,
+      `WS#${ONE_WORKSPACE}#RUN#*`, `WS#${ONE_WORKSPACE}#WORKFLOW#*`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering`,
       `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`]);
-    // Never a run's journal, the deployment's agents, workflows, plans or engineering rows, nor the listing index.
-    expect(on('Agents')).toStrictEqual([{ actions: ['dynamodb:Query'], condition: keys(AGENT_TABLE_PARTITIONS) }]);
+    // (W6c) its runs' journals too; never the deployment's agents, workflows or engineering rows, nor the listing
+    // index; and (W6b)
+    // the plans, PLAN#*, read only (the code reads a plan's rows once its META names the export's workspace).
+    expect(on('Agents')).toStrictEqual([{ actions: ['dynamodb:GetItem', 'dynamodb:Query'], condition: keys(['PLAN#*']) },
+      { actions: ['dynamodb:Query'], condition: keys(AGENT_TABLE_PARTITIONS) }]);
     expect(allowed().filter((s) => s.resource.includes('Agents')).map((s) => s.resource))
       .not.toContainEqual(expect.stringContaining('/index/'));
     expect(worker().Environment.Variables).toHaveProperty('AGENTS_TABLE');

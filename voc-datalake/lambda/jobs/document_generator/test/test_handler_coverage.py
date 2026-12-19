@@ -157,7 +157,8 @@ class TestDocumentGeneratorDocumentsGathering:
         """When all data sources are disabled, empty strings are passed to step builders."""
         mock_dynamodb['table'].query.return_value = {'Items': []}
 
-        prd_generation_event['doc_config']['data_sources'] = {}
+        # Feedback is ON when absent (M1): off here, as the test's name says.
+        prd_generation_event['doc_config']['data_sources'] = {'feedback': False}
 
         call_kwargs = _generate_prd(prd_generation_event, lambda_context, mock_prompt_steps)
         assert call_kwargs['feedback_context'] == ''

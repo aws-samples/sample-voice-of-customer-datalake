@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lib/stacks/engineering-fable-retention-models.test.ts::every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models
-digest: cde7505bb4eb5c71965fd24eb7cfd8b772d0d33d91f414cfdccd92e2845c7f19
+digest: 7f3b5713edfd44636842049186ecc07a90bbfc2a3d5f5410bb9851531682ec24
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The retention resource is made under another type.
 diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datalake/lib/stacks/engineering-fable-retention.ts
 --- a/voc-datalake/lib/stacks/engineering-fable-retention.ts
 +++ b/voc-datalake/lib/stacks/engineering-fable-retention.ts
-@@ -416,7 +416,7 @@
+@@ -433,7 +433,7 @@
    acknowledgeNag(provider.node.findChild('framework-onEvent'), cdkCustomResourceSuppressions);
    const resource = new cdk.CustomResource(scope, 'FableRetention', {
      serviceToken: provider.serviceToken,
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/stacks/engineering-fable-retention.ts b/voc-datala
 ## Red
 
 ```
-     × is read from a synth that has the resource and grants every family of models 9372ms
+     × is read from a synth that has the resource and grants every family of models 6656ms
  Test Files  1 failed (1)
       Tests  1 failed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -60,7 +60,7 @@ AssertionError: the all-features synth has the retention resource: expected [] t
 + Received
 - 1
 + 0
- ❯ lib/stacks/engineering-fable-retention-models.test.ts:591:76
+ ❯ lib/stacks/engineering-fable-retention-models.test.ts:589:76
 ```
 
 ## Green
@@ -68,21 +68,21 @@ AssertionError: the all-features synth has the retention resource: expected [] t
 After `engineering-fable-retention.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 9068ms
+ ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 6677ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 8492ms
+ ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 6650ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 7345ms
+ ✓ lib/stacks/engineering-fable-retention-models.test.ts > every Bedrock grant of a deployment with the retention resource > is read from a synth that has the resource and grants every family of models 6623ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -97,3 +97,4 @@ After `engineering-fable-retention.ts` was copied back and compared byte-identic
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's P3-1 at 22:28) at e25cf6149 with 7.616.00 in the tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -176,6 +176,11 @@ second Vite), then
 
 `cross-workspace.spec.ts` (6.14.00) runs ONLY there too: it turns on the switch with the caller a member of acme only (`PUT /__mock/workspaces {"enabled": true, "member": "acme"}`, which also makes the caller no platform admin to the workspace routes; off again afterwards) and checks that the address `/workspace/juniper/members` shows "Workspace not found" with acme as a link and no app. The API's side of the same rule, route by route, is `lambda/api/test/test_cross_workspace_routes.py`.
 
+`agents-own-workspace.spec.ts` (7.617.00, W1c) runs ONLY there too: it turns on the switch with `"ownData": true`
+(every workspace answers `deployment_shared: false` and holds its own agents: acme one, juniper none; off again
+afterwards) and checks that Agents in acme lists acme's agent and none of the deployment's, every list call naming acme
+in `X-Workspace-Id`, that Run now on acme's agent sends that header too, and that juniper lists neither.
+
 `workspace-first-run.spec.ts` (7.309.00's first run) runs ONLY there too: no deployed stack is born on workspaces yet.
 Each of its four parts sets the mock's switch as such a deployment (`PUT /__mock/workspaces {"enabled": true,
 "required": true}`: `GET /me/workspaces` says `workspaces_required: true`, the caller is a member of neither workspace,

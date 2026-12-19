@@ -67,12 +67,12 @@ class TestChainSteps:
             captured.update(kwargs)
             return [{'system': 'SYS', 'user': 'u'}]
 
-        empty_inputs = {'sources': [], 'persona_ids': []}
+        inputs = {'sources': [], 'persona_ids': ['pe1']}  # a persona: a document from nothing is refused
         stubs = {
             'get_prd_generation_steps': builder,
             'get_versioned_document_by_allocation': MagicMock(return_value=None),
             '_gather_context': MagicMock(return_value=handler.GatheredContext(
-                '', '', empty_inputs, handler.NO_FEEDBACK)),
+                '', '', inputs, handler.NO_FEEDBACK)),
             '_product_context': MagicMock(return_value=('PRODUCT', False)),
             '_put_text': puts.__setitem__,
             'design_system_block': MagicMock(return_value=''),

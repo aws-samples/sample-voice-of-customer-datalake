@@ -42,7 +42,7 @@ import { handleRadarRoutes } from './mock-radar.js';
 import { handleParticipantsRoutes } from './mock-participants.js';
 import { handleFeatureRequestRoutes } from './mock-feature-requests.js';
 import {
-  NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, isDeploymentMoved, named, resolve as resolveWorkspace,
+  NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, isDeploymentMoved, named, ownDataWorkspace, resolve as resolveWorkspace,
 } from './mock-workspaces.js';
 import { handleWorkspaceSettingsRoutes } from './mock-workspace-settings.js';
 import { handleWorkspaceExportRoutes } from './mock-workspace-export.js';
@@ -3904,7 +3904,23 @@ function startMockEngineeringRun(agent, body) {
   return [202, { run: runView(run) }];
 }
 
-function createMockAgent(body) {
+/**
+ * The agents a request reads: a workspace's own once the switch's `ownData` is on and the request names it (7.617.00,
+ * agents_store's `WS#{ws}#AGENT#…`: acme holds one, any other none, kept on the workspace until the next switch),
+ * else the deployment's. Workflows and runs stay the deployment's in the mock.
+ */
+function agentsOf(req) {
+  const workspace = ownDataWorkspace(req);
+  if (workspace === null) return mockAgents;
+  workspace.agents ??= new Map(workspace.slug === 'acme' ? [['ag_acme7d2e9f01', {
+    ...defaultAgentFields(), agent_id: 'ag_acme7d2e9f01', name: 'Trail gear returns watch', enabled: true,
+    description: 'Writes a PR/FAQ when returns of trail gear pile up.', owner_sub: MOCK_CALLER.sub, status: 'active',
+    created_by: MOCK_CALLER.sub, created_at: daysAgo(5), updated_at: daysAgo(5), stats: emptyAgentStats(),
+  }]] : []);
+  return workspace.agents;
+}
+
+function createMockAgent(agents, body) {
   if (!MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
   const error = agentFieldsError(body) ?? (typeof body?.name === 'string' ? null : 'name is required');
   if (error) return [400, { success: false, error }];
@@ -3916,7 +3932,7 @@ function createMockAgent(body) {
     owner_sub: body.owner_sub ?? MOCK_CALLER.sub,
     created_by: MOCK_CALLER.sub, created_at: stamp, updated_at: stamp, stats: emptyAgentStats(),
   };
-  mockAgents.set(agent.agent_id, agent);
+  agents.set(agent.agent_id, agent);
   return [201, { agent: agentView(agent) }];
 }
 
@@ -3929,10 +3945,10 @@ function listRank(agent) {
   return 1 + (seeded === -1 ? LOOP_NAMES.length : seeded);
 }
 
-function listMockAgents(params) {
+function listMockAgents(agents, params) {
   const includeArchived = params.get('include_archived') === 'true';
   if (includeArchived && !MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
-  const items = [...mockAgents.values()]
+  const items = [...agents.values()]
     .filter((agent) => includeArchived || agent.status !== 'archived')
     .sort((a, b) => listRank(a) - listRank(b) || String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()))
     .map(agentView);
@@ -4179,12 +4195,13 @@ function routeAgentRuns(req, url, agent, rest, body) {
 
 function routeAgents(req, url, body) {
   const [, agentId, action, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const agents = agentsOf(req);
   if (!agentId) {
-    if (req.method === 'GET') return listMockAgents(url.searchParams);
-    if (req.method === 'POST') return createMockAgent(body);
+    if (req.method === 'GET') return listMockAgents(agents, url.searchParams);
+    if (req.method === 'POST') return createMockAgent(agents, body);
     return [405, { success: false, error: 'Method not allowed' }];
   }
-  const agent = mockAgents.get(agentId);
+  const agent = agents.get(agentId);
   const hidden = !agent || (agent.status === 'archived' && !MOCK_AGENTS_ADMIN);
   if (hidden) return AGENT_NOT_FOUND;
   if (action === 'runs') return routeAgentRuns(req, url, agent, rest, body);

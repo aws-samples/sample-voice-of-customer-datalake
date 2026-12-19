@@ -11,7 +11,8 @@ from shared.project_walk import sort_key
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceTable
 
-__all__ = ['TABLE_KEY', 'Page', 'Row', 'count_page', 'items', 'key', 'last_key', 'only', 'sort_key', 'start']
+__all__ = ['TABLE_KEY', 'Page', 'Row', 'count_page', 'items', 'key', 'last_key', 'listed_kind_page', 'only',
+           'sort_key', 'start']
 
 #: A table's key: the cursor that resumes after a row.
 TABLE_KEY: Final = ('pk', 'sk')
@@ -36,6 +37,20 @@ class Page:
     rows: list[Row]
     following: dict[str, Any] | None
     tally: Mapping[str, int] = field(default_factory=dict)
+
+
+def listed_kind_page(page: Mapping[str, Any], fields: tuple[str, ...], here: Mapping[str, Any], todo: list[Any],
+                     part: int, kinds: int) -> Page:
+    """One Query page of a listed entry's row kind ``part`` (of ``kinds``) as an entity's page: each row with only
+    ``fields``, then the cursor to its next page, its entry's next kind, or the next entry (agents.py, plans.py)."""
+    rows = [Row(only(item, fields), {**here, 'todo': todo, 'part': part, 'start': key(item, TABLE_KEY)})
+            for item in items(page)]
+    following = last_key(page)
+    if following is not None:
+        return Page(rows, {**here, 'todo': todo, 'part': part, 'start': following})
+    if part + 1 < kinds:
+        return Page(rows, {**here, 'todo': todo, 'part': part + 1, 'start': None})
+    return Page(rows, {**here, 'todo': todo[1:], 'part': 0, 'start': None})
 
 
 def only(item: Mapping[str, Any], names: tuple[str, ...] | frozenset[str]) -> dict[str, Any]:

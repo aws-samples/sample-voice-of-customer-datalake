@@ -8,6 +8,7 @@ import { reactRefresh } from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import noReExports from '../../eslint-rules/no-re-exports.mjs'
 import NATIVE_TITLE from '../../scripts/audit/allowlists/native_title.json' with { type: 'json' }
+import { JOINED_TEST_TITLE_SELECTORS } from '../../eslint-rules/joined-test-title.mjs'
 import {
   SOURCE_RULES,
   SPEC_FILES,
@@ -53,44 +54,9 @@ const NATIVE_TITLE_SELECTORS = [
 ]
 const NATIVE_TITLE_PENDING = NATIVE_TITLE.entries.map((entry) => entry.key.replace(/^voc-datalake\/frontend\//u, ''))
 
-// A test's title is one string literal (7.616.00): the feature gate's scanner (../../scripts/feature_gate/jsscan.py)
-// keeps only the first of joined literals, so a title built with `+` is registered by half its name. These match the
-// calls the scanner reads: a block (its BASES) with up to three of its MODIFIERS, and an `.each(rows)` /
-// `.skipIf(cond)` pre-call before the title's call (its PRE_CALL). The scanner also follows a block bound to a name
-// (`const later = describe.skip`), which no selector can: write such a title as one literal too.
-// jsscan.py's BASES, MODIFIERS and PRE_CALL, copied: src/eslintConfig.test.ts fails when they drift apart.
-export const TEST_TITLE_CALLS = {
-  blocks: ['describe', 'it', 'test', 'suite'],
-  modifiers: ['skip', 'only', 'todo', 'fixme', 'concurrent', 'sequential', 'serial', 'parallel', 'each', 'for',
-    'skipIf', 'runIf', 'fail', 'describe', 'shuffle'],
-  preCalls: ['each', 'for', 'skipIf', 'runIf'],
-}
-const namesRegex = (names) => `/^(${names.join('|')})$/`
-const TEST_BLOCK = namesRegex(TEST_TITLE_CALLS.blocks)
-const TEST_MODIFIER = namesRegex(TEST_TITLE_CALLS.modifiers)
-const TEST_PRE_CALL = namesRegex(TEST_TITLE_CALLS.preCalls)
-const JOINED_TITLE_MESSAGE = "A test's title is one string literal: the feature gate's scanner (scripts/feature_gate/" +
-  'jsscan.py) keeps only the first of joined literals, so the test would be registered by half its name.'
-
-/** The attributes of a callee at `path` that is a block with `depth` modifiers (`it`, `it.skip`, ...). */
-function blockChain(path, depth) {
-  const block = `[${path}${'.object'.repeat(depth)}.name=${TEST_BLOCK}]`
-  const links = Array.from(
-    { length: depth },
-    (_, index) => `[${path}${'.object'.repeat(index)}.property.name=${TEST_MODIFIER}]`,
-  )
-  return [block, ...links].join('')
-}
-
-const TITLE_CALLEES = [
-  ...[0, 1, 2, 3].map((depth) => blockChain('callee', depth)),
-  // `it.each(rows)(title)`: the title's call is on the pre-call, whose callee ends in one of PRE_CALL.
-  ...[1, 2, 3].map((depth) => `[callee.callee.property.name=${TEST_PRE_CALL}]${blockChain('callee.callee', depth)}`),
-]
-export const JOINED_TEST_TITLE_SELECTORS = TITLE_CALLEES.map((callee) => ({
-  selector: `CallExpression${callee} > BinaryExpression[operator="+"]:first-child`,
-  message: JOINED_TITLE_MESSAGE,
-}))
+// A test's title is one string literal (7.616.00): JOINED_TEST_TITLE_SELECTORS (../../eslint-rules/
+// joined-test-title.mjs, shared with the CDK's and the streaming Lambda's configs since 7.617.00) refuse a title built
+// with `+` in the calls the feature gate's scanner reads; the spec blocks below spread them.
 
 // The shared document component never renders raw HTML (markdownPolicy.tsx is the one policy): its own block and,
 // for its UI under rule 16, the last block repeat this.
@@ -114,8 +80,6 @@ export default tseslint.config(
       'e2e/**',
       'mock-server.js',
       'vitest.config.ts',
-      // The config's own types, for src/eslintConfig.test.ts: outside every tsconfig project, like the config.
-      'eslint.config.d.ts',
       'stryker.config.mjs',
     ],
   },

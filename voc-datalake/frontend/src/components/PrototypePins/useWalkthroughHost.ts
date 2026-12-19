@@ -46,9 +46,15 @@ interface VersionState {
 }
 
 const EMPTY = (documentId: string): VersionState => ({ documentId, steps: null, picking: false, picked: null })
+/** No page to scroll (a host that never brings the frame into view). */
+const noop = (): void => {}
 
-export function useWalkthroughHost(scope: WalkthroughFlagScope): WalkthroughHost {
+/** ``onStart`` (7.617.00): told each time a walkthrough is started in the frame (by itself, Show walkthrough, a
+ *  preview), so the page can bring the whole frame into view (a sandboxed frame cannot scroll the page). */
+export function useWalkthroughHost(scope: WalkthroughFlagScope, onStart: () => void = noop): WalkthroughHost {
   const [held, setHeld] = useState<VersionState>(() => EMPTY(scope.documentId))
+  const startRef = useRef(onStart)
+  useLayoutEffect(() => { startRef.current = onStart })
   // The port and the preview mark, with the version they belong to.
   const port = useRef<{ readonly documentId: string; readonly port: MessagePort | null }>({ documentId: '', port: null })
   // A preview of unsaved steps is the editor's, not the viewer's walkthrough: its "don't show again" sets nothing.
@@ -76,6 +82,7 @@ export function useWalkthroughHost(scope: WalkthroughFlagScope): WalkthroughHost
         if (message.steps > 0 && shouldAutostart(shown)) {
           markSeen(shown)
           postToWalkthrough(from, { action: 'start', step: 0 })
+          startRef.current()
         }
         break
       case 'dont-show-again':
@@ -103,10 +110,12 @@ export function useWalkthroughHost(scope: WalkthroughFlagScope): WalkthroughHost
   const show = useCallback(() => {
     previewing.current = ''
     postToWalkthrough(shownPort(), { action: 'start', step: 0 })
+    startRef.current()
   }, [shownPort])
   const preview = useCallback((steps: readonly WalkthroughStep[], step: number) => {
     previewing.current = scopeRef.current.documentId
     postToWalkthrough(shownPort(), { action: 'start', step, steps })
+    startRef.current()
   }, [shownPort])
   const pick = useCallback(() => {
     const target = shownPort()

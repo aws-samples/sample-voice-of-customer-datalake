@@ -35,9 +35,11 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.document_generator import handler
+from jobs.document_generator.test.prefix_reads import table_of
 from shared import category_access
 from shared.api import validate_date_basis
 from shared.feedback import feedback_char_budget, feedback_item_limit
+from shared.item_filters import NO_ITEM_FILTERS
 
 from .conftest import TEST_CONTEXT_WINDOW_TOKENS
 
@@ -91,9 +93,8 @@ class TestModuleWiring:
 
 
 def _projects_table(items: list[dict]) -> MagicMock:
-    table = MagicMock()
-    table.query.return_value = {'Items': items}
-    return table
+    # Each of the job's per-prefix queries answered with the items under its prefix (handler._project_rows).
+    return table_of(items)
 
 
 class TestGatherContext:
@@ -128,11 +129,17 @@ class TestGatherContext:
             call(20, 'fetching_feedback'), call(30, 'fetching_personas'), call(40, 'fetching_documents'),
         ]
 
-    def test_project_items_are_queried_once_by_the_project_key(self):
+    def test_project_items_are_read_by_prefix_consistently(self):
         projects = _projects_table([])
         handler._gather_context(MagicMock(), projects, MagicMock(), 'p1',
                                 {'data_sources': {'personas': True, 'research': True}}, workspace=None)
-        projects.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq('PROJECT#p1'))
+        pk = Key('pk').eq('PROJECT#p1')
+        documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3',
+                     'ExpressionAttributeNames': {'#f0': 'sk', '#f1': 'document_id', '#f2': 'title', '#f3': 'content'}}
+        assert projects.query.call_args_list == [
+            call(KeyConditionExpression=pk & Key('sk').begins_with('PERSONA#'), ConsistentRead=True),
+            *(call(KeyConditionExpression=pk & Key('sk').begins_with(prefix), ConsistentRead=True, **documents)
+              for prefix in ('DOC#', 'PRD#', 'PRFAQ#', 'RESEARCH#'))]
 
     def test_documents_follow_the_feedback_after_one_blank_line(self):
         items = [{'sk': 'DOC#d1', 'document_id': 'd1', 'title': 'Spec', 'content': 'body'}]
@@ -160,10 +167,13 @@ class TestFeedbackFetch:
         window.assert_called_once_with('documents')
 
     def test_defaults_are_thirty_days_and_no_filters(self):
+        # The route's reading of the request (shared/document_feedback.py, 7.617.00): no source or category is an empty
+        # list (all of them), with no sentiment and no item filter.
         fetch, _ = self._fetch({'feedback_sources': [], 'feedback_categories': []})
         assert fetch.call_args.kwargs == {
-            'days': 30, 'sources': None, 'categories': None, 'limit': FETCH_LIMIT,
-            'date_basis': validate_date_basis(None), 'category_scope': None, 'workspace': None,
+            'days': 30, 'sources': [], 'categories': [], 'sentiments': None, 'limit': FETCH_LIMIT,
+            'date_basis': validate_date_basis(None), 'category_scope': None, 'item_filters': NO_ITEM_FILTERS,
+            'workspace': None,
         }
 
     def test_the_request_filters_are_passed_through(self):
@@ -173,9 +183,10 @@ class TestFeedbackFetch:
             category_access.SCOPE_CONFIG_KEY: scope,
         })
         assert fetch.call_args.kwargs == {
-            'days': 7, 'sources': ['webscraper'], 'categories': ['billing'], 'limit': FETCH_LIMIT,
+            'days': 7, 'sources': ['webscraper'], 'categories': ['billing'], 'sentiments': None, 'limit': FETCH_LIMIT,
             'date_basis': validate_date_basis(None),
-            'category_scope': category_access.scope_from_config(scope), 'workspace': None,
+            'category_scope': category_access.scope_from_config(scope), 'item_filters': NO_ITEM_FILTERS,
+            'workspace': None,
         }
 
     def test_a_short_read_logs_what_was_left_out(self):

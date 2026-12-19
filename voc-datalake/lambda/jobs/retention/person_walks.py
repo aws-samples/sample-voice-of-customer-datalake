@@ -60,7 +60,7 @@ from shared.aws import update_unless_condition_fails
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.ingest_tables import table_view
 from shared.plan_schema import is_plan_id
-from shared.plans_store import CALLER_INDEX_PREFIX
+from shared.plans_store import CALLER_INDEX_PREFIX, PLAN_PK_PREFIX
 from shared.project_keys import project_pk
 from shared.project_walk import checked_ids, checked_key, is_project_id, merged, query_page, registry_page, sort_key
 from shared.retention import AGENT_PEOPLE_FIELDS_COUNTER, PERSONA_COPIERS_COUNTER
@@ -89,7 +89,7 @@ _COPIED_FROM: Final = 'copied_from'
 _COPIED_BY: Final = 'copied_by'
 _PERSONA_READ: Final = {'ProjectionExpression': '#pk, #sk, #copy.#by',
                         'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#copy': _COPIED_FROM, '#by': _COPIED_BY}}
-_PLAN_PREFIX: Final = 'PLAN#'
+_PLAN_PREFIX: Final = PLAN_PK_PREFIX
 _BAD_PART: Final = 'a carried person walk is not one'
 
 

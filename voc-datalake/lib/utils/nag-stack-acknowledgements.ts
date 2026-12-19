@@ -62,6 +62,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       raw.arnForObjects('raw/*'), raw.arnForObjects('silver/*'),
       raw.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}*`), raw.arnForObjects(`${WORKSPACE_SILVER_HISTORY_PREFIX}*`),
       raw.arnForObjects(`${WORKSPACE_MEMORY_IMPORTS_PREFIX}*`),
+      // ws/{one id}/prototypes/*: the agent runtime's nodes and persona panel read the prototype a workspace's run judges
+      // (W1, 7.617.00; GetObject only, agents/artifacts.py at the run's own scope), as prototypes/* below.
+      raw.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS),
       // ws/{one id}/exports/*: a workspace's export, written by voc-workspace-export, and deleted with every version
       // by voc-retention when an erasure reaches that workspace (a derived copy, TENETS.md D5).
       raw.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`),

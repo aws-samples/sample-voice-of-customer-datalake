@@ -20,8 +20,8 @@ class TestDocumentGeneratorHandler:
     """Tests for the document generator job Lambda handler."""
 
     @pytest.fixture(autouse=True)
-    def setup_empty_query_response(self, mock_dynamodb):
-        """Set default empty query response for all tests."""
+    def setup_empty_query_response(self, mock_dynamodb, one_review):
+        """Set default empty query response for all tests (the feedback window holds one review)."""
         mock_dynamodb['table'].query.return_value = {'Items': []}
 
     @pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse_chain", "mock_prompt_steps")
@@ -189,7 +189,7 @@ class TestDocumentGeneratorHandler:
 
     @pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse_chain", "mock_prompt_steps")
     def test_skips_feedback_when_disabled(
-        self, mock_dynamodb,         prd_generation_event, lambda_context
+        self, mock_dynamodb,         prd_generation_event, lambda_context, one_review
     ):
         """Test that feedback is not gathered when data_sources.feedback is False."""
         prd_generation_event['doc_config']['data_sources']['feedback'] = False
@@ -200,6 +200,7 @@ class TestDocumentGeneratorHandler:
         lambda_handler(prd_generation_event, lambda_context)
 
         assert not mock_feedback_table.query.called, "Feedback table should not be queried"
+        one_review.assert_not_called()  # the class's one review is never read either
 
     def test_reads_feedback_within_the_starters_category_scope(self):
         """The scope captured at job start reaches the feedback read."""
@@ -928,7 +929,7 @@ def test_generated_document_replay_returns_before_context_or_model_work(
     assert mock_dynamodb['transactions'] == []
 
 
-@pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse_chain", "mock_prompt_steps")
+@pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse_chain", "mock_prompt_steps", "one_review")
 def test_execution_claim_stops_overlapping_direct_delivery_before_bedrock(
     mock_converse_chain,
     prd_generation_event,

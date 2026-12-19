@@ -59,7 +59,7 @@ from datetime import date, timedelta
 from typing import Any, Final
 
 from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
-from jobs.workspace_export.agents import RUNS_NOT_EXPORTED as AGENT_RUNS_NOT_EXPORTED
+from jobs.workspace_export.agents import RUN_LEFT_OUT as AGENT_RUN_LEFT_OUT
 from jobs.workspace_export.agents import SKIPPED as AGENT_REGISTRY_SKIPPED
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
@@ -71,6 +71,11 @@ from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import ENTITIES as MEMORY_ENTITIES
 from jobs.workspace_export.memory import MemorySource
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, sort_key, start
+from jobs.workspace_export.plans import BACKFILL_PENDING as PLANS_BACKFILL
+from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
+from jobs.workspace_export.plans import LEFT_OUT as PLANS_LEFT_OUT
+from jobs.workspace_export.plans import NOT_THIS_WORKSPACES as PLANS_NOT_THIS
+from jobs.workspace_export.plans import PlansSource
 from jobs.workspace_export.project_fields import REFUSED, is_secret_name, nested_scrubbed
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
@@ -117,7 +122,8 @@ __all__ = ['ENTITIES', 'FILE_CAP', 'ExportRefused', 'Source', 'encode_row', 'man
 #: ``settings_exported``).
 ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
-                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins', *ENGINEERING_ENTITIES,
+                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, *PLAN_ENTITIES, 'prototype_pins',
+                   *ENGINEERING_ENTITIES,
                    'settings', 'radar')
 #: The kinds of settings the export reads, each its own partition, in this order (7.614.00): the ones the workspace's
 #: delete sweeps (shared/workspace_settings.py).
@@ -172,10 +178,6 @@ NOT_EXPORTED: Final = {
                         'panel does not show either); its other jobs are in project_jobs.'),
     'library_bookkeeping': ("Routing: the Documents Library's slug guards and item count (SLUG#, META in LIBRARY); "
                             'the items they name are in library.'),
-    'agent_runs': ("The agents' runs and their journals (an agent's RUN# rows, RUN#<run> partitions): not in this "
-                   "export yet. No run starts in a workspace by this release; the runs it holds are default's copies "
-                   "of the deployment's (the migration, 3g3-r1), each counted by its registry row "
-                   '(agents.runs_not_exported).'),
     'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
                           '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
@@ -188,6 +190,12 @@ EXCLUDED: Final = {
     'credentials': ("A workspace's plugin credentials (SSM Parameter Store SecureStrings) are never exported: the "
                     'export job has no permission to read them. Save them again where the data is imported.'),
     'erasure_value_hash': "An erasure job's value hashes are left out of erasure_jobs.",
+    'agent_runs': ("A run's row in agents_workflows leaves out " + ', '.join(sorted(AGENT_RUN_LEFT_OUT))
+                   + ': its active listing\'s keys, its counters\' sequences, its execution, the starter\'s model '
+                   'profile, the conductor\'s polling and resume bookkeeping, and the web search\'s running count.'),
+    'plans': ("A plan's row in plans leaves out " + ', '.join(sorted(PLANS_LEFT_OUT['META']))
+              + ": the approver's name, the listing index's keys and its hide, the slot flag and the journal's "
+              'counter (the approver is exported by their member id).'),
     'settings': ("settings holds the workspace's own settings rows only (WS#{ws}#SETTINGS#<kind>, every kind its "
                  "delete removes), and radar its own Radar rows (its settings, its last scan, every partition its "
                  "scans wrote), never one it reads through a fallback (the deployment's or the default "
@@ -291,9 +299,20 @@ AGENTS_NOTE: Final = (
     'current row and every saved revision), found through its registry of their partitions, in agents_workflows, '
     "with the engineering agents' hard cap and setup guide progress, each with its history. "
     "A member's id (an agent's owner, who created, changed or paused it) is exported as the workspace's own "
-    'collaboration data. A registry row of a kind this release does not list is skipped and counted '
-    '(registry_rows_skipped). The runs it lists are counted, not exported (runs_not_exported, not_exported.agent_runs); '
-    'what every agents row leaves out is in excluded.')
+    'collaboration data. Since 7.617.00 also each agent\'s runs (its RUN# rows, with their state, who started '
+    'them and their decisions) and each run\'s journal and crew transcript (the RUN#<run> partitions its registry '
+    'lists). A registry row of a kind this release does not list is skipped and counted (registry_rows_skipped); '
+    'runs_not_exported stays 0, kept for the format\'s readers. What every agents row leaves out is in excluded.')
+#: What a reader of the plans entity should know (W6b, 7.617.00).
+PLANS_NOTE: Final = (
+    "The plans approved in the workspace (the assistant's plan mode), found through its agents registry, in plans: "
+    "each plan's row (the approved plan, its status and counts), its steps (with the writes the approver saw and "
+    "accepted) and its journal. The approver is exported by their member id, not their name. A registry row naming a "
+    'plan of another workspace, or of none, is counted and that plan not read (not_this_workspaces).')
+#: The sentence while the deployment's plans backfill has not run (plans.py ``BACKFILL_PENDING``).
+PLANS_BACKFILL_PENDING: Final = (
+    'Plans approved in this workspace before 7.617.00 may not be listed here: the deployment\'s plans backfill '
+    '(scripts/workspaces/plans_registry_backfill.py) has not run yet. Export again after it has.')
 #: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
 PINS_NOTE: Final = (
     "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
@@ -444,7 +463,8 @@ class Source:
     def __init__(self, scope: WorkspaceScope, feedback: WorkspaceTable, aggregates: WorkspaceTable,
                  workspaces: Any, memory: WorkspaceTable, projects: ProjectSource,
                  library: LibrarySource | None = None, agents: AgentsSource | None = None,
-                 engineering: EngineeringSource | None = None, radar: WorkspaceTable | None = None) -> None:
+                 engineering: EngineeringSource | None = None, radar: WorkspaceTable | None = None,
+                 plans: PlansSource | None = None) -> None:
         self.scope = scope
         self._feedback = feedback
         self._aggregates = aggregates
@@ -457,6 +477,8 @@ class Source:
         self.engineering = engineering or EngineeringSource(scope, None, None)
         # (7.614.00) voc-radar's view; none for an older caller, then the Radar exports nothing
         self._radar = radar
+        # (W6b, 7.617.00) the workspace's plans; none for an older caller, then no plan is read
+        self.plans = plans
 
     # ── Where each entity starts ────────────────────────────────────────────────────────────────────────────
 
@@ -485,11 +507,16 @@ class Source:
 
     # ── One page ────────────────────────────────────────────────────────────────────────────────────────────
 
+    def _plans_page(self, cursor: Mapping[str, Any]) -> Page:
+        """(W6b) Already only the fields plans.py lists per row kind, each plan read once its META names the
+        workspace; none without its source (an older caller's)."""
+        return self.plans.page('plans', cursor) if self.plans is not None else Page([], None)
+
     def page(self, entity: str, cursor: Mapping[str, Any]) -> Page:
         # The entities whose pages this class walks itself (a partition per day, per run, per pin form).
         own = {'feedback': self._feedback_page, 'import_runs': self._import_runs_page,
                'prototype_pins': self._pins_page, 'settings': self._settings_page,
-               'radar': self._radar_page}.get(entity)
+               'radar': self._radar_page, **dict.fromkeys(PLAN_ENTITIES, self._plans_page)}.get(entity)
         if own is not None:
             return own(cursor)
         if entity in MEMORY_ENTITIES:
@@ -769,6 +796,16 @@ def _entity_files(entity: str, files: Mapping[str, list[str]], counts: Mapping[s
     return list(files.get(entity, []))
 
 
+def _plans_section(counts: Mapping[str, int]) -> dict[str, Any]:
+    """The manifest's ``plans``: its note, the registry rows naming another workspace's plan or none, and while the
+    plans backfill has not run, the sentence that says what may be missing."""
+    section: dict[str, Any] = {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)),
+                               'backfill_pending': bool(counts.get(PLANS_BACKFILL, 0))}
+    if section['backfill_pending']:
+        section['backfill_note'] = PLANS_BACKFILL_PENDING
+    return section
+
+
 def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, Any], created_at: str,
              completed_at: str, files: Mapping[str, list[str]], counts: Mapping[str, int],
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
@@ -823,7 +860,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'conversations': _conversations_section(conversations),
         'projects': _projects_section(counts, exported=projects_exported),
         'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0)),
-                   'runs_not_exported': int(counts.get(AGENT_RUNS_NOT_EXPORTED, 0))},
+                   'runs_not_exported': 0},
+        'plans': _plans_section(counts),
         'prototype_pins': {'note': PINS_NOTE if pins_exported else PINS_NOT_RUN},
         'settings': {'note': SETTINGS_NOTE if settings_exported else SETTINGS_NOT_RUN,
                      'secret_named_fields_refused': int(counts.get(SETTINGS_REFUSED, 0)),

@@ -272,12 +272,13 @@ def _record_walls(spec: AgentSpec, vm: RuntimeSession, walls: Walls) -> None:
 def _pricing() -> caps.SessionPricing:
     """Each session's vCPU and memory at the deployment's AgentCore rates (``ENGINEERING_SESSION_RATES``), at its
     role's size (``ENGINEERING_BUILD_ROLES``, ``ENGINEERING_BUILD_MEMORY_MIB``), its model tokens at the
-    deployment's price per model (``ENGINEERING_MODEL_PRICES`` over ``caps.DEFAULT_TOKEN_PRICES``, 7.50.00), and a Kiro
+    deployment's price per model (``ENGINEERING_MODEL_PRICES`` over ``caps.DEFAULT_TOKEN_PRICES``, 7.50.00, each default
+    raised by the deploy's Price List read, ``ENGINEERING_MODEL_PRICE_READ``, 7.617.00), and a Kiro
     session's credits at its price per credit (``ENGINEERING_KIRO_CREDIT_PRICE``, 7.58.00)."""
     return caps.SessionPricing(rates=caps.session_rates(os.environ.get('ENGINEERING_SESSION_RATES')),
                                build_roles=_build_roles(),
                                build_size=caps.build_size(os.environ.get('ENGINEERING_BUILD_MEMORY_MIB')),
-                               tokens=caps.model_prices(os.environ.get('ENGINEERING_MODEL_PRICES')),
+                               tokens=_model_prices(),
                                credit_price=caps.kiro_credit_price(os.environ.get(caps.KIRO_CREDIT_PRICE_ENV)))
 
 
@@ -1506,10 +1507,15 @@ def _learning() -> LearningLoop:
     return _learning_cache
 
 
+def _model_prices() -> caps.TokenPrices:
+    """This deployment's price per model: ``ENGINEERING_MODEL_PRICES`` over the defaults, each default raised by the
+    deploy's Price List read (``ENGINEERING_MODEL_PRICE_READ``, 7.617.00: caps.py ``model_prices``)."""
+    return caps.model_prices(os.environ.get('ENGINEERING_MODEL_PRICES'), os.environ.get(caps.MODEL_PRICE_READ_ENV))
+
+
 def _token_price(model: str, tokens_in: int, tokens_out: int) -> Decimal:
-    """A model's tokens at this deployment's prices (``ENGINEERING_MODEL_PRICES`` over the defaults: caps.py)."""
-    return caps.token_usd(caps.model_prices(os.environ.get('ENGINEERING_MODEL_PRICES')), model, tokens_in,
-                          tokens_out)
+    """A model's tokens at this deployment's prices (``_model_prices``)."""
+    return caps.token_usd(_model_prices(), model, tokens_in, tokens_out)
 
 
 def _learn_settings(run_id: str) -> LearnSettings:

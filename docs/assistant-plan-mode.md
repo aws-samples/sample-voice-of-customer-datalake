@@ -161,6 +161,18 @@ prototype for it" is one plan and one approval (the assistant's guidance, `strea
    `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources) and
    `build_prototype`, each followed by its `project_job` wait.
 
+The PR/FAQ is written for the personas the plan makes (since 7.617.00): a persona job answers with its job id only,
+and a wait learns a status, never the ids made, so no step can name them. `propose_plan` sets `all_personas: true` on
+each `generate_document` step that names no personas and runs after the `project_job` wait of a `generate_personas`
+step of the same project, when the plan creates that project (`create_project`), before the card, so the step is
+approved as it runs (`stream/src/assistant/plan/plan-personas.ts`). Its request turns personas on with none named,
+which the job reads as every persona of the project: in a project the plan made, the plan's own. A persona job adds
+to an existing project's personas, so a document of a project the plan did not create is left as it is. The
+flag is `propose_plan`'s alone: one the model wrote on any other document step is dropped before the card.
+`all_personas` is not an exception to the reviews check below: those personas do not exist when the plan is proposed.
+A plan with no personas step, or a document not after the personas' wait, is unchanged but for a flag the model
+wrote there, which is dropped.
+
 The caps leave room for three imports and five connectors (the guidance computes both from them): with more apps or
 pages, the assistant proposes the five the user ranks first and says the others can follow. The plan has no PRD, the
 methodology's step between the PR/FAQ and the prototype, and the assistant says so and offers one afterwards. The
@@ -198,7 +210,8 @@ assistant asks which app or review page to import. `propose_plan` holds it to th
 (`stream/src/assistant/plan/review-rules.ts`):
 
 - a `generate_personas`, `generate_document` or `start_research` step with no import in its `after` chain (a
-  `source_run` or `scraper_run` wait), except a document step that names `persona_ids` or `document_ids` (it has
+  `source_run` or `scraper_run` wait), except a document step whose `persona_ids` or `document_ids` is a
+  non-empty list (it has
   evidence beside the feedback, which the route re-checks; the plan refuses no more than the route), makes the tool
   read `GET /metrics/sources` over 30 days, in the caller's workspace. That is the dashboard's own read: for an
   unrestricted caller one query of the source counters' partition, for a restricted one a walk of the window's

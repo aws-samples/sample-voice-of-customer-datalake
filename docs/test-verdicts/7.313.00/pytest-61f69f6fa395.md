@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
+digest: 33092a239e596edcd0f5448d353281a310b383384acaa64a0ced1e9a1e7b956a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2119,7 +2119,7 @@
+@@ -2120,7 +2120,7 @@
          # The company-logo cap (the upload route's too): every saved logo can be inlined into a prototype.
          raise ValidationError(design_logo.COMPANY_LOGO_TOO_LARGE)
      key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
@@ -63,10 +63,10 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:351: in test_a_workspace_uses_its_own_references_rendered_logo
-E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_d008ae824f14.png' in ['company-context/design/logo_d008ae824f14.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
-E    +  where ['company-context/design/logo_d008ae824f14.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
+E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_158d8333f1be.png' in ['company-context/design/logo_158d8333f1be.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
+E    +  where ['company-context/design/logo_158d8333f1be.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -76,19 +76,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ## Reasons
@@ -109,3 +109,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.313.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

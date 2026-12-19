@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_judgement_fable.py::test_a_body_off_its_shape_is_a_400_and_changes_nothing[none]
-digest: 507abf4268bc4e186bd918a348b40181ade52e8c63817c0225b2f39d4a704cc3
+digest: 8bd388771410a2adcad9c62a42a464e56328ce93f7ab3d61ca4a0771374a4e07
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ An empty body passes the shape check. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/agents_engineering_judgement_routes.py
 +++ b/voc-datalake/lambda/shared/agents_engineering_judgement_routes.py
-@@ -85,1 +85,1 @@
+@@ -90,1 +90,1 @@
 -    if set(body) != {'on'} or not isinstance(body['on'], bool):
 +    if 'on' in body and not isinstance(body['on'], bool):
 ```
@@ -44,7 +44,7 @@ An empty body passes the shape check. In the scratch tree:
 
 ```
 _________ test_a_body_off_its_shape_is_a_400_and_changes_nothing[none] _________
-<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_judgement_fable.py:139: in test_a_body_off_its_shape_is_a_400_and_changes_nothing
+<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_judgement_fable.py:175: in test_a_body_off_its_shape_is_a_400_and_changes_nothing
     status, _answer = _call(lambda_context, 'PUT', ROUTE, body=body)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 <scratch>/voc-datalake/lambda/api/test/agents_handler_fixtures.py:80: in call
@@ -68,7 +68,7 @@ _________ test_a_body_off_its_shape_is_a_400_and_changes_nothing[none] _________
 <scratch>/voc-datalake/lambda/shared/model_profile.py:142: in wrapper
     return func(event, context)
            ^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/agents_handler.py:3158: in lambda_handler
+<scratch>/voc-datalake/lambda/api/agents_handler.py:3167: in lambda_handler
     return app.resolve(event, context)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 <scratch>/voc-datalake/lambda/shared/api.py:346: in resolve
@@ -137,12 +137,12 @@ _________ test_a_body_off_its_shape_is_a_400_and_changes_nothing[none] _________
 <venv>/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py:712: in decorate
     response = method(*args, **kwargs)
                ^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/agents_engineering_judgement_routes.py:88: in put_judgement_fable
+<scratch>/voc-datalake/lambda/shared/agents_engineering_judgement_routes.py:93: in put_judgement_fable
     kind = 'judgement_fable.on' if body['on'] else 'judgement_fable.off'
                                    ^^^^^^^^^^
 E   KeyError: 'on'
 FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_judgement_fable.py::test_a_body_off_its_shape_is_a_400_and_changes_nothing[none]
-============================== 1 failed in 2.08s ===============================
+============================== 1 failed in 2.16s ===============================
 ```
 
 ## Green
@@ -151,15 +151,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_judgement_fable.py::test_a_body_off_its_shape_is_a_400_and_changes_nothing[none]
-============================== 1 passed in 1.96s ===============================
+============================== 1 passed in 2.09s ===============================
 ```
 
 ```
-============================== 1 passed in 1.95s ===============================
+============================== 1 passed in 2.07s ===============================
 ```
 
 ```
-============================== 1 passed in 1.94s ===============================
+============================== 1 passed in 2.11s ===============================
 ```
 
 ## Reasons
@@ -172,4 +172,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_judgement_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

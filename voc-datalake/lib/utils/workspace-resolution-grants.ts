@@ -84,19 +84,6 @@ export function grantWorkspaceMembershipReads(workspacesTable: dynamodb.ITable, 
   return { WORKSPACES_TABLE: workspacesTable.tableName };
 }
 
-/** The membership reads ({@link grantWorkspaceMembershipReads}' projections) of ONE workspace, `WS#<id>` (3g3-r2b:
- *  the agents' heartbeat checks a default agent's owner is a current member before a run in default's workspace
- *  starts, lambda/agents/heartbeat/handler.py `_owner_left`). Only that id's partition, never another workspace's. */
-export function grantOneWorkspaceMembershipReads(role: iam.IRole, workspacesTable: dynamodb.ITable,
-  workspace: string): void {
-  role.addToPrincipalPolicy(workspaceAttributeReadStatement(workspacesTable, WORKSPACE_RESOLVER_ATTRIBUTES,
-    [`WS#${workspace}`], ONE_WORKSPACE_MEMBERSHIP_SID));
-}
-
-/** {@link grantOneWorkspaceMembershipReads}' statement's Sid: the flag's own reach in the flagged-vs-unflagged synth
- *  comparisons (lib/app-engineering-workspace.test.ts, lib/utils/engineering-workspace.test.ts). */
-const ONE_WORKSPACE_MEMBERSHIP_SID = 'ReadDefaultsMembers';
-
 /**
  * The two reads of a writer's status check, siblings over one statement ({@link grantWorkspaceAttributeRead}: GetItem
  * on `WS#*`, `dynamodb:Attributes` required and held to the list, a projection required), told apart by their lists

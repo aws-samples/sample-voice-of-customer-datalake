@@ -162,7 +162,7 @@ import { Construct } from 'constructs';
 import {
   grantCacheVersionBump, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
-import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
+import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
 import { engineeringObjectEnvironment, grantEngineeringObjects } from './retention-engineering-objects';
@@ -537,7 +537,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   grantKeyScopedWrites(engineeringTable, role, ['DeleteItem'], partitions.agentMemory);
   // As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted triage
   // rows (their writers are the Agents API and the engineering runtime).
-  walks.addStatements(hardCapDenyStatement(agentsTable), issueTriageDenyStatement(agentsTable));
+  walks.addStatements(...otherWritersDenyStatements(agentsTable));
   return walks;
 }
 

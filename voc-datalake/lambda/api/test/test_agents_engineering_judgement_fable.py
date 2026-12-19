@@ -58,6 +58,14 @@ def test_an_administrator_turns_it_on_and_off_each_audited(lambda_context: Any) 
         [('judgement_fable.off', 'requested', 'alice'), ('judgement_fable.on', 'requested', 'alice')])
 
 
+def test_a_get_after_turning_it_on_reads_the_stored_row(lambda_context: Any) -> None:
+    """voc-eval2's 12-19 10:14: a PUT answers from what it saved, so only a later GET shows the stored row is read
+    (``stored_setting``): on, by the administrator who turned it on, and when."""
+    assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
+    status, body = _call(lambda_context, 'GET', ROUTE)
+    assert (status, body['on'], body['by'], bool(body['at'])) == (200, True, 'alice', True)
+
+
 def test_with_aws_review_each_native_seat_would_run_fable(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     _env(monkeypatch, **RETAINED)
     seats = _call(lambda_context, 'GET', ROUTE)[1]['seats']
@@ -124,6 +132,21 @@ def test_the_parameter_wins_over_a_stale_token(lambda_context: Any, monkeypatch:
     assert _lines(lambda_context) == dict.fromkeys(sorted(SEATS), shown)
 
 
+def test_readiness_reads_the_models_the_setting_makes_the_seats_run(lambda_context: Any,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """voc-lead's 12-19 09:45 should-fix: the settings readiness checks (``agents_handler._readiness_settings``) read
+    the stored setting, so with it on and ``aws_review`` recorded each native seat's run model is Fable, the one its
+    ``bedrock_models`` check asks Bedrock for; off, the cards' models as before."""
+    import agents_handler
+
+    _env(monkeypatch, **RETAINED)
+    off = agents_handler._readiness_settings().run_models()
+    assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
+    on = agents_handler._readiness_settings().run_models()
+    assert ({seat: on[seat] for seat in SEATS if seat in on}, [seat for seat in SEATS if off.get(seat) == FABLE]) == (
+        {seat: FABLE for seat in SEATS if seat in on}, [])
+
+
 def test_on_kiro_a_seat_shows_the_listed_fable_or_why_not(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
     before = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
@@ -131,6 +154,19 @@ def test_on_kiro_a_seat_shows_the_listed_fable_or_why_not(lambda_context: Any, m
     after = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
     assert (before, after) == ({'applies': False, 'model': None, 'reason': NO_LISTED_FABLE},
                                {'applies': True, 'model': 'claude-fable-5.2', 'reason': None})
+
+
+def test_readiness_names_the_listed_fable_a_kiro_seat_runs_with_the_setting_on(lambda_context: Any,
+                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.617.00, voc-lead's 12-19 11:03) Readiness's settings read the stored key's listing where a seat runs on Kiro
+    with the setting on, so the Kiro check's line names the listed Fable that seat runs; off, none is read."""
+    import agents_handler
+
+    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    _listed(['claude-opus-5.5', 'claude-fable-5.2'])
+    assert agents_handler._readiness_settings().judgement_kiro == {}
+    assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
+    assert agents_handler._readiness_settings().judgement_kiro == {'hunter': 'claude-fable-5.2'}
 
 
 @pytest.mark.parametrize('body', [{}, {'on': 'yes'}, {'on': 1}, {'on': True, 'more': 1}],

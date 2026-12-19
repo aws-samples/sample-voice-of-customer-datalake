@@ -132,6 +132,7 @@ export const generateDocumentArgs = z.strictObject({
   title: nonEmpty(200),
   feature_idea: nonEmpty(4000),
   persona_ids: idList.optional(),
+  all_personas: z.boolean().optional(),
   document_ids: idList.optional(),
   sources: sourceList.optional(),
 })

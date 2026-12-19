@@ -92,24 +92,26 @@ describe('the heartbeat with -c engineeringAgents=true', { timeout: SYNTH_TIMEOU
   });
 });
 
-// 3g3-r2b (agent-runtime.ts): with `-c engineeringWorkspace=<id>` the tick also wakes default's agents in default's
-// workspace, each run acting as its owner, so it reads that one workspace's membership (GetItem on `WS#<id>`, the
-// resolver's projections, Sid `ReadDefaultsMembers`); without the flag no membership at all (the freeze row alone).
-describe('the heartbeat\'s membership reads (3g3-r2b)', { timeout: SYNTH_TIMEOUT_MS }, () => {
+// W1 (7.617.00, agent-runtime.ts): the tick wakes every workspace's agents (the registry, shared/agents_on.py), each
+// run acting as its owner, so it reads the membership of any workspace (GetItem on `WS#*`, the resolver's projections
+// only, as the API's functions), with or without `-c engineeringWorkspace` (whose one-workspace read, 3g3-r2b, it
+// replaces).
+describe('the heartbeat\'s membership reads (W1)', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const WORKSPACE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 
-  it('reads no workspace\'s members without -c engineeringWorkspace', () => {
-    const policies = heartbeatPolicies(synthProcessingTemplate());
+  /** Any workspace's members, the resolver's projections only, never the flag's one-workspace read. */
+  function expectAnyWorkspacesMembers(policies: string): void {
+    expect(policies).toMatch(/"dynamodb:LeadingKeys":\["WS#\*"\]/);
+    expect(policies).toMatch(/"dynamodb:Attributes":\["pk","sk","role","status","name","slug"\]/);
     expect(policies).not.toMatch(/ReadDefaultsMembers/);
-    expect(policies).not.toMatch(/"role","status","name","slug"/);
+  }
+
+  it('reads any workspace\'s members, the resolver\'s projections only, without -c engineeringWorkspace', () => {
+    expectAnyWorkspacesMembers(heartbeatPolicies(synthProcessingTemplate()));
   });
 
-  it('reads default\'s workspace\'s members only, with -c engineeringWorkspace', () => {
-    const policies = heartbeatPolicies(synthProcessingTemplate({ context: { engineeringWorkspace: WORKSPACE_ID } }));
-    expect(policies).toMatch(/"Sid":"ReadDefaultsMembers"/);
-    expect(policies).toMatch(new RegExp(`"dynamodb:LeadingKeys":\\["WS#${WORKSPACE_ID}"\\]`));
-    expect(policies).not.toMatch(/"WS#\*"/);
-    expect(policies).toMatch(/"dynamodb:Attributes":\["pk","sk","role","status","name","slug"\]/);
+  it('reads any workspace\'s members, the resolver\'s projections only, with -c engineeringWorkspace', () => {
+    expectAnyWorkspacesMembers(heartbeatPolicies(synthProcessingTemplate({ context: { engineeringWorkspace: WORKSPACE_ID } })));
   });
 });
 

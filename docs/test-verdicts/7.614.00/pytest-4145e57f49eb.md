@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/api/test/test_chat_workspace.py::test_a_platform_admin_reading_a_deleted_or_unknown_workspace_gets_the_one_404[made-up]
-digest: 9a2c45cafd0c5af9697c37914104d26791f93b7a2776a367116a19fc173a6f94
+digest: cd9532689dba5bb35904f208d3665d57b2a171ff2e1774dae42450aa83d1df2d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 12f9613e8
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -68,19 +68,19 @@ After `chat_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
 ========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_chat_workspace.py .                    [100%]
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO).
 - Recorded by voc-eval/248 on voc-lead's 7.614.00 first commit (227b080bb, voc-mp-d's ten among it). The break is the one this test was pre-judged on (GO). Recorded again at 83d086ada with voc-mp-d's 3a7aede7a and b94df5d6a in the tree (the e2e's shared signInAsMockCaller and the jscpd helpers moved its digest; both test-only, pre-judged GO): the same break.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.614.00 (at 12f9613e8, tree 8fe7cd1c): train 7.614.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

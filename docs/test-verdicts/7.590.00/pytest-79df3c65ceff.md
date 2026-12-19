@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_with_no_current_owner_is_turned_on_by_defaults_admin[enable-ownerless]
-digest: 23725fb0cc8ff3bf37e55b7b7bf3c3e6d3aa4e5f2a710aacb7e9c6ae63cdaeda
+digest: 598e538a7f504f19944c936ca2a3ec92d51f91483642e4b2d1f3b71233b045cb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,8 +36,8 @@ Turning an engineering agent on (POST enable) runs the owner check again, so one
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -721,7 +721,7 @@
-         _refuse_runs_in_workspace(context)
+@@ -707,7 +707,7 @@
+     if enabled:
          _refuse_engineering_in_workspace(agent, context)
      change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
 -    if enabled and agent.get('enabled') is not True and not store.is_engineering_agent(agent):
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py F                  [100%]
-voc-datalake/lambda/api/test/test_agents_workspace.py:397: in test_an_engineering_agent_with_no_current_owner_is_turned_on_by_defaults_admin
+voc-datalake/lambda/api/test/test_agents_workspace.py:409: in test_an_engineering_agent_with_no_current_owner_is_turned_on_by_defaults_admin
 E   AssertionError: assert (409, 'agent_..., False, None) == (200, None, True, 'sub-wendy')
 E     
 E     At index 0 diff: 409 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_with_no_current_owner_is_turned_on_by_defaults_admin[enable-ownerless]
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -68,22 +68,20 @@ After `agents_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

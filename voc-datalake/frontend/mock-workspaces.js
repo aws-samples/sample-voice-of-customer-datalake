@@ -88,9 +88,19 @@ const DAY_MS = 86_400_000;
 // `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
 // `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
 // `required`: a deployment born on workspaces (false, true or 'refusal'; see the header and `control`).
+// `ownData`: every workspace switched to its own data (workspaces_handler.py deployment_shared false); only its agents
+// are modelled (`ownDataWorkspace`, mock-server.js).
 const state = {
   enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false, moved: false,
+  ownData: false,
 };
+
+/** The active workspace a request names while `ownData` is on, or null: its agents are its own (mock-server.js). */
+export function ownDataWorkspace(req) {
+  const header = req.headers['x-workspace-id'];
+  if (!state.ownData || typeof header !== 'string') return null;
+  return state.workspaces.find((workspace) => workspace.id === header && workspace.status === 'active') ?? null;
+}
 
 /**
  * Whether the mock deployment has moved into its default workspace (`moved: true` on the switch; the route split's
@@ -418,7 +428,7 @@ function currentWorkspace(req, send, shared) {
   // its projects too until the projects' switch (`resolve`), none once it is on, exactly as workspaces_handler.py
   // projects_shared (7.614.00: the shared-data note then names no projects).
   return send(200, { workspace: { id, name, slug, role: entry.role, platform_admin: entry.platformAdmin,
-    trial: trialSummary(trial), playbook, deployment_shared: slug !== 'default',
+    trial: trialSummary(trial), playbook, deployment_shared: !state.ownData && slug !== 'default',
     projects_shared: !state.resolve && slug !== 'default' } });
 }
 
@@ -486,9 +496,10 @@ function bornRefusal(body) {
 }
 
 /**
- * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, withDefault?, adminEverywhere?}: the dev switch
+ * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, withDefault?, adminEverywhere?, ownData?}: the dev switch
  * (no other method is served); each call starts afresh. `moved: true` is a deployment moved into default
  * ({@link isDeploymentMoved}); `withDefault` (with it) lists default too, the caller its admin (`true`) or the role given.
+ * `ownData: true` (7.617.00): every workspace holds its own agents ({@link ownDataWorkspace}).
  */
 function control(req, res, send, shared) {
   shared.collectJson(req, res, (body) => {
@@ -524,6 +535,7 @@ function control(req, res, send, shared) {
     // A moved deployment requires a workspace, as the server's `my_workspaces` says (`required = RESOLVE or moved`).
     state.moved = body.enabled && body.moved === true;
     state.required = state.moved ? true : body.required ?? false;
+    state.ownData = body.enabled && body.ownData === true;
     // A deployment born on workspaces has the projects' flip on: a workspace's own projects answer inside it.
     // (from the switch's own `required`: a move requires a workspace but does not turn the projects' flip on)
     state.resolve = body.enabled && (body.resolve === true || (body.required ?? false) !== false);

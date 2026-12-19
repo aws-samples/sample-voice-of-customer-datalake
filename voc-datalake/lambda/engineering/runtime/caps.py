@@ -25,14 +25,18 @@ at the deployment's price per credit (``kiro_credit_price``, ``credit_usd``), so
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from functools import lru_cache
+from types import MappingProxyType
 from typing import Any, Final
 
 from engineering.runtime.interface import MICRO_PER_CREDIT, SESSION_LIFE_SECONDS, RuntimeRefused
 
+_LOG: Final = logging.getLogger(__name__)
 MINUTE: Final = 60
 #: The idle timeout of every agent runtime (``idleRuntimeSessionTimeout``, lib/stacks/engineering-agentcore.ts): a
 #: session with no invocation and a runner that says it is not busy for this long is ended by the service. An agent
@@ -175,6 +179,9 @@ class TokenPrice:
 #: 2026-12-17 from the AWS Price List API (service code AmazonBedrockFoundationModels, regionCode us-west-2, the global
 #: standard tier; the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default. The
 #: dearest row, so ``TokenPrices.dearest`` (an unknown model's upper bound) rises to it: the right way for a cap.
+#: (7.617.00) Fable's row is the floor of the deploy's own Price List read (``ENGINEERING_MODEL_PRICE_READ``,
+#: ``model_prices``): a read above it raises it, one below leaves it (the read's resource never knows the default:
+#: readiness's ``fable_price`` says what is counted).
 DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = {
     'global.anthropic.claude-haiku-5-5': TokenPrice(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'),
                                                     Decimal('0.125')),
@@ -222,8 +229,8 @@ def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int) 
     return usd.quantize(USD_STEP, rounding=ROUND_CEILING) or Decimal(0)
 
 
-def _price_part(model: str, part: str, raw: object) -> Decimal:
-    where = f'ENGINEERING_MODEL_PRICES[{model!r}].{part}'
+def _price_part(model: str, part: str, raw: object, env: str = 'ENGINEERING_MODEL_PRICES') -> Decimal:
+    where = f'{env}[{model!r}].{part}'
     if isinstance(raw, bool) or not isinstance(raw, str | int | float):
         raise RuntimeRefused(f'{where} is a decimal amount of USD per million tokens')
     try:
@@ -238,11 +245,104 @@ def _price_part(model: str, part: str, raw: object) -> Decimal:
     return price
 
 
-def model_prices(raw: str | None) -> TokenPrices:
+#: (7.617.00) What the deploy's Price List read found (lib/stacks/engineering-fable-price.ts, its resource's
+#: ``record``): the runtime's environment, and the record the Agents API's readiness reads (by its parameter's name).
+MODEL_PRICE_READ_ENV: Final = 'ENGINEERING_MODEL_PRICE_READ'
+#: The record's status when this run read the price, and the one other status it has (the read failed, its last
+#: good prices kept): custom_resources/fable_price's READ and FAILED.
+PRICE_READ_OK: Final = 'read'
+PRICE_READ_STATUSES: Final = (PRICE_READ_OK, 'failed')
+
+
+@dataclass(frozen=True)
+class PriceRead:
+    """(7.617.00) The deploy's Price List read (``ENGINEERING_MODEL_PRICE_READ``, custom_resources/fable_price): its
+    ``status`` (``read``, else ``failed`` with ``why``, and ``lasting`` when a new read gives the same answer until the
+    Price List or the release changes), the ``region`` whose rows it read, when they were ``published``, and the parts
+    read per model (``TOKEN_PRICE_PARTS``' names; after a failed read the last good read's, or none)."""
+
+    status: str
+    why: str = ''
+    region: str = ''
+    published: str = ''
+    prices: Mapping[str, Mapping[str, Decimal]] = field(default_factory=dict)
+    lasting: bool = False
+
+
+def price_read(raw: str | None) -> PriceRead | None:
+    """(7.617.00) ``ENGINEERING_MODEL_PRICE_READ``: None when unset or ''; a record off its shape (not JSON, a field
+    missing or of another type, a status not one of ``PRICE_READ_STATUSES``, ``lasting`` there and not a boolean, a
+    model id or part off its shape, a model's prices without input and output, a figure off ``_price_part``'s rules
+    or at 0) raises ``ValueError``, never half read: the shape the resource writes and keeps (its ``_kept``)."""
+    if raw is None or raw.strip() == '':
+        return None
+    try:
+        given = json.loads(raw)
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f'{MODEL_PRICE_READ_ENV} is not JSON') from error
+    texts = ('status', 'why', 'region', 'published')
+    if (not isinstance(given, dict) or not all(isinstance(given.get(name), str) for name in texts)
+            or not isinstance(given.get('prices'), dict) or not isinstance(given.get('lasting', False), bool)):
+        raise ValueError(f'{MODEL_PRICE_READ_ENV} names status, why, region, published and prices (and lasting, a '
+                         'boolean)')
+    if given['status'] not in PRICE_READ_STATUSES:
+        raise ValueError(f'{MODEL_PRICE_READ_ENV} has a status of {" or ".join(PRICE_READ_STATUSES)}')
+    record: dict[str, Any] = given
+    prices: dict[str, Mapping[str, Decimal]] = {}
+    for model, parts in dict(record['prices']).items():
+        if not MODEL_ID.fullmatch(model) or not isinstance(parts, dict):
+            raise ValueError(f'{MODEL_PRICE_READ_ENV} maps a model id to an object of its prices')
+        named: dict[str, Any] = parts
+        if not {'input', 'output'} <= set(named) <= set(TOKEN_PRICE_PARTS):
+            raise ValueError(f'{MODEL_PRICE_READ_ENV}[{model!r}] names input and output, and only '
+                             f'{", ".join(TOKEN_PRICE_PARTS)}')
+        try:
+            read = {part: _price_part(model, part, named[part], MODEL_PRICE_READ_ENV) for part in named}
+        except RuntimeRefused as error:
+            raise ValueError(str(error)) from error
+        if not all(read.values()):
+            raise ValueError(f'{MODEL_PRICE_READ_ENV}[{model!r}] prices each part above 0')
+        prices[model] = MappingProxyType(read)
+    return PriceRead(str(record['status']), str(record['why']), str(record['region']), str(record['published']),
+                     MappingProxyType(prices), bool(record.get('lasting', False)))
+
+
+#: The ``TokenPrice`` field of each of ``TOKEN_PRICE_PARTS``.
+_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, ('input', 'output', 'cache_read', 'cache_write'), strict=True))
+
+
+def raised_by(default: TokenPrice, parts: Mapping[str, Decimal]) -> TokenPrice:
+    """(7.617.00) ``default`` with each part read (``parts``) that is above it: the default the floor, never lowered."""
+    return TokenPrice(*(max(getattr(default, name), parts.get(part, Decimal(0)))
+                        for part, name in _PRICE_FIELDS.items()))
+
+
+@lru_cache(maxsize=4)
+def _read_once(read: str | None) -> PriceRead | None:
+    """``price_read`` of one value, kept: the runtime prices every usage event from the same environment, so a read
+    off its shape is parsed, and warned of, once per process (left out: the defaults stand)."""
+    try:
+        return price_read(read)
+    except ValueError as error:
+        _LOG.warning('engineering: the Price List read is off its shape (%s): the defaults stand', error)
+        return None
+
+
+def model_prices(raw: str | None, read: str | None = None) -> TokenPrices:
     """``ENGINEERING_MODEL_PRICES``: a JSON object of model id to its prices (``TOKEN_PRICE_PARTS``, USD per million
     tokens; ``input`` and ``output`` required, a cache part left out is 0), each replacing that model's default; unset
-    or ``{}``: ``DEFAULT_TOKEN_PRICES``. Anything else is refused, never half read."""
+    or ``{}``: ``DEFAULT_TOKEN_PRICES``. Anything else is refused, never half read.
+
+    (7.617.00) ``read``, ``ENGINEERING_MODEL_PRICE_READ`` (``price_read``), first raises each default it has prices for
+    part by part (``raised_by``: whatever its status, so a failed read's last good prices stand); a model with no
+    default is never priced by it, and a ``-c engineeringModelPrices`` row then replaces the raised default as before
+    (the operator's price wins). A read off its shape is left out with a warning, never refused: a price read never
+    stops a run."""
     prices = dict(DEFAULT_TOKEN_PRICES)
+    found = _read_once(read)
+    for model, parts in (found.prices if found is not None else {}).items():
+        if model in prices:
+            prices[model] = raised_by(prices[model], parts)
     if raw is None or raw.strip() == '':
         return TokenPrices(prices)
     try:

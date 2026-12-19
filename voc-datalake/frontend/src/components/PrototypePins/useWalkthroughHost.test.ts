@@ -57,4 +57,16 @@ describe('useWalkthroughHost', () => {
 
     expect([result.current.picking, result.current.picked]).toStrictEqual([false, null])
   })
+
+  it('tells the page each time a walkthrough starts, so it can bring the frame into view (7.617.00)', () => {
+    const { port1 } = new MessageChannel()
+    const started = vi.fn<() => void>()
+    const { result } = renderHook(() => useWalkthroughHost({ ...SCOPE, documentId: 'proto_new' }, started))
+    act(() => { result.current.onMessage({ type: TYPE, event: 'ready', steps: 0 }, port1) })
+    const none = started.mock.calls.length
+    act(() => { result.current.onMessage({ type: TYPE, event: 'ready', steps: 2 }, port1) })
+    act(() => { result.current.show() })
+    act(() => { result.current.preview([STEP], 0) })
+    expect([none, started.mock.calls.length]).toStrictEqual([0, 3])
+  })
 })

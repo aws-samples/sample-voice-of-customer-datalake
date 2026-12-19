@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes
-digest: 23725fb0cc8ff3bf37e55b7b7bf3c3e6d3aa4e5f2a710aacb7e9c6ae63cdaeda
+digest: 598e538a7f504f19944c936ca2a3ec92d51f91483642e4b2d1f3b71233b045cb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate's 409 in default says the engineering agents are not open there yet (th
 diff --git a/voc-datalake/lambda/shared/engineering_gate.py b/voc-datalake/lambda/shared/engineering_gate.py
 --- a/voc-datalake/lambda/shared/engineering_gate.py
 +++ b/voc-datalake/lambda/shared/engineering_gate.py
-@@ -49,7 +49,7 @@
+@@ -50,7 +50,7 @@
      method = str(event.get('httpMethod') or '').upper()
      context, _scope = engineering_scope(event, fresh=method not in _READS)
      if context is None or context.ws != own:
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/engineering_gate.py b/voc-datalake/lambd
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py F                  [100%]
-voc-datalake/lambda/api/test/test_agents_workspace.py:368: in test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes
+voc-datalake/lambda/api/test/test_agents_workspace.py:380: in test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes
 E   AssertionError: assert (409, 'moved_...ter release.') == (409, 'moved_...t workspace.')
 E     
 E     At index 2 diff: 'This deployment has moved into its default workspace, and the engineering agents are not open there yet: they come back in a later release.' != 'This deployment has moved into its default workspace, and the engineering agents are there now: open them in the default workspace.'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
@@ -74,16 +74,14 @@ voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +92,4 @@ voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

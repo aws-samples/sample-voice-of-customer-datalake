@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
-digest: 67b01f7d2ac209a563bec0c85c2a59381b9a6bd9a09b173556fa1992a4b19144
+digest: 80da31e672f1a0f4baf80c2c4a4ae38eb8d8af5ec77085cbd6caa79ec647aab1
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Pursue reads the deployment's decision.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1540,7 +1540,7 @@
+@@ -1543,7 +1543,7 @@
      workspace = _request_scope().workspace
      _require_ai_writing(project_id, 'prfaq', workspace)
      table = get_projects_table()
@@ -51,11 +51,11 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ```
 ______ test_pursue_reads_its_workspaces_decision_and_notes_the_job_there _______
-<scratch>/voc-datalake/lambda/api/test/test_generator_routes_workspace.py:268: in test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
+<scratch>/voc-datalake/lambda/api/test/test_generator_routes_workspace.py:300: in test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
     assert status == 202
 E   assert 404 == 202
 FAILED <scratch>/voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
-============================== 1 failed in 2.36s ===============================
+============================== 1 failed in 2.26s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
-============================== 1 passed in 2.32s ===============================
+============================== 1 passed in 2.27s ===============================
 ```
 
 ```
-============================== 1 passed in 2.33s ===============================
+============================== 1 passed in 2.25s ===============================
 ```
 
 ```
-============================== 1 passed in 2.34s ===============================
+============================== 1 passed in 2.31s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_generator_routes_workspace.py
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

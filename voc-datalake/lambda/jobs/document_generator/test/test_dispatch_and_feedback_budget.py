@@ -183,7 +183,7 @@ class TestDateBasisIsRecorded:
     @pytest.mark.usefixtures('mock_dynamodb', 'mock_jobs_table', 'mock_s3')
     def test_gather_stashes_the_validated_basis(self, prd_generation_event):
         doc_config = {**prd_generation_event['doc_config'], 'date_basis': 'REVIEW'}
-        with patch.object(handler, 'query_feedback_by_date', return_value=[]), \
+        with patch.object(handler, 'query_feedback_by_date', return_value=_reviews(1)), \
                 patch.object(handler, '_put_text') as put:
             handler._build_steps('p1', 'j1', doc_config, workspace=None)
         stashed = {c.args[0]: c.args[1] for c in put.call_args_list}

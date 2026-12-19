@@ -28,6 +28,7 @@ Set up dialog asks it of what it has selected before it saves anything. Enable a
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
@@ -35,8 +36,17 @@ from decimal import Decimal
 from typing import Any, Final, Literal, Protocol
 
 from engineering.connectors.hosts import FINE_GRAINED
+from engineering.runtime.caps import (
+    DEFAULT_TOKEN_PRICES,
+    PRICE_READ_OK,
+    PriceRead,
+    TokenPrice,
+    model_prices,
+    price_read,
+)
 from engineering.runtime.harness.kiro_pin import kiro_model
 from engineering.runtime.harness.model_choice import (
+    BEDROCK_MODELS,
     FABLE_NOT_OFFERED,
     RETENTION_MODE,
     RETENTION_REREAD,
@@ -48,6 +58,7 @@ from engineering.runtime.harness.model_choice import (
     retention_set,
     unreadable_code,
 )
+from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.outputs import PLAN_REVIEWER
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES
 from shared.dynamo_values import string_list as _texts
@@ -69,8 +80,8 @@ READINESS_DOCS: Final = f'{DOCS}#readiness-75000'
 #: fails the ``connection`` check of a flow that pushes, which is).
 CHECK_IDS: Final = ('connection', 'app_installation', 'write_token', 'fork', 'upstream_pr', 'ci_attestation',
                     'ci_protection', 'image', 'pack', 'tenets', 'issues_source', 'issue_label', 'dial', 'budget',
-                    'hard_cap', 'bedrock_models', 'fable_retention', 'agentcore_quota', 'memory_setting', 'network',
-                    'sandbox', 'kiro',
+                    'hard_cap', 'bedrock_models', 'fable_retention', 'fable_price', 'agentcore_quota', 'memory_setting',
+                    'network', 'sandbox', 'kiro',
                     'session_storage')
 #: What a run truly needs (owner decision): Enable is refused while one of these fails.
 REQUIRED: Final = frozenset({'connection', 'ci_attestation', 'image', 'bedrock_models', 'budget', 'dial'})
@@ -185,6 +196,13 @@ class Settings:
     #: runtime/harness_switch.py ``native_models``; empty when not known).
     model_choices: Mapping[str, str] = field(default_factory=dict)
     native_models: frozenset[str] = frozenset()
+    #: (7.617.00) What "Use Fable for the judgement seats" makes each native seat run while it is on
+    #: (``judgement_fable.applied``'s choices: ``fable``), beneath the roles' own choices as at a start
+    #: (runtime/handler.py ``_start_models``); never a person's choice, so ``Chosen:`` does not list it.
+    judgement_choices: Mapping[str, str] = field(default_factory=dict)
+    #: (7.617.00) The Kiro model the setting makes each judgement seat on Kiro run: the stored key's listed Fable
+    #: (``judgement_fable.applied``'s Kiro choices, without their mark), beneath the role's own choice, as at a start.
+    judgement_kiro: Mapping[str, str] = field(default_factory=dict)
     #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
     #: the mode, with a refused put's mark; '' when none is recorded; since 7.616.00 its SSM parameter read for the
     #: request, ``model_choices.request_env``, ``unreadable;code=<code>`` when it cannot be read: ``_fable_retention``
@@ -204,6 +222,14 @@ class Settings:
     #: (7.614.00) The deployment's inference scope (``BEDROCK_INFERENCE_SCOPE``): under ``eu`` Fable is not offered at
     #: all, so its retention is never the reason.
     inference_scope: str = 'global'
+    #: (7.617.00) The Fable price record (``ENGINEERING_MODEL_PRICE_READ``: the deploy's Price List read, its SSM
+    #: parameter read for the request, ``model_choices.readiness_env``; ``unreadable;code=<code>`` when it cannot be
+    #: read; '' where the deployment has no price resource), its parameter's name
+    #: (``ENGINEERING_FABLE_PRICE_PARAMETER``), and ``-c engineeringModelPrices`` as the Agents API has it
+    #: (``ENGINEERING_MODEL_PRICES``): ``_fable_price``.
+    fable_price: str = ''
+    fable_price_parameter: str = ''
+    model_prices: str = ''
     #: (7.60.00) Today (UTC), which a fine-grained token's expiry is read against; None: the clock's.
     today: date | None = None
 
@@ -212,9 +238,10 @@ class Settings:
 
     def run_models(self) -> dict[str, str]:
         """The model each role's session asks Bedrock for: its card's, or on the native harness its model choice's
-        (``auto``: the card's); a role on Kiro keeps its card's, as before 7.58.00."""
-        return {role: bedrock_model(self.model_choices.get(role, ''), card) if role not in self.kiro_roles else card
-                for role, card in self.card_models.items()}
+        (``auto``: the card's), else what the judgement setting makes it run (7.617.00); a role on Kiro keeps its
+        card's, as before 7.58.00."""
+        return {role: bedrock_model(self.model_choices.get(role) or self.judgement_choices.get(role, ''), card)
+                if role not in self.kiro_roles else card for role, card in self.card_models.items()}
 
 
 class ReadinessPorts(Protocol):
@@ -997,6 +1024,241 @@ def _fable_retention(ctx: _Context) -> Check:
                  f'{_why(record)}', fix, MODELS_DOCS)
 
 
+#: (7.617.00) Where the deployment has no Fable price resource (no native role runs Fable).
+NO_FABLE_PRICE: Final = ('No role here runs Fable 5.2 on the native harness, so this deployment reads no Price List '
+                         'price for it.')
+#: (7.616.00) How a person runs the retention resource again (and, 7.617.00, the price read): one instruction, shared
+#: by the agreement fixes and the price's re-read.
+RERUN: Final = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+                'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
+#: (7.617.00) After a failure a new read can change: first that nothing has to be done, then how to read it sooner and
+#: everything else that value does (the retention resource, switched on, sets the mode and accepts Fable's agreement
+#: offer; its switch is one of its properties, so it holds only while every later deploy keeps it).
+PRICE_REREAD: Final = ('Nothing has to be done: the runtime keeps that price (a rise in the Price List since, which a '
+                       'failed read cannot see, is not counted), and the next release reads the price again. To '
+                       f'read it sooner, {RERUN}. That value also retries '
+                       'the Bedrock model agreements and runs the Fable retention resource again: with -c '
+                       "engineeringFableRetention on (the default) it sets the whole account's data retention in this "
+                       'region to aws_review where the mode reads inherit or default, which lets AWS review prompts '
+                       "and responses for abuse and keep Claude Fable 5.2's request data within AWS for up to 30 "
+                       'days, and under which Bedrock there invokes only models that support aws_review '
+                       '(docs/deployment.md, engineeringFableRetention), and then, where the mode reads aws_review, '
+                       "accepts Fable 5.2's agreement offer if it is not yet AVAILABLE. To have the retention "
+                       'resource only read the mode and the agreement, add -c engineeringFableRetention=false to that '
+                       'deploy and every later one; Fable 5.2 then runs only where the mode already reads aws_review '
+                       'and its agreement is AVAILABLE.')
+#: (7.617.00) After a failure a new read cannot change (``lasting``).
+PRICE_LASTING: Final = ('Nothing has to be done: a new read gives the same answer until the Price List or this '
+                        'release changes, and each new release reads it again. Meanwhile the runtime keeps that price; '
+                        "where this region lists a price (Amazon Bedrock's pricing page shows it: the global "
+                        'cross-region standard price, not the in-region one), it may be above it, '
+                        "so to count the region's list price, set it with -c engineeringModelPrices. That row then "
+                        'wins over every later read: remove it once the read works.')
+#: (7.617.00) Every lasting failure but no rows in the region and a partition the read does not know (``_asks_report``):
+#: the Price List answered what this release cannot read, which only its makers can look into and only the operator
+#: can see (voc-lead, ruling 3). The two exclusions are the handler's own words (fable_price.py ``parse_rows`` and
+#: ``_read``).
+PRICE_REPORT: Final = ("A lasting failure like this one means the Price List answered what this release cannot read, "
+                       "so one thing is asked: report it in the repository's issues (if one is already open for it, "
+                       "add to it) with VocProcessingStack's FablePriceRead output, which says why the read failed.")
+#: (7.617.00) The lasting fix where a report is asked: the report first, the one thing to do, then PRICE_LASTING's
+#: "nothing has to be done" as what is left beyond it (after "Nothing is refused for it.", the ask comes before
+#: any "nothing has to be done").
+PRICE_LASTING_REPORTED: Final = f'{PRICE_REPORT} Beyond that report, {PRICE_LASTING[0].lower()}{PRICE_LASTING[1:]}'
+#: (7.617.00) How the handler's why opens for a region with no Fable rows (fable_price.py ``parse_rows``), and how it
+#: ends for a partition the read does not know (``_read``): the two lasting failures that ask for no report. A test in
+#: test_fable_price.py holds both to the handler's own words.
+PRICE_NO_ROWS_WHY: Final = 'no Price List rows for '
+PRICE_PARTITION_WHY: Final = ' partition, where the read is not known'
+
+
+def _asks_report(read: PriceRead) -> bool:
+    """(7.617.00) Whether a failed read (each caller's precondition) asks the operator to report it
+    (``PRICE_REPORT``): a lasting failure but no rows in the region and a partition the read does not know (voc-lead,
+    ruling 3), wherever that failure is said."""
+    return read.lasting and not read.why.startswith(PRICE_NO_ROWS_WHY) and not read.why.endswith(PRICE_PARTITION_WHY)
+
+
+def _report_said(read: PriceRead) -> str:
+    """(7.617.00) ``PRICE_REPORT`` as a sentence to append, or nothing: for a failed read only (the callers'
+    branches)."""
+    return f' {PRICE_REPORT}' if _asks_report(read) else ''
+
+
+#: (7.617.00) A denied call: a re-read clears one made while the role's policy propagates, not one denied for good.
+PRICE_DENIED_WHY: Final = 'GetProducts: AccessDeniedException'
+PRICE_DENIED: Final = ('If that read is denied too, something denies pricing:GetProducts in us-east-1 to the price '
+                       "resource's role (VocProcessingStack): its policy, a service control policy or a permissions "
+                       'boundary. Allow it there, then read it again the same way.')
+#: (7.617.00) A record off its shape: edited by hand, written by an older release, or a defect of this one.
+PRICE_RECORD_OFF: Final = ('Nothing is refused for it. The record readiness reads does not have the shape this '
+                           "release reads. If the parameter was edited by hand, put VocProcessingStack's "
+                           'FablePriceRead output back as its value; if VocProcessingStack and VocApiStack run '
+                           'different releases, deploy both on the same release, the newer one. Otherwise it is a '
+                           "defect of this release: report it in the repository's issues with the FablePriceRead "
+                           'output.')
+#: (7.617.00) Where the deploy says what it read, and how to set a price of one's own.
+PRICE_NOTICE_SAID: Final = "VocProcessingStack's FablePriceNotice output from the last deploy says what it read."
+OWN_PRICE: Final = ('If the account pays a price of its own (a private or discounted one), deploy with '
+                    '-c engineeringModelPrices: the cost caps then count that row as given, even below the list price.')
+#: (7.617.00) What a pass says when the operator's row is below the Price List's read (ruling 1: the row wins; ruling
+#: 5 warns only of a failed read or a raised price, so this is said in a pass, never a warning a private price could
+#: not clear).
+ROW_BELOW_SAID: Final = ('That is right for a price the account pays (a private or discounted one); if it pays the '
+                         'list price, raise the row to it or remove it.')
+#: (7.617.00) A raise of a cache part alone: the cost caps count input and output tokens alone, so a warning would
+#: change nothing, and the pass says so (voc-lead's ruling 2 puts it in the pass).
+CACHE_ALONE_SAID: Final = ('The cost caps count input and output tokens alone, so they are unchanged, and nothing has '
+                           'to be done.')
+#: (7.617.00) A raised price's warning stays while a read finds it above the default; a row would freeze the price.
+RAISED_STAYS: Final = ("This warning stays until a read no longer finds input or output above the release's "
+                       'default (each new release reads it again); do not set a -c engineeringModelPrices row only to '
+                       'clear it: the row wins over every later read.')
+#: (7.617.00) What a pass says after a good read where the row is not below it: when the row can go (PRICE_LASTING
+#: offers a row to count the list price while the read fails).
+ROW_KEEP_SAID: Final = ('If the row was set only to count the list price while the read failed, the read works now: '
+                        "remove it, and the runtime counts the higher of the read and the release's default.")
+#: (7.617.00) What a person checks when the Agents API could not read the price record.
+PRICE_UNREADABLE_FIX: Final = ('Check that the parameter {parameter} exists (VocProcessingStack writes it where a '
+                               "native role runs Fable 5.2), that the Agents API's role has FableRetentionRecordPolicy "
+                               '(VocApiStack), or, after a throttle, a timeout or a malformed answer, wait a minute: '
+                               'it reads again within a minute.')
+#: (7.617.00) The price record's name where the Agents API is not told it.
+PRICE_RECORD_TEMPLATE: Final = '/[<prefix>-]voc/engineering-fable/price-read'
+#: How a price's parts read (the price resource's ``PART_SAID``, by caps.py's ``TokenPrice`` fields: a test holds the
+#: two equal).
+_PART_SAID: Final = (('input', 'input'), ('output', 'output'), ('cache_read', 'cache read'),
+                     ('cache_write', 'cache write'))
+#: The parts the cost caps count (caps.py ``token_usd``).
+_COUNTED_PARTS: Final = ('input', 'output')
+
+
+def _usd(price: Decimal) -> str:
+    """A price as the record and the notice say it: plain, no trailing zeros."""
+    return format(price.normalize(), 'f')
+
+
+def _price_said(price: TokenPrice) -> str:
+    """``input 8, output 40, cache read 0.2, cache write 10 USD per million tokens``."""
+    parts = ', '.join(f'{said} {_usd(getattr(price, name))}' for name, said in _PART_SAID)
+    return f'{parts} USD per million tokens'
+
+
+def _fable_price(ctx: _Context) -> Check:
+    """(7.617.00) What the runtime prices Fable 5.2 at, from the deploy's Price List read (the price record): advice,
+    never required and never a refusal (voc-lead, 12-18: a deploy and a run are never blocked by a price read). A
+    warning, where no ``-c engineeringModelPrices`` row sets Fable, when the read failed (the runtime then keeps the
+    higher of the last good read and the release's default; the fix reads it again only where a new read can change
+    it, and asks for a report on a lasting failure: ``_asks_report``) or raised input or output above the release's
+    default (a cache part raised alone passes, saying so); a warning, row or not, when the Agents API could not read the
+    record or it is off its shape, or when ``-c engineeringModelPrices`` is off its shape; it passes at the default,
+    where ``-c engineeringModelPrices`` sets Fable's price (that wins; the pass says a failed read and how the row
+    compares with the read: ``_fable_price_row``), under the eu scope (Fable not offered) and where no native role runs
+    Fable (no record)."""
+    settings, model = ctx.settings, BEDROCK_MODELS['fable']
+    record = settings.fable_price
+    if settings.inference_scope == 'eu':
+        return Check('fable_price', 'pass', f'{FABLE_NOT_OFFERED} No price is read for it.', '', MODELS_DOCS)
+    if code := unreadable_code(record):
+        return Check('fable_price', 'warn', f'The Agents API could not read the Fable 5.2 price record ({code}). The '
+                     'runtime prices Fable 5.2 from its own copy, taken at its last deploy (or at the '
+                     '-c engineeringModelPrices row where one sets Fable); nothing is refused for it.',
+                     PRICE_UNREADABLE_FIX.format(parameter=settings.fable_price_parameter or PRICE_RECORD_TEMPLATE),
+                     MODELS_DOCS)
+    try:
+        read, off = price_read(record), None
+    except ValueError as error:
+        read, off = None, error
+    if read is None and off is None:
+        return Check('fable_price', 'pass', NO_FABLE_PRICE, '', MODELS_DOCS)
+    try:
+        given = model_prices(settings.model_prices)
+    except RuntimeRefused as error:
+        return Check('fable_price', 'warn', f'-c engineeringModelPrices is off its shape ({error}), so the runtime '
+                     'cannot price runs by it.', 'Correct -c engineeringModelPrices and deploy again.', MODELS_DOCS)
+    set_here = model in json.loads(settings.model_prices) if settings.model_prices.strip() else False
+    if read is None:
+        # (the runtime reads its own copy of the record, ENGINEERING_MODEL_PRICE_READ, taken at its last deploy)
+        counted = (f'at that row ({_price_said(given.of(model))})' if set_here
+                   else "from its own copy of the record, taken at its last deploy (at the release's default if that "
+                        'copy is off its shape too)')
+        return Check('fable_price', 'warn', f'The Fable 5.2 price record readiness reads is off its shape ({off}); the '
+                     f'runtime prices Fable 5.2 {counted}.', PRICE_RECORD_OFF, MODELS_DOCS)
+    return _fable_price_read(read, model_prices(settings.model_prices, record).of(model), set_here=set_here)
+
+
+def _fable_price_row(read: PriceRead, priced: TokenPrice) -> Check:
+    """(7.617.00) ``_fable_price`` where ``-c engineeringModelPrices`` sets Fable (``priced``, voc-lead's ruling 1: it
+    wins): a pass, which says a failed read (and whether a good one is kept to compare the row with, with
+    ``PRICE_REPORT`` where ``_asks_report``), a read that holds no Fable price, and how the row compares with the Price
+    List's read (the last good one for a failed read) on the parts the cost caps count: below it, with the list price,
+    or not below it, and after a good read when the row can go."""
+    said = (f"-c engineeringModelPrices sets Fable 5.2's price here: the runtime prices it at that "
+            f"({_price_said(priced)}), not at the Price List's.")
+    listed = read.prices.get(BEDROCK_MODELS['fable'], {})
+    # (the counted parts, input and output, have one name in the record and in TokenPrice)
+    below = [f'{part} {_usd(listed[part])}' for part in _COUNTED_PARTS
+             if part in listed and getattr(priced, part) < listed[part]]
+    failed = read.status != PRICE_READ_OK
+    if not listed and failed:
+        return Check('fable_price', 'pass', f'{said} The last Price List read failed ({read.why}); no good read is '
+                     f'kept to compare the row with.{_report_said(read)}', '', MODELS_DOCS)
+    if not listed:
+        return Check('fable_price', 'pass', f'{said} The Price List read (published {read.published}) holds no Fable '
+                     '5.2 price to compare the row with.', '', MODELS_DOCS)
+    if failed:
+        said += (f' The last Price List read failed ({read.why}); the row is compared with the last good read.'
+                 f'{_report_said(read)}')
+    if below:
+        said += (f" The row is below the Price List's {', '.join(below)} USD per million tokens (published "
+                 f"{read.published}), so a run's cost cap, its flow's budget and, where it is on, the hard cap count "
+                 f'less than the list price. {ROW_BELOW_SAID}')
+    else:
+        said += (f" The row is not below the Price List's read (published {read.published}) on input or output."
+                 + ('' if failed else f' {ROW_KEEP_SAID}'))
+    return Check('fable_price', 'pass', said, '', MODELS_DOCS)
+
+
+def _fable_price_read(read: PriceRead, priced: TokenPrice, *, set_here: bool) -> Check:
+    """(7.617.00) ``_fable_price`` for a record read well: the operator's row (``set_here``), a failed read (a lasting
+    one asking for a report: ``_asks_report``), a good read that holds no Fable price, a raised price (a cache part
+    alone said in a pass) or the default; ``priced`` is what the runtime counts for Fable."""
+    model = BEDROCK_MODELS['fable']
+    if set_here:
+        return _fable_price_row(read, priced)
+    if read.status != PRICE_READ_OK:
+        kept = (f"the higher of the last good read (published {read.published}) and the release's default"
+                if read.prices.get(model) else "the release's default")
+        denied = f' {PRICE_DENIED}' if read.why == PRICE_DENIED_WHY else ''
+        lasting_fix = PRICE_LASTING_REPORTED if _asks_report(read) else PRICE_LASTING
+        again = lasting_fix if read.lasting else f'{PRICE_REREAD}{denied} {PRICE_NOTICE_SAID} {OWN_PRICE}'
+        return Check('fable_price', 'warn', f"Fable 5.2's Price List read in {read.region} failed at the price "
+                     f"resource's last run, a new release's deploy or a new retry value's ({read.why}), so the "
+                     f'runtime prices Fable 5.2 at {kept}: {_price_said(priced)}.',
+                     f'Nothing is refused for it. {again}', MODELS_DOCS)
+    if not read.prices.get(model):
+        # (a good read that holds no Fable price: only a hand edit that keeps the shape; as the row's pass says it)
+        return Check('fable_price', 'pass', f"Fable 5.2 is priced at the release's default ({_price_said(priced)}): "
+                     f'the Price List read in {read.region} (published {read.published}) holds no Fable 5.2 price.',
+                     '', MODELS_DOCS)
+    default = DEFAULT_TOKEN_PRICES[model]
+    above = [name for name, _ in _PART_SAID if getattr(priced, name) > getattr(default, name)]
+    if above:
+        raised = ', '.join(f'{part_said} {_usd(getattr(priced, name))} (default {_usd(getattr(default, name))})'
+                           for name, part_said in _PART_SAID if name in above)
+        said = (f"Fable 5.2's Price List price in {read.region} (published {read.published}) is above the release's "
+                f'default, so the runtime prices Fable 5.2 at it: {raised} USD per million tokens.')
+        if not any(name in above for name in _COUNTED_PARTS):
+            # (a cache part alone: the caps are unchanged, so it is said in the pass, never a warning: ruling 2)
+            return Check('fable_price', 'pass', f'{said} {CACHE_ALONE_SAID}', '', MODELS_DOCS)
+        return Check('fable_price', 'warn', f"{said} Runs on Fable 5.2 reach their cost cap, their flow's budget "
+                     "and, where it is on, the hard cap sooner.", "Nothing has to be done: a run's cost cap, its "
+                     "flow's budget and, where it is on, the hard cap count the higher price, as they are meant to. "
+                     f'{RAISED_STAYS} {OWN_PRICE}', MODELS_DOCS)
+    return Check('fable_price', 'pass', f"Fable 5.2 is priced at the release's default ({_price_said(priced)}): its "
+                 f'Price List price in {read.region} (published {read.published}) is not above it.', '', MODELS_DOCS)
+
+
 #: What a person does about a model's access: the console, and the Settings page that shows each model's access,
 #: named only where a model the fix names is one of ``ALLOWED_MODELS`` ((7.616.00) the models Administration → AI
 #: models' access notice and "Test all models" show: shared/model_capacity.py ``capacity_overview``; Fable 5.2, the
@@ -1018,8 +1280,6 @@ AGREEMENT_PENDING: Final = 'PENDING'
 #: resource then only reads it).
 AGREEMENT_PENDING_FIX: Final = ("Bedrock has not finished Fable 5.2's model agreement, which may take a few minutes; "
                                 'open this check again (still PENDING later: Model access in the Bedrock console).')
-RERUN: Final = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
-                'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
 AGREEMENT_FIX: Final = (f"Accept Fable 5.2's model agreement in the Bedrock console (Model access), or {RERUN}: the "
                         "retention resource accepts it while the mode reads aws_review (VocProcessingStack's "
                         'FableRetentionNotice says what it did).')
@@ -1188,7 +1448,9 @@ def _kiro_models(ctx: _Context, on_kiro: list[str]) -> str:
 
 def _kiro_named(settings: Settings, role: str) -> str:
     choice, card = settings.model_choices.get(role, ''), settings.card_models.get(role, '')
-    model = kiro_model(choice, chosen=True) if choice else kiro_model(card)
+    # (7.617.00) a role's own choice, else the listed Fable the judgement setting makes a seat run, else the card's
+    seat = settings.judgement_kiro.get(role, '')
+    model = kiro_model(choice, chosen=True) if choice else seat or kiro_model(card)
     return f'{role} {model}' if model else f'{role} none ({card or "no model"} has no Kiro name: choose a Kiro model)'
 
 
@@ -1249,7 +1511,7 @@ _CHECKS: Final[Mapping[str, Callable[[_Context], Check]]] = {
     'ci_protection': _ci_protection, 'image': _image, 'pack': _pack, 'tenets': _tenets,
     'issues_source': _issues_source, 'issue_label': _issue_label, 'dial': _dial, 'budget': _budget,
     'hard_cap': _hard_cap, 'bedrock_models': _bedrock_models, 'fable_retention': _fable_retention,
-    'agentcore_quota': _agentcore_quota,
+    'fable_price': _fable_price, 'agentcore_quota': _agentcore_quota,
     'memory_setting': _memory_setting, 'network': _network, 'sandbox': _sandbox, 'kiro': _kiro,
     'session_storage': _session_storage,
 }

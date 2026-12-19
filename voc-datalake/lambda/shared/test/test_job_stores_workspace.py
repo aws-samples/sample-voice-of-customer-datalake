@@ -21,7 +21,6 @@ from agents import plan_waits, principal
 from shared import assist_jobs, job_notices, jobs
 from shared.exceptions import ServiceError
 from shared.project_keys import (
-    AGENT_RUNS_STORE,
     PROJECT_JOB_WORK_STORE,
     NotPerWorkspaceError,
     job_status_pk,
@@ -388,5 +387,3 @@ def test_an_agent_run_in_a_workspace_carries_its_claim():
 def test_the_work_refusals_name_their_stores():
     with pytest.raises(NotPerWorkspaceError, match='Project job work is not per workspace yet'):
         require_deployment(A, PROJECT_JOB_WORK_STORE)
-    with pytest.raises(NotPerWorkspaceError, match='Agent runs is not per workspace yet'):
-        require_deployment(A, AGENT_RUNS_STORE)

@@ -56,6 +56,7 @@ from shared.converse import ConverseResult, answering_model, converse_chain, con
 from shared.decision_records import DECISION_DOCUMENT_TYPE
 from shared.delete_audit import delete_target, record_delete, record_delete_once
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
+from shared.document_feedback import document_feedback_filters
 from shared.document_history import (
     delete_document_revisions,
     edit_document,
@@ -1944,12 +1945,6 @@ def ensure_research_feedback(research_config: dict, *, workspace: WorkspaceScope
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
 
-DOCUMENT_NO_FEEDBACK_MESSAGE = (
-    'No feedback data found for the given filters: import reviews first, or ground the document in personas or '
-    'documents too'
-)
-
-
 def _selected(items: Iterable[Mapping[str, Any]], prefixes: tuple[str, ...], id_key: str, selected: object) -> bool:
     """Whether ``items`` hold an artifact of ``prefixes`` the request reads: one of ``selected`` when it names any,
     else any (the generator's ``_persona_context`` and ``_selected_reference_docs``)."""
@@ -1981,27 +1976,22 @@ def ensure_document_feedback(doc_config: Mapping[str, Any], project_items: Itera
     The document job never refused an empty read: it wrote its document from no review at all, the brief-only document
     the owner's P3-1 ruling refuses. So when ``data_sources`` keeps the feedback on (its default) and the job would read
     nothing else (:func:`document_has_other_evidence`: a persona or a reference document present, not only asked for),
-    the route reads with exactly the filters the job builds (jobs/document_generator/handler.py ``_feedback_context``:
-    ``feedback_sources``, ``feedback_categories``, ``days``, ``date_basis`` and the captured category scope), in
+    the route reads with exactly the filters the job reads (both from shared/document_feedback.py
+    ``document_feedback_filters``: ``feedback_sources``, ``feedback_categories``, ``days``, ``date_basis`` and the
+    captured category scope), in
     ``workspace``, stopping at the first match (``feedback_exists``: never the whole sampled pool; a read it could not
     finish counts as a match, as for personas and research), and answers 400 with the import to make before a job row
     exists or the generator is invoked. A document with other evidence, or with the feedback off, is not read here.
-    ``days`` is the window the route stored (``validate_days``, as research's), so the read and the job read one.
+    ``days`` is the window the route stored (``validate_days``, as research's; Pursue stores its integer
+    ``PURSUE_FEEDBACK_DAYS``), and the job bounds it the same way, so the read and the job read one.
     """
     data_sources = doc_config.get('data_sources')
     sources = data_sources if isinstance(data_sources, Mapping) else {}
     if sources.get('feedback', True) is False or document_has_other_evidence(doc_config, project_items):
         return
-    filters = {
-        'sources': doc_config.get('feedback_sources') or [],
-        'categories': doc_config.get('feedback_categories') or [],
-        'days': validate_days(doc_config.get('days'), default=30),
-        'date_basis': validate_date_basis(doc_config.get('date_basis')),
-        category_access.SCOPE_CONFIG_KEY: doc_config.get(category_access.SCOPE_CONFIG_KEY),
-    }
-    if not feedback_exists(filters, workspace=workspace):
+    if not feedback_exists(document_feedback_filters(doc_config), workspace=workspace):
         logger.warning("[DOCUMENT] No feedback data found for filters")
-        raise ValidationError(DOCUMENT_NO_FEEDBACK_MESSAGE)
+        raise ValidationError(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)
 
 
 def _format_persona_feedback(feedback_items: list[dict], *, workspace: WorkspaceScope | None) -> tuple[str, str]:

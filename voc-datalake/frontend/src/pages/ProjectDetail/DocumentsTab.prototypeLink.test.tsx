@@ -218,12 +218,17 @@ describe('document pane height', () => {
    * whole generated application previewed in ~430px whether the monitor was 900px or
    * 1440px tall.
    */
-  // A height, not a minimum: as a minimum, the xl grid stretched the pane (and the prototype's frame, so its own
-  // viewport) to a long documents list's height, below the page's visible area. Below lg the pane grows with the
-  // panels stacked under the frame (a phone's frame was an iframe's default 150 px).
-  it('gives a prototype 70% of the viewport, as its height, rather than a fixed 500px', () => {
+  // 7.617.00 (the owner's priority-0 bug): a 70vh pane left the frame what its title, notices and actions did not take
+  // (a 938×214 strip on a 772 px tall window). The pane now grows with its content, at least 70vh, and from lg the
+  // frame's row holds a height of its own, so the xl grid stretching the pane to a long documents list never stretches
+  // the frame (its own viewport stays in view once the page is scrolled to it).
+  it('gives a prototype at least 70% of the viewport and its frame\'s row a height of its own from lg', () => {
     renderTab(prototypeDoc(signedUrl(Date.now() + HOUR_MS, 'sig-1')))
-    expect(screen.getByTestId('document-detail-pane')).toHaveClass('lg:h-[70vh]', 'min-h-[70vh]')
+    const pane = screen.getByTestId('document-detail-pane')
+    expect(pane).toHaveClass('min-h-[70vh]')
+    expect(pane).not.toHaveClass('lg:h-[70vh]')
+    expect(pane.querySelector('iframe')?.parentElement?.parentElement).toHaveClass('lg:flex-none',
+      'lg:h-[min(calc(100vh-10rem),900px)]')
   })
 
   it('leaves prose documents on the shorter pane, where extra height is only whitespace', async () => {

@@ -24,6 +24,9 @@ Rows (``voc-agents``):
          a plan adds 1 in the SAME transaction as its rows, on the condition ``active < MAX_ACTIVE_PLANS``
          (so concurrent approvals can never pass the cap); every terminal transition of a plan whose
          META has ``holds_slot`` subtracts 1 in the same transaction as that transition.
+- listed ``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{plan_id}`` (W6, 7.617.00): a plan approved in a workspace, put in its
+         create's transaction, so that workspace's export and hard delete find it (``registry_row``); each checks
+         the plan's META names that workspace before it reads or writes any of its rows (``in_workspace``).
 
 Every transition is a conditional write on the row's current status, so the API (cancel,
 approve, decline) and the runtime (start, record, finish) can never write over each other.
@@ -53,13 +56,18 @@ from shared.exceptions import ServiceError
 from shared.logging import logger
 from shared.memory_policy import redact_personal_data
 from shared.plan_canonical import canonical_json
-from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES
+from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES, is_plan_id
 from shared.timestamps import parse_iso
+from shared.ws_repo import WORKSPACE_FIELD, agent_registry_pk, scope_from_message
 
 STEP_SK_PREFIX: Final = 'STEP#'
 EVENT_SK_PREFIX: Final = 'EVT#'
 CALLER_INDEX_PREFIX: Final = 'PLANS#'
 CAP_PREFIX: Final = 'PLANCAP#'
+#: A plan's own partition key's prefix (``plan_key``).
+PLAN_PK_PREFIX: Final = 'PLAN#'
+#: A plan's sort key in its workspace's agents registry (``registry_row``): the same prefix.
+REGISTRY_SK_PREFIX: Final = PLAN_PK_PREFIX
 # Plans one user may have approved and not yet finished at once (a 409 beyond that).
 MAX_ACTIVE_PLANS: Final = 3
 
@@ -191,6 +199,43 @@ def _cap_refused(exc: ClientError) -> bool:
     return cancellation_codes(exc)[:1] == [CONDITION_FAILED]
 
 
+def registry_row(approval_workspace: str, plan_id: str, stamp: str) -> dict[str, Any]:
+    """The plan's row in its workspace's agents registry (W6, 7.617.00: ``WS#{ws}#AGENT_REGISTRY`` /
+    ``PLAN#{plan_id}``), put create-only with its plan, so the workspace's export and hard delete find its plans."""
+    scope = scope_from_message({WORKSPACE_FIELD: approval_workspace})
+    return {'pk': agent_registry_pk(scope), 'sk': f'{REGISTRY_SK_PREFIX}{plan_id}', 'plan_id': plan_id,
+            'created_at': stamp}
+
+
+def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
+    """Whether a plan's ``META`` names workspace ``ws`` (W6): the one check the workspace's export and hard delete make
+    before reading or writing any row of a plan its registry lists (``PLAN#*`` is every workspace's and the
+    deployment's), so a row naming another workspace's plan, or one naming none, leaves that plan whole and unread."""
+    return meta is not None and bool(ws) and meta.get('workspace_id') == ws
+
+
+#: (W6b) The mark the plans' registry backfill writes at the end of a full ``--apply``
+#: (scripts/workspaces/plans_registry_backfill.py): until it exists, plans approved in a workspace before 7.617.00 may
+#: be in no registry, and the workspace's export and hard delete say so. In the plans' own key space (``PLAN#``, no
+#: plan id's shape, and no ``META``), so the roles that read plans read it.
+BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'}
+
+
+def backfill_done(table: Any) -> bool:
+    """Whether the plans' registry backfill has run to its end on this deployment (``BACKFILL_MARK``)."""
+    return _get(table, BACKFILL_MARK, 'read the plans backfill mark') is not None
+
+
+def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:
+    """The ``META`` of the plan a registry row of workspace ``ws`` names, read strongly consistent, only when it names
+    ``ws`` (``in_workspace``), else None: a malformed id is never read. The export and the hard delete call this
+    before any other read or write of the plan's rows."""
+    if not is_plan_id(plan_id):
+        return None
+    meta = get_meta(table, str(plan_id))
+    return meta if in_workspace(meta, ws) else None
+
+
 def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conversation_id: str | None,
                 now: datetime, approval_workspace: str | None = None) -> dict:
     """Store an approved plan and its steps in one transaction that also takes one of the approver's
@@ -212,6 +257,8 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     if approval_workspace:
         meta['workspace_id'] = approval_workspace
     rows = [meta, *(_step_row(plan_id, index, step) for index, step in enumerate(plan['steps']))]
+    if approval_workspace:
+        rows.append(registry_row(approval_workspace, plan_id, stamp))
     try:
         table.meta.client.transact_write_items(TransactItems=[_take_slot(table, approver.sub, stamp), *(
             {'Put': {'TableName': table.name, 'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}

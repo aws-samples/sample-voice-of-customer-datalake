@@ -6,11 +6,14 @@
  * writing those partitions (engineering-runtime-grants.ts denyHardCapWrites).
  */
 import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { statementsByRole, type IamStatement } from '../test-support/iam-statements';
+import { byCodeUnit } from '../utils/compare';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
   CONNECTIONS_PARTITIONS, HARD_CAP_DENY_SID, HARD_CAP_PARTITION, ISSUE_TRIAGE_DENY_SID, ISSUE_TRIAGE_PARTITIONS,
+  KIRO_LISTING_DENY_SID, KIRO_LISTING_PARTITIONS,
 } from './engineering-runtime-grants';
 
 const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
@@ -81,5 +84,88 @@ describe('an issue\'s trusted triage rows in voc-agents (7.50.00)', () => {
       ['dynamodb:PutItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } }],
     ]);
     expect(statements.some((statement) => statement.Sid === ISSUE_TRIAGE_DENY_SID)).toBe(false);
+  });
+});
+
+/** A resource of a synthesized stack, as far as these checks read it: its type, statements and attached roles. */
+const ResourceSchema = z.object({
+  Type: z.string(),
+  Properties: z.object({
+    PolicyDocument: z.object({ Statement: z.array(z.custom<IamStatement>()) }).optional(),
+    Roles: z.array(z.unknown()).optional(),
+  }).optional(),
+});
+const TemplateSchema = z.object({ Resources: z.record(z.string(), ResourceSchema) });
+type PolicyResource = z.infer<typeof ResourceSchema>;
+
+/** The policy resources of `stack`, by logical id. */
+function policiesOf(stack: string): [string, PolicyResource][] {
+  const { Resources: resources } = TemplateSchema.parse(synthed.template(stack));
+  return Object.entries(resources).filter(([, resource]) => /^AWS::IAM::(Policy|ManagedPolicy)$/.test(resource.Type));
+}
+
+const refsOf = (roles: unknown[] | undefined): string[] => (roles ?? []).map((role) => JSON.stringify(role));
+
+/** Whether the writer `key` (statementsByRole's `<stack>/<policy id>`) is denied KIRO_LISTING#* writes: by a
+ *  statement of its own, or by a policy of its stack holding the Deny attached to the same role. */
+function deniesKiroListings(key: string, statements: IamStatement[]): boolean {
+  if (statements.some((statement) => statement.Sid === KIRO_LISTING_DENY_SID)) return true;
+  const [stack = '', prefix = ''] = key.split(/\/(.*)/s);
+  const policies = policiesOf(stack);
+  const roles = policies.filter(([id]) => id.startsWith(prefix)).flatMap(([, policy]) => refsOf(policy.Properties?.Roles));
+  return policies.some(([, policy]) => (policy.Properties?.PolicyDocument?.Statement ?? [])
+    .some((statement) => statement.Sid === KIRO_LISTING_DENY_SID
+      && statement.Effect === 'Deny'
+      && JSON.stringify(statement.Condition) === JSON.stringify({
+        'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [KIRO_LISTING_PARTITIONS] } }))
+    && refsOf(policy.Properties?.Roles).some((role) => roles.includes(role)));
+}
+
+/** Whether the voc-agents writer `key` is among the writers and denied KIRO_LISTING#* writes. */
+function writerDeniedKiroListings(key: string): boolean {
+  const found = byRole.find(([role]) => role === key);
+  return found !== undefined && deniesKiroListings(...found);
+}
+
+describe('a Kiro key\'s models listings in voc-agents (7.617.00)', () => {
+  it('denies the Agents API\'s role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocApiStack/AgentsLambdaRole')).toBe(true);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('denies the agents\' conductor\'s role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/AgentRuntimeAgentConductorRole')).toBe(true);
+  });
+
+  it('denies the agents\' nodes\' role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/AgentRuntimeAgentNodesRole')).toBe(true);
+  });
+
+  it('denies the persona panel\'s role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/AgentRuntimeAgentPersonaPanelRole')).toBe(true);
+  });
+
+  it('denies the heartbeat\'s role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/AgentRuntimeAgentHeartbeatRole')).toBe(true);
+  });
+
+  it('denies the retention\'s people fields policy every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/RetentionWorkerRetentionPeopleFieldsPolicy')).toBe(true);
+  });
+
+  it('denies the retention\'s engineering policy every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy')).toBe(true);
+  });
+
+  it('names every voc-agents writer but the engineering runtime above', () => {
+    expect(triageOthers.map(([role]) => role).sort(byCodeUnit)).toStrictEqual([
+      'VocApiStack/AgentsLambdaRole', 'VocProcessingStack/AgentRuntimeAgentConductorRole',
+      'VocProcessingStack/AgentRuntimeAgentHeartbeatRole', 'VocProcessingStack/AgentRuntimeAgentNodesRole',
+      'VocProcessingStack/AgentRuntimeAgentPersonaPanelRole', 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy',
+      'VocProcessingStack/RetentionWorkerRetentionPeopleFieldsPolicy']);
+  });
+
+  it('leaves the engineering runtime, their one writer, without the Deny', () => {
+    const [role, statements] = byRole.find(([name]) => name.includes(TRIAGE_WRITER)) ?? ['', []];
+    expect(deniesKiroListings(role, statements)).toBe(false);
   });
 });

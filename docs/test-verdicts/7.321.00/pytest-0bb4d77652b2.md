@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-digest: e61975804d6a4049ef64eede1fb1caf1c7f1384c2d68cd9ad32398c5dfd9c80f
+digest: 33092a239e596edcd0f5448d353281a310b383384acaa64a0ced1e9a1e7b956a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: e25cf6149
+tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
 checks:
   tests_item: true
   real_path: true
@@ -44,21 +44,21 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A workspace's reference reads get no tokens (7.313.00's rule put back). In the scratch tree:.
+A workspace's reference reads get no tokens.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1546,7 +1546,7 @@
- def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
-     """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
-     ``_workspace_tokens``), or the deployment's secret, never the other's."""
--    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
-+    return _read_integration_secret() if workspace is None or strict is not None else _workspace_tokens(workspace, strict=strict)
- 
- 
- def _updated_tokens(stored: dict, body: dict) -> dict:
+@@ -2163,7 +2163,7 @@
+     reads them leniently, as the view does."""
+     uses_tokens = isinstance(kind, str) and kind in design_references.TOKEN_KINDS
+     if kind is None:
+-        secrets = _design_tokens(workspace)
++        secrets = {}  # voc-eval break
+     else:
+         secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
+     return design_references.ProcessDeps(
 ```
 
 ## Red
@@ -66,12 +66,13 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py F          [100%]
-voc-datalake/lambda/api/test/test_design_objects_workspace.py:440: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-voc-datalake/lambda/api/settings_handler.py:2165: in _reference_deps
-voc-datalake/lambda/api/settings_handler.py:1549: in _design_tokens
-E   Failed: a workspace read the deployment's tokens
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:441: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
+E   AssertionError: assert ({}, Workspac...2Y4A5B6C7D8')) == ({'figma_toke...2Y4A5B6C7D8'))
+E     
+E     At index 0 diff: {} != {'figma_token': 'a-figma'}
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-========================= 1 failed, 1 warning in 1.50s =========================
+========================= 1 failed, 1 warning in 1.29s =========================
 ```
 
 ## Green
@@ -81,19 +82,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 1.18s =========================
+========================= 1 passed, 1 warning in 1.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 1.30s =========================
+========================= 1 passed, 1 warning in 1.24s =========================
 ```
 
 ## Reasons
@@ -113,3 +114,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.321.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 091c182f at 1745a8fdfcb99795c833856f5bb036d979acc1d7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. Red at the test's own `pytest.fail` (in the test, or in the lambda it defines and hands the product), as the earlier accepted verdict was.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4 with W1a in the tree): The earlier Break (the deployment's secret read) now stops at the test's own guard inside the product call, so it is the same rule's other half: no tokens. The Red and Green above are this run's; the Item, Command and Reasons are the earlier verdict's, which still hold.

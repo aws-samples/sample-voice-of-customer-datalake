@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_document_never_reads_the_boards_even_when_asked
-digest: 06913d93fdd839fb66d0c20ff4c37501d6d80c29c2ff47ceca17571a8c8daaaf
+digest: 56dc8ed5f8b66b2881e9b26fa114ec0d23eead4a66402ae44780371a4cdd2785
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A workspace's document reads the boards' requests when its config asks.
+A workspace's document carries the boards' requests its config asks for into its prompts and derivation.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datalake/lambda/jobs/document_generator/handler.py
 --- a/voc-datalake/lambda/jobs/document_generator/handler.py
 +++ b/voc-datalake/lambda/jobs/document_generator/handler.py
-@@ -294,7 +294,7 @@
-     workspace path yet), so a workspace's document never reads them, even when its config asks: the route refuses
-     the flag there (``NOT_IN_WORKSPACE_MESSAGE``), and a job that carries it anyway is generated without them, logged.
-     """
--    if workspace is None:
-+    if True:
+@@ -336,7 +336,7 @@
          return document_context(doc_config)
      if document_wants_feature_requests(doc_config):
          logger.warning('[DOCUMENT] Feedback board requests are not read in a workspace; generating without them')
+-    return NO_FEATURE_REQUESTS
++    return FeatureRequestContext(section='\n\nFR: the config asked for them', ids=('fr_1',))  # voc-eval break
+ 
+ 
+ def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
 ```
 
 ## Red
@@ -52,17 +52,19 @@ diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py F [100%]
-voc-datalake/lambda/shared/jobs.py:479: in wrapper
-voc-datalake/lambda/jobs/document_generator/handler.py:2036: in handle_job
-voc-datalake/lambda/jobs/document_generator/handler.py:214: in _chain_inputs
-voc-datalake/lambda/jobs/document_generator/handler.py:257: in _gather_context
-voc-datalake/lambda/jobs/document_generator/handler.py:298: in _board_requests
-voc-datalake/lambda/shared/feature_request_context.py:222: in document_context
-voc-datalake/lambda/shared/feature_request_context.py:199: in feature_request_context
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1176: in __call__
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1180: in _mock_call
-E   AssertionError: board requests read
+voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:297: in test_a_workspaces_document_never_reads_the_boards_even_when_asked
+E   AssertionError: assert 'FR:' not in 'You are a p...in Markdown.'
+E     
+E     'FR:' is contained here:
+E       EDBACK:
+E       
+E       
+E       FR: the config asked for them
+E     ? +++...
+E     
+E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_document_never_reads_the_boards_even_when_asked
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -72,22 +74,20 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -102,3 +102,5 @@ voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.220.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier Break (the boards read) now stops at the test's own read guard inside the product call, before its asserts, so the Break is the same rule's other half, the requests reaching the prompts.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

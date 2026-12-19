@@ -148,8 +148,8 @@ class RouteCase:
     #: refusal's own message, as ``module.NAME`` of its constant; check 4 expects exactly it, so no other 4xx of the
     #: same code (a validation, a missing schedule) passes for the refusal.
     refusal: str = ''
-    #: The refusal's machine-readable ``code`` beside its message, for one that answers with one (agents_handler.py
-    #: ``RUNS_NOT_IN_WORKSPACE_CODE``, 7.80.00); check 4 then expects exactly both. Only with ``refusal``.
+    #: The refusal's machine-readable ``code`` beside its message, for one that answers with one; check 4 then
+    #: expects exactly both. Only with ``refusal``.
     refusal_code: str = ''
     #: For a route refused without a workspace (``status_without_a_workspace``): that refusal's message, as
     #: ``module.NAME``, and its ``code``; check 3 then expects exactly them, and no row of any place (the deployment's
@@ -895,12 +895,6 @@ _AGENT_IDS = {
 }
 #: Without the header the agents are the deployment's, as before (shared/request_workspace.py).
 _DEPLOYMENT_AGENTS = "the deployment as before: its own agents and workflows, no workspace's (shared/request_workspace.py)"
-#: Inside a workspace an agent is kept and edited, never turned on or run yet (owner decision, 3g3-a): enable, Run
-#: now, cancel and decision find the agent or run, then answer 409; without the header they act as before.
-_RUNS_REFUSED = 409
-#: Its message (check 4 expects exactly it): no run starts in a workspace yet.
-_RUNS_REFUSAL = 'agents_handler.RUNS_NOT_IN_WORKSPACE'
-_RUNS_REFUSAL_CODE = 'runs_not_in_workspace'   # (agents_handler.RUNS_NOT_IN_WORKSPACE_CODE)
 
 
 def _agent_case(names: tuple[str, ...], **kwargs: Any) -> RouteCase:
@@ -2159,19 +2153,18 @@ CASES: dict[tuple[str, str], RouteCase] = {
         deployment_admins_without_a_workspace=True),
     **{('agents_handler.py', route): _agent_case(('agent_id',), deployment_admins_without_a_workspace=True)
        for route in ('DELETE /agents/<agent_id>', 'POST /agents/<agent_id>/disable')},
-    # Found in the workspace, then refused (no run starts there yet); the deployment's agent is turned on and run.
+    # W1 (7.617.00): turned on, run, cancelled and decided inside A, in A's keys (the heartbeat's registry row of A,
+    # shared/agents_on.py, names A in its sort key); a run's start names A to its state machine. Without the header the
+    # deployment's agent, as before.
     ('agents_handler.py', 'POST /agents/<agent_id>/enable'): _agent_case(
-        ('agent_id',), ok_status=_RUNS_REFUSED, refusal=_RUNS_REFUSAL, refusal_code=_RUNS_REFUSAL_CODE, status_without_a_workspace=200,
-        deployment_admins_without_a_workspace=True),
+        ('agent_id',), deployment_admins_without_a_workspace=True),
     ('agents_handler.py', 'POST /agents/<agent_id>/run'): _agent_case(
-        ('agent_id',), ok_status=_RUNS_REFUSED, refusal=_RUNS_REFUSAL, refusal_code=_RUNS_REFUSAL_CODE, status_without_a_workspace=202,
-        deployment_admins_without_a_workspace=True),
+        ('agent_id',), ok_status=202, payload_names_a='stepfunctions', deployment_admins_without_a_workspace=True),
     ('agents_handler.py', 'POST /agents/<agent_id>/runs/<run_id>/cancel'): _agent_case(
-        ('agent_id', 'run_id'), rename={'run_id': 'queued_id'}, ok_status=_RUNS_REFUSED, refusal=_RUNS_REFUSAL, refusal_code=_RUNS_REFUSAL_CODE,
-        status_without_a_workspace=200, deployment_admins_without_a_workspace=True),
+        ('agent_id', 'run_id'), rename={'run_id': 'queued_id'}, deployment_admins_without_a_workspace=True),
     ('agents_handler.py', 'POST /agents/<agent_id>/runs/<run_id>/decision'): _agent_case(
         ('agent_id', 'run_id'), body={'decision': 'stop'}, literals={'stop': 'a decision, the same everywhere'},
-        ok_status=_RUNS_REFUSED, refusal=_RUNS_REFUSAL, refusal_code=_RUNS_REFUSAL_CODE, status_without_a_workspace=200, deployment_admins_without_a_workspace=True),
+        deployment_admins_without_a_workspace=True),
     # An automation's pause needs one that is on: none is in a workspace, nor the deployment's copy (409 both ways).
     ('agents_engineering_registry_routes.py', 'POST /agents/<agent_id>/pause'): _agent_case(
         ('agent_id',), ok_status=409, refusal='shared.agents_store.NOT_ON', deployment_admins_without_a_workspace=True),

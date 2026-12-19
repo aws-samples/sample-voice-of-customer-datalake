@@ -141,13 +141,17 @@ function recordStatements(template: Template): { agentsApi: boolean; statement: 
     .map((statement) => ({ agentsApi: /AgentsLambdaRole/.test(roles), statement })));
 }
 
-/** (7.616.00) The one statement naming the record `name`: the Agents API role's GetParameter on its exact ARN. */
-function recordGrant(name: string): { agentsApi: boolean; statement: unknown } {
+/** (7.616.00) The one statement naming the record `name`: the Agents API role's GetParameter on its exact ARN, and on
+ *  (7.617.00) the Fable price record's beside it (`price`, engineering-fable-price.ts: readiness reads it), never a
+ *  wildcard. */
+function recordGrant(name: string, price: string): { agentsApi: boolean; statement: unknown } {
+  const arn = (parameter: string): unknown => ({
+    'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:ssm:us-east-1:111111111111:parameter${parameter}`]],
+  });
   return {
     agentsApi: true,
     statement: expect.objectContaining({
-      Effect: 'Allow', Action: 'ssm:GetParameter',
-      Resource: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:ssm:us-east-1:111111111111:parameter${name}`]] },
+      Effect: 'Allow', Action: 'ssm:GetParameter', Resource: [arn(name), arn(price)],
     }),
   };
 }
@@ -284,7 +288,8 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
   it('grants the Agents API GetParameter on that ARN alone, and no other role in VocApiStack anything on it', () => {
     // (every statement in VocApiStack whose resource names the record: the Agents API's role's one GetParameter, its
     // resource the exact ARN, so no wildcard)
-    expect(recordStatements(apiTemplate())).toStrictEqual([recordGrant(FABLE_RETENTION_PARAMETER)]);
+    expect(recordStatements(apiTemplate())).toStrictEqual([recordGrant(FABLE_RETENTION_PARAMETER,
+      '/voc/engineering-fable/price-read')]);
   });
 
   it('names and grants a prefixed deployment\'s own record alone', () => {
@@ -292,7 +297,7 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     const prefixed = Template.fromStack(buildApiStack({ engineeringAgents: true }, [], 'b'));
     const name = '/b-voc/engineering-fable/retention-mode';
     expect(serviceEnvironment(prefixed, 'voc-agents-api').ENGINEERING_FABLE_RETENTION_PARAMETER).toBe(name);
-    expect(recordStatements(prefixed)).toStrictEqual([recordGrant(name)]);
+    expect(recordStatements(prefixed)).toStrictEqual([recordGrant(name, '/b-voc/engineering-fable/price-read')]);
   });
 
   it('tells the Agents API the deployment is switched off, so readiness does not warn of the mode', () => {

@@ -81,6 +81,7 @@ from jobs.workspace_delete.sweeps import (
     listed_left,
     memory_pages,
     partition_has_rows,
+    plans_left,
     unthrottled,
 )
 from jobs.workspace_export.pages import items
@@ -288,6 +289,11 @@ class DeleteRun:
             # Context.engineering_agents), with the engineering agents only.
             engineering_agents=resource.Table(AGENTS_TABLE) if ENGINEERING_TABLE and AGENTS_TABLE else None,
             engineering_parameter_prefix=ENGINEERING_PARAMETER_PREFIX,
+            # voc-agents itself for the heartbeat's registry row of the workspace (sweeps.py Context.agents_on, W6).
+            agents_on=resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None,
+            # voc-agents itself for the plans its registry lists, each only once its META names this workspace
+            # (sweeps.py Context.plans, W6).
+            plans=resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None,
             engineering_token_prefix=ENGINEERING_TOKEN_PARAMETER_PREFIX,
             counts=run.counts,
             time_left=lambda: has_time_left(context, TIME_RESERVE_MS))
@@ -641,6 +647,7 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('import_objects', _objects_left('import_objects')),
     ('engineering', engineering_left),
     ('engineering_agents', engineering_agents_left),
+    ('plans', lambda run, start: plans_left(run.ctx, start)),
     ('docshares', _review_links_left),
     ('projects', _projects_left),
     ('persona_library', _library_left),

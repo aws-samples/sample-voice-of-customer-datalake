@@ -47,9 +47,9 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from agents.heartbeat import engineering, issues
+from shared import agents_on, workflow_schema
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
-from shared import workflow_schema
 from shared.agent_runs_scope import runs_in_scope, runs_workspace
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource
@@ -73,7 +73,7 @@ from shared.scheduled_runs import recorded_run
 from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import parse_iso
 from shared.warm_init import warm_at_init
-from shared.ws_repo import WorkspaceScope, date_pk, metric_pk
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, date_pk, metric_pk, scope_from_message
 
 FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
@@ -631,6 +631,7 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
         metrics.add_metric(name='AgentHeartbeatDefaultPassSkipped', unit='Count', value=1)
     for workspace in scopes:
         _tick_scope(table, context, now, workspace, outcomes, moved=default is not None)
+    _walk_registry(table, context, now, outcomes, walked=default)
     started = outcomes.get('started', 0)
     metrics.add_metric(name='AgentRunsStarted', unit='Count', value=started)
     if outcomes.get('error'):
@@ -663,14 +664,45 @@ def _wakes_in_the_marked(default: WorkspaceScope) -> bool:
     return False
 
 
+def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, int], *,
+                   walked: WorkspaceScope | None) -> None:
+    """(W1, 7.617.00) Every other workspace with an agent on (shared/agents_on.py: one Query of the registry, never a
+    scan), each one's pass (``_tick_scope``) in turn, starting where the last tick stopped. ``walked``: the engineering
+    scope's workspace, whose pass the tick has made already. A workspace with no agent on has its row rested (kept
+    active if an enable came meanwhile; the next enable wakes it). Out of time before a workspace, the tick stops there and the next starts there; one
+    workspace's failure is logged and counted, and the others' still wake."""
+    rows, cursor = agents_on.listed(table)
+    if len(rows) > agents_on.MAX_LISTED:
+        logger.warning('Agent heartbeat: more workspaces with an agent on than one tick reads',
+                       extra={'listed': len(rows), 'read': agents_on.MAX_LISTED})
+        metrics.add_metric(name='AgentHeartbeatRegistryOverCap', unit='Count', value=1)
+        rows = rows[:agents_on.MAX_LISTED]
+    for ws, since in agents_on.walk_order(rows, cursor):
+        if walked is not None and ws == walked.ws:
+            continue
+        if context.get_remaining_time_in_millis() < TIME_RESERVE_MS:
+            agents_on.save_cursor(table, ws)
+            outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
+            return
+        try:
+            on = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes, moved=False)
+            if on == 0:
+                agents_on.rest_if_unchanged(table, ws, since, now.isoformat())
+        except (ApiError, ClientError, BotoCoreError):
+            logger.exception("Agent heartbeat failed for one workspace's pass", extra={'workspace_id': ws})
+            outcomes['error'] = outcomes.get('error', 0) + 1
+    if cursor is not None:
+        agents_on.save_cursor(table, None)
+
+
 #: A deployment's general agent once the cut-over gave its runs to default's workspace (3g3-r2b): skipped, counted.
 MOVED_TO_DEFAULT: Final = 'moved_to_default'
 
 
 def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
-                outcomes: dict[str, int], *, moved: bool) -> None:
+                outcomes: dict[str, int], *, moved: bool) -> int:
     """One scope's pass of the tick: its agents (one listing Query), its categories, each eligible agent's tick in
-    it. ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:
+    it; how many of its agents are on (``_eligible``: the registry's walk drops a workspace with none). ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:
     its general agents count ``moved_to_default`` (their runs are default's copies', never run twice) and its
     engineering agents ``engineering_in_default`` (3g3-c slice 3: default's pass runs them, its triage gate and its
     disabled agents' lock heal with it)."""
@@ -681,11 +713,13 @@ def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceSco
                   triage_connections=(issues.triage_connections(agents) if _engineering_agents_here(workspace)
                                       else frozenset()),
                   workspace=workspace)
+    on = 0
     for agent in agents:
         if not _eligible(agent):
             if _engineering_agents_here(workspace):
                 _heal_disabled(table, agent, now, workspace)
             continue
+        on += 1
         if moved and workspace is None and not store.is_engineering_agent(agent):
             outcomes[MOVED_TO_DEFAULT] = outcomes.get(MOVED_TO_DEFAULT, 0) + 1
             continue
@@ -702,6 +736,7 @@ def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceSco
             logger.exception('Agent heartbeat failed for one agent', extra={'agent_id': agent.get('agent_id')})
             outcome = 'error'
         outcomes[outcome] = outcomes.get(outcome, 0) + 1
+    return on
 
 
 def _table(name: str) -> Any:

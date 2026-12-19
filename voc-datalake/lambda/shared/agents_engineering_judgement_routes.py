@@ -29,7 +29,7 @@ from shared.exceptions import ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
 
-__all__ = ['app']
+__all__ = ['app', 'stored_setting']
 
 app = Router()
 _KEY = {'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK}
@@ -50,9 +50,14 @@ def _seats(table: Any) -> dict[str, dict[str, Any]]:
                    'reason': found.reasons.get(seat)} for seat in sorted(judgement_fable.SEATS)}
 
 
+def stored_setting(table: Any) -> judgement_fable.Setting:
+    """The setting as stored in voc-agents (off when never set); the card's answer and readiness's run models
+    (api/agents_handler.py ``_readiness_settings``, 7.617.00) read it. A failed read raises (ClientError)."""
+    return judgement_fable.read_setting(table.get_item(Key=_KEY, ConsistentRead=True).get('Item'))
+
+
 def _state(table: Any) -> dict[str, Any]:
-    setting = judgement_fable.read_setting(table.get_item(Key=_KEY, ConsistentRead=True).get('Item'))
-    return {**setting.view(), 'seats': _seats(table)}
+    return {**stored_setting(table).view(), 'seats': _seats(table)}
 
 
 def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, error: str = '') -> None:

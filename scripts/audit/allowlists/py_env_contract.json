@@ -50,6 +50,11 @@
       "reason": "The platform cost page (shared/platform_costs.py) imports shared/model_prices.py for PRICE_LIST's date and source only; the rows' prices were computed by the cost rollup, which is given the -c customModels registry (lib/utils/custom-models.ts readsCustomModelRegistry). Its '' default (no custom model) prices nothing here."
     },
     {
+      "key": "VocProcessingStack/WorkspaceDeleteWorker*::CUSTOM_MODELS",
+      "kind": "read-never-set",
+      "reason": "W6b (7.617.00): the workspace delete's plans sweep uses shared/plans_store.py (a plan's own check, its cancel and its rows' delete), which reaches the model registry through the agents store it imports; the delete validates, chooses and prices no model, so the '' default (no custom model) is never consulted for a decision there."
+    },
+    {
       "key": "VocProcessingStack/EngineeringRuntime*::CUSTOM_MODELS",
       "kind": "read-never-set",
       "reason": "The engineering runtime is Claude-only (its native harness runs Claude's adaptive thinking, Q17; 7.65.00): its roles attach the Claude-only twin policies and its functions are given no -c customModels registry on purpose, so the '' default (no custom model) is the point. Only with -c engineeringAgents=true."
@@ -278,16 +283,6 @@
     },
     {
       "key": "VocProcessingStack/AgentRuntimeAgentConductor*::ENGINEERING_WORKSPACE",
-      "kind": "read-never-set",
-      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 3g3-r2a's agent runtime reads it (shared/agent_runs_scope.py) to allow a run in the engineering scope's own workspace."
-    },
-    {
-      "key": "VocProcessingStack/AgentRuntimeAgentNodes*::ENGINEERING_WORKSPACE",
-      "kind": "read-never-set",
-      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 3g3-r2a's agent runtime reads it (shared/agent_runs_scope.py) to allow a run in the engineering scope's own workspace."
-    },
-    {
-      "key": "VocProcessingStack/AgentRuntimeAgentPersonaPanel*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
       "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 3g3-r2a's agent runtime reads it (shared/agent_runs_scope.py) to allow a run in the engineering scope's own workspace."
     },

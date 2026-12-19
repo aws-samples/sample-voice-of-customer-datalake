@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
 import { claudeRoleGrants, e2eProfileModels, missingModelGrants } from './test-support/bedrock-grants';
 import {
-  cleanupAssemblyDirs, diagnostics, HARD_DELETE_BUILD, synthApp, SYNTH_REGION, type SynthResult,
+  cleanupAssemblyDirs, diagnostics, HARD_DELETE_BUILD, synthApp, type SynthResult,
 } from './test-support/synth-app';
 import { TemplateResourcesSchema } from './test-support/template-resources';
 import { byCodeUnit } from './utils/compare';
@@ -216,8 +216,7 @@ describe('SQS event sources', () => {
 // ── 3. The all-features synth is clean ───────────────────────────────
 
 describe('the all-features synth', () => {
-  it('synthesized (no unacknowledged cdk-nag finding), reads real annotations and reports no CDK warning but the three '
-    + `aws_review ones (${SYNTH_REGION}: region, voicePersonas, webSearch)`, () => {
+  it('synthesized (no unacknowledged cdk-nag finding), reads real annotations and reports no CDK warning but the three aws_review ones (region, voicePersonas, webSearch)', () => {
     expect(SHAPES.allFeatures.readsRealAnnotations).toBe(true);
     // (7.616.00) but the three it must give: the engineering agents' retention resource sets aws_review, the checked
     // models were checked in another region than the synth's, and the web search surface's GPT models and Nova Sonic

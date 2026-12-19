@@ -61,10 +61,10 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
+from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
-from shared import erased_items
 from shared.adoption import rollup_partition
-from shared.agents_store import CONNECTION_ID_RE
+from shared.agents_store import CONNECTION_ID_RE, META_SK
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.category_access import ACCESS_PK
 from shared.company_context import my_context_key
@@ -325,6 +325,14 @@ class Context:
     engineering_agents: Any = None
     engineering_parameter_prefix: str = ''
     engineering_token_prefix: str = ''
+    #: voc-agents itself (W6, 7.617.00, the ``agents_on`` entry): the heartbeat's registry row of the workspace,
+    #: ``AGENTS_ON`` / ``WS#{ws}`` (shared/agents_on.py), outside every workspace's keys by design and released only
+    #: while it names this workspace. None: not told (counted, nothing done).
+    agents_on: Any = None
+    #: voc-agents itself (W6, 7.617.00, the ``plans`` entry): the plans the workspace's agents registry lists, keyed
+    #: ``PLAN#{id}`` outside every workspace's keys, each read and written only once its ``META`` names this workspace
+    #: (shared/plans_store.py ``workspace_plan``). None: not told (counted, nothing done).
+    plans: Any = None
     #: The parameters the deployment's own connections and Apps name (``CONNECTIONS#default``, the ``default``
     #: originals M2 leaves), read once per invocation by the first page that names any (``shared_credential_names``):
     #: kept, never deleted. None until then.
@@ -882,6 +890,7 @@ def _per_sub(partition_of: Callable[[str, WorkspaceScope], str]) -> Callable[[Wo
 #: The partition each agents registry row names, by its ``sk``'s kind (shared/ws_repo.py's builders, which refuse an id
 #: of the wrong shape): since 3g3-c also an engineering setting's (``ENGINEERING#engineering``,
 #: ``ENGINEERING#engineering_setup``, shared/engineering_settings_rows.py), with its history.
+_PLAN_REGISTRY_KIND: Final = plans_store.REGISTRY_SK_PREFIX.removesuffix('#')
 _AGENT_REGISTRY_KINDS: Final[Mapping[str, Callable[[WorkspaceScope, str], str]]] = {
     'AGENT': agent_pk, 'WORKFLOW': workflow_pk, 'RUN': agent_run_pk, 'ENGINEERING': engineering_settings_pk}
 
@@ -891,6 +900,8 @@ def _agent_partitions(scope: WorkspaceScope, row: Mapping[str, Any]) -> list[str
     ``ENGINEERING#{which}``), inside the workspace; a row of any other shape names nothing (logged by kind, never by
     value)."""
     kind, _, row_id = str(row.get('sk') or '').partition('#')
+    if kind == _PLAN_REGISTRY_KIND:
+        return []  # (W6) a plan's rows are the plans entry's, outside the workspace's keys
     build = _AGENT_REGISTRY_KINDS.get(kind)
     if build is None:
         logger.warning('agents registry row of an unknown kind left to the registry\'s own delete')
@@ -1816,9 +1827,141 @@ def _control_change(ctx: Context, change: Callable[[], None]) -> None:
 
 # ── The registry ───────────────────────────────────────────────────────────────────────────────────────────────
 
+def _agents_on_pages(ctx: Context, _cursor: dict[str, Any] | None) -> Batch:
+    """(W6) The heartbeat's registry row of the workspace, released in one keyed call (``agents_on.release``: only
+    while it names this workspace). None there, or one naming another, is counted, never read."""
+    if ctx.agents_on is None:
+        ctx.count('agents_on_not_told')
+    elif unthrottled(lambda: agents_on.release(ctx.agents_on, ctx.scope.ws)):
+        ctx.count('agents_on_released')
+    else:
+        ctx.count('agents_on_none')
+    return Batch([], None)
+
+
 def _done_in_pages(_ctx: Context, _batch: Batch) -> int:
     """The control rows' step: each stage deletes its rows itself (one keyed call each), so there is no page left."""
     return 0
+
+
+# ── The plans (W6, 7.617.00) ───────────────────────────────────────────────────────────────────────────────────────
+
+#: Where a plans page's row is deleted: the plan's own row (voc-agents itself) or its registry row (the view).
+_PLAN_PART: Final = '_plan_part'
+#: The inventory kind of the plans checked as the workspace's (the rows stage and the verify pass read each one's).
+PLANS_KIND: Final = 'plan'
+_STAGE_KEY: Final = 'stage'
+
+
+def _registry_plans(ctx: Context, start_key: object) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """A page of the registry's plan rows (``PLAN#{id}``, strongly consistent, keys only) and where the next starts."""
+    page = _page(ctx.agents, 'pk', agent_registry_pk(ctx.scope), start_key, Limit=PAGE, ConsistentRead=True,
+                 sort_condition='begins_with(#sk, :plan)',
+                 ExpressionAttributeValues={':plan': plans_store.REGISTRY_SK_PREFIX}, **KEYS_ONLY)
+    return items(page), last_key(page)
+
+
+def _plan_partition_query(partition: str) -> dict[str, Any]:
+    """A strongly consistent, keys-only Query of one plan's partition (``PLAN#{id}``)."""
+    return {'KeyConditionExpression': '#pk = :pk', 'ExpressionAttributeValues': {':pk': partition},
+            'ConsistentRead': True, **KEYS_ONLY}
+
+
+def _check_plans(ctx: Context, table: Any, rows: list[dict[str, Any]]) -> None:
+    """The list stage's work on a registry page: each plan read by ``plans_store.workspace_plan`` (the one check the
+    export makes too) and, only when its META names this workspace, cancelled if active (the store's transition, its
+    slot given back in the same transaction) and listed in the inventory; any other is counted, never read again."""
+    ours = []
+    for row in rows:
+        plan_id = str(row['sk']).removeprefix(plans_store.REGISTRY_SK_PREFIX)
+        meta = unthrottled(lambda plan_id=plan_id: plans_store.workspace_plan(table, ctx.scope.ws, plan_id))
+        if meta is None:
+            ctx.count('plans_not_this_workspaces')
+            continue
+        ours.append(plan_id)
+        active = meta.get('status') in plans_store.ACTIVE_PLAN_STATUSES
+        if active and unthrottled(lambda plan_id=plan_id: plans_store.cancel_plan(table, plan_id, now=ctx.now())):
+            ctx.count('plans_cancelled')
+    note(ctx, PLANS_KIND, ours)
+
+
+def _plan_rows_page(ctx: Context, table: Any, here: Mapping[str, Any]) -> Batch:
+    """The rows stage: one keys-only page of the next listed plan's partition (``PLAN#{id}``), its ``META`` held back
+    to the plan's last page (the journal's counter is conditioned on it, so no event row is written after it)."""
+    todo = list(here.get('todo') or [])
+    if not todo:
+        if here.get('inv_done'):
+            return Batch([], {_STAGE_KEY: 'drop'})
+        listed, following = inventory_page(ctx, PLANS_KIND, here.get('inv'))
+        return Batch([], {**here, 'inv': following, 'inv_done': following is None, 'todo': listed, 'start': None})
+    partition = plans_store.plan_key(todo[0])['pk']
+    page = unthrottled(lambda: table.query(**_plan_partition_query(partition), Limit=PAGE,
+                                           **start(here.get('start'))))
+    rows = [{**key(row, TABLE_KEY), _PLAN_PART: 'plan'} for row in items(page) if row.get('sk') != META_SK]
+    following = last_key(page)
+    if following:
+        return Batch(rows, {**here, 'start': following})
+    return Batch([*rows, {'pk': partition, 'sk': META_SK, _PLAN_PART: 'plan'}],
+                 {**here, 'todo': todo[1:], 'start': None})
+
+
+def _plans_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
+    """(W6) The plans the workspace's agents registry lists (``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{id}``, put with the
+    plan, shared/plans_store.py ``registry_row``), before the ``agents`` entry drops the registry. A plan's rows are
+    outside the workspace's keys, so stage ``list`` reads each listed plan's ``META`` first and takes it only while it
+    names this workspace (``_check_plans``): a row naming another workspace's plan, or one naming none, leaves that plan
+    whole and unread. Stage ``rows`` deletes each taken plan's ``STEP#`` and ``EVT#`` rows, then its ``META``
+    (``_plan_rows_page``); a conductor's step written after the cancel is refused by its status condition. Stage
+    ``drop`` deletes the registry's plan rows, LAST, so a stop anywhere resumes from them. The taken plans stay listed
+    in the inventory, so a second round after the verify pass reaches a row written late."""
+    table = ctx.plans
+    if table is None:
+        ctx.count('plans_not_told')
+        return Batch([], None)
+    here = cursor or {_STAGE_KEY: 'list', 'reg': None}
+    stage = here.get(_STAGE_KEY)
+    if stage == 'list':
+        if here.get('reg') is None and not unthrottled(lambda: plans_store.backfill_done(table)):
+            # Plans approved before 7.617.00 may be in no registry until the backfill has run (counted, said).
+            ctx.counts['plans_backfill_pending'] = 1
+        rows, following = _registry_plans(ctx, here.get('reg'))
+        _check_plans(ctx, table, rows)
+        return Batch([], {_STAGE_KEY: 'list', 'reg': following} if following else {
+            _STAGE_KEY: 'rows', 'inv': None, 'inv_done': False, 'todo': [], 'start': None})
+    if stage == 'rows':
+        return _plan_rows_page(ctx, table, here)
+    if stage == 'drop':
+        rows, _following = _registry_plans(ctx, None)
+        return Batch([{**key(row, TABLE_KEY), _PLAN_PART: 'registry'} for row in rows],
+                     {_STAGE_KEY: 'drop'} if rows else None)
+    raise ValueError('a plans cursor names no stage')
+
+
+def _delete_plans(ctx: Context, batch: Batch) -> int:
+    """A plans page deleted in its order: a plan's own rows (each a ``PLAN#`` key of a plan the list stage took as
+    this workspace's), or the registry's plan rows through the workspace's view."""
+    table = ctx.plans
+    for row in batch.rows:
+        one = key(row, TABLE_KEY)
+        if row.get(_PLAN_PART) == 'registry':
+            _remove(ctx.agents, [one])
+        elif table is not None and str(one['pk']).startswith(plans_store.PLAN_PK_PREFIX):
+            unthrottled(lambda one=one: table.delete_item(Key=one))
+        else:
+            raise OutOfScopeError('a plans page row outside the plans')
+    ctx.count('plans_rows', len(batch.rows))
+    return len(batch.rows)
+
+
+def plans_left(ctx: Context, start_key: object) -> tuple[int, Any]:
+    """The verify pass: the taken plans whose partition still holds a row, one inventory page a step."""
+    table = ctx.plans
+    if table is None:
+        return 0, None
+    listed, following = inventory_page(ctx, PLANS_KIND, start_key)
+    left = sum(bool(items(unthrottled(lambda one=one: table.query(
+        **_plan_partition_query(plans_store.plan_key(one)['pk']), Limit=1)))) for one in listed)
+    return left, following
 
 
 # The kinds of settings a workspace keeps (``WORKSPACE_SETTINGS_KINDS``, shared/workspace_settings.py since 7.614.00,
@@ -1986,8 +2129,14 @@ SWEEPS: Final = (
     _family('participant_settings'),
     # The Documents Library (7.62.00): each item's passages, then the library partition LAST (OWNER_LISTS above).
     owner_list_sweep('library', OWNER_LISTS['library']),
+    # (W6, 7.617.00) The plans the agents registry lists (``PLAN#{id}``, outside the workspace's keys), each only once
+    # its META names this workspace, then its registry row; before the agents entry drops the registry.
+    Sweep('plans', 'agents', _plans_pages, _delete_plans, grants=('agents', 'aggregates', 'plans')),
     # The agents and workflows (7.80.00): each partition the registry names, then the registry LAST (OWNER_LISTS above).
     owner_list_sweep('agents', OWNER_LISTS['agents']),
+    # (W6, 7.617.00) The heartbeat's registry row of the workspace (shared/agents_on.py ``AGENTS_ON`` / ``WS#{ws}``),
+    # after its agents: one conditional DeleteItem, only while the row names this workspace.
+    Sweep('agents_on', 'agents', _agents_on_pages, _done_in_pages, grants=('agents', 'agentsOn')),
     # The engineering scope's rows in voc-engineering and objects in voc-eng-workspace (3g3-c part 3), only when the
     # deleted workspace is that scope (default's id): the one Scan of the delete, keys only, filtered to WS#{ws}# and
     # each key checked (the module docstring says why); for any other workspace a no-op, counted.

@@ -15,7 +15,7 @@
  * @module workspace/workspacesRequired
  */
 import { create } from 'zustand'
-import type { HeaderScope, RequestScope } from '../api/baseUrl'
+import type { HeaderScope } from '../api/baseUrl'
 import { apiErrorCode } from '../lib/errors'
 
 /** The 409's code (`WORKSPACE_REQUIRED_CODE`, lambda/shared/project_request_scope.py). */
@@ -45,17 +45,6 @@ export function setWorkspacesRequired(required: boolean): void {
  */
 export function isDeploymentMoved(): boolean {
   return useRequiredStore.getState().moved
-}
-
-/**
- * The scope of the calls the web app makes in the deployment's name inside a workspace too (the agents' and the
- * workflows': api/agentsApi.ts, api/workflowsApi.ts). Before the move, the deployment's (no `X-Workspace-Id`): naming
- * a workspace would act on that workspace's own agents (3g3-a), not the deployment's the page shows. After it, the
- * current workspace's: the deployment's rows are default's, and a call naming none is the 409
- * `workspace_required` ("open a workspace first"). Read at each call, so a list answered later counts.
- */
-export function deploymentCallScope(): RequestScope {
-  return isDeploymentMoved() ? 'workspace' : 'deployment'
 }
 
 /** {@link isDeploymentMoved} for a component: re-renders when it changes. */

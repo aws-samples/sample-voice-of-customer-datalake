@@ -40,7 +40,6 @@ from shared.aws import get_dynamodb_resource
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.model_profile import model_profile_scope, profile_from_payload
-from shared.project_keys import NotPerWorkspaceError
 from shared.warm_init import warm_at_init
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, event_scope
 
@@ -468,20 +467,16 @@ def _recorder_scope(event: dict) -> tuple[bool, WorkspaceScope | None]:
 
 
 def _recorder_binding(workspace: WorkspaceScope | None) -> WorkspaceScope | None:
-    """The scope a failure recorder reads its run's row in: the run's, when a run may be there; else the deployment's
-    (a row of another workspace is never read: its ``workspace_id`` cannot match, so nothing is recorded)."""
-    try:
-        return run_scope(workspace)
-    except NotPerWorkspaceError:
-        return None
+    """The scope a failure recorder reads its run's row in: the run's own (W1: any workspace's, or the deployment's);
+    a row of another workspace is never read there, so its ``workspace_id`` cannot match and nothing is recorded."""
+    return run_scope(workspace)
 
 
 def _scope_gate(event: dict, action: str) -> bool:
     """Whether ``handle`` may go on (since 7.29.00; the run's workspace is its state's ``run_scope``).
 
-    Every action but the failure recorders refuses a state that names a workspace a run may not be in
-    (``NotPerWorkspaceError``: any but the deployment's and shared/agent_runs_scope.py's one, 3g3-r2a) or one whose
-    ``run_scope`` names none (``ValueError``), before anything is read, and binds the run's scope for the runtime
+    Every action but the failure recorders refuses a state whose ``run_scope`` names no scope (``ValueError``) before
+    anything is read, and binds the run's scope (W1: the deployment's or the workspace it names) for the runtime
     store (``store.bind_scope``); a plan takes its workspace from its own META. A failure recorder records only on a row of the run's own scope: in
     a workspace, a row whose ``workspace_id`` is that workspace's; for the deployment, as before. Otherwise, and for a
     malformed ``run_scope`` (no scope to compare), it logs and records nothing, and the execution ends at ``Failed``:

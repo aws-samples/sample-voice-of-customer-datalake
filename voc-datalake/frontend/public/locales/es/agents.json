@@ -2035,6 +2035,7 @@
       "network": "Red",
       "session_storage": "Almacenamiento de sesiones",
       "fable_retention": "Retención de datos de Fable 5.2",
+      "fable_price": "Precio de Fable 5.2",
       "sandbox": "Aislamiento de la sesión",
       "kiro": "Kiro CLI",
       "fork": "Fork",

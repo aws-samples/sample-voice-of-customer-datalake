@@ -129,4 +129,13 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.616.00: Use Fable for the judgement seats in the Registry, off by default; on, each seat's line follows the
   // account's data retention (the mock's setting and recorded mode, which it changes and puts back; mock only).
   'judgement-fable-setting',
+  // 7.617.00 (W1c): a workspace with its own data lists and runs its own agents, each call naming it (the mock's
+  // workspaces with `ownData`; mock only).
+  'agents-own-workspace',
+  // 7.617.00: an automation's page header on a phone keeps the name's line, its actions wrapping below (the mock's
+  // seeded agent; mock only).
+  'agent-header-phone',
+  // 7.617.00 (priority 0): a prototype's live preview tall enough for a phone prototype on a desktop, at the five
+  // widths (a prototype built through the mock's job; mock only).
+  'prototype-frame-height',
 ]

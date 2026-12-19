@@ -2,9 +2,9 @@
 
 The definition's first states set ``$.run_scope`` from the input's optional ``workspace_id`` (``{}`` when it names none:
 every run and plan today, whose input is unchanged), and every Lambda payload keeps its paths and adds
-``run_scope``. The agent rows stay the deployment's, so the conductor and the node and persona-panel steps refuse a
-state that names a workspace before anything is read (shared/project_keys.py ``AGENT_RUNS_STORE``), but for the two
-failure recorders, which mark the run's or the plan's own row failed when it is of the run's scope.
+``run_scope``. Since W1 (7.617.00) a state naming any workspace is bound to it before anything is read (a workspace's
+product agents run in its own keys, shared/agent_runs_scope.py ``run_scope``); a malformed scope is refused, and the
+two failure recorders mark the run's or the plan's own row failed only when it is of the run's scope.
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from agents import runtime, state_machine
 from agents.conductor import handler as conductor
 from agents.nodes.base import NodeFailure
 from shared import agent_runs_scope
-from shared.project_keys import NotPerWorkspaceError
 from shared.ws_repo import RUN_SCOPE_FIELD, WORKSPACE_FIELD, WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -96,22 +95,24 @@ def _event(action: str, run_scope: object) -> dict[str, Any]:
             'error': {'Error': 'NotPerWorkspaceError'}, RUN_SCOPE_FIELD: run_scope}
 
 
-@pytest.mark.parametrize('run_scope', [{WORKSPACE_FIELD: WS}, {WORKSPACE_FIELD: 'nope'}])
 @pytest.mark.parametrize('action', REFUSED_ACTIONS)
-def test_the_conductor_refuses_a_workspace_or_malformed_scope_before_any_read(action, run_scope):
+def test_the_conductor_refuses_a_malformed_scope_before_any_read(action):
     """Every collaborator that could read or write is a mock: none is touched, whatever the action."""
     store, decide, execution, plans = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     with patch.object(conductor, 'store', store), patch.object(conductor, 'plan_decide', decide), \
             patch.object(conductor, 'plan_execution', execution), patch.object(conductor, 'ps', plans), \
-            pytest.raises((NotPerWorkspaceError, ValueError), match='workspace'):
-        conductor.handle(_event(action, run_scope))
+            pytest.raises(ValueError, match='workspace'):
+        conductor.handle(_event(action, {WORKSPACE_FIELD: 'nope'}))
     assert (store.mock_calls, decide.mock_calls, execution.mock_calls, plans.mock_calls) == ([], [], [], [])
 
 
-def test_the_refusal_names_the_agent_runs_store():
-    with patch.object(conductor, 'store', MagicMock()), \
-            pytest.raises(NotPerWorkspaceError, match=r'^Agent runs is not per workspace yet$'):
-        conductor.handle(_event('init', {WORKSPACE_FIELD: WS}))
+@pytest.mark.parametrize('ws', [WS, OTHER_WS])
+def test_the_conductor_binds_any_workspaces_run_to_it_before_any_read(ws):
+    """W1: whatever the engineering scope, a run's state naming a workspace is that workspace's, bound first."""
+    store = MagicMock()
+    with patch.object(conductor, 'store', store):
+        assert conductor._scope_gate(_event('advance', {WORKSPACE_FIELD: ws}), 'advance') is True
+    assert store.mock_calls == [call.bind_scope(WorkspaceScope(ws))]
 
 
 def _record(table: str, action: str, run_scope: object, row_workspace: str | None) -> tuple[dict, MagicMock]:
@@ -158,20 +159,29 @@ def test_a_malformed_scope_records_nothing(table, action, run_scope):
     recorder.assert_not_called()
 
 
-@pytest.mark.parametrize('run_scope', [{WORKSPACE_FIELD: WS}, {WORKSPACE_FIELD: 'nope'}])
-def test_a_node_step_refuses_a_workspace_or_malformed_scope_before_any_read(run_scope):
+def test_a_node_step_refuses_a_malformed_scope_before_any_read():
     store = MagicMock()
-    with patch.object(runtime, 'store', store), \
-            pytest.raises((NotPerWorkspaceError, ValueError), match='workspace'):
-        runtime.build_context({'agent_id': 'agt_1', 'run_id': 'run_1', 'node_id': 'n1', RUN_SCOPE_FIELD: run_scope})
+    with patch.object(runtime, 'store', store), pytest.raises(ValueError, match='workspace'):
+        runtime.build_context({'agent_id': 'agt_1', 'run_id': 'run_1', 'node_id': 'n1',
+                               RUN_SCOPE_FIELD: {WORKSPACE_FIELD: 'nope'}})
     assert store.mock_calls == []
+
+
+@pytest.mark.parametrize('ws', [WS, OTHER_WS])
+def test_a_node_step_binds_any_workspaces_run_to_it_before_any_read(ws):
+    """W1: a node step of a workspace's run is bound to that workspace before it reads its agent and run."""
+    store = MagicMock()
+    with patch.object(runtime, 'store', store), pytest.raises(NodeFailure):
+        runtime.build_context({'agent_id': 'agt_1', 'run_id': 'run_1', 'node_id': 'n1',
+                               RUN_SCOPE_FIELD: {WORKSPACE_FIELD: ws}})
+    assert store.mock_calls[0] == call.bind_scope(WorkspaceScope(ws))
 
 
 
 class TestTheEngineeringScopesWorkspace:
     """3g3-r2a: with ``-c engineeringWorkspace`` naming WS (default's id after the cut-over), a run's state naming WS
-    passes both gates, which bind it for the runtime store before anything is read; any other workspace is refused as
-    before, and the deployment's run binds the deployment's scope."""
+    passes both gates, which bind it for the runtime store before anything is read; since W1 so does any other
+    workspace's, bound to its own; and the deployment's run binds the deployment's scope."""
 
     @pytest.fixture(autouse=True)
     def scope_is_ws(self):
@@ -191,12 +201,11 @@ class TestTheEngineeringScopesWorkspace:
                                    RUN_SCOPE_FIELD: {WORKSPACE_FIELD: WS}})
         assert store.mock_calls[0] == call.bind_scope(WorkspaceScope(WS))
 
-    @pytest.mark.parametrize('action', REFUSED_ACTIONS)
-    def test_another_workspace_is_still_refused_before_any_read(self, action):
+    def test_another_workspaces_run_is_bound_to_its_own_never_the_engineering_scopes(self):
         store = MagicMock()
-        with patch.object(conductor, 'store', store), pytest.raises(NotPerWorkspaceError):
-            conductor.handle(_event(action, {WORKSPACE_FIELD: OTHER_WS}))
-        assert store.mock_calls == []
+        with patch.object(conductor, 'store', store):
+            assert conductor._scope_gate(_event('advance', {WORKSPACE_FIELD: OTHER_WS}), 'advance') is True
+        assert store.mock_calls == [call.bind_scope(WorkspaceScope(OTHER_WS))]
 
     def test_the_deployments_run_binds_the_deployments_scope(self):
         store = MagicMock()

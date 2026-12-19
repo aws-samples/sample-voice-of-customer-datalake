@@ -2,25 +2,13 @@
 item: 7.340.00
 change: exemption e2e live-only a48ca2b1fb1f
 layer: e2e
-approved: 2026-12-05T14:36:00Z
-proposed_by: voc-eval/232
+approved: 2026-12-19T15:47:00Z
+proposed_by: voc-lead
 reviewer: voc-eval2/1
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 ---
 
 ## Reasons
 
-The owner, 2026-12-05 14:36 UTC: "Approve the gap: E3 lands in the next train with its e2e recorded as an owner-approved gap; the gap closes in the one live pass on b- after the flip (a mail to feedback@ and one with an alias in Bcc, each arriving as feedback in its workspace with the right channel)." No pre-landing live check: the gap closes with that live pass. The layer is live-only (the deployment's mail path changes with the deploy: SES, the intake topic, the intake queue), and its live-only exemption is reviewed by voc-eval2; every registered unit test of the item is accepted.
-
-Review (voc-eval2/1), agreed. Read at 0999139bb (tree 7408e547), voc-lead's carry of E3 as 7.340.00.
-- **The approval.** The quoted words are the owner's 14:36 UTC decision, as the Mac VoC posted it in voc-eval2.md,
-  word for word. `approved` is that time.
-- **What it holds open.** Only the e2e layer of the reviewed `live-only` exemption a48ca2b1fb1f (reviewed again here
-  at 0999139bb). Every registered unit test of 7.340.00 is accepted at this sha (24: 22 pytest, 2 CDK), so no unit gap
-  rides on it.
-- **What closes it.** The live pass on b- after the flip, now on voc-lead's post-flip list.
-- **Not a blocker:** the deployment's own mail changes at the deploy, not the flip. So the upgrade note's check right
-  after the deploy (a mail to `feedback@` and a Bcc'd alias arriving as the deployment's feedback with the right
-  channel) should still run then (my 14:38 line).
-
+The owner, 2026-12-19, through the Mac VoC (15:47 UTC): "extend 7.340.00's e2e gap (E3, email intake per workspace) by 14 days, to 2027-01-02 14:36 UTC." Their 12-05 approval expired at 14:36 today. Why the live pass cannot run yet (the Mac): b- has no email inbox (deploy-b.sh sets no -c inboundEmailDomain; the one VoC receipt rule writes to the main-line deployment's bucket). The closing pass stays as the owner worded it on 12-05: a mail to feedback@ and one with a workspace's alias in Bcc, each arriving as feedback in its workspace with channel email, once b- has an inbox (the owner's setup). No pre-landing live check: the gap closes with that pass. approved is when the Mac relayed the answer; the owner named the end as 2027-01-02 14:36 UTC.

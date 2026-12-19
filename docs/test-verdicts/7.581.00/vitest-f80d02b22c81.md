@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
-digest: db3d805070d1dd190ac901faa382aa9ab5a2b5deab87692b95945491ec7ffde5
+digest: 5f5e8fd2f3ffca83882fa24c97d51147788849fd85d6a5db592069047cbdfa17
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -51,11 +51,11 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 ## Red
 
 ```
- ❯ lib/stacks/memory-agents-stack.test.ts (57 tests | 1 failed | 56 skipped) 795ms
+ ❯ lib/stacks/memory-agents-stack.test.ts (58 tests | 1 failed | 57 skipped) 874ms
    ❯ memory workers (VocProcessingStack) (17)
-     × retention: reads the migration's freeze row, its keys only (3h-M3s-3) 10ms
+     × retention: reads the migration's freeze row, its keys only (3h-M3s-3) 17ms
  Test Files  1 failed (1)
-      Tests  1 failed | 56 skipped (57)
+      Tests  1 failed | 57 skipped (58)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
@@ -90,21 +90,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 9ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 14ms
  Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+      Tests  1 passed | 57 skipped (58)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 10ms
  Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+      Tests  1 passed | 57 skipped (58)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+      Tests  1 passed | 57 skipped (58)
 ```
 
 ## Reasons
@@ -117,4 +117,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

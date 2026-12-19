@@ -24,7 +24,7 @@ import { ALL_FEATURES_CONTEXT } from '../test-support/all-features-context';
 import { renderCfnString } from '../test-support/cfn-render';
 import { actionCovers } from '../test-support/iam-action-match';
 import {
-  cleanupAssemblyDirs, diagnostics, HARD_DELETE_BUILD, synthApp, SYNTH_REGION, SYNTH_TIMEOUT_MS, type SynthResult,
+  cleanupAssemblyDirs, diagnostics, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS, type SynthResult,
 } from '../test-support/synth-app';
 import {
   AGENT_ONLY_MODEL_IDS, ALLOWED_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS, EMBEDDING_MODEL_ID, IMAGE_MODEL_ID,
@@ -292,8 +292,7 @@ describe('the models checked under aws_review', () => {
     expect(unlisted(grantedByLists())).toStrictEqual([]);
   });
 
-  it('are said in the docs: each check\'s region and date, the models not checked, the ways out as the warning says '
-    + 'them, never 7.614.00\'s claim', () => {
+  it('are said in the docs: each check\'s region and date, the models not checked, the ways out as the warning says them, never the old claim that this deployment\'s were all checked', () => {
     const wrong = DOCS.flatMap((file) => {
       const text = readFileSync(path.join(REPO, file), 'utf-8').replace(/\s+/g, ' ').replaceAll('`', '');
       const said = [...AWS_REVIEW_CHECKED.map((check) => `checked in ${check.region} on ${check.date}`),
@@ -318,7 +317,7 @@ describe('the models checked under aws_review', () => {
           + 'CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> and -c engineeringFableRetention=false'];
       return [...said.filter((phrase) => !text.includes(phrase)).map((phrase) => `${file}: says no "${phrase}"`),
         ...(text.includes('this deployment\'s were checked on 2026-12-18 (all answered)')
-          ? [`${file}: still says 7.614.00's "this deployment's were checked on 2026-12-18 (all answered)"`] : []),
+          ? [`${file}: still says the old "this deployment's were checked on 2026-12-18 (all answered)"`] : []),
         // (a model not checked may be refused, not surely: nobody knows which)
         ...(text.includes('stay refused there') ? [`${file}: says unchecked models "stay refused there"`] : [])];
     });
@@ -343,8 +342,7 @@ describe('the grants reader', () => {
       { id: 'a.rolepolicy', where: 'Fake/RolePolicy' }] });
   });
 
-  it('reads actions as IAM does (any case, wildcards), every action that runs a model, an Allow with no Effect, and '
-    + 'skips a Deny', () => {
+  it('reads actions as IAM does (any case, wildcards), every action that runs a model, an Allow with no Effect, and skips a Deny', () => {
     const found = read({ P: policy('AWS::IAM::Policy',
       { Effect: 'Allow', Action: 'BEDROCK:invokemodel', Resource: MODEL('a.case') },
       { Effect: 'Allow', Action: 'bedrock:Invoke?odel*', Resource: MODEL('a.glob') },
@@ -601,7 +599,7 @@ describe('every Bedrock grant of a deployment with the retention resource', { ti
     expect([...new Set(unlisted(granted))]).toStrictEqual([]);
   });
 
-  it(`warns at synth (${SYNTH_REGION}, no check's region) of the region, the web search models and Nova Sonic`, () => {
+  it('warns at synth, in a region no check ran in, of the region, the web search models and Nova Sonic', () => {
     const ids = diagnostics(app()).flatMap((d) => /\[ack: (voc:awsReviewUnchecked:[A-Za-z]+)\]$/.exec(d.data)?.[1] ?? []);
     ids.sort((a, b) => a.localeCompare(b));
     expect(ids).toStrictEqual(['voc:awsReviewUnchecked:region', 'voc:awsReviewUnchecked:voicePersonas',

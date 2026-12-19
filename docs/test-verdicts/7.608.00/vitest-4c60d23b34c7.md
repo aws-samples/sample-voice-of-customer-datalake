@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lib/app-engineering-bus-upgrade.test.ts::7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead
-digest: 61e6a2964b02b251d563c667df4a62750ef4acb8a7b238ade57fb695270208f2
+digest: 85dda55e6037ca55eceb319969afd20d5dd8d04085d4d496254b57a8e053656c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 12f9613e8d27930df7165dd2accf0b2865e263e1
-tree: 8fe7cd1c1358ea4b63c8234135815ab02b17785c
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ VocCoreStack builds the voc-engineering table whatever -c engineeringAgents says
 ```diff
 --- a/voc-datalake/lib/stacks/core-stack.ts
 +++ b/voc-datalake/lib/stacks/core-stack.ts
-@@ -394,3 +394,4 @@
+@@ -403,3 +403,4 @@
 -    if (engineeringAgentsEnabled(this)) {
 -      this.engineeringTable = this.createEncryptedTable('EngineeringTable', 'voc-engineering');
 -    }
@@ -48,20 +48,20 @@ VocCoreStack builds the voc-engineering table whatever -c engineeringAgents says
 ## Red
 
 ```
- ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 3863ms
+ ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 3857ms
    ❯ 7.608.00's two-deploy upgrade of the engineering bus (2)
-     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3827ms
+     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3823ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead
-AssertionError: expected [ +0, 1, 4, 12 ] to strictly equal [ 1, 1, 4, 12 ]
+AssertionError: expected [ +0, 1, 4, 14 ] to strictly equal [ 1, 1, 4, 14 ]
 - Expected
 + Received
 -   1,
 +   0,
- ❯ lib/app-engineering-bus-upgrade.test.ts:61:8
+ ❯ lib/app-engineering-bus-upgrade.test.ts:62:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3648ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3976ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3672ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3882ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3810ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 3896ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -98,4 +98,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 8fe7cd1c at 12f9613e8d27930df7165dd2accf0b2865e263e1 with voc-mp-e's 2713e4530 applied, unstaged (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

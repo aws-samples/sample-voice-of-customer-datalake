@@ -214,6 +214,11 @@ const generateDocument = defineClientTool({
     title: stringProperty('Document title.', 200),
     feature_idea: stringProperty('The feature idea to write up, naming its subject (whose customers, which product).', 4000),
     persona_ids: idListProperty('Personas to write for.', MAX_LINKED_IDS),
+    all_personas: {
+      type: 'boolean',
+      description: 'Set by propose_plan, never by you: every persona of a project the plan creates, after its '
+        + 'personas job. persona_ids, when given, are the selection instead.',
+    },
     document_ids: idListProperty('Documents to use as context.', MAX_LINKED_IDS),
     sources: SOURCES_PROPERTY,
   },
@@ -225,6 +230,7 @@ const generateDocument = defineClientTool({
     title: z.string().trim().min(1).max(200),
     feature_idea: z.string().trim().min(1).max(4000),
     persona_ids: idListSchema(MAX_LINKED_IDS).optional(),
+    all_personas: z.boolean().optional(),
     document_ids: idListSchema(MAX_LINKED_IDS).optional(),
     sources: sourceListSchema.optional(),
   }).strict(),

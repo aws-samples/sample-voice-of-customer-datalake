@@ -104,6 +104,9 @@ from jobs.workspace_export.objects import (
     stored,
 )
 from jobs.workspace_export.objects import ENTITY as OBJECTS
+from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
+from jobs.workspace_export.plans import PlansSource
+from jobs.workspace_export.plans import check_cursor as check_plans_cursor
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import ProjectSource, add_tally, check_cursor
 from jobs.workspace_export.zip_stream import PartSink, ZipEntry, ZipState, ZipWriter
@@ -327,6 +330,8 @@ class RunState:
             check_cursor(cursor)  # the ids a project entity's cursor carries (projects.py)
         if phase in AGENT_ENTITIES and isinstance(cursor, Mapping):
             check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
+        if phase in PLAN_ENTITIES and isinstance(cursor, Mapping):
+            check_plans_cursor(cursor)  # the plans its cursor carries (plans.py, W6b)
         if phase == 'prototype_pins' and isinstance(cursor, Mapping):
             check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
         if phase == 'settings' and isinstance(cursor, Mapping):
@@ -415,7 +420,10 @@ class ExportRun:
                              ingest_table(scope, resource, MEMORY_TABLE), projects,
                              LibrarySource(scope, ingest_table(scope, resource, PROJECTS_TABLE)),
                              AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering,
-                             ingest_table(scope, resource, RADAR_TABLE) if RADAR_TABLE else None)
+                             ingest_table(scope, resource, RADAR_TABLE) if RADAR_TABLE else None,
+                             # (W6b) voc-agents itself for the plans its registry lists (plans.py)
+                             PlansSource(scope, ingest_table(scope, resource, AGENTS_TABLE),
+                                         resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None))
         # voc-conversations through the workspace's view (shared/ingest_tables.py: ``ws_table`` in a workspace).
         self.conversations = ConversationCount(scope, ingest_table(scope, resource, CONVERSATIONS_TABLE))
         self.objects = ExportObjects(scope, s3, RAW_DATA_BUCKET)

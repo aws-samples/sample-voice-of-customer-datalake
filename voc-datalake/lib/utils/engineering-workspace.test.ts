@@ -149,14 +149,15 @@ function documents(synthesized: Template): { id: string; document: z.infer<typeo
 const statementsOf = (synthesized: Template) => documents(synthesized)
   .flatMap(({ id, document }) => document.Statement.map((statement) => ({ id, statement })));
 
-/** (7.614.00) The Bedrock data retention resource's handler: its one variable is the flag's `ENGINEERING_WORKSPACE`. */
-const RETENTION_HANDLER = /^EngineeringRuntimeFableRetentionLambda[0-9A-F]{8}$/;
+/** (7.614.00) The Bedrock data retention resource's handler, and (7.617.00) the Fable price resource's: the one
+ *  variable of each is the flag's `ENGINEERING_WORKSPACE`. */
+const RETENTION_HANDLER = /^EngineeringRuntimeFable(?:Retention|Price)Lambda[0-9A-F]{8}$/;
 const HandlerSchema = z.looseObject({ Properties: z.looseObject({
   Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
 }) });
 
-/** The retention handler without the `Environment` that held `ENGINEERING_WORKSPACE` alone (the unflagged template
- *  writes none for it); every other resource as it is. */
+/** The retention (and the price) handler without the `Environment` that held `ENGINEERING_WORKSPACE` alone (the
+ *  unflagged template writes none for it); every other resource as it is. */
 function withoutRetentionEnvironment(id: string, resource: unknown): unknown {
   if (!RETENTION_HANDLER.test(id)) return resource;
   const handler = HandlerSchema.parse(resource);
@@ -226,16 +227,13 @@ function byRole(value: unknown): unknown {
 const EXPORT_REACH = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ReadEngineeringScopeObjects',
   'DecryptEngineeringScopeObjects', 'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']);
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
-/** The heartbeat's flag-only reach (3g3-r2b): its read of default's workspace's members. */
-const HEARTBEAT_REACH = new Set(['ReadDefaultsMembers']);
-const HEARTBEAT_ROLE = /^AgentRuntimeAgentHeartbeatRole/;
 const SidSchema = z.looseObject({ Sid: z.string() });
 
-/** The resource `id` without the flag's own reach: the export worker's (`EXPORT_REACH`), the heartbeat role's
- *  (`HEARTBEAT_REACH`); any other resource as it is. */
+/** The resource `id` without the flag's own reach: the export worker's (`EXPORT_REACH`); any other resource as it is
+ *  (W1, 7.617.00: the heartbeat reads every workspace's members whatever the flag). */
 function withoutFlagReach(id: string, resource: unknown, found: string[]): unknown {
   if (EXPORT_WORKER.test(id)) return withoutExportReach(resource, found);
-  return HEARTBEAT_ROLE.test(id) ? withoutReach(resource, HEARTBEAT_REACH, found) : resource;
+  return resource;
 }
 
 /** `value` without the export's engineering reach (`EXPORT_REACH`), each part it took out pushed to `found`. */
@@ -325,7 +323,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     // The export's engineering reach is there, all of it, and is all that was left out.
     const byText = (a: string, b: string) => a.localeCompare(b);
     found.sort(byText);
-    expect(found).toStrictEqual([...EXPORT_REACH, ...HEARTBEAT_REACH].sort(byText));
+    expect(found).toStrictEqual([...EXPORT_REACH].sort(byText));
   });
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {

@@ -30,6 +30,11 @@ env's, as before.
 - The cache is bounded: one slot, keyed by the parameter's name (the env names one; another name replaces it and is
   never served the first's value).
 
+The same reader, with the same rules, reads the Fable price record for readiness (``RecordNames``, ``PRICE_RECORD``:
+``ENGINEERING_FABLE_PRICE_PARAMETER`` names ``/[<prefix>-]voc/engineering-fable/price-read``, which the price resource
+writes, lib/stacks/engineering-fable-price.ts; its value goes in ``ENGINEERING_MODEL_PRICE_READ``); a failed read of
+it is readiness's ``fable_price`` to name, never a refusal.
+
 Standard library only, as ``model_choice.py``: the client factory, the client's error types, the clock and the log are
 the caller's (``engineering/model_choices.py``).
 """
@@ -38,12 +43,16 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
 from engineering.runtime.harness.model_choice import FABLE_RETENTION_ENV, unreadable
 
 #: The record's SSM parameter, by name (the Agents API's environment: engineering-fable-retention.ts).
 FABLE_RETENTION_PARAMETER_ENV: Final = 'ENGINEERING_FABLE_RETENTION_PARAMETER'
+#: (7.617.00) The Fable price record's SSM parameter, by name (the Agents API's environment:
+#: engineering-fable-price.ts).
+FABLE_PRICE_PARAMETER_ENV: Final = 'ENGINEERING_FABLE_PRICE_PARAMETER'
 #: How long a read (or a failure) stands in the warm process.
 RECORD_WINDOW_SECONDS: Final = 60.0
 #: The codes that always give the unreadable record, never the last value: the parameter gone, the read denied, or an
@@ -77,14 +86,35 @@ def _code(error: Exception) -> str:
     return str(found) or type(error).__name__
 
 
+@dataclass(frozen=True)
+class RecordNames:
+    """(7.617.00) Which record a ``RetentionRecords`` reads: the env naming its parameter, the env its value goes in,
+    what the log calls it, and what the log says a failed read means. The retention record's by default; the Fable
+    price record's (``PRICE_RECORD``) for readiness's ``fable_price``."""
+
+    parameter_env: str = FABLE_RETENTION_PARAMETER_ENV
+    value_env: str = FABLE_RETENTION_ENV
+    label: str = 'Fable retention record'
+    refused: str = 'Fable is refused'
+
+
+#: (7.617.00) The Fable price record (lib/stacks/engineering-fable-price.ts): its parameter's name, and its value as the
+#: runtime has it (``caps.MODEL_PRICE_READ_ENV``, written out here: this module ships in the images, caps does not;
+#: test_readiness_fable_price.py holds the two equal); a failed read is readiness's to name, never a refusal.
+PRICE_RECORD: Final = RecordNames(FABLE_PRICE_PARAMETER_ENV, 'ENGINEERING_MODEL_PRICE_READ', 'Fable price record',
+                                  'readiness names it')
+
+
 class RetentionRecords:
     """The record for a request (the module's header): ``client`` builds the SSM client (only when a parameter is
-    named), ``errors`` are its failures, each the unreadable record (or, a transient one, the last value once)."""
+    named), ``errors`` are its failures, each the unreadable record (or, a transient one, the last value once);
+    ``names`` (7.617.00): which record (the retention record's by default)."""
 
     def __init__(self, client: Callable[[], Any], errors: tuple[type[Exception], ...], *,
                  clock: Callable[[], float] = time.monotonic, window: float = RECORD_WINDOW_SECONDS,
-                 log: _Warns = _LOG) -> None:
+                 log: _Warns = _LOG, names: RecordNames = RecordNames()) -> None:
         self._client, self._errors, self._clock, self._window, self._log = client, errors, clock, window, log
+        self._names = names
         #: The one slot: (the parameter's name, its record, the clock's time it stands until).
         self._slot: tuple[str, str, float] | None = None
         #: The last value read for a name and when, which one transient failure may keep for one more window, if it
@@ -93,10 +123,10 @@ class RetentionRecords:
 
     def record(self, env: Mapping[str, str]) -> str:
         """The record ``env`` gives: its parameter's value, read or cached, when it names one, else its own
-        ``ENGINEERING_FABLE_RETENTION`` ('' for none)."""
-        name = env.get(FABLE_RETENTION_PARAMETER_ENV, '')
+        ``ENGINEERING_FABLE_RETENTION`` (the names' ``value_env``; '' for none)."""
+        name = env.get(self._names.parameter_env, '')
         if not name:
-            return env.get(FABLE_RETENTION_ENV, '')
+            return env.get(self._names.value_env, '')
         now = self._clock()
         if self._slot is not None and self._slot[0] == name and now < self._slot[2]:
             return self._slot[1]
@@ -121,14 +151,14 @@ class RetentionRecords:
         kept, self._kept = self._kept, None
         if (code not in REFUSING_CODES and kept is not None and kept[0] == name
                 and now - kept[2] <= KEPT_AGE_WINDOWS * self._window):
-            self._log.warning('engineering: the Fable retention record %s could not be read (%s): kept the last value '
-                              'read, %s, for %.0f s more', name, code, kept[1], self._window)
+            self._log.warning('engineering: the %s %s could not be read (%s): kept the last value read, %s, for %.0f s '
+                              'more', self._names.label, name, code, kept[1], self._window)
             return kept[1]
-        self._log.warning('engineering: the Fable retention record %s could not be read (%s): Fable is refused, read '
-                          'again in %.0f s', name, code, self._window)
+        self._log.warning('engineering: the %s %s could not be read (%s): %s, read again in %.0f s',
+                          self._names.label, name, code, self._names.refused, self._window)
         return unreadable(code)
 
     def env_with_record(self, env: Mapping[str, str]) -> dict[str, str]:
-        """A copy of ``env`` with ``ENGINEERING_FABLE_RETENTION`` the record (``record``): the one env a request passes
-        to every reader, so one request sees one value."""
-        return {**env, FABLE_RETENTION_ENV: self.record(env)}
+        """A copy of ``env`` with ``ENGINEERING_FABLE_RETENTION`` (the names' ``value_env``) the record
+        (``record``): the one env a request passes to every reader, so one request sees one value."""
+        return {**env, self._names.value_env: self.record(env)}

@@ -248,6 +248,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.596.00 | 3h-M3, **M1 under M3's own freeze leaves out a held intake's queue** (the owner's follow-up 2, 12-14; M1's dry run and M3's check under its freeze, an operator's script; nothing a person uses changes): run again by `run --apply` under its own lock, M1 leaves the email intake's queue out of its drain and of `queues_empty` when the intake function reports 7.595.0 or later (`APP_VERSION`), whose intake decides no email while the freeze row stands, so its waiting mail no longer refuses the run; the check names how many wait there. Its DLQ, the queue before the freeze and that of an older intake (or one whose version cannot be read) are counted as before (`scripts/workspaces/migrate_default.py` `held_intake`). [Quiescence](#quiescence). |
 | 7.598.00 | 3h-M3, **question 13's upgrade note is held to the release that lifts `run --apply`** (the owner's follow-up 4, 12-14; a test and a constant of M3's operator script; nothing a person uses changes): `migrate_cutover.py` `LIFT_UPGRADE_NOTES` lists what that release's Upgrade notes must name (question 13: after the move a deployment token routed into default loses the agents tools), every phrase in one release's Upgrade notes; `test_run_apply_lift_notes.py` fails once `run --apply` is lifted (`RUNS_AFTER_M3_2` gone) unless a release newer than 7.598.00 carries them (`lift_notes_missing`), and before, if one does. Section (g). |
 | 7.601.00 | 3h-M3, **the intake reads M3's freeze row once per email** (7.595.00's landing review): `route_marked` takes the freeze answer `deployment_context` has just read (`frozen=False`; every other caller reads it as before), so once moved an email costs three strongly consistent GetItems (the freeze row, the mark, default's `META`), not four; before any migration two and while frozen one, as before. No outcome changes. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.601.00. |
+| 7.617.00 | W1, **a workspace's product agents run in it** (the owner's 12-18 item: every workspace its own agent orchestration; voc-mp-g). Run now, cancel, decision and Turn on act in the workspace's keys: the 409 `runs_not_in_workspace` is gone, and the step machine binds any workspace its run names (shared/agent_runs_scope.py `run_scope`). The heartbeat walks a registry of the workspaces with an agent on (voc-agents `AGENTS_ON` / `WS#{ws}`, shared/agents_on.py, put before each write that turns an agent on), never a scan, after its own passes; a workspace with no agent on rests there (no agents role deletes). Its role reads any workspace's projected membership (the run acts as its owner, a current member, checked before each start), the flag's one-workspace read gone. A workspace's run reads its own company context, design system, prompt labels, categories and their owners, and prototypes (`store.bound_scope`; the nodes and persona panel may read `ws/{one id}/prototypes/*`); a hand-off no category owner takes stays with the agent's own owner, never the deployment's one fallback owner. The web app names the workspace on its agents and workflows calls where they act there (W1c, `frontend/src/workspace/agentsCallScope.ts`): once the deployment has moved, or where `GET /me/workspaces/current` says the workspace holds its own data (`deployment_shared` false), waiting for that answer, never guessing (the page's one cached answer, which the automation's refusals read too: the server asked once); outside a workspace and in one that still shares the deployment's data they name none, as before. The engineering agents keep their one scope (W4), the plan's `agent_run` wait its own (W3). W6: a workspace's hard delete releases its heartbeat registry row (W6a), and a plan approved in a workspace is listed in its agents registry, so the workspace's export holds its plans (each plan's row, steps and journal, an allow-list of fields) and its hard delete removes them, an active one cancelled first and its approver's slot given back; both read a plan's rows only once its `META` names that workspace (`plans_store.workspace_plan`), and say plans may be missing until the one-off backfill of the plans approved before (scripts/workspaces/plans_registry_backfill.py) has run (W6b). And since a workspace's runs are written in it, its export holds them (W6c): each agent's runs (`RUN#` rows, the run view's fields with its state, starter and decision; never its listing keys, sequences, execution, model profile, polling or resume bookkeeping) and each run's journal and crew transcript (`WS#{ws}#RUN#{run}`, which its registry lists), the export role's Query gaining `WS#{one id}#RUN#*`; `not_exported.agent_runs` goes and `agents.runs_not_exported` stays 0. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1479,9 +1480,10 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   `X-Workspace-Id`; the workspace export carries `agents_workflows` and the hard delete has its `agents` sweep. Inside
   a workspace no agent is seeded, no engineering agent or flow is kept (refused: the deployment's until the step 7
   deploy, then default's alone, 3g3-c slice 3, 7.590.00; the template copy a new agent gets is never one there), an agent's `owner_sub`, when a request names one, is one of the
-  workspace's current members, and no run starts: an agent there is kept and edited, never turned on or run (enable,
-  Run now, cancel and decision answer 409 `runs_not_in_workspace`), since the heartbeat and the run interpreter read
-  the deployment's partitions only (`AGENT_RUNS_STORE`, below, unchanged). The web app's agents and workflows calls
+  workspace's current members, and (until W1, 7.617.00) no run started: an agent there was kept and edited, never
+  turned on or run (enable, Run now, cancel and decision answered 409 `runs_not_in_workspace`), since the heartbeat and
+  the run interpreter read the deployment's partitions only. Since W1 a workspace's agents run there (the 7.617.00
+  row). The web app's agents and workflows calls
   and the assistant's agents tools send the `'deployment'` scope (no `X-Workspace-Id`), inside a workspace too, so the
   Agents page, the run monitor and the assistant keep the deployment's agents everywhere; a workspace's own agents are
   reached through the API alone until 3g3-ui-agents. An MCP token minted inside a workspace sends its header to the
@@ -1509,11 +1511,24 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
     `X-Workspace-Id` to the APIs it calls (built ahead, as S12a-2's agent part: whenever the claims carry the run's
     `voc:workspace`; agents/runtime.py's claims do, and 3g3-r makes the conductor's two callers pass the run's
     workspace to `agent_claims` too, `agents/conductor/handler.py` `_resolve_reviewed_pins`' and `_advance`'s
-    verify, which build it without one); the heartbeat walks the workspaces (a Scale note: one listing Query per
-    active workspace per tick, so the tick's reads grow with the workspaces, which needs a registry of the workspaces
-    with agents turned on or a cap per tick); its `owner_sub` re-checked as a current member at each start; each run's
-    registry row `RUN#{run}`, which the `agents` sweep already deletes.
-  - **3g3-plans**, the plans' rows in the export and the hard delete.
+    verify, which build it without one); the heartbeat walks the workspaces; its `owner_sub` re-checked as a current
+    member at each start; each run's registry row `RUN#{run}`, which the `agents` sweep already deletes. **Done for
+    product agents in W1 (7.617.00).** The heartbeat's walk, its Scale note: one row per workspace that has had an
+    agent turned on (voc-agents `AGENTS_ON` / `WS#{ws}`, about 120 bytes: a few thousand fit one Query page), one
+    idempotent put per write that turns an agent on, and one strongly consistent Query of that one partition per tick
+    (every 15 minutes, read cost about one page), then per active workspace the listing Query it already made for
+    default's pass. The tick's 5-minute timeout holds a time budget: past it (`TIME_RESERVE_MS` left) the tick stops
+    before a workspace and saves a cursor (`AGENTS_ON` / `CURSOR`), and the next tick starts there, so no workspace
+    waits behind the others; more than 10,000 rows are warned and counted (`AgentHeartbeatRegistryOverCap`) and the
+    rest wait for the next ticks. A workspace with no agent on is rested (`idle_since`, kept active by an enable
+    since the tick read it) and skipped until its next enable; its hard delete removes the row. No whole-partition
+    read of a data table is added.
+  - **3g3-plans**, the plans' rows in the export and the hard delete. **Done in W6b (7.617.00):** a plan approved in
+    a workspace is listed in its agents registry (`WS#{ws}#AGENT_REGISTRY` / `PLAN#{id}`, in the plan's create
+    transaction); the export's `plans` and the delete's `plans` entry read each listed plan's `META` first and take it
+    only while it names that workspace (shared/plans_store.py `workspace_plan`); the plans approved before it are
+    listed by a one-off backfill (scripts/workspaces/plans_registry_backfill.py, [deployment.md](deployment.md)'s
+    "Upgrading to 7.617.00"), until which both say plans may be missing.
   - **3g3-delete**, a real delete of one agent or workflow in a workspace (D5: its rows, its runs' rows and its
     registry row), beside the archive.
 - **3g3-b, the agents' lineage and memory erasure** (done, 7.84.00: the status row above; no longer a 3h blocker):
@@ -2566,11 +2581,16 @@ agents' setup settings (`SETTINGS#engineering_setup`). **Placed since 7.382.00, 
 - the seeded agents' markers (`AGENTSEED`, `AGENTSEED#…`), **kept** (`agent_seeds`; personal, as a claim that never
   settled keeps its claimer's sub): the default agents are seeded once per deployment and only outside any
   workspace, and the seeded agents move with `agents`, so default reseeds nothing;
+- the heartbeat's registry of the workspaces with an agent on (`AGENTS_ON`), **kept** (`agents_on`, W1, 7.617.00):
+  one partition for every workspace by design, each row naming its workspace in its sort key (`WS#{ws}`), put when one
+  of its agents is turned on; none is copied, and a workspace's own row goes with its hard delete;
 - the assistant's plans (`PLAN#…`, `PLANCAP#…`), **kept**, a person's (`plans`): a plan's keys are the same in every
   scope (a workspace's plan names its workspace on its META only, not on its steps or events), so every plan row is
   counted here, a workspace's too, and none is copied. A plan is its approver's run record, readable by its id in
-  any scope, and M1's quiescence leaves none active. **Not closed here:** a workspace's plans are outside its export
-  and hard delete, and no erasure reaches a plan's or a person's flags' personal fields, a gap of its own;
+  any scope, and M1's quiescence leaves none active. A workspace's plans are in its export and go with its hard
+  delete since W6b (7.617.00: each listed in its agents registry, `PLAN#{id}`, which the migration does not copy:
+  default's plans are the deployment's, read in any scope). **Not closed here:** no erasure reaches a plan's or a
+  person's flags' personal fields, a gap of its own;
 - a person's flags (`USERFLAGS#…`), **kept**, a person's (`person_flags`): keyed alike in every scope, so the way of
   working (`ai_mode`) reads the same in default; the fallback owner's truth is its pointer row (`deployment_settings`,
   kept); `memory_reviewer` counts only outside a workspace, so after M3 a memory reviewer who is not one of default's
@@ -5493,10 +5513,18 @@ controller's own request, with its stated basis and a tombstone per deleted item
      its partition, above); the Documents Library (7.62.00: an owner list over `WS#{ws}#LIBRARY` in voc-projects, each
      `ITEM#` row naming its passages' `WS#{ws}#LIBRARY_CHUNKS#{item}`, deleted in full, every read of keys alone, then
      the library partition itself, its items, slug guards and count, last; its files are under `ws/{ws}/library/`,
-     which the objects sweep takes; [documents-library.md](documents-library.md)); the agents and workflows (7.80.00:
+     which the objects sweep takes; [documents-library.md](documents-library.md)); the plans approved in the workspace
+     (W6b, 7.617.00: each one its agents registry lists, `WS#{ws}#AGENT_REGISTRY` / `PLAN#{id}`, put in the plan's
+     create transaction; its `META` read first and the plan taken only while it names this workspace,
+     shared/plans_store.py `workspace_plan`, so a row naming another's or none leaves that plan whole and unread; an
+     active one cancelled by the store's transition, its approver's slot given back with it; then its `STEP#` and `EVT#`
+     rows and its `META` last, keys only, and the registry's plan rows last of all; the plans taken stay in the
+     inventory, which the verify pass reads); the agents and workflows (7.80.00:
      an owner list over the registry `WS#{ws}#AGENT_REGISTRY` in voc-agents, one row per agent and workflow put in the
      transaction of its first row, each naming `WS#{ws}#AGENT#…`, `WS#{ws}#WORKFLOW#…` or, for a run's journal,
-     `WS#{ws}#RUN#…`, deleted in full, every read of keys alone, then the registry last); the members' conversations
+     `WS#{ws}#RUN#…`, deleted in full, every read of keys alone, then the registry last); the heartbeat's registry row
+     of the workspace (W6, 7.617.00: voc-agents `AGENTS_ON` / `WS#{ws}`, put when one of its agents is turned on,
+     shared/agents_on.py; one DeleteItem, only while the row names this workspace); the members' conversations
      (7.28.00: an owner list over `WS#{ws}#CONVERSANTS` in voc-conversations, one row per person who ever kept a
      conversation in the workspace, a former member too; for each, the whole `WS#{ws}#USER#{sub}`, its `CONV#` and
      `RUNCANCEL#` rows, through `WorkspaceTable.batch_delete`, every read of keys alone; the list last, so a delete

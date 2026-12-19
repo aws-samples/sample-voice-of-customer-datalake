@@ -262,8 +262,11 @@ def test_each_entry_holds_the_grants_its_table_and_its_hooks_need():
         # No entry holds a grant its table and hooks do not explain, but the ones it reads or writes beside them.
         extra = set(sweep.grants) - needed
         # (participantTokens: the participant_tokens entry's DeleteItem of TOKEN#* rows outside the workspace, 7.480.00;
-        # projects: the prototype_pins entry's Query of the projects' prototype rows, VBF-4.)
+        # agentsOn: the agents_on entry's DeleteItem of its AGENTS_ON row, W6; plans: the plans entry's reads and
+        # writes of the PLAN# rows its META check takes, and their approvers' PLANCAP# slots, W6b; projects: the
+        # prototype_pins entry's Query of the projects' prototype rows, VBF-4.)
         assert extra <= {'metricTypeIndex', 'workspaceCounterIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens',
+                         'agentsOn', 'plans',
                          *PARTITION_FAMILY_READS.get(sweep.name, ())}, (sweep.name, extra)
 
 

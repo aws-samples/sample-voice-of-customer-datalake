@@ -36,7 +36,7 @@ from engineering.runtime.harness.model_choice import (
     not_on_kiro,
     recorded_mode,
 )
-from engineering.runtime.harness.retention_record import RetentionRecords
+from engineering.runtime.harness.retention_record import PRICE_RECORD, RetentionRecords
 from engineering.runtime.harness_switch import (
     FABLE_RETENTION_ENV,
     HARNESS_ENV,
@@ -71,6 +71,17 @@ def request_env() -> dict[str, str]:
     now (``RECORDS``: the parameter the env names, cached; else the env's own): built once per request and passed to
     every reader, so one request sees one value."""
     return RECORDS.env_with_record(os.environ)
+
+
+#: (7.617.00) The readiness route's reader of the Fable price record (``harness/retention_record.py`` ``PRICE_RECORD``:
+#: its own parameter, the same window and cache rules).
+PRICE_RECORDS = RetentionRecords(_retention_ssm, (ClientError, BotoCoreError), names=PRICE_RECORD)
+
+
+def readiness_env() -> dict[str, str]:
+    """(7.617.00) ``request_env`` with the Fable price record read too (``ENGINEERING_MODEL_PRICE_READ``, from the
+    parameter ``ENGINEERING_FABLE_PRICE_PARAMETER`` names, cached): only readiness reads it (its ``fable_price``)."""
+    return PRICE_RECORDS.env_with_record(request_env())
 
 
 def on_kiro(env: Mapping[str, str]) -> frozenset[str]:

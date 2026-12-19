@@ -1,0 +1,94 @@
+---
+item: 7.617.00
+test: voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py::test_a_document_grounded_in_a_reference_document_alone_goes_on
+digest: 946870dec8d3491ca552c80b0be06d60f0f1652eff785fdbf425163676f5b408
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A workspace's product agents run in it, each run reading its own workspace and acting as its owner, woken by a registry of the workspaces with an agent on. Fable 5.2's price is read from the AWS Pric…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py::test_a_document_grounded_in_a_reference_document_alone_goes_on
+```
+
+
+
+## Break
+
+A reference document reaching the prompt does not count.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datalake/lambda/jobs/document_generator/handler.py
+--- a/voc-datalake/lambda/jobs/document_generator/handler.py
++++ b/voc-datalake/lambda/jobs/document_generator/handler.py
+@@ -229,7 +229,7 @@
+     if doc_config.get('data_sources', {}).get('feedback', True) is False:
+         return False
+     inputs = gathered.derivation_inputs
+-    return (not inputs.get('sources') and not inputs.get('persona_ids') and not gathered.feature_request_ids
++    return (not inputs.get('persona_ids') and not gathered.feature_request_ids  # voc-eval break
+             and gathered.feedback.items_used == 0)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py F [100%]
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py:83: in _went_on
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py:76: in _chain_inputs
+voc-datalake/lambda/jobs/document_generator/handler.py:217: in _chain_inputs
+E   shared.exceptions.ValidationError: No feedback data found for the given filters: import reviews first, or ground the document in personas or documents too
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py:127: in test_a_document_grounded_in_a_reference_document_alone_goes_on
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py:85: in _went_on
+E   Failed: refused: No feedback data found for the given filters: import reviews first, or ground the document in personas or documents too
+FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py::test_a_document_grounded_in_a_reference_document_alone_goes_on
+========================= 1 failed, 1 warning in 0.38s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py . [100%]
+========================= 1 passed, 1 warning in 0.33s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py . [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_evidence.py . [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+## Reasons
+
+- **Tests the item.** A document grounded in a reference document alone goes on.
+- **Real path.** Drives the real code under test; only the edges named in the test are faked.
+- **Not a tautology.** The expected values are the test's literals or rows read back, not values the code under test computed.
+- **Fails on the break.** With the break (a reference document reaching the prompt does not count), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- Recorded by voc-eval/248 as 7.617.00's (voc-mp-d's follow-ups, 12-19 21:13) at 243444ff4 with 7.617.00's tree.

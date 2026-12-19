@@ -370,6 +370,16 @@ describe('agent runtime (VocProcessingStack)', () => {
     }
   });
 
+  it('lets the nodes and the persona panel read a workspace\'s prototypes beside the deployment\'s (W1)', () => {
+    // (7.617.00: a workspace's run judges its own prototype, under `ws/{one id}/prototypes/*`; never another prefix)
+    for (const role of ['AgentRuntimeAgentNodesRole', 'AgentRuntimeAgentPersonaPanelRole']) {
+      const resources = s3Resources(template, role);
+      expect(resources, role).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
+      expect(resources, role).toContain('/prototypes/*');
+      expect(resources, role).not.toMatch(/\/ws\/\*/);
+    }
+  });
+
   it('keeps every new role policy under 70% of the inline IAM quota', () => {
     for (const prefix of [
       'MemoryWorkersMemoryExtractorRole', 'MemoryWorkersMemoryScannerRole', 'MemoryWorkersMemoryRetentionRole',

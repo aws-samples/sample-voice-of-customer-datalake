@@ -29,7 +29,7 @@ import {
 } from '@stream/assistant/tools/agent-limits'
 import { isRecord } from '../lib/typeGuards'
 import { fetchApi as fetchInScope } from './client'
-import { deploymentCallScope } from '../workspace/workspacesRequired'
+import { agentsCallScope } from '../workspace/agentsCallScope'
 import { eachOf, lenientList } from './lenientFields'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -438,14 +438,11 @@ export const workflowsKeys = {
 }
 
 /**
- * Every workflows call goes in the deployment's scope (no `X-Workspace-Id`), inside a workspace too: since 7.80.00 the
- * agents API's library is the workspace's a request names (docs/multi-workspace.md 3g3-a), and the web app keeps the
- * deployment's until a workspace's Agents page ships (3g3-ui-agents). Once the deployment has moved into default
- * (the route split, slice E) the calls name the current workspace (workspace/workspacesRequired.ts
- * `deploymentCallScope`).
+ * Every workflows call goes in the agents' scope (workspace/agentsCallScope.ts, W1 7.617.00): an agent runs its
+ * workflow, so the library is the same place's as the agents the page shows; the call waits for the workspace's answer.
  */
-function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  return fetchInScope<T>(endpoint, options, deploymentCallScope())
+async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  return fetchInScope<T>(endpoint, options, await agentsCallScope())
 }
 
 const path = (id: string, suffix = '') => `/workflows/${encodeURIComponent(id)}${suffix}`

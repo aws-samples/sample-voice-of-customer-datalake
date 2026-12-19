@@ -223,6 +223,16 @@ describe('write-tool executors', () => {
     }))
   })
 
+  it('generate_document with all_personas turns personas on with none named', async () => {
+    const { run } = setup()
+    const args = { project_id: P, doc_type: 'prfaq', title: 'T', feature_idea: 'I', all_personas: true }
+    await run('generate_document', args)
+    expect(m.projectsApi.generateDocument).toHaveBeenCalledWith(P, expect.objectContaining({
+      data_sources: { feedback: true, personas: true, documents: false, research: false },
+      selected_persona_ids: [],
+    }))
+  })
+
   it('generate_personas sends count, instructions and the time range', async () => {
     useConfigStore.setState({ timeRange: 'custom', customDays: 45 })
     const { run } = setup()

@@ -2035,6 +2035,7 @@
       "network": "Réseau",
       "session_storage": "Stockage des sessions",
       "fable_retention": "Conservation des données de Fable 5.2",
+      "fable_price": "Prix de Fable 5.2",
       "sandbox": "Bac à sable de la session",
       "kiro": "Kiro CLI",
       "fork": "Fork",

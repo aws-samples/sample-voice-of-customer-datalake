@@ -10,6 +10,7 @@ import vitest from '@vitest/eslint-plugin'
 import globals from 'globals'
 import { builtinModules } from 'node:module'
 import noReExports from '../../../eslint-rules/no-re-exports.mjs'
+import { JOINED_TEST_TITLE_SELECTORS } from '../../../eslint-rules/joined-test-title.mjs'
 import {
   SOURCE_RULES,
   SPEC_FILES,
@@ -215,8 +216,9 @@ export default tseslint.config(
       'no-inline-comments': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/consistent-type-assertions': 'off',
-      // Tests may use `let` and `new Error`, but not swallow a rejection (5.49 wave, owner-approved).
-      'no-restricted-syntax': ['error', ...SWALLOWED_REJECTION_SELECTORS],
+      // Tests may use `let` and `new Error`, but not swallow a rejection (5.49 wave, owner-approved), and a test's
+      // title is one string literal (7.617.00, eslint-rules/joined-test-title.mjs; src/eslint-joined-titles.test.ts).
+      'no-restricted-syntax': ['error', ...SWALLOWED_REJECTION_SELECTORS, ...JOINED_TEST_TITLE_SELECTORS],
       'security/detect-non-literal-regexp': 'off',
 
       'vitest/consistent-test-it': ['error', { fn: 'it' }],

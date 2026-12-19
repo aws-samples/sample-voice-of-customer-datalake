@@ -395,7 +395,9 @@ describe('cdk-nag acknowledgements', () => {
       // (engineering-runtime-grants.ts grantPlanReviewReads, its IAM5).
       // 173 -> 174 (7.614.00): the Bedrock data retention resource's handler, `Resource::*` for the account-level
       // retention pair, the agreement actions and the Marketplace pair, its one role (engineering-fable-retention.ts).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 174, used: 174 });
+      // 174 -> 175 (7.617.00): the Fable price resource's handler, `Resource::*` for pricing:GetProducts (no
+      // resource-level permission), its one role (engineering-fable-price.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 175, used: 175 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

@@ -1,9 +1,9 @@
 """voc-workspace-export (7.80.00, jobs/workspace_export/agents.py): a workspace's agents and workflows in its export.
 
 The entity walks the workspace's registry (``WS#{ws}#AGENT_REGISTRY``), then each listed partition by its listed row
-kinds only (an agent's ``META`` and pause history, a workflow's ``CURRENT`` and revisions), each row with only the
-fields it lists; never another workspace's rows, a run's rows (none can be written in a workspace yet), an index key,
-a lock, a counter or a saver's sub."""
+kinds only (an agent's ``META``, pause history and, since W6c, its runs; a workflow's ``CURRENT`` and revisions; a
+run's journal), each row with only the fields it lists; never another workspace's rows, an index key, a lock, a
+counter or a saver's sub. (A run written through the store, its journal and transcript: test_agent_runs_export.py.)"""
 from __future__ import annotations
 
 import json
@@ -65,7 +65,7 @@ def test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fiel
     by_sk = {}
     for row in rows:
         by_sk.setdefault(row['sk'].split('#')[0], []).append(row)
-    assert sorted(by_sk) == ['CURRENT', 'LOG', 'META', 'REV']
+    assert sorted(by_sk) == ['CURRENT', 'LOG', 'META', 'REV', 'RUN']
     [agent] = by_sk['META']
     assert (agent['agent_id'], agent['name'], agent['paused'], agent['enabled']) == (made['agent_id'], 'Ours scout',
                                                                                      True, True)
@@ -81,17 +81,32 @@ def test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fiel
     assert 'created_by' not in current
     assert sorted(row['revision'] for row in by_sk['REV']) == [1, 2]
     assert all('saved_by' not in row and row['saved_by_username'] == 'saver' for row in by_sk['REV'])
-    # Every row is the workspace's own; no run row, nothing of the other workspace.
+    # (W6c) the run row with its listed fields only (its summary is none of them).
+    [run] = by_sk['RUN']
+    assert (run['run_id'], run['status']) == ('ar_019a2b3c4d5e0123', 'running')
+    assert set(run) <= set(agents.RUN_FIELDS)
+    # Every row is the workspace's own; nothing of the other workspace.
     assert all(row['pk'].startswith(f'WS#{WS}#') for row in rows)
     text = json.dumps(rows)
     assert 'Theirs' not in text
     assert 'Ours run' not in text
-    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 5
+    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 6
     assert 'agents_workflows' not in manifest['not_per_workspace']
     assert manifest['agents']['registry_rows_skipped'] == 1
-    assert manifest['agents']['runs_not_exported'] == 2  # the workspace's two runs, counted and named, never dropped
-    assert 'runs_not_exported' in manifest['not_exported']['agent_runs']
+    assert manifest['agents']['runs_not_exported'] == 0  # (W6c: the runs are exported; the field kept for readers)
+    assert 'agent_runs' not in manifest['not_exported']
     assert 'agent_fields' in manifest['excluded']
+
+
+def test_a_plan_row_in_the_registry_is_the_plans_entitys_never_a_skipped_row(world):
+    """(W6b) A plan's registry row is the plans entity's (plans.py): the agents' count of skipped rows leaves it out,
+    and the plans entity counts it as naming no plan of this workspace (it names none here)."""
+    seed(world)
+    _seed_agents(world)
+    world.agents.put_item(Item={'pk': agent_registry_pk(WorkspaceScope(WS)), 'sk': 'PLAN#pl_0123456789ab'})
+    _rows_read, manifest = _rows(world)
+    assert manifest['agents']['registry_rows_skipped'] == 1   # (LATER#thing alone)
+    assert manifest['plans']['not_this_workspaces'] == 1
 
 
 @pytest.mark.parametrize('checks', [3, 4, 5, 7])
@@ -102,15 +117,16 @@ def test_a_hand_over_anywhere_exports_the_same_rows_once(world, checks):
     rows, manifest = _rows(world, checks)
     agent_pk, workflow_pk = f'WS#{WS}#AGENT#{made["agent_id"]}', f'WS#{WS}#WORKFLOW#{made["workflow_id"]}'
     assert sorted((row['pk'], row['sk'].split('#')[0]) for row in rows) == sorted([
-        (agent_pk, 'META'), (agent_pk, 'LOG'), (workflow_pk, 'CURRENT'), (workflow_pk, 'REV'), (workflow_pk, 'REV')])
-    assert manifest['entities']['agents_workflows']['count'] == 5
+        (agent_pk, 'META'), (agent_pk, 'LOG'), (agent_pk, 'RUN'), (workflow_pk, 'CURRENT'), (workflow_pk, 'REV'),
+        (workflow_pk, 'REV')])
+    assert manifest['entities']['agents_workflows']['count'] == 6
     assert manifest['agents']['registry_rows_skipped'] == 1
-    assert manifest['agents']['runs_not_exported'] == 2
+    assert manifest['agents']['runs_not_exported'] == 0
 
 
 @pytest.mark.parametrize('cursor', [
     {'todo': ['AGENT#ag_x'], 'part': 0}, {'todo': ['PLAN#pl_0123456789ab'], 'part': 0},
-    {'todo': ['AGENT#ag_0123456789ab'], 'part': 2}, {'todo': 'AGENT#ag_0123456789ab', 'part': 0},
+    {'todo': ['AGENT#ag_0123456789ab'], 'part': 3}, {'todo': 'AGENT#ag_0123456789ab', 'part': 0},
     {'todo': [], 'part': 'x'},
 ], ids=['a-malformed-id', 'another-kind', 'a-part-past-the-kinds', 'not-a-list', 'a-part-not-a-number'])
 def test_a_malformed_carried_cursor_fails_the_job_as_malformed(cursor):
@@ -133,6 +149,8 @@ def test_a_registry_entry_is_listed_by_the_ids_own_shapes():
     for _ in range(20):
         assert agents._LISTED.fullmatch(f'AGENT#{store.new_agent_id()}')
         assert agents._LISTED.fullmatch(f'WORKFLOW#{store.new_workflow_id()}')
+        assert agents._LISTED.fullmatch(f'RUN#{store.new_run_id()}')   # (W6c: a run's journal)
     for refused in ('AGENT#ag_0123456789abc', 'AGENT#ag_0123456789AB', 'AGENT#wf_0123456789ab',
-                    'WORKFLOW#ag_0123456789ab', 'WORKFLOW#wf_default', 'RUN#ar_0123456789ab'):
+                    'WORKFLOW#ag_0123456789ab', 'WORKFLOW#wf_default', 'RUN#ag_0123456789ab', 'RUN#ar_0123456789AB',
+                    'PLAN#pl_0123456789ab'):
         assert agents._LISTED.fullmatch(refused) is None, refused

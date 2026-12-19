@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_the_freeze_before_the_mark_a_deployment_tokens_call_goes_on
-digest: bb709b9975d3e9978d443ed9f903d02061c24986e8dd3517261fe6f3039e1dfc
+digest: 4eb0cab80a2460ac28baaba5af147578e66f641dd44aed872b506df331552de1
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 59f896d7e
-tree: 6e0b06796a3fa915c03b5a155a208bd78c62885e
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/mcp_global_handler.py
 +++ b/voc-datalake/lambda/api/mcp_global_handler.py
-@@ -483,1 +483,1 @@
+@@ -523,1 +523,1 @@
 -        if state.marked is not None:
 +        if state.marked is not None or True:  # voc-eval2 break
 ```
@@ -51,13 +51,13 @@ ____ test_under_the_freeze_before_the_mark_a_deployment_tokens_call_goes_on ____
     _check()
 <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py:33: in _check
     h._check_allowed(h.ToolCall(TOOL, {}, None), token_row() if row is None else row)
-<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:569: in _check_allowed
+<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:612: in _check_allowed
     if _deployment_token_moved(row):
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:564: in _deployment_token_moved
+<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:607: in _deployment_token_moved
     return _deployment_moved()
            ^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:484: in _deployment_moved
+<scratch>/voc-datalake/lambda/api/mcp_global_handler.py:524: in _deployment_moved
     raise DeploymentMovingRoute(DEPLOYMENT_MOVING_MESSAGE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS)
 E   mcp_global_handler.DeploymentMovingRoute: This deployment is moving into its workspace; please try again shortly.
 
@@ -66,24 +66,24 @@ During handling of the above exception, another exception occurred:
     pytest.fail(f'refused under the freeze with no mark: {refused}')
 E   Failed: refused under the freeze with no mark: This deployment is moving into its workspace; please try again shortly.
 FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_the_freeze_before_the_mark_a_deployment_tokens_call_goes_on
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 1.72s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_the_freeze_before_the_mark_a_deployment_tokens_call_goes_on
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_m
 - **not_tautology**: the expected reads are the test's literals; the break changes only the product line above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest of the API suite, named by itself.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

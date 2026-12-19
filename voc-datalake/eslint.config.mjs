@@ -15,6 +15,7 @@ import {
   pendingPresetRules,
   withPending,
 } from '../eslint-rules/quality-gates.mjs';
+import { JOINED_TEST_TITLE_SELECTORS } from '../eslint-rules/joined-test-title.mjs';
 
 // Rules of the shared quality-gate set (../eslint-rules/quality-gates.mjs) whose findings in this
 // package are not fixed yet. The CDK app had no ESLint before, so each previous setting is 'off'.
@@ -87,7 +88,12 @@ export default tseslint.config(
   {
     files: SPEC_FILES,
     plugins: { vitest },
-    rules: withPending(SPEC_RULES, PENDING_SPEC),
+    rules: {
+      ...withPending(SPEC_RULES, PENDING_SPEC),
+      // A test's title is one string literal (7.617.00, eslint-rules/joined-test-title.mjs;
+      // lib/eslint-joined-titles.test.ts lints one through this config).
+      'no-restricted-syntax': ['error', ...SWALLOWED_REJECTION_SELECTORS, ...JOINED_TEST_TITLE_SELECTORS],
+    },
   },
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' },

@@ -1,7 +1,9 @@
 """agents/heartbeat/handler.py with the engineering scope set (3g3-r2b, moto): each tick also walks default's workspace,
 whose agents' triggers read its own feedback and counters and whose runs start there, each acting as an owner who is
 still a member; the deployment's pass wakes its engineering agents only, its general agents counted as moved to
-default. Without the setting the tick is the deployment's alone, as before (test_heartbeat.py)."""
+default. Since W1 (7.617.00) it also walks every other workspace with an agent on (shared/agents_on.py's registry,
+which turning an agent on fills), each one's agents woken in its own keys on its own reviews, with or without the
+setting; a workspace with no agent on rests in the registry (TestTheRegistrysWalk)."""
 from __future__ import annotations
 
 from collections.abc import Generator
@@ -12,9 +14,10 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
 from agents.heartbeat import handler as hb
-from shared import agent_runs_scope
+from shared import agent_runs_scope, agents_on
 from shared import agents_store as store
 from shared.scoped_query import SortRange, query_partition
 from shared.test.agents_fixtures import CATEGORIES, agent_body, agents_env
@@ -63,20 +66,25 @@ def _rows(env: Any) -> list[dict]:
     return env.agents.scan(ConsistentRead=True)['Items']
 
 
+def _woken_on_two_reviews(env: Any, agent: dict) -> dict:
+    """The run a tick starts for ``agent`` (in WS) on two new reviews of WS, read in WS's keys."""
+    for name in ('a', 'b'):
+        _review(env, name, at=NOW - timedelta(minutes=5), workspace=SCOPE)
+    summary = hb.run_heartbeat(_context(), now=NOW)
+    assert summary['started'] == 1, summary
+    stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
+    assert stored is not None
+    run = store.get_run(env.agents, agent['agent_id'], stored['active_run_id'], workspace=SCOPE)
+    assert run is not None
+    assert (run['trigger'], run['workspace_id']) == ('new_reviews', WS)
+    return run
+
+
 class TestATickWithTheEngineeringScopeSet:
     def test_default_s_agent_runs_on_its_own_workspace_s_reviews_in_its_own_keys(self):
         with _tick_env() as (env, membership):
-            agent = _agent(env, SCOPE)
-            for name in ('a', 'b'):
-                _review(env, name, at=NOW - timedelta(minutes=5), workspace=SCOPE)
-            summary = hb.run_heartbeat(_context(), now=NOW)
-            assert summary['started'] == 1, summary
-            stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
-            assert stored is not None
-            run = store.get_run(env.agents, agent['agent_id'], stored['active_run_id'], workspace=SCOPE)
-            assert run is not None
-            assert (run['trigger'], run['workspace_id']) == ('new_reviews', WS)
-            assert all(str(row['pk']).startswith(f'WS#{WS}#') for row in _rows(env))
+            _woken_on_two_reviews(env, _agent(env, SCOPE))
+            assert all(str(row['pk']).startswith(f'WS#{WS}#') for row in _rows(env) if row['pk'] != agents_on.REGISTRY_PK)
             membership.assert_called_with(WS, 'sub-owner')
 
     def test_the_deployment_s_reviews_never_count_for_default_s_agent(self):
@@ -190,15 +198,142 @@ class TestTheHeartbeatsWiringInDefault:
 
 
 class TestATickWithoutTheSetting:
-    def test_is_the_deployment_s_alone_and_never_reads_a_workspace(self):
+    def test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own(self):
+        """W1: the deployment's agent on the deployment's reviews; the workspace's agent (registered by its turning on)
+        on its own, none of which are here, so it is checked and not due, its owner never read for a run."""
         with _tick_env(scope_set=False) as (env, membership):
             _agent(env, SCOPE)
             _agent(env, None)
             for name in ('a', 'b'):
                 _review(env, name, at=NOW - timedelta(minutes=5), workspace=None)
             summary = hb.run_heartbeat(_context(), now=NOW)
-            assert summary['started'] == 1, summary
+            assert (summary['started'], summary['outcomes']) == (1, {'started': 1, 'not_due': 1}), summary
+            assert all(call.args[0] == WS for call in membership.call_args_list)
+
+
+OTHER = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB'
+OTHER_SCOPE = WorkspaceScope(OTHER)
+
+
+class TestTheRegistrysWalk:
+    """W1 (7.617.00): without the engineering scope set, each workspace in the registry has its pass."""
+
+    def test_a_registered_workspaces_agent_runs_on_its_own_reviews_in_its_own_keys(self):
+        with _tick_env(scope_set=False) as (env, membership):
+            _woken_on_two_reviews(env, _agent(env, SCOPE))
+            membership.assert_called_with(WS, 'sub-owner')
+
+    def test_another_workspaces_reviews_never_count(self):
+        with _tick_env(scope_set=False) as (env, _membership):
+            env.aggregates.put_item(Item={**settings_key(OTHER, 'categories'), 'categories': CATEGORIES})
+            _agent(env, SCOPE)
+            for name in ('a', 'b'):
+                _review(env, name, at=NOW - timedelta(minutes=5), workspace=OTHER_SCOPE)
+            assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
+
+    def test_a_workspace_not_in_the_registry_is_never_read(self):
+        """The walk is the registry's, never a scan: an agent written on without its row is not reached."""
+        with _tick_env(scope_set=False) as (env, membership):
+            _agent(env, SCOPE)
+            env.agents.delete_item(Key=agents_on.registry_key(WS))
+            _review(env, 'a', at=NOW - timedelta(minutes=5), workspace=SCOPE)
+            _review(env, 'b', at=NOW - timedelta(minutes=5), workspace=SCOPE)
+            assert hb.run_heartbeat(_context(), now=NOW) == {'evaluated': 0, 'started': 0, 'outcomes': {}}
             membership.assert_not_called()
+
+    def test_a_workspace_with_no_agent_on_rests_in_the_registry_and_one_with_an_agent_on_stays(self):
+        with _tick_env(scope_set=False) as (env, _membership):
+            agent = _agent(env, SCOPE)
+            _agent(env, OTHER_SCOPE)
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': False}, updated_by='s', now=NOW,
+                               workspace=SCOPE)
+            hb.run_heartbeat(_context(), now=NOW)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [OTHER]
+
+    def test_out_of_time_the_tick_stops_at_a_workspace_and_the_next_starts_there(self):
+        with _tick_env(scope_set=False) as (env, membership):
+            _agent(env, SCOPE)
+            _agent(env, OTHER_SCOPE)
+            short = _context()
+            short.get_remaining_time_in_millis.return_value = hb.TIME_RESERVE_MS - 1
+            assert hb.run_heartbeat(short, now=NOW)['outcomes'] == {'workspaces_left': 1}
+            assert agents_on.listed(env.agents)[1] == WS
+            membership.assert_not_called()
+            hb.run_heartbeat(_context(), now=NOW)
+            assert agents_on.listed(env.agents)[1] is None
+
+    def test_one_workspaces_failure_never_stops_anothers_pass(self):
+        with _tick_env(scope_set=False) as (env, _membership):
+            _agent(env, SCOPE)
+            _agent(env, OTHER_SCOPE)
+            real = hb._tick_scope
+            failing = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'Query')
+
+            def tick(table, context, now, workspace, outcomes, *, moved):
+                if workspace is not None and workspace.ws == WS:
+                    raise failing
+                return real(table, context, now, workspace, outcomes, moved=moved)
+
+            with patch.object(hb, '_tick_scope', side_effect=tick):
+                outcomes = hb.run_heartbeat(_context(), now=NOW)['outcomes']
+            assert outcomes == {'error': 1, 'not_due': 1}
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS, OTHER]
+
+    def test_a_row_whose_agent_write_failed_is_harmless_and_rests_at_the_next_tick(self):
+        """voc-lead's 11:01 point 1: the row is put before the agent's write that turns it on, so a write that fails
+        after it leaves the row only, never an agent on that no tick sees; the next tick finds none on there."""
+        with _tick_env(scope_set=False) as (env, membership):
+            with pytest.raises(store.NotFoundError):
+                store.update_agent(env.agents, 'ag_0123456789ab', {'enabled': True}, updated_by='s', now=NOW,
+                                   workspace=SCOPE)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
+            assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
+            assert agents_on.listed(env.agents)[0] == []
+            membership.assert_not_called()
+
+    def test_an_enable_between_the_ticks_read_and_its_rest_keeps_the_row(self):
+        """voc-lead's 11:01 point 2: every enable's put sets ``since`` anew, so the tick's conditional rest on the
+        ``since`` it read fails against an enable that landed after its Query; the row stays active."""
+        with _tick_env(scope_set=False) as (env, _membership):
+            agent = _agent(env, SCOPE)
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': False}, updated_by='s', now=NOW,
+                               workspace=SCOPE)
+            real = hb._tick_scope
+
+            def tick(table, context, now, workspace, outcomes, *, moved):
+                found = real(table, context, now, workspace, outcomes, moved=moved)
+                if workspace is not None:   # (the enable lands after the pass read its agents, before the rest)
+                    store.update_agent(env.agents, agent['agent_id'], {'enabled': True}, updated_by='s',
+                                       now=NOW + timedelta(seconds=1), workspace=SCOPE)
+                return found
+
+            with patch.object(hb, '_tick_scope', side_effect=tick):
+                hb.run_heartbeat(_context(), now=NOW)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
+
+    def test_the_engineering_scopes_workspace_is_walked_once(self):
+        """With the setting, default's workspace is the tick's own pass; its registry row is skipped, its agent
+        evaluated once (voc-eval2's 12:55: a second pass would count it again, as ``active_run``)."""
+        with _tick_env() as (env, _membership):
+            _agent(env, SCOPE)
+            for name in ('a', 'b'):
+                _review(env, name, at=NOW - timedelta(minutes=5), workspace=SCOPE)
+            summary = hb.run_heartbeat(_context(), now=NOW)
+            assert (summary['started'], summary['evaluated'], summary['outcomes']) == (1, 1, {'started': 1})
+
+    def test_past_the_cap_the_tick_walks_the_first_rows_and_warns_once(self):
+        """voc-lead's 12:56 item 1: more rows than ``MAX_LISTED``: the first ones walked, the rest left for later
+        ticks, warned and counted once (``AgentHeartbeatRegistryOverCap``)."""
+        third = WorkspaceScope('ws_01JD8X6V3KQ0Z5R7T9W2M4N6PC')
+        with _tick_env(scope_set=False) as (env, _membership), patch.object(agents_on, 'MAX_LISTED', 2), \
+                patch.object(hb.metrics, 'add_metric') as metric, patch.object(hb.logger, 'warning') as warning:
+            for scope in (SCOPE, OTHER_SCOPE, third):
+                _agent(env, scope)
+            outcomes = hb.run_heartbeat(_context(), now=NOW)['outcomes']
+        assert outcomes == {'not_due': 2}
+        assert [call.kwargs['name'] for call in metric.call_args_list].count('AgentHeartbeatRegistryOverCap') == 1
+        assert [call.args[0] for call in warning.call_args_list].count(
+            'Agent heartbeat: more workspaces with an agent on than one tick reads') == 1
 
 
 class TestTheReadsInAScope:

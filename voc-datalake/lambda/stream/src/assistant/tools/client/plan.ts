@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
+import { withPlanPersonas } from '../../plan/plan-personas.js';
 import { holdsReviews, jobsWithoutImport, noReviewsErrors, SOURCES_IN_JOB_WINDOW } from '../../plan/review-rules.js';
 import { workspacePlanErrors } from '../../plan/workspace-plan-rules.js';
 import { catalogueArgsSchemaFor } from '../../plan/catalogue-args.js';
@@ -92,7 +93,9 @@ function proposePlan(catalogue: CatalogueSource, deps: ToolDeps): ClientToolDefi
       // What its workspace refuses (no agent run; no shared deployment write while it shares the deployment's data, as
       // the run read it from the server): refused before the card (plan/workspace-plan-rules.ts).
       const refused = workspacePlanErrors(result.plan, ctx);
-      return refused.length === 0 ? { ok: true, args: result.plan } : { ok: false, error: errorText(refused) };
+      // A document after the plan's own personas is written for them, set before the card (plan/plan-personas.ts).
+      if (refused.length > 0) return { ok: false, error: errorText(refused) };
+      return { ok: true, args: withPlanPersonas(result.plan) };
     },
     precheck: (args, ctx) => reviewsRefusal(deps, args, ctx),
     summarize(args) {

@@ -193,7 +193,8 @@ const generateDocument: Executor<GenerateDocumentArgs> = async (args, ctx) => {
     feature_idea: args.feature_idea,
     data_sources: {
       feedback: true,
-      personas: personaIds.length > 0,
+      // On with none named: every persona of the project, a plan's new ones among them (`all_personas`).
+      personas: personaIds.length > 0 || args.all_personas === true,
       // The wizard sends research ids in the same list, flagged separately; the
       // model's single list may hold either, so both flags follow it.
       documents: documentIds.length > 0,

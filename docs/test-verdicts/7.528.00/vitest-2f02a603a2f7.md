@@ -1,12 +1,12 @@
 ---
 item: 7.528.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters
-digest: 089545e2c4893dcb842307a15123051c8e68b04f6a436e9bbeecc3e6bd1ebff0
+digest: 582917fbe32248f2acb49eddfa7d7310fa43e9447fc0d65314ba6de84de7209b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/l
 ## Red
 
 ```
- ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 2727ms
+ ❯ lib/stacks/workspace-delete-worker.test.ts (49 tests | 1 failed | 48 skipped) 3317ms
    ❯ the voc-workspace-delete job with the engineering agents and -c discardWorkspace (4)
-     × deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 9ms
+     × deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -71,7 +71,7 @@ AssertionError: expected [ { …(3) } ] to strictly equal []
 +     "resource": "[{\"Fn::Join\":[\"\",[\"arn:\",{\"Ref\":\"AWS::Partition\"},\":ssm:us-east-1:111111111111:parameter/voc/engineering/*\"]]},{\"Fn::Join\":[\"\",[\"arn:\",{\"Ref\":\"AWS::Partition\"},\":ssm:us-east-1:111111111111:parameter/voc/engineering-token/*\"]]}]",
 +   },
 + ]
- ❯ lib/stacks/workspace-delete-worker.test.ts:612:74
+ ❯ lib/stacks/workspace-delete-worker.test.ts:622:74
 ```
 
 The failure is the test's own expectation, shown above.
@@ -81,7 +81,7 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 6ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -93,7 +93,7 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 6ms
+ ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -108,4 +108,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.528.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

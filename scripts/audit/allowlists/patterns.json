@@ -260,6 +260,18 @@
     },
     {
       "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/fable_price/fable_price.py",
+      "scope": "_pricing",
+      "reason": "(7.617.00) a CloudFormation custom resource, as fable_retention.py: runs only when its properties change, never on a request path; its Price List client is built for the API's us-east-1 endpoint, and the handler takes a factory so its tests hand it a fake"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/fable_price/fable_price.py",
+      "scope": "_ssm",
+      "reason": "(7.617.00) the same resource's read of its own last record, at most once a run and only after a failed read; built in the stack's region, and the handler takes a factory so its tests hand it a fake"
+    },
+    {
+      "rule": "boto3-in-function",
       "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py",
       "scope": "handler",
       "reason": "a CloudFormation custom resource, as model_pin.py: runs once per deploy, never on a request path"

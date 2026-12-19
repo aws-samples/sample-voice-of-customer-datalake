@@ -139,8 +139,9 @@ before anything is stored (a `csv_row_id` is kept as sent under every policy); u
 
 A token minted inside a workspace sends that workspace's `X-Workspace-Id` to the agents API as to every domain
 (7.80.00): its `agents_list` and `agents_get_run` are that workspace's agents (usually none yet), and it is never
-offered `agents_run` and is refused if it calls it, since agent runs are not open in a workspace yet
-(`mcp_global_handler.py` `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). Before the deployment has
+offered `agents_run` and is refused if it calls it: since W1 (7.617.00) a run there is started by one of the
+workspace's admins, signed in, never by a token (`mcp_global_handler.py` `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its
+`can_run_agents` is false). Before the deployment has
 moved into its default workspace, a token minted outside any workspace lists and runs the deployment's agents. The
 engineering tools are unchanged: their routes are the deployment's.
 

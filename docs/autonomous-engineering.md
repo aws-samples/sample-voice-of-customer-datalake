@@ -4370,6 +4370,7 @@ what its roles do: a flow with a committer or a PR author a pushing way of worki
 | `hard_cap` | | the hard cap's setting and this month's spend of the flow (`warn` while it is off) | Agents → Spend |
 | `bedrock_models` | yes | Bedrock access (`GetFoundationModelAvailability`) of every model the flow's roles run on (their cards' models, since 7.58.00 their model choices' on the native harness, a step's own `model`, Learn's); a chosen model the deployment does not grant and price fails ([Choosing the model](#choosing-the-model-75800)); since 7.614.00 a role on Fable 5.2 fails while the account's data retention is not `aws_review` ("Fable 5.2: data retention is ‹mode›, needs aws_review", [Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)); since 7.616.00, once the mode is `aws_review`, a Fable 5.2 that Bedrock answers `not_subscribed` because its model agreement is not `AVAILABLE` is named with the agreement's status ("‹model› (not_subscribed, for ‹roles›: Fable 5.2's model agreement is ‹status›)", from the same `GetFoundationModelAvailability` read, no other call) | Model access in the Bedrock console (Administration → AI models shows each model's access, named only where a model the fix names is one of `ALLOWED_MODELS`, by its exact id: Fable 5.2 is on no Settings AI surface); another model in Agents → Registry, or its price (`-c engineeringModelPrices`); for Fable, `-c engineeringFableRetention=true` (the default); the mode shown is the one read at the last deploy: changed since, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>`; for Fable's agreement (7.616.00): `PENDING`, wait a few minutes and open the check again (still `PENDING` later: Model access in the Bedrock console); any other status, accept it in the Bedrock console (Model access), or, switched on, run your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not `CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` (letters, digits, `.`, `_`, `-`; e.g. 20261218: a value off that shape is ignored) (the retention resource accepts it while the mode reads `aws_review`); switched off (`-c engineeringFableRetention=false`) the console alone, since the deployment then only reads it |
 | `fable_retention` | | (7.614.00) the account's Bedrock data retention mode as the deployment recorded it, whatever the flow picks: a warning while it is `inherit`, `default`, `unknown` or a mode the resource does not know (left as found); passes, saying Fable is refused here and how to change that, at `none` or `provider_data_share` or with the deployment switched off; passes saying so under `-c inferenceScope=eu` (Fable not offered) or where no native role runs Fable (no mode recorded) | as for `bedrock_models`' Fable fix, without choosing another model (no role to choose for; [Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)) |
+| `fable_price` | | (7.617.00) what the runtime prices Fable 5.2 at, from the deploy's Price List read (the price record, read at request time): a warning when the read failed at the price resource's last run, a new release's deploy or a new retry value's (the runtime then keeps the higher of the last good read and the release's default), when it raised input or output above the default (naming each part raised; runs on Fable reach their cost cap, their flow's budget and, where it is on, the hard cap sooner; a cache part raised alone is said in the pass: the caps count input and output alone), these two where no `-c engineeringModelPrices` row sets Fable (with one, its pass says a failed read), when the Agents API could not read the record, when the record readiness reads is off its shape (the runtime prices from its own copy, taken at its last deploy, or at the `-c` row where one sets Fable), or when `-c engineeringModelPrices` itself is off its shape; passes at the default, where `-c engineeringModelPrices` sets Fable's price (that wins; the pass says a failed read, and where the row is below the read on input or output it names the list price: right for a price the account pays, else raise the row to it or remove it; where it is not below a good read, that the row can go if it was set only while the read failed), under `-c inferenceScope=eu` (Fable not offered) and where no native role runs Fable (no record); never refuses anything | after a failed read a new read can change (a refused or failed call, the run's time), nothing has to be done (the higher of the last good read and the default holds, though a rise since is not seen; the next release reads again), or read it sooner with your usual full deploy and a new `-c modelAgreementRetry=<value>` (for a denied call: if that read is denied too, allow `pricing:GetProducts` in us-east-1 to the price resource's role, in its policy, a service control policy or a permissions boundary), which also retries the model agreements and runs the retention resource again (switched on, it sets `aws_review` where the mode reads `inherit` or `default`: the whole account's data retention in this region, which lets AWS review prompts and responses for abuse and keep Claude Fable 5.2's request data within AWS for up to 30 days, and under which Bedrock there invokes only models that support `aws_review`; and then, at `aws_review`, accepts Fable's agreement offer if it is not `AVAILABLE`; add `-c engineeringFableRetention=false` to that deploy and every later one to have it only read them; `FablePriceNotice` says what it read); after one it cannot (`lasting`: no rows in the region, rows or pages off their shape, more than 3 pages, a field that is not an object, a figure past its range or digits, a partition other than `aws`), for every lasting failure but no rows and a partition first report it in the repository's issues (if one is already open for it, add to it) with the `FablePriceRead` output, which says why the read failed (asked in the row's pass too); beyond that report, nothing has to be done: a new read gives the same answer and the higher of the last good read and the default holds, which may be below the region's list price (set the region's list price, its global cross-region standard price and not the in-region one, with `-c engineeringModelPrices`, then remove the row once the read works: it wins over every later read); a record off its shape: put the `FablePriceRead` output back if the parameter was edited, deploy both stacks on the same release, the newer one, if they run different ones, else report it in the repository's issues; after a raise, nothing has to be done: the warning stays until a read no longer finds input or output above the default (each new release reads again), and a row is not the way to clear it (it wins over every later read); a price of your own (one the account pays: a private or discounted price) with `-c engineeringModelPrices`, which the caps count as given, even below the list; an unreadable record: the parameter, `FableRetentionRecordPolicy`, or wait a minute ([Its price read at deploy](#fable-52-and-the-data-retention-761400)) |
 | `agentcore_quota` | | AgentCore's "Active Session Workloads per Account" (`L-3E5722B2`) against `-c engineeringMaxSessions` | a quota increase, or a lower setting |
 | `memory_setting` | | `-c engineeringBuildMemoryMiB`: 8192 fails in a region whose CloudFormation does not take a runtime's resource configuration | deploy with `0` |
 | `network` | | `-c engineeringAgentNetwork` | name the sessions' private subnets |
@@ -4444,13 +4445,14 @@ default; the evals decide between them, and no tier equivalence is claimed:
   and never to a role `-c engineeringHarness` puts on Kiro. Bedrock has a global and a us profile
   for it and none in the EU, Japan or Australia, so an `-c inferenceScope=eu` deployment grants and offers it nowhere.
   It runs only where the deployment prices it: since 7.614.00 by default ($8 in, $40 out per million tokens, the AWS
-  Price List API's global standard tier, read 2026-12-17), so it is granted and offered with no
-  `-c engineeringModelPrices`. Bedrock also needs the account's data retention set to `aws_review` for it, which the
-  deployment sets since 7.614.00 ([Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)); until
-  the mode reads `aws_review` it is refused by name. Its effort is `high`, its API
-  default; it always thinks adaptively. It runs on the native harness only, never on Kiro, by the named choice or by any
-  id with a `fable` token (`claude-fable-5.2`, `fable-5.2`). Auto on Kiro is Kiro's own choice per task: the
-  harness does not see which model Kiro picks.
+  Price List API's global standard tier, read 2026-12-17; since 7.617.00 raised by the deploy's own read of the Price
+  List where that is higher: [Its price read at deploy](#fable-52-and-the-data-retention-761400)), so it is granted and
+  offered with no `-c engineeringModelPrices`. Bedrock also needs the account's data retention set to `aws_review` for
+  it, which the deployment sets since 7.614.00 ([Fable 5.2 and the data
+  retention](#fable-52-and-the-data-retention-761400)); until the mode reads `aws_review` it is refused by name. Its
+  effort is `high`, its API default; it always thinks adaptively. It runs on the native harness only, never on Kiro, by
+  the named choice or by any id with a `fable` token (`claude-fable-5.2`, `fable-5.2`). Auto on Kiro is Kiro's own
+  choice per task: the harness does not see which model Kiro picks.
 - **B: GPT 5.6 on Kiro.** Sol in the plan and review seats, Terra for building, Luna for the gate runner, by the
   names `kiro-cli chat --list-models` gives them. They run only for a role on the Kiro harness (`-c
   engineeringHarness`), and the native harness, which runs Claude alone, refuses them in their own words. Kiro bills
@@ -4771,9 +4773,71 @@ model.
 
 **Its price.** Fable's default price ($8 in, $40 out, $0.20 cache read, $10 cache write per million tokens) is a
 fixed read of the AWS Price List API on 2026-12-17 (the global standard tier; the `us.` in-region rows are 10% more).
-Nothing reads the Price List at deploy yet, so if the price rises, the caps under-count Fable's spend until a release
-moves the default or a deployment sets the new figure with `-c engineeringModelPrices`. It is the dearest the runtime
-lists, so a model the runtime has no price for is counted at it (`TokenPrices.dearest`).
+It is the dearest the runtime lists, so a model the runtime has no price for is counted at it (`TokenPrices.dearest`).
+
+**Its price read at deploy (7.617.00).** Where the deployment has the retention resource (some native role granted
+Fable, not under `-c inferenceScope=eu`), VocProcessingStack also has a price resource
+(`lib/stacks/engineering-fable-price.ts`, `lambda/custom_resources/fable_price/fable_price.py`) that reads Fable 5.2's
+price from the AWS Price List: one `GetProducts` on the Price List Query API at its us-east-1 endpoint, service code
+`AmazonBedrockFoundationModels`, filtered to the stack's own region (`regionCode`), the model (`Claude Fable 5.2`) and
+`On-demand Inference`, at most 3 pages. It keeps the four global standard rows by their usage type
+(`<code>-MP:<code>_<part>_tokens_global_standard-Units`, the part `input`, `output`, `cache_read` or `cache_write`):
+not the in-region rows (Fable runs only through its global profile) and not the 1-hour cache write (the runtime keeps
+one cache write price, the 5-minute one). `<code>` is AWS's billing code for the region (`USW2` in us-west-2): no API
+maps a region to it, so the read takes the one it finds, the same on both sides of `-MP:`, and holds the region by the
+`regionCode` filter and its own check. Each row must have one on-demand price per `1M tokens` in USD, with no tiers,
+above 0 and at most 1,000, with at most 12 digits after the point; input and output must be there. The runtime takes
+what it read (`ENGINEERING_MODEL_PRICE_READ`, caps.py `model_prices`) by these rules (voc-lead's, 12-18):
+
+- the default is the floor: each part read above the default raises it, a part at or below it leaves the default;
+- a read never prices a model of its own (only a model the runtime already prices by default);
+- a `-c engineeringModelPrices` row for Fable wins over both (an operator's price is theirs; where it is below the read
+  on input or output, readiness's `fable_price` pass names the list price);
+- a read that failed (a refused or failed call, a region with no rows for Fable, rows off that shape, a partition other
+  than `aws`, the run's time running out) never fails the deploy: it is recorded as failed, with why and `lasting` (true
+  where a new read gives the same answer until the Price List or the release changes: no rows, rows or pages off their
+  shape, more than 3 pages, a field that is not the object the shape needs, a row too deep to parse, a figure past its
+  range or its 12 digits, the partition), and the last good read is kept where the resource can read its own record (it
+  reads it first), so the runtime prices Fable at the higher of that and the default; with no good read ever, or a
+  record it cannot read (that read is then lost until the next good one), at the default. A record off its shape is left
+  out with one warning in the runtime's log per value, never a refusal;
+- no page starts unless the run has the time for it and the record's read after it (two calls of at most 28 s and a
+  margin, in the 2-minute timeout), and every value an answer gives, an error code too, is cut short in `why` (200
+  characters, a quoted value 40) and escaped to ASCII (`publicationDate` must be of the Price List's form), so the
+  record stays under 600 bytes, the record and the notice together under 1,500, and the runtime's record (the record
+  without its `why`, which the runtime functions take) under 450 as Lambda counts it (a test holds each), inside the 4
+  KB of the resource's answer and the SSM parameter; a synth test holds each runtime function's whole environment,
+  counted as Lambda counts it (one JSON object), with the runtime's record at 450 bytes and every other deploy-time
+  value bounded (a named table, bucket or function at its name, an unnamed one at its generated name with a
+  128-character stack name, a role's ARN at IAM's longest, the retention mode at an assumed 128 bytes, a Join as its
+  parts; an intrinsic, a Ref or an attribute it does not list fails it), under Lambda's 4 KB; at those bounds the
+  supervisor's is about 4,060 bytes: real names and records are far shorter, but one more role or variable passes the
+  bound, and the test goes red first. Readiness reads the parameter, the runtime its own copy taken at its last deploy
+  from the same record: a hand edit that breaks the shape, readiness names; one that keeps it, readiness reports as what
+  the runtime counts until VocProcessingStack's next run (a failed read then keeps it as the last good read).
+
+The cost caps price input and output tokens (`token_usd`), so of the four parts only those two move a run's cost cap,
+its flow's budget and, where it is on, the hard cap; the cache parts are kept beside them, as the defaults' are. The
+resource runs again only when one of its properties changes: a new release or a new `-c modelAgreementRetry=<value>`
+(voc-lead's ruling); never on every deploy, so the templates stay stable. A price that changes between those runs is
+seen at the next one. That value also retries every model agreement and runs the retention resource again, which, while
+`-c engineeringFableRetention` is on, sets `aws_review` where the mode reads `inherit` or `default` (the whole account's
+data retention in this region, which lets AWS review prompts and responses for abuse and keep Claude Fable 5.2's request
+data within AWS for up to 30 days, and under which Bedrock there invokes only models that support `aws_review`) and
+then, where the mode reads `aws_review`, accepts Fable's agreement offer if it is not yet `AVAILABLE`; so readiness's
+re-read says first that nothing has to be done (the runtime keeps the higher of the last good read and the default, and
+the next release reads again), then names those effects and offers `-c engineeringFableRetention=false`, kept on every
+later deploy (the switch is one of the resource's properties), to have it only read them. The resource knows neither
+Fable's default nor a `-c engineeringModelPrices` row: what the runtime counts, and what to do, is readiness's
+`fable_price` to say. Its record goes to the runtime, the start and the delivery (without its `why`: no text of the
+answer in their environments), to the SSM parameter `/[<prefix>-]voc/engineering-fable/price-read` (which readiness's
+`fable_price` reads at request time, the Agents API's `FableRetentionRecordPolicy` granting `ssm:GetParameter` on it)
+and to the stack outputs `FablePriceRead` (the record: `status`, `why`, `region`, `published`, `prices`, `lasting`) and
+`FablePriceNotice` (what it read, or why not and the last good read kept, if any, then that readiness says what is
+counted and what, if anything, to do). Only the resource's own role holds `pricing:GetProducts` (no resource-level
+permission: `*`, held to us-east-1 by `aws:RequestedRegion`); it also holds `ssm:GetParameter` on its record, which the
+Agents API's role reads too. Two Lambda invocations each time it runs (the provider's framework function and the
+handler), and the Price List API has no charge.
 
 ## Trust and safety
 

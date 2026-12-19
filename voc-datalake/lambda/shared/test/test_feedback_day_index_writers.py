@@ -76,6 +76,10 @@ OTHER_TABLES: Final = {
     'lambda/jobs/retention/person_walks.py': 'voc-agents (an erased approver\'s plan off their list, 7.498.00)',
     'lambda/jobs/retention/registries.py': "voc-projects (INDEX_ATTRIBUTES: what the registries check reads of "
                                            "gsi1-by-type, 7.93.00; read)",
+    'lambda/jobs/workspace_export/agents.py': "voc-agents (RUN_LEFT_OUT: a run's listing index keys the export leaves "
+                                              'out, W6c; read)',
+    'lambda/jobs/workspace_export/plans.py': "voc-agents (LEFT_OUT: a plan's listing index keys the export leaves out, "
+                                             'W6b; read)',
     'lambda/jobs/workspace_export/project_fields.py': 'names an export leaves out (read)',
     'lambda/shared/agent_run_resume.py': 'voc-agents (a resumed run back on RUNS_ACTIVE)',
     'lambda/shared/agents_store.py': 'voc-agents (agents, workflows, runs)',

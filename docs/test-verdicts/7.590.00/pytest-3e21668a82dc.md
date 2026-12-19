@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-digest: 8db94632571ebea02eacde6c837ec7fbea5905aa50f5ba2804432ef01df5b03b
+digest: 9b40615f1779e8cf9bb9d156746163b865254ad3c878afd8c4fc76fdbb6aeb6b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 243444ff4
+tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 40 diff: ('agents_handler.py', 'DELETE /agents/engineering/connec
 E     Right contains 2 more items, first extra item: ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/issues')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan
-======================== 1 failed, 1 warning in 11.59s =========================
+======================== 1 failed, 1 warning in 11.73s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `agents_engineering_token_routes.py` was copied back and compared byte-ide
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 11.33s =========================
+======================== 1 passed, 1 warning in 11.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 11.26s =========================
+======================== 1 passed, 1 warning in 11.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
-======================== 1 passed, 1 warning in 11.30s =========================
+======================== 1 passed, 1 warning in 11.99s =========================
 ```
 
 ## Reasons
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

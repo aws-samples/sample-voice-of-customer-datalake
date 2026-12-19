@@ -102,6 +102,13 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
   'bedrock:PutAccountDataRetention': {
     reason: `The Fable 5.2 retention resource sets aws_review from a lower mode; the action ${NO_RESOURCE_TYPE}, and no condition key on the requested mode is verified, so its handler refuses any other mode before the call`,
   },
+  // (7.617.00) The Fable price resource's role alone (lib/stacks/engineering-fable-price.ts), held to the Price List
+  // Query API's us-east-1 endpoint it calls.
+  'pricing:GetProducts': {
+    reason: 'Fable 5.2\'s public list price, read from the AWS Price List at deploy by the Fable price resource; the '
+      + `action ${NO_RESOURCE_TYPE}`,
+    requiredConditionKeys: ['aws:RequestedRegion'],
+  },
 };
 
 /** The condition keys an IAM `Condition` block tests: `{ StringEquals: { 'kms:ViaService': … } }` → `['kms:ViaService']`. */

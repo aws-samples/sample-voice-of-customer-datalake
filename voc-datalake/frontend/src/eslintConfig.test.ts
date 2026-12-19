@@ -1,5 +1,6 @@
 /**
- * The joined-title ban (../eslint.config.js `JOINED_TEST_TITLE_SELECTORS`, 7.616.00): a test title built with `+` is
+ * The joined-title ban (../../../eslint-rules/joined-test-title.mjs `JOINED_TEST_TITLE_SELECTORS`, 7.616.00; shared
+ * with the CDK's and the streaming Lambda's configs since 7.617.00): a test title built with `+` is
  * refused in every call the feature gate's scanner reads (scripts/feature_gate/jsscan.py: a block, up to three of its
  * modifiers, an optional pre-call), as the scanner keeps only the first literal and the test would be registered by
  * half its name; the config applies it to a spec, and keeps a Document component spec's raw-HTML ban beside it. One
@@ -10,17 +11,24 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ESLint, Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
-import { JOINED_TEST_TITLE_SELECTORS, TEST_TITLE_CALLS } from '../eslint.config.js'
 
 const linter = new Linter({ configType: 'flat' })
 // As src/theme/tooltipUsage.test.ts finds them: the frontend and the repository's root.
 const FRONTEND = resolve(__dirname, '..')
 const REPO = resolve(FRONTEND, '../..')
 
-/** How many joined titles `code` holds, as the frontend's spec block reports them. */
-function joinedTitles(code: string): number {
-  const config: Linter.Config[] = [{ rules: { 'no-restricted-syntax': ['error', ...JOINED_TEST_TITLE_SELECTORS] } }]
-  return linter.verify(code, config).filter((message) => message.ruleId === 'no-restricted-syntax').length
+/** The shared rule's source (the test reads it as text: Vite loads no module outside the frontend). */
+const SHARED_RULE = readFileSync(join(REPO, 'eslint-rules/joined-test-title.mjs'), 'utf8')
+
+/** The names of the shared rule's `TEST_TITLE_CALLS.<key>` list (it may span lines). */
+function ruleNames(key: string): string[] {
+  const start = SHARED_RULE.indexOf(`  ${key}: [`)
+  const literal = start === -1 ? '' : SHARED_RULE.slice(start, SHARED_RULE.indexOf(']', start))
+  return [...literal.matchAll(/'([^']+)'/g)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]))
+}
+
+const TEST_TITLE_CALLS = {
+  blocks: ruleNames('blocks'), modifiers: ruleNames('modifiers'), preCalls: ruleNames('preCalls'),
 }
 
 /** The names in the scanner's set literal `name = {'a', 'b', ...}` (it may span lines). */
@@ -37,6 +45,18 @@ function sorted(names: readonly string[]): string[] {
 
 function isRuleEntry(value: unknown): value is Linter.RuleEntry {
   return Array.isArray(value)
+}
+
+type Selector = { selector: string; message: string }
+
+/** A rule setting's options (the entries after its severity). */
+function ruleOptions(entry: Linter.RuleEntry): unknown[] {
+  return Array.isArray(entry) ? [...entry].slice(1) : []
+}
+
+function isSelector(value: unknown): value is Selector {
+  return typeof value === 'object' && value !== null && 'selector' in value && typeof value.selector === 'string'
+    && 'message' in value && typeof value.message === 'string'
 }
 
 /** The `no-restricted-syntax` setting this config gives `path` (relative to the frontend), as it resolves. */
@@ -57,6 +77,16 @@ function reported(entry: Linter.RuleEntry, code: string): string[] {
     rules: { 'no-restricted-syntax': entry },
   }]
   return linter.verify(code, config).map((message) => message.message)
+}
+
+/** The joined-title entries the frontend's config gives a spec (eslint-rules/joined-test-title.mjs's, by message). */
+const JOINED_TEST_TITLE_SELECTORS: Selector[] = ruleOptions(await restrictedSyntaxFor('src/x.test.tsx'))
+  .filter(isSelector).filter((entry) => entry.message.includes('scripts/feature_gate/jsscan.py'))
+
+/** How many joined titles `code` holds, as the frontend's spec block reports them. */
+function joinedTitles(code: string): number {
+  const config: Linter.Config[] = [{ rules: { 'no-restricted-syntax': ['error', ...JOINED_TEST_TITLE_SELECTORS] } }]
+  return linter.verify(code, config).filter((message) => message.ruleId === 'no-restricted-syntax').length
 }
 
 describe("the frontend's config, as it resolves for a spec", () => {

@@ -111,7 +111,8 @@ const PLAN_GUIDANCE = [
     + `${DEFAULT_PLAN_DAYS}}}. With no reviews there, the plan imports first (the connectors, run_source and its `
     + 'source_run wait, as above) and those jobs come after the waits; never plan them from the brief alone or "before '
     + 'the reviews are imported". When the user named no app or review page to import, ask which before you propose '
-    + 'the plan. propose_plan refuses such a plan with no import first.',
+    + 'the plan. propose_plan refuses such a plan with no import first, except a PR/FAQ or PRD that names '
+    + 'persona_ids or document_ids (a non-empty list): those ground it beside the reviews.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '

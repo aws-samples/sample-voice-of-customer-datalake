@@ -18,6 +18,471 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.617.00] - 2026-12-19
+
+A workspace's product agents run in it, each run reading its own workspace and acting as its owner, woken by a
+registry of the workspaces with an agent on. Fable 5.2's price is read from the AWS Price List at deploy (7.614.00's
+Known gap), and readiness says what the runtime prices Fable 5.2 at. A PR/FAQ or PRD reads every page of its evidence
+and is refused when none reaches its prompt; readiness checks the models the judgement seats will run.
+
+### Changed (Fable 5.2's price read at deploy)
+
+- **Fable 5.2's price is read from the AWS Price List at deploy** (`lib/stacks/engineering-fable-price.ts`,
+  `lambda/custom_resources/fable_price/fable_price.py`; voc-lead's rulings of 12-18). This closes [7.614.00]'s Known
+  gap "Fable's price is a fixed read of 2026-12-17".
+  - **Where:** VocProcessingStack gets a custom resource, `Custom::FablePrice`, exactly where it has the retention
+    resource (some native role granted Fable, not under `-c inferenceScope=eu`).
+  - **What it reads:** one `GetProducts` on the Price List Query API at its us-east-1 endpoint: service code
+    `AmazonBedrockFoundationModels`, filtered to the stack's own `regionCode`, the model `Claude Fable 5.2` and
+    `On-demand Inference`, at most 3 pages. It keeps only the four global standard rows, by their usage type
+    `<code>-MP:<code>_<input|output|cache_read|cache_write>_tokens_global_standard-Units`. The in-region rows (10%
+    more) and the 1-hour cache write ($16) are left out.
+  - **The usage type's prefix:** `<code>` is AWS's billing code for the region (`USW2` in us-west-2). No API maps a
+    region to it, so the read takes the code it finds, the same on both sides of `-MP:`, and holds the region by the
+    `regionCode` filter and its own check.
+  - **The rows' shape:** each row has one on-demand price per `1M tokens` in USD, from 0 with no tiers, above 0, at
+    most 1,000 and at most 12 digits after the point (caps.py's limits, held equal by a test), and a
+    `publicationDate` of the Price List's form. Input and output are required. The parser is tested on the Mac VoC's
+    raw rows of us-west-2, read 2026-12-18.
+  - **How the runtime takes it:** as `ENGINEERING_MODEL_PRICE_READ`, in the supervisor, the start and the delivery: the
+    resource's `runtime` attribute, the record without its `why`, so no text of the answer reaches their environments
+    (caps.py `model_prices`, `price_read`, `raised_by`). The default is the floor: a part read above it raises it, a
+    lower one leaves it. A read never prices a model the runtime has no default for. A `-c engineeringModelPrices` row
+    for Fable wins over both. A record off its shape (the resource's shape: input and output above 0, a status of read
+    or failed) is left out with one warning in the log per value, never a refusal.
+  - **Never a failed deploy** (after the property checks): a refused or failed call, a region with no rows, rows off
+    that shape (a field that is not the object the shape needs, a row too deep to parse, a figure past its range or its
+    12 digits, more than 3 pages), a partition other than `aws` or the run's time running out is recorded as `failed`,
+    with why and `lasting` (true where a new read gives the same answer until the Price List or the release changes: all
+    of these but a refused or failed call and the time). The last good read is kept where the handler can read its own
+    record, so the runtime prices Fable at the higher of that and the default (see the Known gaps for a record it cannot
+    read). No page starts unless the run has the time for it and the record's read (2 x 28 s and a margin, in the
+    2-minute timeout), and every value an answer gives, an error code too, is cut short in `why` (200 characters, a
+    quoted value 40) and escaped to ASCII, so the record stays under 600 bytes, the record and the notice together under
+    1,500 and the runtime's record, as Lambda counts it, under 450 (a test holds both with 5,000-character values),
+    inside the 4 KB of the resource's answer and the SSM parameter; a synth test holds each runtime function's whole
+    environment, counted as Lambda counts it (one JSON object), with the runtime's record at 450 bytes and every other
+    deploy-time value bounded (a named table, bucket or function at its name, an unnamed one at its generated name (a
+    128-character stack name), a role's ARN at IAM's longest, the retention mode at an assumed 128 bytes, a Join as its
+    parts; an intrinsic, a Ref or an attribute it does not list fails it), under Lambda's 4 KB.
+  - **When it runs:** only when a property changes: the release or a new `-c modelAgreementRetry=<value>`. Never on
+    every deploy, so the templates stay stable. It knows neither Fable's default nor a `-c engineeringModelPrices`
+    row: readiness says what the runtime counts.
+  - **Where its record goes:** the SSM parameter `/[<prefix>-]voc/engineering-fable/price-read`, and the stack outputs
+    `FablePriceRead` (the record) and `FablePriceNotice`. The notice reads, for us-west-2 today: "Read Fable 5.2's Price
+    List price in us-west-2 (published 2026-12-18T21:30:14Z): input 8, output 40, cache read 0.2, cache write 10 USD per
+    million tokens. Readiness's "Fable 5.2 price" check (in each automation's Set up drawer, under "Before it can run")
+    says what the runtime prices Fable 5.2 at and what, if anything, to do." A failed read's notice says why and the
+    last good read kept, if any, then the same pointer: what to do is readiness's to say (it knows the default and the
+    operator's row; the resource knows neither).
+  - **Least privilege:** the handler's own role alone holds `pricing:GetProducts` (no resource-level permission: `*`,
+    held to us-east-1 by `aws:RequestedRegion`); it also holds `ssm:GetParameter` on its record, which the Agents API's
+    role reads too. Two invocations each time it runs (the provider's framework function and the handler); the Price
+    List API has no charge.
+- **Readiness's `fable_price` check** (advice, after `fable_retention`; outside `REQUIRED`, so it never holds Enable and
+  never refuses anything). The Agents API reads the price record at request time (`ENGINEERING_FABLE_PRICE_PARAMETER`,
+  the retention record's reader and cache: `retention_record.RecordNames`, `model_choices.readiness_env`: readiness's
+  route, and Enable's required-only evaluation, which reads it with the rest of readiness's settings and does not use
+  it).
+  - **It warns** when the last read failed, where no `-c engineeringModelPrices` row sets Fable ("Fable 5.2's Price List
+    read in ‹region› failed at the price resource's last run, a new release's deploy or a new retry value's (‹why›), so
+    the runtime prices Fable 5.2 at the higher of the last good read (published ‹date›) and the release's default: …",
+    or "at the release's default: …" with none kept). The fix: "Nothing is refused for it.", then, where a new read can
+    change it, "Nothing has to be done: the runtime keeps that price (a rise in the Price List since, which a failed
+    read cannot see, is not counted), and the next release reads the price again. To read it sooner, run your usual full
+    deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new -c
+    modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218). That value also retries the Bedrock model
+    agreements and runs the Fable retention resource again: with -c engineeringFableRetention on (the default) it sets
+    the whole account's data retention in this region to aws_review where the mode reads inherit or default, which lets
+    AWS review prompts and responses for abuse and keep Claude Fable 5.2's request data within AWS for up to 30 days,
+    and under which Bedrock there invokes only models that support aws_review (docs/deployment.md,
+    engineeringFableRetention), and then, where the mode reads aws_review, accepts Fable 5.2's agreement offer if it is
+    not yet AVAILABLE. To have the retention resource only read the mode and the agreement, add -c
+    engineeringFableRetention=false to that deploy and every later one; Fable 5.2 then runs only where the mode already
+    reads aws_review and its agreement is AVAILABLE.", for a denied call (`GetProducts: AccessDeniedException`) "If that
+    read is denied too, something denies pricing:GetProducts in us-east-1 to the price resource's role
+    (VocProcessingStack): its policy, a service control policy or a permissions boundary. Allow it there, then read it
+    again the same way.", "VocProcessingStack's FablePriceNotice output from the last deploy says what it read." and "If
+    the account pays a price of its own (a private or discounted one), deploy with -c engineeringModelPrices: the cost
+    caps then count that row as given, even below the list price."; where it cannot (`lasting`), "Nothing has to be
+    done: a new read gives the same answer until the Price List or this release changes, and each new release reads it
+    again. Meanwhile the runtime keeps that price; where this region lists a price (Amazon Bedrock's pricing page shows
+    it: the global cross-region standard price, not the in-region one), it may be above it, so to count the region's
+    list price, set it with -c engineeringModelPrices. That row then wins over every later read: remove it once the read
+    works."; where it asks for a report (every lasting failure but no rows in the region and a partition), the report
+    comes first, the one thing asked: "A lasting failure like this one means the Price List answered what this release
+    cannot read, so one thing is asked: report it in the repository's issues (if one is already open for it, add to it)
+    with VocProcessingStack's FablePriceRead output, which says why the read failed. Beyond that report, nothing has to
+    be done: …"
+  - **It warns** when the read raised input or output ("… is above the release's default, so the runtime prices Fable
+    5.2 at it: output 44 (default 40) USD per million tokens. Runs on Fable 5.2 reach their cost cap, their flow's
+    budget and, where it is on, the hard cap sooner.", the fix "Nothing has to be done: a run's cost cap, its flow's
+    budget and, where it is on, the hard cap count the higher price, as they are meant to.", then "This warning stays
+    until a read no longer finds input or output above the release's default (each new release reads it again); do not
+    set a -c engineeringModelPrices row only to clear it: the row wins over every later read." and "If the account pays
+    a price of its own (a private or discounted one), deploy with -c engineeringModelPrices: the cost caps then count
+    that row as given, even below the list price.").
+  - **It warns** when the record cannot be read (the runtime then prices from its own copy, taken at its last deploy, or
+    at the `-c` row where one sets Fable), when the record readiness reads is off its shape (the same; the fix: "Nothing
+    is refused for it. The record readiness reads does not have the shape this release reads. If the parameter was
+    edited by hand, put VocProcessingStack's FablePriceRead output back as its value; if VocProcessingStack and
+    VocApiStack run different releases, deploy both on the same release, the newer one. Otherwise it is a defect of this
+    release: report it in the repository's issues with the FablePriceRead output."), and when
+    `-c engineeringModelPrices` itself is off its shape (named as such: the runtime cannot price runs by it).
+  - **It passes** at the default, at a raise of a cache part alone ("… cache write 16 (default 10) USD per million
+    tokens. The cost caps count input and output tokens alone, so they are unchanged, and nothing has to be done.";
+    voc-lead's ruling 2), at a good read that holds no Fable price ("… the Price List read in ‹region› (published
+    ‹date›) holds no Fable 5.2 price."), where `-c engineeringModelPrices` sets Fable (the runtime prices it at that;
+    voc-lead's ruling 1: the row wins; where it is below the read on input or output, the pass says so: "… The row is
+    below the Price List's input 9 USD per million tokens (published ‹date›), so a run's cost cap, its flow's budget
+    and, where it is on, the hard cap count less than the list price. That is right for a price the account pays (a
+    private or discounted one); if it pays the list price, raise the row to it or remove it."; where it is not, "The row
+    is not below the Price List's read (published ‹date›) on input or output.", after a good read with "If the row was
+    set only to count the list price while the read failed, the read works now: remove it, and the runtime counts the
+    higher of the read and the release's default."; after a failed read it says so too: "The last Price List read failed
+    (‹why›); the row is compared with the last good read.", or "… no good read is kept to compare the row with.", each
+    then with the report where the failure is lasting and not no rows or a partition; a read that holds no Fable price,
+    "The Price List read (published ‹date›) holds no Fable 5.2 price to compare the row with."), under the eu scope and
+    where no native role runs Fable.
+  - The check's name in the nine locales (`readiness.check.fable_price`).
+- **Docs:** docs/autonomous-engineering.md "Its price read at deploy (7.617.00)" and the readiness row;
+  docs/deployment.md's `engineeringModelPrices` and `modelAgreementRetry` rows.
+
+### Upgrade notes
+
+- **Right after the deploy, list the plans approved before 7.617.00 in their workspaces' registries:**
+  `python3 voc-datalake/scripts/workspaces/plans_registry_backfill.py` (a dry run: it prints the count), then the same
+  with `--apply`. It only adds rows (create-only, never a delete or an update) and writes a mark at the end, so a
+  second run writes nothing. Until it has run, a workspace's export and hard delete say plans may be missing.
+- The heartbeat now reads the membership of every workspace (the resolver's projections only), and a workspace's
+  hard delete gains a `DeleteItem` on its `AGENTS_ON` row and on its plans' partitions (the plans' record checked
+  first).
+- Where the retention resource is, VocProcessingStack gains the Fable price resource on this upgrade:
+  - two functions (`voc-fable-price`, 2-minute timeout, the runtime's own SDK, and the provider's framework Lambda);
+  - a provider, two log groups and the SSM parameter `/[<prefix>-]voc/engineering-fable/price-read`;
+  - two outputs (`FablePriceRead`, `FablePriceNotice`);
+  - `ENGINEERING_MODEL_PRICE_READ` on the supervisor, the start and the delivery (the record without its `why`).
+
+  Its first run reads the price. The Agents API's `FableRetentionRecordPolicy` now also grants `ssm:GetParameter` on
+  that parameter, and the API gets `ENGINEERING_FABLE_PRICE_PARAMETER`. A `-c engineeringModelPrices` row for Fable
+  still wins; where it is below the read on input or output, readiness's `fable_price` pass now says so, with the list
+  price (nothing warns for it).
+
+### Known gaps (Fable 5.2's price read at deploy)
+
+- Fable's price read at deploy runs only on a new release or a new `-c modelAgreementRetry`: a price change between
+  them is seen at the next one (a scheduled read is a follow-up). That value also runs the retention resource and the
+  model agreements again (the re-read says so); a trigger of the price read's own is a follow-up.
+- A failure a new read cannot change (a region where the Price List lists no Fable rows, rows off their shape, a
+  partition other than `aws`) warns in readiness until the Price List changes (for a partition, a release that reads it)
+  or a `-c engineeringModelPrices` row sets Fable; the fix says a new read gives the same answer, that nothing has to be
+  done, that the higher of the last good read and the default holds meanwhile, and that the region's list price may be
+  above it (the `-c` row the way to count it, until the read works: the row wins over every later read). It warns, so
+  readiness's warning tells the operator the fallback is in use, and the deploy's FablePriceNotice output says the read
+  failed (nothing can warn at synth: the read runs at deploy, in the custom resource); together they are what this
+  change offers for ruling 2's "warns at synth or deploy". For every lasting failure but no rows and a partition,
+  readiness also asks the operator to report it in the repository's issues (if one is already open for it, adding to it)
+  with the FablePriceRead output (ruling 3), also in the row's pass where a row sets Fable, in that pass's detail: the
+  row wins (ruling 1), so nothing warns there, and the ask is easier to miss than a warning.
+- The environment test bounds the engineering-on template's runtime functions, counted as Lambda counts them (one JSON
+  object). At its bounds (IAM's longest role names in aws-us-gov, an unnamed table's or bucket's generated name with a
+  128-character stack name, the runtime's record at 450 bytes) the supervisor's is about 4,060 of Lambda's 4,096 bytes.
+  Real names and records are far shorter, but one more role or variable passes the bound, and the test goes red first. A
+  deployment whose settings grow those environments further is not measured.
+- A raised price's warning stays until a read no longer finds input or output above the default (each new release reads
+  again), and its fix says not to set a `-c engineeringModelPrices` row only to clear it (the row would win over every
+  later read). A raise of a cache part alone (the caps count input and output alone), and a `-c engineeringModelPrices`
+  row below the read or set while the read failed, are said in a pass, not warned of (voc-lead, ruling 2, which puts
+  both in the pass: "A warning that never clears for an account paying less would train people to ignore warnings"; for
+  the cache part, a warning would change nothing).
+- Readiness reads the record's SSM parameter; the runtime reads its own copy, taken at its last deploy from the same
+  record. A hand edit of the parameter makes them differ: one that breaks the shape, readiness names (and says the
+  runtime prices from its own copy); one that keeps it, readiness reports as what the runtime counts until
+  VocProcessingStack's next run, and a failed read then keeps it as the last good read. VocApiStack on another release
+  reads the same record with its own code.
+- A failed call (a throttle, a denial while the new role's policy propagates on a first deploy, a timeout) is not
+  retried within the run beyond the client's 2 tries, where the retention resource retries a denial with a paced
+  backoff: the warning stays until the next release or retry value, and the default or the last good read holds
+  meanwhile (bringing over the retention resource's paced retries is a follow-up); for a denial, readiness's fix also
+  says what to check if that re-read is denied too. Where the handler cannot read its own record (denied, throttled,
+  timed out) or the record is off its shape, a failed read keeps nothing: its record holds no prices and replaces the
+  stored one, so an earlier raised read is lost until the next good read and the runtime counts the default meanwhile
+  (never below it); readiness says the runtime prices Fable 5.2 at the release's default (where a row sets Fable, that
+  no good read is kept), and the handler logs that none is kept and why. Keeping the stored prices through such a
+  failure is a follow-up. One call can run past its 28 s on an answer that trickles in (the read timeout is per socket
+  read): past the 2-minute timeout that fails the deploy, a case no deadline on the whole call covers yet (a follow-up).
+- Only Fable 5.2's price is read (voc-lead, 12-18: the others' rows each come later, one at a time): Haiku, Sonnet and
+  Opus 5.5 stay fixed reads of 2026-11-16, with the same under-count if AWS raises them.
+- The 1-hour cache write row ($16 per million in us-west-2) is not read: the runtime keeps one cache write price, the
+  5-minute one, and the cost caps count input and output tokens alone.
+- The cost estimate's list prices (`shared/model_prices.py`), the eval harness's (`prices.ts`) and the benchmark's caps
+  stay at the fixed read.
+- A read below the default is not followed (the floor): the caps then over-count, the safe side.
+- The Price List is AWS's published list price, not the account's bill (a private price or a discount is not seen).
+- Only us-west-2's rows were read by hand (the parser's fixture). The usage types' shape in other regions (us-east-1,
+  the default region, first) is assumed, not seen: in a region where it differs, the read finds no input or output row,
+  and the record says so (`failed`, lasting, the higher of the last good read and the default kept). A read-only
+  us-east-1 read would confirm it.
+- The price read's status shows in readiness and the stack outputs only: no metric and no alarm.
+
+### Tests (Fable 5.2's price read at deploy)
+
+- **Fable 5.2's price read at deploy:**
+  - `custom_resources/test/test_fable_price.py` (new, 138 tests), every handler call but the three that assert a refusal
+    made through one helper that fails the test on any exception (never a failed deploy, past the property checks), the
+    parser on the Mac VoC's raw rows (`fixtures/fable-price-rows-2026-12-18.json`, 10 rows of us-west-2, each as the API
+    returns it):
+    - the four global standard parts read (8, 40, 0.2, 10), the in-region rows and the 1-hour cache write left out;
+    - the prefix taken as found (the rows moved to us-east-1 under `USE1`), and one that differs on its two sides is no
+      row; rows of another region, model (the nearest, Claude Fable 5.1, and a name that only starts with Fable 5.2's,
+      too: their rows share the service code and shape) or feature left out, a usage type with more after `-Units` no
+      row;
+    - each row off its shape read as nothing, and lasting: another unit, currency, a second currency, tiers, an end or a
+      start of range, two terms, 0, a negative, NaN, past 1,000, 13 digits, past the exponent range, past 28 digits, not
+      a number, too deep to read; a page off its shape, a row that is not JSON or too deep to parse, a row that is not
+      an object, a `publicationDate` off its form (digits beyond ASCII too), a field that is not an object (terms, a
+      term, a price, the product), a value too deep to quote, a usage type that is not text or too deep to read, a
+      figure not in ASCII digits (a sign, an exponent, a separator, whitespace, a point alone), a publication time that
+      is no real time. Twelve digits, trailing zeros past them and 1,000 itself are read; the latest publication time is
+      kept, compared as times;
+    - two rows for one part, no output row, a region with no rows: failed and lasting, never a failed deploy;
+    - a refused, throttled, timed-out or unreachable call recorded with GetProducts' code, not lasting; a long error
+      code beyond ASCII said in ASCII and cut, a long partition too; a pricing client that cannot be built recorded by
+      its type;
+    - a failed read keeps the last good one, through a second failure too, read from the stack's own region; a Create, a
+      denied read, a record that is not JSON, holds no prices, a figure that is not a price, a part it does not know, no
+      output, a long `published` or an earlier failure keeps none; the failure logged with whether a good read is kept;
+      no good read yet is quiet in the log, an unreadable one logged (a value too deep to parse, a record that is not an
+      object, prices that are not an object, an empty entry, each with its why; an error code said plain);
+    - the notice word for word (a read, a failure with a kept read, a failure that lasts, the figures read), each ending
+      with readiness's check;
+    - an answer of 5,000-character values (beyond ASCII too) keeps the record under 600 bytes and the record and the
+      notice under 1,500 and the runtime's record, as Lambda counts it, under the stack's 450, the worst answer too
+      (quotes and backslashes in three quoted values, a kept read of four 16-character figures, a 6-digit fraction, a
+      14-character region); `why` and a quoted value cut with `...`, a quoted value escaped to ASCII;
+    - no first page, nor a later one, without the time for it and the record's read (the last good read still kept), a
+      page with exactly that time, the time fitting the timeout, the timeout the stack's; the clients' limits, the worst
+      call and the time left (no context, no clock, a clock that cannot be called, one that answers text) the retention
+      resource's;
+    - the page cap and the token followed; the client in us-east-1; the request's filters; another partition makes no
+      call; Delete makes none; one physical id per region, on a Create and an Update; an unknown request type and each
+      property off its shape (a blank partition, a blank region where the function's own is blank too) refused before
+      any call; the runtime's record the record without its why;
+    - the request and the answer through botocore's Stubber on the venv's model; the parts and the price sentence held
+      equal to readiness's, the limits and the parts to caps.py's, the variable to the stack's, the check the notice
+      names to the English locale's; the record the handler writes (a read, a kept failure, a lasting failure; a denied
+      call's record gets readiness's denied advice; the no-rows and partition whys readiness asks no report for are the
+      handler's, and no shape failure's why reads as either) read by caps.py and by readiness as the handler meant it,
+      and the records the resource refuses (no output, a zero, an unknown part) refused by caps.py too.
+  - `engineering/runtime/test/test_engineering_price_read.py` (new, 32 tests), voc-lead's four:
+    - a failed read keeps the last good one and the floor;
+    - a lower read keeps the default;
+    - an unpriced model stays unpriced (at the dearest listed, never at a figure the read gives for it);
+    - the `-c` row beats a higher read.
+
+    And: a read raises part by part; a read off its shape is left out, logged, never refused (7 shapes), and warned of
+    once per value; a record without `status`, `why`, `region`, `published` or `prices`, a bad model id with both parts,
+    and parts that are not an object, each refused by its own check; a read too deep to parse off its shape; the kept
+    prices read-only; `lasting` read (false when absent) and refused when not a boolean; a status neither read nor
+    failed refused; `dearest` rises with it; no read is none; the supervisor's pricing and the learning step's token
+    price take it.
+  - `engineering/test/test_readiness_fable_price.py` (new, 35 tests): the check after `fable_retention`, never required,
+    never holding Enable; each detail and fix word for word (at the default, a lower read, raised and its fix opening
+    with nothing to be done, a cache part raised alone as a pass with no fix, a failed read with and without a kept read
+    and its re-read, nothing to be done first, a rise it cannot see and the retention's reach (the whole account in the
+    region), a failure that lasts with no re-read and the operator's price named where the region lists one, a denied
+    read's fix saying what to check if the re-read is denied too, the re-read's other effects and the switch kept on
+    later deploys, the operator's row (a pass, naming the list price where it is below it on input, output or both,
+    after a read or a kept one, the row at a kept read and not below it, the row alone where none is kept or the read
+    holds no Fable price, each failed read said, and after a good read when the row can go), a good read that holds no
+    Fable price, a raised warning saying it stays and a row is not the way to clear it, a lasting shape failure asking
+    for a report first (in the row's pass too, still a pass, and no report there for a lasting no-rows or partition
+    failure) and a lasting no-rows or partition failure not, the lasting fix opening with nothing to be done and naming
+    where the global list price is shown, the re-read's how-to the agreement fix's own, the price of one's own for a
+    price the account pays, no record and a blank one, eu, unreadable naming the `-c` row (and the record's pattern
+    where no parameter is named), off its shape (too deep too) saying readiness's copy and the runtime's own, with and
+    without the operator's row, and its fix's causes (a hand edit, the two stacks on different releases, a defect), the
+    operator's row off its shape); the parts it says the caps count held to `token_usd`; the settings; the route's
+    reader at request time; the reader's variable the runtime's.
+  - `api/test/test_agents_engineering_readiness.py`: the route reads the record for the request (the handler's own
+    settings): a raised output warns, as advice.
+  - `lib/stacks/engineering-fable-price.test.ts` (new, 17 tests):
+    - made where the retention resource is, with exactly its properties (region, partition, model, record, release); not
+      under Kiro or eu (nothing anywhere);
+    - the release and the retry in its properties, two synths of one tree give one template, and a
+      `-c engineeringModelPrices` row changes nothing;
+    - its handler (2 minutes, no layer) alone holds `pricing:GetProducts` (a whole-app synth), at us-east-1, and the
+      read of its own record;
+    - the runtime's record (the record without its why) on the runtime, the start and the delivery, and the whole record
+      in the SSM parameter; each of their whole environments, counted as Lambda counts them (one JSON object), the
+      runtime's record at 450 bytes and every other value bounded, under Lambda's 4 KB, the bound refusing to guess (an
+      intrinsic, a Ref or an attribute it does not list) and its arithmetic held (a Join, a named and an unnamed
+      resource, a name given as a token, a role's ARN with its Path, the retention mode); the outputs; the record's name
+      (prefixed too); the Agents API's variable.
+  - `engineering-fable-retention.test.ts`: the Agents API's grant now names the price record's ARN beside the retention
+    record's, the prefixed deployment's too. `api-engineering-reads.test.ts`: the Agents API's variables gain
+    `ENGINEERING_FABLE_PRICE_PARAMETER`. `app-engineering-bus-upgrade.test.ts`: the log groups the flag off would
+    remove, 12 -> 14. `nag-suppressions.test.ts`: the acknowledgements, 174 -> 175. `engineering-workspace.test.ts`: the
+    price handler's `ENGINEERING_WORKSPACE`-only environment is set aside as the retention handler's is.
+    `resource-star-actions.ts` lists `pricing:GetProducts` (`aws:RequestedRegion` required), which
+    `app-template-gates.test.ts` reads.
+  - Red first, on this tree, each at its own assertion and restored byte for byte (255 breaks: 221 Python, 34
+    TypeScript):
+    - the parser: the in-region rows matched, the 1-hour row matched, the prefix pinned to `USW2`, the two sides not
+      held equal, the region not held, the feature not held, the model not held, or held by a prefix (Fable's family's
+      or Fable 5.2's own name's); the usage type's end not held; the unit, a second currency, tiers, the end and the
+      start of range, two terms, 0, past 1,000, 13 digits, 1,000 refused; the digits counted after `normalize()` or
+      before the range, trailing zeros counted; a figure or a usage type too deep to read escaping; the publication
+      times compared as text; a figure taken in digits beyond ASCII, one not text quoted as text; not normalised; two
+      rows read; output not required; no rows not said; a page and a row off their shape read; a row, its terms, a term,
+      a price or its product taken as an object unchecked; a too-deep row not lasting; the publication date unchecked,
+      one that is no real time raising; a value too deep to quote escaping; an answer's failure not lasting;
+    - the read: the call's code dropped, uncut or not ASCII; a client that cannot be built raising through; the record
+      read in another region; a kept read taken only from a record that read; a kept read published at no real time
+      kept; the last good read dropped, kept from nothing, kept with a figure that is not a price, a part it does not
+      know, no output or a long `published`; one page past the cap; the token not passed; the client in the stack's
+      region; the model filter dropped; another partition read, its failure not lasting; a blank partition or region
+      taken, a partition not said in ASCII; the runtime's record with the answer's why; Delete reading; the physical id
+      dropped; the handler, the record's read or the last good read raising on a failed read or a Delete (each red at
+      the helper that fails the test); an unknown request read; another region taken; the time unchecked, for the first
+      page too, checked strictly, its margin one call, the context dropped, a clock that cannot be called called, one
+      that answers text not read; the clients' limits, the worst call and the timeout not the retention resource's and
+      the stack's; `why` and quoted values uncut, cut one short, not escaped to ASCII; a kept read said in the log where
+      none is kept; a Create's and an earlier failure's record logged, an unreadable one not, a too-deep one escaping,
+      one that is not an object or holds prices that are not, or an empty entry, kept quiet or logged without its why,
+      an error code not said plain;
+    - the notice: the parts, the price sentence and the limits differing from readiness's and caps.py's; the variable
+      not the stack's; the check it names not the locale's; the record's `lasting` dropped on its way to the runtime;
+      readiness's denied why not the handler's;
+    - the runtime: the read by `min`, the read replacing the default, a failed read ignored, a new model priced, the
+      read over the `-c` row, a read off its shape unlogged or warned of each time, an unknown part taken, `lasting`
+      unread or unchecked; a too-deep read escaping; a status neither read nor failed taken; `status`, `why`, `region`
+      or `published` not checked as text, `prices` not checked as an object, a model id unchecked, parts not checked as
+      an object; a record without output or with a zero taken; the kept prices writable (the model's and its parts); the
+      supervisor's pricing and the token price without the read;
+    - readiness: the reader's parameter and variable the retention's, the record's variable another, the route without
+      the read, the handler's settings without it; the check before `fable_retention`, required; eu, unreadable, no
+      record and a blank one not said; off its shape a pass, the operator's row unsaid there, the runtime's own copy
+      unsaid; the operator's row off its shape a pass; the operator's row unseen; a row below the read unsaid, said for
+      a row equal to it or on input alone, read without its model's prices or raising where none is kept, its words
+      another, the hard cap's "where it is on" dropped, in the raised fix too; a failed read unsaid in the row's pass, a
+      kept read said where none is or none where one is, judged by the row being below it; a row not below the read
+      unsaid, or said of a read that holds no Fable price; the removal cue without the floor; the row's removal said
+      after a failed read, or unsaid after a good one; the price of one's own unqualified; a failed read unseen; the
+      kept read unsaid; a lasting failure's fix the re-read, the operator's price unnamed there; the re-read's
+      nothing-to-do, the rise it cannot see, the retention's reach and other effects unsaid; the hard cap unnamed after
+      a raise; a failure said to be the last deploy's; a denied read's advice unsaid, or said for every failure; the
+      record's pattern unnamed where no parameter is; the kept price said as the higher of two, in the re-read and the
+      lasting fix; an unreadable record without the `-c` row; the switch not kept on later deploys; a record off its
+      shape offered the re-read, its hand-edited cause unsaid, the older of two releases named; the operator's price
+      unnamed after a lasting failure, or not the region's list price, the row it sets kept for good unsaid, its
+      nothing-to-do unsaid, where the list price is shown unsaid; the re-read's how-to a copy of its own, or the
+      agreement fix's; a good read with no Fable price said as compared; the raised warning's staying unsaid; the global
+      price unnamed; a raised part unseen; a cache part counted, or raised alone and warned of, its words another; the
+      report unsaid, said for every lasting failure, for no rows or for a partition, its words another, the two whys not
+      the handler's; the report missing from the row's pass, with and without a kept read, or said there for every
+      lasting failure; the report after the lasting fix, not before it; a raised part's fix without nothing to be done;
+      a counted part dropped; the settings without the record;
+    - the stack: the guard dropped; the endpoint condition dropped; the record's read a wildcard; the supervisor given
+      GetProducts; the record off the runtime's environment; the release and the retry dropped; a synth stamp; a
+      `-c engineeringModelPrices` row rerunning it; a property more; the notice output the record; a 5-minute timeout;
+      an environment grown past 4 KB, counted without its JSON, the runtime given the whole record; a 64-character stack
+      name; the bound guessing an intrinsic, a Ref or an attribute it does not list, or a non-role ARN, dropping a
+      Join's separators, taking an unnamed resource at its service's longest, a name given as a token at the generated
+      name's, a role's Path dropped or a Path given as a token guessed; the Agents API's variable and ARN dropped;
+      another record path; a third log group; the IAM5 acknowledgement dropped; the Agents API's variable dropped (its
+      list); the workspace test's handler pattern the retention's alone; `pricing:GetProducts` not listed; the endpoint
+      condition dropped (the gate).
+
+### Added (a workspace's product agents run in it)
+
+- **A workspace's product agents run in it**: Turn on, Run now, cancel and a run's decision act in the workspace's own
+  keys (no more `runs_not_in_workspace`), each run bound to its own workspace and acting as its owner, a current member
+  checked before each start; the heartbeat wakes them through a registry of the workspaces with an agent on
+  (`shared/agents_on.py`: one small row per workspace, written before the agent write that turns one on, rested, never
+  deleted, when none is on), walked once per tick within a time budget and resumed where it stopped. MCP's
+  `agents_run` is still not offered to a workspace token: a run there is started by one of its admins, signed in.
+  The engineering agents keep their own scope.
+- **A workspace's run reads its own workspace**: its company context and design system, the categories and owners its
+  hand-off picks from (a workspace run keeps its own owner, never the deployment's fallback), its prompt's labels and
+  its prototype's key (`ws/{id}/prototypes/…`), never the deployment's.
+- **The Agents page in a workspace with its own data shows and runs only its own agents**: its agents and workflows
+  calls name that workspace (a workspace still sharing the deployment's data keeps the deployment's), and nothing is
+  sent until the workspace's own answer is in; a failed answer sends nothing and the next call asks again.
+
+### Fixed (a workspace's plans and runs leave with it and are in its export)
+
+- **A workspace's export includes its agent runs**, their journals and their crew transcripts, each with a fixed list
+  of fields (who started a run as a member's id; the conductor's bookkeeping left out by decision), and nothing of
+  another workspace's.
+
+- **A workspace's hard delete removes its assistant plans and its agents registry row**: each plan approved in a
+  workspace is listed in the workspace's agents registry at approval (create-only, in the approval's own transaction);
+  the delete ends an active one first (the approver's slot given back), then removes its steps, journal and record,
+  and a verify pass finds any row written late. Only a plan whose record names this workspace is read or removed.
+- **A workspace's export includes its plans**: each plan's record, steps and journal, each with a fixed list of fields
+  (the approver as an id only), and nothing of another workspace's.
+- Plans approved before 7.617.00 are listed by a one-off backfill (`scripts/workspaces/plans_registry_backfill.py`,
+  dry run by default, create-only); until it has run, the export and the delete say plans may be missing.
+
+### Fixed (a prototype's live preview on a laptop)
+
+- **A prototype's live preview is tall enough to use on a laptop**: from `lg` its frame has a height of its own, the
+  window less the page's header, at most 900 px (about 610 px at a 772 px window, where it was a 214-277 px strip), so
+  the walkthrough and the tester pins can be used beside it; a phone page taller than the frame scrolls inside it. The
+  page is the one scroll area, and a walkthrough that starts brings the frame into view. Below `lg`, as before.
+
+### Fixed (an automation's header on a phone)
+
+- On a phone (390 and 360 wide), an automation's name keeps its own line and its state, Run now and menu wrap below
+  it; it was squeezed to one word a line. Run now stays visible at every width.
+
+### Fixed (a document's evidence reaches its prompt)
+
+- **A PR/FAQ or PRD reads every page of its project's personas and reference documents**: one past the first page
+  counted for the route's check but never reached the prompt (`document_generator` `_gather_context`, paged).
+- **The job refuses a PR/FAQ or PRD that would be written from no evidence** with the feedback on (its default): no
+  review, board request, persona or reference document reached its prompts, as when board requests are asked for with
+  the boards empty or the feedback left between the route's read and the job's. It ends with the route's own text,
+  before any model call; with the feedback off, nothing changes.
+- **The route's check and the job's read take one reading of a document's feedback filters**
+  (`shared/document_feedback.py`), so they cannot drift apart; the job now bounds its window as the route does.
+- **The job reads only the rows it uses, and reads them as written**: one paged, strongly consistent query per prefix
+  (the project's personas, then its reference documents, the documents projected to what the prompt reads), never the
+  whole project partition, so a persona a plan step made just before is read.
+- **A PR/FAQ, PRD or research request whose `days` is not a whole number is a 400** ("days must be a whole number of
+  days (0 = all time)"), before any read or job; a bool or a word was read as a window.
+
+### Fixed (a plan's document is written for the plan's own personas)
+
+- **A plan's PR/FAQ or PRD after its own personas step is written for those personas**: in a project the plan created,
+  `propose_plan` sets `all_personas` on the document step before the card (shown there), so the document reads every
+  persona of the project, all of them the plan's, and no longer says "made without the project's personas"; named
+  persona ids win, and a plan with no personas step, or a project the plan did not create, is unchanged. A flag the
+  assistant writes itself is dropped before the card wherever that condition does not hold.
+
+### Fixed (readiness and the judgement seats' Fable setting)
+
+- **Readiness checks the models the judgement seats will run**: with "Use Fable for the judgement seats" on and the
+  account's retention recorded as `aws_review`, its required Bedrock models check reads Fable 5.2 for the native
+  seats, as their start does, and names Fable's model agreement when it is not granted; a role's own choice still
+  wins (`readiness.py` `run_models`, beneath the roles' own choices).
+- The setting's card reads the stored row on a GET after it is turned on (pinned by a test).
+- **Readiness's Kiro line names the Fable a judgement seat will run**: with the setting on, a Kiro seat's line names
+  the listed Fable it runs, as its start does, else its Kiro pick; a role's own choice still wins.
+- **Only the listing run writes a Kiro key's model listings**: every other voc-agents writer (the Agents API, the
+  conductor, the nodes, the persona panel, the heartbeat and the retention) is denied writes on `KIRO_LISTING#*`, by
+  one managed policy per stack, so no other role can put made-up model names on the Kiro CLI card. Only with
+  `-c engineeringAgents=true`.
+
+Tenets touched by 7.617.00: D5 and D8 (a workspace's runs and plans are its own: they run in its keys, leave with
+its hard delete and are in its export, each read held to the workspace its record names); tenet 2 (a document reads
+every page of its evidence and is refused when none reaches its prompt, and a plan's PR/FAQ is written for the
+personas the plan made); tenet 6 (each run acts as its owner, a current member checked before each start; the Kiro
+listing written by its one run alone); tenet 7 (pay per use: one small registry partition read per tick within a time
+budget, the job's reads by prefix, the Fable price read once per deploy); D4 (the model-flag and the readiness lines
+say what will run).
+
 ## [7.616.00] - 2026-12-19
 
 A deployment administrator can run the six judgement seats on Fable 5.2, off by default and only where the account's

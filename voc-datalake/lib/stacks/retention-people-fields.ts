@@ -14,7 +14,7 @@ import type { Construct } from 'constructs';
 import { RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION } from '../utils/cache-version-grants';
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
-import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
+import { otherWritersDenyStatements } from './engineering-runtime-grants';
 
 /** The Radar partitions whose rows record who saved or started them (lambda/jobs/retention/person_fields.py: the
  *  settings' `config` and `brands`, the scan's `LAST`), the deployment's and one workspace id's. */
@@ -129,8 +129,7 @@ export function peopleFieldsPolicy(scope: Construct, role: iam.IRole, radarTable
         { noReturnValues: true }),
       keyScopedWriteStatement(projectsTable, ['UpdateItem'], PERSONA_COPIER_PARTITIONS, PERSONA_COPIER_ATTRIBUTES,
         { noReturnValues: true }),
-      hardCapDenyStatement(agentsTable),
-      issueTriageDenyStatement(agentsTable),
+      ...otherWritersDenyStatements(agentsTable),
     ],
   });
 }
