@@ -124,6 +124,17 @@ def test_a_stored_feedback_list_past_its_cap_is_refused_before_the_read():
     read.assert_not_called()
 
 
+@pytest.mark.parametrize(('stored', 'read'), [({}, 30), ({'days': 'thirty'}, 30), ({'days': 99999}, 9999),
+                                             ({'days': '7'}, 7)],
+                         ids=['absent', 'a-word', 'over-the-cap', 'digits'])
+def test_a_stored_window_is_read_bounded(stored, read):
+    # 7.621.00: a config stored before the merge route checked its window may hold any value; the read takes it as a
+    # document's generation does (validate_days, the documents' default).
+    with patch.object(H, 'query_feedback_by_date', return_value=[]) as query:
+        H._feedback_context(MagicMock(), stored, workspace=None)
+    assert query.call_args.kwargs['days'] == read
+
+
 def test_a_workspaces_merge_is_never_refused_before_it_runs():
     with _stores() as stores:
         _merge(WS, 'prfaq')

@@ -18,6 +18,20 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.621.00] - 2026-12-20
+
+A merge's feedback window is checked where it is asked for and where the merger reads it, as a document's is.
+
+### Fixed (a merge's feedback window is bounded and checked)
+
+- **A merge's `days`** is checked at the merge route as a document's is: absent or null is stored as 30, at most 9999,
+  and anything but a whole number of days (a word, a list, a fraction, a negative, true or false) is a 400 before any
+  job. The merger reads a stored window through the same bounds, so a configuration stored before 7.621.00 is read
+  within them (a word, which failed the merge, reads 30).
+
+Tenets touched by 7.621.00: tenet 7 (every document feedback read now bounded, a merge's window included, closing
+7.620.00's Known gap); tenet 2 (a malformed window is a 400 before any job).
+
 ## [7.620.00] - 2026-12-20
 
 A PR/FAQ's and PRD's own feedback lists are capped and checked wherever they are written and read, an AI-draft

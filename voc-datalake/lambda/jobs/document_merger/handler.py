@@ -11,6 +11,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 
 from shared import category_access
+from shared.api import validate_days
 from shared.aws import get_dynamodb_resource
 from shared.converse import converse
 from shared.derivation import (
@@ -19,7 +20,7 @@ from shared.derivation import (
     build_derivation,
     derivation_source,
 )
-from shared.document_feedback import validated_feedback_lists
+from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS, validated_feedback_lists
 from shared.document_versions import (
     MERGE_OUTPUT_TYPES,
     MERGE_VERSIONED_DOCUMENT_TYPES,
@@ -112,11 +113,12 @@ def _feedback_context(feedback_table: Any, merge_config: dict, *,
                       workspace: WorkspaceScope | None) -> tuple[str | None, list[dict]]:
     """The customer-feedback prompt block (None when no feedback) and the reviews in it, in prompt order, from
     ``workspace``'s feedback window (the deployment's for None). Its lists are checked as the merge route checks them
-    (7.620.00), so a config stored before that is too."""
+    (7.620.00), so a config stored before that is too; its window is read through ``validate_days`` with the
+    documents' default, as a document's generation reads it (7.621.00: the route refuses what this clamps)."""
     lists = validated_feedback_lists(merge_config)
     feedback_items = query_feedback_by_date(
         feedback_table,
-        days=merge_config.get('days', 30),
+        days=validate_days(merge_config.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
         sources=lists.get('feedback_sources') or None,
         categories=lists.get('feedback_categories') or None,
         limit=100,

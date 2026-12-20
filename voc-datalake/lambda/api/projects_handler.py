@@ -1616,9 +1616,10 @@ def api_merge_documents(project_id: str):
         )
     _require_ai_writing(project_id, output_type, _request_scope().workspace)
     # Always a copy carrying the starter's scope (never the request body itself), and the feedback lists it names,
-    # each a list of strings within the caps, else a 400 before any job (7.620.00).
-    merge_config = {**body, **validated_feedback_lists(body),
-                    category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
+    # each a list of strings within the caps, else a 400 before any job (7.620.00); its window bounded and stored, a
+    # bool, a negative or no whole number a 400, as a document's generation (7.621.00).
+    merge_config = {**body, 'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
+                    **validated_feedback_lists(body), category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
     if output_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         title, _ = split_versioned_title(
             body.get('title', 'Merged Document'),

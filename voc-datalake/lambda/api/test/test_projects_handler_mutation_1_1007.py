@@ -435,7 +435,7 @@ class TestTheMergeJob:
     def test_a_custom_merge_keeps_the_title_and_carries_the_scope(self, world):
         status, body, _ = world.call('POST', '/projects/p1/documents/merge',
                                      body={'document_ids': ['d1'], 'title': 'Notes (v2)'})
-        config = {'document_ids': ['d1'], 'title': 'Notes (v2)', SCOPE_CONFIG_KEY: SCOPE_CONFIG}
+        config = {'document_ids': ['d1'], 'title': 'Notes (v2)', 'days': 30, SCOPE_CONFIG_KEY: SCOPE_CONFIG}
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'pending',
                                         'message': 'Document merge started.'})
         _started(world, 'merge_documents', 'merge_config', config, status='pending')
@@ -448,7 +448,7 @@ class TestTheMergeJob:
     def test_a_managed_merge_defaults_and_canonicalizes_its_title(self, world, output_type):
         world.call('POST', '/projects/p1/documents/merge', body={'output_type': output_type})
         assert world.create_job.call_args.args[3] == {
-            'output_type': output_type, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'title': 'Merged Document',
+            'output_type': output_type, 'days': 30, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'title': 'Merged Document',
         }
 
     @pytest.mark.parametrize(('field', 'sent', 'message'), [
@@ -461,6 +461,23 @@ class TestTheMergeJob:
         status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', field: sent})
         assert (status, body['error']) == (400, message)
         world.create_job.assert_not_called()
+
+    @pytest.mark.parametrize(('days', 'stored'), [(None, 30), ('45', 45), (0, 0), (99999, 9999)],
+                             ids=['null', 'digits', 'all-time', 'over-the-cap'])
+    def test_a_merges_window_is_bounded_and_stored(self, world, days, stored):
+        # 7.621.00: the merger reads the window the job holds, bounded as a document's generation bounds it.
+        world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', 'days': days})
+        assert world.create_job.call_args.args[3]['days'] == stored
+
+    @pytest.mark.parametrize('days', [True, -1, 'thirty', [30], 30.5],
+                             ids=['a-bool', 'a-negative', 'a-word', 'a-list', 'a-fraction'])
+    def test_a_window_that_is_no_whole_number_is_a_400_before_any_job(self, world, days):
+        # 7.621.00: as a document's generation answers it; the merger used to read a word as a crash, a bool as a
+        # day and a negative as all time.
+        status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', 'days': days})
+        assert (status, body['error']) == (400, 'days must be a whole number from 0 to 999999 (0 = all time)')
+        world.create_job.assert_not_called()
+        world.invoke.assert_not_called()
 
     @pytest.mark.parametrize(('raw', 'name'), [('research', 'str'), (3, 'int')])
     def test_an_unknown_output_type_names_the_allowlist_and_the_type(self, world, raw, name):
