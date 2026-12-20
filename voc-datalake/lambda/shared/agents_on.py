@@ -2,11 +2,13 @@
 product agents it wakes, a read of one small partition per tick, never a scan of the agents table.
 
 voc-agents ``AGENTS_ON`` / ``WS#{ws}`` (``workspace_id``, ``since``): put, idempotent, by every Agents API write that
-turns one of the workspace's agents on (a create or update with ``enabled``, an enable: shared/agents_store.py
-``_mark_on``), before the agent's own write (a row whose write then failed rests at the next tick, as below). The
+turns one of the workspace's agents on (a create or update with ``enabled``, an enable, a resume of a paused one:
+shared/agents_store.py ``_mark_on``), before the agent's own write (a row whose write then failed rests at a later tick, as below). The
 heartbeat lists the active rows (``listed``), wakes each workspace's agents, and rests the row of a workspace with no
 agent on (``rest_if_unchanged``: ``idle_since`` set, only while it still holds the ``since`` the tick read, so an
-enable meanwhile keeps it active; an UpdateItem, as no memory or agents role may delete). The next enable's put makes it
+enable meanwhile keeps it active; an UpdateItem, as no memory or agents role may delete), and only once its ``since``
+is older than one tick's interval (the heartbeat's ``REST_AFTER``): a tick that listed the agents before an enable's
+agent write landed saw none on, so a freshly marked row is walked again by the next tick. The next enable's put makes it
 active again. A workspace's hard delete removes its row (jobs/workspace_delete). ``AGENTS_ON`` / ``CURSOR`` (``next``: a workspace id) is where a tick out of time stopped; the
 next tick starts there and wraps round, so no workspace waits behind the others for long.
 """

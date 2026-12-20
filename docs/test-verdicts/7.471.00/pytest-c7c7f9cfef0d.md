@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_reviews_never_count_for_default_s_agent
-digest: 78227fb5b5b10fe86502b3aaf9f793b232b7be9667e9fcda67a95b63ec2a4693
+digest: 6cd8fca06c936eb6ca3acca9a44942a35b37f004eac2dcc4d44fee68e03b2d30
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: eaeea185b
+tree: 08b1f94e29f76ead8d0cd71dd8469cccf83bfb38
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/agents/heartbeat/handler.py`, `partition = f'DATE#{day}'
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -209,12 +209,12 @@
+@@ -215,12 +215,12 @@
      fields = ['category', 'subcategory', 'tags', *(['source_platform'] if scope.get('sources') else []),
                *(['feedback_id', '#dims'] if feedback_type else [])]
      for day in store.iter_days(since.strftime('%Y-%m-%d'), now.strftime('%Y-%m-%d')):
@@ -56,10 +56,10 @@ diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py F  [100%]
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:95: in test_the_deployment_s_reviews_never_count_for_default_s_agent
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:108: in test_the_deployment_s_reviews_never_count_for_default_s_agent
 E   assert 1 == 0
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_reviews_never_count_for_default_s_agent
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,7 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

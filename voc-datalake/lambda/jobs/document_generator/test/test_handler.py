@@ -20,7 +20,7 @@ class TestDocumentGeneratorHandler:
     """Tests for the document generator job Lambda handler."""
 
     @pytest.fixture(autouse=True)
-    def setup_empty_query_response(self, mock_dynamodb, one_review):
+    def setup_empty_query_response(self, mock_dynamodb, one_review):  # noqa: ARG002 - requested for its review
         """Set default empty query response for all tests (the feedback window holds one review)."""
         mock_dynamodb['table'].query.return_value = {'Items': []}
 

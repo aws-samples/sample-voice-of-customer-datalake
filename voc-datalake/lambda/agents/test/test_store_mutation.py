@@ -243,6 +243,13 @@ class TestDefinitionOf:
 
 
 class TestLoadWorkflow:
+    @pytest.fixture(autouse=True)
+    def _deployments_scope(self) -> Generator[None, None, None]:
+        """These read the deployment's keys: no scope bound, whatever a test before left (7.617.00's leak)."""
+        store.bind_scope(None)
+        yield
+        store.bind_scope(None)
+
     def _pointer(self, table, **attrs: Any) -> None:
         table.put_item(Item={'pk': 'WORKFLOW#wf_1', 'sk': 'CURRENT', **attrs})
 

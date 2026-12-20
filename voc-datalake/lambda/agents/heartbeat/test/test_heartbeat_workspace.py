@@ -6,6 +6,7 @@ which turning an agent on fills), each one's agents woken in its own keys on its
 setting; a workspace with no agent on rests in the registry (TestTheRegistrysWalk)."""
 from __future__ import annotations
 
+import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,7 @@ from botocore.exceptions import ClientError
 from agents.heartbeat import handler as hb
 from shared import agent_runs_scope, agents_on
 from shared import agents_store as store
+from shared.exceptions import ServiceError
 from shared.scoped_query import SortRange, query_partition
 from shared.test.agents_fixtures import CATEGORIES, agent_body, agents_env
 from shared.workspace_settings import settings_key
@@ -37,12 +39,15 @@ def _context() -> MagicMock:
 
 
 @contextmanager
-def _tick_env(*, scope_set: bool = True, member: bool = True) -> Generator[tuple[Any, MagicMock], None, None]:
+def _tick_env(*, scope_set: bool = True, member: bool = True,
+              not_active: frozenset[str] = frozenset()) -> Generator[tuple[Any, MagicMock], None, None]:
+    """``not_active``: the workspaces whose status the walk reads as not active (a delete under way)."""
     with agents_env() as env, \
             patch.object(hb, 'FEEDBACK_TABLE', env.feedback.name), \
             patch.object(hb, 'AGGREGATES_TABLE', env.aggregates.name), \
             patch.object(hb, 'get_dynamodb_resource', return_value=env.resource), \
             patch.object(hb, 'is_current_member', return_value=member) as membership, \
+            patch.object(hb, 'is_live_workspace', side_effect=lambda ws, _error: ws not in not_active), \
             patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'):
         env.aggregates.put_item(Item={**settings_key(WS, 'categories'), 'categories': CATEGORIES})
         yield env, membership
@@ -78,6 +83,14 @@ def _woken_on_two_reviews(env: Any, agent: dict) -> dict:
     assert run is not None
     assert (run['trigger'], run['workspace_id']) == ('new_reviews', WS)
     return run
+
+
+def _off_with_its_row_marked(env: Any, marked: datetime) -> dict:
+    """An agent of WS that is off, WS's registry row put at ``marked`` (as an enable puts it, before its agent write)."""
+    agent = _agent(env, SCOPE)
+    store.update_agent(env.agents, agent['agent_id'], {'enabled': False}, updated_by='s', now=NOW, workspace=SCOPE)
+    agents_on.mark_on(env.agents, WS, marked.isoformat())
+    return agent
 
 
 class TestATickWithTheEngineeringScopeSet:
@@ -250,6 +263,87 @@ class TestTheRegistrysWalk:
             hb.run_heartbeat(_context(), now=NOW)
             assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [OTHER]
 
+    def test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it(self):
+        """(7.617.00, the follow-up review's race) The registry row is put before the agent's write: a tick that reads the
+        new row and lists the workspace's agents before that write lands sees none on. It does not rest a row marked
+        within ``REST_AFTER`` of its start, so the next tick, the agent on by then, walks it and wakes it."""
+        with _tick_env(scope_set=False) as (env, membership):
+            # The enable as the Agents API makes it: the row first, just now; the agent's write not landed yet.
+            agent = _off_with_its_row_marked(env, NOW - timedelta(seconds=5))
+            hb.run_heartbeat(_context(), now=NOW)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': True}, updated_by='s', now=NOW,
+                               workspace=SCOPE)
+            _woken_on_two_reviews(env, agent)
+            membership.assert_called_with(WS, 'sub-owner')
+
+    def test_an_old_row_with_no_agent_on_is_still_rested(self):
+        with _tick_env(scope_set=False) as (env, _membership):
+            _off_with_its_row_marked(env, NOW - hb.REST_AFTER - timedelta(seconds=1))
+            hb.run_heartbeat(_context(), now=NOW)
+            assert agents_on.listed(env.agents)[0] == []
+
+    def test_a_deleting_workspaces_pass_reads_and_writes_none_of_its_agents_even_with_a_lock_to_heal(self):
+        """(7.617.00, the final review) A workspace being deleted is skipped before its pass: no listing, no lock healed
+        (an UpdateItem there would write a row back after the delete's agents sweep), its row neither rested nor
+        released (the delete releases it); counted. Another workspace's pass is as before."""
+        with _tick_env(scope_set=False, not_active=frozenset({WS})) as (env, _membership):
+            agent = _agent(env, SCOPE)
+            env.agents.update_item(Key=store.agent_key(agent['agent_id'], workspace=SCOPE),
+                                   UpdateExpression='SET active_run_id = :run',
+                                   ExpressionAttributeValues={':run': 'ar_019a2b3c4d5e0123'})   # (no such run: stale)
+            _agent(env, OTHER_SCOPE)
+            before = sorted(json.dumps(row, sort_keys=True, default=str) for row in env.agents.scan()['Items'])
+            real, listed = store.list_agents, []
+
+            def listing(table, *, workspace):
+                listed.append(None if workspace is None else workspace.ws)
+                return real(table, workspace=workspace)
+
+            with patch.object(hb.store, 'list_agents', listing):
+                outcomes = hb.run_heartbeat(_context(), now=NOW)['outcomes']
+            after = sorted(json.dumps(row, sort_keys=True, default=str) for row in env.agents.scan()['Items'])
+            assert (WS in listed, OTHER in listed, outcomes.get('workspaces_not_active')) == (False, True, 1)
+            assert [row for row in after if f'WS#{WS}#' in row] == [row for row in before if f'WS#{WS}#' in row]
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS, OTHER]
+
+    def test_a_status_read_that_fails_fails_that_workspaces_pass_alone_and_keeps_its_row(self):
+        """(7.617.00, voc-eval2's 01:36) The status read raising for WS: WS's pass fails (``error`` 1, logged), its row
+        is neither rested nor released, and OTHER is still walked."""
+        with _tick_env(scope_set=False) as (env, _membership):
+            _agent(env, SCOPE)
+            _agent(env, OTHER_SCOPE)
+            real, listed = store.list_agents, []
+
+            def status(ws, error):
+                if ws == WS:
+                    raise ServiceError(error)
+                return True
+
+            def listing(table, *, workspace):
+                listed.append(None if workspace is None else workspace.ws)
+                return real(table, workspace=workspace)
+
+            with patch.object(hb, 'is_live_workspace', side_effect=status), \
+                    patch.object(hb.store, 'list_agents', listing):
+                outcomes = hb.run_heartbeat(_context(), now=NOW)['outcomes']
+            assert (outcomes.get('error'), WS in listed, OTHER in listed) == (1, False, True)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS, OTHER]
+
+    def test_a_paused_workspaces_row_rests_and_its_resume_wakes_the_agent_at_the_next_tick(self):
+        """(7.617.00, the final review's must-fix) A workspace whose only agent on is paused has no agent the tick wakes,
+        so a tick past ``REST_AFTER`` rests its row; the resume puts the row again (``set_paused``), so the next tick
+        walks it and wakes the agent."""
+        with _tick_env(scope_set=False) as (env, membership):
+            agent = _agent(env, SCOPE)
+            store.set_paused(env.agents, agent['agent_id'], True, by='s', username='s', now=NOW, workspace=SCOPE)
+            hb.run_heartbeat(_context(), now=CREATED + hb.REST_AFTER)
+            assert agents_on.listed(env.agents)[0] == []
+            store.set_paused(env.agents, agent['agent_id'], False, by='s', username='s', now=NOW, workspace=SCOPE)
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
+            _woken_on_two_reviews(env, agent)
+            membership.assert_called_with(WS, 'sub-owner')
+
     def test_out_of_time_the_tick_stops_at_a_workspace_and_the_next_starts_there(self):
         with _tick_env(scope_set=False) as (env, membership):
             _agent(env, SCOPE)
@@ -281,13 +375,16 @@ class TestTheRegistrysWalk:
 
     def test_a_row_whose_agent_write_failed_is_harmless_and_rests_at_the_next_tick(self):
         """voc-lead's 11:01 point 1: the row is put before the agent's write that turns it on, so a write that fails
-        after it leaves the row only, never an agent on that no tick sees; the next tick finds none on there."""
+        after it leaves the row only, never an agent on that no tick sees; the ticks find none on there, and (7.617.00)
+        the first one ``REST_AFTER`` after its mark rests it (one sooner might have listed before the write landed)."""
         with _tick_env(scope_set=False) as (env, membership):
             with pytest.raises(store.NotFoundError):
                 store.update_agent(env.agents, 'ag_0123456789ab', {'enabled': True}, updated_by='s', now=NOW,
                                    workspace=SCOPE)
             assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
+            assert hb.run_heartbeat(_context(), now=NOW + hb.REST_AFTER)['started'] == 0
             assert agents_on.listed(env.agents)[0] == []
             membership.assert_not_called()
 

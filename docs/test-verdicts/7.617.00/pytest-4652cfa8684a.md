@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own
-digest: 78227fb5b5b10fe86502b3aaf9f793b232b7be9667e9fcda67a95b63ec2a4693
+digest: 6cd8fca06c936eb6ca3acca9a44942a35b37f004eac2dcc4d44fee68e03b2d30
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: eaeea185b425572277176c6412ff06af17de49af
+tree: 08b1f94e29f76ead8d0cd71dd8469cccf83bfb38
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The heartbeat never walks the registry of workspaces with an agent on. In the sc
 ```diff
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -634,1 +634,1 @@
+@@ -640,1 +640,1 @@
 -    _walk_registry(table, context, now, outcomes, walked=default)
 +    pass
 ```
@@ -44,7 +44,7 @@ The heartbeat never walks the registry of workspaces with an agent on. In the sc
 
 ```
 _ TestATickWithoutTheSetting.test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own _
-<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:210: in test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own
+<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:223: in test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own
     assert (summary['started'], summary['outcomes']) == (1, {'started': 1, 'not_due': 1}), summary
 E   AssertionError: {'evaluated': 1, 'started': 1, 'outcomes': {'started': 1}}
 E   assert (1, {'started': 1}) == (1, {'started...'not_due': 1})
@@ -52,7 +52,7 @@ E
 E     At index 1 diff: {'started': 1} != {'started': 1, 'not_due': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own
-============================== 1 failed in 1.70s ===============================
+============================== 1 failed in 1.85s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_wakes_the_deployments_agent_on_its_reviews_and_a_workspaces_on_its_own
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 1.79s ===============================
 ```
 
 ```
-============================== 1 passed in 1.65s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 1.92s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_worksp
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 08b1f94e at eaeea185b425572277176c6412ff06af17de49af (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

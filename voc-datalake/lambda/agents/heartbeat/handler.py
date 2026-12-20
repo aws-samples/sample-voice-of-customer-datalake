@@ -68,7 +68,7 @@ from shared.migration_mark import (
     deployment_branch_closed,
     marked_workspace,
 )
-from shared.request_workspace import is_current_member
+from shared.request_workspace import is_current_member, is_live_workspace
 from shared.scheduled_runs import recorded_run
 from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import parse_iso
@@ -87,6 +87,12 @@ MAX_NEW_REVIEW_DAYS: Final = 30
 MAX_THRESHOLD_BUCKETS: Final = 200
 # Stop starting work with this much of the invocation left.
 TIME_RESERVE_MS: Final = 20_000
+# (7.617.00) A registry row is rested only once its `since` is older than this before the tick's start: the Agents API
+# puts the row before the agent's own write (shared/agents_store.py `_mark_on`), so a tick that listed the workspace's
+# agents before that write landed saw none on; one tick's interval later its row is walked again, the agent on.
+REST_AFTER: Final = timedelta(minutes=15)
+# (7.617.00) A workspace's status that could not be read before its pass: that workspace fails for this tick, counted.
+WORKSPACE_STATUS_UNREAD: Final = "The workspace's status could not be read"
 # EventBridge ticks are ~15 min apart, not exactly: a 12h schedule may fire this early.
 SCHEDULE_TOLERANCE: Final = timedelta(minutes=7, seconds=30)
 # A cron minute missed by a failed tick is still honoured this long afterwards.
@@ -669,8 +675,11 @@ def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, 
     """(W1, 7.617.00) Every other workspace with an agent on (shared/agents_on.py: one Query of the registry, never a
     scan), each one's pass (``_tick_scope``) in turn, starting where the last tick stopped. ``walked``: the engineering
     scope's workspace, whose pass the tick has made already. A workspace with no agent on has its row rested (kept
-    active if an enable came meanwhile; the next enable wakes it). Out of time before a workspace, the tick stops there and the next starts there; one
-    workspace's failure is logged and counted, and the others' still wake."""
+    active if an enable came meanwhile; the next enable wakes it; one marked within ``REST_AFTER`` of the tick's start
+    is never rested, since its agent's write may not have landed when the tick listed them). A workspace that is not
+    active (a delete under way) is skipped before its pass, counted ``workspaces_not_active``: no listing, no lock healed,
+    its row neither rested nor released (the delete releases it). Out of time before a workspace, the tick stops there
+    and the next starts there; one workspace's failure is logged and counted, and the others' still wake."""
     rows, cursor = agents_on.listed(table)
     if len(rows) > agents_on.MAX_LISTED:
         logger.warning('Agent heartbeat: more workspaces with an agent on than one tick reads',
@@ -685,14 +694,26 @@ def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, 
             outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
             return
         try:
+            # A workspace being deleted (or gone) gets no pass: a lock healed there would write its agent's row back
+            # after the delete's agents sweep. Its row stays for the delete to release.
+            if not is_live_workspace(ws, WORKSPACE_STATUS_UNREAD):
+                outcomes['workspaces_not_active'] = outcomes.get('workspaces_not_active', 0) + 1
+                continue
             on = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes, moved=False)
-            if on == 0:
+            if on == 0 and _settled(since, now):
                 agents_on.rest_if_unchanged(table, ws, since, now.isoformat())
         except (ApiError, ClientError, BotoCoreError):
             logger.exception("Agent heartbeat failed for one workspace's pass", extra={'workspace_id': ws})
             outcomes['error'] = outcomes.get('error', 0) + 1
     if cursor is not None:
         agents_on.save_cursor(table, None)
+
+
+def _settled(since: str, now: datetime) -> bool:
+    """Whether a registry row marked at ``since`` may be rested by a tick started at ``now`` (``REST_AFTER``); a
+    ``since`` no time can be read from is rested as before."""
+    marked = parse_iso(since)
+    return marked is None or marked <= now - REST_AFTER
 
 
 #: A deployment's general agent once the cut-over gave its runs to default's workspace (3g3-r2b): skipped, counted.

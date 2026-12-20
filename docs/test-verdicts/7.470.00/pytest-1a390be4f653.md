@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::TestTheEngineeringScopesWorkspace::test_a_node_step_binds_the_runs_workspace_before_any_read
-digest: e387bcde39016b3770d0d2520c2d316635e9f4be36f93c5dd1451d43076a2dc7
+digest: 7a5a32f696f7f68b6a66792cf0fb9cc6e398f2c6cb8d48b0a18e7765c6a96e29
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: eaeea185b
+tree: 08b1f94e29f76ead8d0cd71dd8469cccf83bfb38
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/agents/runtime.py b/voc-datalake/lambda/agents/
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_state_machine_run_scope.py F        [100%]
-voc-datalake/lambda/agents/test/test_state_machine_run_scope.py:202: in test_a_node_step_binds_the_runs_workspace_before_any_read
+voc-datalake/lambda/agents/test/test_state_machine_run_scope.py:207: in test_a_node_step_binds_the_runs_workspace_before_any_read
 E   AssertionError: assert call.get_agent('agt_1') == call.bind_sco...2Y4A5B6C7D8'))
 E     
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::TestTheEngineeringScopesWorkspace::test_a_node_step_binds_the_runs_workspace_before_any_read
-========================= 1 failed, 1 warning in 0.25s =========================
+========================= 1 failed, 1 warning in 0.26s =========================
 ```
 
 ## Green
@@ -86,3 +86,4 @@ voc-datalake/lambda/agents/test/test_state_machine_run_scope.py .        [100%]
 `test_a_node_step_binds_the_runs_workspace_before_any_read`: as its name says. Real path: the agents' run store, the Agents API through its handler, the conductor's and the runtime's scope gates, over moto's tables (Step Functions a stand-in); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8), for its own evaluator, voc-eval3: train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

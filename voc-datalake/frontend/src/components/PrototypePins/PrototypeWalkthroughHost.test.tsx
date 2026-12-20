@@ -11,6 +11,8 @@ import { useAuthStore } from '../../store/authStore'
 import PrototypePinsReview from './PrototypePinsReview'
 
 vi.mock('../../api/client', () => ({ api: { submitPrototypePin: vi.fn() }, fetchApi: vi.fn() }))
+// jsdom has no scrollIntoView, which the review calls to bring its frame into view as a walkthrough starts.
+Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: vi.fn(), configurable: true })
 
 const HTML = '<!doctype html><html><body><div id="order">Order</div></body></html>'
 

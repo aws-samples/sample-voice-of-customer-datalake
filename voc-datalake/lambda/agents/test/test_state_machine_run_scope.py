@@ -118,11 +118,16 @@ def test_the_conductor_binds_any_workspaces_run_to_it_before_any_read(ws):
 def _record(table: str, action: str, run_scope: object, row_workspace: str | None) -> tuple[dict, MagicMock]:
     recorder = MagicMock(return_value=RECORDED)
     row = {} if row_workspace is None else {WORKSPACE_FIELD: row_workspace}
-    with patch.dict(getattr(conductor, table), {action: recorder}), \
-            patch.object(conductor.store, 'get_run', return_value=row), \
-            patch.object(conductor.ps, 'get_meta', return_value=row), \
-            patch.object(conductor.plan_state, 'table'):
-        directive = conductor.handle(_event(action, run_scope))
+    try:
+        with patch.dict(getattr(conductor, table), {action: recorder}), \
+                patch.object(conductor.store, 'get_run', return_value=row), \
+                patch.object(conductor.ps, 'get_meta', return_value=row), \
+                patch.object(conductor.plan_state, 'table'):
+            directive = conductor.handle(_event(action, run_scope))
+    finally:
+        # The real conductor binds the run's scope on the real store (a ContextVar): put it back, or the next test
+        # this worker runs reads in that workspace (the 7.617.00 validate's leak into test_store_mutation.py).
+        conductor.store.bind_scope(None)
     return directive, recorder
 
 

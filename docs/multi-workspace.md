@@ -1520,7 +1520,9 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
     default's pass. The tick's 5-minute timeout holds a time budget: past it (`TIME_RESERVE_MS` left) the tick stops
     before a workspace and saves a cursor (`AGENTS_ON` / `CURSOR`), and the next tick starts there, so no workspace
     waits behind the others; more than 10,000 rows are warned and counted (`AgentHeartbeatRegistryOverCap`) and the
-    rest wait for the next ticks. A workspace with no agent on is rested (`idle_since`, kept active by an enable
+    rest wait for the next ticks. A workspace with no agent on is rested (a row marked less than 15 minutes before the
+    tick's start never is: its agent's write may not have landed when the tick listed them, `REST_AFTER`;
+    `idle_since`, kept active by an enable
     since the tick read it) and skipped until its next enable; its hard delete removes the row. No whole-partition
     read of a data table is added.
   - **3g3-plans**, the plans' rows in the export and the hard delete. **Done in W6b (7.617.00):** a plan approved in

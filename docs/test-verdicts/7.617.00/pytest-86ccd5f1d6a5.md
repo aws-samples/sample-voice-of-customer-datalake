@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::test_a_node_step_binds_any_workspaces_run_to_it_before_any_read[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-digest: e387bcde39016b3770d0d2520c2d316635e9f4be36f93c5dd1451d43076a2dc7
+digest: 7a5a32f696f7f68b6a66792cf0fb9cc6e398f2c6cb8d48b0a18e7765c6a96e29
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: eaeea185b425572277176c6412ff06af17de49af
+tree: 08b1f94e29f76ead8d0cd71dd8469cccf83bfb38
 checks:
   tests_item: true
   real_path: true
@@ -44,26 +44,26 @@ A run's step is bound to the engineering scope's workspace, not its own. In the 
 
 ```
 _ test_a_node_step_binds_any_workspaces_run_to_it_before_any_read[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8] _
-<scratch>/voc-datalake/lambda/agents/test/test_state_machine_run_scope.py:177: in test_a_node_step_binds_any_workspaces_run_to_it_before_any_read
+<scratch>/voc-datalake/lambda/agents/test/test_state_machine_run_scope.py:182: in test_a_node_step_binds_any_workspaces_run_to_it_before_any_read
     assert store.mock_calls[0] == call.bind_scope(WorkspaceScope(ws))
 E   AssertionError: assert call.bind_scope(None) == call.bind_sco...2Y4A5B6C7D8'))
 E     
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::test_a_node_step_binds_any_workspaces_run_to_it_before_any_read[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::test_a_node_step_binds_any_workspaces_run_to_it_before_any_read[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/test/test_state_machine_run_scope.py
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 08b1f94e at eaeea185b425572277176c6412ff06af17de49af (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

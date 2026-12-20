@@ -976,8 +976,14 @@ def set_paused(table: Any, agent_id: str, paused: bool, *, by: str, username: st
                via: str = 'route', workspace: WorkspaceScope | None) -> dict:
     """Pause (``paused``) or resume the agent, with its history row, in one transaction; the agent as saved. A pause
     needs the agent on and not paused, a resume a paused one (409 ``PAUSE_MOVED`` when that changed since it was read;
-    404 for an agent gone or archived). ``via``: what asked (the route, or turning the agent off)."""
+    404 for an agent gone or archived). ``via``: what asked (the route, or turning the agent off). (W1, 7.617.00) A
+    resume makes an agent the heartbeat wakes again, so its workspace's registry row is put first, as every write that
+    turns one on does (``_mark_on``): a workspace whose only agent on was paused has its row rested meanwhile. A resume
+    of an agent turned off (``via`` disabled) puts it too, a row the walk rests again, never an agent on that no tick
+    wakes."""
     stamp = iso(now)
+    if not paused:
+        _mark_on(table, {'enabled': True}, workspace, stamp)
     values: dict[str, Any] = {':true': True, ':at': stamp, ':by': by}
     if paused:
         change: dict[str, Any] = {

@@ -5,7 +5,7 @@ An agent's runs were the deployment's alone (shared/project_keys.py ``require_de
 ``ENGINEERING_WORKSPACE`` names (shared/engineering_scope.py ``ENGINEERING_SCOPE``), and r2a let default's agents run
 there. W1 (7.617.00) lets every workspace's product agents run in it: the run store, the step machine (``run_scope``,
 the nodes' and conductor's gate), the heartbeat (its registry of workspaces with an agent on,
-agents/heartbeat/registry.py) and the Agents API take the run's own workspace.
+shared/agents_on.py) and the Agents API take the run's own workspace.
 
 ``runs_in`` stays the engineering scope's own workspace (never ``default``, no workspace's id): the engineering agents
 keep their one scope until W4, and the plan's ``agent_run`` wait (agents/conductor/plan_decide.py) until W3.

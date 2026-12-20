@@ -72,13 +72,13 @@ export const HARD_CAP_DENY_SID = 'DenyHardCapWrites';
  * audit-row-guard.ts and engineering-bus.ts denyCostRows: denied when ANY key a request names is one of those
  * partitions. An explicit Deny wins over every Allow, so a later broad grant cannot reopen it.
  */
-export function denyHardCapWrites(role: iam.IRole, agentsTable: dynamodb.ITable): void {
+function denyHardCapWrites(role: iam.IRole, agentsTable: dynamodb.ITable): void {
   role.addToPrincipalPolicy(hardCapDenyStatement(agentsTable));
 }
 
 /** {@link denyHardCapWrites}' statement, for a customer-managed policy that writes voc-agents (7.84.00: the
  *  retention worker's engineering policy, retention-worker.ts). */
-export function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
+function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid: HARD_CAP_DENY_SID,
     effect: iam.Effect.DENY,
@@ -143,7 +143,7 @@ export function denyIssueTriageWrites(scope: Construct, role: iam.IRole, agentsT
 }
 
 /** {@link denyIssueTriageWrites}' statement, for a customer-managed policy that writes voc-agents (7.84.00). */
-export function issueTriageDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
+function issueTriageDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid: ISSUE_TRIAGE_DENY_SID,
     effect: iam.Effect.DENY,
@@ -221,7 +221,7 @@ export function otherWritersDenyStatements(agentsTable: dynamodb.ITable): iam.Po
 }
 
 /** {@link denyKiroListingWrites}' statement, for a customer-managed policy that writes voc-agents. */
-export function kiroListingDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
+function kiroListingDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid: KIRO_LISTING_DENY_SID,
     effect: iam.Effect.DENY,
