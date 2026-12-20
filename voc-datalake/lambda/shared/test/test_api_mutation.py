@@ -198,8 +198,8 @@ class TestValidateStringList:
 
     def test_the_caps_are_named_against_what_a_selection_can_hold(self):
         # 7.619.00: twice the most categories a deployment configures; the longest stored source or category.
-        assert (MAX_SELECTION_ENTRIES, MAX_SELECTION_ENTRY_CHARS) == (
-            2 * MAX_CATEGORIES, max(MAX_SOURCE_PLATFORM_LENGTH, MAX_CATEGORY_LENGTH))
+        assert MAX_SELECTION_ENTRIES == 2 * MAX_CATEGORIES
+        assert max(MAX_SOURCE_PLATFORM_LENGTH, MAX_CATEGORY_LENGTH) == MAX_SELECTION_ENTRY_CHARS
 
     def test_a_list_at_both_caps_is_kept(self):
         at_caps = ['x' * MAX_SELECTION_ENTRY_CHARS] * MAX_SELECTION_ENTRIES

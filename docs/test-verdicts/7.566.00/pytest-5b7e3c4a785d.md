@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class
-digest: d5b874370be465f437df855c6c30afdc4aa6c5c767f3d90a720e42ccf90d89cf
+digest: 53c2c386dcc7ff7ba395d680f819878ac68c066af2bb04d75ceaa7edbe7881bc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: a4c747b4d15cc0f50f6d15d237a19e9a2603beda
+tree: 8411108793cc568efc9a126b3a6130e0ff5d6ec7
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ __ test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class __
     assert resolver.resolve(_event('POST', '/participants/lists', workspace=workspace),
 E   assert 409 == 200
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class
-============================== 1 failed in 1.52s ===============================
+============================== 1 failed in 1.47s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 1.46s ===============================
 ```
 
 ```
-============================== 1 passed in 1.52s ===============================
+============================== 1 passed in 1.45s ===============================
 ```
 
 ```
-============================== 1 passed in 1.50s ===============================
+============================== 1 passed in 1.43s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Refitted** by voc-eval2/1 at 0e0dec2a1: the Break above is the earlier one's rule on the freeze gate as voc-mp-d's eighth 7.618.00 hand-over left it (the same rule (with a header a route not moved even with one goes on as shared), on the assignment under the condition as it now reads); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 84111087 at a4c747b4d15cc0f50f6d15d237a19e9a2603beda (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

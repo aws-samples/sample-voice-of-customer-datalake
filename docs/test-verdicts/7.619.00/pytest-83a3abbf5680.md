@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_project_assist_jobs.py::TestCheapRefusalsStaySynchronous::test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing[all-filters must be an object-documents/suggest-brief]
-digest: 2eb62805ca3c9043ba87297f15098be5ab20c3a2c97b1b4e6759a0b3b7de32c0
+digest: ab97118645ecedb732f985fb706108ab090e23256efc60dec8bd55fd44d88bf3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: a4c747b4d
+tree: 8411108793cc568efc9a126b3a6130e0ff5d6ec7
 checks:
   tests_item: true
   real_path: true
@@ -63,13 +63,14 @@ diff --git a/voc-datalake/lambda/shared/draft_intent.py b/voc-datalake/lambda/sh
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_assist_jobs.py F               [100%]
-voc-datalake/lambda/api/test/test_project_assist_jobs.py:160: in test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing
+voc-datalake/lambda/api/test/test_project_assist_jobs.py:162: in test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing
+voc-datalake/lambda/api/test/test_project_assist_jobs.py:87: in _assert_refused_starting_nothing
 E   AssertionError: assert (202, {'succe...': 'pending'}) == (400, {'succe...e an object'})
 E     
 E     At index 0 diff: 202 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_assist_jobs.py::TestCheapRefusalsStaySynchronous::test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing[all-filters must be an object-documents/suggest-brief]
-========================= 1 failed, 1 warning in 0.67s =========================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
@@ -79,19 +80,19 @@ After `projects_handler.py`, `draft_intent.py` were copied back and compared byt
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_assist_jobs.py .               [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_assist_jobs.py .               [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_assist_jobs.py .               [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ## Reasons
@@ -103,3 +104,4 @@ voc-datalake/lambda/api/test/test_project_assist_jobs.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00-2 (at a4c747b4d, tree 84111087): train 7.619.00-2 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

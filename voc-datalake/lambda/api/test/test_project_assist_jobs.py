@@ -81,6 +81,13 @@ def world(tables, request, api_gateway_event, lambda_context, monkeypatch):
         yield World()
 
 
+def _assert_refused_starting_nothing(world, path, body, error):
+    status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', body)
+
+    assert (status, answer) == (400, {'success': False, 'error': error})
+    assert world.jobs.scan()['Items'] == []
+
+
 class TestEveryAssistIsAJob:
     @pytest.mark.parametrize(('path', 'body', 'job_type', 'target', 'answer'), ASSISTS)
     def test_the_route_answers_202_and_the_poll_returns_the_old_body(
@@ -142,10 +149,7 @@ class TestCheapRefusalsStaySynchronous:
         ('prfaq-autofill', {'answers': [None, 3]}, 'Answer 2 must be text'),
     ])
     def test_typed_text_over_its_cap_is_400_and_starts_nothing(self, world, path, body, error):
-        status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', body)
-
-        assert (status, answer) == (400, {'success': False, 'error': error})
-        assert world.jobs.scan()['Items'] == []
+        _assert_refused_starting_nothing(world, path, body, error)
 
     @pytest.mark.parametrize('path', ['documents/suggest-brief', 'prfaq-autofill', 'research/suggest-questions'])
     @pytest.mark.parametrize(('filters', 'error'), [
@@ -155,10 +159,7 @@ class TestCheapRefusalsStaySynchronous:
     ])
     def test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing(self, world, path, filters, error):
         # 7.619.00: the wizard's filters, checked as a project's saved filters are; research questions had no check.
-        status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', {'filters': filters})
-
-        assert (status, answer) == (400, {'success': False, 'error': error})
-        assert world.jobs.scan()['Items'] == []
+        _assert_refused_starting_nothing(world, path, {'filters': filters}, error)
 
     @pytest.mark.parametrize(('path', 'target'), [
         ('documents/suggest-brief', 'projects.suggest_document_brief'),
