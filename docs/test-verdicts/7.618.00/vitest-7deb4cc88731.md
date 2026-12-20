@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lib/app-deploy-flags-nag.test.ts::the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants
-digest: 43bc335ee1eb96afd60c31eabc2b9d3f3c5495beca5b209f227d2ea1042d9df0
+digest: e5b48a373fe43c8dd4384180e0669b5786b6c91328de1c1f895993aae82de260
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: 0923098b372da84a7d58389cb9405161269d8ca7
+tree: 85788b6af8da44e424d1cb9af43b37374cc0fc96
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ No aspect wraps the policies CDK creates after the exact grants ran: the delete 
 ## Red
 
 ```
-     × synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 5563ms
+     × synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 6302ms
  Test Files  1 failed (1)
       Tests  1 failed (1)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -62,19 +62,19 @@ The failure is the test's own claim: the app synthesis it runs threw (`SynthFail
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 5497ms
+ ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 5698ms
  Test Files  1 passed (1)
       Tests  1 passed (1)
 ```
 
 ```
- ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 5402ms
+ ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 7781ms
  Test Files  1 passed (1)
       Tests  1 passed (1)
 ```
 
 ```
- ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 5423ms
+ ✓ lib/app-deploy-flags-nag.test.ts > the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants 8394ms
  Test Files  1 passed (1)
       Tests  1 passed (1)
 ```
@@ -89,3 +89,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 85788b6a at 0923098b372da84a7d58389cb9405161269d8ca7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

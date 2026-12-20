@@ -38007,8 +38007,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestLambdaHandler::test_the_error_step_writes_the_workspaces_job_row",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "0e0dec2a1a08758359667afb74b4ccca69b7b499",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b372da84a7d58389cb9405161269d8ca7",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.237.00/pytest-75b1a467090f.md",
           "rejections": [],
           "judged": {
@@ -79704,41 +79704,10 @@
           "name": "voc-retention worker > reads the asks' listing for each ask's key and its sender's address alone and removes only that address, in the reads policy (an erasure of a sender)",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "4eb4d7caf",
-          "digest": "5de1e973105bf0bfb6297bc665d621b1b2f8f5feeb2ef7e3ab37e7108b3e6d90",
+          "accepted_at": "0923098b3",
+          "digest": "6dd5a7bbd8c84ff483a3d01b0f279423076bc01cceb9b3f19744e618ba34f7f6",
           "verdict": "docs/test-verdicts/7.327.00/vitest-9180719075d0.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
-              "voc-datalake/lib/stacks/processing-stack-retention.test.ts": "7902c5565106a1660e35b387c1556f9e6688008d3e2da532a2e177dcbc6a771c",
-              "voc-datalake/lib/stacks/retention-participants.ts": "c7495ca340ea49a8d21de7218b0ec03600d5813341aa3e57f4eaba91e36ef415",
-              "voc-datalake/lib/stacks/retention-worker.ts": "f756713f06b5589e7b3cc915be110144612f138a986d89e3b0448dfcf44dd2cf",
-              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
-              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
-              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
-              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
-              "voc-datalake/lib/test-support/iam-statements.ts": "5bb751db508ca067c47b059273464b927dc935f1206ca489d133bbbeadbdd838",
-              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
-              "voc-datalake/lib/test-support/worker-function.ts": "980638a6648eb1017243411bf595daf60d706b7cb4a1a4a460a420c78384013d",
-              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
-              "voc-datalake/lib/utils/audit-row-guard.ts": "5aeabdb8e3a9f360b753b826da42b78a4ca8ab3a026041ed81b9dc4ae049a5ad",
-              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/function-names.ts": "ddf3002dae5618c464fd0f428d0fe1742d0a597d9cd45929d2a04630c22bbc91",
-              "voc-datalake/lib/utils/lambda-asset-excludes.ts": "13d6a5ce8966c5ea75c36229a8d19245cfef05155540beaf8430c832584a2318",
-              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "60068e39ea7ecf8992b7ae5d809384b55a7df2e48c7262825d57a18f4ab6de41",
-              "item.title": "3b0e2e7fc6ad25894cb4119703efd278907f2ba84db4f46f4371b0d0930286f1",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-              "docs/test-verdicts/7.327.00/decision.md": "b22ac1520e4f0e265d7a0303796b606243efb4756619d10449a159614df37fcb",
-              "docs/test-verdicts/7.327.00/exemption.md": null
-            }
-          }
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -89211,40 +89180,10 @@
           "name": "voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "4eb4d7caf",
-          "digest": "5de1e973105bf0bfb6297bc665d621b1b2f8f5feeb2ef7e3ab37e7108b3e6d90",
+          "accepted_at": "0923098b3",
+          "digest": "6dd5a7bbd8c84ff483a3d01b0f279423076bc01cceb9b3f19744e618ba34f7f6",
           "verdict": "docs/test-verdicts/7.345.00/vitest-69ddb7d18b46.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
-              "voc-datalake/lib/stacks/processing-stack-retention.test.ts": "7902c5565106a1660e35b387c1556f9e6688008d3e2da532a2e177dcbc6a771c",
-              "voc-datalake/lib/stacks/retention-worker.ts": "f756713f06b5589e7b3cc915be110144612f138a986d89e3b0448dfcf44dd2cf",
-              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
-              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
-              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
-              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
-              "voc-datalake/lib/test-support/iam-statements.ts": "5bb751db508ca067c47b059273464b927dc935f1206ca489d133bbbeadbdd838",
-              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
-              "voc-datalake/lib/test-support/worker-function.ts": "980638a6648eb1017243411bf595daf60d706b7cb4a1a4a460a420c78384013d",
-              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
-              "voc-datalake/lib/utils/audit-row-guard.ts": "5aeabdb8e3a9f360b753b826da42b78a4ca8ab3a026041ed81b9dc4ae049a5ad",
-              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/function-names.ts": "ddf3002dae5618c464fd0f428d0fe1742d0a597d9cd45929d2a04630c22bbc91",
-              "voc-datalake/lib/utils/lambda-asset-excludes.ts": "13d6a5ce8966c5ea75c36229a8d19245cfef05155540beaf8430c832584a2318",
-              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "b397343e6ff416461ab91d9531452f37e76f5437c126a5ce4dad442e846163a4",
-              "item.exemption": "8067f1abf2b43e089f4c0a4e2443800d4ff409b1a2b4f6a3eba504e5bf3f1da5",
-              "docs/test-verdicts/7.345.00/decision.md": null,
-              "docs/test-verdicts/7.345.00/exemption.md": "323a15c9fcf8a7d760cb71020f8dfacdeacc883d06f6ae48d2e90d301b039ee0"
-            }
-          }
+          "rejections": []
         },
         {
           "runner": "pytest",
@@ -177456,41 +177395,10 @@
           "name": "voc-retention worker > queries a workspace's request listing for its keys alone, never the deployment's (7.506.00, B4b)",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "46489e50f90811404f99f38f46b82e12312cf818",
-          "digest": "5de1e973105bf0bfb6297bc665d621b1b2f8f5feeb2ef7e3ab37e7108b3e6d90",
+          "accepted_at": "0923098b372da84a7d58389cb9405161269d8ca7",
+          "digest": "6dd5a7bbd8c84ff483a3d01b0f279423076bc01cceb9b3f19744e618ba34f7f6",
           "verdict": "docs/test-verdicts/7.506.00/vitest-80e57b080e02.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
-              "voc-datalake/lib/stacks/processing-stack-retention.test.ts": "7902c5565106a1660e35b387c1556f9e6688008d3e2da532a2e177dcbc6a771c",
-              "voc-datalake/lib/stacks/retention-board-grants.ts": "e4dcb2f333b25ebf246151c764325356d6d426eda42b3240c3fa3c8043ceedf6",
-              "voc-datalake/lib/stacks/retention-worker.ts": "f756713f06b5589e7b3cc915be110144612f138a986d89e3b0448dfcf44dd2cf",
-              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
-              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
-              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
-              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
-              "voc-datalake/lib/test-support/iam-statements.ts": "5bb751db508ca067c47b059273464b927dc935f1206ca489d133bbbeadbdd838",
-              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
-              "voc-datalake/lib/test-support/worker-function.ts": "980638a6648eb1017243411bf595daf60d706b7cb4a1a4a460a420c78384013d",
-              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
-              "voc-datalake/lib/utils/audit-row-guard.ts": "5aeabdb8e3a9f360b753b826da42b78a4ca8ab3a026041ed81b9dc4ae049a5ad",
-              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/function-names.ts": "ddf3002dae5618c464fd0f428d0fe1742d0a597d9cd45929d2a04630c22bbc91",
-              "voc-datalake/lib/utils/lambda-asset-excludes.ts": "13d6a5ce8966c5ea75c36229a8d19245cfef05155540beaf8430c832584a2318",
-              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "5c0653bcde4503213efce57e89d7cf9ea290488ac8349fb2f2c817e665fbdfc0",
-              "item.exemption": "cb77cc8acc255d79a5889f45608fa01f8697e177b01479bb61fd029e1fd0749d",
-              "docs/test-verdicts/7.506.00/decision.md": null,
-              "docs/test-verdicts/7.506.00/exemption.md": "12637e551c7313f5d0b7633a4f3d8543b8fad46e70bd63cc16039899518d5f4c"
-            }
-          }
+          "rejections": []
         },
         {
           "runner": "pytest",
@@ -340068,8 +339976,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepSave::test_the_report_states_the_window_that_was_read[config0-45]",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "0e0dec2a1",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b3",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.618.00/pytest-1a8461717f78.md",
           "rejections": [],
           "judged": {
@@ -340098,12 +340006,12 @@
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
-              "own": "7eff5a5cfdcca3f8904c430e16d732bd8582860de46e222784176a998d82d505",
+              "own": "b675c2573d27f36834f6e3c8207f68433e67b86b4b3822a1a3bb5631b40aa2a8",
               "module": "347f33cce9115d8df2439111e14afb6e3120304f5f69e026ebef4877828096a0"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+              "item.title": "82114574aac82a5a65ba8f0a8fd260827a348b7203896353a2afa0f69f5bf464",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.618.00/decision.md": null,
               "docs/test-verdicts/7.618.00/exemption.md": null
@@ -340115,8 +340023,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepSave::test_the_report_states_the_requested_selection",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "0e0dec2a1",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b3",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.618.00/pytest-708507945d72.md",
           "rejections": [],
           "judged": {
@@ -340145,12 +340053,12 @@
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
-              "own": "0dd3953004ca38d81df1a2e76ecff2da1dc3f361e3867024c9798d554092cd15",
+              "own": "3acec3deb2b2ac1407dc3cca6103fcfcdd84388881a0729010e8a78b2cc9ff5f",
               "module": "347f33cce9115d8df2439111e14afb6e3120304f5f69e026ebef4877828096a0"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+              "item.title": "82114574aac82a5a65ba8f0a8fd260827a348b7203896353a2afa0f69f5bf464",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.618.00/decision.md": null,
               "docs/test-verdicts/7.618.00/exemption.md": null
@@ -343994,8 +343902,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_selection_that_is_no_list_of_strings_fails_before_the_read[sources-web-sources must be a list of strings, got str]",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "0e0dec2a1",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b3",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.618.00/pytest-1c8c090d35cc.md",
           "rejections": [],
           "judged": {
@@ -344029,7 +343937,7 @@
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+              "item.title": "82114574aac82a5a65ba8f0a8fd260827a348b7203896353a2afa0f69f5bf464",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.618.00/decision.md": null,
               "docs/test-verdicts/7.618.00/exemption.md": null
@@ -344041,8 +343949,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_null_selection_reads_all",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "0e0dec2a1",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b3",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.618.00/pytest-a76a4333b62c.md",
           "rejections": [],
           "judged": {
@@ -344077,7 +343985,7 @@
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+              "item.title": "82114574aac82a5a65ba8f0a8fd260827a348b7203896353a2afa0f69f5bf464",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.618.00/decision.md": null,
               "docs/test-verdicts/7.618.00/exemption.md": null
@@ -344089,8 +343997,8 @@
           "node": "voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepSave::test_a_null_selection_reads_all_in_the_report",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "0e0dec2a1",
-          "digest": "ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466",
+          "accepted_at": "0923098b3",
+          "digest": "0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022",
           "verdict": "docs/test-verdicts/7.618.00/pytest-1f0c50dc1ea3.md",
           "rejections": [],
           "judged": {
@@ -344119,12 +344027,12 @@
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
-              "own": "d6f2349ac62e6b90309e5267db8f9764fd4b54e09794a4bf6ac3c20162794c36",
+              "own": "07b2ae57d236c725c2b85875b0ed45a3561ee07fc8aaf14dda3b67f11633df13",
               "module": "347f33cce9115d8df2439111e14afb6e3120304f5f69e026ebef4877828096a0"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+              "item.title": "82114574aac82a5a65ba8f0a8fd260827a348b7203896353a2afa0f69f5bf464",
               "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
               "docs/test-verdicts/7.618.00/decision.md": null,
               "docs/test-verdicts/7.618.00/exemption.md": null
@@ -344336,34 +344244,10 @@
           "name": "the app with a deployment's full flag set > synthesizes with no unacknowledged cdk-nag finding, and every managed policy holds exact grants",
           "written_by": "voc-mp-g",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "0e0dec2a1a08758359667afb74b4ccca69b7b499",
-          "digest": "43bc335ee1eb96afd60c31eabc2b9d3f3c5495beca5b209f227d2ea1042d9df0",
+          "accepted_at": "0923098b372da84a7d58389cb9405161269d8ca7",
+          "digest": "e5b48a373fe43c8dd4384180e0669b5786b6c91328de1c1f895993aae82de260",
           "verdict": "docs/test-verdicts/7.618.00/vitest-7deb4cc88731.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/lib/app-deploy-flags-nag.test.ts": "a672987a9676f361132e1a7f58fb05135fa18c87769bb5a09198b53680f15079",
-              "voc-datalake/lib/test-support/all-features-context.ts": "4a36280d9982b09fc2ecc59b582d0399432180a3cddb34e9ccf7982a3c36c684",
-              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
-              "voc-datalake/lib/test-support/exact-grant-statements.ts": "f9b7180f2c3e49cd2065cad503a37a7045ca7062a877ca8fb33900171564f3da",
-              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
-              "voc-datalake/lib/test-support/name-inventory.ts": "0dbf5fe675180b69da88aaa4509a84ddbc144faeccf0efaf83bdb42943cf4f94",
-              "voc-datalake/lib/test-support/synth-app.ts": "657d114387dbdb6ecbfafdfff4afb349a7ca40ea7f7148ef5a4d5d8ff5f809f8",
-              "voc-datalake/lib/test-support/template-resources.ts": "463264959b091145309036dd3afe5b915f14716f6d6b5048d3dcb443e18cae2a",
-              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/exact-grants.ts": "0b519ff74f8e5da317991a2eec28e91c34c6ad98b8412175c086fc75a82574ef",
-              "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
-              "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-              "docs/test-verdicts/7.618.00/decision.md": null,
-              "docs/test-verdicts/7.618.00/exemption.md": null
-            }
-          }
+          "rejections": []
         }
       ],
       "e2e": [

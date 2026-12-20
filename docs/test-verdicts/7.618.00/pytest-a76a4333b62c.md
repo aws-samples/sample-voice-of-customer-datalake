@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_null_selection_reads_all
-digest: ad212cb020c378fe7e7b83dba15c14521e5f7793bdd4b5c4e74524a54005a466
+digest: 0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 0e0dec2a1
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: 0923098b3
+tree: 85788b6af8da44e424d1cb9af43b37374cc0fc96
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,18 @@ E
 E     At index 0 diff: None != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_null_selection_reads_all
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.73s =========================
 ```
 
 ## Green
 
 After `api.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
+========================= 1 passed, 1 warning in 0.64s =========================
+```
 
 ```
 collected 1 item
@@ -74,13 +80,7 @@ voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.618.00's (voc-mp-d's follow-ups, 12-19 23:40 to 12-20 04:27) at 0e0dec2a1 with 7.618.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00-2 (at 0923098b3, tree 85788b6a): train 7.618.00-2 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

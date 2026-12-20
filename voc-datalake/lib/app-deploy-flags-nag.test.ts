@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
 import { grantActions, GrantStatementSchema } from './test-support/exact-grant-statements';
+import { resolvedPolicySize } from './test-support/policy-size';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
 import { TemplateResourcesSchema } from './test-support/template-resources';
 import { EXACT_ACTIONS } from './utils/exact-grants';
@@ -40,11 +41,8 @@ const DocumentSchema = z.object({ Statement: z.array(GrantStatementSchema) });
 /** IAM's size limit of a managed policy's document, whitespace not counted. */
 const MANAGED_POLICY_MAX = 6144;
 
-/** A policy document's size as IAM counts it, each CloudFormation reference as a resolved ARN of 90 characters (the
- *  measure of processing-stack-retention.test.ts and app-engineering-workspace.test.ts). */
-const resolvedSize = (document: unknown): number => JSON.stringify(document, (_key, value: unknown) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).some((key) => key.startsWith('Fn::') || key === 'Ref') ? 'a'.repeat(90) : value).length;
+/** A policy document's size as IAM counts it (test-support/policy-size.ts, the measure the other CDK tests use). */
+const resolvedSize = resolvedPolicySize;
 
 afterAll(cleanupAssemblyDirs);
 

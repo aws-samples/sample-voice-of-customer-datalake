@@ -641,13 +641,14 @@ class TestStepSave:
         ({'days': 45, 'filters': {'days': '045'}}, 45),  # the stored window, not the body's raw '045'
         ({'filters': {'days': 9}}, 30),  # none stored: step_initialize's default, which it read
     ])
-    def test_the_report_states_the_window_that_was_read(self, saved: MagicMock, job_status: MagicMock,
-                                                        config: dict, shown: int) -> None:
+    @pytest.mark.usefixtures('job_status')
+    def test_the_report_states_the_window_that_was_read(self, saved: MagicMock, config: dict, shown: int) -> None:
         # 7.618.00: the "Days:" line reads research_config.days, as step_initialize does.
         rsh.step_save(_save_event(config), workspace=None)
         assert f'| Days: {shown} |' in _saved_item(saved)['content']
 
-    def test_the_report_states_the_requested_selection(self, saved: MagicMock, job_status: MagicMock) -> None:
+    @pytest.mark.usefixtures('job_status')
+    def test_the_report_states_the_requested_selection(self, saved: MagicMock) -> None:
         # 7.618.00: Sources, Categories and Sentiments read research_config's top-level copies, as step_initialize
         # does, not the body's own under 'filters'; an absent one is All.
         rsh.step_save(_save_event({'sources': ['app'], 'categories': ['billing'], 'filters': {
@@ -655,7 +656,8 @@ class TestStepSave:
         assert '**Filters:** Sources: app | Categories: billing | Sentiments: All | Days: 30 |' in (
             _saved_item(saved)['content'])
 
-    def test_a_null_selection_reads_all_in_the_report(self, saved: MagicMock, job_status: MagicMock) -> None:
+    @pytest.mark.usefixtures('job_status')
+    def test_a_null_selection_reads_all_in_the_report(self, saved: MagicMock) -> None:
         # 7.618.00: as step_initialize read it; the join of a null raised here, after the paid steps.
         rsh.step_save(_save_event({'sources': None, 'categories': None, 'sentiments': None}), workspace=None)
         assert '**Filters:** Sources: All | Categories: All | Sentiments: All |' in _saved_item(saved)['content']

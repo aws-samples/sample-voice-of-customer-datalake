@@ -1,6 +1,10 @@
 {
   "entries": [
     {
+      "key": "stream:src/assistant/plan/plan-personas.ts#withoutFlag.all_personas",
+      "reason": "The generic's constraint (7.618.00): `withoutFlag<T extends { all_personas?: unknown }>` names the key the function deletes from its argument, so the member is written (deleted) and never read by design."
+    },
+    {
       "key": "stream:src/voice/protocol.ts#*",
       "reason": "The voice personas' wire contract (7.69.00), shared with the SPA: frontend/src imports it through @stream, which the stream program does not see, so the names only the SPA reads (the voices, the languages, the microphone's frame) and the documented close codes stay exported here."
     },

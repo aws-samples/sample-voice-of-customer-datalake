@@ -14,6 +14,7 @@ import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { itemAt } from '../test-support/guards';
+import { resolvedPolicySize } from '../test-support/policy-size';
 import {
   DEFAULT_GUARD_READ_CONDITION, IamPolicySchema, allowedActions, isAttachedToRole, isAuditRowGuardStatement,
   roleStatements, statementActions,
@@ -43,12 +44,8 @@ const retentionManaged = (synthesized: Template) => Object.entries(synthesized.f
 /** The actions a managed policy allows. */
 const allowedIn = (resource: unknown) => ManagedPolicySchema.parse(resource).Properties.PolicyDocument.Statement
   .filter((statement) => statement.Effect === 'Allow').flatMap((statement) => [statement.Action].flat());
-/** A policy document's size as IAM counts it (no whitespace), each ARN token as a resolved ARN of 90 characters (a
- *  table's is about 70, a user pool's about 80). */
-const resolvedSize = (document: unknown): number => JSON.stringify(document, (_key, value: unknown) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).some((key) => key.startsWith('Fn::') || key === 'Ref') ? 'a'.repeat(90) : value)
-  .replace(/\s/g, '').length;
+/** A policy document's size as IAM counts it (test-support/policy-size.ts). */
+const resolvedSize = resolvedPolicySize;
 /** Any overflow policy CDK split off the role's own (none may exist: it would move statements of its choosing). */
 const overflowPolicies = (synthesized: Template) => Object.keys(synthesized.findResources('AWS::IAM::ManagedPolicy'))
   .filter((id) => id.startsWith('RetentionWorkerRetentionRoleOverflow'));
