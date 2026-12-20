@@ -264,6 +264,8 @@
     "loadingCategories": "Kategorien werden geladen...",
     "next": "Weiter",
     "noDataSourcesSelected": "Keine Datenquellen ausgewählt",
+    "noneSelected": "Keine Auswahl",
+    "onlyTickedPersonas": "Nur die ausgewählten Personas werden verwendet",
     "personas": "Zielgruppen",
     "personasCount_one": "Persona ({{count, number}})",
     "personasCount_other": "Zielgruppen ({{count, number}})",

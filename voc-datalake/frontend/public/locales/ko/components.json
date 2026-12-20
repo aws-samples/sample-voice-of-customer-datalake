@@ -264,6 +264,8 @@
     "loadingCategories": "카테고리 로드 중...",
     "next": "다음",
     "noDataSourcesSelected": "선택된 데이터 소스 없음",
+    "noneSelected": "선택 없음",
+    "onlyTickedPersonas": "선택한 페르소나만 사용됩니다",
     "personas": "페르소나",
     "personasCount_one": "페르소나 ({{count, number}})",
     "personasCount_other": "페르소나 ({{count, number}})",

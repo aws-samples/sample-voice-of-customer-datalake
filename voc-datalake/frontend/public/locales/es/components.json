@@ -277,6 +277,8 @@
     "loadingCategories": "Cargando categorías...",
     "next": "Siguiente",
     "noDataSourcesSelected": "No hay fuentes de datos seleccionadas",
+    "noneSelected": "Sin selección",
+    "onlyTickedPersonas": "Solo se usan las personas marcadas",
     "personas": "Arquetipos",
     "personasCount_one": "Arquetipo ({{count, number}})",
     "personasCount_many": "Personas ({{count, number}})",

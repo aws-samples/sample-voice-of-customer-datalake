@@ -264,6 +264,8 @@
     "loadingCategories": "カテゴリを読み込み中...",
     "next": "次へ",
     "noDataSourcesSelected": "データソースが選択されていません",
+    "noneSelected": "選択なし",
+    "onlyTickedPersonas": "チェックしたペルソナのみが使用されます",
     "personas": "ペルソナ",
     "personasCount_one": "ペルソナ ({{count, number}})",
     "personasCount_other": "ペルソナ ({{count, number}})",

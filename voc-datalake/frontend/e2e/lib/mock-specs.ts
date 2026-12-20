@@ -138,4 +138,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.617.00 (priority 0): a prototype's live preview tall enough for a phone prototype on a desktop, at the five
   // widths (a prototype built through the mock's job; mock only).
   'prototype-frame-height',
+  // 7.622.00: Remix Documents says the merge it runs, its persona step and summary; the research wizard's persona step
+  // as the control (the mock project's personas and documents; reads only).
+  'merge-wizard-states',
 ]

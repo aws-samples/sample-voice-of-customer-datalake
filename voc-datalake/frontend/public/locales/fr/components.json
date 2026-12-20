@@ -277,6 +277,8 @@
     "loadingCategories": "Chargement des catégories...",
     "next": "Suivant",
     "noDataSourcesSelected": "Aucune source de données sélectionnée",
+    "noneSelected": "Aucune sélection",
+    "onlyTickedPersonas": "Seuls les personas cochés sont utilisés",
     "personas": "Profils",
     "personasCount_one": "Persona ({{count, number}})",
     "personasCount_many": "Personas ({{count, number}})",

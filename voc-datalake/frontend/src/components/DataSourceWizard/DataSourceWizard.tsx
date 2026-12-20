@@ -36,6 +36,11 @@ interface DataSourceWizardProps {
   readonly feedbackStepFooter?: React.ReactNode
   /** Offer feedback-board requests as their own evidence (personas, research, PRD / PR/FAQ). */
   readonly offerFeatureRequests?: boolean
+  /**
+   * The job reads only the items ticked (the merge wizard's, 7.622.00): the persona step says so, never "Leave empty to
+   * use all". The other wizards leave it off.
+   */
+  readonly selectedOnly?: boolean
 }
 
 // Every wizard is the brand accent: progress bar `bg-accent`, Next/Submit `btn-primary`,
@@ -62,6 +67,7 @@ export default function DataSourceWizard({
   extraDataSources = [],
   feedbackStepFooter,
   offerFeatureRequests = false,
+  selectedOnly,
 }: DataSourceWizardProps) {
   const {
     step,
@@ -135,6 +141,7 @@ export default function DataSourceWizard({
             otherDocs={otherDocs}
             researchDocs={researchDocs}
             combineDocuments={combineDocuments}
+            selectedOnly={selectedOnly}
           />
         )}
 

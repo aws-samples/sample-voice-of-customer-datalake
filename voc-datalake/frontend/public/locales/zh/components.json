@@ -264,6 +264,8 @@
     "loadingCategories": "加载分类中...",
     "next": "下一步",
     "noDataSourcesSelected": "未选择数据源",
+    "noneSelected": "未选择",
+    "onlyTickedPersonas": "仅使用勾选的角色",
     "personas": "角色",
     "personasCount_one": "角色 ({{count, number}})",
     "personasCount_other": "角色 ({{count, number}})",

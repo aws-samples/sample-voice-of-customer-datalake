@@ -388,6 +388,7 @@ export function MergeWizard({
       onContextChange={onContextChange}
       hideDataSources={['feedback']}
       combineDocuments
+      selectedOnly
       renderFinalStep={() => (
         <div className="space-y-6">
           <div>
@@ -417,7 +418,7 @@ export function MergeWizard({
               instructions: e.target.value,
             })} placeholder={t('wizards.remixInstructionsPlaceholder')} rows={4} className="input" />
           </div>
-          <ContextSummary config={contextConfig} personas={personas} documents={documents} />
+          <ContextSummary config={contextConfig} personas={personas} documents={documents} selectedOnly />
           {totalDocs < 2 && (
             <div className="bg-warn-subtle border border-warn/30 rounded-lg p-3 text-sm text-warn flex items-center gap-2">
               <AlertTriangle size={14} aria-hidden="true" className="flex-shrink-0" />

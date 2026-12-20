@@ -18,6 +18,22 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.622.00] - 2026-12-20
+
+The merge wizard says what a merge will read: its summary and its persona step no longer promise every document or
+persona when none is ticked.
+
+### Fixed (the merge wizard states the merge that will run)
+
+- **The merge wizard's summary lists only what is ticked:** with none ticked it says "None selected" for documents,
+  research and personas, where it said "All N" beside "Select at least 2 documents to remix" (a merge reads only the
+  ticked ones). The generation wizards keep none ticked meaning all.
+- **The merge wizard's persona step says only the ticked personas are used,** where it said "Leave empty to use all
+  personas" (a merge with none ticked reads none). The research and document wizards keep their hint.
+- The merge wizard's design is pinned: no customer feedback source, no time range, and a request with feedback off.
+
+Tenets touched by 7.622.00: tenet 2 (the wizard never tells a person something the merge will not do).
+
 ## [7.621.00] - 2026-12-20
 
 A merge's feedback window is checked where it is asked for and where the merger reads it, as a document's is.

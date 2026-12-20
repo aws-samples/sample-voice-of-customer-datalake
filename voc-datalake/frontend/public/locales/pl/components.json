@@ -280,6 +280,8 @@
     "loadingCategories": "Ładowanie kategorii...",
     "next": "Dalej",
     "noDataSourcesSelected": "Nie wybrano źródeł danych",
+    "noneSelected": "Brak wyboru",
+    "onlyTickedPersonas": "Używane są tylko zaznaczone persony",
     "personas": "Persony",
     "personasCount_one": "Persony ({{count, number}})",
     "personasCount_other": "Persony ({{count, number}})",

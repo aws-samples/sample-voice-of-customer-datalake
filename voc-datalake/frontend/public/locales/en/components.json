@@ -264,6 +264,8 @@
     "loadingCategories": "Loading categories...",
     "next": "Next",
     "noDataSourcesSelected": "No data sources selected",
+    "noneSelected": "None selected",
+    "onlyTickedPersonas": "Only the personas you select are used",
     "personas": "Personas",
     "personasCount_one": "Personas ({{count, number}})",
     "personasCount_other": "Personas ({{count, number}})",
