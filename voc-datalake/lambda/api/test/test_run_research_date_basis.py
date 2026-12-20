@@ -9,6 +9,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 FEEDBACK = [{'feedback_id': 'f1', 'source_platform': 'web', 'original_text': 'slow'}]
 
 

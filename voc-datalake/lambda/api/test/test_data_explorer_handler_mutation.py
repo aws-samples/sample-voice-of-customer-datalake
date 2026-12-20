@@ -46,8 +46,11 @@ from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import data_explorer_handler as h
 from shared.test.clock import frozen_clock, held_now
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 from shared.test.source_profile_fixtures import no_source_profiles
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 

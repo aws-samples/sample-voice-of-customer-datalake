@@ -149,7 +149,7 @@ from shared.concurrency import ordered_map
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event
 from shared.document_comments import TEAM_MEMBER_NAME
-from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS
+from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS, validated_feedback_lists
 from shared.document_versions import MERGE_OUTPUT_TYPES, MERGE_VERSIONED_DOCUMENT_TYPES, split_versioned_title
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
@@ -1486,6 +1486,8 @@ def api_generate_document(project_id: str):
         # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00); a bool, a
         # negative, digits past six or no whole number is a 400 (7.617.00, 7.618.00).
         'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
+        # The feedback lists it names, each a list of strings within the caps, else a 400 before any job (7.620.00).
+        **validated_feedback_lists(body),
         **options,
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
@@ -1613,8 +1615,10 @@ def api_merge_documents(project_id: str):
             f'(got {type(output_type).__name__})'
         )
     _require_ai_writing(project_id, output_type, _request_scope().workspace)
-    # Always a copy carrying the starter's scope (never the request body itself).
-    merge_config = {**body, category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
+    # Always a copy carrying the starter's scope (never the request body itself), and the feedback lists it names,
+    # each a list of strings within the caps, else a 400 before any job (7.620.00).
+    merge_config = {**body, **validated_feedback_lists(body),
+                    category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
     if output_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         title, _ = split_versioned_title(
             body.get('title', 'Merged Document'),

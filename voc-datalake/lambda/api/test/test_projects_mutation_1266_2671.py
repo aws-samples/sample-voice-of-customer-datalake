@@ -48,9 +48,10 @@ from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, V
 from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
 from shared.test.converse_fixtures import chain_results
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
 #: Every id minted in this module ends in the `fixed_id_suffix` tail (shared/ids.py).
-pytestmark = pytest.mark.usefixtures('fixed_id_suffix')
+pytestmark = pytest.mark.usefixtures('fixed_id_suffix', 'empty_deployment_tables')
 
 RESEARCH_STEP = 'research_analysis'
 SYNTHESIS_STEP = 'persona_synthesis'

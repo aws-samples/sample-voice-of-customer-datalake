@@ -13,6 +13,9 @@ from shared.feature_request_context import (
     SECTION_HEADING,
     fallback_skipped_note,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
 def test_a_ticked_box_is_reported_on_the_report_and_the_item():

@@ -13,6 +13,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.test.project_tables_fixtures import feedback_table_beside, negative_webscraper_reviews
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # What a document built from nothing records: every key present, each empty.
 EMPTY_DERIVATION = {

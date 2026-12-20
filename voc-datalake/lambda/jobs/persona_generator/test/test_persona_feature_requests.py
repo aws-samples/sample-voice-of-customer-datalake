@@ -8,6 +8,9 @@ from api.test.handler_events_fixtures import transacting_projects_table
 from api.test.persona_fakes import ANALYSIS_STEP, PERSONA_STEP, PLAN_STEP, FakePersonaModel
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared.feature_request_evidence import FeatureRequestEvidence
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 FEEDBACK = [{'feedback_id': f'fb-{i}', 'source_platform': 'app_store', 'original_text': f'Review {i}',
              'sentiment_label': 'negative', 'category': 'usability'} for i in range(4)]

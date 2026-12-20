@@ -5,6 +5,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from shared.feature_request_evidence import FeatureRequestEvidence
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 REQUEST = {'request_id': 'fr_00000000000000bb', 'board_id': 'brd_sales', 'title': 'Family seating',
            'description': 'Seat families together', 'status': 'planned', 'supporters': 3, 'category': 'Booking',

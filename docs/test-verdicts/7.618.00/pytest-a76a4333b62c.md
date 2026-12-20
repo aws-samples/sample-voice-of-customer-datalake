@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_null_selection_reads_all
-digest: d1f9be6d62fe8fe0a5f3fc39156bdd1709ceee37e60501e958c43c635d429db2
+digest: e05c279199da571af628e8c43c3d18b8018537ee22ec81c52d53df398dc72c55
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py F [100%]
-voc-datalake/lambda/research/test/test_research_step_handler_mutation.py:494: in test_a_null_selection_reads_all
+voc-datalake/lambda/research/test/test_research_step_handler_mutation.py:497: in test_a_null_selection_reads_all
 E   assert (None, None, None) == ([], [], [])
 E     
 E     At index 0 diff: None != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_null_selection_reads_all
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%
 - Recorded by voc-eval/248 as 7.618.00's (voc-mp-d's follow-ups, 12-19 23:40 to 12-20 04:27) at 0e0dec2a1 with 7.618.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00-2 (at 0923098b3, tree 85788b6a): train 7.618.00-2 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

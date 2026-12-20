@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py::test_a_replayed_merge_answers_its_scopes_committed_document
-digest: 7705ac2ad1ed2b24df251ef469d5102f74fe0f9f0121efd9b26712df6c36025b
+digest: 1807bb4d9bcbaa864cecdf2cc7a7a55170ff4193b42e34b0e2fb82fb76118bda
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A replayed merge looks for its committed document in the deployment's project.
 diff --git a/voc-datalake/lambda/jobs/document_merger/handler.py b/voc-datalake/lambda/jobs/document_merger/handler.py
 --- a/voc-datalake/lambda/jobs/document_merger/handler.py
 +++ b/voc-datalake/lambda/jobs/document_merger/handler.py
-@@ -186,7 +186,7 @@
+@@ -189,7 +189,7 @@
      )
      if document_type in MERGE_VERSIONED_DOCUMENT_TYPES:
          existing = get_versioned_document_by_allocation(
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/jobs/document_merger/handler.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py F [100%]
-voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py:129: in test_a_replayed_merge_answers_its_scopes_committed_document
+voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py:138: in test_a_replayed_merge_answers_its_scopes_committed_document
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E    +  where WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FAILED voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py::test_a_replayed_merge_answers_its_scopes_committed_document
-========================= 1 failed, 1 warning in 0.32s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.227.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

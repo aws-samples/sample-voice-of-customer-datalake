@@ -19,6 +19,7 @@ from shared.derivation import (
     build_derivation,
     derivation_source,
 )
+from shared.document_feedback import validated_feedback_lists
 from shared.document_versions import (
     MERGE_OUTPUT_TYPES,
     MERGE_VERSIONED_DOCUMENT_TYPES,
@@ -110,12 +111,14 @@ def _personas_context(
 def _feedback_context(feedback_table: Any, merge_config: dict, *,
                       workspace: WorkspaceScope | None) -> tuple[str | None, list[dict]]:
     """The customer-feedback prompt block (None when no feedback) and the reviews in it, in prompt order, from
-    ``workspace``'s feedback window (the deployment's for None)."""
+    ``workspace``'s feedback window (the deployment's for None). Its lists are checked as the merge route checks them
+    (7.620.00), so a config stored before that is too."""
+    lists = validated_feedback_lists(merge_config)
     feedback_items = query_feedback_by_date(
         feedback_table,
         days=merge_config.get('days', 30),
-        sources=merge_config.get('feedback_sources', []) or None,
-        categories=merge_config.get('feedback_categories', []) or None,
+        sources=lists.get('feedback_sources') or None,
+        categories=lists.get('feedback_categories') or None,
         limit=100,
         # The starter's scope, captured at job start (projects_handler).
         category_scope=category_access.scope_from_config(

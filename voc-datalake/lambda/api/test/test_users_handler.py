@@ -10,6 +10,10 @@ from unittest.mock import patch
 
 import pytest
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 
 def _call_users(api_gateway_event, lambda_context, **event_kwargs):
     """Build a /users event for the default (admin) caller, invoke the handler, return (status, body)."""

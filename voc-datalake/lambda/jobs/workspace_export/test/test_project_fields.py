@@ -155,14 +155,21 @@ def test_every_stored_project_attribute_is_classified():
 
 def test_each_listed_writer_has_its_run_time_tests():
     # A writer here is in WRITERS exactly when the scan reads it at all; a moved module, a missing test, or a listed
-    # test whose text does not hold its module's stem and both lists as words fails (a pointer to the test, not a
-    # proof of what it checks).
+    # test whose text does not hold its module's stem (a handler.py's folder too, 7.620.00) and both lists as words
+    # fails (a pointer to the test, not a proof of what it checks).
     stored = set(_stored())
     assert sorted(module for module in RUN_TIME_TESTED_WRITERS if (module in stored) != (module in WRITERS)) == []
     pairs = sorted((module, test) for module, tests in RUN_TIME_TESTED_WRITERS.items() for test in tests)
     assert sorted(path for pair in pairs for path in pair if not (CDK / path).is_file()) == []
-    assert [(module, test) for module, test in pairs if not {Path(module).stem, 'EXPORTED', 'EXCLUDED'} <= set(
+    assert [(module, test) for module, test in pairs if not _pointer_words(module) <= set(
         re.findall(r'\w+', (CDK / test).read_text(encoding='utf-8')))] == []
+
+
+def _pointer_words(module: str) -> set[str]:
+    """The words a listed test's text holds for its module: the stem, and for a ``handler.py`` its folder as well,
+    with the two lists."""
+    path = Path(module)
+    return {path.stem, 'EXPORTED', 'EXCLUDED', *([path.parent.name] if path.stem == 'handler' else [])}
 
 
 def test_no_attribute_is_both_exported_and_excluded_and_the_named_ones_are_excluded():

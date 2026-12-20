@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-digest: 48f6b92519f236e2c956ffe6a47efed3117c6646157af056e406867bb9a45044
+digest: 472dc946970fdab3a4c7b6025f8b99511f0f7cff21c9d57f1bb0e51bf4b230b3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -51,11 +51,11 @@ diff --git a/voc-datalake/lambda/jobs/persona_importer/handler.py b/voc-datalake
 
 ```
 ___________ test_a_workspaces_import_is_never_refused_before_it_runs ___________
-<scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py:93: in test_a_workspaces_import_is_never_refused_before_it_runs
+<scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py:96: in test_a_workspaces_import_is_never_refused_before_it_runs
     stores.model.assert_called_once()
 E   AssertionError: Expected 'mock' to have been called once. Called 0 times.
 FAILED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 1.96s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 1.96s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 2.00s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 1.99s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_imp
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree b8f070d4 at f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

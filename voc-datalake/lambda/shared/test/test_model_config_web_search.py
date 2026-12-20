@@ -26,7 +26,10 @@ from shared.model_config import (
     offered_picker_surfaces,
     surface_allowlist,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.model_config_fixtures import stored_model_config
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 LUNA = 'openai.gpt-5.6-luna'
 TERRA = 'openai.gpt-5.6-terra'

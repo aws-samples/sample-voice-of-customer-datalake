@@ -1,12 +1,12 @@
 ---
 item: 7.610.00
 test: voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerIdempotency::test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted
-digest: 747ee9bb046fefc907a487b14a5925337d05d3a443e9662354979bf669786578
+digest: da46d68485406d5df4f420390884c34e94b3fe5ba87b18e5a69cd9b0c214e652
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 4eb4d7caf18563639092f51a545aad77e6f5cd79
-tree: a3f426734f65a15a44601bb0b34ac19cccb45081
+sha: f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ the replay not counted In the scratch tree:
 
 ```
 _ TestRecordHandlerIdempotency.test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted _
-<scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py:1005: in test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted
+<scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py:1008: in test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted
     assert _replayed_metrics(metrics) == [call(name='IdempotencyReplayed', unit='Count', value=1)]
 E   AssertionError: assert [] == [call(name='I...nt', value=1)]
 E     
 E     Right contains one more item: call(name='IdempotencyReplayed', unit='Count', value=1)
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerIdempotency::test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted
-============================== 1 failed in 1.63s ===============================
+============================== 1 failed in 2.11s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerIdempotency::test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 2.03s ===============================
 ```
 
 ```
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 2.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 2.02s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::Te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree b8f070d4 at f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

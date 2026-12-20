@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.620.00] - 2026-12-20
+
+A PR/FAQ's and PRD's own feedback lists are capped and checked wherever they are written and read, an AI-draft
+assist refuses a filters value that is no object, and no unit test sends a request to AWS for the tables it reads.
+
+### Fixed (a document's feedback lists are bounded and checked)
+
+- **A PR/FAQ's and PRD's feedback lists** (`feedback_sources`, `feedback_categories`) are checked as lists of strings
+  within the selection's caps (at most 100 entries of at most 256 characters) when a document is generated or merged,
+  a 400 before any job, and again where the generator's and the merger's jobs read them, so a configuration stored
+  before 7.620.00 is refused before its read. A configuration naming neither list keeps its shape.
+- **An AI-draft assist refuses a filters value that is no object** (`[]`, `''`, `0`, `false`) as its route does; only
+  an absent, null or empty filters value reads the project's saved filters, as before.
+- 7.619.00's line on a project's fields: b-'s export counted seven fields as `unclassified`; its tests found the eighth
+  (`duplicated_from`) and three more.
+
+### Tests
+
+- **No unit test reaches AWS for the tables it reads:** 46 older test files read the source settings, the categories,
+  the model settings, the retention windows or the user flags from tables they never made, each send refused. They
+  now run on an empty deployment's tables (`empty_deployment_tables`), and each read answers empty, as it means.
+- The export's test of writers named by their module finds a `handler.py` writer by its folder.
+
+### Known gaps (reported, not fixed here)
+
+- **A merge's `days`** is copied from its request and read from its stored configuration unchecked
+  (`merge_config.get('days', 30)`), so a merge's feedback window is not bounded as the other documents' is: 7.621.00.
+
+Tenets touched by 7.620.00: tenet 7 (a document's feedback lists bounded at 100 categories a request, routes and stored
+configurations alike; a merge's window, `days`, is not yet checked, as its Known gap says); tenet 2 (a malformed selection is a 400 before any job, never taken as none sent); the
+trust rules (no unit test reaches AWS, fake credentials or not).
+
 ## [7.619.00] - 2026-12-20
 
 A prototype's frame is brought into view when its Walkthrough editor or Tester pins opens and on Add a step, and every

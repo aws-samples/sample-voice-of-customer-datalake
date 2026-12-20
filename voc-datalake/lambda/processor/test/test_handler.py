@@ -13,6 +13,9 @@ import pytest
 
 from processor.test.sqs_fixtures import sqs_record
 from shared.converse import BedrockThrottlingError
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
 @pytest.fixture

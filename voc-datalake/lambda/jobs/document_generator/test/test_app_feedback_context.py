@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from jobs.document_generator import handler
 from shared.test.clock import today_utc
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.feedback_doubles import fetch_rows_as_read
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
 def test_a_document_is_written_from_no_micro_feedback(monkeypatch):

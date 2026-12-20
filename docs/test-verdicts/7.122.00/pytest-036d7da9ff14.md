@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-digest: f88951291cf1edada1375d0bd916275ae4aa77384613e85e50b59814e6949034
+digest: 5db6a9e9fd0349c8d96ae50bba4712feedabd13cf87d7c2c43c1a7674e253834
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-p7110-00/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -51,15 +51,16 @@ diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda
 ## Red
 
 ```
+_ TestTheIngestionReader.test_a_new_deployment_redacts_a_source_nobody_profiled _
+<scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py:128: in test_a_new_deployment_redacts_a_source_nobody_profiled
+    assert cached_source_profile_strict('trustpilot_reviews')['pii'] == PII_REDACT
 E   AssertionError: assert 'allow' == 'redact'
 E     
 E     - redact
 E     + allow
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -67,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ## Reasons
@@ -90,5 +91,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::Tes
 - **Stable.** Green 3/3 after the restore (and the three files, 94 passed, before the breaks); no clock or sleep in the
   asserted values.
 - **Runs in the gate.** `brief` resolved the node; its file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.122.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree b8f070d4 at f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

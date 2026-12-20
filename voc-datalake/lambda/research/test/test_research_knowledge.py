@@ -15,6 +15,9 @@ import research_step_handler as rsh
 from shared import agentic_search
 from shared.derivation import build_derivation
 from shared.grounding import GROUNDING_GUIDANCE, Grounding
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 SECRET = 'Codename FALCON ships the 48 h refund target'
 GROUNDED = Grounding(text=f'<company_context>\nVision\n</company_context>\n\n<memory>\n- {SECRET}\n</memory>',

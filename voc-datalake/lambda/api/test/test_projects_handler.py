@@ -10,6 +10,9 @@ from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live
 from handler_events_fixtures import call_route
 
 from projects_handler import lambda_handler
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The handler passes the gate's Caller through; its shape is pinned in
 # test_project_permissions.py, so these routing tests only check it is passed.

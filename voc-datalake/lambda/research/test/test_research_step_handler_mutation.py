@@ -32,8 +32,11 @@ from shared.derivation import build_derivation
 from shared.exceptions import ValidationError
 from shared.persona_context import personas_prompt_context
 from shared.prompts import get_response_language_instruction
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 from shared.ws_repo import WorkspaceScope
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 P, J = 'p1', 'j1'
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'

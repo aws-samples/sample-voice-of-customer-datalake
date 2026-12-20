@@ -63,13 +63,14 @@ from shared.project_writes import (
 )
 from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
 FIXED = datetime(2026, 3, 4, 5, 6, 7, tzinfo=UTC)
 NOW = '2026-03-04T05:06:07+00:00'
 STAMP = '20260304050607'
 #: A minted id's tail under the `fixed_id_suffix` fixture: `<stamp>_<8 hex>` (shared/ids.py).
 ID = f'{STAMP}_a1b2c3d4'
-pytestmark = pytest.mark.usefixtures('fixed_id_suffix')
+pytestmark = pytest.mark.usefixtures('fixed_id_suffix', 'empty_deployment_tables')
 TABLE_NOT_CONFIGURED = 'Projects table not configured'
 PERSONA_KEY = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#per_1'}
 EXISTS = 'attribute_exists(pk) AND attribute_exists(sk)'

@@ -26,7 +26,10 @@ from jobs.persona_importer import handler as H
 from jobs.test.workspace_stores import JOB, PROJECT, WS, JobStores
 from jobs.test.workspace_stores import project_partition as _pk
 from jobs.test.workspace_stores import scope_of as _scope
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.ws_repo import WorkspaceScope
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 CONFIG: Final = {'input_type': 'text', 'content': 'Pat, a night-shift nurse who hates slow refunds', 'media_type': ''}
 PERSONA: Final = {'name': 'Pat', 'tagline': 'Nurse', 'confidence': 'high'}

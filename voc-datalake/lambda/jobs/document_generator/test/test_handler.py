@@ -14,6 +14,9 @@ from shared.prototype_walkthrough import (
     strip_walkthrough,
     walkthrough_block,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
 class TestDocumentGeneratorHandler:

@@ -16,8 +16,11 @@ import pytest
 from jobs.document_generator import handler
 from shared.exceptions import ServiceError
 from shared.feedback import feedback_char_budget, feedback_item_limit
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
 from .conftest import TEST_CONTEXT_WINDOW_TOKENS
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 UNKNOWN_DOC_TYPE = 'onepager'
 # conftest pins the 'documents' model window to TEST_CONTEXT_WINDOW_TOKENS.

@@ -115,6 +115,15 @@ def test_a_merges_fields_hold_only_fields_the_export_classifies(output_type):
     assert sorted(set(fields) - EXPORTED - EXCLUDED) == []
 
 
+def test_a_stored_feedback_list_past_its_cap_is_refused_before_the_read():
+    # 7.620.00: a config stored before its lists were checked at the route may hold any value.
+    from shared.exceptions import ValidationError
+    with patch.object(H, 'query_feedback_by_date') as read, pytest.raises(ValidationError) as refusal:
+        H._feedback_context(MagicMock(), {'feedback_categories': ['app'] * 101}, workspace=None)
+    assert refusal.value.message == 'feedback_categories must hold at most 100 entries'
+    read.assert_not_called()
+
+
 def test_a_workspaces_merge_is_never_refused_before_it_runs():
     with _stores() as stores:
         _merge(WS, 'prfaq')

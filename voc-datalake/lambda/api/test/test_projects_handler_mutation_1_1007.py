@@ -397,6 +397,23 @@ class TestTheDocumentJob:
         )
         world.invoke.assert_not_called()
 
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('feedback_sources', 'web', 'feedback_sources must be a list of strings, got str'),
+        ('feedback_categories', ['app'] * 101, 'feedback_categories must hold at most 100 entries'),
+        ('feedback_categories', ['app', 7], 'feedback_categories must be a list of strings'),
+    ])
+    def test_a_feedback_list_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, field, sent, message):
+        # 7.620.00: with no source named, each category is a partition read of its own, so the list is checked before
+        # any job.
+        status, body, _ = world.call('POST', '/projects/p1/document', body={'doc_type': 'prd', field: sent})
+        assert (status, body['error']) == (400, message)
+        world.create_job.assert_not_called()
+
+    def test_a_null_feedback_list_is_stored_as_all(self, world):
+        world.call('POST', '/projects/p1/document', body={'doc_type': 'prd', 'feedback_categories': None})
+        assert world.create_job.call_args.args[3]['feedback_categories'] == []
+
     def test_without_a_state_machine_the_generator_is_invoked(self, world):
         world.call('POST', '/projects/p1/document', body={'x': 1})
         config = {'x': 1, 'doc_type': 'prd', 'title': 'Untitled', 'days': 30, **NO_DOCUMENT_FEATURE_REQUESTS,
@@ -433,6 +450,17 @@ class TestTheMergeJob:
         assert world.create_job.call_args.args[3] == {
             'output_type': output_type, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'title': 'Merged Document',
         }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('feedback_sources', 'web', 'feedback_sources must be a list of strings, got str'),
+        ('feedback_categories', ['app'] * 101, 'feedback_categories must hold at most 100 entries'),
+    ])
+    def test_a_feedback_list_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, field, sent, message):
+        # 7.620.00: a merge reads the feedback as a document's generation does, so its lists are checked the same.
+        status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', field: sent})
+        assert (status, body['error']) == (400, message)
+        world.create_job.assert_not_called()
 
     @pytest.mark.parametrize(('raw', 'name'), [('research', 'str'), (3, 'int')])
     def test_an_unknown_output_type_names_the_allowlist_and_the_type(self, world, raw, name):

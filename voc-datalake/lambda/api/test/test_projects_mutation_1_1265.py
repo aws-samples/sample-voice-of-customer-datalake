@@ -54,6 +54,9 @@ from shared.project_writes import (
 )
 from shared.tables import get_feedback_table, get_projects_table
 from shared.test.clock import frozen_clock as freeze_clock
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 OWNER = Caller(subject='owner-sub', username='owner', email='owner@example.com')
 ADMIN = Caller(subject='admin-sub', is_admin=True, username='admin', email='admin@example.com')

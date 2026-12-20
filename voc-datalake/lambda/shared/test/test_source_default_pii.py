@@ -24,7 +24,10 @@ from shared.source_profiles import (
     profile_for,
     validate_source_profiles,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.ws_repo import WorkspaceScope
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 WS = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 

@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestRunResearch::test_a_saved_null_list_reads_all
-digest: a636653d3dc3df01cc041646c0ba2813b77f2bc22d2049f6f134a68a9c26e447
+digest: 3b5595c364d2a871b8a2b566008630163ce525cf1d1b5ad4bd8ee23b79cd21b2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py F       [100%]
-voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py:761: in test_a_saved_null_list_reads_all
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py:762: in test_a_saved_null_list_reads_all
 E   AssertionError: assert ['all'] == []
 E     
 E     Left contains one more item: 'all'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestRunResearch::test_a_saved_null_list_reads_all
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

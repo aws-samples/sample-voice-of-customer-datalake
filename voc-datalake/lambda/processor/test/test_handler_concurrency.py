@@ -30,6 +30,9 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.batch import batch_lambda_handler
 from shared.converse import BedrockThrottlingError
 from shared.idempotency import ThreadSafeDynamoDBPersistenceLayer, get_idempotency_config
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # Fake latencies, scaled down ~10x from production (Comprehend detect ≈ sentiment
 # ≈ 0.1 s, Translate skipped for English, the model ≈ 2.2 s).

@@ -15,6 +15,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 PROJECT_DATA = {
     'project': {'project_id': 'proj-1', 'name': 'Test', 'filters': {'days': 30}},
     'personas': [{
@@ -278,12 +282,27 @@ class TestAnAssistsSelectionIsChecked:
         assert self._selection(func_name, read) == {'sources': [], 'days': 7}
 
     @pytest.mark.parametrize('func_name', ASSISTS)
-    def test_empty_wizard_filters_read_the_projects_saved_ones(self, func_name):
+    @pytest.mark.parametrize('sent', [{}, None])
+    def test_empty_wizard_filters_read_the_projects_saved_ones(self, func_name, sent):
+        # {} and null are none sent; only they (7.620.00).
         import projects
         with ExitStack() as stack:
             read = self._read(stack, func_name, {'categories': ['billing'], 'days': 30})
-            getattr(projects, func_name)('proj-1', {'filters': {}}, category_scope=None, workspace=None)
+            getattr(projects, func_name)('proj-1', {'filters': sent}, category_scope=None, workspace=None)
         assert self._selection(func_name, read) == {'categories': ['billing'], 'days': 30}
+
+    @pytest.mark.parametrize('func_name', ASSISTS)
+    @pytest.mark.parametrize('sent', [[], '', 0, False])
+    def test_a_falsy_wizard_selection_that_is_no_object_is_refused_before_the_read(self, func_name, sent):
+        # 7.620.00: refused as the route refuses it, never read as none sent.
+        import projects
+        from shared.exceptions import ValidationError
+        with ExitStack() as stack:
+            read = self._read(stack, func_name, {'categories': ['billing'], 'days': 30})
+            with pytest.raises(ValidationError) as refusal:
+                getattr(projects, func_name)('proj-1', {'filters': sent}, category_scope=None, workspace=None)
+        assert refusal.value.message == 'filters must be an object'
+        read.assert_not_called()
 
 
 class TestStrictJsonTokenHeadroom(_Assists):

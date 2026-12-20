@@ -21,7 +21,10 @@ from shared.source_profiles import (
     profile_for,
     validate_source_profiles,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.moto_tables import create_pk_sk_table
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _DIMENSIONS = validate_dimensions([
     {'key': 'product', 'values': [{'name': 'app'}, {'name': 'web'}]},

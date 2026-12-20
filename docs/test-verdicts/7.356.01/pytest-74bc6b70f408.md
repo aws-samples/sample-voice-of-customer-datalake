@@ -1,12 +1,12 @@
 ---
 item: 7.356.01
 test: voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py::test_the_fields_a_copy_never_inherits
-digest: 97ce02b081cc9e2917e837c016ccfef3a6619ee3d76e6f3bc188a0c33c0f7bef
+digest: 13706bc2836f13d6fb4918eac1a0caef43ffcd83fbe054b17ea98971e47175f3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ A copy inherits its source's pin form id: `PIN_FORM_FIELD` removed from `_DUPLIC
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3801,7 +3801,6 @@
+@@ -3897,7 +3897,6 @@
      'created_at', 'updated_at', 'job_id',
      # A workspace version's own pin form id: a copy's row names none, as a deployment copy's never did, so its readers
      # fall back to the deployment's ``pin_form_id`` of the copy's id.
@@ -48,14 +48,14 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py F       [100%]
-voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py:1768: in test_the_fields_a_copy_never_inherits
+voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py:1769: in test_the_fields_a_copy_never_inherits
 E   AssertionError: assert ['base_title'...'job_id', ...] == ['base_title'...'job_id', ...]
 E     
 E     At index 6 diff: 'pk' != 'pin_form_id'
 E     Right contains one more item: 'version_allocation_id'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py::test_the_fields_a_copy_never_inherits
-========================= 1 failed, 1 warning in 0.57s =========================
+========================= 1 failed, 1 warning in 1.29s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py .       [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py .       [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ What it asserts: test the fields a copy never inherits. Run as registered, on th
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval3: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

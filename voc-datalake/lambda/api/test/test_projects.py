@@ -10,6 +10,9 @@ from botocore.exceptions import ClientError
 from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 from shared.project_access import Caller
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # A signed-in workspace admin: sees every project, as before permissions.
 ADMIN_CALLER = Caller(

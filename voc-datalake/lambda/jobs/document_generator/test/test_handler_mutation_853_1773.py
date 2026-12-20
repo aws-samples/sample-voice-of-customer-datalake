@@ -30,8 +30,11 @@ from jobs.document_generator import handler as H
 from shared.exceptions import ServiceError
 from shared.grounding import Grounding
 from shared.prototype_walkthrough import inject_walkthrough
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
 from shared.ws_repo import WorkspaceScope
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 GROUNDED = Grounding(text='<company_context>C</company_context>', memory_ids=['mem_1'],
                      company_context_included=True)

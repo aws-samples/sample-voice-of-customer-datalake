@@ -54,10 +54,11 @@ from shared.indexes import (
     FEEDBACK_BY_URGENCY_INDEX,
 )
 from shared.test.clock import today_utc
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.time_budget import WalkBudget
 
 # Many cases here call the data helpers directly (outside a request): deployment-wide, as the middleware sets it.
-pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request')
+pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request', 'empty_deployment_tables')
 
 AT =datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
 

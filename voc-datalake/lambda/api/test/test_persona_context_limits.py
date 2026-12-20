@@ -48,6 +48,9 @@ from shared.feedback import (
     feedback_item_limit,
     format_feedback_for_llm,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The documented defaults of the persona budget pair, resolved against the
 # DEFAULT context window rather than the live model. The persona path itself

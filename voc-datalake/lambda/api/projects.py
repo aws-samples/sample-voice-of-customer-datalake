@@ -995,12 +995,13 @@ def saved_project_filters(value: object) -> dict:
 
 
 def _assist_filters(body: dict | None, project: dict) -> dict:
-    """A feedback assist's selection: the wizard's filters when it sends some (checked at the route, and here again
-    for a job queued before 7.619.00), else the project's saved ones (``saved_project_filters``)."""
+    """A feedback assist's selection: the project's saved filters (``saved_project_filters``) when the wizard sends
+    none (absent, null or ``{}``), else the wizard's, checked (at the route, and here again for a job queued before
+    7.619.00): a falsy value that is no object (``[]``, ``''``, ``0``) is refused, never read as none (7.620.00)."""
     wizards = (body or {}).get('filters')
-    if wizards:
-        return validated_project_filters(wizards)
-    return saved_project_filters(project.get('filters', {}))
+    if wizards is None or wizards == {}:
+        return saved_project_filters(project.get('filters', {}))
+    return validated_project_filters(wizards)
 
 
 #: Filter fields whose values are small scalars a log line may carry as-is.

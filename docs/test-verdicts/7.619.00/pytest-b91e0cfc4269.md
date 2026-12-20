@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestDuplicateDocument::test_what_a_copy_writes_holds_only_fields_the_export_classifies[DOC#d1]
-digest: a636653d3dc3df01cc041646c0ba2813b77f2bc22d2049f6f134a68a9c26e447
+digest: 3b5595c364d2a871b8a2b566008630163ce525cf1d1b5ad4bd8ee23b79cd21b2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/lambda/jobs/workspace_export/project_fields.py b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 --- a/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
-@@ -102,7 +102,7 @@
+@@ -104,7 +104,7 @@
      'step', 'message', 'reason', 'prfaq', 'feedback', 'feedback_id', 'note_id', 'added_at', 'added_by', 'author',
      'deleted', 'deleted_at', 'count', 'deleted_sources', 'erased_evidence',
      # A document: its content, its version and series, and how it was made.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/project_fields.py b/voc-d
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py F       [100%]
-voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py:268: in test_what_a_copy_writes_holds_only_fields_the_export_classifies
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py:269: in test_what_a_copy_writes_holds_only_fields_the_export_classifies
 E   AssertionError: assert ['document_id'] == []
 E     
 E     Left contains one more item: 'document_id'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestDuplicateDocument::test_what_a_copy_writes_holds_only_fields_the_export_classifies[DOC#d1]
-========================= 1 failed, 1 warning in 1.82s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's fourth hand-over, 12-20 09:39) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

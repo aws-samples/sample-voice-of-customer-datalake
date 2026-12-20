@@ -13,6 +13,9 @@ import projects
 from jobs.document_generator import handler
 from shared import category_access
 from shared.feedback import context_query_args
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 #: The 200 K-token window every allowlisted model has (as jobs/document_generator/test/conftest.py pins it).
 CONTEXT_WINDOW_TOKENS = 200_000

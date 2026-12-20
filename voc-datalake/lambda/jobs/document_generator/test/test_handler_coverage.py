@@ -8,11 +8,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from jobs.test.project_tables_fixtures import project_and_feedback_tables
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 
 # Use a recent date so items stay within the handler's rolling lookback window
 # (avoids date-drift failures from hardcoded fixtures aging out).
-
-
 def _recent_date() -> str:
     """Yesterday in UTC, read when the test runs (a run may cross 00:00 UTC)."""
     return (datetime.now(UTC) - timedelta(days=1)).strftime('%Y-%m-%d')

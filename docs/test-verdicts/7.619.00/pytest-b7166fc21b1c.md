@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestCreateProject::test_the_saved_filters_lists_are_checked_and_other_keys_kept
-digest: 447009e9e4ed57f27b2bb7c0c692b533689df2a870735d92f339628f11c5a504
+digest: 8c876a7f4d650a7783199a4bc0132e1b45bb9aa349c38017c5f724ede99b2d79
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py F          [100%]
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py:541: in test_the_saved_filters_lists_are_checked_and_other_keys_kept
+voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py:544: in test_the_saved_filters_lists_are_checked_and_other_keys_kept
 E   AssertionError: assert {} == {'sources': [...[], 'days': 7}
 E     
 E     Right contains 3 more items:
 E     {'categories': [], 'days': 7, 'sources': ['web']}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestCreateProject::test_the_saved_filters_lists_are_checked_and_other_keys_kept
-========================= 1 failed, 1 warning in 0.57s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

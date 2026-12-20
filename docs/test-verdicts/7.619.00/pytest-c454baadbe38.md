@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py::test_each_listed_writer_has_its_run_time_tests
-digest: ea0ea25e8adb96941b5bb7dd8e19cd69a388dc3e18d3bc44947b679efc552a04
+digest: cb4bc7fe8e0bf2fe656e10c6b14b8537d2b22c1a1f6e6f18b5ff5d40c101133d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: f4e0c9ce3
+tree: b8f070d43c753a7af2898e05808b7bf7613ad676
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     Left contains one more item: 'lambda/shared/validation_documents.py'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py::test_each_listed_writer_has_its_run_time_tests
-======================== 1 failed, 1 warning in 12.73s =========================
+======================== 1 failed, 1 warning in 13.02s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `validation_documents.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py .  [100%]
-======================== 1 passed, 1 warning in 12.72s =========================
+======================== 1 passed, 1 warning in 12.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py .  [100%]
-======================== 1 passed, 1 warning in 12.80s =========================
+======================== 1 passed, 1 warning in 12.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py .  [100%]
-======================== 1 passed, 1 warning in 12.89s =========================
+======================== 1 passed, 1 warning in 12.60s =========================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ voc-datalake/lambda/jobs/workspace_export/test/test_project_fields.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's last hand-over of the series, 12-20 11:09; the renamed guard) at d127bfa7c with 7.619.00's tree, on the old id's own break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

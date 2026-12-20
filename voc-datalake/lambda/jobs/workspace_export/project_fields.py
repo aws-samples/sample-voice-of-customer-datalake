@@ -17,7 +17,9 @@ expressions, not an attribute set through a variable (``item['x'] = value``) or 
 attribute is caught at run time instead, left out and named in the manifest (``projects.unclassified_fields``), never
 exported. Where a writer builds a row in a helper the static view does not read as a write (a row handed on by name, a
 field set through a spread, a constant or item assignment), a test of that writer runs it and holds the fields of the
-rows it builds to these lists (7.619.00, after a test export counted seven fields as ``unclassified:*``):
+rows it builds to these lists (7.619.00, after a test export counted seven fields as ``unclassified:*``; the tests
+found four more: ``duplicated_from``, ``feature_requests_skipped``, ``input_feature_request_ids``,
+``created_by_agent``):
 test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer with its tests.
 
 ``EXCLUDED``, each with its reason:

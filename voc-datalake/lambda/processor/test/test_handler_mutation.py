@@ -47,6 +47,9 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.converse import BedrockThrottlingError
 from shared.feedback_types import feedback_type_dimension
 from shared.silver_provenance import PIPELINE_VERSION
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 FIXED_ISO = '2026-01-02T03:04:05+00:00'
