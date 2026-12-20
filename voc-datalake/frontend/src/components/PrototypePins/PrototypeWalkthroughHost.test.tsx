@@ -103,6 +103,42 @@ describe('the walkthrough host', () => {
     expect(screen.getByRole('button', { name: 'Add a step' })).toBeDisabled()
   })
 
+  describe('brings the frame into view when it is to be used (7.619.00)', () => {
+    const scrolled = () => vi.mocked(HTMLElement.prototype.scrollIntoView)
+    const editorReview = () => renderWithQueryClient(
+      <PrototypePinsReview projectId="p1" documentId="proto_2" html={HTML} title="Checkout" canEdit seriesKey="checkout" onSelectDoc={vi.fn()} />,
+    )
+    beforeEach(() => { scrolled().mockClear() })
+
+    it('opening the walkthrough editor brings it into view; closing it does not', () => {
+      editorReview()
+      fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }))
+      expect(scrolled().mock.calls).toStrictEqual([[{ block: 'nearest' }]])
+      fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }))
+      expect(scrolled()).toHaveBeenCalledTimes(1)
+    })
+
+    it('Add a step brings it into view, the element being picked in the frame', async () => {
+      editorReview()
+      const handshake = ready(screen.getByTitle<HTMLIFrameElement>('Checkout'), 0)
+      fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }))
+      const add = await screen.findByRole('button', { name: 'Add a step' })
+      await vi.waitFor(() => { expect(add).toBeEnabled() })
+      scrolled().mockClear()
+      fireEvent.click(add)
+      await vi.waitFor(() => { expect(handshake.received).toStrictEqual([{ type: 'voc-walkthrough', action: 'pick' }]) })
+      expect(scrolled().mock.calls).toStrictEqual([[{ block: 'nearest' }]])
+    })
+
+    it('opening the tester pins brings it into view', () => {
+      renderWithQueryClient(
+        <PrototypePinsReview projectId="p1" documentId="proto_2" url="https://example.com/p/index.html" title="Checkout" canEdit seriesKey="checkout" />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Tester pins' }))
+      expect(scrolled().mock.calls).toStrictEqual([[{ block: 'nearest' }]])
+    })
+  })
+
   it('ignores a ready message from any window but its own frame', async () => {
     renderReview()
     const channel = new MessageChannel()

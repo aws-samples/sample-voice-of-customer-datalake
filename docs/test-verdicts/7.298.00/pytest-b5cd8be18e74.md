@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-digest: 341c85dda650865f1c891f70b462b93f6380b84b1ae5fa6abd2a6ff16cc4dc3e
+digest: 057452f406997f3ba5398dd5b3f73cc7188024b09aa09d4c788a2df4dea9f665
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The prototype routes are left out of `THREADED_ROUTES` (their family no longer j
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -492,7 +492,7 @@
+@@ -498,7 +498,7 @@
      ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
      ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
      ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
@@ -52,15 +52,15 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:139: in test_every_threaded_prototype_route_has_its_isolation_case
+voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:140: in test_every_threaded_prototype_route_has_its_isolation_case
 E   AssertionError: assert frozenset({('...alkthrough')}) <= frozenset({('...b_id>'), ...})
 E     
 E     Extra items in the left set:
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 E     ('PUT', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/outline')
-E     ('GET', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -76,13 +76,13 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ## Reasons
@@ -104,3 +104,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.298.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.298.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

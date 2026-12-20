@@ -40,6 +40,7 @@ from product_docs_fixtures import product_doc
 from product_report_fixtures import s3_serving
 
 import product_context as pc
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared.derivation import build_derivation
 from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.product_sources import require_room
@@ -609,6 +610,15 @@ class TestCreateUploadUrl:
         assert (params['Key'], params['ChecksumSHA256']) == (item['s3_raw_key'], checksum)
         assert result['headers'] == {'Content-Type': content_type, 'x-amz-checksum-sha256': checksum}
 
+    def test_a_sources_row_holds_only_fields_the_export_classifies(self, table):
+        # 7.619.00: a twin-read file's digest and its uploader are set by item assignment, which the static check
+        # (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        _result, put, _s3 = _upload(table, {'filename': 'spec.pdf', 'content_type': 'application/pdf', 'size_bytes': 10,
+                                            'sha256': 'AB' * 32}, actor={'sub': 'u-1', 'kind': 'user'})
+        item = put.call_args.args[2]
+        assert {'sha256', 'created_by'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
+
     @pytest.mark.parametrize('sha256', [None, '', 'abc', 'g' * 64, 5])
     def test_a_twin_read_file_without_its_digest_is_refused_before_any_write(self, table, sha256):
         body = {'filename': 'spec.pdf', 'content_type': 'application/pdf', 'size_bytes': 10}
@@ -794,6 +804,16 @@ class TestGenerateReport:
         with pytest.raises(ConfigurationError) as exc:
             pc.generate_report('p1', {}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
+
+    @pytest.mark.usefixtures('table')
+    def test_the_saved_reports_row_holds_only_fields_the_export_classifies(self):
+        # 7.619.00: the report's row is built in a helper handed to create_counted_project_child by name, which the
+        # static check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        report = _Report({'product_name': 'Clinic app'})
+        report.run({})
+        item = report.write.call_args.args[2]
+        assert {'derivation', 'content'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
 
     def test_the_prompt_the_model_and_the_saved_report(self, table):
         report = _Report({'product_name': 'A' * 81})

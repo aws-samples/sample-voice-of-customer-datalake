@@ -22,6 +22,7 @@ from jobs.document_merger import handler as H
 from jobs.test.workspace_stores import JOB, PROJECT, WS, JobStores
 from jobs.test.workspace_stores import project_partition as _pk
 from jobs.test.workspace_stores import scope_of as _scope
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared.ws_repo import WorkspaceScope
 
 SAVED: Final = {'document_id': 'doc_1', 'title': 'Merged'}
@@ -98,6 +99,20 @@ def test_a_custom_merge_is_created_and_listed_in_its_scope(ws):
     item = build('doc_9')
     assert (project_id, counter, item['pk'], item['sk'], item['gsi1pk']) == (
         PROJECT, 'doc', _pk(ws), 'DOC#doc_9', f'{_pk(ws)}#DOCUMENTS')
+
+
+@pytest.mark.parametrize('output_type', ['prd', 'custom'])
+def test_a_merges_fields_hold_only_fields_the_export_classifies(output_type):
+    """7.619.00: the merge's save spreads its fields into a counted ``DOC#`` row, or hands them to a PRD's version
+    series (persist_versioned_document adds its own, which the static check reads), through variables the static check
+    (jobs/workspace_export/test/test_project_fields.py) cannot read. With reviews in the prompt, every field is
+    EXPORTED or EXCLUDED."""
+    with _stores() as stores:
+        stores.feedback.return_value = [{'feedback_id': 'fb-1', 'original_text': 'Too slow', 'source_platform': 'web'}]
+        _merge(WS, output_type)
+    fields = stores.persist.call_args.args[5] if output_type == 'prd' else stores.counted.call_args.args[3]('doc_9')
+    assert {'merge_instructions', 'source_documents', 'input_feedback_ids'} <= set(fields)
+    assert sorted(set(fields) - EXPORTED - EXCLUDED) == []
 
 
 def test_a_workspaces_merge_is_never_refused_before_it_runs():

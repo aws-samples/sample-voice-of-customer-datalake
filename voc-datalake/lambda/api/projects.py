@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
@@ -30,7 +30,13 @@ from shared import (
     persona_save,
     project_access,
 )
-from shared.api import FEEDBACK_REQUEST_DAYS, MAX_PERSONAS_PER_GENERATION, RESEARCH_FEEDBACK_DAYS, validate_days
+from shared.api import (
+    FEEDBACK_REQUEST_DAYS,
+    MAX_PERSONAS_PER_GENERATION,
+    RESEARCH_FEEDBACK_DAYS,
+    validate_days,
+    validate_string_list,
+)
 from shared.avatar import (
     avatar_key_from_uri,
     delete_superseded_avatars,
@@ -589,6 +595,7 @@ def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | No
         body.get('visibility', project_access.DEFAULT_NEW_PROJECT_VISIBILITY)
     )
     purpose = _validated_purpose(body.get('purpose', ''))
+    saved_filters = validated_project_filters(body.get('filters'))
 
     now_dt = datetime.now(UTC)
     now = now_dt.isoformat()
@@ -608,7 +615,7 @@ def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | No
             'updated_at': now,
             'persona_count': 0,
             'document_count': 0,
-            'filters': body.get('filters', {}),
+            'filters': saved_filters,
             **sharing,
             'visibility': visibility,
         }
@@ -946,6 +953,10 @@ _CHAT_CONTEXT_DOCUMENT_FIELDS = (
 )
 
 
+#: The feedback-selection lists a request or a project's saved filters carry.
+SELECTION_FIELDS: Final = ('sources', 'categories', 'sentiments')
+
+
 def feedback_filters_from_body(body: dict) -> dict:
     """The feedback-selection filters a research / persona request carries.
 
@@ -953,11 +964,43 @@ def feedback_filters_from_body(body: dict) -> dict:
     ``days`` is validated with ``FEEDBACK_REQUEST_DAYS`` (30) as its default. Routes add their own extra fields.
     """
     return {
-        'sources': body.get('sources', []),
-        'categories': body.get('categories', []),
-        'sentiments': body.get('sentiments', []),
+        # Each a list of strings within the caps, absent or null all, else a 400 (validate_string_list, 7.619.00).
+        **{field: validate_string_list(body.get(field), field) for field in SELECTION_FIELDS},
         'days': validate_days(body.get('days'), default=FEEDBACK_REQUEST_DAYS),
     }
+
+
+def validated_project_filters(value: object) -> dict:
+    """A project's saved filters as they may be stored: an object (absent or null ``{}``) whose selection lists,
+    those it names, are checked by ``validate_string_list`` (7.619.00); its other keys are kept as sent.
+
+    Read by the research fallback's swap when a request names no list (``run_research``), so what is saved is what a
+    run may read.
+    """
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValidationError('filters must be an object')
+    return {**value, **{field: validate_string_list(value[field], field) for field in SELECTION_FIELDS
+                        if field in value}}
+
+
+def saved_project_filters(value: object) -> dict:
+    """A project's saved filters as a run reads them, checked as a save checks them (7.619.00: a project saved before
+    that may hold any value); a refusal says it is the project's saved filters, which the request never sent."""
+    try:
+        return validated_project_filters(value)
+    except ValidationError as refusal:
+        raise ValidationError(f"This project's saved filters: {refusal.message}") from refusal
+
+
+def _assist_filters(body: dict | None, project: dict) -> dict:
+    """A feedback assist's selection: the wizard's filters when it sends some (checked at the route, and here again
+    for a job queued before 7.619.00), else the project's saved ones (``saved_project_filters``)."""
+    wizards = (body or {}).get('filters')
+    if wizards:
+        return validated_project_filters(wizards)
+    return saved_project_filters(project.get('filters', {}))
 
 
 #: Filter fields whose values are small scalars a log line may carry as-is.
@@ -1338,7 +1381,7 @@ def update_project(project_id: str, body: dict, *, workspace: WorkspaceScope | N
         expr_values[':status'] = status
     if 'filters' in body:
         update_expr += ', filters = :filters'
-        expr_values[':filters'] = body['filters']
+        expr_values[':filters'] = validated_project_filters(body['filters'])
 
     update_params = {
         'Key': {'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'},
@@ -3211,8 +3254,8 @@ def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dic
 
     project_data = get_project(project_id, workspace=workspace, membership=None)
     personas = project_data.get('personas', [])
-    # The wizard's selected feedback when it sends one, else the project's saved filters.
-    filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
+    # The wizard's selected feedback when it sends one, else the project's saved filters (checked, 7.619.00).
+    filters = _assist_filters(body, project_data.get('project', {}))
 
     feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=workspace)
     labels = load_prompt_labels(workspace=workspace)
@@ -3318,7 +3361,7 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
     from shared.converse import converse
 
     project_data = get_project(project_id, workspace=workspace, membership=None)
-    filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
+    filters = _assist_filters(body, project_data.get('project', {}))
 
     feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
         project_id, filters, FEEDBACK_LIMIT_BRIEF, category_scope, workspace=workspace)
@@ -3388,7 +3431,7 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
 
     project_data = get_project(project_id, workspace=workspace, membership=None)
     project = project_data.get('project', {})
-    filters = (body or {}).get('filters') or project.get('filters', {})
+    filters = _assist_filters(body, project)
 
     # Sample real feedback so suggestions are grounded in what was actually said.
     feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
@@ -4348,9 +4391,11 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None,
     date_basis = validate_date_basis(body.get('date_basis'))
     filters = feedback_filters_from_body(body)
     # If no filters provided, use project defaults, but never their window: the request's (the route's stored one) is
-    # kept, as the Step Functions path reads it (7.618.00); date_basis is the request's either way.
+    # kept, as the Step Functions path reads it (7.618.00); date_basis is the request's either way. The saved lists
+    # are checked as a save checks them (saved_project_filters, 7.619.00).
     if not any([filters['sources'], filters['categories'], filters['sentiments']]):
-        filters = {**project_data.get('project', {}).get('filters', filters), 'days': filters['days']}
+        saved = saved_project_filters(project_data.get('project', {}).get('filters', filters))
+        filters = {**saved, 'days': filters['days']}
     filters = {**filters, 'date_basis': date_basis}
 
     # Get feedback for research - this is the PRIMARY data source

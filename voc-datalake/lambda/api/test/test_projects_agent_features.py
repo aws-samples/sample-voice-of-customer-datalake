@@ -15,6 +15,7 @@ import pytest
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import project_access
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 from shared.prototypes import prototype_s3_key
@@ -130,6 +131,17 @@ class TestPurpose:
 # ---------------------------------------------------------------------------
 
 class TestAgentCreate:
+    def test_an_agent_created_projects_row_holds_only_fields_the_export_classifies(self, call, aws):
+        # 7.619.00: create_project spreads the agent's sharing fields (created_by_agent under a constant among them),
+        # which the static check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        table, _ = aws
+        claims = _agent(**{project_access.AGENT_OWNER_CLAIM: 'po-sub', project_access.AGENT_EDITORS_CLAIM: 'ed-sub'})
+        status, body = call(claims, 'POST', '/projects', {'name': 'Auto', 'visibility': 'private'})
+        assert status == 200
+        meta = _meta(table, body['project']['project_id'])
+        assert {project_access.CREATED_BY_AGENT_ATTRIBUTE, 'members'} <= set(meta)
+        assert sorted(set(meta) - EXPORTED - EXCLUDED) == []
+
     def test_agent_creates_for_the_handoff_owner_with_editors(self, call, aws):
         table, _ = aws
         claims = _agent(**{

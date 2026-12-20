@@ -23,34 +23,23 @@
  * its document is given a same-origin `prototype_url` (the mock has no CDN), so
  * the frame is the real URL-loaded, same-origin kind #386 is about.
  */
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { expect, type Frame, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, listOf, stringField } from '../lib/api'
-import { MOCK, apiUrl, siteUrl, type Role } from '../lib/env'
+import { MOCK, type Role } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { dialogNamed } from '../lib/dialogs'
 import { roleOf, settle, site } from '../lib/fixtures'
+import { documentsOf, MOCK_PROJECT, serveMockPrototypeUrl } from '../lib/mock-prototype-url'
 
 interface Prototype { projectId: string; documentId: string; title: string }
 
-const MOCK_PROJECT = 'proj_1'
-const MOCK_PROTOTYPE_PATH = '/e2e-prototype.html'
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-/** The real pin widget, injected the way shared/prototype_pins.py inject_pin_widget does at build time. */
-const PIN_WIDGET = fs.readFileSync(path.resolve(HERE, '../../../lambda/shared/static/prototype-pin-widget.js'), 'utf8')
-const MOCK_PROTOTYPE_HTML = '<!doctype html><html><body><h1>e2e prototype</h1><button id="cta">Start</button>' +
-  `<script>\n${PIN_WIDGET}\nwindow.VoCPinWidget && window.VoCPinWidget.init({"formId": "pf_0123456789abcdef"});\n</script></body></html>`
 /** At most this many projects are read looking for an existing prototype (production). */
 const MAX_PROJECTS_SCANNED = 15
 /** The mock job completes on its second read; a few more reads is the margin. */
 const MAX_JOB_POLLS = 5
 /** Rows expanded looking for one that shows a prototype. */
 const MAX_ROWS_EXPANDED = 10
-
-const documentsOf = (body: unknown): Array<Record<string, unknown>> => listOf(body, 'documents')
 
 /** Mock: build a prototype on proj_1 through the mock's job and return it. */
 async function buildMockPrototype(): Promise<Prototype> {
@@ -81,34 +70,6 @@ async function findExistingPrototype(role: Role): Promise<Prototype | null> {
     if (documentId !== undefined) return { projectId, documentId, title: stringField(doc, 'title') ?? 'Prototype' }
   }
   return null
-}
-
-/** `body` (a project read: `{documents}`) with its prototypes given the mock's same-origin URL. */
-function withPrototypeUrl(body: unknown): unknown {
-  if (!isRecord(body)) return body
-  const documents = documentsOf(body).map((d) => (d['document_type'] === 'prototype' ? { ...d, prototype_url: `${siteUrl()}${MOCK_PROTOTYPE_PATH}`, prototype_format: 'html' } : d))
-  return { ...body, documents }
-}
-
-/**
- * Mock: every read of the project gives its prototypes a same-origin URL, and
- * that URL serves a small page (the mock has no CDN to sign one). Both reads:
- * `GET /projects/{id}` (project page) and Prioritization's batched
- * `GET /projects?ids=` (`{details: [{project, documents}]}`).
- */
-async function serveMockPrototypeUrl(page: Page): Promise<void> {
-  const api = new URL(apiUrl())
-  const isProjectRead = (url: URL) => url.origin === api.origin &&
-    (url.pathname === `/projects/${MOCK_PROJECT}` || (url.pathname === '/projects' && url.searchParams.has('ids')))
-  await page.route(isProjectRead, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    const response = await route.fetch()
-    const body: unknown = await response.json()
-    const details = isRecord(body) && Array.isArray(body['details']) ? body['details'] : undefined
-    const json = !isRecord(body) || details === undefined ? withPrototypeUrl(body) : { ...body, details: details.map(withPrototypeUrl) }
-    await route.fulfill({ response, json })
-  })
-  await page.route(`${siteUrl()}${MOCK_PROTOTYPE_PATH}*`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: MOCK_PROTOTYPE_HTML }))
 }
 
 /** The prototype for this run, or skips the test (production without one). */

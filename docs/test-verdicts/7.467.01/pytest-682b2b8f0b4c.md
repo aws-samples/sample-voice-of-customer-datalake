@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_it_is_skipped_named_before_its_trigger_is_read
-digest: c86d79d838c9714302b1cec4b03bbfb421bb6e6779493a535f4daf92633d53cf
+digest: fe658a862d5b1c98207070d544d4b7dc3a1e67e3a8fe8c6f3d18f72be1840148
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lamb
 index 4450aa2ac..a6e48f3a3 100644
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -542,7 +542,7 @@
+@@ -549,7 +549,7 @@
  def _recorded_skip(table: Any, agent: Mapping[str, Any], ctx: Context) -> str | None:
      """The skip recorded before any trigger is read (in the pass's scope), or None to go on."""
      workspace = ctx.workspace
@@ -49,12 +49,30 @@ index 4450aa2ac..a6e48f3a3 100644
 ## Red
 
 ```
+_ TestAnAgentOnWithNoOwner.test_it_is_skipped_named_before_its_trigger_is_read _
+<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py:28: in test_it_is_skipped_named_before_its_trigger_is_read
+    result = hb.run_heartbeat(_context(), now=NOW)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/agents/heartbeat/handler.py:640: in run_heartbeat
+    _tick_scope(table, context, now, workspace, outcomes, moved=default is not None)
+<scratch>/voc-datalake/lambda/agents/heartbeat/handler.py:769: in _tick_scope
+    outcome = process_agent(table, agent, ctx)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/agents/heartbeat/handler.py:525: in process_agent
+    decision = evaluate(agent, ctx)
+               ^^^^^^^^^^^^^^^^^^^^
+<python>/lib/python3.15/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<python>/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
 E   AssertionError: a trigger was read
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_it_is_skipped_named_before_its_trigger_is_read
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -62,15 +80,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_it_is_skipped_named_before_its_trigger_is_read
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 1.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 1.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -80,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_own
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.467.01, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

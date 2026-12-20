@@ -84,8 +84,14 @@ export default function PrototypePinsReview({
   const reviewable = canEdit && Boolean(url)
   const person = useAuthStore((state) => state.user?.sub ?? '')
   const rowRef = useRef<HTMLDivElement>(null)
-  // A walkthrough's popup sits at the frame's foot: bring the whole frame into view when one starts.
+  // Bring the whole frame into view when it is to be used: a walkthrough starts (its popup sits at the frame's foot),
+  // an element is picked in it (Add a step), or the pins panel or the walkthrough editor opens beside it (7.619.00: they
+  // opened with the frame low on the page, about 290 px of it in a 772 px window, until the page was scrolled).
   const reveal = () => rowRef.current?.scrollIntoView({ block: 'nearest' })
+  const toggleBeside = (open: boolean, set: (next: boolean) => void) => {
+    if (!open) reveal()
+    set(!open)
+  }
   const walkthrough = useWalkthroughHost({ person, projectId, seriesKey: seriesKey === '' ? documentId : seriesKey, documentId },
     reveal)
 
@@ -114,9 +120,9 @@ export default function PrototypePinsReview({
   return (
     <div className="flex-1 overflow-hidden flex flex-col gap-2 min-h-0">
       {toolbar ? (
-        <ReviewToolbar reviewable={reviewable} panelOpen={panelOpen} onPins={() => setPanelOpen((open) => !open)}
+        <ReviewToolbar reviewable={reviewable} panelOpen={panelOpen} onPins={() => { toggleBeside(panelOpen, setPanelOpen) }}
           steps={walkthrough.steps} onShow={walkthrough.show}
-          editable={editorSave !== undefined} editorOpen={editorOpen} onEditor={() => setEditorOpen((open) => !open)} />
+          editable={editorSave !== undefined} editorOpen={editorOpen} onEditor={() => { toggleBeside(editorOpen, setEditorOpen) }} />
       ) : null}
       <div ref={rowRef} className={ROW_CLASS}>
         {frame}

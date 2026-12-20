@@ -5137,6 +5137,8 @@ def _started_feedback_assist(
     body = json_object_body(app)
     if validate is not None:
         validate(body)
+    # The wizard's feedback selection, checked as a project's saved filters are (7.619.00): the work reads it.
+    projects.validated_project_filters(body.get('filters'))
     return _started_assist(project_id, job_type, {
         'project_id': project_id, 'body_json': json.dumps(body),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),

@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestAStrictSortBound::test_in_a_workspace_the_item_at_the_cursor_is_left_out
-digest: 77361ed68b4d48e961ca831137c80beabd08c53af715ebaeeeecd303bd62776e
+digest: dc056876e26163a71447b5a0199ecde3b0ec88934c97110f4c8f9c8859e39f9e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 0e0dec2a1
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/shared/scoped_query.py b/voc-datalake/lambda/sh
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py F  [100%]
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:547: in test_in_a_workspace_the_item_at_the_cursor_is_left_out
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:561: in test_in_a_workspace_the_item_at_the_cursor_is_left_out
 E   AssertionError: assert ['FEEDBACK#a', 'FEEDBACK#b'] == ['FEEDBACK#b']
 E     
 E     At index 0 diff: 'FEEDBACK#a' != 'FEEDBACK#b'
 E     Left contains one more item: 'FEEDBACK#b'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestAStrictSortBound::test_in_a_workspace_the_item_at_the_cursor_is_left_out
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -67,7 +67,7 @@ After `scoped_query.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
@@ -79,7 +79,7 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00-fix (at eaeea185b, tree 08b1f94e): train 7.617.00-fix edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

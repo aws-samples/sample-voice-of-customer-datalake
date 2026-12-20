@@ -288,6 +288,20 @@ class TestTheRegistrysWalk:
                 _review(env, name, at=NOW - timedelta(minutes=5), workspace=OTHER_SCOPE)
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
 
+    def test_a_stray_engineering_agent_in_a_workspace_is_skipped_named_and_never_readied(self):
+        """(7.618.00) An engineering agent met in a workspace that is not the engineering scope's (the API refuses one
+        there; a stray copy) is skipped with its reason on its own row there, never readied or run."""
+        with _tick_env(scope_set=False) as (env, _membership), patch.object(hb.engineering, 'ready') as readied:
+            agent = _agent(env, SCOPE)
+            store.set_agent_attributes(env.agents, agent['agent_id'], {'engineering': {'feedback_type': 'bug'}},
+                                       workspace=SCOPE)
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.ENGINEERING_NOT_IN_WORKSPACE: 1}
+            stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
+            assert stored is not None
+            assert stored['last_skip_reason'] == hb.ENGINEERING_NOT_IN_WORKSPACE
+            readied.assert_not_called()
+            env.sfn.start_execution.assert_not_called()
+
     def test_a_workspace_not_in_the_registry_is_never_read(self):
         """The walk is the registry's, never a scan: an agent written on without its row is not reached."""
         with _tick_env(scope_set=False) as (env, membership):

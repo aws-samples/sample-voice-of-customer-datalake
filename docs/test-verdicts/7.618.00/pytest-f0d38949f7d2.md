@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheEngineeringAgentsReviewsInTheirPass::test_a_thresholds_run_carries_the_workspaces_bug_reports
-digest: 77361ed68b4d48e961ca831137c80beabd08c53af715ebaeeeecd303bd62776e
+digest: dc056876e26163a71447b5a0199ecde3b0ec88934c97110f4c8f9c8859e39f9e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -51,24 +51,24 @@ E
 E     At index 1 diff: ('fb_deployment',) != ('fb_ws',)
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheEngineeringAgentsReviewsInTheirPass::test_a_thresholds_run_carries_the_workspaces_bug_reports
-============================== 1 failed in 1.56s ===============================
+============================== 1 failed in 1.60s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheEngineeringAgentsReviewsInTheirPass::test_a_thresholds_run_carries_the_workspaces_bug_reports
-============================== 1 passed in 1.54s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_worksp
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

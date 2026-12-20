@@ -17,6 +17,7 @@ import { revealDocumentRow, storedDocument } from '../lib/canvas'
 import { MOCK, RUN_PREFIX } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { roleOf, settle, site } from '../lib/fixtures'
+import { serveMockPrototypeUrl } from '../lib/mock-prototype-url'
 
 const PROJECT = 'proj_1'
 const MAX_JOB_POLLS = 5
@@ -67,6 +68,65 @@ async function frameAt(page: Page, width: number, height: number): Promise<{ fra
   await settle(page, 600)
   return { frame: (await frame.boundingBox())?.height ?? 0, window: height }
 }
+
+/** How much of the prototype's frame a laptop's window shows, and where its top is. */
+async function shownIn(page: Page): Promise<{ top: number, shown: number }> {
+  const frame = page.locator('iframe')
+  await expect(frame).toHaveCount(1)
+  const box = await frame.boundingBox()
+  const top = box?.y ?? LAPTOP_HEIGHT
+  return { top, shown: Math.min(top + (box?.height ?? 0), LAPTOP_HEIGHT) - Math.max(top, 0) }
+}
+
+/** The page back at its top, every scrolled box with it (the page is the one scroll area). */
+async function toTop(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const box of document.querySelectorAll('*')) if (box.scrollTop > 0) box.scrollTop = 0
+    window.scrollTo(0, 0)
+  })
+  await settle(page, 300)
+}
+
+/** At 1440 × 772, the frame mostly below the window until `use` runs, then in view: its top in the window, at least
+ *  600 px of it showing (7.619.00, the Mac's pass 6: the editor and the pins opened with about 290 px showing). */
+async function expectBroughtIntoView(page: Page, use: () => Promise<void>): Promise<void> {
+  await toTop(page)
+  expect((await shownIn(page)).shown).toBeLessThan(600)   // (not vacuous: the frame starts low on the page)
+  await use()
+  await expect.poll(async () => (await shownIn(page)).shown, { timeout: 5_000 }).toBeGreaterThanOrEqual(600)
+  expect((await shownIn(page)).top).toBeGreaterThanOrEqual(0)
+}
+
+test.describe('a prototype\'s live preview is brought into view when it is to be used (7.619.00)', () => {
+  test.skip(!MOCK, 'builds a prototype: mock only')
+
+  test('at 1440 × 772 opening the walkthrough editor brings the frame into view', async ({ page }, testInfo) => {
+    test.skip(roleOf(testInfo) !== 'admin', 'the build runs as the admin editor')
+    await frameAt(page, 1440, LAPTOP_HEIGHT)
+    await expectBroughtIntoView(page, () => page.getByRole('button', { name: 'Walkthrough', exact: true }).click())
+    await expect(page.getByTestId('walkthrough-editor')).toBeVisible()
+  })
+
+  test('at 1440 × 772 opening the tester pins brings the frame into view', async ({ page }, testInfo) => {
+    test.skip(roleOf(testInfo) !== 'admin', 'the build runs as the admin editor')
+    await serveMockPrototypeUrl(page)   // (Tester pins are offered for a URL-served prototype, as deployed)
+    await frameAt(page, 1440, LAPTOP_HEIGHT)
+    const pins = page.getByRole('button', { name: 'Tester pins', exact: true })
+    // (a frame that opens the pins by itself has them open already: closed first, so the case opens them)
+    if ((await pins.getAttribute('aria-expanded')) === 'true') await pins.click()
+    await expectBroughtIntoView(page, () => pins.click())
+    await expect(pins).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('at 1440 × 772 Add a step brings the frame into view, where the element is picked', async ({ page }, testInfo) => {
+    test.skip(roleOf(testInfo) !== 'admin', 'the build runs as the admin editor')
+    await frameAt(page, 1440, LAPTOP_HEIGHT)
+    await page.getByRole('button', { name: 'Walkthrough', exact: true }).click()
+    const add = page.getByTestId('walkthrough-editor').getByRole('button', { name: 'Add a step' })
+    await expect(add).toBeEnabled()
+    await expectBroughtIntoView(page, () => add.click())
+  })
+})
 
 test.describe('a prototype\'s live preview is tall enough to use', () => {
   test.skip(!MOCK, 'builds a prototype: mock only')

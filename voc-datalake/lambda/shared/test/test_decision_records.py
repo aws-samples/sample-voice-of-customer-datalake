@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from botocore.exceptions import ClientError
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import decision_records as dr
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.project_access import Caller
@@ -91,6 +92,28 @@ class TestCreate:
     def test_evidence_documents_must_be_in_the_project(self):
         with pytest.raises(ValidationError, match='not in this project'):
             dr.create_decision(_table(document_ids=('prd_9',)), 'p1', VALID, ANA, workspace=None)
+
+
+class TestTheRowsFieldsAreClassified:
+    """7.619.00: a decision's create builds its row through variables the static check
+    (jobs/workspace_export/test/test_project_fields.py) cannot read, so every top-level field the created row holds is
+    EXPORTED or EXCLUDED; its two kinds of update (a new verdict, another edit) write a literal set of fields that check
+    reads, pinned here too by what each update writes. The ``decision`` map is exported whole after the nested
+    secret-name check."""
+
+    def test_a_created_decisions_row(self):
+        item = dr.create_decision(_table(), 'p1', VALID, ANA, workspace=None)['document']
+        assert {'decision', 'derivation', 'revision'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
+
+    @pytest.mark.parametrize('body', [{'verdict': 'pursue', 'expected_revision': 2}, {'rationale': 'Now'}])
+    def test_what_an_update_writes(self, body):
+        table = _table(stored=_stored())
+        dr.update_decision(table, 'p1', 'doc_1', body, BEN, workspace=None)
+        names = _transact_update(table)['ExpressionAttributeNames']
+        written = {name for key, name in names.items() if key.startswith('#f')}
+        assert {'decision', 'revision', 'updated_at'} <= written
+        assert sorted(written - EXPORTED - EXCLUDED) == []
 
 
 class TestUpdate:

@@ -298,6 +298,49 @@ class TestReviewsOfItsKind:
             assert (stored['last_skip_reason'], stored['threshold_baseline']) == ('no_bug_reports', {'shipping': 3})
             assert client.sent == []
 
+    # (7.618.00: the engineering paths no test reached, each a behaviour case)
+    def test_a_scheduled_run_carries_the_bug_reports_since_its_cursor(self) -> None:
+        """A schedule's run carries its kind's reports since the agent's cursor (its creation, before any run); one
+        processed before that is not carried."""
+        with _env() as (env, feedback, client):
+            _agent(env, triggers=[{'kind': 'schedule', 'every': '24h'}])
+            _review(feedback, 'new', at=NOW - timedelta(hours=1))
+            _review(feedback, 'old', at=CREATED - timedelta(hours=1))
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'started': 1}
+            (sent,) = client.sent
+            assert (sent['feedback']['ids'], sent['feedback']['count']) == (['new'], 1)
+            assert sent['goal'] != hb.eng_runs.hunt_sentence(REPO)
+
+    def test_a_scheduled_run_with_no_report_of_its_kind_hunts_the_repository(self) -> None:
+        with _env() as (env, feedback, client):
+            _agent(env, triggers=[{'kind': 'schedule', 'every': '24h'}])
+            _review(feedback, 'p', at=NOW - timedelta(hours=1), kind='praise')
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'started': 1}
+            (sent,) = client.sent
+            assert sent['goal'] == f'Hunt for defects in {REPO}.'
+
+    def test_a_threshold_run_carries_its_windows_reports_and_a_later_trigger_does_not_replace_them(self) -> None:
+        """The threshold (first, due) carries its 7 days' reports; the new-reviews trigger after it is due too, on the
+        last day's one, but the run is the threshold's and keeps the threshold's reports."""
+        with _env() as (env, feedback, client):
+            _agent(env, triggers=[{'kind': 'threshold', 'count': 1, 'per': 'category', 'window_days': 7},
+                                  {'kind': 'new_reviews', 'min_new': 1, 'cooldown_hours': 0}])
+            env.aggregates.put_item(Item={'pk': 'METRIC#daily_category#shipping', 'sk': NOW.strftime('%Y-%m-%d'),
+                                          'count': Decimal(3)})
+            _review(feedback, 'week', at=NOW - timedelta(days=2))
+            _review(feedback, 'day', at=NOW - timedelta(hours=1))
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'started': 1}
+            (sent,) = client.sent
+            assert (sent['via']['trigger'], sorted(sent['feedback']['ids']), sent['feedback']['count']) == (
+                'threshold', ['day', 'week'], 2)
+
+    def test_the_walk_counts_past_the_ids_it_keeps(self) -> None:
+        with _env() as (_tables, feedback, _), patch.object(eng_runs, 'MAX_FEEDBACK_IDS', 2):
+            for name in ('a', 'b', 'c'):
+                _review(feedback, name, at=NOW - timedelta(hours=1))
+            count, kept = hb.walk_reviews(feedback, {'all': True}, NOW - timedelta(days=1), NOW, 10, feedback_type='bug')
+            assert (count, len(kept)) == (3, 2)
+
 
 class TestLockHeal:
     def _queued(self, env: Any, agent: dict, *, at: datetime) -> dict:
@@ -333,6 +376,23 @@ class TestLockHeal:
             assert finished is not None
             assert finished['status'] == ended
             assert stored_agent(env.agents, agent['agent_id']).get('active_run_id') is None
+
+    def test_a_disabled_agents_heal_that_fails_is_logged_and_the_others_still_wake(self) -> None:
+        """(7.618.00) The heal of a disabled engineering agent's lock is best effort: a store fault there is logged and
+        the tick goes on to the next agent, whose issue still starts its run."""
+        with _env() as (env, feedback, client), \
+                patch.object(engineering, 'heal', side_effect=ClientError({'Error': {'Code': 'InternalServerError'}},
+                                                                          'GetItem')), \
+                patch.object(hb.logger, 'exception') as logged:
+            disabled = _agent(env, triggers=[])
+            self._queued(env, disabled, at=NOW - timedelta(hours=1))
+            store.update_agent(env.agents, disabled['agent_id'], {'enabled': False}, updated_by='a', now=NOW,
+                               workspace=None)
+            _agent(env)
+            _issue(feedback, 42, at=NOW - timedelta(hours=2))
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'started': 1}
+            assert len(client.sent) == 1
+            assert [call.args[0] for call in logged.call_args_list] == ['Engineering agent run lock not healed']
 
 
 class TestTheOwnersRecheck:

@@ -314,10 +314,11 @@ class TestTheResearchJob:
         ('sources', 'web', 'sources must be a list of strings, got str'),
         ('categories', {'app': True}, 'categories must be a list of strings, got dict'),
         ('sentiments', ['negative', 3], 'sentiments must be a list of strings'),
+        ('categories', ['app'] * 101, 'categories must hold at most 100 entries'),  # 7.619.00's cap
     ])
-    def test_a_selection_that_is_no_list_of_strings_is_a_400_before_any_job(self, world, monkeypatch, field, sent,
-                                                                           message):
-        # 7.618.00: checked at the route, so no job row, execution or fallback run starts.
+    def test_a_selection_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, monkeypatch, field, sent, message):
+        # 7.618.00: checked at the route: a 400 before any job row or execution.
         monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
         status, body, _ = world.call('POST', '/projects/p1/research', body={field: sent})
         assert (status, body['error']) == (400, message)

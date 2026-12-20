@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_selection_that_is_no_list_of_strings_fails_before_the_read[sources-web-sources must be a list of strings, got str]
-digest: 0fcb3a401602877c361318c60ffc08a43321f527ece4a57660ca22b5bf55a022
+digest: d1f9be6d62fe8fe0a5f3fc39156bdd1709ceee37e60501e958c43c635d429db2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 0923098b3
-tree: 85788b6af8da44e424d1cb9af43b37374cc0fc96
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/research/research_step_handler.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py F [100%]
-voc-datalake/lambda/research/test/test_research_step_handler_mutation.py:484: in test_a_selection_that_is_no_list_of_strings_fails_before_the_read
+voc-datalake/lambda/research/test/test_research_step_handler_mutation.py:485: in test_a_selection_that_is_no_list_of_strings_fails_before_the_read
 E   Failed: DID NOT RAISE ValidationError
 FAILED voc-datalake/lambda/research/test/test_research_step_handler_mutation.py::TestStepInitializeChecksTheSelection::test_a_selection_that_is_no_list_of_strings_fails_before_the_read[sources-web-sources must be a list of strings, got str]
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -65,13 +65,13 @@ After `research_step_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
@@ -90,3 +90,4 @@ voc-datalake/lambda/research/test/test_research_step_handler_mutation.py . [100%
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.618.00's (voc-mp-d's follow-ups, 12-19 23:40 to 12-20 04:27) at 0e0dec2a1 with 7.618.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00-2 (at 0923098b3, tree 85788b6a): train 7.618.00-2 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

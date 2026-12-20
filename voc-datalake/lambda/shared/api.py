@@ -278,24 +278,38 @@ def validate_bool(value: object, default: bool, field: str = 'value') -> bool:
     )
 
 
+#: The most entries a selection list may hold (7.619.00): twice the most categories a deployment can configure
+#: (shared/category_config.py ``MAX_CATEGORIES``), as each requested category is a partition read of its own.
+MAX_SELECTION_ENTRIES: Final = 100
+#: The longest entry a selection list may hold (7.619.00): the longest a stored source platform can be
+#: (shared/ingest_schemas.py ``MAX_SOURCE_PLATFORM_LENGTH``; a category is at most ``MAX_CATEGORY_LENGTH``, 128).
+MAX_SELECTION_ENTRY_CHARS: Final = 256
+
+
 def validate_string_list(value: object, field: str) -> list[str]:
-    """A selection list a request or an execution input carries (a research's ``sources``, ``categories`` or
-    ``sentiments``), as a new list; absent or null is ``[]``, which every feedback selection reads as all.
+    """A selection list a request, an execution input or a project's saved filters carry (``sources``,
+    ``categories`` or ``sentiments``), as a new list; absent or null is ``[]``, which every feedback selection reads
+    as all.
 
     Null is read as absent, as :func:`validate_bool` reads it. Anything else that is no list of strings is refused
     (7.618.00; a 400 at a route, a failed run in a research's step), naming the field and, for a value that is no
     list, its type (never the value): a research's report joined a string one character at a time, and raised on a
-    null after the run's paid steps.
+    null after the run's paid steps. So is a list of more than :data:`MAX_SELECTION_ENTRIES` entries or with an entry
+    over :data:`MAX_SELECTION_ENTRY_CHARS` characters (7.619.00): the count is checked before any entry is read.
 
     Raises:
-        ValidationError: for a value that is no list, or a list holding anything but strings.
+        ValidationError: for a value that is no list, a list holding anything but strings, or a list past a cap.
     """
     if value is None:
         return []
     if not isinstance(value, list):
         raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
+    if len(value) > MAX_SELECTION_ENTRIES:
+        raise ValidationError(f'{field} must hold at most {MAX_SELECTION_ENTRIES} entries')
     if not all(isinstance(entry, str) for entry in value):
         raise ValidationError(f'{field} must be a list of strings')
+    if any(len(entry) > MAX_SELECTION_ENTRY_CHARS for entry in value):
+        raise ValidationError(f'{field} entries must be at most {MAX_SELECTION_ENTRY_CHARS} characters')
     return list(value)
 
 

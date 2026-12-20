@@ -304,6 +304,22 @@ class TestFeedbackFiltersFromBody:
             'days': '14', 'extra': 'dropped',
         }) == {'sources': ['web'], 'categories': ['billing'], 'sentiments': ['negative'], 'days': 14}
 
+    def test_a_null_list_reads_all(self):
+        # 7.619.00: through validate_string_list, as the research route reads one.
+        assert projects.feedback_filters_from_body({'sources': None, 'categories': None, 'sentiments': None}) == {
+            'sources': [], 'categories': [], 'sentiments': [], 'days': 30,
+        }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('sources', 'web', 'sources must be a list of strings, got str'),
+        ('categories', ['billing', 2], 'categories must be a list of strings'),
+        ('sentiments', ['negative'] * 101, 'sentiments must hold at most 100 entries'),
+    ])
+    def test_a_list_that_is_no_list_of_strings_within_the_caps_is_refused(self, field, sent, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.feedback_filters_from_body({field: sent})
+        assert refusal.value.message == message
+
 
 # ---------------------------------------------------------------------------
 # Pagination helpers and their exact query arguments
@@ -515,6 +531,25 @@ class TestCreateProject:
         # The per-project Kiro prompt is no longer stored (3.00.00).
         assert 'kiro_export_prompt' not in item
         assert 'ignored' not in item
+
+    @pytest.mark.usefixtures('frozen_clock')
+    def test_the_saved_filters_lists_are_checked_and_other_keys_kept(self, table):
+        # 7.619.00: a null list is stored as all; a key that is no list is kept as sent.
+        projects.create_project({'filters': {'sources': ['web'], 'categories': None, 'days': 7}}, OWNER,
+                                workspace=None, membership=None)
+        stored = table.put_item.call_args.kwargs['Item']['filters']
+        assert stored == {'sources': ['web'], 'categories': [], 'days': 7}
+
+    @pytest.mark.parametrize(('filters', 'message'), [
+        ('web', 'filters must be an object'),
+        ({'sentiments': 'negative'}, 'sentiments must be a list of strings, got str'),
+    ])
+    def test_saved_filters_that_are_no_object_or_hold_a_bad_list_are_refused_before_the_write(
+            self, table, filters, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.create_project({'filters': filters}, OWNER, workspace=None, membership=None)
+        assert refusal.value.message == message
+        table.put_item.assert_not_called()
 
     def test_an_invalid_visibility_is_the_validators_message(self, table):
         with pytest.raises(ValidationError) as refusal:
@@ -1061,6 +1096,26 @@ class TestUpdateProject:
         assert params['ExpressionAttributeValues'] == {
             **PROJECT_WRITABLE_ATTRIBUTE_VALUES, ':now': FIXED_ISO, **values,
         }
+
+    @pytest.mark.parametrize(('filters', 'stored'), [
+        (None, {}), ({'categories': ['billing'], 'sources': None}, {'categories': ['billing'], 'sources': []}),
+    ])
+    @pytest.mark.usefixtures('frozen_clock')
+    def test_updated_filters_are_stored_checked(self, table, filters, stored):
+        # 7.619.00: what the research fallback's swap reads.
+        projects.update_project('proj_1', {'filters': filters}, workspace=None)
+        assert table.update_item.call_args.kwargs['ExpressionAttributeValues'][':filters'] == stored
+
+    @pytest.mark.parametrize(('filters', 'message'), [
+        (['sources'], 'filters must be an object'),
+        ({'sources': ['x' * 257]}, 'sources entries must be at most 256 characters'),
+    ])
+    def test_updated_filters_that_are_no_object_or_hold_a_bad_list_are_refused_before_the_write(
+            self, table, filters, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.update_project('proj_1', {'filters': filters}, workspace=None)
+        assert refusal.value.message == message
+        table.update_item.assert_not_called()
 
     @pytest.mark.parametrize('name', ['', '   ', None, 7, ['x']])
     def test_a_blank_or_non_string_name_is_refused_before_the_write(self, table, name):

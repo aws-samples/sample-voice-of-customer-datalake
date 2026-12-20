@@ -49,8 +49,9 @@ const EMPTY = (documentId: string): VersionState => ({ documentId, steps: null, 
 /** No page to scroll (a host that never brings the frame into view). */
 const noReveal = (): void => {}
 
-/** ``onStart`` (7.617.00): told each time a walkthrough is started in the frame (by itself, Show walkthrough, a
- *  preview), so the page can bring the whole frame into view (a sandboxed frame cannot scroll the page). */
+/** ``onStart`` (7.617.00): told each time the frame is to be used, so the page can bring the whole frame into view (a
+ *  sandboxed frame cannot scroll the page): a walkthrough started in it (by itself, Show walkthrough, a preview), and
+ *  (7.619.00) an element to be picked in it (Add a step, a step re-pointed). */
 export function useWalkthroughHost(scope: WalkthroughFlagScope, onStart: () => void = noReveal): WalkthroughHost {
   const [held, setHeld] = useState<VersionState>(() => EMPTY(scope.documentId))
   const startRef = useRef(onStart)
@@ -122,6 +123,7 @@ export function useWalkthroughHost(scope: WalkthroughFlagScope, onStart: () => v
     if (target === null) return
     update(() => ({ picking: true }))
     postToWalkthrough(target, { action: 'pick' })
+    startRef.current()
   }, [shownPort, update])
 
   return {

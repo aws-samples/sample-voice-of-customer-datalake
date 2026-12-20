@@ -12,6 +12,9 @@ import { hideMessage, parseWidgetMessage, showMessage } from './pinMessages'
 import PrototypePinsReview from './PrototypePinsReview'
 import type { PrototypePin } from '../../api/prototypePinsApi'
 
+// jsdom has no scrollIntoView, which the review calls to bring its frame into view as the pins panel opens (7.619.00).
+Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: vi.fn(), configurable: true })
+
 const mocks = vi.hoisted(() => ({
   submit: vi.fn<(formId: string, body: unknown) => Promise<unknown>>(),
   fetchApi: vi.fn<(endpoint: string, options?: RequestInit) => Promise<unknown>>(),

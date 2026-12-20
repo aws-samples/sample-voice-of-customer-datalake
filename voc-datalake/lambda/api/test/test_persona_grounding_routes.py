@@ -14,6 +14,8 @@ import pytest
 from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from test_project_permissions import EDITOR, OWNER, STRANGER, VIEWER, _member
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
+
 PACK_PATH = '/projects/p1/personas/evidence-pack'
 FRESHNESS_PATH = '/projects/p1/personas/persona_1/evidence-freshness'
 REFRESH_PATH = '/projects/p1/personas/persona_1/evidence/refresh'
@@ -137,6 +139,13 @@ class TestFocusGroupDocument:
         assert document['input_feedback_ids'] == ['fb1']
         assert document['created_by_sub'] == 'owner-sub'
         assert document['sk'] == 'DOC#doc_1'
+
+    @pytest.mark.parametrize('document_type', ['focus_group', 'custom'])
+    def test_its_row_holds_only_fields_the_export_classifies(self, document_type):
+        # 7.619.00: api/projects.py create_document spreads its fields (focus_group_fields for a focus group) into the
+        # row, which the static check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        document = self._create(self._body(document_type=document_type))
+        assert sorted(set(document) - EXPORTED - EXCLUDED) == []
 
     def test_a_citation_it_does_not_keep_is_removed(self):
         assert self._create(self._body())['content'] == 'Ada: late again [fb:fb1]. Bea: invented . Cy: hidden .'

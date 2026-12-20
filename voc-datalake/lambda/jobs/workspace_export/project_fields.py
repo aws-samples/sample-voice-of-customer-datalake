@@ -15,13 +15,20 @@ says is not a DynamoDB attribute is not one), and every top-level field of
 exported by default, and never dropped without a decision. The static view sees dict literals and update
 expressions, not an attribute set through a variable (``item['x'] = value``) or spread from a model's answer: such an
 attribute is caught at run time instead, left out and named in the manifest (``projects.unclassified_fields``), never
-exported.
+exported. Where a writer builds a row in a helper the static view does not read as a write (a row handed on by name, a
+field set through a spread, a constant or item assignment), a test of that writer runs it and holds the fields of the
+rows it builds to these lists (7.619.00, after a test export counted seven fields as ``unclassified:*``):
+test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer with its tests.
 
 ``EXCLUDED``, each with its reason:
 
 * ``token_hash``, ``secret_hash``: credential-shaped (the project bundle's rule, scripts/project_bundle/exporter.py);
 * ``prototype_url``: a signed URL the projects API mints on every read and never trusts when stored (the prototypes
   are among the objects);
+* ``prototype_etag``, ``prototype_version_id`` (7.619.00): the S3 identity of a prototype version's object in this
+  deployment's bucket (shared/prototype_versions.py ``put_prototype_html``), which nothing reads; the export carries
+  the object itself, and a copy (api/projects.py ``_DUPLICATE_DROPPED_FIELDS``) and a new version
+  (``_PROTOTYPE_ROW_FIELDS``) never inherit the source's (each gets its own object's);
 * ``kiro_export_prompt``: a stored prompt no release reads since 3.00.00 (the projects API drops it on read);
 * ``gsi1pk``, ``gsi1sk``: index keys, derived from the row's own fields;
 * ``migration_owner``, ``migration_expires_at``: a legacy series migration's lease, meaningless outside its run;
@@ -72,6 +79,8 @@ EXCLUDED: Final = frozenset({
     'transcript_parts',
     'end_reason', 'ended_at', 'finalize_job_id', 'finalized_at', 'transcript_document_id', 'live', 'sessions',
     'session_cost_cap_microusd', 'monthly_cost_cap_microusd', 'source_doc_id', 'over_source_cap',
+    # A prototype version's object identity in this deployment's bucket (7.619.00, shared/prototype_versions.py).
+    'prototype_etag', 'prototype_version_id',
     # The workspace a session's own row names (7.295.00): the export's own workspace, never the project's content.
     'workspace_id',
     # The product extract's lock and its JSON schema's words (7.104.00, shared/product_proposals.py, product_extract.py).
@@ -85,6 +94,9 @@ EXPORTED: Final = frozenset({
     'pk', 'sk', 'project_id', 'created_at', 'updated_at', 'status', 'kind', 'name', 'title', 'description',
     # A project's META: who owns it and who works on it (emails included: the workspace's own collaboration data).
     'owner_email', 'owner_sub', 'owner_username', 'members', 'role', 'user', 'username', 'email',
+    # 7.619.00: the agent that created a project (api/projects.py ``_agent_created_sharing``,
+    # shared/project_access.py ``CREATED_BY_AGENT_ATTRIBUTE``): its provenance, as created_by_sub is a document's.
+    'created_by_agent',
     'visibility', 'purpose', 'project', 'project_name', 'document_count', 'persona_count', 'personas', 'documents',
     'filters', 'categories', 'sentiments', 'sources', 'tags', 'days', 'date_basis', 'brand', 'methodology', 'code',
     'step', 'message', 'reason', 'prfaq', 'feedback', 'feedback_id', 'note_id', 'added_at', 'added_by', 'author',
@@ -101,6 +113,16 @@ EXPORTED: Final = frozenset({
     'merge_instructions', 'instruction', 'custom_instructions', 'response_language', 'mode', 'job_id', 'max_attempts',
     'max_tokens', 'thinking_budget', 'system_prompt', 'step_name', 'metadata', 'research_notes', 'outcome',
     'outcomes', 'question', 'is_default',
+    # 7.619.00: a generated document's brief and a PRD's problem analysis and solution design (the document
+    # generator's ``_document_item_fields``), a workspace prototype version's pin form, which the export carries
+    # under that id (shared/prototype_pins.py ``PIN_FORM_FIELD``, projects.py's prototype pins), and a copied
+    # document's source, its project and document ids (api/projects.py ``duplicate_document``, as a persona's
+    # ``copied_from``).
+    'feature_idea', 'analysis', 'pin_form_id', 'duplicated_from',
+    # 7.619.00: a research report the synchronous fallback wrote says the feature requests it was asked for were not
+    # read (api/projects.py ``run_research``, shared/feature_request_context.py ``FALLBACK_SKIPPED_FIELD``): its own
+    # provenance.
+    'feature_requests_skipped',
     'frozen_at', 'input_type', 'media_type', 'body_json', 'ack', 'actor', 'ballot_writes', 'row_id', 'thread_ids',
     'use_design_system', 'use_product_context', 'use_research', 'use_web_search', 'web_query_cap', 'generate_avatars',
     'keep_existing_personas', 'selected_document_ids', 'selected_persona_ids', 'selected_product_doc_ids',
@@ -112,6 +134,12 @@ EXPORTED: Final = frozenset({
     'persona_id', 'tagline', 'avatar_url', 'avatar_prompt', 'confidence', 'feedback_count', 'identity',
     'goals_motivations', 'pain_points', 'behaviors', 'context_environment', 'quotes', 'scenario', 'source_breakdown',
     'source_feedback_ids', 'input_feedback_ids', 'imported_from', 'copied_from', 'protected',
+    # 7.619.00: the reviews a generated persona cites, as the model wrote them and resolved to their ids
+    # (shared/persona_evidence.py).
+    'supporting_evidence', 'evidence_feedback_ids',
+    # 7.619.00: the board requests a generated persona's prompt held, as ids (api/projects.py ``generate_personas``,
+    # shared/feature_request_context.py ``input_feature_request_fields``), as input_feedback_ids holds its reviews.
+    'input_feature_request_ids',
     # A persona's evidence refreshes (7.64.00, shared/persona_grounding.py): who refreshed, when, why, the review ids.
     'evidence_updates', 'evidence_refreshed_at', 'feedback_ids', 'sub',
     # A saved focus group (7.64.00, shared/focus_group_documents.py): synthetic, never evidence.

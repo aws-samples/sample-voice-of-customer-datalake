@@ -1,0 +1,93 @@
+---
+item: 7.619.00
+test: voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestRunResearch::test_a_saved_null_list_reads_all
+digest: a636653d3dc3df01cc041646c0ba2813b77f2bc22d2049f6f134a68a9c26e447
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestRunResearch::test_a_saved_null_list_reads_all
+```
+
+
+
+## Break
+
+A project's saved null list is read as the literal 'all'.
+
+```diff
+diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
+--- a/voc-datalake/lambda/api/projects.py
++++ b/voc-datalake/lambda/api/projects.py
+@@ -981,7 +981,7 @@
+         return {}
+     if not isinstance(value, dict):
+         raise ValidationError('filters must be an object')
+-    return {**value, **{field: validate_string_list(value[field], field) for field in SELECTION_FIELDS
++    return {**value, **{field: validate_string_list(value[field], field) if value[field] is not None else ['all'] for field in SELECTION_FIELDS  # voc-eval break
+                         if field in value}}
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py F       [100%]
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py:761: in test_a_saved_null_list_reads_all
+E   AssertionError: assert ['all'] == []
+E     
+E     Left contains one more item: 'all'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestRunResearch::test_a_saved_null_list_reads_all
+========================= 1 failed, 1 warning in 0.79s =========================
+```
+
+## Green
+
+After `projects.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
+========================= 1 passed, 1 warning in 1.02s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
+========================= 1 passed, 1 warning in 0.64s =========================
+```
+
+## Reasons
+
+- **Tests the item.** A saved null list reads all.
+- **Real path.** Drives the real code under test; only the edges named in the test are faked.
+- **Not a tautology.** The expected values are the test's literals or rows read back, not values the code under test computed.
+- **Fails on the break.** With the break (a project's saved null list is read as the literal 'all'), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_under_the_freeze_defaults_header_is_refused_too
-digest: 0597707d528bc4e0ec00b7df0e0d7725a0564f3b299954470a3504763965fc51
+digest: dfe1785bc545c3c5c4c462494d8e59513f9e807961dc4161260776bb0d85d6e3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: 0e0dec2a1
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     At index 1 diff: 'voc-eval' != 'deployment_moving'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_under_the_freeze_defaults_header_is_refused_too
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `deployment_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
 ========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3 (as 7.602.00), on this same break, red by the KeyError on the test's own assert line (the train 20 rule).
 - **Judged again** by voc-eval/248 at 0e0dec2a1 with 7.618.00's tree: 7.618.00's hand-overs moved this test's file or a module it reads, and its earlier break no longer reaches its assertion, so the same rule is broken where the code now stands.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

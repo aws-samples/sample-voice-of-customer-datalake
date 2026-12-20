@@ -1,0 +1,94 @@
+---
+item: 7.619.00
+test: voc-datalake/lambda/api/test/test_projects_ai_assists.py::TestAnAssistsSelectionIsChecked::test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read[autofill_prfaq_questions]
+digest: 5c6dbd9a6361523e645ac1e557de5e69ff7e0b8d182cff8589a450d325f30fe1
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_projects_ai_assists.py::TestAnAssistsSelectionIsChecked::test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read[autofill_prfaq_questions]'
+```
+
+
+
+## Break
+
+'{field} must be a list of stri' made 'voc-eval' (line 306).
+
+```diff
+diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
+--- a/voc-datalake/lambda/shared/api.py
++++ b/voc-datalake/lambda/shared/api.py
+@@ -303,7 +303,7 @@
+     if value is None:
+         return []
+     if not isinstance(value, list):
+-        raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
++        raise ValidationError(f'voc-eval')
+     if len(value) > MAX_SELECTION_ENTRIES:
+         raise ValidationError(f'{field} must hold at most {MAX_SELECTION_ENTRIES} entries')
+     if not all(isinstance(entry, str) for entry in value):
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_ai_assists.py F               [100%]
+voc-datalake/lambda/api/test/test_projects_ai_assists.py:268: in test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read
+E   assert "This project...ers: voc-eval" == "This project...ings, got str"
+E     
+E     - This project's saved filters: sources must be a list of strings, got str
+E     + This project's saved filters: voc-eval
+FAILED voc-datalake/lambda/api/test/test_projects_ai_assists.py::TestAnAssistsSelectionIsChecked::test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read[autofill_prfaq_questions]
+========================= 1 failed, 1 warning in 0.51s =========================
+```
+
+## Green
+
+After `api.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
+========================= 1 passed, 1 warning in 0.48s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+## Reasons
+
+- **Tests the item.** A saved list that is no list of strings is refused before the read.
+- **Real path.** Drives the real code under test; only the edges named in the test are faked.
+- **Not a tautology.** The expected values are the test's literals or rows read back, not values the code under test computed.
+- **Fails on the break.** With the break ('{field} must be a list of stri' made 'voc-eval' (line 306)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.

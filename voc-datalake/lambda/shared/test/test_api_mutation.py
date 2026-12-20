@@ -35,6 +35,8 @@ from shared.api import (
     CATEGORIES_CACHE_TTL,
     DEFAULT_CATEGORIES,
     MAX_PERSONAS_PER_GENERATION,
+    MAX_SELECTION_ENTRIES,
+    MAX_SELECTION_ENTRY_CHARS,
     SEARCH_QUERY_MIN_LENGTH,
     api_handler,
     clear_categories_cache,
@@ -49,6 +51,7 @@ from shared.api import (
     validate_int,
     validate_string_list,
 )
+from shared.category_config import MAX_CATEGORIES
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -61,6 +64,7 @@ from shared.exceptions import (
     TooManyRequestsError,
     ValidationError,
 )
+from shared.ingest_schemas import MAX_CATEGORY_LENGTH, MAX_SOURCE_PLATFORM_LENGTH
 
 ORIGIN = 'https://app.example'
 
@@ -191,6 +195,26 @@ class TestValidateStringList:
         with pytest.raises(ValidationError) as exc:
             validate_string_list(value, 'sentiments')
         assert exc.value.message == 'sentiments must be a list of strings'
+
+    def test_the_caps_are_named_against_what_a_selection_can_hold(self):
+        # 7.619.00: twice the most categories a deployment configures; the longest stored source or category.
+        assert (MAX_SELECTION_ENTRIES, MAX_SELECTION_ENTRY_CHARS) == (
+            2 * MAX_CATEGORIES, max(MAX_SOURCE_PLATFORM_LENGTH, MAX_CATEGORY_LENGTH))
+
+    def test_a_list_at_both_caps_is_kept(self):
+        at_caps = ['x' * MAX_SELECTION_ENTRY_CHARS] * MAX_SELECTION_ENTRIES
+        assert validate_string_list(at_caps, 'sources') == at_caps
+
+    def test_one_entry_past_the_count_cap_is_refused_before_any_entry_is_read(self):
+        # Not strings: the count is checked first, so the type of the entries is never reached.
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list([None] * (MAX_SELECTION_ENTRIES + 1), 'categories')
+        assert exc.value.message == f'categories must hold at most {MAX_SELECTION_ENTRIES} entries'
+
+    def test_an_entry_one_character_past_the_size_cap_is_refused(self):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(['app', 'x' * (MAX_SELECTION_ENTRY_CHARS + 1)], 'sources')
+        assert exc.value.message == f'sources entries must be at most {MAX_SELECTION_ENTRY_CHARS} characters'
 
 
 class TestEveryRefusalNamesItsCause:

@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/frontend/e2e/tests/prototype-frame-height.spec.ts::a prototype's live preview is tall enough to use > at 360 the frame keeps at least half the window's height
-digest: 95fbb1bb21a73ff6d88f399fad295e36fd98fd635f71f3a3af04bf7a7c132acf
+digest: 826b4654357f14df9ec657c66fd8608f8cb827fdf98e334b9fbaaca0c55d1034
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -43,14 +43,14 @@ Below lg the frame loses its half-the-window minimum. In the scratch tree:
 ## Red
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
-  1) [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height 
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
+  1) [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height 
     Error: expect(received).toBeGreaterThanOrEqual(expected)
     Expected: >= 389
     Received:    150
-    >  99 |     expect(shown.frame).toBeGreaterThanOrEqual(shown.window / 2 - 1)
+    > 159 |     expect(shown.frame).toBeGreaterThanOrEqual(shown.window / 2 - 1)
   1 failed
-    [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height 
+    [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height 
 ```
 
 The failure is the test's own expectation, shown above.
@@ -60,18 +60,18 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone (each on a fresh mock):
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
-  1 passed (8.0s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
+  1 passed (9.0s)
 ```
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
-  1 passed (8.0s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
+  1 passed (8.4s)
 ```
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:96:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
-  1 passed (7.7s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:156:3 › a prototype's live preview is tall enough to use › at 360 the frame keeps at least half the window's height
+  1 passed (8.5s)
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a playwright test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

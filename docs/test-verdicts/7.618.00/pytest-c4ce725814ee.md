@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_api_mutation.py::TestValidateStringList::test_a_list_holding_anything_but_strings_is_refused[value0]
-digest: 9f512e28ffdea9fd9e2a8a91c8d7efac7c1bba2a476ba5bde83ec2423c1122d0
+digest: 0e07eab571f2508a5652b20bd5d870a59d9acb78ce908214b52ea98b210f7744
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 0e0dec2a1
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,14 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -295,7 +295,7 @@
-     if not isinstance(value, list):
-         raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
+@@ -307,7 +307,7 @@
+     if len(value) > MAX_SELECTION_ENTRIES:
+         raise ValidationError(f'{field} must hold at most {MAX_SELECTION_ENTRIES} entries')
      if not all(isinstance(entry, str) for entry in value):
 -        raise ValidationError(f'{field} must be a list of strings')
 +        raise ValidationError(f'voc-eval')
+     if any(len(entry) > MAX_SELECTION_ENTRY_CHARS for entry in value):
+         raise ValidationError(f'{field} entries must be at most {MAX_SELECTION_ENTRY_CHARS} characters')
      return list(value)
 ```
 
@@ -50,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_api_mutation.py F                   [100%]
-voc-datalake/lambda/shared/test/test_api_mutation.py:193: in test_a_list_holding_anything_but_strings_is_refused
+voc-datalake/lambda/shared/test/test_api_mutation.py:197: in test_a_list_holding_anything_but_strings_is_refused
 E   AssertionError: assert 'voc-eval' == 'sentiments m...st of strings'
 E     
 E     - sentiments must be a list of strings
 E     + voc-eval
 FAILED voc-datalake/lambda/shared/test/test_api_mutation.py::TestValidateStringList::test_a_list_holding_anything_but_strings_is_refused[value0]
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -66,19 +68,19 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_api_mutation.py .                   [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_api_mutation.py .                   [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_api_mutation.py .                   [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -90,3 +92,4 @@ voc-datalake/lambda/shared/test/test_api_mutation.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.618.00's (voc-mp-d's follow-ups, 12-19 23:40 to 12-20 04:27) at 0e0dec2a1 with 7.618.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

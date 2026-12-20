@@ -15,6 +15,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import voice_sessions as voice
 from shared import voice_transcripts as transcripts
 from shared.exceptions import NotFoundError, ValidationError
@@ -87,6 +88,13 @@ class TestTheDocument:
             'kind': 'persona_interview', 'persona_ids': ['persona_1'], 'voice_session': SID, 'seconds': 95,
             'model_id': 'amazon.nova-2-5-sonic', 'voice_id': 'tiffany', 'feedback_count': 1}
         assert document['title'] == 'Interview with Maria (2026-11-21)'
+
+    def test_its_row_holds_only_fields_the_export_classifies(self, stores):
+        # 7.619.00: the document is built in a helper handed to create_counted_project_child by name, which the static
+        # check (jobs/workspace_export/test/test_project_fields.py) cannot read; read back as stored.
+        document = _document(stores, _finalize(stores)['document_id'])
+        assert {'synthetic', 'input_feedback_ids', 'derivation'} <= set(document)
+        assert sorted(set(document) - EXPORTED - EXCLUDED) == []
 
     def test_redacts_the_person_and_cites_only_the_pack(self, stores):
         content = _document(stores, _finalize(stores)['document_id'])['content']

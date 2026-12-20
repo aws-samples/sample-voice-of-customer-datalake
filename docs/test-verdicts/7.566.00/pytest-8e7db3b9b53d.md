@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_moved_write_naming_no_workspace_is_refused_409
-digest: 7b6ee26ec3b87707411f348e481893e1db54fd1eacbb544632f2c822a06ebb16
+digest: d5b874370be465f437df855c6c30afdc4aa6c5c767f3d90a720e42ccf90d89cf
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ E
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_moved_write_naming_no_workspace_is_refused_409
-============================== 1 failed in 1.56s ===============================
+============================== 1 failed in 1.51s ===============================
 ```
 
 ## Green
@@ -63,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked_without_the_freeze_a_moved_write_naming_no_workspace_is_refused_409
-============================== 1 passed in 1.48s ===============================
+============================== 1 passed in 1.50s ===============================
 ```
 
 ```
-============================== 1 passed in 1.53s ===============================
+============================== 1 passed in 1.50s ===============================
 ```
 
 ```
-============================== 1 passed in 1.49s ===============================
+============================== 1 passed in 1.46s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_marked
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

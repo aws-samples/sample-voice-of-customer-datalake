@@ -18,6 +18,61 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.619.00] - 2026-12-20
+
+A prototype's frame is brought into view when its Walkthrough editor or Tester pins opens and on Add a step, and every
+field a project's rows hold is decided in its workspace's export (eleven fields found undecided, each writer held to
+the lists by a test). A feedback selection is capped and checked where research, the feedback preview, persona
+generation and the AI-draft assists read it, a project's saved filters included. A role's exact grants are decided per
+role, so a KMS grant split into an overflow keeps the actions DynamoDB needs.
+
+### Fixed (every field a project's rows hold is decided in its export)
+
+- **Eight fields a workspace's export counted as `unclassified` are decided** (pass 6 on b-): `analysis`,
+  `feature_idea`, `supporting_evidence`, `evidence_feedback_ids`, `pin_form_id` and `duplicated_from` are exported
+  (the document's content and lineage, a persona's citations, a version's pin form); `prototype_etag` and
+  `prototype_version_id` are left out (the object's storage identity in this deployment's bucket: the export carries
+  the object). Each writer that builds its row out of the static check's sight is now driven by a test that fails on a
+  field it sets and the lists do not name: the persona, generated document and prototype builds (a revision too), a
+  saved, duplicated or copied document or PRD, a focus group, the Validate documents and a product interview source;
+  a link source made ready, a decision, a merge, a product upload and report, a voice interview, research's reports
+  and the persona importer, each named in one list (`RUN_TIME_TESTED_WRITERS`) with its test. Those tests found three
+  more fields, now exported as provenance: `feature_requests_skipped`, `input_feature_request_ids` and
+  `created_by_agent`.
+
+### Fixed (a prototype's frame in view when it is to be used)
+
+- **A prototype's frame is brought into view when the Walkthrough editor or Tester pins opens and on Add a step**, as
+  a walkthrough's start already did (pass 6 on b-: they opened with about 290 px of the frame showing).
+
+### Fixed (exact grants, decided per role)
+
+- **A role's KMS grant that CDK's overflow splits from its DynamoDB statements keeps the DynamoDB-only KMS actions**
+  (`kms:GenerateDataKeyWithoutPlaintext`, `kms:ReEncryptFrom`, `kms:ReEncryptTo` under `kms:ViaService` dynamodb): the
+  exact grants decide them per role, across all its policies, not per policy document. No template changes today.
+- The exact grants' aspect runs after every other aspect on a node (pinned by a test).
+
+### Fixed (a feedback selection is bounded and checked)
+
+- **A feedback selection's lists are capped** where research, the feedback preview, persona generation and the AI-draft
+  assists read them: at most 100 entries (twice the most categories a deployment can
+  configure, so at most 100 partition reads a request) of at most 256 characters each, a 400 past either.
+- **The feedback preview and persona generation check their lists** as research does, and **a project's saved
+  filters must be an object whose sources, categories and sentiments are lists of strings**, refused before any write.
+- **The three AI-draft assists** (the PR/FAQ autofill, the document brief, the research questions) check the wizard's
+  feedback selection (a 400 that starts no job) and a project's saved filters (the job fails naming them, before any
+  read or model call); the research questions route now refuses filters that are no object.
+
+### Known gaps (reported, not fixed here)
+
+- **A PR/FAQ's or PRD's own feedback lists** (`feedback_sources`, `feedback_categories`) are not yet capped or checked
+  as lists of strings (`shared/document_feedback.py` reads them with `or []`): 7.620.00.
+
+Tenets touched by 7.619.00: D5 (every field a project's rows hold is exported or left out by a decision, each writer
+held to it at run time); tenet 6 (a role's exact grants decided across all its policies); tenet 7 (a feedback
+selection capped at 100 entries, so at most 100 partition reads a request); tenet 2 (a project's saved filters checked
+before they are read); the owner's report (a prototype's frame in view whenever it is used).
+
 ## [7.618.00] - 2026-12-20
 
 7.617.00 deploys: a workspace delete role's overflow policy now keeps exact grants, so a deployment with the hard

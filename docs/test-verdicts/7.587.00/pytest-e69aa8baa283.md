@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheProductInterview::test_deletes_its_scratch_files_and_runs_once
-digest: 1ef08b9d73e76f0c606ce58398e5bbb28d75f697f48d19a6333c1f883b7c41f0
+digest: c2c38a900d11d01e6c9502ff90830446f5f22ef428ac9418cafea40ede5f0fb4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/voice_transcripts.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py F              [100%]
-voc-datalake/lambda/shared/test/test_voice_transcripts.py:308: in test_deletes_its_scratch_files_and_runs_once
+voc-datalake/lambda/shared/test/test_voice_transcripts.py:316: in test_deletes_its_scratch_files_and_runs_once
 E   assert ([{'ETag': '"...n', ...}], []) == ([], [])
 E     
-E     At index 0 diff: [{'ETag': '"3fbed8ad9f33c1fd7b4f64ee5d8e18a4"', 'Size': 83, 'StorageClass': 'STANDARD', 'Key': 'scratch/voice/00000000-0000-4000-8000-000000000002/evidence.json', 'VersionId': '471190df-8dba-4733-bb96-13a9e70bf2e0', 'IsLatest': True, 'LastModified': datetime.datetime(2026, 12, 19, 12, 0, tzinfo=tzlocal()), 'Owner': {'DisplayName': 'webfile', 'ID': '75aa57f09aa0c8caeab4f8c24e
+E     At index 0 diff: [{'ETag': '"3fbed8ad9f33c1fd7b4f64ee5d8e18a4"', 'Size': 83, 'StorageClass': 'STANDARD', 'Key': 'scratch/voice/00000000-0000-4000-8000-000000000002/evidence.json', 'VersionId': 'd1c42e28-fc86-4ed1-854b-8ae4f91ea420', 'IsLatest': True, 'LastModified': datetime.datetime(2026, 12, 20, 12, 0, tzinfo=tzlocal()), 'Owner': {'DisplayName': 'webfile', 'ID': '75aa57f09aa0c8caeab4f8c24e
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheProductInterview::test_deletes_its_scratch_files_and_runs_once
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `voice_transcripts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.587.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patches on ad7ff392c (d2aec24a, 3eaad675; as 7.607.00), on this same break or its refit.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

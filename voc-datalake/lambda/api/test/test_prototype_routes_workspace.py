@@ -28,6 +28,7 @@ from test_project_routes_workspace import world as core_world
 
 import feedback_form_handler
 import projects_handler
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import prototype_pins
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.prototype_walkthrough import walkthrough_block
@@ -356,6 +357,25 @@ def test_a_prototype_duplicated_in_a_workspace_is_copied_under_its_own_keys(worl
     assert 'A one' in html
     assert source_form in html
     assert _outside_a(world) == before
+
+
+def test_a_saved_and_a_duplicated_prototypes_rows_hold_only_fields_the_export_classifies(world):
+    """7.619.00: a version's row (shared/prototype_versions.py ``version_from_html``) and a copy's (api/projects.py
+    ``_copy_prototype_html``'s identity) are built through variables the static check
+    (jobs/workspace_export/test/test_project_fields.py) cannot read; their object's identity and pin form reached a
+    workspace export as ``unclassified:*``, and so would a copy's ``duplicated_from``. Every field each stored row
+    holds is EXPORTED or EXCLUDED."""
+    v2 = _call(world, 'save', ED, P_A, WS_A, _doc('A'))[1]['document']['document_id']
+    target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
+    status, answer = world('POST', f'/projects/{P_A}/documents/{v2}/duplicate', ED, ws=WS_A,
+                           body={'target_project_id': target})
+    assert status == 200, answer
+    copy = answer['document']['document_id']
+    saved = world.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{v2}'})['Item']
+    copied = world.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{target}', 'sk': f'PROTOTYPE#{copy}'})['Item']
+    assert {'prototype_etag', prototype_pins.PIN_FORM_FIELD} <= set(saved)
+    assert {'prototype_etag', 'duplicated_from'} <= set(copied)
+    assert (sorted(set(saved) - EXPORTED - EXCLUDED), sorted(set(copied) - EXPORTED - EXCLUDED)) == ([], [])
 
 
 # ── A workspace pin form's public submit (3h-S7's submit part) ─────────────────────────────────────────────────────

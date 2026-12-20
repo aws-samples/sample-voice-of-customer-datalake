@@ -42,6 +42,32 @@ WRITERS: Final = frozenset({
     # 7.104.00: a product source's row (a link's and a claim's on the routes, a read's result on the assist twin).
     'lambda/shared/product_source_routes.py', 'lambda/shared/product_source_worker.py',
 })
+#: The writers some of whose project rows the scan cannot read (a row built in a helper and handed on by name, a
+#: field set through a spread, a constant or item assignment; 7.619.00), each with the run-time tests that run it and
+#: hold the fields of the rows they build to the lists. A writer the scan reads at all is in WRITERS too; one it reads
+#: nothing of (its rows all built so) is here only. A new such writer comes here with its test.
+RUN_TIME_TESTED_WRITERS: Final = {
+    'lambda/api/product_context.py': ('lambda/api/test/test_product_context_mutation.py',),
+    'lambda/api/projects.py': (
+        'lambda/api/test/test_persona_fields_classified.py', 'lambda/api/test/test_persona_grounding_routes.py',
+        'lambda/api/test/test_projects_mutation_2672_3893.py', 'lambda/api/test/test_prototype_routes_workspace.py',
+        'lambda/jobs/persona_generator/test/test_persona_feature_requests.py',
+        'lambda/api/test/test_projects_agent_features.py',
+    ),
+    'lambda/jobs/document_generator/handler.py': (
+        'lambda/jobs/document_generator/test/test_document_fields_classified.py',
+        'lambda/jobs/document_generator/test/test_prototype_build_workspace.py',
+    ),
+    'lambda/jobs/document_merger/handler.py': ('lambda/jobs/document_merger/test/test_merge_job_workspace.py',),
+    'lambda/jobs/persona_importer/handler.py': ('lambda/jobs/persona_importer/test/test_handler_mutation.py',),
+    'lambda/research/research_step_handler.py': ('lambda/research/test/test_research_step_handler_mutation.py',),
+    'lambda/shared/decision_records.py': ('lambda/shared/test/test_decision_records.py',),
+    'lambda/shared/product_source_worker.py': ('lambda/shared/test/test_product_source_fields_classified.py',),
+    'lambda/shared/product_sources.py': ('lambda/shared/test/test_product_source_fields_classified.py',),
+    'lambda/shared/prototype_versions.py': ('lambda/shared/test/test_prototype_row_fields_classified.py',),
+    'lambda/shared/validation_documents.py': ('lambda/api/test/test_project_validation_routes.py',),
+    'lambda/shared/voice_transcripts.py': ('lambda/shared/test/test_voice_transcripts.py',),
+}
 #: Modules that name a project's keys and write, but none of its own rows: each has its own export allowlist or none.
 NOT_PROJECT_ROW_WRITERS: Final = {
     'lambda/jobs/workspace_delete/sweeps.py': 'the hard delete: deletes, writes no project row',
@@ -125,6 +151,18 @@ def test_every_stored_project_attribute_is_classified():
     stored = {name for rel in WRITERS for name in _stored()[rel]
               if f'{rel}::{name}' not in not_attributes} | _persona_fields()
     assert sorted(stored - EXPORTED - EXCLUDED) == []
+
+
+def test_each_listed_writer_has_its_run_time_tests():
+    # A writer here is in WRITERS exactly when the scan reads it at all; a moved module, a missing test, or a listed
+    # test whose text does not hold its module's stem and both lists as words fails (a pointer to the test, not a
+    # proof of what it checks).
+    stored = set(_stored())
+    assert sorted(module for module in RUN_TIME_TESTED_WRITERS if (module in stored) != (module in WRITERS)) == []
+    pairs = sorted((module, test) for module, tests in RUN_TIME_TESTED_WRITERS.items() for test in tests)
+    assert sorted(path for pair in pairs for path in pair if not (CDK / path).is_file()) == []
+    assert [(module, test) for module, test in pairs if not {Path(module).stem, 'EXPORTED', 'EXCLUDED'} <= set(
+        re.findall(r'\w+', (CDK / test).read_text(encoding='utf-8')))] == []
 
 
 def test_no_attribute_is_both_exported_and_excluded_and_the_named_ones_are_excluded():

@@ -147,6 +147,19 @@ class TestCheapRefusalsStaySynchronous:
         assert (status, answer) == (400, {'success': False, 'error': error})
         assert world.jobs.scan()['Items'] == []
 
+    @pytest.mark.parametrize('path', ['documents/suggest-brief', 'prfaq-autofill', 'research/suggest-questions'])
+    @pytest.mark.parametrize(('filters', 'error'), [
+        ('all', 'filters must be an object'),
+        ({'sources': 'web'}, 'sources must be a list of strings, got str'),
+        ({'categories': ['app'] * 101}, 'categories must hold at most 100 entries'),
+    ])
+    def test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing(self, world, path, filters, error):
+        # 7.619.00: the wizard's filters, checked as a project's saved filters are; research questions had no check.
+        status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', {'filters': filters})
+
+        assert (status, answer) == (400, {'success': False, 'error': error})
+        assert world.jobs.scan()['Items'] == []
+
     @pytest.mark.parametrize(('path', 'target'), [
         ('documents/suggest-brief', 'projects.suggest_document_brief'),
         ('prfaq-autofill', 'projects.autofill_prfaq_questions'),

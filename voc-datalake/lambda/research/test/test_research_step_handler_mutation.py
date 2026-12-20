@@ -26,6 +26,7 @@ import pytest
 import research_step_handler as rsh
 from boto3.dynamodb.conditions import Key
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared.agentic_search import AgenticSearchOutcome
 from shared.derivation import build_derivation
 from shared.exceptions import ValidationError
@@ -661,6 +662,15 @@ class TestStepSave:
         # 7.618.00: as step_initialize read it; the join of a null raised here, after the paid steps.
         rsh.step_save(_save_event({'sources': None, 'categories': None, 'sentiments': None}), workspace=None)
         assert '**Filters:** Sources: All | Categories: All | Sentiments: All |' in _saved_item(saved)['content']
+
+    @pytest.mark.usefixtures('job_status')
+    def test_its_row_holds_only_fields_the_export_classifies(self, saved: MagicMock) -> None:
+        # 7.619.00: the report's row is built in a helper handed on by name and spreads its usage fields, which the
+        # static check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        rsh.step_save(_save_event({'question': 'Q'}, feedback_usage=USAGE_ALL_SEEN), workspace=None)
+        item = _saved_item(saved)
+        assert {'feedback_items_used', 'context_truncated', 'input_feedback_ids'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
 
     def test_title_question_and_derivation_come_from_the_event(self, saved: MagicMock,
                                                                job_status: MagicMock) -> None:

@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_null_selection_is_stored_as_all
-digest: 70bfe2e4bc00cf6260ba9a99c4e16d6e5765b551819c59572a08bba6af7c2cd4
+digest: e6d86d540391d5a73a6ef5bbec73daf60db1a52c5cbd1558cf307f474a3f2e8a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 0e0dec2a1
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: d127bfa7c
+tree: b604a50a75e1d099a2d48661a789a48b64819aa7
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ Returns None (line 294).
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -291,7 +291,7 @@
-         ValidationError: for a value that is no list, or a list holding anything but strings.
+@@ -301,7 +301,7 @@
+         ValidationError: for a value that is no list, a list holding anything but strings, or a list past a cap.
      """
      if value is None:
 -        return []
 +        return None  # voc-eval break
      if not isinstance(value, list):
          raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
-     if not all(isinstance(entry, str) for entry in value):
+     if len(value) > MAX_SELECTION_ENTRIES:
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py F  [100%]
-voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py:331: in test_a_null_selection_is_stored_as_all
+voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py:332: in test_a_null_selection_is_stored_as_all
 E   assert (None, None, None) == ([], [], [])
 E     
 E     At index 0 diff: None != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_null_selection_is_stored_as_all
-========================= 1 failed, 1 warning in 0.56s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
@@ -74,13 +74,13 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.618.00's (voc-mp-d's follow-ups, 12-19 23:40 to 12-20 04:27) at 0e0dec2a1 with 7.618.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

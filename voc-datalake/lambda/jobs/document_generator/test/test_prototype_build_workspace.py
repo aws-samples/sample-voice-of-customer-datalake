@@ -17,6 +17,7 @@ import pytest
 
 from jobs.document_generator import handler as H
 from jobs.document_generator.test.test_prototype_draft_mode import BUCKET, PROJECT, World, world
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.exceptions import ServiceError
 from shared.product_sources import product_doc_extracted_key
@@ -80,6 +81,26 @@ def _keys(world: World) -> list[str]:
 
 def test_the_build_work_takes_a_workspace():
     assert H._per_workspace_work({'doc_type': 'build_prototype'}) is True
+
+
+@pytest.mark.parametrize('revision', [False, True])
+def test_a_workspace_builds_row_holds_only_fields_the_export_classifies(build, revision):
+    """7.619.00: the build's row spreads its object's identity and names its pin form through a constant, which the
+    static check (jobs/workspace_export/test/test_project_fields.py) cannot read; both reached a workspace export as
+    ``unclassified:*``. Every field the stored row holds is EXPORTED or EXCLUDED."""
+    world, _lookups, _model = build
+    config: dict[str, Any] = {}
+    if revision:  # a feedback revision of a base A holds: the row also records what it revised and why
+        base = _twins(world, 'prototype', 'job_base', '', prototype_format='html')
+        world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, base, workspace=A),
+                            Body=b'<!DOCTYPE html><html><body>A base page</body></html>')
+        config = {'base_prototype_id': base, 'feedback': 'Make it bolder'}
+    _run(world, **config)
+    doc_id = versioned_document_id(PROJECT, 'prototype', BUILD_JOB)
+    row = world.projects.get_item(Key={'pk': project_pk(PROJECT, workspace=A), 'sk': f'PROTOTYPE#{doc_id}'})['Item']
+    assert {'prototype_etag', PIN_FORM_FIELD} <= set(row)
+    assert ({'revised_from_id', 'revision_feedback'} <= set(row)) is revision
+    assert sorted(set(row) - EXPORTED - EXCLUDED) == []
 
 
 def test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys(build):

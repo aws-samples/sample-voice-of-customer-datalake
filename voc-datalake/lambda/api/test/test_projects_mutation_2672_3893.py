@@ -44,6 +44,7 @@ from botocore.exceptions import ClientError
 from projects_mutation_fixtures import PERSONA_SECTIONS
 
 import projects
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import aws, project_access, project_writes
 from shared.avatar_failure import AvatarGenerationFailed
 from shared.exceptions import (
@@ -250,6 +251,21 @@ class TestDuplicateDocument:
                 pytest.raises(NotFoundError) as exc:
             projects.duplicate_document('src', 'd1', 'dst', workspace=None)
         assert str(exc.value) == 'Document not found'
+
+    @pytest.mark.parametrize('sk', ['DOC#d1', 'PRD#d1'])
+    def test_what_a_copy_writes_holds_only_fields_the_export_classifies(self, table, sk):
+        # 7.619.00: duplicate_document builds its row from the source's through variables the static check
+        # (jobs/workspace_export/test/test_project_fields.py) cannot read. A DOC# copy's row is what it puts; a PRD
+        # copy's is the fields it hands its version series (persist_versioned_document adds its own, which that check
+        # reads).
+        table.get_item.return_value = {'Item': _source(sk)}
+        with patch.object(projects, '_find_document', return_value={'sk': sk}), \
+                patch.object(projects, 'persist_versioned_document', return_value={'document_id': 'new'}) as persist, \
+                patch.object(projects, 'put_project_item_and_increment') as put:
+            projects.duplicate_document('src', 'd1', 'dst', workspace=None)
+        row = put.call_args.args[2] if sk.startswith('DOC#') else persist.call_args.args[5]
+        assert 'duplicated_from' in row
+        assert sorted(set(row) - EXPORTED - EXCLUDED) == []
 
     def test_a_custom_copy_drops_identity_fields_and_derives_its_id(self, table):
         table.get_item.return_value = {'Item': _source('DOC#d1')}
@@ -730,6 +746,28 @@ class TestRunResearch:
             'What are the main customer pain points?',
             'Sources: All | Categories: All | Sentiments: All | Days: 30 | Date basis: imported',
         )
+
+    def test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read(self, research_env):
+        # 7.619.00: a project saved before its filters were checked may hold any value; the swap checks it.
+        research_env['project'].return_value = {'project': {'filters': {'sources': 'app'}}}
+        with pytest.raises(ValidationError) as refusal:
+            projects.run_research('p1', {}, category_scope=None, workspace=None)
+        assert refusal.value.message == "This project's saved filters: sources must be a list of strings, got str"
+        research_env['query'].assert_not_called()
+
+    def test_a_saved_null_list_reads_all(self, research_env):
+        research_env['project'].return_value = {'project': {'filters': {'sources': None, 'days': 7}}}
+        projects.run_research('p1', {}, category_scope=None, workspace=None)
+        assert research_env['query'].call_args.args[0]['sources'] == []
+
+    def test_its_row_holds_only_fields_the_export_classifies(self, research_env):
+        # 7.619.00: the fallback's row spreads its feedback fields (the skipped feature requests' flag under a constant
+        # among them) into a helper handed on by name, which the static check
+        # (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        projects.run_research('p1', {'include_feature_requests': True}, category_scope=None, workspace=None)
+        item = research_env['put'].call_args.args[2]
+        assert {'feature_requests_skipped', 'input_feedback_ids', 'feedback_count'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
 
     @pytest.mark.parametrize(('length', 'title'), [
         # 50 fits whole; 51 is clipped for reading (shared.text_clip): the ellipsis counts towards the 50.

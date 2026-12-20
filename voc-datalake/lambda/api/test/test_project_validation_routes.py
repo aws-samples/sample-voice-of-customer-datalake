@@ -13,6 +13,7 @@ import pytest
 from moto import mock_aws
 from prototype_pins_fixtures import call_projects_api
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import forms_v2 as fv2
 from shared import project_validation as pv
 from shared import project_validation_routes as routes
@@ -406,6 +407,43 @@ class TestSyntheticAndReal:
             result = routes._report_work({'project_id': PROJECT, 'actor': {'sub': 'x', 'kind': 'user'},
                                           'category_scope': {'all': False, 'categories': ['other']}}, None)
         assert tables.document(result['document_id'])['report']['responses'] == 0
+
+
+def test_every_validate_documents_row_holds_only_fields_the_export_classifies(call, tables):
+    """7.619.00: shared/validation_documents.py ``create_document`` spreads its caller's fields into the row, which
+    the static check (jobs/workspace_export/test/test_project_fields.py) cannot read. A hand-written and an AI plan, a
+    synthetic run and a report, each through its own route or work: every field each stored row holds is EXPORTED or
+    EXCLUDED."""
+    [criterion] = _criteria(tables, 'Quick')
+    tables.add_prototype()
+    tables.add_persona('persona_1', 'Ana')
+    tables.add_persona('persona_2', 'Ben')
+    assert call(EDITOR, 'POST', f'{BASE}/plan', {'mode': 'blank'})[0] == 201
+    plan = json.dumps({'guide': [{'criterion_id': criterion['id'], 'questions': ['How did you look?'] * 5,
+                                  'probes': [{'persona_id': 'persona_1', 'probe': 'And monthly?'}]}],
+                       'tasks': [{'text': 'Find the March invoice', 'success': 'It opens'}]})
+    with patch('shared.validation_ai.converse', return_value=plan):
+        routes._plan_work({'project_id': PROJECT, 'prototype_document_id': DOC, 'persona_ids': ['persona_1'],
+                           'actor': {'sub': 'editor-sub', 'kind': 'user'}, 'methodology': {'step': 'validation'}},
+                          None)
+    call(EDITOR, 'PUT', f'{BASE}/form', {'tasks': [{'text': 'Pay'}], 'open': True})
+    task = tables.block()['tasks'][0]
+    assert call(EDITOR, 'POST', f'{BASE}/synthetic', {})[0] == 202
+    reply = json.dumps({'tasks': [{'id': task['id'], 'outcome': 'completed', 'note': 'Easy'}],
+                        'criteria': [{'id': criterion['id'], 'rating': 5, 'note': 'Yes'}], 'summary': 'Fine'})
+    with patch('shared.validation_ai.converse', side_effect=[reply, 'not json']):
+        routes._synthetic_work({**call.started.args[2], 'actor': {'sub': 'editor-sub', 'kind': 'user'}}, None)
+    for index in range(5):
+        _answer(tables, f'f{index}', {f'q_vt_{task["id"]}': {'code': 'yes'}, f'q_vc_{criterion["id"]}': 5},
+                f'2026-11-20T1{index}:00:00Z')
+    assert call(EDITOR, 'POST', f'{BASE}/report', {})[0] == 202
+    with patch('shared.validation_ai.converse', side_effect=_restating_model):
+        routes._report_work({**call.started.args[2], 'actor': {'sub': 'editor-sub', 'kind': 'user'}}, None)
+    rows = [row for row in tables.projects.scan()['Items'] if str(row['sk']).startswith('DOC#')]
+    assert sorted(row['document_type'] for row in rows) == [
+        'validation_plan', 'validation_plan', 'validation_report', 'validation_run']
+    assert {row['document_id']: sorted(set(row) - EXPORTED - EXCLUDED) for row in rows} == {
+        row['document_id']: [] for row in rows}
 
 
 def test_a_synthetic_run_is_never_edited_through_the_generic_document_routes():
