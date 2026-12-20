@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_after_the_move_defaults_header_acts_in_default
-digest: 7a9c0ba5771e5e19c3ea9502430176e7a433caa8d9d2bb2908bf11814effcde3
+digest: 0597707d528bc4e0ec00b7df0e0d7725a0564f3b299954470a3504763965fc51
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 2f3f88774a5a5b7d445ebcc94decbb8d3e8bf17c
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The freeze middleware drops opened_in, so after the move every engineering write
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -415,8 +415,7 @@
+@@ -480,8 +480,7 @@
          # goes on; with a header only a route moved even with one is refused (route split, slice A), but an
          # engineering route with the engineering scope's own header once that scope is default's id (3g3-c slice 3a).
          route_class = deployment_freeze_routes.class_of(route)
@@ -59,7 +59,7 @@ E
 E     At index 0 diff: 409 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_after_the_move_defaults_header_acts_in_default
-========================= 1 failed, 1 warning in 0.39s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -69,22 +69,20 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +93,4 @@ voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090, tree 2f3f8877), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

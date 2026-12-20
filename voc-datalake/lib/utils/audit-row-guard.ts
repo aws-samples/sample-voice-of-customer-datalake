@@ -112,9 +112,11 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   { table: 'aggregatesTable', rolePathSuffix: '/RetentionWorker/RetentionRole' },
   // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies;
   // since 7.122.00 a change of a scope's default PII policy (PUT /settings/sources, in the row's transaction): the
-  // deployment's AUDIT#source_default and a workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern).
+  // deployment's AUDIT#source_default and a workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern);
+  // since 7.618.00 an admin's Check again of the models (POST /settings/model/check, AUDIT#model_check).
   { table: 'aggregatesTable', rolePathSuffix: '/SettingsLambdaRole',
-    partitionKey: ['AUDIT#delete', 'AUDIT#source_default', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#source_default`] },
+    partitionKey: ['AUDIT#delete', 'AUDIT#source_default', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#source_default`,
+      'AUDIT#model_check'] },
   // The users API: a grant or revoke of the platform-admins group (AUDIT#platform-admins, lambda/api/users_handler.py).
   // The feedback forms (7.55.00): a deployment form's delete (AUDIT#delete, lambda/api/feedback_form_handler.py through
   // shared/delete_audit.py record_delete_once; a workspace form's goes to voc-workspaces, below).

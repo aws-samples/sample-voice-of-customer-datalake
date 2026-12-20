@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_under_the_freeze_defaults_header_is_refused_too
-digest: 7a9c0ba5771e5e19c3ea9502430176e7a433caa8d9d2bb2908bf11814effcde3
+digest: 0597707d528bc4e0ec00b7df0e0d7725a0564f3b299954470a3504763965fc51
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,20 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An engineering route opened in default skips the freeze.
+Default's header under the freeze is answered with another refusal than the freeze's.
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
---- a/voc-datalake/lambda/shared/api.py
-+++ b/voc-datalake/lambda/shared/api.py
-@@ -414,6 +414,8 @@
-         # write naming no workspace and a route that ignores the header answer a non-retryable 409, a shared route
-         # goes on; with a header only a route moved even with one is refused (route split, slice A), but an
-         # engineering route with the engineering scope's own header once that scope is default's id (3g3-c slice 3a).
-+        if workspace is not None and deployment_freeze_routes.opened_in(route, workspace):  # voc-eval break
-+            return next_middleware(app)
-         route_class = deployment_freeze_routes.class_of(route)
-         if workspace is not None and (route_class != deployment_freeze.ROUTE_MOVED_EVEN
-                                       or deployment_freeze_routes.opened_in(route, workspace)):
+diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
+--- a/voc-datalake/lambda/shared/deployment_freeze.py
++++ b/voc-datalake/lambda/shared/deployment_freeze.py
+@@ -120,7 +120,7 @@
+ #: How long a refused writer is asked to wait (``Retry-After``), in seconds: twice the cache.
+ DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS: Final = 60
+ #: The refusal's machine-readable word (LOCKSTEP with lambda/stream/src/assistant/runtime/deployment-freeze.ts).
+-DEPLOYMENT_MOVING_CODE: Final = 'deployment_moving'
++DEPLOYMENT_MOVING_CODE: Final = 'voc-eval'  # voc-eval break
+ #: Its sentence (LOCKSTEP with the stream's).
+ DEPLOYMENT_MOVING_MESSAGE: Final = 'This deployment is moving into its workspace; please try again shortly.'
 ```
 
 ## Red
@@ -53,34 +52,35 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py F  [100%]
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py:101: in test_under_the_freeze_defaults_header_is_refused_too
-E   KeyError: 'code'
+E   AssertionError: assert (503, 'voc-eval', []) == (503, 'deployment_moving', [])
+E     
+E     At index 1 diff: 'voc-eval' != 'deployment_moving'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_under_the_freeze_defaults_header_is_refused_too
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
 
-After `api.py` was copied back and compared byte-identical:
+After `deployment_freeze.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
 
 ## Reasons
 
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3 (as 7.602.00), on this same break, red by the KeyError on the test's own assert line (the train 20 rule).
+- **Judged again** by voc-eval/248 at 0e0dec2a1 with 7.618.00's tree: 7.618.00's hand-overs moved this test's file or a module it reads, and its earlier break no longer reaches its assertion, so the same rule is broken where the code now stands.

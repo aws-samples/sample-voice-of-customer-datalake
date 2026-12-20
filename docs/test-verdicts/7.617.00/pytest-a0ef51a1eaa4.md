@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/shared/test/test_requested_days.py::test_a_whole_number_is_bounded_and_absent_is_the_default[an-int]
-digest: 832b993b57e9ae94e5b617de26b491c0d26c79372b47a2591f8ac4eec58cd8c4
+digest: cc69bc453dce35f9fbe83e0496343b4fb5d3ff75ec8c6e5c44e883a960954bc5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -36,8 +36,8 @@ A whole number is read as the default.
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -141,7 +141,7 @@
-     if isinstance(value, float) and value.is_integer():
+@@ -157,7 +157,7 @@
+     if isinstance(value, float) and value.is_integer() and 0 <= value <= _WINDOW_MAX:
          return validate_days(int(value), default=default)
      if isinstance(value, int | str) and _whole_number(value):
 -        return validate_days(value, default=default)
@@ -50,11 +50,11 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_requested_days.py F                 [100%]
-voc-datalake/lambda/shared/test/test_requested_days.py:16: in test_a_whole_number_is_bounded_and_absent_is_the_default
+voc-datalake/lambda/shared/test/test_requested_days.py:20: in test_a_whole_number_is_bounded_and_absent_is_the_default
 E   assert 30 == 45
 E    +  where 30 = validate_requested_days(45, default=30)
 FAILED voc-datalake/lambda/shared/test/test_requested_days.py::test_a_whole_number_is_bounded_and_absent_is_the_default[an-int]
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 1.08s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_requested_days.py .                 [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_requested_days.py .                 [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_requested_days.py .                 [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_requested_days.py .                 [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.617.00's (voc-mp-d's follow-ups, 12-19 21:13) at 243444ff4 with 7.617.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

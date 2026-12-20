@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-digest: 3f4174d738a77a142e960a3efbaac56faf9c15ef68dcaee52e4dbafbbad1cb7b
+digest: cd84cdec4cfe39f28b491825c08d12b262eb7e69548bda42a9c0ce1ac46393c3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -55,10 +55,10 @@ collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py F [100%]
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py:67: in test_a_workspaces_extract_job_runs_in_its_workspace
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +  where None = <shared.jobs.JobContext object at 0xe8d9b1c95d30>.workspace
+E    +  where None = <shared.jobs.JobContext object at 0xf936ce445be0>.workspace
 E    +  and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -68,13 +68,13 @@ After `jobs.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
@@ -97,3 +97,4 @@ voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.p
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8), for its own evaluator, voc-eval3: train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -326,20 +326,21 @@ def _kind(agent: Mapping[str, Any]) -> str | None:
 def _engineering_feedback(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context,
                           kind: str) -> eng_runs.Feedback:
     """The reviews of the agent's kind an engineering run of ``trigger`` carries: since the agent's cursor (a
-    schedule), or within the threshold's window."""
+    schedule), or within the threshold's window; in the pass's own keys (7.618.00), as the threshold's counters are."""
     if trigger.get('kind') == store.TRIGGER_THRESHOLD:
         days = int(store.plain(trigger.get('window_days')) or 7)
         since = ctx.now - timedelta(days=days)
     else:
         since = _since_cursor(agent.get('last_run_cursor'), ctx.now)
     count, items = walk_reviews(ctx.feedback_table, agent.get('scope') or {}, since, ctx.now,
-                                eng_runs.MAX_FEEDBACK_IDS, feedback_type=kind)
+                                eng_runs.MAX_FEEDBACK_IDS, feedback_type=kind, workspace=ctx.workspace)
     return eng_runs.feedback_of(items, count)
 
 
 def _new_reviews_due(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context,
                      decision: Decision) -> dict[str, Any] | None:
-    """``new_reviews``: in-scope reviews since the cursor (an engineering agent: of its kind, with their ids)."""
+    """``new_reviews``: in-scope reviews since the cursor (an engineering agent: of its kind, with their ids), in the
+    pass's own keys (7.618.00: an engineering agent's too)."""
     needed, of_kind = int(store.plain(trigger.get('min_new')) or 1), _kind(agent)
     if of_kind is None:
         found = count_new_reviews(ctx.feedback_table, agent.get('scope') or {}, agent.get('last_run_cursor'),
@@ -347,7 +348,7 @@ def _new_reviews_due(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: 
         return {'new_reviews': found} if found >= needed else None
     found, items = walk_reviews(ctx.feedback_table, agent.get('scope') or {},
                                 _since_cursor(agent.get('last_run_cursor'), ctx.now), ctx.now, needed,
-                                feedback_type=of_kind)
+                                feedback_type=of_kind, workspace=ctx.workspace)
     if found < needed:
         return None
     if decision.trigger is None:
@@ -679,7 +680,9 @@ def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, 
     is never rested, since its agent's write may not have landed when the tick listed them). A workspace that is not
     active (a delete under way) is skipped before its pass, counted ``workspaces_not_active``: no listing, no lock healed,
     its row neither rested nor released (the delete releases it). Out of time before a workspace, the tick stops there
-    and the next starts there; one workspace's failure is logged and counted, and the others' still wake."""
+    and the next starts there; (7.618.00) out of time inside a workspace's pass (``ScopePass.cut_short``), the same, at
+    that workspace, never after it, so under steady load a workspace cut short is not sent to the end of the order each
+    time. One workspace's failure is logged and counted, and the others' still wake."""
     rows, cursor = agents_on.listed(table)
     if len(rows) > agents_on.MAX_LISTED:
         logger.warning('Agent heartbeat: more workspaces with an agent on than one tick reads',
@@ -699,14 +702,27 @@ def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, 
             if not is_live_workspace(ws, WORKSPACE_STATUS_UNREAD):
                 outcomes['workspaces_not_active'] = outcomes.get('workspaces_not_active', 0) + 1
                 continue
-            on = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes, moved=False)
-            if on == 0 and _settled(since, now):
+            passed = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes, moved=False)
+            if passed.cut_short:
+                agents_on.save_cursor(table, ws)
+                outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
+                return
+            if passed.on == 0 and _settled(since, now):
                 agents_on.rest_if_unchanged(table, ws, since, now.isoformat())
         except (ApiError, ClientError, BotoCoreError):
             logger.exception("Agent heartbeat failed for one workspace's pass", extra={'workspace_id': ws})
             outcomes['error'] = outcomes.get('error', 0) + 1
     if cursor is not None:
         agents_on.save_cursor(table, None)
+
+
+@dataclass(frozen=True)
+class ScopePass:
+    """One scope's pass (``_tick_scope``): how many of its agents are on, and (7.618.00) whether the tick ran out of
+    time inside it, an agent of it left for the next tick."""
+
+    on: int
+    cut_short: bool = False
 
 
 def _settled(since: str, now: datetime) -> bool:
@@ -721,9 +737,10 @@ MOVED_TO_DEFAULT: Final = 'moved_to_default'
 
 
 def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
-                outcomes: dict[str, int], *, moved: bool) -> int:
+                outcomes: dict[str, int], *, moved: bool) -> ScopePass:
     """One scope's pass of the tick: its agents (one listing Query), its categories, each eligible agent's tick in
-    it; how many of its agents are on (``_eligible``: the registry's walk drops a workspace with none). ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:
+    it; how many of its agents are on (``_eligible``: the registry's walk drops a workspace with none), and whether the
+    tick ran out of time inside it (the registry's walk starts the next tick there). ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:
     its general agents count ``moved_to_default`` (their runs are default's copies', never run twice) and its
     engineering agents ``engineering_in_default`` (3g3-c slice 3: default's pass runs them, its triage gate and its
     disabled agents' lock heal with it)."""
@@ -734,7 +751,7 @@ def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceSco
                   triage_connections=(issues.triage_connections(agents) if _engineering_agents_here(workspace)
                                       else frozenset()),
                   workspace=workspace)
-    on = 0
+    on, cut_short = 0, False
     for agent in agents:
         if not _eligible(agent):
             if _engineering_agents_here(workspace):
@@ -746,6 +763,7 @@ def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceSco
             continue
         if context.get_remaining_time_in_millis() < TIME_RESERVE_MS:
             outcomes['out_of_time'] = outcomes.get('out_of_time', 0) + 1
+            cut_short = True
             continue
         try:
             outcome = process_agent(table, agent, ctx)
@@ -757,7 +775,7 @@ def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceSco
             logger.exception('Agent heartbeat failed for one agent', extra={'agent_id': agent.get('agent_id')})
             outcome = 'error'
         outcomes[outcome] = outcomes.get(outcome, 0) + 1
-    return on
+    return ScopePass(on, cut_short)
 
 
 def _table(name: str) -> Any:

@@ -50,6 +50,7 @@ from shared import (
     lineage_owed,
     model_agreements,
     model_capacity,
+    model_check,
     onboarding,
     reference_urls,
     reprocess_jobs,
@@ -60,6 +61,7 @@ from shared import (
 from shared import email_intake_settings as inbox
 from shared.api import (
     ALL_TIME_DAYS,
+    DAYS_NOT_AN_INTEGER_MESSAGE,
     MAX_FEEDBACK_WINDOW_DAYS,
     api_handler,
     create_api_resolver,
@@ -465,6 +467,65 @@ def get_model_capacity():
     require_admin(app.current_event.raw_event)
     models = model_agreements.with_access(model_capacity.capacity_overview())
     return {'models': models, 'image': image_model_status.image_capacity()}
+
+
+#: The deployment's audit partition of an admin's Check again (7.618.00; lib/utils/audit-row-guard.ts names it the
+#: settings role's).
+MODEL_CHECK_AUDIT_PK: Final = 'AUDIT#model_check'
+MODEL_CHECK_AUDIT_KIND: Final = 'model_check.start'
+#: Each outcome of a Check again: its status code and what the caller is told.
+_MODEL_CHECK_ANSWERS: Final = {
+    model_check.STARTED: (202, None),
+    model_check.UNDER_WAY: (409, 'A model check is under way: look again in a minute.'),
+    model_check.NOT_STARTED: (503, 'The model check could not be started: try again in a minute.'),
+}
+
+
+def _model_check_invoke(payload: dict[str, Any]) -> object:
+    """Hand the check to the settings worker twin (shared/model_check.py ``CHECK_ACTION``)."""
+    return invoke_lambda_async(os.environ.get('ASSIST_WORKER_FUNCTION', ''), payload)
+
+
+@app.get("/settings/model/check")
+@tracer.capture_method
+def get_model_check():
+    """Which models this deployment can call (shared/model_check.py): the stored check, each model with its verdict in
+    words, and whether one is under way. A stale check starts a new one (none yet, another release's, one of other
+    models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
+    reader logged as its starter; the answer is the stored one meanwhile. Admin-only."""
+    require_admin(app.current_event.raw_event)
+    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
+    now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
+    check, started = model_check.start_if_stale(
+        _configured_table(), now=now, release=model_check.release_now(), by=by, invoke=_model_check_invoke,
+        offered_ids=frozenset(order))
+    answer = model_check.view(check, now=now, order=order)
+    answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
+    return answer
+
+
+@app.post("/settings/model/check")
+@tracer.capture_method
+def start_model_check():
+    """An admin's Check again: start the model check now (202), or say one is under way (409) or could not start (503).
+    Each ask is recorded in ``AUDIT#model_check`` (who, when, the release, the outcome), a start's before the check is
+    handed over (shared/model_check.py ``start``: a record that fails starts nothing). Admin-only."""
+    event = app.current_event.raw_event
+    require_admin(event)
+    table = _configured_table()
+    actor = actor_from_event(event, admin=True)
+    release = model_check.release_now()
+
+    def record(outcome: str) -> None:
+        at = now_iso()
+        put_new_audit_row(table, {'pk': MODEL_CHECK_AUDIT_PK, 'sk': audit_sort_key(at), 'kind': MODEL_CHECK_AUDIT_KIND,
+                                  'outcome': outcome, 'actor': actor, 'release': release, 'at': at})
+
+    outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
+                                invoke=_model_check_invoke, record=record)
+    status, reason = _MODEL_CHECK_ANSWERS[outcome]
+    return Response(status_code=status, content_type=content_types.APPLICATION_JSON,
+                    body=json.dumps({'status': outcome, **({'reason': reason} if reason else {})}))
 
 
 def _deployment_default_model() -> str | None:
@@ -1112,7 +1173,7 @@ def _reprocess_days(value: object) -> int:
     """``days`` must be an explicit integer 0-9999 (0 = all time): a missing or
     coerced value would silently pick how much billed work to start."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError('days must be an integer (0 = all time)')
+        raise ValidationError(DAYS_NOT_AN_INTEGER_MESSAGE)
     if not ALL_TIME_DAYS <= value <= MAX_FEEDBACK_WINDOW_DAYS:
         raise ValidationError(f'days must be between {ALL_TIME_DAYS} and {MAX_FEEDBACK_WINDOW_DAYS}')
     return value
@@ -3091,6 +3152,8 @@ def lambda_handler(event: dict, context: Any) -> dict:
         return assist_jobs.run(event, ASSIST_WORK)
     if is_action_event(event, model_capacity.REFRESH_ACTION):
         return model_capacity.run_refresh_event()
+    if is_action_event(event, model_check.CHECK_ACTION):
+        return model_check.run_check_event(event, _configured_table())
     if is_action_event(event, image_model_quota.REFRESH_ACTION):
         return image_model_quota.run_refresh_event(event)
     if is_action_event(event, DESIGN_REFRESH_ACTION):

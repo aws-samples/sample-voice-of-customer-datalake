@@ -278,7 +278,7 @@ RESEARCH_DEFAULTS = {
     'question': 'What are the main customer pain points?', 'title': '', 'sources': [],
     'categories': [], 'sentiments': [], 'days': 30, 'date_basis': 'imported',
     'selected_persona_ids': [], 'selected_document_ids': [], 'response_language': None,
-    'use_web_search': True, **NO_FEATURE_REQUESTS, 'filters': {}, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
+    'use_web_search': True, **NO_FEATURE_REQUESTS, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
 }
 RESEARCH_BODY = {
     'question': 'Why churn?', 'title': 'Churn', 'sources': ['web'], 'categories': ['app'],
@@ -307,8 +307,28 @@ class TestTheResearchJob:
         monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
         world.call('POST', '/projects/p1/research', body=RESEARCH_BODY)
         assert world.create_job.call_args.args[3] == {
-            **RESEARCH_BODY, **NO_FEATURE_REQUESTS, 'filters': RESEARCH_BODY, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
+            **RESEARCH_BODY, **NO_FEATURE_REQUESTS, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
         }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('sources', 'web', 'sources must be a list of strings, got str'),
+        ('categories', {'app': True}, 'categories must be a list of strings, got dict'),
+        ('sentiments', ['negative', 3], 'sentiments must be a list of strings'),
+    ])
+    def test_a_selection_that_is_no_list_of_strings_is_a_400_before_any_job(self, world, monkeypatch, field, sent,
+                                                                           message):
+        # 7.618.00: checked at the route, so no job row, execution or fallback run starts.
+        monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
+        status, body, _ = world.call('POST', '/projects/p1/research', body={field: sent})
+        assert (status, body['error']) == (400, message)
+        world.create_job.assert_not_called()
+        world.sfn.start_execution.assert_not_called()
+
+    def test_a_null_selection_is_stored_as_all(self, world, monkeypatch):
+        monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
+        world.call('POST', '/projects/p1/research', body={'sources': None, 'categories': None, 'sentiments': None})
+        stored = world.create_job.call_args.args[3]
+        assert (stored['sources'], stored['categories'], stored['sentiments']) == ([], [], [])
 
     def test_a_truthy_non_boolean_web_search_stays_off(self, world, monkeypatch):
         monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
@@ -341,8 +361,17 @@ class TestTheResearchJob:
         # The run's own answer, plus the methodology block every research start answers.
         assert {k: v for k, v in body.items() if k != 'methodology'} == {'success': True, 'inline': 1}
         assert body['methodology']['step'] == 'research'
-        run.assert_called_once_with('p1', {'question': 'Q'}, category_scope=SCOPE_CONFIG, workspace=None)
+        # Given the checked lists and the stored window, as the recorded job holds them (7.618.00).
+        run.assert_called_once_with('p1', {'question': 'Q', 'sources': [], 'categories': [], 'sentiments': [],
+                                           'days': 30}, category_scope=SCOPE_CONFIG, workspace=None)
         world.boto_client.assert_not_called()
+
+    def test_without_a_state_machine_the_fallback_is_given_the_checked_lists(self, world):
+        # A null is all, as stored, never the body's own null (7.618.00).
+        with patch.object(projects_handler, 'run_research', return_value={'success': True}) as run:
+            world.call('POST', '/projects/p1/research', body={'sources': None, 'categories': ['app']})
+        handed = run.call_args.args[1]
+        assert (handed['sources'], handed['categories'], handed['sentiments']) == ([], ['app'], [])
 
 
 class TestTheDocumentJob:

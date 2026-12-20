@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { cmkTableReadWriteKms, grantActions, GrantStatementSchema, kmsGrants, type GrantStatement } from '../test-support/exact-grant-statements';
 import { byCodeUnit } from './compare';
-import { applyExactGrants } from './exact-grants';
+import { applyExactGrants, EXACT_ACTIONS } from './exact-grants';
 
 const env = { account: '111111111111', region: 'us-east-1' };
 
@@ -73,6 +73,26 @@ describe('applyExactGrants', () => {
     ]));
     expect(JSON.stringify(list)).not.toContain('/index/*');
     expect(allActions(list).filter((action) => action.includes('*'))).toStrictEqual([]);
+  });
+
+  it('a grant CDK moves to the role\'s overflow policy at synthesis keeps its exact actions (7.618.00)', () => {
+    // A role past IAM's inline size: CDK's own aspect splits its default policy at synthesis, after applyExactGrants,
+    // into `<role>/OverflowPolicy<n>` managed policies. The CMK grant comes last, so it is the one moved.
+    const { app, consumer, table, fn } = fixture();
+    const job = fn(consumer, 'Big');
+    for (let n = 0; n < 60; n += 1) {
+      job.addToRolePolicy(new iam.PolicyStatement({ actions: [`dynamodb:GetItem`],
+        resources: [`arn:aws:dynamodb:us-east-1:111111111111:table/t${n}-${'x'.repeat(150)}`],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`P${n}#*`] } } }));
+    }
+    table.grantReadWriteData(job);
+    applyExactGrants(app);
+    const managed = PoliciesSchema.parse(Template.fromStack(consumer).findResources('AWS::IAM::ManagedPolicy'));
+    const overflow = Object.entries(managed).filter(([id]) => /^BigServiceRoleOverflowPolicy\d+/.test(id))
+      .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement);
+    expect(overflow.some((statement) => actionsOf(statement).some((action) => action.startsWith('kms:')))).toBe(true);
+    expect(allActions(overflow).filter((action) => Object.hasOwn(EXACT_ACTIONS, action))).toStrictEqual([]);
+    expect(kmsGrants(overflow)).toStrictEqual(cmkTableReadWriteKms('us-east-1'));
   });
 
   it('a raw-bucket read grant: GetObject and ListBucket only, KMS Decrypt', () => {

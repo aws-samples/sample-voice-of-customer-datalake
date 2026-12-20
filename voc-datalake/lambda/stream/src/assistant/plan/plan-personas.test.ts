@@ -129,6 +129,21 @@ describe('propose_plan', () => {
   });
 });
 
+describe('a direct generate_document call', () => {
+  const base = { project_id: 'p1', doc_type: 'prfaq', title: 'T', feature_idea: 'I' };
+
+  it("drops the model's all_personas before its card", () => {
+    const validation = clientToolLookup(fakeDeps())('generate_document').validate(
+      { ...base, all_personas: true, persona_ids: [] }, fakeContext('home', {}, { isAdmin: true }));
+    expect(validation.ok ? validation.args : validation.error).toStrictEqual({ ...base, persona_ids: [] });
+  });
+
+  it("keeps the flag in a plan step's arguments, which propose_plan approved", () => {
+    const schema = clientToolLookup(fakeDeps())('generate_document').argsSchema;
+    expect(schema?.parse({ ...base, all_personas: true })).toMatchObject({ all_personas: true });
+  });
+});
+
 describe('generate_document requests', () => {
   it('all_personas turns personas on with none named; named ids are the selection', () => {
     const base = { project_id: 'p1', doc_type: 'prfaq', title: 'T', feature_idea: 'I' };

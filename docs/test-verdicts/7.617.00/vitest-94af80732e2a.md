@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/stream/src/assistant/plan/plan-personas.test.ts::withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet)
-digest: cc3a069dd0efc73fb50d9fab7e4cad258e7694346cec754198e3f9f29eb12c1c
+digest: 6d74cd5e1b0f24e0bb61eeaea5791a496f2fa48293cab789c72b158f0456ab63
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/plan/plan-personas.ts b/vo
 ```
      × a document not after the personas' wait is unchanged (the personas are not made yet) 8ms
  Test Files  1 failed (1)
-      Tests  1 failed | 14 skipped (15)
+      Tests  1 failed | 16 skipped (17)
  FAIL  src/assistant/plan/plan-personas.test.ts > withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet)
 AssertionError: expected true to be undefined
 - Expected:
@@ -64,21 +64,21 @@ AssertionError: expected true to be undefined
 After `plan-personas.ts` was copied back and compared byte-identical, three runs:
 
 ```
+ ✓ src/assistant/plan/plan-personas.test.ts > withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 16 skipped (17)
+```
+
+```
  ✓ src/assistant/plan/plan-personas.test.ts > withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ```
  ✓ src/assistant/plan/plan-personas.test.ts > withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet) 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
-```
-
-```
- ✓ src/assistant/plan/plan-personas.test.ts > withPlanPersonas > a document not after the personas' wait is unchanged (the personas are not made yet) 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ After `plan-personas.ts` was copied back and compared byte-identical, three runs
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.617.00's (voc-mp-d's O7, 12-19 14:31, with its 16:55 clone fix) at 243444ff4 with 7.617.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

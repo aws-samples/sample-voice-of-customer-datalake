@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
+import { withoutFlag } from '../../plan/plan-personas.js';
 import { GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
@@ -235,6 +236,8 @@ const generateDocument = defineClientTool({
     sources: sourceListSchema.optional(),
   }).strict(),
   summarize: (args) => `Generate a ${args.doc_type === 'prd' ? 'PRD' : 'PR/FAQ'} ${q(args.title)} in project ${args.project_id}.`,
+  // `all_personas` is propose_plan's alone (plan/plan-personas.ts): a direct call's is dropped before its card.
+  direct: withoutFlag,
 });
 
 const generatePersonas = defineClientTool({

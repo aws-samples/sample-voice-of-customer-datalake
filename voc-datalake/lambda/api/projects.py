@@ -30,7 +30,7 @@ from shared import (
     persona_save,
     project_access,
 )
-from shared.api import MAX_PERSONAS_PER_GENERATION, validate_days
+from shared.api import FEEDBACK_REQUEST_DAYS, MAX_PERSONAS_PER_GENERATION, RESEARCH_FEEDBACK_DAYS, validate_days
 from shared.avatar import (
     avatar_key_from_uri,
     delete_superseded_avatars,
@@ -950,13 +950,13 @@ def feedback_filters_from_body(body: dict) -> dict:
     """The feedback-selection filters a research / persona request carries.
 
     ``sources``/``categories``/``sentiments`` default to "all" (empty lists) and
-    ``days`` is validated with a 30-day default. Routes add their own extra fields.
+    ``days`` is validated with ``FEEDBACK_REQUEST_DAYS`` (30) as its default. Routes add their own extra fields.
     """
     return {
         'sources': body.get('sources', []),
         'categories': body.get('categories', []),
         'sentiments': body.get('sentiments', []),
-        'days': validate_days(body.get('days'), default=30),
+        'days': validate_days(body.get('days'), default=FEEDBACK_REQUEST_DAYS),
     }
 
 
@@ -1936,7 +1936,7 @@ def ensure_research_feedback(research_config: dict, *, workspace: WorkspaceScope
         'sources': research_config.get('sources', []),
         'categories': research_config.get('categories', []),
         'sentiments': research_config.get('sentiments', []),
-        'days': research_config.get('days', 30),
+        'days': research_config.get('days', RESEARCH_FEEDBACK_DAYS),
         'date_basis': validate_date_basis(research_config.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: research_config.get(category_access.SCOPE_CONFIG_KEY),
     }
@@ -4347,9 +4347,10 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None,
     # Step Functions path already honours it (#258).
     date_basis = validate_date_basis(body.get('date_basis'))
     filters = feedback_filters_from_body(body)
-    # If no filters provided, use project defaults
+    # If no filters provided, use project defaults, but never their window: the request's (the route's stored one) is
+    # kept, as the Step Functions path reads it (7.618.00); date_basis is the request's either way.
     if not any([filters['sources'], filters['categories'], filters['sentiments']]):
-        filters = project_data.get('project', {}).get('filters', filters)
+        filters = {**project_data.get('project', {}).get('filters', filters), 'days': filters['days']}
     filters = {**filters, 'date_basis': date_basis}
 
     # Get feedback for research - this is the PRIMARY data source
@@ -4386,7 +4387,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None,
 
 **Generated:** {now[:10]}
 **Feedback Analyzed:** {len(feedback_items)} items
-**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', 30)} | Date basis: {date_basis}
+**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', RESEARCH_FEEDBACK_DAYS)} | Date basis: {date_basis}
 {skipped_note}
 ---
 

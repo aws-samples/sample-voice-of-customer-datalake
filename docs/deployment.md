@@ -2239,6 +2239,35 @@ test (7.66.00).
 | Not ready / Unavailable | `ModelNotReadyException` / `ServiceUnavailableException`, `ModelTimeoutException` | Retry later |
 | Error | Anything else (only the error code is shown) | Check the settings Lambda log |
 
+**The model check (7.618.00).** Which models the deployment can call is kept as one stored check
+(`shared/model_check.py`, aggregates `SETTINGS#model_check`), which the pickers will read (S2, S3; the owner's rule:
+they show only the models that pass, the newest that passes as each default). A Claude model passes when its access
+reads `available` (the agreement, as the capacity column reads it) and its tokens-per-minute quota is above 0, so no
+model call is made for it; Fable 5.2 is checked the same way, on top of its data retention gate. Each check reads both
+afresh: the stored quotas are re-read from Service Quotas first (when that fails, every quota is read as not read,
+never the stored values as fresh, and the row says the quotas were not read; when it succeeds, a model Service Quotas
+lists no quota for fails as "not listed", a lasting failure), and the cached access reads are forgotten. A GPT model of the web search surface,
+only while a plugin reads with it, passes on one probe each (the Test above: 16 output tokens, no tool; five models
+today). A read that says nothing lasting (access or the quota not read, a quota served stale, a throttle, the probe's
+no capacity, a model not ready, an error) keeps the model's last lasting verdict once, then fails closed, and a check
+holding one is read again after an hour: a Claude model's access and quota every hour while one stays transient (no
+model call), a transient GPT model's probe once (a retry keeps every other GPT verdict). The check runs in the `voc-settings-assist` twin, never on a request
+(the twin's async retries are off): when an admin asks (`POST /settings/model/check`, recorded in `AUDIT#model_check`
+before the check is handed over: a record that cannot be written starts nothing), and on the first read of the stored
+check once it is stale: none yet, another release's, a check of other models than those offered now (an inference
+scope or a web search plugin changed), a full check 24 h old (hourly retries never put it off: the row keeps the last
+full check's time), or an hour old with a transient read in it (`GET
+/settings/model/check`, an admin's read; that reader is logged as its starter). So a check's probes run at most once
+a day, once per release, per change of the offered models and per admin's ask, and once more for a transient GPT
+model; a Claude model's reads also every hour while one stays transient. One runs at a time per deployment (a 15-minute
+claim on the row), a read never starts one over a check that landed after it read the row, and the twin runs only an
+event of its own release whose claim still stands, under its cap, before it reads anything (an event that waited past
+its claim, or one delivered again after its check landed, pays nothing; during a rolling deploy an event of the other
+release is skipped and its claim ends at its cap). A check that fails keeps its claim to the cap, so it is tried again
+at most once every 15 minutes. The answer lists the models in the order they are offered, and says when the row is
+past its day (`expired`) and whether its quotas were read (`quotas_read`). A deploy of the same release with a
+new `-c modelAgreementRetry` does not start one: ask for the check after it.
+
 The quota is matched by name in `servicequotas:ListServiceQuotas` (service code
 `bedrock`): `Global cross-region model inference tokens per minute for Anthropic
 <model>` for `global.` profiles, `Cross-region model inference tokens per minute for

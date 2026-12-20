@@ -28,6 +28,7 @@ from boto3.dynamodb.conditions import Key
 
 from shared.agentic_search import AgenticSearchOutcome
 from shared.derivation import build_derivation
+from shared.exceptions import ValidationError
 from shared.persona_context import personas_prompt_context
 from shared.prompts import get_response_language_instruction
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
@@ -470,6 +471,28 @@ class TestStepInitialize:
         )
 
 
+class TestStepInitializeChecksTheSelection:
+    """7.618.00: the execution input's lists are checked before any read or paid step."""
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('sources', 'web', 'sources must be a list of strings, got str'),
+        ('categories', ['app', None], 'categories must be a list of strings'),
+        ('sentiments', 7, 'sentiments must be a list of strings, got int'),
+    ])
+    def test_a_selection_that_is_no_list_of_strings_fails_before_the_read(
+            self, initialize_stubs: dict[str, MagicMock], field: str, sent: object, message: str) -> None:
+        with patch('research_step_handler.update_job_status'), pytest.raises(ValidationError) as exc:
+            _initialize({field: sent})
+        assert exc.value.message == message
+        initialize_stubs['fetch'].assert_not_called()
+
+    def test_a_null_selection_reads_all(self, initialize_stubs: dict[str, MagicMock]) -> None:
+        with patch('research_step_handler.update_job_status'):
+            _initialize({'sources': None, 'categories': None, 'sentiments': None})
+        sent = initialize_stubs['fetch'].call_args.args[0]
+        assert (sent['sources'], sent['categories'], sent['sentiments']) == ([], [], [])
+
+
 ANALYZE_EVENT = {
     'project_id': P, 'job_id': J, 'research_config': {},
     'feedback_context': 'FBCTX', 'feedback_stats': 'FBSTATS',
@@ -604,8 +627,8 @@ class TestStepSave:
         assert table is saved.projects_table
 
     def test_the_report_body_in_order(self, saved: MagicMock, job_status: MagicMock) -> None:
-        rsh.step_save(_save_event({'question': 'Q', 'filters': {
-            'sources': ['a', 'b'], 'categories': ['c', 'd'], 'sentiments': ['n', 'm'], 'days': 9}}), workspace=None)
+        selection = {'sources': ['a', 'b'], 'categories': ['c', 'd'], 'sentiments': ['n', 'm'], 'days': 9}
+        rsh.step_save(_save_event({'question': 'Q', **selection, 'filters': selection}), workspace=None)
         assert _saved_item(saved)['content'] == (
             '# Research Report: Q\n\n**Generated:** 2026-03-04\n**Feedback Analyzed:** 4 items\n'
             '**Filters:** Sources: a, b | Categories: c, d | Sentiments: n, m | Days: 9 | Date basis: imported\n\n'
@@ -613,6 +636,29 @@ class TestStepSave:
             '---\n\n## Validation & Confidence Assessment\n\nVAL\n'
         )
         assert job_status.call_count == 2
+
+    @pytest.mark.parametrize(('config', 'shown'), [
+        ({'days': 45, 'filters': {'days': '045'}}, 45),  # the stored window, not the body's raw '045'
+        ({'filters': {'days': 9}}, 30),  # none stored: step_initialize's default, which it read
+    ])
+    def test_the_report_states_the_window_that_was_read(self, saved: MagicMock, job_status: MagicMock,
+                                                        config: dict, shown: int) -> None:
+        # 7.618.00: the "Days:" line reads research_config.days, as step_initialize does.
+        rsh.step_save(_save_event(config), workspace=None)
+        assert f'| Days: {shown} |' in _saved_item(saved)['content']
+
+    def test_the_report_states_the_requested_selection(self, saved: MagicMock, job_status: MagicMock) -> None:
+        # 7.618.00: Sources, Categories and Sentiments read research_config's top-level copies, as step_initialize
+        # does, not the body's own under 'filters'; an absent one is All.
+        rsh.step_save(_save_event({'sources': ['app'], 'categories': ['billing'], 'filters': {
+            'sources': ['web'], 'categories': ['other'], 'sentiments': ['negative']}}), workspace=None)
+        assert '**Filters:** Sources: app | Categories: billing | Sentiments: All | Days: 30 |' in (
+            _saved_item(saved)['content'])
+
+    def test_a_null_selection_reads_all_in_the_report(self, saved: MagicMock, job_status: MagicMock) -> None:
+        # 7.618.00: as step_initialize read it; the join of a null raised here, after the paid steps.
+        rsh.step_save(_save_event({'sources': None, 'categories': None, 'sentiments': None}), workspace=None)
+        assert '**Filters:** Sources: All | Categories: All | Sentiments: All |' in _saved_item(saved)['content']
 
     def test_title_question_and_derivation_come_from_the_event(self, saved: MagicMock,
                                                                job_status: MagicMock) -> None:

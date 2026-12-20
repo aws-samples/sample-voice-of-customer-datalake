@@ -117,6 +117,8 @@ DEPLOYMENT_KINDS: dict[str, frozenset[str]] = {
                                 'lib/utils/model-allowlist.ts'}),
     'model_quotas': frozenset({'lambda/shared/model_quota_store.py'}),
     'image_model_quota': frozenset({'lambda/shared/image_model_quota.py'}),
+    # Which models the deployment's account can call (7.618.00): its agreements and quotas, every workspace's.
+    'model_check': frozenset({'lambda/shared/model_check.py'}),
     'alerts': frozenset({'lambda/shared/ops_alerts.py'}),
 }
 

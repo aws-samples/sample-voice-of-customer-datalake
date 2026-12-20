@@ -123,6 +123,7 @@ from shared import (
 from shared import prioritization_axes as axes_mod
 from shared.api import (
     MAX_PERSONAS_PER_GENERATION,
+    RESEARCH_FEEDBACK_DAYS,
     api_handler,
     create_api_resolver,
     decimal_default,
@@ -134,6 +135,7 @@ from shared.api import (
     validate_date_basis,
     validate_int,
     validate_requested_days,
+    validate_string_list,
 )
 from shared.aws import (
     cancelled_by_condition,
@@ -143,6 +145,7 @@ from shared.aws import (
 )
 from shared.caller_claims import first_claim
 from shared.company_personas import is_company_container
+from shared.concurrency import ordered_map
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event
 from shared.document_comments import TEAM_MEMBER_NAME
@@ -176,6 +179,7 @@ from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
 from shared.project_access import Caller, ProjectAccess
 from shared.project_keys import (
     PROTOTYPE_SK_PREFIX,
+    REFERENCE_DOCUMENT_PREFIXES,
     project_id_of,
     project_pk,
 )
@@ -809,14 +813,28 @@ def _require_project_exists(project_id: str, workspace: WorkspaceScope | None) -
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
 
 
+#: The artifact rows the methodology and the document's other evidence read (shared/methodology.py's steps and the
+#: reference documents, ``document_has_other_evidence``), in partition order.
+METHODOLOGY_PREFIXES: Final = tuple(sorted({*methodology.ARTIFACT_PREFIXES, *REFERENCE_DOCUMENT_PREFIXES}))
+
+
 def _methodology_items(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
     """The keys of one project's artifacts, enough for shared/methodology.py (no content read), in ``workspace``'s
-    project (the request's scope)."""
-    return query_all(get_projects_table(), {
-        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
-        'ConsistentRead': True,
-        'ProjectionExpression': 'sk, document_id, persona_id',
-    })
+    project (the request's scope): one consistent ``begins_with`` query per artifact prefix, so the partition's META,
+    jobs' notes, comments and any other row are never read (tenet 7: a project's partition grows with its work). The
+    queries run side by side (shared/concurrency.py ``ordered_map``, results in prefix order), so the request waits for
+    the slowest, not their sum."""
+    table = get_projects_table()
+    pk = Key('pk').eq(project_pk(project_id, workspace=workspace))
+
+    def under(prefix: str) -> list[dict]:
+        return query_all(table, {
+            'KeyConditionExpression': pk & Key('sk').begins_with(prefix),
+            'ConsistentRead': True,
+            'ProjectionExpression': 'sk, document_id, persona_id',
+        })
+
+    return [item for rows in ordered_map(under, METHODOLOGY_PREFIXES) for item in rows]
 
 
 def _started_job(
@@ -1271,11 +1289,13 @@ def api_run_research(project_id: str):
     research_config = {
         'question': body.get('question', 'What are the main customer pain points?'),
         'title': body.get('title', ''),
-        'sources': body.get('sources', []),
-        'categories': body.get('categories', []),
-        'sentiments': body.get('sentiments', []),
-        # A bool or a non-number is a 400; a number is bounded and stored (7.617.00).
-        'days': validate_requested_days(body.get('days'), default=30),
+        # Each a list of strings, absent or null read as all, else a 400 before any job (7.618.00).
+        'sources': validate_string_list(body.get('sources'), 'sources'),
+        'categories': validate_string_list(body.get('categories'), 'categories'),
+        'sentiments': validate_string_list(body.get('sentiments'), 'sentiments'),
+        # A bool, a negative, digits past six or no whole number is a 400; a window is bounded and stored (7.617.00,
+        # 7.618.00).
+        'days': validate_requested_days(body.get('days'), default=RESEARCH_FEEDBACK_DAYS),
         'date_basis': validate_date_basis(body.get('date_basis')),
         'selected_persona_ids': body.get('selected_persona_ids', []),
         'selected_document_ids': body.get('selected_document_ids', []),
@@ -1287,7 +1307,7 @@ def api_run_research(project_id: str):
         'use_web_search': body.get('use_web_search', True) is True,
         **_web_query_cap(body),
         **feature_request_context.evidence_options(body),
-        'filters': body,
+        # No copy of the whole body (7.618.00): nothing reads one, and a job's export carried it.
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
@@ -1313,8 +1333,12 @@ def api_run_research(project_id: str):
                                          'research_config': research_config}))
         )
     else:
+        # The fallback is given the selection lists and the window the route checked and stored (the window bounded,
+        # its default RESEARCH_FEEDBACK_DAYS), never the body's own, and keeps the window through its swap to the
+        # project's saved filters (7.618.00): the fallback and the recorded job read one window.
+        stored = {key: research_config[key] for key in ('sources', 'categories', 'sentiments', 'days')}
         answer = run_research(
-            project_id, body,
+            project_id, {**body, **stored},
             category_scope=research_config[category_access.SCOPE_CONFIG_KEY], workspace=workspace,
         )
         return {**answer, 'methodology': assessment}
@@ -1459,8 +1483,8 @@ def api_generate_document(project_id: str):
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
     doc_config = {
         **body, 'doc_type': doc_type, 'title': title,
-        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00); a bool or
-        # a non-number is a 400 (7.617.00).
+        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00); a bool, a
+        # negative, digits past six or no whole number is a 400 (7.617.00, 7.618.00).
         'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
         **options,
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),

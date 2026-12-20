@@ -46,6 +46,9 @@ export interface ClientToolConfig<T extends Record<string, unknown>> {
   precheck?: (args: T, ctx: AssistantRunContext) => Promise<string | undefined>;
   /** See `ClientToolDefinition.describe`; receives the parsed args. */
   describe?: (args: T, ctx: AssistantRunContext) => Promise<string>;
+  /** A direct call's parsed arguments as its card shows them and it runs (the chat's own call, `validate`); a plan
+   *  step's never pass through here: they are checked against `argsSchema` and are what propose_plan approved. */
+  direct?: (args: T) => T;
 }
 
 /** Tool id argument → the page field that defaults it, per scoping flag. */
@@ -98,7 +101,7 @@ export function defineClientTool<T extends Record<string, unknown>>(config: Clie
       if (!isRecord(input)) return { ok: false, error: 'Arguments must be a JSON object.' };
       const parsed = config.schema.safeParse(withPageDefaults(input, config, ctx.page));
       if (!parsed.success) return { ok: false, error: `Invalid arguments — ${describeIssues(parsed.error)}` };
-      return { ok: true, args: parsed.data };
+      return { ok: true, args: config.direct === undefined ? parsed.data : config.direct(parsed.data) };
     },
     summarize(args) {
       const parsed = config.schema.safeParse(args);

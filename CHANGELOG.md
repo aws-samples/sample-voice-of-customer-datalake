@@ -18,6 +18,173 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.618.00] - 2026-12-20
+
+7.617.00 deploys: a workspace delete role's overflow policy now keeps exact grants, so a deployment with the hard
+delete and the engineering workspace synthesizes clean, checked by a synth with that flag set. The heartbeat's
+registry walk resumes where a workspace was cut short, and an engineering agent in default's workspace reads that
+workspace's reviews. A window or selection nobody chose is refused before any read, and a research report states what
+it read. A stored check of which models the deployment can call is added, for the pickers to read next.
+
+### Added (which models the deployment can call: the stored check)
+
+The owner's rule (12-19 02:5x/03:0x): every model picker shows only the models the deployment can call, the newest
+that passes as its default, on the AI models page's existing logic. S1 is the check and its store; the pickers (S2,
+S3) and the page (S4) read it next.
+
+- **The check** (`lambda/shared/model_check.py`), per model a picker can offer: the Settings allowlist's Claude
+  models, the engineering agents' own (Fable 5.2) under the global scope, and the web search surface's GPT models
+  while a plugin reads with them.
+  - A Claude model (Fable included) passes when its access reads `available` (`bedrock:GetFoundationModelAvailability`,
+    as the capacity column reads it) and its tokens-per-minute quota is above 0. No model call. Each check reads both
+    afresh: the stored quotas re-read from Service Quotas first (when that fails, every quota reads as not read, never
+    the stored values as fresh, and the row says so, `quotas_read`; when it succeeds, a model Service Quotas lists no
+    quota for is `quota_not_listed`, a lasting failure), the cached access reads forgotten
+    (`image_model_status.clear_access_cache`, new).
+  - A GPT model passes on ONE probe (the web search Test: 16 output tokens, no tool) and its `ok`: one probe per model,
+    five today.
+  - A read that says nothing lasting (access or the quota not read, a quota served stale, a throttle, the probe's
+    `no_capacity`, a model not ready, an error) keeps the model's last lasting verdict once (`carried`), then fails
+    closed; a check holding one is read again after an hour, not a day: a Claude model's access and quota every hour
+    while one stays transient (no model call), a transient GPT model's probe once (a retry keeps the other GPT
+    verdicts).
+- **The store:** one row per deployment, `SETTINGS#model_check` / `current` in voc-aggregates, rewritten whole by each
+  check: `{checked_at, full_at, release, by, trigger, quotas_read, models: {id: {family, status, read, carried}}}`
+  (`full_at`: the last check that was not a retry, which a retry keeps; the day's re-read is judged from it, so hourly
+  retries never put it off); each check's every verdict is also logged, so a model's leaving the pickers can be traced.
+  Its words are given at read time; the GET lists the models in the order they are offered and says when the row is
+  past its day and the claim's cap (`expired`), for a reader to fail closed on it.
+- **When it runs**, in the `voc-settings-assist` twin (async `model_check`), never on a request:
+  - an admin's Check again, `POST /settings/model/check`: 202 started, 409 under way, 503 not started, each ask an
+    `AUDIT#model_check` row (who, when, the release, the outcome); a start's is written before the check is handed
+    over, so a record that cannot be written starts nothing, and a hand-over that fails adds a `not_started` row;
+  - the first `GET /settings/model/check` (an admin's read in S1; S2 opens the trigger to every picker load) once the
+    row is stale: none yet, another release's (the row's `release` is not the Lambda's `APP_VERSION`), a check of other
+    models than those offered now (an inference scope or a web search plugin changed), a full check 24 h old, or an
+    hour old holding a transient read; its reader is logged as the starter.
+  - So a check's probes (one 16-token probe per web search GPT model, five today) run at most once a day, once per
+    release, per change of the offered models and per admin's ask, and once more for a transient GPT model; a Claude
+    model's reads (no model call) also every hour while one stays transient.
+  - One at a time per deployment, and never over a check that just landed: the start takes the row's claim for 15
+    minutes with one conditional UpdateItem (no claim standing, and for a read's start the row's `checked_at` still the
+    one it read), failing closed on a DynamoDB error. The event names the claim's time and the starter's release: the
+    twin runs only an event of its own release (else the claim ends at its cap: a release mismatch costs at most one
+    start per claim) whose claim still stands, under its cap, before it reads anything (an event that waited past its
+    claim, or one delivered again after its check landed, pays nothing), and its put stands only while that claim
+    does. A start whose hand-over fails gives the claim back; a run that fails on an AWS error keeps it to its cap, so
+    a failing check is tried again at most once every 15 minutes. The twin runs with async retries off
+    (`retryAttempts: 0`, as every assist worker). A refused ask's record, or a failed hand-over's, that cannot be
+    written is logged, never raised: the ask's answer stays the truth.
+- **The row is a cache** of the AWS account's state (as `SETTINGS#model_quotas` is), not primary data (TENETS.md D1,
+  D2): rebuilt by every check but a retry, which keeps the GPT verdicts it does not probe, and fully at least daily;
+  each check's every verdict is logged, kept as the Lambda's logs are (30 days).
+- **Subscribe** (step 1) is the deploy's as before: `BedrockModelAgreements` already subscribes every allowlisted
+  Claude model, and the GPT models exactly when a plugin reads with them (bedrock-model-agreements.test.ts,
+  ingestion-web-search.test.ts); Fable's agreement is its retention resource's.
+- **Registered:** the two routes are the deployment's by design (test_cross_workspace_routes.py); the POST is admin
+  only in test_route_admin_gates.py (which reads the mutating routes), the GET's admin gate in its own route test; the
+  POST is refused while frozen and kept after the move (deployment_freeze_routes.py); `model_check` is a deployment
+  settings kind (test_settings_scopes.py, migration_families.py, docs/multi-workspace.md).
+- **Grants:** the settings role may put `AUDIT#model_check` (audit-row-guard.ts). No model permission: the twin shares
+  the settings role, which already reads Service Quotas and the models' availability and probes the GPT models.
+- **Tests:** shared/test/test_model_check.py and api/test/test_settings_model_check.py, red first.
+
+#### Known gaps (S1)
+
+- A deploy of the same release with a new `-c modelAgreementRetry` starts no check (no deploy-time resource: VocApiStack
+  sits at its resource gate); Check again covers it.
+- Nothing reads the check yet: the pickers (S2, S3) and the page (S4) are next. `GET /settings/model/check` has no
+  caller until S4 (its py_route_callers allowlist entry goes with S4). For S2: what a picker shows while no check has
+  landed (a new deployment's first minutes) and for a model offered but not yet in the row; a read of the row that
+  fails on the picker path; and that path's read (eventually consistent is enough there: the claim keeps one check).
+- The access reads keep the request path's 8-second budget (shared/model_agreements.py) in the worker: a read past it
+  is `access_unknown`, carried once, and the hour's re-read follows.
+- While the deployment is frozen, Check again is refused (it writes an audit row, which the migration copies), but a
+  stale read still refreshes the row, as `GET /settings/model/capacity` refreshes the stored quotas: the row is a kept
+  cache (`deployment_settings`).
+- The quota read is S2's first fix: `quota_not_listed` and `quotas_read` rest on `lookup_quota` after the re-read, and
+  the re-read goes by the stored quota codes (model_capacity.py `_refresh`), so a model whose quota was not in the
+  store's last full listing (Fable 5.2, if its quota came after that listing; a newly allowlisted model whose quota
+  appeared later) reads `quota_not_listed` until a full listing runs again (only on an allowlist change); and the read
+  back is an eventually consistent GetItem, so a lagging read can serve the old row as fresh, or mark every quota stale,
+  while the row says `quotas_read: true`. Both fail closed, and nothing reads the check before S2. S2 matches each
+  checked model against the re-read's own reading, re-listing when a checked model has no stored code, with tests.
+- For S2: when the quota re-read fails twice in a row, every Claude model fails closed together; the row says so
+  (`quotas_read: false`), so a picker can say "the quotas could not be read" rather than "no model passes", and the
+  hour's retry reads them again. A picker also fails closed on an `expired` row, whose passes may be a day old.
+- The check and Check again are an operator's deployment setting, reached through the API only, as the AI models
+  page's capacity and Test are; not through MCP: TENETS.md's tenet 4 row already says admin-only work has no MCP tool
+  (an MCP token never acts as an admin).
+- A custom model (`-c customModels`) is not checked: it is the deployment's own, with no Anthropic quota (S2 says how a
+  picker shows it).
+
+### Fixed (a document's and research's window, and what a report says)
+
+- **A window nobody chose is refused**: a PR/FAQ, PRD or research request whose `days` is negative, signed, past six
+  digits or not a whole number is a 400 ("days must be a whole number from 0 to 999999 (0 = all time)"), before any
+  read or job; the reprocess keeps its own exact message.
+- **Research reads one window whichever path runs it**: the synchronous fallback is given the window the route stored,
+  through a project's saved filters too, and the Step Functions report states the window, sources, categories and
+  sentiments the run read, never the request body's own.
+- **A research request's sources, categories and sentiments must be lists of strings**: anything else is a 400 at the
+  route, before any job, and the run refuses it before any paid step (a null reads as all); a job no longer stores a
+  copy of the request body (an older job's row keeps the one it has).
+- **A direct `generate_document` call drops a flag the assistant set itself** (`all_personas`), as a plan does.
+- **The route's methodology check reads by prefix**: six small consistent, projected queries side by side, never the
+  project's whole partition.
+
+### Fixed (the heartbeat's registry)
+
+- **A resume whose registry write fails leaves the agent paused**, with no history row (pinned by a test).
+- **A workspace cut short by the tick's time budget is where the next tick starts**, so no workspace keeps missing its
+  turn behind the others; a row whose `since` cannot be read, with no agent on, is still rested.
+- **An engineering agent in default's workspace reads that workspace's reviews**: its new-reviews trigger and a crossed
+  threshold's run read the workspace's bug reports and feature requests, not the deployment's (`walk_reviews` given
+  the pass's workspace).
+
+### Fixed (a deployment with the hard delete and the engineering workspace deploys)
+
+- **A deployment with `workspaceHardDelete` and `engineeringWorkspace` set deploys again** (7.617.00 did not: b-'s
+  synth stopped on it): 7.617.00's grants took the workspace delete's role past IAM's inline policy size, CDK moved its
+  KMS grant into the role's overflow policy (`DeleteRole/OverflowPolicy1`, a managed policy) at synthesis, and the
+  exact grants (`lib/utils/exact-grants.ts`) rewrote only inline policies, so its `kms:GenerateDataKey*` and
+  `kms:ReEncrypt*` failed cdk-nag's AwsSolutions-IAM5 and `cdk deploy` stopped before any change. The exact grants now
+  rewrite every managed policy too, and an aspect run after CDK's split wraps the ones it creates: the overflow holds
+  `kms:Decrypt`, `kms:Encrypt` and `kms:GenerateDataKey`, and the DynamoDB-only KMS actions only through DynamoDB, as
+  the inline policy did. No grant is added or widened; nothing is acknowledged.
+
+### Tests
+
+- **A deployment's full flag set synthesizes**: `lib/app-deploy-flags-nag.test.ts` synthesizes the app with b-'s
+  flags (the hard delete, the engineering workspace, the images and network, the voice personas, the projects' TTL)
+  and fails on any unacknowledged nag finding, a grant wildcard in a managed policy, or a managed policy past IAM's
+  6,144 characters; `lib/utils/exact-grants.test.ts` pins an overflowed grant's exact actions.
+- The prototype frame spec waits for the built document to be listed before it looks for its row, so its 1024 case
+  is registered again.
+
+### Upgrade notes
+
+- An engineering agent in default's workspace now counts that workspace's bug reports and feature requests for its
+  new-reviews and threshold triggers (before, the deployment's).
+
+### Known gaps (reported, not fixed here)
+
+- **The workspace delete role's overflow policy is near IAM's managed-policy size** (about 5,896 of 6,144 characters
+  with b-'s flags): the full-flags synth test (`lib/app-deploy-flags-nag.test.ts`) fails before it is passed, so the
+  next grant on that role may need its statements merged.
+- **Research tests' isolation (predates this release):** `research/test/conftest.py` sets `sys.path` and the
+  environment at import, so the research and shared tests fail together in one session; they pass apart.
+- **The research fallback's job row (predates this release):** with no state machine (local runs and tests), the
+  synchronous research fallback writes its job row as `pending` and never updates it.
+- **The research fallback's selection (predates this release):** with no source, category or sentiment in the
+  request, the synchronous fallback reads the project's saved ones; the Step Functions path reads the request's.
+
+Tenets touched by 7.618.00: tenet 6 (every managed policy holds exact grants, an overflow too; the settings role's
+create-only put in `AUDIT#model_check`, the audit-row guard denying any change); tenet 2 (research and documents read
+one checked window and selection, and a report says what was read); D5 and D8 (an engineering agent's pass reads its
+workspace's reviews); tenet 7 (the methodology check reads by prefix, the lists capped at the route); D4 (an admin's
+Check again is audited before it starts).
+
 ## [7.617.00] - 2026-12-19
 
 A workspace's product agents run in it, each run reading its own workspace and acting as its owner, woken by a

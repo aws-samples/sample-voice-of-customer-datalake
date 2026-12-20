@@ -10,10 +10,10 @@
  *   E2E_MOCK=1 E2E_SITE=http://127.0.0.1:<VP> E2E_API=http://127.0.0.1:<MP> E2E_OUT=/tmp/e2e-mock \
  *     npx playwright test -c playwright.config.ts --reporter=line tests/prototype-frame-height.spec.ts
  */
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, stringField } from '../lib/api'
-import { revealDocumentRow } from '../lib/canvas'
+import { revealDocumentRow, storedDocument } from '../lib/canvas'
 import { MOCK, RUN_PREFIX } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { roleOf, settle, site } from '../lib/fixtures'
@@ -23,8 +23,8 @@ const MAX_JOB_POLLS = 5
 /** The owner's window: 1512×772, a laptop's. */
 const LAPTOP_HEIGHT = 772
 
-/** Builds a prototype through the mock's job; returns the document's title. */
-async function build(width: number): Promise<string> {
+/** Builds a prototype through the mock's job; returns the document's id and title. */
+async function build(width: number): Promise<{ documentId: string, title: string }> {
   const title = `${RUN_PREFIX}Frame height ${String(width)} ${String(Date.now())}`
   const started = await apiCall('admin', 'POST', `/projects/${PROJECT}/build-prototype`, { title })
   const jobId = stringField(isRecord(started.body) ? started.body : undefined, 'job_id') ?? ''
@@ -33,18 +33,34 @@ async function build(width: number): Promise<string> {
     const record = isRecord(job.body) && isRecord(job.body['job']) ? job.body['job'] : job.body
     const result = isRecord(record) && isRecord(record['result']) ? record['result'] : undefined
     // (the document's own title: the series' versioned name)
-    if (stringField(result, 'document_id') !== undefined) return stringField(result, 'title') ?? title
+    const documentId = stringField(result, 'document_id')
+    if (documentId !== undefined) return { documentId, title: stringField(result, 'title') ?? title }
   }
   throw new Error('the mock build-prototype job produced no document')
+}
+
+/** The page's loads, at most, until the document list shows: a fresh mock's first page can come up before its list
+ *  (the dev server still building the page's modules), and a load again then finds it. */
+const LOADS = 3
+
+/** The built document's row in the Documents tab, the page loaded again until its list is there (at most LOADS). */
+async function listedRow(page: Page, title: string): Promise<Locator> {
+  for (let load = 1; ; load += 1) {
+    await page.goto(site(`/projects/${PROJECT}/documents`), { waitUntil: 'domcontentloaded' })
+    await settle(page, 800)
+    const listed = await page.getByRole('heading', { name: /^Prototypes, / }).or(page.getByRole('group', { name: 'Document sections', exact: true }))
+      .first().waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false)
+    if (listed || load === LOADS) return revealDocumentRow(page, title)
+  }
 }
 
 /** The prototype's frame at `width`, opened from the Documents tab: its height and the window's. */
 async function frameAt(page: Page, width: number, height: number): Promise<{ frame: number, window: number }> {
   await page.setViewportSize({ width, height })
-  const title = await build(width)
-  await page.goto(site(`/projects/${PROJECT}/documents`), { waitUntil: 'domcontentloaded' })
-  await settle(page, 800)
-  await (await revealDocumentRow(page, title)).click()
+  const { documentId, title } = await build(width)
+  // The document itself, listed by the project read, before the page is opened (the job's done is not that).
+  await expect.poll(async () => (await storedDocument(PROJECT, documentId)) !== undefined, { timeout: 10_000 }).toBe(true)
+  await (await listedRow(page, title)).click()
   await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible()
   const frame = page.locator(`iframe[title="${title}"]`)
   await expect(frame).toBeVisible()

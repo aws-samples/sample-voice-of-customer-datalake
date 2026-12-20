@@ -416,6 +416,22 @@ class TestTheRegistryOfWorkspacesWithAnAgentOn:
                                    workspace=A)
             assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('enabled') is not True
 
+    def test_a_resume_whose_registry_put_fails_leaves_it_paused_with_no_resumed_row(self):
+        """(7.618.00, voc-eval2's 02:4x) The resume puts the registry row before its transaction: a put that fails is
+        the 503 (``ServiceError``), and nothing of the resume is written: the agent still paused, no ``resumed``
+        history row."""
+        failing = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
+        with agents_env() as env:
+            agent = store.create_agent(env.agents, _fields(enabled=True), created_by='s', now=NOW, workspace=A)
+            store.set_paused(env.agents, agent['agent_id'], True, by='s', username='s', now=NOW, workspace=A)
+            with patch.object(agents_on, 'mark_on', side_effect=failing), pytest.raises(ServiceError):
+                store.set_paused(env.agents, agent['agent_id'], False, by='s', username='s', now=NOW, workspace=A)
+            assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('paused') is True
+            partition = store.agent_key(agent['agent_id'], workspace=A)['pk']
+            history = env.agents.query(KeyConditionExpression='pk = :p AND begins_with(sk, :log)',
+                                       ExpressionAttributeValues={':p': partition, ':log': 'LOG#'})['Items']
+            assert [row['event'] for row in history] == ['paused']
+
     def test_the_deployments_agents_register_nothing(self):
         with agents_env() as env:
             agent = store.create_agent(env.agents, _fields(enabled=True), created_by='s', now=NOW, workspace=None)

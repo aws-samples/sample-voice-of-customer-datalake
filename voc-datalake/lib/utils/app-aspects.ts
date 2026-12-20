@@ -22,8 +22,9 @@
  *      docs/multi-workspace.md 3g3-c; a no-op without the flag; bin/ passes the id it checked against
  *      cdk.context.json's per-prefix record, `engineeringWorkspace` below). The grants take the scope where each is
  *      built (`engineeringScopeOf`), not from here;
- *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
- *      the policies that exist when it is called, so call this once, after every stack is built.
+ *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). It wraps the policies that
+ *      exist when it is called, so call this once, after every stack is built; and (7.618.00) an aspect of the
+ *      lowest precedence wraps those CDK creates at synthesis (a role's overflow policies past IAM's inline size).
  *
  * Both switches are read from the scope's context, like bin/ reads them. The cdk-nag plugin and the reviewed
  * acknowledgements (bin/voc-datalake.ts) are NOT here: they judge the template rather than shape it, and the

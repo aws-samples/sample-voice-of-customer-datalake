@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam
-digest: 133da585a77890db6748c2a63602226d8bf389abff7502c37fba61ca859fe231
+digest: f42aaed020bd7dae07bf3d414111bd43dced13d49912840c55b9b04bc3966ac7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -55,24 +55,24 @@ E     At index 0 diff: <class 'ast.Assign'> != <class 'ast.Expr'>
 E     Right contains one more item: <class 'ast.Return'>
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam
-============================== 1 failed in 1.57s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam
-============================== 1 passed in 1.53s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ```
-============================== 1 passed in 1.53s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ```
-============================== 1 passed in 1.52s ===============================
+============================== 1 passed in 1.61s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_th
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

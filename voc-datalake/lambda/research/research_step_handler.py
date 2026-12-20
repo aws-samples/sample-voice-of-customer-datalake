@@ -14,7 +14,7 @@ from boto3.dynamodb.conditions import Key
 
 from shared import category_access
 from shared.agentic_search import run_agentic_web_search
-from shared.api import api_handler
+from shared.api import RESEARCH_FEEDBACK_DAYS, api_handler, validate_string_list
 from shared.aws import get_s3_client
 from shared.carried_values import is_count
 from shared.converse import BedrockThrottlingError, converse
@@ -491,10 +491,12 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
 
     # Get feedback data - this is the PRIMARY data source for research
     filters = {
-        'sources': config.get('sources', []),
-        'categories': config.get('categories', []),
-        'sentiments': config.get('sentiments', []),
-        'days': config.get('days', 30),
+        # Each a list of strings (absent or null all), else the run fails here, before any paid step (7.618.00): the
+        # execution input is unchecked, as date_basis's note says.
+        'sources': validate_string_list(config.get('sources'), 'sources'),
+        'categories': validate_string_list(config.get('categories'), 'categories'),
+        'sentiments': validate_string_list(config.get('sentiments'), 'sentiments'),
+        'days': config.get('days', RESEARCH_FEEDBACK_DAYS),
         # Step Functions execution input is an unvalidated boundary (anyone
         # with StartExecution can pass arbitrary JSON), so validate here
         # rather than trusting the API layer's earlier validation.
@@ -743,7 +745,12 @@ def step_save(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     update_job_status(project_id, job_id, 'running', 95, 'saving', workspace=workspace)
 
     research_question = config.get('question', 'Research')
-    filters = config.get('filters', {})
+    # The copies step_initialize builds its filters from: research_config's top level, never the request body's own
+    # under 'filters' (7.618.00). Categories are the requested ones; the read also narrows them by the starter's scope.
+    # Checked as step_initialize checks them, so a null reads All here as it read all there.
+    sources, categories, sentiments = (', '.join(validate_string_list(config.get(key), key)) or 'All'
+                                       for key in ('sources', 'categories', 'sentiments'))
+    days = config.get('days', RESEARCH_FEEDBACK_DAYS)
     # The basis step_initialize actually queried with (#258) — re-validated, as
     # execution input is an unvalidated boundary.
     date_basis = validate_date_basis(config.get('date_basis'))
@@ -793,7 +800,7 @@ Public-web grounding for this report came from the following searches:
 
 **Generated:** {now[:10]}
 **Feedback Analyzed:** {_feedback_analyzed_line(feedback_count, feedback_usage)}{_feature_requests_line(event)}
-**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', 30)} | Date basis: {date_basis}{web_search_note}
+**Filters:** Sources: {sources} | Categories: {categories} | Sentiments: {sentiments} | Days: {days} | Date basis: {date_basis}{web_search_note}
 
 ---
 

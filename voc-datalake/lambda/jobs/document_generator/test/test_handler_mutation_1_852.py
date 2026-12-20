@@ -35,11 +35,11 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.document_generator import handler
-from jobs.document_generator.test.prefix_reads import table_of
 from shared import category_access
 from shared.api import validate_date_basis
 from shared.feedback import feedback_char_budget, feedback_item_limit
 from shared.item_filters import NO_ITEM_FILTERS
+from shared.test.prefix_reads import table_of
 
 from .conftest import TEST_CONTEXT_WINDOW_TOKENS
 

@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/shared/test/test_api_freeze.py::test_after_the_move_a_new_plan_honours_the_header_and_needs_one
-digest: a6980b384bf0d265022b77937993e316160df48ffc4b0405fc68a826d67918ed
+digest: 7b6ee26ec3b87707411f348e481893e1db54fd1eacbb544632f2c822a06ebb16
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -38,11 +38,9 @@ Only a shared route keeps going with a header; a moved route the freeze refuses 
 ```diff
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -417,2 +417,2 @@
--        if workspace is not None and route_class != deployment_freeze.ROUTE_MOVED_EVEN:
--            route_class = deployment_freeze.ROUTE_SHARED
-+        if workspace is not None and route_class == deployment_freeze.ROUTE_SHARED:
-+            route_class = deployment_freeze.ROUTE_SHARED
+@@ -483,1 +483,1 @@
+-        if workspace is not None and (route_class != deployment_freeze.ROUTE_MOVED_EVEN
++        if workspace is not None and (route_class == deployment_freeze.ROUTE_SHARED
 ```
 
 ## Red
@@ -53,24 +51,24 @@ _______ test_after_the_move_a_new_plan_honours_the_header_and_needs_one ________
     assert resolver.resolve(_event('POST', '/agents/plans', workspace=WS), MagicMock())['statusCode'] == 200
 E   assert 409 == 200
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_after_the_move_a_new_plan_honours_the_header_and_needs_one
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 1.54s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_after_the_move_a_new_plan_honours_the_header_and_needs_one
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 1.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.53s ===============================
 ```
 
 ## Reasons
@@ -81,3 +79,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_after_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Refitted** by voc-eval2/1 at 0e0dec2a1: the Break above is the earlier one's rule on the freeze gate as voc-mp-d's eighth 7.618.00 hand-over left it (the same rule (after the move a header opens only a route already shared, never a moved one), on the condition as it now reads, with the engineering scope's `opened_in` beside it); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -38,10 +38,11 @@
  * renders the original L2 PolicyDocument (statement minimization, `@aws-cdk/aws-iam:minimizePolicies`, and
  * its post-processing still apply) and rewrites the rendered statements while their tokens are still
  * unresolved. A statement added to a wrapped policy after the call is rewritten too (the rewrite happens at
- * resolution), but a policy CREATED after it is not: CDK creates a role's default policy on its first grant, so
- * call it once every stack is built. cdk-nag reads the same resolved document, so it sees the exact grants.
+ * resolution); a policy CREATED after it is wrapped by its aspect at synthesis (7.618.00: CDK's overflow policies
+ * of a role past IAM's inline size), but call it once every stack is built all the same: CDK creates a role's default
+ * policy on its first grant. cdk-nag reads the same resolved document, so it sees the exact grants.
  */
-import { Reference, Stack, Tokenization, type IResolvable, type IResolveContext } from 'aws-cdk-lib';
+import { AspectPriority, Aspects, Reference, Stack, Tokenization, type IResolvable, type IResolveContext } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
@@ -272,10 +273,24 @@ function renderOriginal(original: unknown, context: IResolveContext): unknown {
   return Tokenization.isResolvable(original) ? original.resolve(context) : original;
 }
 
-/** Wrap every identity policy under `scope` (call it once, after every stack is built). */
+/** Wrap `construct`'s document when it is an identity policy not wrapped yet: a role's or user's policy (`CfnPolicy`)
+ *  or a managed one (`CfnManagedPolicy`, CDK's `<role>/OverflowPolicy<n>` among them). */
+function wrapIdentityPolicy(construct: IConstruct): void {
+  if (!(construct instanceof iam.CfnPolicy || construct instanceof iam.CfnManagedPolicy)
+    || construct.policyDocument instanceof ExactGrantsDocument) return;
+  construct.policyDocument = new ExactGrantsDocument(construct.policyDocument, construct);
+}
+
+/**
+ * Wrap every identity policy under `scope` (call it once, after every stack is built).
+ *
+ * (7.618.00) A role whose default policy grows past IAM's inline size is split by CDK at synthesis, in the role's
+ * own mutating aspect, into managed policies created after this call: so an aspect of the lowest precedence
+ * (`AspectPriority.READONLY`, after every mutating one) wraps each policy the walk reaches that is not wrapped yet, and
+ * a statement moved to an overflow policy keeps its exact grants (before, its `kms:GenerateDataKey*` and
+ * `kms:ReEncrypt*` failed cdk-nag's AwsSolutions-IAM5 and stopped the deploy).
+ */
 export function applyExactGrants(scope: IConstruct): void {
-  for (const construct of scope.node.findAll()) {
-    if (!(construct instanceof iam.CfnPolicy) || construct.policyDocument instanceof ExactGrantsDocument) continue;
-    construct.policyDocument = new ExactGrantsDocument(construct.policyDocument, construct);
-  }
+  scope.node.findAll().forEach(wrapIdentityPolicy);
+  Aspects.of(scope).add({ visit: wrapIdentityPolicy }, { priority: AspectPriority.READONLY });
 }

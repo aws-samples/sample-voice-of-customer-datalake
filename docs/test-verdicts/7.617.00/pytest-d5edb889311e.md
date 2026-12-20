@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/api/test/test_project_jobs_access.py::TestAWindowThatIsNoNumberIsA400BeforeAnyRead::test_answers_400_and_starts_nothing[research-a-bool]
-digest: ba4d755b7caf3c2a11f0cecc284959102c070396d8f404f246780f30b672f6b9
+digest: 42a1a14f2fde11d68a5399db702f5ba67314420a83839697c5a0cfa38fa97667
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ The research route reads a bool window as 1 day.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1275,7 +1275,7 @@
-         'categories': body.get('categories', []),
-         'sentiments': body.get('sentiments', []),
-         # A bool or a non-number is a 400; a number is bounded and stored (7.617.00).
--        'days': validate_requested_days(body.get('days'), default=30),
-+        'days': validate_requested_days(1 if body.get('days') is True else body.get('days'), default=30),  # voc-eval break
+@@ -1295,7 +1295,7 @@
+         'sentiments': validate_string_list(body.get('sentiments'), 'sentiments'),
+         # A bool, a negative, digits past six or no whole number is a 400; a window is bounded and stored (7.617.00,
+         # 7.618.00).
+-        'days': validate_requested_days(body.get('days'), default=RESEARCH_FEEDBACK_DAYS),
++        'days': validate_requested_days(1 if body.get('days') is True else body.get('days'), default=RESEARCH_FEEDBACK_DAYS),  # voc-eval break
          'date_basis': validate_date_basis(body.get('date_basis')),
          'selected_persona_ids': body.get('selected_persona_ids', []),
          'selected_document_ids': body.get('selected_document_ids', []),
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 200 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_jobs_access.py::TestAWindowThatIsNoNumberIsA400BeforeAnyRead::test_answers_400_and_starts_nothing[research-a-bool]
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 1.83s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_jobs_access.py .               [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_jobs_access.py .               [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_jobs_access.py .               [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 1.62s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_project_jobs_access.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.617.00's (voc-mp-d's follow-ups, 12-19 21:13) at 243444ff4 with 7.617.00's tree.
+- **Judged again** by voc-eval/248 at 0e0dec2a1 with 7.618.00's tree: 7.618.00's hand-overs moved this test's file or a module it reads, and its earlier break no longer reaches its assertion, so the same rule is broken where the code now stands.

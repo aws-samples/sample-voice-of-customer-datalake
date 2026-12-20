@@ -7,11 +7,11 @@ setting; a workspace with no agent on rests in the registry (TestTheRegistrysWal
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,6 +21,7 @@ from agents.heartbeat import handler as hb
 from shared import agent_runs_scope, agents_on
 from shared import agents_store as store
 from shared.exceptions import ServiceError
+from shared.feedback_types import FEEDBACK_TYPE_KEY
 from shared.scoped_query import SortRange, query_partition
 from shared.test.agents_fixtures import CATEGORIES, agent_body, agents_env
 from shared.workspace_settings import settings_key
@@ -154,6 +155,49 @@ class TestATickWithTheEngineeringScopeSet:
             assert store.get_agent(env.agents, agent['agent_id'], workspace=None) == before
             readied.assert_not_called()
             env.sfn.start_execution.assert_not_called()
+
+
+def _bug_report(env: Any, feedback_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """A bug report processed five minutes before NOW, in ``workspace``'s keys (None: the deployment's)."""
+    _review(env, feedback_id, at=NOW - timedelta(minutes=5), workspace=workspace)
+    pk = 'SOURCE#web' if workspace is None else f'WS#{workspace.ws}#SOURCE#web'
+    env.feedback.update_item(Key={'pk': pk, 'sk': f'FEEDBACK#{feedback_id}'},
+                             UpdateExpression='SET feedback_id = :id, dimensions = :dims',
+                             ExpressionAttributeValues={':id': feedback_id, ':dims': {FEEDBACK_TYPE_KEY: 'bug'}})
+
+
+#: An engineering agent of bug reports, every review in its scope, its cursor an hour before NOW.
+BUG_AGENT: Final[Mapping[str, Any]] = {'engineering': {'feedback_type': 'bug'}, 'scope': {'all': True},
+                                       'last_run_cursor': (NOW - timedelta(hours=1)).isoformat()}
+
+
+class TestTheEngineeringAgentsReviewsInTheirPass:
+    """(7.618.00, the 7.617.00 review's nit) An engineering agent's review reads (its new-reviews trigger, the reviews a
+    threshold's run carries) are in its pass's own keys, as its threshold's counters are: with the engineering scope
+    default's workspace, its bug reports there, never the deployment's."""
+
+    @staticmethod
+    def _ctx(env: Any) -> hb.Context:
+        return hb.Context(feedback_table=env.feedback, aggregates_table=env.aggregates, categories_config=CATEGORIES,
+                          now=NOW, workspace=SCOPE)
+
+    def test_the_new_reviews_trigger_reads_the_workspaces_bug_reports(self):
+        with _tick_env() as (env, _membership):
+            _bug_report(env, 'fb_ws', workspace=SCOPE)
+            _bug_report(env, 'fb_deployment', workspace=None)
+            decision = hb.Decision()
+            fired = hb._new_reviews_due({'kind': 'new_reviews', 'min_new': 1}, BUG_AGENT, self._ctx(env), decision)
+            assert fired == {'new_reviews': 1}
+            assert decision.feedback is not None
+            assert (decision.feedback.count, decision.feedback.ids) == (1, ('fb_ws',))
+
+    def test_a_thresholds_run_carries_the_workspaces_bug_reports(self):
+        with _tick_env() as (env, _membership):
+            _bug_report(env, 'fb_ws', workspace=SCOPE)
+            _bug_report(env, 'fb_deployment', workspace=None)
+            feedback = hb._engineering_feedback({'kind': store.TRIGGER_THRESHOLD, 'window_days': 7}, BUG_AGENT,
+                                                self._ctx(env), 'bug')
+            assert (feedback.count, feedback.ids) == (1, ('fb_ws',))
 
 
 class TestTheEngineeringAgentsIssuesInDefault:
@@ -343,6 +387,37 @@ class TestTheRegistrysWalk:
             assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
             _woken_on_two_reviews(env, agent)
             membership.assert_called_with(WS, 'sub-owner')
+
+    def test_a_row_whose_since_cannot_be_read_with_no_agent_on_is_rested(self):
+        """(7.618.00, voc-lead's 00:25) A ``since`` no time can be read from is rested as before the margin: it costs one
+        walk a tick if kept, and a row the Agents API writes always holds an ISO time."""
+        with _tick_env(scope_set=False) as (env, _membership):
+            _off_with_its_row_marked(env, NOW)
+            env.agents.put_item(Item={**agents_on.registry_key(WS), 'workspace_id': WS, 'since': 'not a time'})
+            hb.run_heartbeat(_context(), now=NOW)
+            assert agents_on.listed(env.agents)[0] == []
+
+    def test_a_workspace_cut_short_mid_pass_is_where_the_next_tick_starts(self):
+        """(7.618.00, the 7.617.00 review's should-fix) Out of time inside a workspace's pass, before its agent's tick:
+        the cursor is saved at that workspace, not the next one, so it is first in the next tick's order rather than
+        last (under steady load it would keep missing its turn); its row is not rested."""
+        with _tick_env(scope_set=False) as (env, membership):
+            _agent(env, SCOPE)
+            _agent(env, OTHER_SCOPE)
+            context = _context()
+            real = store.list_agents
+
+            def listing(table, *, workspace):
+                if workspace is not None and workspace.ws == WS:   # (the time runs out once WS's pass has begun)
+                    context.get_remaining_time_in_millis.return_value = hb.TIME_RESERVE_MS - 1
+                return real(table, workspace=workspace)
+
+            with patch.object(hb.store, 'list_agents', listing):
+                outcomes = hb.run_heartbeat(context, now=NOW)['outcomes']
+            assert outcomes == {'out_of_time': 1, 'workspaces_left': 1}
+            assert agents_on.listed(env.agents)[1] == WS
+            assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS, OTHER]
+            membership.assert_not_called()
 
     def test_out_of_time_the_tick_stops_at_a_workspace_and_the_next_starts_there(self):
         with _tick_env(scope_set=False) as (env, membership):

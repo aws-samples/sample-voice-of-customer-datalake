@@ -323,10 +323,6 @@
       "reason": "Test seam (pyproject.toml vulture ignore_names): resets the per-container objectives cache between memory tests."
     },
     {
-      "key": "lambda/shared/model_capacity.py::clear_quota_cache",
-      "reason": "Test seam (pyproject.toml vulture ignore_names): resets the Service Quotas listing cache between cases."
-    },
-    {
       "key": "lambda/shared/mcp_delegate.py::SYNTHETIC_CLAIM_KEYS",
       "reason": "Named set pinned EXACTLY by test_mcp_delegate_mutation so a claim nobody considered fails a test (pyproject.toml ignore_names)."
     },

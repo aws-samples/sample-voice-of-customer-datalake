@@ -160,11 +160,13 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   // 7.122.00: also the changes of a scope's default PII policy, the deployment's AUDIT#source_default and a
-  // workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern), so a pattern's StringNotLike.
-  it('the settings API may put only AUDIT#delete and the source default\'s audit rows in voc-aggregates', () => {
+  // workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern), so a pattern's StringNotLike. 7.618.00: an
+  // admin's Check again of the models (AUDIT#model_check).
+  it('the settings API may put only AUDIT#delete, the source default\'s and the model check\'s audit rows in voc-aggregates', () => {
     const deny = aggregatesPutDeny('VocApiStack/SettingsLambdaRole');
     expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
-      'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#source_default', `WS#ws_${'?'.repeat(26)}#AUDIT#source_default`] } });
+      'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#source_default', `WS#ws_${'?'.repeat(26)}#AUDIT#source_default`,
+        'AUDIT#model_check'] } });
   });
 
   it('the settings API\'s own partitions are the ones its Deny lets through, and no other audit key is', () => {
@@ -173,10 +175,11 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       .parse(deny.Condition)['ForAnyValue:StringNotLike']['dynamodb:LeadingKeys'];
     const deniedPut = (key: string) => AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
       .some((pattern) => iamLike(pattern, key)) && !own.some((pattern) => iamLike(pattern, key));
-    for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default']) {
+    for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default',
+      'AUDIT#model_check']) {
       expect(deniedPut(key), key).toBe(false);
     }
-    for (const key of ['AUDIT#retention', 'AUDIT#tombstone#web', 'AUDIT#source_defaults',
+    for (const key of ['AUDIT#retention', 'AUDIT#tombstone#web', 'AUDIT#source_defaults', 'AUDIT#model_checks',
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context', 'WS#ws_short#AUDIT#source_default',
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#x#AUDIT#source_default']) {
       expect(deniedPut(key) || !AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']

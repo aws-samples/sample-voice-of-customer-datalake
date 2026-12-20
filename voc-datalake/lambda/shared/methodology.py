@@ -61,6 +61,10 @@ _STEP_PREFIX: Final[Mapping[str, str]] = {
     'prototype': 'PROTOTYPE#',
 }
 
+#: Every artifact prefix the steps read; with the reference documents' (``DOC#`` the Validate step's rows too) they
+#: are all the routes' methodology read takes (api/projects_handler.py ``_methodology_items``).
+ARTIFACT_PREFIXES: Final = tuple(_STEP_PREFIX.values())
+
 REASON_MISSING: Final = 'missing'
 REASON_NOT_SELECTED: Final = 'not_selected'
 

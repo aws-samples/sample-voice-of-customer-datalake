@@ -12,11 +12,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.document_generator import handler
-from jobs.document_generator.test.prefix_reads import rows_under, sk_prefix
 from shared.exceptions import ValidationError
 from shared.feature_request_context import NO_FEATURE_REQUESTS, FeatureRequestContext
 from shared.methodology import DOCUMENT_NO_FEEDBACK_MESSAGE
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES
+from shared.test.prefix_reads import rows_under, sk_prefix
 
 PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Pat'}
 REFERENCE = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1', 'document_id': 'd1', 'title': 'Earlier PR/FAQ', 'content': 'x'}

@@ -142,7 +142,7 @@ class TestHowItTravels:
         assert _seen_profile(instrumented_handler, {'job_id': 'j', key: {PAYLOAD_KEY: 'e2e'}}) == 'e2e'
 
     def test_other_nested_values_are_never_read(self):
-        # research_config.filters is the raw request body.
+        # An older job's research_config.filters is the raw request body (no longer stored since 7.618.00).
         event = {'research_config': {'filters': {PAYLOAD_KEY: 'e2e'}}, 'other': {PAYLOAD_KEY: 'e2e'}}
         assert profile_from_job_event(event) is None
         assert profile_from_job_event('not a mapping') is None

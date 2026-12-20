@@ -151,6 +151,10 @@ NONE_FOR_PLATFORM_ADMINS: dict[str, frozenset[str]] = {'chat_handler.py': frozen
 
 BY_DESIGN: dict[tuple[str, str], str] = {
     **dict.fromkeys(
+        [('settings_handler.py', route) for route in ('GET /settings/model/check', 'POST /settings/model/check')],
+        "which models the deployment's AWS account can call (7.618.00: its agreements, quotas and one probe per GPT "
+        "model), for the deployment's admins; no workspace's data (decision 6: the allowlist is the deployment's)"),
+    **dict.fromkeys(
         [('mcp_tokens_handler.py', route) for route in (
             'GET /connect/tokens', 'GET /connect/tokens/<token_id>', 'DELETE /connect/tokens/<token_id>')],
         "the caller's own MCP tokens, whichever workspace each was minted in (each names it): a person's credentials"),

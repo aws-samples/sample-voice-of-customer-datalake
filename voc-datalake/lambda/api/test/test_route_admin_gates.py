@@ -275,7 +275,7 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'POST /scrapers/analyze-url',
     }),
     'settings_handler.py': frozenset({
-        'PUT /settings/model', 'POST /settings/model/test',
+        'PUT /settings/model', 'POST /settings/model/test', 'POST /settings/model/check',
         'PUT /settings/brand',  # #242: the workspace's brand (its admins; without a workspace, the deployment's)
         'PUT /settings/categories',
         'POST /settings/categories/generate',  # #242 (Bedrock spend)

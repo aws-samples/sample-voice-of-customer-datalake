@@ -1,5 +1,6 @@
-"""A fake projects table answering a query as DynamoDB does, by its key condition's sort-key prefix (the document job
-reads one ``begins_with`` query per prefix, jobs/document_generator ``_project_rows``).
+"""A fake projects table answering a query as DynamoDB does, by its key condition's sort-key prefix: the document job
+(jobs/document_generator ``_project_rows``) and the routes' methodology read (api/projects_handler.py
+``_methodology_items``) each make one ``begins_with`` query per prefix. Shared by the jobs' and the api's tests.
 """
 from __future__ import annotations
 

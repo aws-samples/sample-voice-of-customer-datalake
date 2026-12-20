@@ -18,7 +18,7 @@ from moto import mock_aws
 from moto_helpers import pk_sk_table
 from projects_handler_tables import handler_on_tables
 
-from shared.api import DAYS_NOT_A_NUMBER_MESSAGE
+from shared.api import DAYS_NOT_A_NUMBER_MESSAGE, RESEARCH_FEEDBACK_DAYS
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 EDITOR = {'sub': 'editor-sub', 'cognito:username': 'eddie', 'email': 'eddie@example.com'}
@@ -222,6 +222,25 @@ class TestAWindowThatIsNoNumberIsA400BeforeAnyRead:
 
         assert (status, response) == (400, {'success': False, 'error': DAYS_NOT_A_NUMBER_MESSAGE})
         assert (_job_rows(tables), started, feedback_read.call_count) == ([], 0, 0)
+
+
+@pytest.mark.usefixtures('existing_project')
+class TestTheResearchFallbackReadsTheRoutesWindow:
+    """7.618.00: with no state machine, the synchronous fallback (``run_research``) is given the window the route
+    stored, the one the recorded job holds (both checked here); it keeps that window through its swap to the
+    project's saved filters (test_projects_mutation_2672_3893.py)."""
+
+    @pytest.mark.parametrize(('days', 'stored'), [(None, RESEARCH_FEEDBACK_DAYS), ('45', 45), (99999, 9999)],
+                             ids=['absent', 'digits', 'over-the-cap'])
+    def test_the_fallback_reads_the_stored_window(self, call, tables, monkeypatch, days, stored):
+        monkeypatch.delenv('RESEARCH_STATE_MACHINE_ARN')
+        body = {'question': 'Why?'} if days is None else {'question': 'Why?', 'days': days}
+
+        with patch('projects_handler.run_research', return_value={'success': True}) as fallback:
+            call(EDITOR, 'POST', f'/projects/{PROJECT}/research', body)
+
+        recorded = [row['research_config']['days'] for row in _job_rows(tables) if 'research_config' in row]
+        assert (fallback.call_args.args[1].get('days'), recorded) == (stored, [stored])
 
 
 @pytest.mark.usefixtures('existing_project')

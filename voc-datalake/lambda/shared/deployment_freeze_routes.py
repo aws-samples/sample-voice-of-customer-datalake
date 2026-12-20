@@ -239,9 +239,9 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /agents/engineering/token-connections', 'PUT /agents/engineering/connections/<connection_id>/token',
     })),
     'settings_handler.py': (
-        ("the deployment's model choice and category generation, and a person's own brief and onboarding rows: no "
-         'workspace scope'), frozenset({
-            'PUT /settings/model', 'POST /settings/categories/generate', 'PUT /settings/my-briefing',
+        ("the deployment's model choice, its model check and category generation, and a person's own brief and "
+         'onboarding rows: no workspace scope'), frozenset({
+            'PUT /settings/model', 'POST /settings/model/check', 'POST /settings/categories/generate', 'PUT /settings/my-briefing',
             'POST /settings/my-briefing/refresh', 'PUT /settings/my-briefing/cards', 'PUT /settings/my-onboarding',
         })),
     'scrapers_handler.py': (
@@ -361,6 +361,8 @@ _ENGINEERING_OWNER: Final = '3g3-c'
 SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
     'settings_handler.py': {
         **_place("the deployment's model choice", _AGG, 'deployment_settings', 'PUT /settings/model'),
+        **_place("which models the deployment's account can call (its check, and an admin's ask audited)", _AGG,
+                 'deployment_settings', 'POST /settings/model/check'),
         **_place('an assist job of the deployment (it expires)', 'voc-jobs', 'jobs',
                  'POST /settings/categories/generate'),
         **_place("a person's onboarding checklist, theirs in every scope", _AGG, 'person_preferences',

@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_prd_prompt_holds_its_own_company_context_and_no_memory
-digest: 56dc8ed5f8b66b2881e9b26fa114ec0d23eead4a66402ae44780371a4cdd2785
+digest: fb27c5756c8524e917663d6dd9415f789fbe8adf63542f2f723e357de0e46344
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     At index 0 diff: 'Deployment' != 'Alderbrook'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_prd_prompt_holds_its_own_company_context_and_no_memory
-============================== 1 failed in 1.76s ===============================
+============================== 1 failed in 1.79s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_prd_prompt_holds_its_own_company_context_and_no_memory
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.74s ===============================
 ```
 
 ```
-============================== 1 passed in 1.68s ===============================
+============================== 1 passed in 1.72s ===============================
 ```
 
 ```
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.220.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Refitted** by voc-eval2/1 at 243444ff4: the Break above is the earlier one's rule on the code as 7.617.00 (W1a, and the document generator's paging) left it (the same rule (the document's grounding read as the deployment's), on the line as it stands now: the lines around it changed in 7.617.00, so the old hunk's context no longer matched); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree bdd6e0f8 at 243444ff4c3751aeb0bdd501a5eb4e780fb693d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

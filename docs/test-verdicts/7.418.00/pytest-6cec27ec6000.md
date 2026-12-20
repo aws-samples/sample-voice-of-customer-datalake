@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_family_swept_as_another_is_swept_by_that_familys_builder
-digest: 67029619e77eef651ff416f928a83671a4160c149f0950b08ce9c82d4314f8d9
+digest: d57a309645efbfccc11478481478cb802879fd0e2fd9086762a701939e5a8cd1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The workspace delete's sweep walks another container than the persona library's.
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1589,7 +1589,7 @@
+@@ -1600,7 +1600,7 @@
      """The workspace's company persona library (shared/company_personas.py ``COMPANY_PERSONAS_CONTAINER``: its META
      and its personas, written by a promote or a library job in the workspace, 7.31.00): every partition
      ``project_partitions`` names for it, page by page, like a project's; it has no id claim and no registry row."""
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:2070: in test_each_family_swept_as_another_is_swept_by_that_familys_builder
 E   assert 'project_partitions(COMPANY_PERSONAS_CONTAINER' in 'def _library_page(ctx: Context, here: Mapping[str, Any], index: int) -> Batch:\n    """The workspace\'s company perso...dex], index, pointers_of=None)\n    return Batch([], {\'todo\': [], \'part\': 0, \'start\': None, _LIBRARY: True})\n\n'
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_family_swept_as_another_is_swept_by_that_familys_builder
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -65,7 +65,7 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
@@ -107,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train carry of voc-mp-d's run-row pair (at 3be05141f, tree 18f39dda): train carry of voc-mp-d's run-row pair edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8): train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

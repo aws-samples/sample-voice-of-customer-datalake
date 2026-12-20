@@ -118,27 +118,43 @@ def validate_days(
     return validate_int(value, default=default, min_val=min_val, max_val=max_val)
 
 
-#: The 400 of a ``days`` window that is no whole number (a document's and research's request, 7.617.00).
-DAYS_NOT_A_NUMBER_MESSAGE: Final = 'days must be a whole number of days (0 = all time)'
-_WHOLE_NUMBER_RE: Final = re.compile(r'[+-]?[0-9]+', re.ASCII)
+#: The 400 of a document's or a research's ``days`` window that is no whole number from 0 to 999999 (7.617.00); a
+#: window past the 9999-day cap is read as the cap.
+DAYS_NOT_A_NUMBER_MESSAGE: Final = 'days must be a whole number from 0 to 999999 (0 = all time)'
+#: The 400 of a reprocess's ``days`` that is no integer (settings_handler.py ``_reprocess_days``, which refuses digit
+#: strings too: it starts billed work); its range has a message of its own.
+DAYS_NOT_AN_INTEGER_MESSAGE: Final = 'days must be an integer (0 = all time)'
+#: A research's window when its request names none: the route's, the no-feedback check's and the run's (7.618.00).
+RESEARCH_FEEDBACK_DAYS: Final = 30
+#: A feedback selection's window when its request names none (api/projects.py ``feedback_filters_from_body``: the
+#: feedback preview's and a persona generation's, 7.618.00); the synchronous research fallback is given the
+#: research route's stored window instead (api/projects_handler.py ``api_run_research``).
+FEEDBACK_REQUEST_DAYS: Final = 30
+#: A window as digits: at most six (past the 9999-day cap already, so longer is no window anyone chose), no sign; the
+#: same bound for a number.
+_WINDOW_DIGITS_RE: Final = re.compile(r'[0-9]{1,6}', re.ASCII)
+_WINDOW_MAX: Final = 999_999
 
 
 def _whole_number(value: int | str) -> bool:
-    """Whether ``value`` reads as a whole number: an int (never a bool) or its ASCII digits, one optional sign."""
+    """Whether ``value`` reads as a window: an int of 0 to six digits (never a bool) or at most six ASCII digits."""
     if isinstance(value, bool):
         return False
-    return isinstance(value, int) or _WHOLE_NUMBER_RE.fullmatch(value.strip()) is not None
+    if isinstance(value, int):
+        return 0 <= value <= _WINDOW_MAX
+    return _WINDOW_DIGITS_RE.fullmatch(value.strip()) is not None
 
 
 def validate_requested_days(value: object, default: int) -> int:
     """A request's ``days`` window, bounded as :func:`validate_days` bounds it; absent or null is ``default``.
 
-    A bool or a value that is no whole number is a 400 (:data:`DAYS_NOT_A_NUMBER_MESSAGE`): ``validate_days`` would
-    read ``true`` as 1 day and an unreadable value as ``default``, a window nobody chose (``validate_int``'s note).
+    A bool, a negative number, a value that is no whole number or digits past six are a 400
+    (:data:`DAYS_NOT_A_NUMBER_MESSAGE`): ``validate_days`` would read ``true`` as 1 day, a negative as all time and an
+    unreadable value as ``default``, each a window nobody chose (``validate_int``'s note).
     """
     if value is None:
         return validate_days(None, default=default)
-    if isinstance(value, float) and value.is_integer():
+    if isinstance(value, float) and value.is_integer() and 0 <= value <= _WINDOW_MAX:
         return validate_days(int(value), default=default)
     if isinstance(value, int | str) and _whole_number(value):
         return validate_days(value, default=default)
@@ -260,6 +276,27 @@ def validate_bool(value: object, default: bool, field: str = 'value') -> bool:
     raise ValidationError(
         f'{field} must be true or false, got {type(value).__name__}'
     )
+
+
+def validate_string_list(value: object, field: str) -> list[str]:
+    """A selection list a request or an execution input carries (a research's ``sources``, ``categories`` or
+    ``sentiments``), as a new list; absent or null is ``[]``, which every feedback selection reads as all.
+
+    Null is read as absent, as :func:`validate_bool` reads it. Anything else that is no list of strings is refused
+    (7.618.00; a 400 at a route, a failed run in a research's step), naming the field and, for a value that is no
+    list, its type (never the value): a research's report joined a string one character at a time, and raised on a
+    null after the run's paid steps.
+
+    Raises:
+        ValidationError: for a value that is no list, or a list holding anything but strings.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
+    if not all(isinstance(entry, str) for entry in value):
+        raise ValidationError(f'{field} must be a list of strings')
+    return list(value)
 
 
 def get_caller_groups(event: dict) -> list[str]:

@@ -1,12 +1,12 @@
 ---
 item: 7.590.00
 test: voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
-digest: 0d4c5c55ba5313aac78bc66b9e7a6dd392398061f8f64783ef3006124e946bd9
+digest: 71f7355102c15b0fd1a2316fa88c57f9c1ccfa8ca21da394dbb497c07ced6b38
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/shared/engineering_gate.py b/voc-datalake/lambd
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_routes.py F            [100%]
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py:626: in test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
+voc-datalake/lambda/api/test/test_cross_workspace_routes.py:630: in test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
 E   AssertionError: ['caller_from_event', 'claims_from_event', 'delegated_op_allowed', 'engineering_workspace', 'require_admin_caller']
 E   assert {'caller_from...admin_caller'} == {'caller_from...admin_caller'}
 E     
@@ -60,7 +60,7 @@ E     Extra items in the right set:
 E     'named_workspace'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set
-========================= 1 failed, 1 warning in 0.57s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `engineering_gate.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
 ========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ## Reasons
@@ -100,3 +100,4 @@ voc-datalake/lambda/api/test/test_cross_workspace_routes.py .            [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

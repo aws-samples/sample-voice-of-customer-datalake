@@ -108,7 +108,8 @@ NOT_PLAIN: Final = ''
 _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
 _WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'resolved_problems', 'company_context',
                               'app_feedback', 'adoption')
-_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'alerts', 'appearance')
+_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'model_check', 'alerts',
+                                'appearance')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
 #: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, the briefs' rows,

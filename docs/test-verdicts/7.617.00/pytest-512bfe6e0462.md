@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheRegistrysWalk::test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it
-digest: 6cd8fca06c936eb6ca3acca9a44942a35b37f004eac2dcc4d44fee68e03b2d30
+digest: 77361ed68b4d48e961ca831137c80beabd08c53af715ebaeeeecd303bd62776e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: eaeea185b425572277176c6412ff06af17de49af
-tree: 08b1f94e29f76ead8d0cd71dd8469cccf83bfb38
+sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -35,16 +35,16 @@ The walk rests a workspace with no agent on whatever its row's `since` (the race
 ```diff
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -703,1 +703,1 @@
--            if on == 0 and _settled(since, now):
-+            if on == 0:
+@@ -710,1 +710,1 @@
+-            if passed.on == 0 and _settled(since, now):
++            if passed.on == 0:
 ```
 
 ## Red
 
 ```
 _ TestTheRegistrysWalk.test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it _
-<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:274: in test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it
+<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:318: in test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it
     assert [ws for ws, _since in agents_on.listed(env.agents)[0]] == [WS]
 E   AssertionError: assert [] == ['ws_01JD8X6V...R7T9W2M4N6PA']
 E     
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheRegistrysWalk::test_a_row_marked_while_its_agent_write_is_still_landing_is_not_rested_and_the_next_tick_wakes_it
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 1.74s ===============================
 ```
 
 ```
-============================== 1 passed in 1.66s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 1.63s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_worksp
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 08b1f94e at eaeea185b425572277176c6412ff06af17de49af (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Refitted** by voc-eval2/1 at 0e0dec2a1: the Break above is the earlier one's rule on the walk as 7.618.00's cursor v3 left it (the same rule (the walk rests a workspace with no agent on whatever its row's `since`), on the walk as cursor v3 rewrote it (`_tick_scope` returns a `ScopePass`)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

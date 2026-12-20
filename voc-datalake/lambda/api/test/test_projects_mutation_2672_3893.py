@@ -646,10 +646,11 @@ class TestRunResearch:
             call('Found 2 feedback items for research'),
         ]
 
-    def test_without_body_filters_the_project_filters_are_used(self, research_env):
+    def test_without_body_filters_the_project_filters_are_used_with_the_requests_window(self, research_env):
+        # The project's saved filters choose what is read; the window stays the request's (7.618.00).
         projects.run_research('p1', {'days': 90}, category_scope=None, workspace=None)
         research_env['query'].assert_called_once_with(
-            {'sources': ['app'], 'days': 7, 'date_basis': 'imported'}, 100, None, workspace=None,
+            {'sources': ['app'], 'days': 90, 'date_basis': 'imported'}, 100, None, workspace=None,
         )
 
     def test_a_project_without_filters_keeps_the_body_defaults(self, research_env):

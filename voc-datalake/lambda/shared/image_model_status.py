@@ -128,6 +128,11 @@ def prime_control_client(region: str) -> None:
     _client('bedrock', region)
 
 
+def clear_access_cache() -> None:
+    """Forget every cached access read (7.618.00: the model check reads each model's access afresh)."""
+    _access_cache.clear()
+
+
 def image_access(model_id: str, region: str) -> ImageAccess:
     """The account's access to the image model in its region (cached 5 minutes). Never raises."""
     cached = _access_cache.get(model_id)

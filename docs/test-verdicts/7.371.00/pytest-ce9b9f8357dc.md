@@ -1,12 +1,12 @@
 ---
 item: 7.371.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments
-digest: d083e3dc85315fe72acf326adbfa82f676765f2770c8f380cb8b45592e4e64f6
+digest: 84c66c5bbc8a94e2f09c053497922f27a91c97cd692a6f02d5bf3c773d9e0fc4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -66,7 +66,13 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
@@ -75,15 +81,10 @@ voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.
 ========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
 ## Reasons
 
 A workspace's draft job, with its own and the deployment's design systems both stored, sends the model its own design system and none of the deployment's. Real job over moto's tables, the model faked at its edge; the expected texts are the test's seeds. Red on this break: the prompt carries the deployment's design system. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8), for its own evaluator, voc-eval3: train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

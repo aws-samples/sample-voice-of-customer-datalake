@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/shared/test/test_agents_store_workspace.py::TestTheRegistryOfWorkspacesWithAnAgentOn::test_an_update_turning_an_agent_on_whose_registry_put_fails_leaves_it_off
-digest: 3d740759e61cd403ebe8d7f6da1a0e8c4c02fdddd4e3b31e13b62142a153a469
+digest: 484108a7d9d94d30579fdd2266720105c7967bfbe131b9407f0a63e7dc9e3e09
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
+tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
 checks:
   tests_item: true
   real_path: true
@@ -106,31 +106,31 @@ _ TestTheRegistryOfWorkspacesWithAnAgentOn.test_an_update_turning_an_agent_on_wh
 <scratch>/voc-datalake/lambda/shared/test/test_agents_store_workspace.py:417: in test_an_update_turning_an_agent_on_whose_registry_put_fails_leaves_it_off
     assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('enabled') is not True
 E   AssertionError: assert True is not True
-E    +  where True = <built-in method get of dict object at 0xeee0da3515c0>('enabled')
-E    +    where <built-in method get of dict object at 0xeee0da3515c0> = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_c49c0b967ffc', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...}.get
-E    +      where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_c49c0b967ffc', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...} = _found({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_c49c0b967ffc', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...})
-E    +        where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_c49c0b967ffc', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...} = <function get_agent at 0xeee0dd5aa350>(dynamodb.Table(name='test-agents'), 'ag_c49c0b967ffc', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +          where <function get_agent at 0xeee0dd5aa350> = store.get_agent
-E    +          and   dynamodb.Table(name='test-agents') = AgentsEnv(resource=dynamodb.ServiceResource(), agents=dynamodb.Table(name='test-agents'), aggregates=dynamodb.Table(na...test-feedback-agents'), sfn=<MagicMock id='262649502044176'>, workspaces=dynamodb.Table(name='test-workspaces-agents')).agents
+E    +  where True = <built-in method get of dict object at 0xf87a45b93380>('enabled')
+E    +    where <built-in method get of dict object at 0xf87a45b93380> = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_4bee7d8ae0d5', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...}.get
+E    +      where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_4bee7d8ae0d5', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...} = _found({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_4bee7d8ae0d5', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...})
+E    +        where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_4bee7d8ae0d5', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', ...} = <function get_agent at 0xf87a48eb6350>(dynamodb.Table(name='test-agents'), 'ag_4bee7d8ae0d5', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +          where <function get_agent at 0xf87a48eb6350> = store.get_agent
+E    +          and   dynamodb.Table(name='test-agents') = AgentsEnv(resource=dynamodb.ServiceResource(), agents=dynamodb.Table(name='test-agents'), aggregates=dynamodb.Table(na...test-feedback-agents'), sfn=<MagicMock id='273204038504464'>, workspaces=dynamodb.Table(name='test-workspaces-agents')).agents
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_agents_store_workspace.py::TestTheRegistryOfWorkspacesWithAnAgentOn::test_an_update_turning_an_agent_on_whose_registry_put_fails_leaves_it_off
-============================== 1 failed in 1.70s ===============================
+============================== 1 failed in 1.97s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_agents_store_workspace.py::TestTheRegistryOfWorkspacesWithAnAgentOn::test_an_update_turning_an_agent_on_whose_registry_put_fails_leaves_it_off
-============================== 1 passed in 1.65s ===============================
-```
-
-```
-============================== 1 passed in 1.74s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ```
 ============================== 1 passed in 1.68s ===============================
+```
+
+```
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -143,3 +143,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_agents_store_workspace.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 15c13dce at 0e0dec2a1a08758359667afb74b4ccca69b7b499 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

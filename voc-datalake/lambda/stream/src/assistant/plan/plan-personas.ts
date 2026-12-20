@@ -45,9 +45,12 @@ function namesPersonas(args: Readonly<Record<string, unknown>>): boolean {
   return Array.isArray(args.persona_ids) && args.persona_ids.length > 0;
 }
 
-/** `args` without `all_personas` (whatever the model wrote there). */
-function withoutFlag(args: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'all_personas'));
+/** `args` without `all_personas` (whatever the model wrote there): a plan's step before propose_plan decides, and a
+ *  direct call's always (tools/client/project.ts). */
+export function withoutFlag<T extends { all_personas?: unknown }>(args: T): T {
+  const next = { ...args };
+  delete next.all_personas;
+  return next;
 }
 
 /** `plan` (a validated, acyclic one) with `all_personas: true` on each document step after the personas of a

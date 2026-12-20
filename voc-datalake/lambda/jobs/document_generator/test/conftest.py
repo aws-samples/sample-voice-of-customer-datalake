@@ -26,12 +26,13 @@ def fixed_context_window():
 @pytest.fixture(autouse=True)
 def project_reads_by_prefix(request):
     """The shared table mock answers a ``begins_with`` query as DynamoDB does: of the rows a test set as the query's
-    answer, those under its prefix (the job reads one query per prefix, handler ``_project_rows``), so no row comes
-    back once per prefix. A row with no ``sk`` is kept, and a test that sets its own ``side_effect`` replaces this."""
+    answer, those under its prefix (the job reads one query per prefix, handler ``_project_rows``), so a row with an
+    ``sk`` comes back for its own prefix only. A row with no ``sk`` is kept for every query (the prototype tests' rows
+    carry none, and the handler reads them by ``sk``); a test that sets its own ``side_effect`` replaces this."""
     if 'mock_dynamodb' not in request.fixturenames:
         yield
         return
-    from jobs.document_generator.test.prefix_reads import sk_prefix
+    from shared.test.prefix_reads import sk_prefix
 
     table = request.getfixturevalue('mock_dynamodb')['table']
 

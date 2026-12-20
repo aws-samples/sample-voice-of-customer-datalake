@@ -47,6 +47,7 @@ from shared.api import (
     require_admin,
     validate_bool,
     validate_int,
+    validate_string_list,
 )
 from shared.exceptions import (
     ApiError,
@@ -166,6 +167,30 @@ class TestValidateBool:
         with pytest.raises(ValidationError) as exc:
             validate_bool('yes', False)
         assert exc.value.message == 'value must be true or false, got str'
+
+
+class TestValidateStringList:
+    """7.618.00: a research's selection lists, at the route and in step_initialize."""
+
+    def test_absent_or_null_is_an_empty_list(self):
+        assert validate_string_list(None, 'sources') == []
+
+    def test_a_list_of_strings_is_returned_as_a_new_list(self):
+        sent = ['app', '']
+        kept = validate_string_list(sent, 'sources')
+        assert (kept, kept is sent) == (['app', ''], False)
+
+    @pytest.mark.parametrize(('value', 'type_name'), [('app', 'str'), ({}, 'dict'), (1, 'int'), (True, 'bool')])
+    def test_a_value_that_is_no_list_is_refused_naming_its_type(self, value, type_name):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(value, 'categories')
+        assert exc.value.message == f'categories must be a list of strings, got {type_name}'
+
+    @pytest.mark.parametrize('value', [['app', 1], [None], [['app']]])
+    def test_a_list_holding_anything_but_strings_is_refused(self, value):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(value, 'sentiments')
+        assert exc.value.message == 'sentiments must be a list of strings'
 
 
 class TestEveryRefusalNamesItsCause:
