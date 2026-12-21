@@ -27,7 +27,7 @@ def completed_row(lines: int) -> dict:
 
 def test_past_its_cap_the_last_line_counts_the_ones_left_out():
     errors = completed_row(23)['errors']
-    assert (len(errors), errors[-1], errors[0]) == (20, more_set_aside(4), aside(0))
+    assert (len(errors), errors[-1], errors[0]) == (21, more_set_aside(3), aside(0))
 
 
 def test_within_its_cap_each_is_named():

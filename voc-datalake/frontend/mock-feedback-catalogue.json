@@ -595,7 +595,7 @@
     {
       "name": "normalized_text",
       "type": "string",
-      "meaning": "The text translated into the primary language; absent when it is already in it",
+      "meaning": "The text translated into the primary language; absent when it is already in it, or when the translation failed (7.626.00)",
       "set_by": [
         "enrichment",
         "source_update",

@@ -54,7 +54,10 @@ from shared.config_write_guard import etag
 from shared.exceptions import ServiceError, ValidationError
 from shared.test.clock import frozen_clock as freeze_clock
 from shared.test.clock import held_now
+from shared.test.deployment_tables import no_watermarks_table
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 NOW = datetime(2026, 3, 10, 12, 0, 0, tzinfo=UTC)
 USERS_CLAIMS = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}

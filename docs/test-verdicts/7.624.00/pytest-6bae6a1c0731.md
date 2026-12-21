@@ -1,12 +1,12 @@
 ---
 item: 7.624.00
 test: voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py::test_a_review_sent_again_is_stored_once_and_enriched_once
-digest: a6bc7b14ce246b56294494052a41c153d187ef2cdf89e880202d830c43471696
+digest: c2b07a6ee1db774eb4112da02d0db1f40676065abf45bb05ae0d23b7314897d8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d66fc1a34
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py .       [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py .       [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py .       [100%]
 ========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py .       [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/processor/test/test_reread_is_a_duplicate.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.624.00's (voc-mp-d's part 1, a re-read review is a duplicate; voc-lead's split, 12-21 10:22) at d66fc1a34 with 7.624.00's working tree.
 - Recorded by voc-eval/248 as 7.624.00's (voc-mp-d's part 1, a re-read review is a duplicate; voc-lead's split, 12-21 10:22) at d66fc1a34 with 7.624.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

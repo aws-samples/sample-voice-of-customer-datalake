@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/shared/test/test_model_fallback.py::test_a_failed_model_passed_over_records_its_fallback_to_the_next
-digest: 4f546a099c218ab8d561122b6c5cbc38ff01ada094e066fc40b92bff7299f107
+digest: 575f9af9d62ae4eaa0d155b559b5b7405724f646ede5d8cf59186c2982ad261d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ E
 E     At index 1 diff: [('global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-haiku-5-5')] != [('global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-haiku-5-5'), ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-haiku-4-5-20251001-v1:0')]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_fallback.py::test_a_failed_model_passed_over_records_its_fallback_to_the_next
-============================== 1 failed in 2.47s ===============================
+============================== 1 failed in 1.57s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_fallback.py::test_a_failed_model_passed_over_records_its_fallback_to_the_next
-============================== 1 passed in 1.70s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ```
-============================== 1 passed in 1.76s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ```
-============================== 1 passed in 2.03s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_fallback.py::test_a_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 25887c96 at d66fc1a34e114f0db112ab4bc4d27409d4fd64fd (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

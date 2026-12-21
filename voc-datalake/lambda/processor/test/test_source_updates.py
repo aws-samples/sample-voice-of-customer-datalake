@@ -21,6 +21,7 @@ import shared.aws as shared_aws
 from processor import handler
 from processor.test.sqs_fixtures import sqs_record
 from shared.source_updates import idempotency_key_for, update_capable_sources
+from shared.test.deployment_tables import patch_built_clients
 from shared.test.moto_tables import create_pk_sk_table
 
 INGESTED = "2026-01-02T00:00:00Z"
@@ -81,6 +82,8 @@ def s3_client_of_this_mock():
 def world(llm_answers: list[dict] | None = None, *, idempotent: bool = False):
     """Moto feedback (+ idempotency) tables wired into the handler, enrichment stubbed."""
     with mock_aws(), s3_client_of_this_mock():
+        # (the handler's import-time clients: made before moto when a test file imports the handler first, 7.626.00)
+        patch_built_clients()
         feedback = create_pk_sk_table("test-feedback")
         llm = MagicMock(side_effect=llm_answers or [insights()])
         layer, config = None, None

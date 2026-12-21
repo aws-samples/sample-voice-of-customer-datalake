@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_feature_requests.py::test_the_saved_personas_fields_are_all_exported_or_excluded
-digest: 2feb6c163c1598a55f6e82f06e8771d3d2606f5a86c56a3ff1ee0afb2338e31e
+digest: 58d6021dfe239ec0ae7be5d0d66803e2f891902f73ef62de8dceaf89cb550958
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: f4e0c9ce3
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_generator/test/test_persona_feature_requests.py . [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_generator/test/test_persona_feature_requests.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_generator/test/test_persona_feature_requests.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/jobs/persona_generator/test/test_persona_feature_requests.py
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's last hand-over of the series, 12-20 11:09) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

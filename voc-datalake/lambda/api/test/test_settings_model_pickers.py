@@ -34,7 +34,7 @@ DEFAULT_FALL_TO = 'global.anthropic.claude-sonnet-5'
 
 
 @pytest.fixture
-def route(api_gateway_event, lambda_context):
+def route(_clock, api_gateway_event, lambda_context):  # (_clock: a cold container, below; 7.626.00)
     return lambda method, path, body=None, claims=None: call_route(
         lambda_handler, api_gateway_event, lambda_context, method=method, path=path, body=body,
         **({'claims': claims} if claims else {}))

@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py::TestThePersistedRow::test_its_row_holds_only_fields_the_export_classifies
-digest: b60e889315a76bc6232578ef903b9739769e6192b67a7b6eb72398c80fea35bb
+digest: 5d38487e9dc8b24cb69fe0b3c81fb80e602f34dc16c03e21ce9d00ec9c0590db
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: b737a8ada
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Left contains one more item: 'persona_id'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py::TestThePersistedRow::test_its_row_holds_only_fields_the_export_classifies
-========================= 1 failed, 1 warning in 0.42s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's last hand-over of the series, 12-20 11:09) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

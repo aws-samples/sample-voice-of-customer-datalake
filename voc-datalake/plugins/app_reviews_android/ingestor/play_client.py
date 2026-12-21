@@ -5,6 +5,7 @@ Wraps the library with pagination, error handling, and structured output.
 """
 
 import functools
+from collections.abc import Callable
 
 from google_play_scraper import Sort, reviews
 
@@ -31,13 +32,15 @@ def fetch_reviews_for_country(
     count: int,
     sort_by: str,
     lang: str,
+    has_time: Callable[[int], bool] = lambda _held: True,
 ) -> StorefrontFetch:
     """
     Fetch up to `count` reviews for a single app in a single country.
 
     Paginates with the library's continuation_token until `count` is reached or
     Google Play returns no more reviews. A single reviews() call only returns one
-    page (~200), so without this loop large apps were silently truncated.
+    page (~200), so without this loop large apps were silently truncated. It also
+    stops before a page once *has_time*, asked with the reviews it holds, says the run's part is out of time.
 
     `reviews` holds dicts with keys: reviewId, at, userName, score, content,
     reviewCreatedVersion, replyContent, repliedAt, thumbsUpCount. `failure` is the
@@ -51,11 +54,14 @@ def fetch_reviews_for_country(
     token = None
 
     try:
-        for _ in range(_MAX_ROUNDS):
+        for round_ in range(_MAX_ROUNDS):
             remaining = count - len(collected)
             if remaining <= 0:
                 # `continue` here would only idle out the remaining rounds; same result.
                 break  # pragma: no mutate
+            # (a page more is wanted: only now is the part's time asked, so a full collection is never called cut)
+            if round_ and not has_time(len(collected)):
+                break
             page_size = min(_PAGE_SIZE, remaining)
             # The first page is asked without a token: the library's parameter is typed as its token
             # class with a None default, so None is its first-page value but not a value of its type.

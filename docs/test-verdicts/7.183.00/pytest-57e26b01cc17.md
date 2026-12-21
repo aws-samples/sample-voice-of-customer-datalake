@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice
-digest: 32865f6cc22859b914918a38332b47bdc3c2b86a0493c180e53469da0c2bcc76
+digest: ba2ae96439e34d384a4ae5d5dc75449f9892c7f3eae0723af70a03ed1b2fe101
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ ________________ test_a_redelivered_batch_writes_nothing_twice _________________
     assert 'UploadFileLinked' not in [call.args[0] for call in counted.call_args_list]
 E   AssertionError: assert 'UploadFileLinked' not in ['UploadFileLinked']
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 1.97s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 1.91s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 1.91s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 1.88s ===============================
 ```
 
 ## Reasons
@@ -86,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::te
 - Run again by voc-eval/57 on tree 775aa44a (the test file changed).  Not recorded: its break is in shared/raw_file_links.py, which this release's base added after c0f32e83c (to be recorded once the gate takes such a break).
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

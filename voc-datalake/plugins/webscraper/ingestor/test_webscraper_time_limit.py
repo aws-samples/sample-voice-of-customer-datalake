@@ -68,8 +68,8 @@ def test_out_of_time_it_stops_before_a_page_and_names_the_pages_not_read():
     items, rows, marks = fetched([scraper('a', 20), scraper('b', 2)], seconds=300)
     assert (len(items), rows['a']['status'], rows['a']['errors'], sorted(marks), 'b' in rows) == (
         11, 'completed_with_errors',
-        [('stopped before the time limit: 9 of 20 pages not read in this run (its next run starts again at its first '
-          'page)')], ['scraper_a_last_run'], False)
+        ['stopped before the time limit: 9 of its 20 pages left (its next run resumes at page 12)'],
+        ['scraper_a_last_run', 'scraper_a_resume'], False)
 
 
 def test_with_no_time_left_for_a_scraper_it_and_the_rest_wait():

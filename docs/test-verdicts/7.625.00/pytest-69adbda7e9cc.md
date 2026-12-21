@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/plugins/_shared/test/test_set_aside_lines.py::TestListed::test_the_ones_no_earlier_list_could_hold_are_added
-digest: b7dbc70ce79ffd806b2f88538eef773ae98a2e59ac477639caad582525018f39
+digest: 5c3ac8f55cf3f148f3ad97edea646b22815d1acaf12d62d981f2c7475b22ae6d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-1 made 2 (line 39).
+Returns None (line 37).
 
 ```diff
 diff --git a/voc-datalake/plugins/_shared/set_aside_lines.py b/voc-datalake/plugins/_shared/set_aside_lines.py
 --- a/voc-datalake/plugins/_shared/set_aside_lines.py
 +++ b/voc-datalake/plugins/_shared/set_aside_lines.py
-@@ -36,4 +36,4 @@
-     left_out = unlisted + set_aside_left_out(lines[cap - 1:])
-     if not left_out:
-         return list(lines[:cap])
--    return [*lines[:cap - 1], more_set_aside(left_out)]
-+    return [*lines[:cap - 2], more_set_aside(left_out)]
+@@ -34,4 +34,4 @@
+     no line kept is ever displaced by the count."""
+     left_out = unlisted + set_aside_left_out(lines[cap:])
+     kept = list(lines[:cap])
+-    return [*kept, more_set_aside(left_out)] if left_out else kept
++    return None  # voc-eval break
 ```
 
 ## Red
@@ -49,12 +49,9 @@ diff --git a/voc-datalake/plugins/_shared/set_aside_lines.py b/voc-datalake/plug
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_set_aside_lines.py F              [100%]
-voc-datalake/plugins/_shared/test/test_set_aside_lines.py:27: in test_the_ones_no_earlier_list_could_hold_are_added
-E   assert ['a', "and 4 ...e run's log)"] == ['a', 'b', "a...e run's log)"]
-E     
-E     At index 1 diff: "and 4 more set aside (in the run's log)" != 'b'
-E     Right contains one more item: "and 4 more set aside (in the run's log)"
-E     Use -v to get more diff
+voc-datalake/plugins/_shared/test/test_set_aside_lines.py:31: in test_the_ones_no_earlier_list_could_hold_are_added
+E   assert None == ['a', 'b', "and 4 more set aside (in the run's log)"]
+E    +  where None = listed(['a', 'b'], 3, unlisted=4)
 FAILED voc-datalake/plugins/_shared/test/test_set_aside_lines.py::TestListed::test_the_ones_no_earlier_list_could_hold_are_added
 ========================= 1 failed, 1 warning in 0.11s =========================
 ```
@@ -90,3 +87,4 @@ voc-datalake/plugins/_shared/test/test_set_aside_lines.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.625.00's (voc-mp-d's gaps part B; voc-lead 12-21 15:31) at 956c28fc7 with 7.625.00's working tree.
+- Recorded again by voc-eval/248 at 70aceb5cd for 7.626.00 (the cap nit moved this test's file, and its verdict's break no longer places: a mutant of the moved lines).

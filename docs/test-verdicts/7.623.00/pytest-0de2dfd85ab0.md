@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/email_intake/test/test_model_calls_and_handler.py::test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall
-digest: c09576428241a8b3f6c2221c766a50572f9a5f39ecbb003ae39b99db438232b4
+digest: c62f2a8a3fe81e5a5e4bdca2462b5144ea87ef872e46f352aede68ce92e33a99
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -44,31 +44,31 @@ A relevance gate the model check refuses is skipped without counting a refusal. 
 
 ```
 ___ test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall ___
-<scratch>/voc-datalake/lambda/email_intake/test/test_model_calls_and_handler.py:208: in test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall
+<scratch>/voc-datalake/lambda/email_intake/test/test_model_calls_and_handler.py:212: in test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall
     assert [(line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name'], line['Surface']) for line in lines] == [
 E   AssertionError: assert [] == [('ModelRefused', 'utility')]
 E     
 E     Right contains one more item: ('ModelRefused', 'utility')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_model_calls_and_handler.py::test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_model_calls_and_handler.py::test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_model_calls_and_hand
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

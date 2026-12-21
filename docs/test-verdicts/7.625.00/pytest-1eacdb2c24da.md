@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py::test_out_of_time_it_stops_before_a_page_and_names_the_pages_not_read
-digest: 1ccbe2b52163ef63c0a83760f82bea020ca1ea4afea9d0424fdfea1accb99049
+digest: 08eec917c55d179ab6b3b194ceafd4fcfa267e1378e9f7f99138e08bf33b863a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ The line dropped (line 465).
 diff --git a/voc-datalake/plugins/webscraper/ingestor/handler.py b/voc-datalake/plugins/webscraper/ingestor/handler.py
 --- a/voc-datalake/plugins/webscraper/ingestor/handler.py
 +++ b/voc-datalake/plugins/webscraper/ingestor/handler.py
-@@ -462,7 +462,6 @@
+@@ -494,7 +494,6 @@
          read = _PagesRead()
-         for index, url in enumerate(urls):
-             if index and not self._has_time():
+         for index, url in enumerate(urls[start:], start):
+             if index > start and not self._has_time():
 -                read.stopped_at = index
                  break
              try:
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/plugins/webscraper/ingestor/handler.py b/voc-datalake/
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py F [100%]
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py:69: in test_out_of_time_it_stops_before_a_page_and_names_the_pages_not_read
-E   AssertionError: assert (11, 'complet..._run'], False) == (11, 'complet..._run'], False)
+E   AssertionError: assert (11, 'complet..._run'], False) == (11, 'complet...sume'], False)
 E     
 E     At index 1 diff: 'completed' != 'completed_with_errors'
 E     Use -v to get more diff
@@ -67,19 +67,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.625.00's (voc-mp-d's gaps part B; voc-lead 12-21 15:31) at 956c28fc7 with 7.625.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

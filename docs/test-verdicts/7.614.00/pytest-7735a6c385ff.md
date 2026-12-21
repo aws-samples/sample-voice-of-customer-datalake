@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_fable_is_offered_by_default_where_the_retention_is_aws_review
-digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
+digest: 3379986323bd28f728fad595b70e41ba4e5a91d2580c00748cb047c6174edb5d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:85: in test_fable_is_offered_by_default_where_the_retention_is_aws_review
 E   AssertionError: assert 'global.anthropic.claude-fable-5-2' in frozenset({'global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'})
-E    +  where frozenset({'global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'}) = <function native_models at 0xe7b8ae51d7a0>({'ENGINEERING_FABLE_RETENTION': 'aws_review'})
-E    +    where <function native_models at 0xe7b8ae51d7a0> = harness_switch.native_models
+E    +  where frozenset({'global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'}) = <function native_models at 0xf56df45857a0>({'ENGINEERING_FABLE_RETENTION': 'aws_review'})
+E    +    where <function native_models at 0xf56df45857a0> = harness_switch.native_models
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_fable_is_offered_by_default_where_the_retention_is_aws_review
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
@@ -67,7 +67,7 @@ After `model_choice.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

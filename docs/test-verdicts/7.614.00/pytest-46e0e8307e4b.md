@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus[ValidationException-This model requires the account data retention mode aws_review; the mode is inherit.]
-digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
+digest: 3379986323bd28f728fad595b70e41ba4e5a91d2580c00748cb047c6174edb5d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -53,9 +53,9 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/converse_loop.py b/
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:285: in test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus
-E   AssertionError: assert 'global.anthropic.claude-fable-5-2 cannot run in this account here, so you continue it on global.anthropic.claude-opus-5-5' in 'Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 7b992379dacd4ff8>>>...\nYour notes and plan:\n<<<DATA checkpoint 7b992379dacd4ff8>>>\n\nplan: []\n<<<END DATA checkpoint 7b992379dacd4ff8>>>'
+E   AssertionError: assert 'global.anthropic.claude-fable-5-2 cannot run in this account here, so you continue it on global.anthropic.claude-opus-5-5' in 'Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 43740346e0e9a921>>>...\nYour notes and plan:\n<<<DATA checkpoint 43740346e0e9a921>>>\n\nplan: []\n<<<END DATA checkpoint 43740346e0e9a921>>>'
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_a_retention_refusal_from_bedrock_is_recorded_as_changed_since_then_opus[ValidationException-This model requires the account data retention mode aws_review; the mode is inherit.]
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `converse_loop.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149 with 7.616.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (the why is model_choice's FALLBACK_RETENTION now). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

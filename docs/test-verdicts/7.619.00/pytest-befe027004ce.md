@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestFeedbackFiltersFromBody::test_a_list_that_is_no_list_of_strings_within_the_caps_is_refused[sources-web-sources must be a list of strings, got str]
-digest: 8c876a7f4d650a7783199a4bc0132e1b45bb9aa349c38017c5f724ede99b2d79
+digest: a76330c1f6620060999ff3a430ad66b6eaff7076db5d9152320c367cfdab8431
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: f4e0c9ce3
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py F          [100%]
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py:322: in test_a_list_that_is_no_list_of_strings_within_the_caps_is_refused
 E   Failed: DID NOT RAISE ValidationError
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestFeedbackFiltersFromBody::test_a_list_that_is_no_list_of_strings_within_the_caps_is_refused[sources-web-sources must be a list of strings, got str]
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
 ========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

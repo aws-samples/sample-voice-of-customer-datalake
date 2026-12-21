@@ -445,9 +445,14 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    source's own `<…>_last_run`, so a source whose run fails is due again at its next tick, whatever
    its frequency. Outside `run()` a watermark is written at once. A run the Lambda's timeout ends is
    a failed run too, so an ingestor whose run can outlast it ends itself first: web reviews and
-   GitHub keep a reserve, app reviews checks its budget between apps, and the webscraper (7.625.00)
+   GitHub keep a reserve, app reviews checks its budget between apps and, inside an app, between
+   its storefronts and pages, keeping time to send what it holds (7.626.00: a collection cut short
+   moves none of the app's watermarks, and its first storefront is always started), and the
+   webscraper (7.625.00)
    starts no page with less than `RESERVE_SECONDS` (90 s) left, the scraper it stops in keeping its
-   `last_run` and naming the pages it did not read, the ones after it waiting for the next run. Web
+   `last_run` and its place (`scraper_<id>_resume`, 7.626.00), the ones after it waiting for the
+   next run. That run takes the longest waiting scrapers first, and a scraper with a place reads on
+   from it to its end (a pass that ends clears it); its pages before the place wait one pass. Web
    reviews gives a resumed read's page up after three failed reads of it in a row
    (`MAX_FAILED_RUNS`), or six that lost the browser (`MAX_LOST_RUNS`, 7.625.00, counted apart).
 
@@ -592,7 +597,7 @@ rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 | `language` | `xx` or `xx-XX` |
 | `brand_handles_matched` | ≤ 10 entries |
 | `dimensions` | ≤ 10 entries; keys ≤ 32, values ≤ 64 chars |
-| `metadata` | Fixed set of typed keys (`MessageMetadata`), not an arbitrary object |
+| `metadata` | Typed keys (`MessageMetadata`) and other flat keys: keys ≤ 64 chars, primitive values ≤ 1,000 chars; ≤ 192 KiB in all as UTF-8 JSON (`MAX_METADATA_BYTES`, 7.626.00) |
 | `s3_raw_uri` | ≤ 512 chars |
 
 The base classes build conforming messages. Code that builds messages by hand must stay inside

@@ -30,7 +30,7 @@ class TestAppReviewsIngestor:
         rows: list[dict] = []
         with patch('_shared.base_ingestor.BaseIngestor._update_source_run_status', lambda _self, row: rows.append(row)):
             instance._update_source_run_status({'status': 'completed', 'items_found': 0})
-        assert (len(rows[-1]['errors']), rows[-1]['errors'][-1]) == (cap, more_set_aside(4))
+        assert (len(rows[-1]['errors']), rows[-1]['errors'][-1]) == (cap + 1, more_set_aside(3))
 
     def test_a_hand_off_counts_the_set_aside_lines_it_cuts(self):
         instance, cap = self.ingestor()

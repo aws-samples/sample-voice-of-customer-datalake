@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-digest: 32865f6cc22859b914918a38332b47bdc3c2b86a0493c180e53469da0c2bcc76
+digest: ba2ae96439e34d384a4ae5d5dc75449f9892c7f3eae0723af70a03ed1b2fe101
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -49,9 +49,9 @@ The processor links any URI (the `linkable` check gone). (Refitted at train 47's
 _ test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own _
 <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:74: in test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
     assert 'also_in_files' not in item
-E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-12-16', 'gsi1sk': '2026-12-16T12:00:00.496215+00:00#64c53abae95b594e066e01db4e142477', ...}
+E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-12-21', 'gsi1sk': '2026-12-21T12:00:01.619433+00:00#64c53abae95b594e066e01db4e142477', ...}
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-============================== 1 failed in 0.66s ===============================
+============================== 1 failed in 2.00s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 1.90s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.93s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::te
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

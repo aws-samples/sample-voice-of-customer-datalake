@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_a_gpt_model_the_check_fails_lastingly_is_left_out_of_the_web_search_list
-digest: 473f45dc143ef2dc4445ee20324fbb0711171e799c9384d8107c489e87d1c549
+digest: b832da4f4d2ec4a92e70663fd8df60ae8768a1b5fc51b3225b34ce40fac4f986
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,11 @@ The web search picker lists every web search model, including one the check fail
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -373,1 +373,1 @@
--            'web_search_models': [m for m in WEB_SEARCH_MODELS if model_pick.usable(verdicts, m['id'])]
-+            'web_search_models': [m for m in WEB_SEARCH_MODELS]
+@@ -378,2 +378,2 @@
+-        web_offered, web_unavailable = (_rows_by_check(WEB_SEARCH_MODELS, check, verdicts) if web_search_offered()
+-                                        else ([], []))
++        web_offered, web_unavailable = (_rows_by_check(WEB_SEARCH_MODELS, check, None) if web_search_offered()
++                                        else ([], []))
 ```
 
 ## Red
@@ -51,20 +53,20 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_a_gpt_model_the_check_fails_lastingly_is_left_out_of_the_web_search_list
-============================== 1 failed in 1.96s ===============================
+============================== 1 failed in 1.82s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_a_gpt_model_the_check_fails_lastingly_is_left_out_of_the_web_search_list
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.78s ===============================
+============================== 1 passed in 1.79s ===============================
 ```
 
 ```
@@ -81,3 +83,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f: the Break above is the earlier one's rule on the code as 7.625.00's S4 and 7.626.00 left it (the same rule (the web search list leaves out a GPT model the check fails lastingly), on the web search list's split by the check, which 7.625.00's S4 moved into `_rows_by_check`: that list is split as if there were no check); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

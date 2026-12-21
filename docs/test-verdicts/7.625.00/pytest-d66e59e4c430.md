@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/lambda/processor/test/test_large_message.py::test_an_item_past_the_limit_fails_its_record_and_stores_nothing
-digest: 169987ca0192d930a50d0b74c6be3c667f3b5b63157bd99ca23de3fb388f6d0e
+digest: 625eec90ae4df193c355ed15679211b613c5aeb135bd6164ab2b1742851367a2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,13 @@ diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/proc
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_large_message.py F               [100%]
-voc-datalake/lambda/processor/test/test_large_message.py:68: in test_an_item_past_the_limit_fails_its_record_and_stores_nothing
-E   Failed: DID NOT RAISE ClientError
+voc-datalake/lambda/processor/test/test_large_message.py:155: in test_an_item_past_the_limit_fails_its_record_and_stores_nothing
+E   assert ([], []) == ([True], [])
+E     
+E     At index 0 diff: [] != [True]
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/processor/test/test_large_message.py::test_an_item_past_the_limit_fails_its_record_and_stores_nothing
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -65,7 +68,7 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_large_message.py .               [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
@@ -77,7 +80,7 @@ voc-datalake/lambda/processor/test/test_large_message.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_large_message.py .               [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ## Reasons
@@ -89,3 +92,4 @@ voc-datalake/lambda/processor/test/test_large_message.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.625.00's (voc-mp-d's gaps part A, the large message; voc-lead 12-21 15:02) at 956c28fc7 with 7.625.00's working tree.
+- Recorded again by voc-eval/248 at 70aceb5cd for 7.626.00 (voc-mp-d restored the test under its name, voc-lead 12-21 19:18), on the break its 7.625.00 verdict named.

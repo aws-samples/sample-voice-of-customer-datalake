@@ -456,12 +456,44 @@ class WebScraperIngestor(BaseIngestor):
         """Whether a page may still be started (``RESERVE_SECONDS`` before the deadline)."""
         return self._deadline - _clock() >= RESERVE_SECONDS
 
-    def _scrape_urls(self, config: dict, scraper_id: str, urls: list[str]) -> Generator[dict, None, _PagesRead]:
-        """The items of *config*'s pages, each page's progress on its run row and a delay after it, until the run's
-        time is up (``_has_time``; its first page is always started); returns what they gave."""
+    def _in_run_order(self) -> list[dict]:
+        """The scrapers, the longest waiting first: never run first, then the oldest last run (ISO times compare as
+        strings); equal ones in config order (``sorted`` is stable), so one at the end of the list is never left
+        waiting behind the others for good."""
+        if len(self.scraper_configs) < 2:
+            return list(self.scraper_configs)
+
+        def last_run(config: dict) -> str:
+            return self.get_watermark(f"scraper_{config.get('id', 'unknown')}_last_run") or ''
+
+        return sorted(self.scraper_configs, key=last_run)
+
+    def _resume_at(self, scraper_id: str, urls: list[str]) -> tuple[int, bool]:
+        """Where this scraper's pass starts: the page its stored cursor names (``scraper_<id>_resume``, written by a
+        pass the run's time stopped) while that url is still at that place in *urls*, else its first page; and
+        whether a cursor is stored at all. A scraper of one page has no later page to resume at: nothing is read."""
+        if len(urls) < 2:
+            return 0, False
+        stored = self.get_watermark(f'scraper_{scraper_id}_resume')
+        if not stored:
+            return 0, False
+        try:
+            cursor = json.loads(stored)
+        except ValueError:
+            return 0, True
+        index = cursor.get('index') if isinstance(cursor, dict) else None
+        if type(index) is not int or not 0 < index < len(urls) or urls[index] != cursor.get('url'):
+            return 0, True  # (the config changed since: a pass from its first page)
+        return index, True
+
+    def _scrape_urls(self, config: dict, scraper_id: str, urls: list[str],
+                     start: int = 0) -> Generator[dict, None, _PagesRead]:
+        """The items of *config*'s pages from *start* (a resumed pass), each page's progress on its run row and a
+        delay after it, until the run's time is up (``_has_time``; the pass's first page is always started); returns
+        what they gave."""
         read = _PagesRead()
-        for index, url in enumerate(urls):
-            if index and not self._has_time():
+        for index, url in enumerate(urls[start:], start):
+            if index > start and not self._has_time():
                 read.stopped_at = index
                 break
             try:
@@ -492,8 +524,9 @@ class WebScraperIngestor(BaseIngestor):
         """Fetch new items from all configured scrapers, until the run's time is up (``_has_time``).
 
         Out of time, the run ends itself, so its items are sent and its watermarks written (since 7.624.00 they are
-        written only by a run that completes). A scraper it stopped in keeps its last run, its pages left named on its
-        row (its next due run reads from its first page); the scrapers after it wait for the next run."""
+        written only by a run that completes). A scraper it stopped in keeps its last run and its place
+        (``scraper_<id>_resume``: its next run reads on from there, ``_resume_at``); the scrapers after it wait for the
+        next run, where the longest waiting go first (``_in_run_order``)."""
         if not self.scraper_configs:
             logger.warning("No webscraper configurations found")
             if self.execution_id and self.target_scraper_id:
@@ -504,7 +537,7 @@ class WebScraperIngestor(BaseIngestor):
                 })
             return
 
-        for config in self.scraper_configs:
+        for config in self._in_run_order():
             scraper_id = config.get('id', 'unknown')
             scraper_name = config.get('name', scraper_id)
 
@@ -520,12 +553,19 @@ class WebScraperIngestor(BaseIngestor):
 
             logger.info(f"Running scraper: {scraper_name}")
             urls = self._get_urls_to_scrape(config)
-            read = yield from self._scrape_urls(config, scraper_id, urls)
+            start, had_cursor = self._resume_at(scraper_id, urls)
+            if start:
+                logger.info(f"Scraper {scraper_name} resumes at page {start + 1} of {len(urls)}")
+            read = yield from self._scrape_urls(config, scraper_id, urls, start)
             errors = read.errors
             if read.stopped_at is not None:
-                errors.append(f'stopped before the time limit: {len(urls) - read.stopped_at} of {len(urls)} pages not '
-                              'read in this run (its next run starts again at its first page)')
+                errors.append(f'stopped before the time limit: {len(urls) - read.stopped_at} of its {len(urls)} pages '
+                              f'left (its next run resumes at page {read.stopped_at + 1})')
                 metrics.add_metric(name="ScraperRunOutOfTime", unit="Count", value=1)
+                self.set_watermark(f'scraper_{scraper_id}_resume',
+                                   json.dumps({'url': urls[read.stopped_at], 'index': read.stopped_at}))
+            elif had_cursor:
+                self.set_watermark(f'scraper_{scraper_id}_resume', '')  # (its pass ended: the next starts at page 1)
 
             self.set_watermark(f'scraper_{scraper_id}_last_run', now_iso())
 
@@ -534,7 +574,8 @@ class WebScraperIngestor(BaseIngestor):
                 'completed_at': now_iso(),
                 'pages_scraped': read.pages,
                 'items_found': read.items,
-                'errors': errors
+                'errors': errors,
+                **({'resumed_at_page': start + 1} if start else {}),
             })
 
             metrics.add_metric(name=f"Scraper_{scraper_id}_Items", unit="Count", value=read.items)

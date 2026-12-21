@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestDuplicateDocument::test_what_a_copy_writes_holds_only_fields_the_export_classifies[DOC#d1]
-digest: 3b5595c364d2a871b8a2b566008630163ce525cf1d1b5ad4bd8ee23b79cd21b2
+digest: 70bd80795d65880647b291a0e771ea6ceae450255271ed6e417f5c6112bc5576
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: f4e0c9ce3
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Left contains one more item: 'document_id'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py::TestDuplicateDocument::test_what_a_copy_writes_holds_only_fields_the_export_classifies[DOC#d1]
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_2672_3893.py .       [100%]
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's fourth hand-over, 12-20 09:39) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

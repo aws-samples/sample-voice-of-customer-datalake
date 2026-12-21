@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerResponses::test_a_refusal_by_the_model_check_is_warned_once_in_its_words_recorded_and_re_raised
-digest: 8b6ac24291bb44418374f6613dff507d24cf8d20629452ed037859d738801c93
+digest: 354bb7e4bc693ab41828e8a1206827da868bfc78c5992ea57c01843b4cf2f0ec
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -51,24 +51,24 @@ E
 E     At index 0 diff: call('Model check refused webscraper/test-source-id-123: No model is available for this right now: check Administration -> AI models (GET /settings/model lists what can run). SQS retries it.') != call('Model check refused webscraper/test-source-id-123: No model is available for this right now: check Administration -> AI models (GET /settings/model lists what can run). SQS retries it, then the processing DLQ keeps it.')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerResponses::test_a_refusal_by_the_model_check_is_warned_once_in_its_words_recorded_and_re_raised
-============================== 1 failed in 2.05s ===============================
+============================== 1 failed in 2.00s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::TestRecordHandlerResponses::test_a_refusal_by_the_model_check_is_warned_once_in_its_words_recorded_and_re_raised
-============================== 1 passed in 2.14s ===============================
-```
-
-```
 ============================== 1 passed in 1.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.96s ===============================
+============================== 1 passed in 1.95s ===============================
+```
+
+```
+============================== 1 passed in 1.94s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_mutation.py::Te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_another_releases_row_is_no_check_yet_for_the_pickers_as_for_the_calls
-digest: 473f45dc143ef2dc4445ee20324fbb0711171e799c9384d8107c489e87d1c549
+digest: b832da4f4d2ec4a92e70663fd8df60ae8768a1b5fc51b3225b34ce40fac4f986
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A check row stored by another release is enforced by the pickers instead of bein
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -642,1 +642,1 @@
+@@ -670,1 +670,1 @@
 -    if check is None or check.release != model_pick.release_now():
 +    if check is None:
 ```
@@ -51,24 +51,24 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_another_releases_row_is_no_check_yet_for_the_pickers_as_for_the_calls
-============================== 1 failed in 2.02s ===============================
+============================== 1 failed in 1.83s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::test_another_releases_row_is_no_check_yet_for_the_pickers_as_for_the_calls
+============================== 1 passed in 1.77s ===============================
+```
+
+```
 ============================== 1 passed in 1.79s ===============================
 ```
 
 ```
-============================== 1 passed in 1.80s ===============================
-```
-
-```
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.78s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_pickers.py::te
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

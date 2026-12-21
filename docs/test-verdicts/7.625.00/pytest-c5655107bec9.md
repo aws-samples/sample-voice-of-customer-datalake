@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py::test_within_its_cap_each_is_named
-digest: de2addaefe10d95e809eea503801057bcb6f7a0fc06d80b8db7135be81d89869
+digest: fb8eb7650a324f8b617872dc532b9bc0668f14a114da288085e7d9f0407f187b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Left contains one more item: "and 1 more set aside (in the run's log)"
 E     Use -v to get more diff
 FAILED voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py::test_within_its_cap_each_is_named
-========================= 1 failed, 1 warning in 0.29s =========================
+========================= 1 failed, 1 warning in 0.25s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py . [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/plugins/web_reviews/ingestor/test_web_reviews_run_row_cap.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.625.00's (voc-mp-d's gaps part B; voc-lead 12-21 15:31) at 956c28fc7 with 7.625.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

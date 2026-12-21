@@ -12,6 +12,7 @@ from email_intake.test.conftest import BUCKET, DAY, put_email
 from shared import model_config
 from shared.email_intake_settings import CONFIG_KEY, stats_key
 from shared.model_pick import line_mates
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.model_config_fixtures import fresh_model_config, stored_model_config
 
 _fresh_model_config = pytest.fixture(fresh_model_config, autouse=True, name='_fresh_model_config')
@@ -35,6 +36,7 @@ def _attachments() -> list[Attachment]:
             Attachment('shot.png', 'image/png', 'image', 3, b'png')]
 
 
+@pytest.mark.usefixtures('empty_deployment_tables')  # (the data path's settings read: an empty deployment)
 def test_one_converse_call_carries_every_attachment_and_fences_the_subject():
     client = MagicMock()
     client.converse.return_value = _converse_answer(
@@ -51,12 +53,14 @@ def test_one_converse_call_carries_every_attachment_and_fences_the_subject():
 
 
 @pytest.mark.parametrize('answer', ['no json here', '[not json', '{"index": 1}'])
+@pytest.mark.usefixtures('empty_deployment_tables')
 def test_an_unusable_summary_answer_lists_names_only(answer):
     client = MagicMock()
     client.converse.return_value = _converse_answer(answer)
     assert _REAL_SUMMARISE(client, 's', _attachments()) == {}
 
 
+@pytest.mark.usefixtures('empty_deployment_tables')
 def test_a_failed_summary_call_does_not_raise():
     client = MagicMock()
     client.converse.side_effect = ClientError({'Error': {'Code': 'ValidationException', 'Message': 'bad'}}, 'Converse')

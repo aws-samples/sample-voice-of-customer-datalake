@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
-digest: 8ce7bc82b9f2b891b19d9309325a024628a8f59d832c9fa7e828f3ea0bc767a3
+digest: f022ef6f96aa8c9207a7b42b060d4232b0af31803c3b9124dfa5d761529d152f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: ab80989d4
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/lambda/api/scrapers_handler.py b/voc-datalake/lambda/a
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py F         [100%]
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py:886: in test_a_save_never_stores_the_listings_last_run
+voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py:889: in test_a_save_never_stores_the_listings_last_run
 E   AssertionError: assert [{'id': 's1',...00:00+00:00'}] == [{'id': 's1'}]
 E     
 E     At index 0 diff: {'id': 's1', 'last_run': '2026-12-02T06:00:00+00:00'} != {'id': 's1'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -73,7 +73,7 @@ voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.253.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

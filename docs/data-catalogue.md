@@ -90,7 +90,7 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `metadata` | map | Source-specific extra fields (e.g. app version, form custom fields; `email` lower-cased) | producer | personal | redacted / dropped |  |  |
 | `rating` | number | Star rating, 1 to 5 when the source has one | producer, source_update, edit | none | kept / kept |  |  |
 | `original_language` | string | Language of `original_text` (Comprehend, ISO 639-1) | enrichment, source_update, reprocess | none | kept / kept |  | always |
-| `normalized_text` | string | The text translated into the primary language; absent when it is already in it | enrichment, source_update, reprocess, edit | customer_text | from_redacted / dropped |  |  |
+| `normalized_text` | string | The text translated into the primary language; absent when it is already in it, or when the translation failed (7.626.00) | enrichment, source_update, reprocess, edit | customer_text | from_redacted / dropped |  |  |
 | `category` | string | Configured category (GET /settings/categories); `other` when the model picks none | enrichment, source_update, reprocess, edit | none | kept / kept |  | always |
 | `subcategory` | string | Configured subcategory of `category` | enrichment, source_update, reprocess, edit | none | kept / kept |  |  |
 | `sentiment_label` | string | Overall sentiment | enrichment, source_update, reprocess, edit | none | kept / kept | `mixed`, `negative`, `neutral`, `positive` | always |

@@ -1,12 +1,12 @@
 ---
 item: 7.201.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
-digest: 8c876a7f4d650a7783199a4bc0132e1b45bb9aa349c38017c5f724ede99b2d79
+digest: a76330c1f6620060999ff3a430ad66b6eaff7076db5d9152320c367cfdab8431
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f4e0c9ce3
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -52,11 +52,11 @@ collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py F          [100%]
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py:1199: in test_a_finished_meta_is_answered_after_one_try
 E   AssertionError: assert None == {'pk': 'PROJECT#proj_1', 'sk': 'META', 'status': 'deleted'}
-E    +  where None = <function _start_project_deletion at 0xf4a0ed9e8a90>('proj_1', {'pk': 'PROJECT#proj_1', 'sk': 'META'}, 'NOW')
-E    +    where <function _start_project_deletion at 0xf4a0ed9e8a90> = projects._start_project_deletion
-E    +    and   {'pk': 'PROJECT#proj_1', 'sk': 'META'} = <api.test.test_projects_mutation_1_1265.TestStartProjectDeletion object at 0xf4a0ed50fb10>.META_KEY
+E    +  where None = <function _start_project_deletion at 0xe32af2739fe0>('proj_1', {'pk': 'PROJECT#proj_1', 'sk': 'META'}, 'NOW')
+E    +    where <function _start_project_deletion at 0xe32af2739fe0> = projects._start_project_deletion
+E    +    and   {'pk': 'PROJECT#proj_1', 'sk': 'META'} = <api.test.test_projects_mutation_1_1265.TestStartProjectDeletion object at 0xe32af21e8690>.META_KEY
 FAILED voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train carry of 7.613.00 (at ab80989d4, tree 739adfa8), for its own evaluator, voc-eval2: train carry of 7.613.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-digest: 5db6a9e9fd0349c8d96ae50bba4712feedabd13cf87d7c2c43c1a7674e253834
+digest: 0a102f33531d834885192bcc27b7d28c17cd5a3ca35242b73058667c437b8c12
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-p7110-00/author
-sha: f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E
 E     - redact
 E     + allow
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-============================== 1 failed in 1.70s ===============================
+============================== 1 failed in 1.67s ===============================
 ```
 
 ## Green
@@ -68,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled
-============================== 1 passed in 1.72s ===============================
+============================== 1 passed in 1.57s ===============================
 ```
 
 ```
-============================== 1 passed in 1.80s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 1.65s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ## Reasons
@@ -92,4 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_source_default_pii.py::Tes
   asserted values.
 - **Runs in the gate.** `brief` resolved the node; its file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.122.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree b8f070d4 at f4e0c9ce34af67a8e87a7069d11bfafcfe9aca87 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

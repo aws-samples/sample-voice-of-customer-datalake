@@ -21,6 +21,7 @@ producer's shape is pinned by a test in ``plugins/_shared/test/test_schemas.py``
 (``TestProducerShapes``). Adding a field to a producer means adding it here.
 """
 
+import json
 import re
 import unicodedata
 from datetime import UTC, datetime, timedelta
@@ -56,6 +57,11 @@ MAX_SOURCE_CHANNEL_LENGTH = 128
 MAX_SOURCE_PLATFORM_LENGTH = 256
 MAX_CATEGORY_LENGTH = 128
 MAX_METADATA_VALUE_LENGTH = 1000
+# All of a message's metadata, as UTF-8 JSON (7.626.00): above every producer's widest, so an outlier no producer
+# sends is refused here, before its model call. The widest: a version 2 form response (30 multi-choice answers of all
+# 50 options with 40-character codes, its 20,000 characters of free text and 20 hidden values: ~165 KB in a four-byte
+# script) and a CSV import's 30 columns (64-character keys, 1,000-character values: ~128 KB in a four-byte script).
+MAX_METADATA_BYTES = 192 * 1024
 # Feedback-form custom field answers (feedback_form_handler.MAX_CUSTOM_FIELDS etc.).
 MAX_CUSTOM_FIELDS = 20
 MAX_CUSTOM_FIELD_KEY_LENGTH = 64
@@ -225,6 +231,15 @@ class MessageMetadata(BaseModel):
     # Validators take `cls` without `@classmethod`: pydantic wraps a `cls`-first
     # validator in `classmethod` itself (ensure_classmethod_based_on_signature),
     # so the decorator was a no-op the type checker did not need either.
+    @model_validator(mode="before")
+    def bound_size(cls, values):
+        """At most ``MAX_METADATA_BYTES`` of metadata in all, as UTF-8 JSON."""
+        if isinstance(values, dict):
+            size = len(json.dumps(values, ensure_ascii=False, default=str).encode())
+            if size > MAX_METADATA_BYTES:
+                raise ValueError(f"metadata is {size} bytes, over the {MAX_METADATA_BYTES} a message may carry")
+        return values
+
     @model_validator(mode="before")
     def validate_all_values_primitive(cls, values):
         """Ensure all values are primitives (no nested objects)."""

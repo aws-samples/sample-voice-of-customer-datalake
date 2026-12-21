@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-digest: 5afedf0ea0f34e176494f60633bcac9e7b24ec6f833ff2e378634fadf83f5ccc
+digest: 6c0afc8d732a094763f75f49604a841d6013ee1fac342a85fc3fe9c03b077ed9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4876bdbff
-tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     Right contains one more item: ['csv_links']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 2.12s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 2.02s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 2.06s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 2.06s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -2,9 +2,9 @@
 ``_send_or_set_aside``), within the cap the row keeps.
 
 An ingestor that keeps its own run errors (web reviews) or carries warnings across parts (app reviews) lists them with
-its other lines, up to its cap. A set-aside line that does not fit is counted, never left out unseen: the last line
-kept says how many, in the base's own words (``more_set_aside``, as ``BaseIngestor._set_aside_lines``); each is in the
-run's log. Other lines past the cap are left out as before.
+its other lines, up to its cap. A set-aside line that does not fit is counted, never left out unseen: a line after
+the ones kept says how many, in the base's own words (``more_set_aside``), as ``BaseIngestor._set_aside_lines`` adds
+it after its 20; each is in the run's log. Other lines past the cap are left out as before.
 """
 import re
 from collections.abc import Sequence
@@ -29,11 +29,9 @@ def more_set_aside(count: int) -> str:
 
 
 def listed(lines: Sequence[str], cap: int, unlisted: int = 0) -> list[str]:
-    """*lines* as a row of at most *cap* lines keeps them. When set-aside lines are left out (*unlisted* already, or
-    cut here), the last line kept says how many (``more_set_aside``); otherwise the first *cap*, as before."""
-    if len(lines) <= cap and not unlisted:
-        return list(lines)
-    left_out = unlisted + set_aside_left_out(lines[cap - 1:])
-    if not left_out:
-        return list(lines[:cap])
-    return [*lines[:cap - 1], more_set_aside(left_out)]
+    """The first *cap* of *lines*, whole, and when set-aside lines are left out (*unlisted* already, or past *cap*
+    here) one line more that says how many (``more_set_aside``): at most *cap* + 1 lines, as the base's own row, and
+    no line kept is ever displaced by the count."""
+    left_out = unlisted + set_aside_left_out(lines[cap:])
+    kept = list(lines[:cap])
+    return [*kept, more_set_aside(left_out)] if left_out else kept

@@ -1,0 +1,125 @@
+"""The webscraper's place and its order (7.626.00, voc-lead's yes of 12-21 17:08).
+
+A scraper the run's time stops keeps its place (``scraper_<id>_resume``): its next run reads on from there to its end,
+never from page 1 again, so its later pages come in; a pass that ends clears it. The scrapers run the longest waiting
+first, so one at the end of the list is never left behind for good. A skipped or re-read page only delays a review: its
+ids are content hashes the processor skips.
+"""
+import json
+from unittest.mock import patch
+
+import pytest
+from test_webscraper_time_limit import Clock, scraper
+
+from _shared.test.ingestor_fixtures import offline_ingestor_construction
+from _shared.test.workspace_fixtures import SCOPE
+
+#: A scraper's place, as the run stores it.
+CURSOR = 'scraper_a_resume'
+
+
+class Runs:
+    """Runs of the webscraper over one watermark store, each page taking 20 s of its *seconds*."""
+
+    def __init__(self, configs: list[dict]) -> None:
+        self.configs = configs
+        self.store: dict[str, str] = {}
+        self.rows: dict[str, dict] = {}
+
+    def run(self, seconds: float = 300, *, execution_id: str | None = 'run-1', target: str | None = None) -> list[str]:
+        """One run's items (their urls), its rows in ``rows`` and its watermarks in ``store``."""
+        from webscraper.ingestor import handler
+
+        clock = Clock(20.0)
+        with offline_ingestor_construction():
+            ingestor = handler.WebScraperIngestor(SCOPE, execution_id=execution_id, deadline=seconds,
+                                                  target_scraper_id=target)
+        ingestor.secrets = {'configs': json.dumps(self.configs)}
+        ingestor.scraper_configs = ingestor._load_scraper_configs()
+        self.rows = {}
+
+        def page(_config, url):
+            clock.now += clock.page_seconds
+            yield {'id': url, 'text': url}
+
+        def row(scraper_id: str, updates: dict) -> None:
+            self.rows.setdefault(scraper_id, {}).update(updates)
+
+        with patch.object(handler, 'time', clock), patch.object(handler, '_clock', clock.monotonic), \
+                patch.object(ingestor, '_scrape_page', page), patch.object(ingestor, '_update_run_status', row), \
+                patch.object(ingestor, 'get_watermark', lambda key, default=None: self.store.get(key, default)), \
+                patch.object(ingestor, 'set_watermark', self.store.__setitem__):
+            return [item['id'] for item in ingestor.fetch_new_items()]
+
+
+def pages_of(urls: list[str]) -> list[int]:
+    return [int(url.rsplit('/', 1)[1]) for url in urls]
+
+
+class TestThePlace:
+    def test_a_stopped_scraper_reads_on_from_its_place_and_its_pass_then_ends(self):
+        runs = Runs([scraper('a', 20)])
+        first = runs.run()
+        cursor = json.loads(runs.store[CURSOR])
+        second = runs.run()
+        resumed = runs.rows['a']['resumed_at_page']
+        assert (pages_of(first), cursor['index'], pages_of(second), runs.store[CURSOR], resumed) == (
+            list(range(11)), 11, list(range(11, 20)), '', 12)
+
+    def test_a_resumed_pass_the_time_cuts_again_moves_its_place_on(self):
+        # (voc-lead's pin: never back to page 1)
+        runs = Runs([scraper('a', 40)])
+        runs.run()
+        second = runs.run()
+        assert (pages_of(second), json.loads(runs.store[CURSOR])['index']) == (list(range(11, 22)), 22)
+
+    def test_its_row_says_how_many_pages_are_left_and_where_the_next_run_resumes(self):
+        # (a resumed pass cut again: its pages left count from the place, not from this run's start)
+        long = Runs([scraper('a', 40)])
+        long.run()
+        long.run()
+        assert long.rows['a']['errors'] == [
+            'stopped before the time limit: 18 of its 40 pages left (its next run resumes at page 23)']
+
+    def test_a_scraper_of_one_page_reads_no_place(self):
+        runs = Runs([scraper('a', 1)])
+        runs.store[CURSOR] = '{"index": 0, "url": "https://example.com/a/0"}'
+        assert (pages_of(runs.run()), runs.store[CURSOR]) == ([0], '{"index": 0, "url": "https://example.com/a/0"}')
+
+    @pytest.mark.parametrize('stored', [
+        'not json', '[11]', '{"index": "11"}', '{"index": 0, "url": "https://example.com/a/0"}',
+        '{"index": 20, "url": "https://example.com/a/20"}', '{"index": 1, "url": "https://example.com/a/changed"}',
+    ])
+    def test_a_place_that_no_longer_reads_as_one_starts_at_page_1(self, stored):
+        runs = Runs([scraper('a', 3)])
+        runs.store[CURSOR] = stored
+        assert (pages_of(runs.run()), runs.store[CURSOR]) == ([0, 1, 2], '')
+
+    def test_a_scraper_with_no_place_writes_none(self):
+        runs = Runs([scraper('a', 3)])
+        runs.run()
+        assert CURSOR not in runs.store
+
+
+class TestTheOrder:
+    def test_the_longest_waiting_run_first(self):
+        # (voc-lead's pin: one never run before one run an hour ago)
+        runs = Runs([scraper('hour', 1), scraper('never', 1), scraper('two', 1)])
+        runs.store.update({'scraper_hour_last_run': '2026-12-21T16:00:00+00:00',
+                           'scraper_two_last_run': '2026-12-21T15:00:00+00:00'})
+        assert [url.split('/')[3] for url in runs.run()] == ['never', 'two', 'hour']
+
+    def test_two_are_put_in_order_too(self):
+        runs = Runs([scraper('hour', 1), scraper('never', 1)])
+        runs.store['scraper_hour_last_run'] = '2026-12-21T16:00:00+00:00'
+        assert [url.split('/')[3] for url in runs.run()] == ['never', 'hour']
+
+    def test_equal_ones_keep_their_config_order(self):
+        runs = Runs([scraper('b', 1), scraper('a', 1), scraper('c', 1)])
+        assert [url.split('/')[3] for url in runs.run()] == ['b', 'a', 'c']
+
+    def test_a_manual_run_of_one_scraper_runs_it_alone(self):
+        # (voc-lead's pin: a scraper never run does not go before, nor into, a manual run of another)
+        runs = Runs([scraper('hour', 1), scraper('never', 1)])
+        runs.store['scraper_hour_last_run'] = '2026-12-21T16:00:00+00:00'
+        assert [url.split('/')[3] for url in runs.run(target='hour')] == ['hour']

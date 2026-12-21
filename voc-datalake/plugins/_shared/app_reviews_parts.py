@@ -47,6 +47,13 @@ CONTINUATION_KEY = "continuation"
 MIN_APP_RESERVE_SECONDS = 240.0
 # The reserve grows with the slowest app this part has seen.
 SLOWEST_APP_FACTOR = 1.5
+# Time an app's collection leaves its part (7.626.00), so a collection never runs the part into its Lambda timeout:
+# for the page or storefront under way and the run row, plus for each review it may send (its raw archive's put and
+# its share of the sends) PER_REVIEW_RESERVE_SECONDS times the app's max_reviews_per_run.
+COLLECTION_RESERVE_SECONDS = 120.0
+PER_REVIEW_RESERVE_SECONDS = 0.05
+# The reviews one more page may bring (Google Play's page; an iOS RSS page holds 50), counted in a check's reserve.
+PAGE_REVIEWS = 200
 # Bounds of a continuation event (well above any real connector list).
 MAX_CONTINUATION_APPS = 500
 MAX_WARNING_CHARS = 300
@@ -173,6 +180,33 @@ def start_next_part(event: dict) -> None:
     invoke_self(event)
 
 
+class CollectionTime:
+    """One app's collection's time checks (``RunBudget.collection_time``): called as its ``has_time``, before each
+    storefront and between its pages; ``refused`` once one said no (the collection is cut short). The first check always
+    says yes: a collection always starts its first storefront, so no app is left collecting nothing run after run (the
+    part's first app always runs, and a later one only starts with ``must_hand_off``'s reserve left)."""
+
+    def __init__(self, budget: "RunBudget", cap: int, collected: Callable[[], int]) -> None:
+        self._budget = budget
+        self._cap = cap
+        self._collected = collected
+        self._asked = False
+        self.refused = False
+
+    def __call__(self, in_storefront: int = 0) -> bool:
+        """Whether one more storefront or page may come in: time left to send what would then be due, the reviews
+        collected so far, the ones the storefront under way holds (*in_storefront*) and ``PAGE_REVIEWS`` more, at most
+        the app's cap (its reserve counts what is really sent, never ``max_reviews_per_run`` itself)."""
+        if not self._asked:
+            self._asked = True
+            return True
+        due = min(self._collected() + in_storefront + PAGE_REVIEWS, self._cap)
+        if self._budget.has_time_to_collect(due):
+            return True
+        self.refused = True
+        return False
+
+
 class RunBudget:
     """Decides, before each app, whether this part still has time for one more."""
 
@@ -208,6 +242,23 @@ class RunBudget:
         if self._remaining_ms is None or self.apps_started == 0:
             return False
         return self._remaining_ms() / 1000 < self.reserve_seconds()
+
+    def collection_time(self, cap: int, collected: Callable[[], int]) -> "CollectionTime":
+        """The time checks of one app's collection of at most *cap* reviews, *collected* counting the ones it holds
+        (``has_time_to_collect``)."""
+        return CollectionTime(self, cap, collected)
+
+    @property
+    def limited(self) -> bool:
+        """Whether this part has a deadline at all (a Lambda context's remaining time)."""
+        return self._remaining_ms is not None
+
+    def has_time_to_collect(self, reviews: int = 0) -> bool:
+        """True while an app's collection may go on: ``COLLECTION_RESERVE_SECONDS`` left, and
+        ``PER_REVIEW_RESERVE_SECONDS`` for each of the *reviews* it would then send (no budget: always)."""
+        if self._remaining_ms is None:
+            return True
+        return self._remaining_ms() / 1000 >= COLLECTION_RESERVE_SECONDS + PER_REVIEW_RESERVE_SECONDS * reviews
 
     @contextmanager
     def timing_app(self) -> Generator[None, None, None]:

@@ -18,6 +18,106 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.626.00] - 2026-12-21
+
+The importers run within their time: an app store collection stops before its part's time limit without moving its
+watermarks past what it read, and a webscraper that runs out of time resumes where it stopped, the longest waiting
+first. No unit test makes an AWS call: the validate's network guard refuses any it sends.
+
+### Fixed (the importers run within their time)
+
+- **An app store collection stops before its part's time limit:** Android checks between storefronts and paging
+  rounds, iOS between storefronts and pages, keeping 120 s and a share for each review it sends. A collection stopped
+  for time sends what it collected and moves neither of the app's watermarks, so its next run reads the same reviews
+  again (the processor skips the ones it stored), and says so on the row; `AppReviewsCollectionStopped` counts it per
+  app.
+- **A webscraper the time stops resumes at its first unread page** on its next run, and a pass that ends clears the
+  place; a place that no longer fits the scraper's pages starts again at page 1. The due scrapers run the longest
+  waiting first: the never run, then the oldest last run. A manual run of one scraper runs it alone, as before.
+- **A run's row past its cap keeps its lines whole:** "and N more set aside" now follows the kept lines, never taking
+  the place of one.
+- **Every source's widest review is stored:** a failed translation stores no `normalized_text` (it was the original
+  again; every reader falls back to `original_text`), and a message's `metadata` over 192 KiB as JSON is refused at
+  validation, before its model call. The widest a source sends, a CSV row of long reviews in a four-byte script whose
+  translation failed, is stored at about 330 KB where it failed its write past DynamoDB's 400 KB. The workspace
+  export's item has no `normalized_text` where it held that copy; the CSV export never had the column.
+
+#### Known gaps (the importers)
+
+- An app whose collection never fits its part is read again from its newest each run: it never loses a review, but its
+  older pages past the time do not come in. A collection stopped for time writes no `last_run`, so that app is due on
+  every scheduled tick, not once per its frequency, until a collection fits (7.627.00).
+- A manual Run now of a webscraper with a saved place resumes there, reading its later pages, and clears the place; it
+  does not start at page 1 (7.627.00).
+- A translation that comes back exactly as its original (a review of names or URLs) also stores no `normalized_text`;
+  nothing is lost, as the original is the same text.
+- While a webscraper resumes, the pages before its place (the newest on a listing) wait one pass.
+- The schema alone does not bound an item under 400 KB (text of 200 KB and metadata of 192 KiB could pass together): a
+  message no source sends could still fail its write into the processing DLQ after its model call, as before.
+
+### Added (a unit test makes no AWS call: the network guard)
+
+- **The guard** (`voc-datalake/lambda/shared/test/network_guard.py`, a pytest plugin): validate.sh's pytest step loads
+  it in both of its runs (`PYTEST_PLUGINS=shared.test.network_guard`, every xdist worker, and a child pytest that
+  inherits the environment). A request that reaches botocore's `URLLib3Session.send` is one no mock answered (moto, a
+  `Stubber` and the suite's doubles answer before it); the guard refuses it before any socket opens (the caller sees an
+  `EndpointConnectionError`, as with no network) and fails the test's setup, call or teardown, naming each request,
+  even when the code under test swallows the error; a test that fails of its own keeps its error, the guard's words
+  added as a note; a module that sends while it is collected fails its collection. Until now such a request went out
+  signed with the suite's fake key and AWS refused it: no account was reached, but a unit test made an AWS call, and
+  its result could depend on AWS's answer.
+- **The test files that still sent on 7.625.00,** their assertions unchanged (7.620.00's
+  `shared/test/deployment_tables.py` had closed 46):
+  - the email intake's three summary test functions (five items; `test_model_calls_and_handler.py`, the data path's
+    model settings read, 50 requests): they run on `empty_deployment_tables`;
+  - the scraper list's tests in four API files (`test_scrapers_security.py`, `test_scrapers_connectors_route.py`,
+    `test_config_write_rules.py`, `test_scrapers_handler_mutation.py`, 24 requests): `plugins/conftest.py` sets
+    `WATERMARKS_TABLE` at import for the plugins' tests (`base_ingestor.py` reads it at import), and on an xdist worker
+    that loaded one the list read voc-watermarks with no table mocked; they run with no `WATERMARKS_TABLE`, as they
+    assume (`deployment_tables.no_watermarks_table`);
+  - the processor's two test worlds (`test_source_updates.py`, `test_csv_updates.py`): run alone,
+    `test_silver_history.py` imports `processor.handler` before moto, so the handler's import-time DynamoDB resource had
+    no moto hook, and a refused source update reached AWS through it (the fake key refused it, which the test took for
+    its own refusal); the worlds hook moto onto every client a loaded module holds (`deployment_tables.patch_built_clients`,
+    made public).
+  - the persona importer's tests (`jobs/persona_importer/test/conftest.py`): the importer's model pick reads the model
+    settings past `mock_dynamodb` (which patches `shared.aws.get_dynamodb_resource` only), so on a worker where an
+    earlier test left the deployment's resource built it reached AWS (12 requests); every test of the folder runs on
+    `empty_deployment_tables`.
+  The whole suite, run as the validate runs it under the guard, sends none, so the guard has no list of files it
+  tolerates.
+- **The pickers' `route` takes their `_clock`** (`test_settings_model_pickers.py`): `_clock` leaves the next test a cold
+  container (model_config's memory of the model check empty). 7.625.00's `test_settings_model_surface_default.py` took
+  `route` alone at first, and a check it read answered later engineering starts on its worker (fixed in 7.625.00 by
+  taking `_clock`); a file that takes `route` alone now fails at setup ("fixture '_clock' not found").
+- `test_model_config_check_row.py`'s release the test runs as is named `THIS_RELEASE` (it read like an older one).
+- **Tests:** `lambda/shared/test/test_network_guard.py`: planted tests that send (in a test, at setup, at teardown, at
+  collection, left to raise) fail, naming the requests; one whose request moto answers passes; `PYTEST_PLUGINS` loads
+  it; the words count past three; validate's pytest step loads it for both runs. The e2e layer is exempt
+  (`no-user-flow`): a test-only step that nothing a person does reaches.
+
+#### Known gaps (the network guard)
+
+- It refuses botocore's sends only: a request through urllib, http.client, another client library or a socket of its
+  own still goes out (a socket-level guard, refusing all but loopback, would cover them).
+- It loads through validate.sh's `PYTEST_PLUGINS` (so no record's digest moves): a developer's plain `pytest`, an IDE's
+  run or a child run started with an environment of its own is not guarded; loading it from pytest.ini's `addopts`
+  would cover every run.
+- A test marked xfail (non-strict) that sends is reported xfailed, and a test that sends and then skips is skipped: the
+  suite has 1 xfailed and 8 skipped tests, none of which sends today.
+- A test that sends only in some orders (a client or resource another test left built, a name another conftest set)
+  shows only on a run whose xdist split leaks it: each whole-suite run under the guard so far found the ones its order
+  showed (the scraper files, the processor's worlds, the persona importer), and the next one may find another, which
+  then fails its validate until it is fixed the same way.
+- A request sent outside any test's phase and outside collection (a background thread between two tests) is refused but
+  fails nothing.
+- `plugins/conftest.py` still sets the plugins' table names in `os.environ` at import (their modules read them at
+  import): a lambda test that reads one of them sees it only on a worker that loaded a plugins test, which the guard
+  now fails on that worker; scoping those names to the plugins' tests would need their modules to read them late.
+
+Tenets touched by 7.626.00: tenet 1 (no importer's watermark moves past a review it did not read, and none starves
+another's turn); the trust rules (a unit test makes no AWS call, the validate's guard refusing any it sends).
+
 ## [7.625.00] - 2026-12-21
 
 The agents read the model check too: a plan step and an engineering run start only on a model the deployment can call,

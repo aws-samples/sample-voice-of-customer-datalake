@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-digest: 1f1da7891ff283d088d807500219239cfc0c399d10fb3addbb1cff5e4dfed605
+digest: 01fcba3773addf6428cde016ddd7a074dad11725a2b9d1ecab383698b56ee8b4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 956c28fc7da744168f48f4d877bf66b90526081d
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ E   AssertionError: Regex pattern did not match.
 E     Expected regex: 'sol is a Kiro model \\(gpt-5.6-sol\\): it runs only for a role on the Kiro harness'
 E     Actual message: "sol isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-============================== 1 failed in 1.05s ===============================
+============================== 1 failed in 0.97s ===============================
 ```
 
 ## Green
@@ -59,7 +59,7 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ```
@@ -67,7 +67,7 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

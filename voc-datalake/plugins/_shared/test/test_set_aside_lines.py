@@ -18,10 +18,14 @@ class TestListed:
 
     def test_set_aside_lines_past_the_cap_are_counted_on_the_last_line(self):
         lines = ['a', 'b', aside(1), dropped(2), aside(3)]
-        assert listed(lines, 3) == ['a', 'b', more_set_aside(3)]
+        assert listed(lines, 3) == ['a', 'b', aside(1), more_set_aside(2)]
 
     def test_other_lines_past_the_cap_are_left_out_as_before(self):
         assert listed(['a', 'b', 'c', 'd'], 3) == ['a', 'b', 'c']
+
+    def test_at_exactly_the_cap_no_line_is_displaced_by_the_count(self):
+        # (7.625.00's review: the count took the last slot, and a line that was not a set-aside one went uncounted)
+        assert listed(['a', 'b', 'c'], 3, unlisted=2) == ['a', 'b', 'c', more_set_aside(2)]
 
     def test_the_ones_no_earlier_list_could_hold_are_added(self):
         assert listed(['a', 'b'], 3, unlisted=4) == ['a', 'b', more_set_aside(4)]
@@ -34,7 +38,7 @@ class TestAppReviewsParts:
     def test_a_completed_rows_set_aside_lines_past_the_cap_are_counted(self):
         warnings = [aside(n) for n in range(25)]
         row = parts.run_row_updates({'status': 'completed'}, parts.Carried(), warnings, 20, set_aside_unlisted=2)
-        assert (len(row['errors']), row['errors'][-1]) == (20, more_set_aside(8))
+        assert (len(row['errors']), row['errors'][-1]) == (21, more_set_aside(7))
 
     def test_the_count_rides_the_continuation_and_comes_back(self):
         event = parts.continuation_event(scope=None, execution_id=None, apps=[('a1', 'App')], items_found=1,

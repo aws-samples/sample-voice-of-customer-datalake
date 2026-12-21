@@ -10,6 +10,9 @@ import integrations_handler
 import scrapers_handler
 from shared import config_write_guard as guard
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
+from shared.test.deployment_tables import no_watermarks_table
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 STORED_SCRAPER = {'id': 's1', 'name': 'Example Air reviews'}
 STORED_APPS = [{'id': 'a1', 'app_name': 'Example Air', 'app_id': '123'}]

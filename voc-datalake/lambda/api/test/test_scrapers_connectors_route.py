@@ -7,10 +7,14 @@ empty list, and a signed-in non-admin may read it like GET /integrations/<source
 import json
 from unittest.mock import patch
 
+import pytest
 from botocore.exceptions import ClientError
 
 from scrapers_handler import lambda_handler
 from shared.app_connector_listing import CONNECTOR_FIELDS, connector_configs
+from shared.test.deployment_tables import no_watermarks_table
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 USER = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}
 SECRET = {

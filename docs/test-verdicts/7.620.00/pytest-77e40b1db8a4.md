@@ -1,12 +1,12 @@
 ---
 item: 7.620.00
 test: voc-datalake/lambda/api/test/test_projects_ai_assists.py::TestAnAssistsSelectionIsChecked::test_empty_wizard_filters_read_the_projects_saved_ones[sent0-autofill_prfaq_questions]
-digest: d72392aba70243212006941cc6ea5401b7ed95b92cfcc127952b738b2bc6ea1d
+digest: 631a11fa75958feb05783320e4f0d652b5f7e337c7d765ef4400d795c111a720
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: f4e0c9ce3
-tree: b8f070d43c753a7af2898e05808b7bf7613ad676
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,18 @@ E     Right contains 2 more items:
 E     {'categories': ['billing'], 'days': 30}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_ai_assists.py::TestAnAssistsSelectionIsChecked::test_empty_wizard_filters_read_the_projects_saved_ones[sent0-autofill_prfaq_questions]
-========================= 1 failed, 1 warning in 0.87s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
 
 After `projects.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
 
 ```
 collected 1 item
@@ -74,13 +80,7 @@ voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_projects_ai_assists.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.620.00's (voc-mp-d's hand-overs, 12-20 12:48 to 18:37) at f4e0c9ce3 with 7.620.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

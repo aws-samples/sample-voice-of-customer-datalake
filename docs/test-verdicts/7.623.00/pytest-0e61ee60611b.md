@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/processor/test/test_handler_concurrency.py::TestPartialBatchSemanticsUnderConcurrency::test_a_refused_batch_is_judged_by_bedrock_and_stores_every_record
-digest: 48b0949aff99900843deb96636c60bd0521d60cb38e28f04c5776f5ee5f0673a
+digest: d8921cea310886bed0e756d530a11fc99f6fe306ef36af19f2b735e96aac3e8a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -731,24 +731,24 @@ E     File "<scratch>/voc-datalake/lambda/processor/test/test_handler_concurrenc
 E       raise NoModelAvailable
 E   shared.model_pick.NoModelAvailable: No model is available for this right now: check Administration -> AI models (GET /settings/model lists what can run).
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_handler_concurrency.py::TestPartialBatchSemanticsUnderConcurrency::test_a_refused_batch_is_judged_by_bedrock_and_stores_every_record
-============================== 1 failed in 2.19s ===============================
+============================== 1 failed in 2.10s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_concurrency.py::TestPartialBatchSemanticsUnderConcurrency::test_a_refused_batch_is_judged_by_bedrock_and_stores_every_record
-============================== 1 passed in 2.10s ===============================
-```
-
-```
-============================== 1 passed in 2.13s ===============================
+============================== 1 passed in 2.01s ===============================
 ```
 
 ```
 ============================== 1 passed in 2.00s ===============================
+```
+
+```
+============================== 1 passed in 2.01s ===============================
 ```
 
 ## Reasons
@@ -761,3 +761,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_handler_concurrency.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

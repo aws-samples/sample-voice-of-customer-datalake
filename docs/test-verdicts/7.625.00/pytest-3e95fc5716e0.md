@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/lambda/api/test/test_settings_model_page_words.py::test_every_id_the_answer_names_has_a_label
-digest: 0024718cc8815e59c88336a8376deb0abc0fe0c056413f1d2f06934c8d7283da
+digest: 7e7f58fce261c8bc76d199a655499e14e67cecf409ed57d722dccafd84efa422
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 956c28fc7da744168f48f4d877bf66b90526081d
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Only the first model the check fails is listed apart, so the other failing ids t
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -379,1 +379,1 @@
+@@ -383,1 +383,1 @@
 -            'unavailable_models': unavailable,
 +            'unavailable_models': unavailable[:1],
 ```
@@ -52,24 +52,24 @@ E     Extra items in the left set:
 E     'global.anthropic.claude-sonnet-5-5'
 E     'global.anthropic.claude-haiku-5-5'
 FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_model_page_words.py::test_every_id_the_answer_names_has_a_label
-============================== 1 failed in 1.88s ===============================
+============================== 1 failed in 1.78s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_page_words.py::test_every_id_the_answer_names_has_a_label
-============================== 1 passed in 1.93s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.79s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.76s ===============================
+============================== 1 passed in 1.78s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_page_words.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

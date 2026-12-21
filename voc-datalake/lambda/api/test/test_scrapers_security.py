@@ -110,6 +110,9 @@ from assist_worker_fixtures import inline_assist_worker
 from integrations_route_ast_fixtures import ADMIN_GATE, gate_calls_in, plain_calls_in, route_functions, route_paths
 
 from shared.config_write_guard import etag
+from shared.test.deployment_tables import no_watermarks_table
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 
 def _handler_module():

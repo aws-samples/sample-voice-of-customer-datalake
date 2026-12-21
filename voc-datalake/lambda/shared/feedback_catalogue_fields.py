@@ -116,7 +116,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('original_language', 'string', ('enrichment', 'source_update', 'reprocess'),
        'Language of `original_text` (Comprehend, ISO 639-1)', always=True),
     _f('normalized_text', 'string', _E,
-       'The text translated into the primary language; absent when it is already in it', pii='customer_text'),
+       ('The text translated into the primary language; absent when it is already in it, or when the translation '
+        'failed (7.626.00)'), pii='customer_text'),
     _f('category', 'string', _E, 'Configured category (GET /settings/categories); `other` when the model picks none',
        always=True),
     _f('subcategory', 'string', _E, 'Configured subcategory of `category`'),

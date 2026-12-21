@@ -13,6 +13,7 @@ from collections.abc import Callable, Generator
 from datetime import UTC, datetime, timedelta
 from typing import ClassVar, Protocol
 
+from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 from _shared import app_reviews_parts as parts
@@ -26,6 +27,29 @@ from shared.ws_repo import WorkspaceScope
 # Run-row ``errors`` entries one run keeps (one per app with a problem; the row is
 # shown on the Data sources page, so it stays short).
 MAX_RUN_WARNINGS = 20
+
+
+class StoppedForTime(list[dict]):
+    """An app's collection its part's time cut short (``RunBudget.has_time_to_collect``): the reviews it got, and how
+    many of its ``total`` storefronts it ``started``. ``process_app_reviews`` sends them but moves none of the app's
+    watermarks: its ``last_published_at`` would pass the reviews it never read. Its next run reads it again, newest
+    first, and the processor skips the ones it stored."""
+
+    def __init__(self, reviews: list[dict], *, started: int, total: int) -> None:
+        super().__init__(reviews)
+        self.started = started
+        self.total = total
+
+
+def _count_collection_stopped(platform_label: str, app_name: str) -> None:
+    """``AppReviewsCollectionStopped``, by app: an app that never fits its part is seen beyond its row (a metric that
+    cannot be emitted is logged, never stops the run)."""
+    try:
+        with single_metric(name="AppReviewsCollectionStopped", unit=MetricUnit.Count, value=1,
+                           namespace=metrics.namespace) as metric:
+            metric.add_dimension(name="app", value=f"{platform_label} {app_name}")
+    except Exception:  # (the row and the log name it; only its count is missing)
+        logger.exception(f"AppReviewsCollectionStopped not emitted ({platform_label} {app_name})")
 
 
 class AppConfigLike(Protocol):
@@ -127,6 +151,10 @@ def process_app_reviews(
     When execution_id is set (manual run), frequency checks are skipped —
     matching the webscraper pattern. ``on_warning`` receives the short run-row
     text of a collection failure or an app that stopped returning reviews.
+
+    A collection the part's time cut short (``StoppedForTime``) is sent, but moves
+    none of the app's watermarks and skips its drop check (7.626.00); the row says
+    so and ``AppReviewsCollectionStopped`` counts it.
     """
     # Manual run (has execution_id): always run, skip frequency check
     # Scheduled run (no execution_id): check frequency, skip if manual-only (0)
@@ -166,12 +194,14 @@ def process_app_reviews(
         on_warning(f"{app_name}: collection failed ({type(e).__name__})")
         return
 
-    drop = check_review_drop(
-        get_watermark_fn, set_watermark_fn,
-        platform_label=platform_label, app_name=app_name, candidates=len(reviews),
-    )
-    if drop:
-        on_warning(drop)
+    stopped = reviews if isinstance(reviews, StoppedForTime) else None
+    if stopped is None:
+        drop = check_review_drop(
+            get_watermark_fn, set_watermark_fn,
+            platform_label=platform_label, app_name=app_name, candidates=len(reviews),
+        )
+        if drop:
+            on_warning(drop)
 
     newest_date = None
     yielded = 0
@@ -184,6 +214,15 @@ def process_app_reviews(
 
         if review_dt and (newest_date is None or review_dt > newest_date):
             newest_date = review_dt
+
+    if stopped is not None:
+        # (cut short: its newest date would pass the reviews it never read, and its last run would keep it waiting)
+        logger.warning(f"{platform_label} {app_name}: collection stopped before the time limit after "
+                       f"{stopped.started} of {stopped.total} storefronts; {yielded} reviews sent, no watermark moved")
+        on_warning(f"{app_name}: collection stopped before the time limit after {stopped.started} of "
+                   f"{stopped.total} storefronts; read again on its next run")
+        _count_collection_stopped(platform_label, app_name)
+        return
 
     # Update watermarks
     # Every dated review yielded is newer than the watermark, so any newest date advances it.

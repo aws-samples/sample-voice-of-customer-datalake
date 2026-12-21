@@ -596,7 +596,10 @@ def run_enrichment(
 
     attributes = {
         'original_language': original_language,
-        'normalized_text': normalized_text if original_language != primary_language else None,
+        # (7.626.00: a translation that came back as the original, a failed one's fallback, stores no copy: the item is
+        # as one in the primary language, and every reader falls back to original_text)
+        'normalized_text': (normalized_text
+                            if original_language != primary_language and normalized_text != original_text else None),
         'category': preset_category or category,
         'subcategory': preset_subcategory or subcategory,
         'journey_stage': insights.get('journey_stage', 'unknown'),

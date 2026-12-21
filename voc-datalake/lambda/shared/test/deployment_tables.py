@@ -15,6 +15,11 @@ network guard is what shows none is left. With no mock started the hook passes e
 
 A test that also creates one of these tables under its own mock fails (ResourceInUseException: a nested mock_aws
 keeps the outer one's state); creating the bucket again is a no-op in moto's us-east-1.
+
+Also here (7.626.00): ``patch_built_clients``, moto's hook on every client a loaded module holds, for a test world that
+starts its own ``mock_aws`` (a handler imported before moto built its clients without the hook); and
+``no_watermarks_table``, a plain function a module wraps as its autouse fixture (``pytest.fixture(no_watermarks_table,
+autouse=True, name=...)``).
 """
 from __future__ import annotations
 
@@ -38,7 +43,7 @@ from shared.test.moto_tables import create_aggregates_table_with_metric_index, c
 LAMBDA_DIR = os.path.realpath(Path(__file__).parents[2]) + os.sep
 
 
-def _patch_built_clients() -> None:
+def patch_built_clients() -> None:
     """moto's hook on every botocore client and boto3 resource a loaded module of this folder holds as a module global
     (``patch_client`` skips a client that has it already; a mock standing in for one is left alone)."""
     for module in list(sys.modules.values()):
@@ -55,11 +60,20 @@ def _patch_built_clients() -> None:
                 patch_resource(value)
 
 
+def no_watermarks_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a module's autouse fixture (``pytest.fixture(no_watermarks_table, autouse=True, name=...)``): its tests run
+    with no WATERMARKS_TABLE, as they assume (a route then leaves its watermark fields out; the watermark path is
+    pinned by its own tests, api/test/test_connector_last_import.py). plugins/conftest.py sets that name at import for
+    the plugins' tests (plugins/_shared/base_ingestor.py reads it at import), and an xdist worker that loaded one keeps
+    it: an API route listing connectors would then read voc-watermarks with no table mocked (7.626.00)."""
+    monkeypatch.delenv('WATERMARKS_TABLE', raising=False)
+
+
 @pytest.fixture
 def empty_deployment_tables() -> Iterator[None]:
     """The module docstring's tables and bucket under moto, empty."""
     with mock_aws():
-        _patch_built_clients()
+        patch_built_clients()
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         create_aggregates_table_with_metric_index(os.environ['AGGREGATES_TABLE'], resource)
         create_projects_table_with_type_index(os.environ['PROJECTS_TABLE'], resource)

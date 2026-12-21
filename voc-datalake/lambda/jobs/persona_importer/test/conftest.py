@@ -6,6 +6,15 @@ import pytest
 
 # Import shared fixtures
 from jobs.conftest import *  # noqa: F403 — every shared job fixture
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+
+@pytest.fixture(autouse=True)
+def _an_empty_deployment(request: pytest.FixtureRequest) -> None:
+    """Every test on an empty deployment under moto (7.626.00): the importer's model pick reads the model settings past
+    mock_dynamodb (which patches shared.aws.get_dynamodb_resource only), so with no table mocked it reached AWS through a
+    resource an earlier test left built."""
+    request.getfixturevalue('empty_deployment_tables')
 
 
 @pytest.fixture

@@ -1,12 +1,12 @@
 ---
 item: 7.625.00
 test: voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py::TestAppReviewsIngestor::test_a_hand_off_counts_the_set_aside_lines_it_cuts
-digest: 8afefb08a7bfd4b7400f713b17524db8bf33898336edb9ed506e89a6f989a689
+digest: 4bd1996d48cfbca17a4db17457a4c501e2567e5d0a0bb1fcf8bb52a8da1ff3a5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 956c28fc7
-tree: 8e1f81c183e76440024dc8e7201293b674185a81
+sha: 70aceb5cd
+tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/plugins/_shared/app_reviews_utils.py b/voc-datalake/plugins/_shared/app_reviews_utils.py
 --- a/voc-datalake/plugins/_shared/app_reviews_utils.py
 +++ b/voc-datalake/plugins/_shared/app_reviews_utils.py
-@@ -330,7 +330,7 @@
+@@ -369,7 +369,7 @@
          """Hand ``pending_apps`` to the next part; a failed hand-off ends the run as ``error``."""
          total = self.carried.items_found + items_this_part
          every = [*self.carried.warnings, *self.run_warnings]
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 18 != 19
 E     Use -v to get more diff
 FAILED voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py::TestAppReviewsIngestor::test_a_hand_off_counts_the_set_aside_lines_it_cuts
-========================= 1 failed, 1 warning in 0.26s =========================
+========================= 1 failed, 1 warning in 0.27s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `app_reviews_utils.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py .    [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
@@ -80,7 +80,7 @@ voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py .    [100%]
 ```
 collected 1 item
 voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py .    [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.24s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/plugins/app_reviews_ios/ingestor/test_set_aside_cap.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.625.00's (voc-mp-d's gaps part B; voc-lead 12-21 15:31) at 956c28fc7 with 7.625.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

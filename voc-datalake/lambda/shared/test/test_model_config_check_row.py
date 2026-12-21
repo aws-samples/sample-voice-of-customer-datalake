@@ -10,7 +10,7 @@ import pytest
 
 from shared import model_config, model_pick
 
-RELEASE = '7.624.0'
+THIS_RELEASE = '7.624.0'  # (the release the test runs as: APP_VERSION)
 
 
 @dataclass
@@ -24,7 +24,7 @@ class Table:
 def table(monkeypatch: pytest.MonkeyPatch) -> Table:
     seen = Table()
     monkeypatch.setenv('AGGREGATES_TABLE', 'voc-aggregates-x')
-    monkeypatch.setenv('APP_VERSION', RELEASE)
+    monkeypatch.setenv('APP_VERSION', THIS_RELEASE)
     monkeypatch.delenv('MODEL_CHECK_ENFORCE', raising=False)
 
     def read_row(_table_name: str, key: dict[str, Any]) -> tuple[object, bool]:
@@ -36,7 +36,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> Table:
 
 
 def test_it_reads_the_checks_row_alone_and_answers_its_verdicts(table: Table):
-    table.row = {'release': RELEASE, 'models': {'m-1': {'status': 'no_access'}, 'm-2': {'status': 'available'}}}
+    table.row = {'release': THIS_RELEASE, 'models': {'m-1': {'status': 'no_access'}, 'm-2': {'status': 'available'}}}
     assert (model_config.check_row_verdicts(), table.keys) == ({'m-1': False, 'm-2': True}, [dict(model_pick.CHECK_KEY)])
 
 
