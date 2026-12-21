@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: 00fdd5dadd52a398826b6db5765eac3c3c97abc0a590b09f391913b457ec20d1
+digest: 445d515acf66e567f99313f28092ce6da10f865fa850f49360c89f475d2237db
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: b737a8ada
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: d66fc1a34
+tree: 25887c961b6240a9060217009c6c052f3427e417
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:2265: in test_the_report_is_its_operators_alone
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=12896584898, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797837976, st_mtime=1797837976, st_ctime=1797837976).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=12896584898, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797837976, st_mtime=1797837976, st_ctime=1797837976) = stat()
-E    +      where stat = PosixPath('/mnt/nvme/quick/pytest-of-quick/pytest-14176/test_the_report_is_its_operato0/reports/m1.json').stat
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=6492926107, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797849811, st_mtime=1797849811, st_ctime=1797849811).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=6492926107, st_dev=2304, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1797849811, st_mtime=1797849811, st_ctime=1797849811) = stat()
+E    +      where stat = PosixPath('<tmp>/test_the_report_is_its_operato0/reports/m1.json').stat
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at d66fc1a34, tree 25887c96): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

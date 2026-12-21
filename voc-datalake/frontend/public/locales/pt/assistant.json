@@ -115,7 +115,9 @@
   "errors": {
     "streamClosed": "A conexão foi encerrada antes de a resposta terminar. Tente novamente.",
     "generic": "Algo deu errado: {{message}}",
-    "followTimeout": "A resposta está demorando mais do que o esperado. Reabra esta conversa mais tarde para vê-la."
+    "followTimeout": "A resposta está demorando mais do que o esperado. Reabra esta conversa mais tarde para vê-la.",
+    "modelUnavailable": "Nenhum modelo de IA pode executar o assistente agora. Um administrador pode verificar em Administração → Modelos de IA quais modelos esta implantação pode chamar.",
+    "openAiModels": "Abrir modelos de IA"
   },
   "export": {
     "user": "Você",

@@ -23,8 +23,8 @@ from web_search_reader import (
     WebSearchError,
     WebSearchRead,
     page_reviews,
+    read_on_data_path,
     read_web_search_target,
-    read_with_fallback,
     request_body,
     site_domain,
 )
@@ -236,62 +236,81 @@ class TestTheHandler:
             assert list(run.fetch_new_items()) == []
         assert run.run_errors == ['Trustpilot: Amazon Bedrock web search could not open the page (not in the cache)']
 
-    @pytest.mark.parametrize(('pick', 'chain'), [
-        ('openai.gpt-5.6-luna',
-         ('openai.gpt-5.6-luna', 'openai.gpt-5.6-terra', 'openai.gpt-5.6-sol', 'openai.gpt-5.5', 'openai.gpt-5.4')),
-        ('openai.gpt-5.6-sol',
-         ('openai.gpt-5.6-sol', 'openai.gpt-5.6-luna', 'openai.gpt-5.6-terra', 'openai.gpt-5.5', 'openai.gpt-5.4')),
-    ])
-    def test_the_surfaces_model_and_its_chain_read_the_page_never_the_targets(self, pick, chain):
-        from web_reviews.ingestor import handler
-
-        stored = target_config(method='bedrock_web_search', model='openai.gpt-5.4')  # a 7.41.00 page model: ignored
-        with ingestor([stored]) as run, \
-                patch('shared.model_config.check_verdicts', return_value=None), \
-                patch.object(handler, 'resolved_model_id', return_value=pick) as resolve, \
-                patch.object(handler, 'read_with_fallback',
-                             return_value=WebSearchRead(reviews=[], model='x', fetched=True)) as reader:
-            list(run.fetch_new_items())
-        resolve.assert_called_once_with('web_reviews_search')  # (walked from the model the surface asked for)
-        assert reader.call_args.args[1] == chain
-        assert reader.call_args.kwargs['region']
-
-    def test_a_read_the_check_moved_counts_one_fall_by_its_surface(self, capsys):
-        # (the real resolution under a check failing Luna, the surface's pick: one ModelCheckFall, by its walk)
+    @staticmethod
+    def walked(run_check: dict[str, bool] | None, pick: str, answer_of,
+               **stored: str) -> tuple[list[str], list[str], object]:
+        """A web search target (its stored fields *stored* too) read once: the check's verdicts *run_check*, the
+        surface's pick *pick*; each model's read answered by ``answer_of(model)`` (a WebSearchRead, or an error raised).
+        The models asked, the counts written (their metric names) and the run's errors."""
         import json as _json
+        import sys as _sys
+        from io import StringIO
 
-        from web_reviews.ingestor import handler
+        import web_search_reader
 
-        with ingestor([target_config(method='bedrock_web_search')]) as run, \
-                patch('shared.model_config.check_verdicts', return_value={'openai.gpt-5.6-luna': False}), \
-                patch.object(handler, 'resolved_model_id', return_value='openai.gpt-5.6-luna'), \
-                patch.object(handler, 'read_with_fallback',
-                             return_value=WebSearchRead(reviews=[], model='openai.gpt-5.6-terra', fetched=True)) as reader:
-            list(run.fetch_new_items())
-        counts = [(line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name'], line['Surface'])
-                  for line in map(_json.loads, (x for x in capsys.readouterr().out.splitlines()
-                                                if '"CloudWatchMetrics"' in x and '"Surface"' in x))]
-        assert reader.call_args.args[1][0] == 'openai.gpt-5.6-terra'
-        assert counts == [('ModelCheckFall', 'web_reviews_search')]
+        asked: list[str] = []
 
-    def test_a_read_a_failed_model_serves_is_counted_as_an_overrule(self, capsys):
-        # (ingestion: the check failing Luna puts it last, the reader's tail; Luna serving counts the overrule)
-        import json as _json
+        def read(_url, model, _max_reviews, **_kwargs):
+            asked.append(model)
+            answer = answer_of(model)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
 
-        from web_reviews.ingestor import handler
-
-        luna = 'openai.gpt-5.6-luna'
-        with ingestor([target_config(method='bedrock_web_search')]) as run, \
-                patch('shared.model_config.check_verdicts', return_value={luna: False}), \
-                patch.object(handler, 'resolved_model_id', return_value=luna), \
-                patch.object(handler, 'read_with_fallback',
-                             return_value=WebSearchRead(reviews=[], model=luna, fetched=True)) as reader:
+        out = StringIO()
+        with ingestor([target_config(method='bedrock_web_search', **stored)]) as run, \
+                patch('shared.model_config.check_verdicts', return_value=run_check), \
+                patch('shared.converse.resolved_model_id', return_value=pick), \
+                patch.object(model_fallback, 'record_fallback'), \
+                patch.object(web_search_reader, 'read_web_search_target', side_effect=read), \
+                patch.object(_sys, 'stdout', out):
             list(run.fetch_new_items())
         counts = [line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name']
-                  for line in map(_json.loads, (x for x in capsys.readouterr().out.splitlines()
+                  for line in map(_json.loads, (x for x in out.getvalue().splitlines()
                                                 if '"CloudWatchMetrics"' in x and '"Surface"' in x))]
-        assert (reader.call_args.args[1][-1], reader.call_args.kwargs['tail'], counts) == (
-            luna, (luna,), ['ModelCheckFall', 'ModelCheckOverruled'])
+        return asked, counts, run.run_errors
+
+    @pytest.mark.parametrize(('pick', 'chain'), [
+        ('openai.gpt-5.6-luna',
+         ['openai.gpt-5.6-luna', 'openai.gpt-5.6-terra', 'openai.gpt-5.6-sol', 'openai.gpt-5.5', 'openai.gpt-5.4']),
+        ('openai.gpt-5.6-sol',
+         ['openai.gpt-5.6-sol', 'openai.gpt-5.6-luna', 'openai.gpt-5.6-terra', 'openai.gpt-5.5', 'openai.gpt-5.4']),
+    ])
+    @pytest.mark.usefixtures('no_cooldowns')
+    def test_the_surfaces_model_and_its_chain_read_the_page_never_the_targets(self, pick, chain):
+        # (no check: the walk is the surface's capacity chain from its pick; every model busy, each asked once; the
+        # target's own stored model, an old page model, is never asked first)
+        busy = WebSearchError('HTTP 429: Too many requests', 429)
+        asked, _counts, _errors = self.walked(None, pick, lambda _model: busy, model='openai.gpt-5.4')
+        assert asked == chain
+
+    @pytest.mark.usefixtures('no_cooldowns')
+    def test_a_read_the_check_moved_counts_one_fall_by_its_surface(self):
+        # (a check failing Luna, the surface's pick: the passing Terra reads first, one ModelCheckFall by its walk)
+        asked, counts, _errors = self.walked({'openai.gpt-5.6-luna': False}, 'openai.gpt-5.6-luna',
+                                             lambda model: WebSearchRead(reviews=[], model=model, fetched=True))
+        assert (asked, counts) == (['openai.gpt-5.6-terra'], ['ModelCheckFall'])
+
+    @pytest.mark.usefixtures('no_cooldowns')
+    def test_a_read_a_failed_model_serves_is_counted_as_an_overrule(self):
+        # (ingestion: the check failing Luna puts it last; every passing model busy, Luna serves: counted an overrule)
+        luna = 'openai.gpt-5.6-luna'
+        busy = WebSearchError('HTTP 429: Too many requests', 429)
+
+        def answer(model):
+            return WebSearchRead(reviews=[], model=model, fetched=True) if model == luna else busy
+        asked, counts, _errors = self.walked({luna: False}, luna, answer)
+        assert (asked[-1], counts) == (luna, ['ModelCheckFall', 'ModelCheckOverruled'])
+
+    @pytest.mark.usefixtures('no_cooldowns')
+    def test_a_failed_models_own_refusal_never_replaces_the_passing_models_throttle(self):
+        # (the reader's classifiers on the data path's tail rule: the passing models throttled, the failed Luna refusing
+        # for a reason of its own; every model asked, and the throttle is the run's error, never Luna's refusal)
+        luna = 'openai.gpt-5.6-luna'
+        busy, refused = WebSearchError('HTTP 429: Too many requests', 429), WebSearchError('HTTP 403: Forbidden', 403)
+        asked, _counts, errors = self.walked({luna: False}, luna, lambda model: refused if model == luna else busy)
+        assert (asked[-1], len(asked), errors) == (
+            luna, 5, ['Trustpilot: Amazon Bedrock web search failed (HTTP 429: Too many requests)'])
 
 
 @pytest.fixture
@@ -302,14 +321,26 @@ def no_cooldowns():
     model_fallback.cooldown_until.clear()
 
 
+@contextmanager
+def on_the_data_path():
+    """The data path with no check yet (every model usable) and the surface's pick Luna, its fallbacks recorded."""
+    with patch('shared.model_config.check_verdicts', return_value=None), \
+            patch('shared.converse.resolved_model_id', return_value=WEB_SEARCH_FALLBACK_ORDER[0]), \
+            patch.object(model_fallback, 'record_fallback') as recorded:
+        yield recorded
+
+
+def read_walked(post: Recorder) -> WebSearchRead:
+    return read_on_data_path(URL, 20, region='us-west-2', credentials=CREDENTIALS, post=post)
+
+
 @pytest.mark.usefixtures('no_cooldowns')
 class TestTheCapacityFallback:
     @staticmethod
     def read(*answers: tuple[int, object]) -> tuple[WebSearchRead, Recorder, MagicMock]:
         post = Recorder(*answers)
-        with patch.object(model_fallback, 'record_fallback') as recorded:
-            result = read_with_fallback(URL, WEB_SEARCH_FALLBACK_ORDER, 20, region='us-west-2',
-                                        credentials=CREDENTIALS, post=post)
+        with on_the_data_path() as recorded:
+            result = read_walked(post)
         return result, post, recorded
 
     def test_a_throttled_model_hands_the_page_to_the_next(self):
@@ -321,15 +352,6 @@ class TestTheCapacityFallback:
                                          'HTTP 429')
         assert model_fallback.is_cooling_down('openai.gpt-5.6-luna')
 
-    def test_the_models_the_check_fails_are_asked_last(self):
-        # (ingestion: Luna, failed by the check, is the walk's tail; the passing models are asked before it)
-        post = Recorder((200, answer([review()])))
-        with patch.object(model_fallback, 'record_fallback'):
-            result = read_with_fallback(URL, WEB_SEARCH_FALLBACK_ORDER, 20, region='us-west-2', credentials=CREDENTIALS,
-                                        post=post, tail=('openai.gpt-5.6-luna',))
-        assert ([body['model'] for _url, body, _h, _t in post.sent], result.model) == (
-            ['openai.gpt-5.6-terra'], 'openai.gpt-5.6-terra')
-
     def test_no_capacity_steps_down_the_whole_family(self):
         busy = (503, {'error': {'message': 'Service Unavailable'}})
         result, post, recorded = self.read(busy, busy, busy, busy, (200, answer([review()])))
@@ -339,16 +361,13 @@ class TestTheCapacityFallback:
 
     def test_any_other_refusal_is_raised_at_once(self):
         post = Recorder((403, {'message': 'not authorized to perform: bedrock-mantle:CreateInference'}))
-        with patch.object(model_fallback, 'record_fallback') as recorded, \
-                pytest.raises(WebSearchError, match=r'^HTTP 403: '):
-            read_with_fallback(URL, WEB_SEARCH_FALLBACK_ORDER, 20, region='us-west-2', credentials=CREDENTIALS,
-                               post=post)
+        with on_the_data_path() as recorded, pytest.raises(WebSearchError, match=r'^HTTP 403: '):
+            read_walked(post)
         recorded.assert_not_called()
         assert len(post.sent) == 1
 
     def test_when_every_model_fails_the_first_ones_error(self):
         post = Recorder(*[(429, {'error': {'message': f'busy {n}'}}) for n in range(5)])
-        with patch.object(model_fallback, 'record_fallback'), pytest.raises(WebSearchError, match=r'busy 0'):
-            read_with_fallback(URL, WEB_SEARCH_FALLBACK_ORDER, 20, region='us-west-2', credentials=CREDENTIALS,
-                               post=post)
+        with on_the_data_path(), pytest.raises(WebSearchError, match=r'busy 0'):
+            read_walked(post)
         assert len(post.sent) == 5

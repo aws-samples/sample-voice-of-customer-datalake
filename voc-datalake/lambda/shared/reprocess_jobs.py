@@ -72,7 +72,8 @@ STATUS_RUNNING = 'running'
 STATUS_COMPLETED = 'completed'
 STATUS_FAILED = 'failed'
 STATUS_CANCELLED = 'cancelled'
-# Stopped at the item ceiling with a ``resume_from`` cursor (terminal; resumable once).
+# Stopped with a ``resume_from`` cursor (terminal; resumable once): at the item ceiling, or by a model-check
+# refusal (``NoModelAvailable``) after its first review.
 STATUS_PARTIAL = 'partial'
 #: The notice's ``job_type`` (shared/job_notices.py): the SPA's reprocess panels listen for it.
 JOB_TYPE = 'category_reprocess'

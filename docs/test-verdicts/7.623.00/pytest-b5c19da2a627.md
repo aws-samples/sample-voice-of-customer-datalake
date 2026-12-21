@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/plugins/web_reviews/ingestor/test_web_search_reader.py::TestTheHandler::test_a_read_the_check_moved_counts_one_fall_by_its_surface
-digest: 2238690d0690b233dab5ba28d1d2743de599e50ce23fb44762b79e7c1ed6e3bf
+digest: 2f8c7dcac0424015d702b69f27e61320595279cd35e53c0777dbe6fc7148a6ce
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
+tree: 25887c961b6240a9060217009c6c052f3427e417
 checks:
   tests_item: true
   real_path: true
@@ -33,42 +33,44 @@ Every run below is this command, run from the root of a scratch tree whose files
 A web search read walks the default surface instead of the web search surface, so its fall is counted under the wrong surface. In the scratch tree:
 
 ```diff
---- a/voc-datalake/plugins/web_reviews/ingestor/handler.py
-+++ b/voc-datalake/plugins/web_reviews/ingestor/handler.py
-@@ -436,1 +436,1 @@
--        chain, passing = data_path_chain(resolved_model_id(WEB_SEARCH_SURFACE), WEB_SEARCH_SURFACE)
-+        chain, passing = data_path_chain(resolved_model_id(WEB_SEARCH_SURFACE))
+--- a/voc-datalake/plugins/web_reviews/ingestor/web_search_reader.py
++++ b/voc-datalake/plugins/web_reviews/ingestor/web_search_reader.py
+@@ -281,2 +281,2 @@
+-    _model, read = run_on_data_path(
+-        WEB_SEARCH_SURFACE,
++    _model, read = run_on_data_path(
++        'enrichment',
 ```
 
 ## Red
 
 ```
 __ TestTheHandler.test_a_read_the_check_moved_counts_one_fall_by_its_surface ___
-<scratch>/voc-datalake/plugins/web_reviews/ingestor/test_web_search_reader.py:274: in test_a_read_the_check_moved_counts_one_fall_by_its_surface
-    assert reader.call_args.args[1][0] == 'openai.gpt-5.6-terra'
-E   AssertionError: assert 'global.anthr...de-sonnet-5-5' == 'openai.gpt-5.6-terra'
+<scratch>/voc-datalake/plugins/web_reviews/ingestor/test_web_search_reader.py:292: in test_a_read_the_check_moved_counts_one_fall_by_its_surface
+    assert (asked, counts) == (['openai.gpt-5.6-terra'], ['ModelCheckFall'])
+E   AssertionError: assert (['global.ant...elCheckFall']) == (['openai.gpt...elCheckFall'])
 E     
-E     - openai.gpt-5.6-terra
-E     + global.anthropic.claude-sonnet-5-5
+E     At index 0 diff: ['global.anthropic.claude-haiku-5-5'] != ['openai.gpt-5.6-terra']
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/plugins/web_reviews/ingestor/test_web_search_reader.py::TestTheHandler::test_a_read_the_check_moved_counts_one_fall_by_its_surface
-============================== 1 failed in 1.06s ===============================
+============================== 1 failed in 1.12s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/plugins/web_reviews/ingestor/test_web_search_reader.py::TestTheHandler::test_a_read_the_check_moved_counts_one_fall_by_its_surface
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -81,3 +83,5 @@ PASSED <scratch>/voc-datalake/plugins/web_reviews/ingestor/test_web_search_reade
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at d66fc1a34: the Break above is the earlier one's rule on the code as 7.624.00 (voc-mp-d's merge) left it (the same rule (the read's fall is counted by the web search surface), on the reader's call into the shared walk, where the merge moved the surface); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 25887c96 at d66fc1a34e114f0db112ab4bc4d27409d4fd64fd (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

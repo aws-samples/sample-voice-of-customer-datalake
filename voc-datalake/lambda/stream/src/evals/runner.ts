@@ -311,6 +311,8 @@ function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[], t
     getToolset: (toolsetOptions) => selectToolset(catalogue, toolsetOptions),
     toolGuidance,
     resolveModel: () => Promise.resolve(options.model),
+    // (an eval runs the model it names: no model check)
+    checkVerdicts: () => Promise.resolve(undefined),
     webSearchConfigured: () => false,
     recallMemory: () => Promise.resolve([]),
     now: options.now ?? (() => NOW),

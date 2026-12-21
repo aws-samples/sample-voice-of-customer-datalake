@@ -214,10 +214,13 @@ class TestTheBackfillAcrossRuns:
         assert len(items) == 3
         assert json.loads(table.values[KEY]) == {'url': PAGES[1], 'page': 1, 'reviews': 3}
 
-    def test_a_failed_read_clears_the_cursor(self):
+    def test_a_resumed_read_that_fails_at_its_own_page_keeps_its_place_counted(self):
+        # (7.624.00: it used to clear the cursor, and the backfill's older pages were never read; now its place is kept
+        # for MAX_FAILED_RUNS runs in a row, test_web_reviews_page_failure.py)
         table = WatermarkTable({KEY: stored(url=f'{URL}?page=9')})
         items, _tab = run_once(table)
-        assert (items, table.values[KEY]) == ([], '')
+        assert (items, json.loads(table.values[KEY])) == (
+            [], {'url': f'{URL}?page=9', 'page': 2, 'reviews': 4, 'failed_runs': 1})
 
     def test_a_run_without_a_cursor_writes_none(self):
         table = WatermarkTable()

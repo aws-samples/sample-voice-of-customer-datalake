@@ -115,7 +115,9 @@
   "errors": {
     "streamClosed": "La connexion a été interrompue avant la fin de la réponse. Veuillez réessayer.",
     "generic": "Une erreur s'est produite : {{message}}",
-    "followTimeout": "La réponse prend plus de temps que prévu. Rouvrez cette conversation plus tard pour la voir."
+    "followTimeout": "La réponse prend plus de temps que prévu. Rouvrez cette conversation plus tard pour la voir.",
+    "modelUnavailable": "Aucun modèle d'IA ne peut exécuter l'assistant pour le moment. Un administrateur peut vérifier dans Administration → Modèles d'IA quels modèles ce déploiement peut appeler.",
+    "openAiModels": "Ouvrir les modèles d'IA"
   },
   "export": {
     "user": "Vous",

@@ -14,6 +14,7 @@
  */
 import { readsAttachments } from './custom-models.js';
 import { ALLOWED_MODEL_IDS } from './model-override.js';
+import { RANKED, deploymentOf, walk, type Verdicts } from './model-pick.js';
 import { METRIC_NAMESPACE } from '../lib/metric-namespace.js';
 
 /**
@@ -71,6 +72,43 @@ export function fallbackChain(primary: string): string[] {
   return candidates.filter(
     (model, index) => (index === 0 || ALLOWED_MODEL_IDS.has(model)) && candidates.indexOf(model) === index,
   );
+}
+
+/**
+ * The chat's walk under the model check (model-pick.ts `walk`): `primary`, then its capacity chain, only the
+ * usable models; when `primary` itself is not usable, the chat default's line first, newest first, each in the
+ * allowlist. Empty: nothing usable (the run is refused). With no check (`verdicts` undefined) it is `fallbackChain`.
+ */
+export function checkedChain(primary: string, verdicts: Verdicts): string[] {
+  return walk(primary, fallbackChain(primary).slice(1), verdicts, RANKED, ALLOWED_MODEL_IDS, CHAT_SURFACE_DEFAULT);
+}
+
+/** The model check's counts (model_config.py MODEL_REFUSED_METRIC, MODEL_CHECK_FALL_METRIC). */
+export const MODEL_REFUSED_METRIC = 'ModelRefused';
+export const MODEL_CHECK_FALL_METRIC = 'ModelCheckFall';
+
+/**
+ * One EMF line: `metric` = 1 by `Deployment` and `Surface`, as model_config.py count_model_check writes it (the shared
+ * cases' counts table). Never throws: a count must never fail or change a turn.
+ */
+export function countModelCheck(metric: string, surface: string): void {
+  try {
+    console.log(JSON.stringify({
+      _aws: {
+        Timestamp: Date.now(),
+        CloudWatchMetrics: [{
+          Namespace: METRIC_NAMESPACE,
+          Dimensions: [['Deployment', 'Surface']],
+          Metrics: [{ Name: metric, Unit: 'Count' }],
+        }],
+      },
+      Deployment: deploymentOf(),
+      Surface: surface,
+      [metric]: 1,
+    }));
+  } catch (error) {
+    console.warn('Model check count not written:', metric, error);
+  }
 }
 
 /**

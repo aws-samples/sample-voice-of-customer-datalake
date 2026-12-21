@@ -113,7 +113,9 @@
   "errors": {
     "streamClosed": "Die Verbindung wurde vor dem Ende der Antwort getrennt. Bitte versuchen Sie es erneut.",
     "generic": "Etwas ist schiefgelaufen: {{message}}",
-    "followTimeout": "Die Antwort dauert länger als erwartet. Öffnen Sie diese Unterhaltung später erneut, um sie zu sehen."
+    "followTimeout": "Die Antwort dauert länger als erwartet. Öffnen Sie diese Unterhaltung später erneut, um sie zu sehen.",
+    "modelUnavailable": "Derzeit kann kein KI-Modell den Assistenten ausführen. Ein Administrator kann unter Administration → KI-Modelle prüfen, welche Modelle diese Bereitstellung aufrufen kann.",
+    "openAiModels": "KI-Modelle öffnen"
   },
   "export": {
     "user": "Sie",

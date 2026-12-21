@@ -7,7 +7,8 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
 
 const {
-  mockConverseStream, mockResolveModelOverride, mockIsWebSearchConfigured, mockStartHeartbeat, mockStopHeartbeat, mockDocFrom,
+  mockConverseStream, mockResolveModelOverride, mockCheckVerdicts, mockIsWebSearchConfigured, mockStartHeartbeat,
+  mockStopHeartbeat, mockDocFrom,
   docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson, mockMoveState, mockSetMove,
 } = vi.hoisted(() => {
   // The handler's one document client, so its options and the session writes are visible.
@@ -17,6 +18,7 @@ const {
   return {
     mockConverseStream: vi.fn(),
     mockResolveModelOverride: vi.fn(),
+    mockCheckVerdicts: vi.fn(),
     mockIsWebSearchConfigured: vi.fn(),
     mockStartHeartbeat: vi.fn(),
     mockStopHeartbeat: vi.fn(),
@@ -74,10 +76,12 @@ vi.mock('./bedrock/converse-stream.js', async (importOriginal) => ({
 vi.mock('./bedrock/model-override.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./bedrock/model-override.js')>()),
   resolveModelOverride: mockResolveModelOverride,
+  checkVerdicts: mockCheckVerdicts,
 }));
 vi.mock('./tools/web-search.js', () => ({ isWebSearchConfigured: mockIsWebSearchConfigured }));
 
 import { handler } from './handler.js';
+import { ALLOWED_MODEL_IDS } from './bedrock/model-override.js';
 
 function mockStream() {
   return { write: vi.fn(), end: vi.fn() };
@@ -135,6 +139,17 @@ describe('handler', () => {
     expect(events[1]).toMatchObject({ value: { model: 'global.anthropic.claude-opus-5', webSearch: false } });
     expect(mockResolveModelOverride).toHaveBeenCalledWith(fakeDocClient, '', 'chat');
     expect(mockConverseStream).toHaveBeenCalledWith(expect.objectContaining({ modelId: 'global.anthropic.claude-opus-5', cache: true }));
+  });
+
+  it('reads the model check\'s verdicts through its one client and table, and is refused when none passes', async () => {
+    await runOk();
+    expect(mockCheckVerdicts).toHaveBeenCalledWith(fakeDocClient, '');
+    mockConverseStream.mockClear();
+    mockCheckVerdicts.mockResolvedValueOnce(Object.fromEntries(
+      [...ALLOWED_MODEL_IDS].map((model) => [model, false])));
+    const { events } = await runOk();
+    expect([mockConverseStream.mock.calls.length, events.find((e) => e.type === 'RUN_ERROR')])
+      .toStrictEqual([0, expect.objectContaining({ code: 'model_unavailable' })]);
   });
 
   it('keeps the stream alive for the whole run and stops the heartbeat before closing', async () => {

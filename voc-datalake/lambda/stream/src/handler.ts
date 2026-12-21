@@ -12,7 +12,7 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { startHeartbeat, streamifyResponse, wrapStreamWithHeaders, writeJsonResponse } from './lib/streaming.js';
 import { measureInvocationCost } from './lib/invocation-cost.js';
 import { converseStream } from './bedrock/converse-stream.js';
-import { resolveModelOverride } from './bedrock/model-override.js';
+import { checkVerdicts, resolveModelOverride } from './bedrock/model-override.js';
 import { isWebSearchConfigured } from './tools/web-search.js';
 import { getAssistantToolset, toolGuidance } from './assistant/tools/registry.js';
 import { createStreamEmitter } from './assistant/runtime/emitter.js';
@@ -63,6 +63,8 @@ const deps: RuntimeDeps = {
   toolGuidance,
   // The assistant is the "chat" AI surface of the admin model picker.
   resolveModel: () => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat'),
+  // The model check's verdicts, read with the model settings: the chat is refused when none of its walk passes.
+  checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
   webSearchConfigured: isWebSearchConfigured,
   // Whether a run's workspace still shares the deployment's data (its META slug, the server's rule; 7.272.00).
   // The move into default (slice D) from the freeze reader's cache: the sharing rule and its sentence read it.

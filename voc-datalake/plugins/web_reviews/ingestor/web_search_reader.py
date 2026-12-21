@@ -14,7 +14,7 @@ returns the reviews it shows, as JSON:
   most ``MAX_WEB_SEARCH_REVIEWS`` reviews (fewer when the target or the run allows fewer);
 * the model is the web search surface's (Administration -> AI models, shared/model_config.py
   ``web_reviews_search``); when it cannot serve (throttled, no capacity: ``mantle_responses.cannot_serve``)
-  the read moves down the surface's chain (``read_with_fallback``: Luna, Terra, Sol, GPT-5.5, GPT-5.4).
+  the read moves down the surface's chain (``read_on_data_path``: Luna, Terra, Sol, GPT-5.5, GPT-5.4).
 
 What comes back is the model's reading, so it is checked before anything is queued: a review must
 be marked ``review`` (the model marks a page's own summary, an AI digest or a rating overview
@@ -32,13 +32,13 @@ reviews at a time, and every stored review carries its source URL and the method
 
 import json
 import re
-from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Final
 
 from extract import ExtractedReview, validated_review
 
+from shared.converse import run_on_data_path
 from shared.mantle_responses import (
     Post,
     ResponsesError,
@@ -49,7 +49,6 @@ from shared.mantle_responses import (
     urlopen_post,
 )
 from shared.model_config import WEB_SEARCH_SURFACE
-from shared.model_fallback import run_with_fallback
 from shared.web_review_methods import site_domain  # the domain the tool is held to (its subdomains match too)
 
 #: Reviews asked for per target per run, at most.
@@ -273,21 +272,16 @@ def read_web_search_target(
                          opened_urls=opened_urls(answer), cited_urls=cited_urls(answer), dropped=dropped)
 
 
-def read_with_fallback(
-    url: str, models: Sequence[str], max_reviews: int, *, region: str, credentials: Any, post: Post = urlopen_post,
-    tail: Collection[str] = (),
-) -> WebSearchRead:
-    """*url* read by the first of *models* (the surface's chain, shared/model_config.py ``fallback_chain``) that
-    can serve: a model that is throttled or has no capacity (``cannot_serve``) is cooled down and the next one
-    reads the page, like every other surface's fallback (shared/model_fallback.py, metric ``ModelFallback``).
-    Any other refusal is raised at once; when every model fails, the first one's error. ``tail``: the models the
-    model check fails (the data path's walk, shared/model_config.py ``data_path_chain``; shared/model_fallback.py),
-    asked last; while a model outside it is in the walk, a tail model's other refusal is logged and passed over, not
-    raised."""
-    _model, read = run_with_fallback(
-        models, WEB_SEARCH_SURFACE,
+def read_on_data_path(url: str, max_reviews: int, *, region: str, credentials: Any,
+                      post: Post = urlopen_post) -> WebSearchRead:
+    """*url* read by the web search surface's model on the data path (ingestion: shared/converse.py
+    ``run_on_data_path``, never refused by the model check, only re-ordered and counted; the models it fails asked
+    last, a read one of them serves counted as an overrule), stepping down the walk with this reader's own classifiers
+    (``cannot_serve``: a model throttled or with no capacity gives the page to the next)."""
+    _model, read = run_on_data_path(
+        WEB_SEARCH_SURFACE,
         lambda model: read_web_search_target(url, model, max_reviews, region=region, credentials=credentials,
                                              post=post),
-        unavailable=cannot_serve, reason=failure_reason, tail=tail,
+        unavailable=cannot_serve, reason=failure_reason,
     )
     return read

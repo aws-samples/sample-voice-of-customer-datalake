@@ -6,10 +6,25 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from './test-utils'
+import { stubElementScrollIntoView } from './stubScrollTo'
 import AssistantRoot from '../assistant/components/AssistantRoot'
 import Chat from '../pages/Chat/Chat'
+import { useAssistantUiStore, useThreadStore } from '../assistant/store/assistantStore'
 
 export type User = ReturnType<typeof userEvent.setup>
+
+/**
+ * A fresh start for a panel suite's case (its `beforeEach`): jsdom's missing scrollIntoView stubbed, the scripted
+ * agent's runs and scripts emptied, the thread and UI stores reset. Returns the teardown that removes the stub again.
+ */
+export function freshPanel(agent: { runs: unknown[]; scripts: unknown[] }): () => void {
+  const restoreScrollIntoView = stubElementScrollIntoView()
+  agent.runs.length = 0
+  agent.scripts.length = 0
+  useThreadStore.getState().reset()
+  useAssistantUiStore.getState().reset()
+  return restoreScrollIntoView
+}
 
 /** The floating panel, opened from the launcher on `/projects/p1`. */
 export async function openPanel(): Promise<User> {

@@ -20,6 +20,7 @@ import {
   SCHEDULE_TARGET_MAX_EVENT_AGE,
   SCHEDULE_TARGET_RETRY_ATTEMPTS,
 } from './ingestion-stack';
+import { PROCESSING_QUEUE_MAX_MESSAGE_BYTES } from './ingestion-processing-queue';
 import { itemAt } from '../test-support/guards';
 import {
   MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
@@ -132,6 +133,8 @@ const QueueSchema = z.object({
     KmsMasterKeyId: z.unknown(),
   }),
 });
+/** A queue's size limit, in bytes (`maxMessageSizeBytes`). */
+const QueueSizeSchema = z.object({ Properties: z.object({ MaximumMessageSize: z.number().optional() }) });
 /** `{ 'Fn::Join': ['', parts] }` — a name built from the account/region pseudo parameters. */
 const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.literal(''), z.array(z.unknown())]) });
 const RefSchema = z.object({ Ref: z.string() });
@@ -175,6 +178,16 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
   const queueKeyRef = (prefix: string): unknown => QueueSchema.parse(template.findResources('AWS::SQS::Queue')[
     itemAt(logicalIdsStartingWith(template, 'AWS::SQS::Queue', prefix), 0)
   ]).Properties.KmsMasterKeyId;
+
+  it('sizes the processing queue and its DLQ at the one limit the ingestors send to (7.624.00)', () => {
+    // b-'s queues are 1 MiB; the ingestors' MAX_MESSAGE_BYTES (plugins/_shared/sqs_utils.py) is the same constant,
+    // which plugins/_shared/test/test_sqs_queue_limit.py pins.
+    const sizes = ['ProcessingQueue', 'ProcessingDLQ'].map((prefix) => QueueSizeSchema.parse(
+      template.findResources('AWS::SQS::Queue')[itemAt(logicalIdsStartingWith(template, 'AWS::SQS::Queue', prefix), 0)],
+    ).Properties.MaximumMessageSize);
+    expect(sizes).toStrictEqual([1_048_576, 1_048_576]);
+    expect(PROCESSING_QUEUE_MAX_MESSAGE_BYTES).toBe(1_048_576);
+  });
 
   it('encrypts the DLQ with the Core key and creates no key of its own', () => {
     // One customer-managed key per deployment (tenet 7 baseline): the EventBridge grant

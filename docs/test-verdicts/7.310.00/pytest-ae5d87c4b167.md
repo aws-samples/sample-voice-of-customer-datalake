@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-digest: e5a62bd509c02a03a0bfbbd204748015f722a6387ab15590b5bd6bc40e35396c
+digest: aa551fd912ef1b74ffadbd989282e391ab52c6d64074492a65d5a53a941d5a71
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b737a8ada
-tree: febaa49ff8b5a842676987f24417834e5cd11cc2
+sha: d66fc1a34
+tree: 25887c961b6240a9060217009c6c052f3427e417
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/custom_resources/retention_defaults_born.py b/v
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py F                [100%]
-voc-datalake/lambda/shared/test/test_settings_scopes.py:204: in test_each_kind_names_exactly_the_files_that_spell_its_key
+voc-datalake/lambda/shared/test/test_settings_scopes.py:206: in test_each_kind_names_exactly_the_files_that_spell_its_key
 E   AssertionError: sources: a new file spelling the key must take it from the module that owns the kind; a file that stopped (the kind moved under its workspace) leaves the list
 E   assert frozenset({'l...ult-seed.ts'}) == frozenset({'l...ult-seed.ts'})
 E     
@@ -60,7 +60,7 @@ E     Extra items in the right set:
 E     'lambda/custom_resources/retention_defaults_born.py'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-========================= 1 failed, 1 warning in 3.27s =========================
+========================= 1 failed, 1 warning in 3.40s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `retention_defaults_born.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.23s =========================
+========================= 1 passed, 1 warning in 3.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.28s =========================
+========================= 1 passed, 1 warning in 3.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.33s =========================
+========================= 1 passed, 1 warning in 3.30s =========================
 ```
 
 ## Reasons
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.310.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at d66fc1a34, tree 25887c96): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

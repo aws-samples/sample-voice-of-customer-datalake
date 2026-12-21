@@ -18,6 +18,129 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.624.00] - 2026-12-21
+
+Two importer data-loss fixes: the web reviews ingestor keeps a later page's reviews when a page fails, and no
+ingestor's watermark moves before the reviews it covers are sent. The streaming assistant reads the model check too: a
+chat walks only the models the deployment can call, and with none it is refused before any model call, in the check's
+words, which the chat shows in its own.
+
+### Fixed (the web reviews ingestor keeps a later page's reviews)
+
+- **A page that fails after the first no longer loses the pages read before it.** A page was marked read before its
+  reviews were queued, so a throttle, a model error, a page that did not load or a closed browser on page k dropped
+  the run's result while pages 1..k-1 stayed marked read, and the next run never read them again. A page is now
+  marked only once its reviews are handed on; a failed page ends the read where it failed, the pages before it kept,
+  and the next browser read starts at it. A resumed read that fails at its own page three times in a row gives its
+  place up and says so in the run's errors (`WebReviewsPageFailed` counts each); each such read writes the target's
+  last run, so the bound counts the target's reads. A one-page step (Bedrock web search, the snippets) never touches
+  the browser's place.
+
+### Fixed (no ingestor's watermark moves before its reviews are sent)
+
+- **Every ingestor's watermarks wait for the send** (`BaseIngestor.run`): the newest review, the cursor, the last run,
+  the page marks, an app store's published-at and count, a scraper's last run. They are written once every batch was
+  sent and none on a failed run, so the next run reads those reviews again; the processor's duplicate check stores each
+  once.
+- **A message SQS refuses as malformed is set aside** (its message-fault codes only), its raw object already kept, so
+  the run moves on: counted (`IngestSetAside`), and named with its raw key on the run's row, to be replayed from Data
+  explorer. A throttle, a timeout, access denied or any other failure still holds the watermarks back. On a source
+  whose policy keeps no raw copy (redact, the default for a workspace source with no profile, or summary-only), such a
+  message holds its source back for two runs, then is dropped after three refused runs in a row, counted
+  (`IngestSetAside`, `outcome=dropped`) and named on the run's row, where before it was lost silently on the first.
+- **The ingestors' message limit is the processing queue's own, 1 MiB,** one constant the queue and its DLQ are set
+  to in CDK, and batches split at the same sum. A queue created before SQS raised its limit may be 256 KiB: the
+  deploy raises it to 1 MiB, which refuses nothing that was accepted before.
+
+### Changed (the streaming assistant reads the model check: S2b)
+
+S2a made the pickers' API, the model resolution and every Python model call read the model check; S2b makes the
+stream Lambda's chat read it, by the same rules. The engineering agents (S3) and the AI models page's words (S4)
+follow.
+
+- **The rules, in TypeScript** (`lambda/stream/src/bedrock/model-pick.ts`): the statuses a call may run, a row of this
+  release by its own stamp, the verdicts of a row, the walk by line and rank, the deployment a count names, the
+  refusal's words: S2a's `shared/model_pick.py` word for word. Both languages run one set of cases,
+  `lambda/shared/test/model_pick_cases.json`, unchanged (the stream suite's model-pick.test.ts, the Python suite's
+  test_model_pick.py), and each holds its rank table to the fixture's, so a rule, a status or a rank changed in one
+  language and not the other is red.
+- **The check's row is read with the model settings** (`model-override.ts`): one more row on the same cache; a failed
+  read keeps the verdicts the container last read and is tried again after the short window, with its own warning
+  (the picks it read are kept); a container that has read none yet runs every model until a read works; no row or
+  another release's is no check yet; `-c modelCheckEnforce=false` reads none (`checkVerdicts`).
+- **A chat is a run** (`assistant/runtime/run.ts`): once per run, after its membership check and before any model
+  call, its walk (`model-fallback.ts` `checkedChain`: the run's model, then its capacity chain, the models that pass; a
+  pick that stopped passing moves to the chat default's line, newest first) gives the model it starts on. A moved pick
+  is counted `ModelCheckFall` every run and logged once per container; nothing usable is counted `ModelRefused`, logged
+  at info (a designed refusal, alarmed by its count), and the run ends with `RUN_ERROR`, the check's words and the code
+  `model_unavailable` (`NoModelAvailableError`; the code is one constant of the stream's contract, which the chat
+  reads). The runtime cannot be built without the check's reader (`RuntimeDeps.checkVerdicts` is required). The
+  capacity fallback between a run's turns walks the same checked chain (`loop.ts`). The counts are the Python ones:
+  namespace VoC, by `Deployment` and `Surface` (`chat`), held to the shared cases' counts table, so the refusal alarms
+  S2a made count the chat's refusals too.
+- **The chat shows a refusal in its own words** (`frontend/src/assistant/components/AssistantPanel.tsx`, every
+  locale): no model can run the assistant right now, and an administrator can check which models the deployment can
+  call in Administration -> AI models; an administrator gets the link there.
+- **Not changed:** the chat's sub-calls (the personas' consult, a persona round, a focus group) run on the model the
+  turn settled on, with no walk of their own; the agents' worker (`agent_worker`, the plan-step Lambda) reads the row
+  with its settings but its pick, walk and refusal are unchanged until S3 (pinned).
+- **S2a's follow-ups:**
+  - a fallback the check's order made (a chain starting with a model it fails, put last) is no longer recorded as a
+    'cooldown' fallback (`shared/model_fallback.py`);
+  - the web search read walks the data path through `shared/converse.py` `run_on_data_path` with the reader's own
+    classifiers (`web_search_reader.read_on_data_path`), not a second spelling of the walk; `read_with_fallback`,
+    left with no caller, is gone (its capacity tests read through `read_on_data_path`);
+  - the data-path pin holds `shared.model_pick.walk` (a walk by verdicts a caller gives) to `fallback_chain`, however
+    it is reached (by name, an aliased or dotted module, `getattr`), and any import of the web reviews ingestor's
+    handler module to none (its dotted path, `from ...ingestor import handler`, a string as `importlib` takes, a bare
+    `handler` inside the ingestor's folder);
+  - the settings handler reads the release through `model_pick` alone; docstrings and words: `get_active_model_id`'s
+    (a data-path call resolves there uncounted), the pin's (every `converse_blocks` call off the data path),
+    deployment.md's later-page line, TENETS row 1's wording.
+- **Grants:** none changes. The chat stream's role reads the whole aggregates table already (`grantReadData`) and the
+  plan-step role's GetItem holds no key condition, so both read `SETTINGS#model_check`; `APP_VERSION` and
+  `MODEL_CHECK_ENFORCE` reach both, as every Lambda.
+- **Tests:** model-pick.test.ts (the shared cases, never empty; the ranks, the statuses, the release rows, the
+  deployment, the counts' namespace, names and dimensions; own keys only), model-check-read.test.ts (the row's read:
+  this release's, none or another release's, a failed read keeping the last in its own words, a cold container,
+  enforcement off, one read a window), run.model-check.test.ts (the refusal before any model call with its words, code
+  and count; a non-member refused by the membership check first; a fall counted, logged once, onto the chat default's
+  line for a pick off it; the attachments' swap judged after it; the walk only usable; no check as before),
+  model-check-scope.test.ts (agent_worker's pick unchanged; the sub-calls on the turn's model), the panel's
+  AssistantPanel.modelUnavailable.component.test.tsx, model-override.test.ts's reads naming the check's row; the
+  Python side's test_model_fallback.py (no false cooldown), test_web_search_reader.py (the real data-path walk with the
+  reader's errors: a passing model's throttle, never a failed model's refusal, is the run's error), the pin's planted
+  cases.
+
+### Upgrade notes
+
+- **After the deploy, open Administration -> AI models (or Check again)**, as after 7.623.00: until this release's
+  check lands, the stored row is another release's, which is no check yet, so the chat runs every model and Bedrock is
+  the judge (no refusal, no fall, no count).
+
+#### Known gaps (S2b)
+
+- A failed enrichment call after the check moved its pick names the moved-to model as `requested_model` (naming the
+  pick would be a second settings read, which enrichment does not make), as in 7.623.00.
+- On the Python data path a model swap made inside a walk's attempt (`converse_blocks`' `model_for_documents`, the
+  manual import's `anthropic_model`) is counted and cooled as the custom pick, not the default sent for it. The chat
+  makes its attachments' swap before its walk, so its walk judges the model it sends.
+- The pickers read the check through `model_check.stored`'s parsed row and the calls through the raw row; both by
+  `model_pick`'s one status rule, a test keeping the parse and the raw read alike.
+- The agents' worker (`agent_worker`) still runs a pick the check fails, as before; S3 walks and refuses it.
+
+#### Known gaps (the importers)
+
+- A cursor a failed page made sends the next run on a backfill to the target's page limit, read without the page cache
+  (the cache could hold reviews older than the moved watermark): its reviews are safe, at the cost of one backfill.
+- An ingestor's runs can overlap (no reserved concurrency; web reviews runs up to 900 s on a 15-minute schedule): a
+  run started before another ends reads its targets again. Repeats and their cost, no loss.
+
+Tenets touched by 7.624.00: tenet 1 (no review an ingestor read is lost to a failed page or a failed send; a
+malformed message is set aside with its raw object, never dropped unseen), tenet 3 (a chat, a run, is refused while no model of its walk passes, in words it can act
+on; the chat shows them), tenet 4 (the same rules in both languages, held by one set of cases), tenet 6 (no grant
+changes; the chat's counts by deployment, the alarms counting its refusals), tenet 7 (a fall to another model counted).
+
 ## [7.623.00] - 2026-12-21
 
 The pickers' API, the model resolution and every model call read 7.618.00's model check: the lists hold only the

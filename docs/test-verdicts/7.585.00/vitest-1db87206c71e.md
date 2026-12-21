@@ -1,12 +1,12 @@
 ---
 item: 7.585.00
 test: voc-datalake/lib/stacks/ingestion-stack.test.ts::VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only
-digest: 7d24188a36d7ba0c7666ebd8d2680d3a513255476b93061d494a6a7ea0fcdcca
+digest: 37b4648a0e2ae0d93b8865a3d565028c32d92ae30bce0e553bb76e596e69e9c7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
+tree: 25887c961b6240a9060217009c6c052f3427e417
 checks:
   tests_item: true
   real_path: true
@@ -45,11 +45,11 @@ Puts back the newRole hunk: ingestor roles no longer get the freeze and mark Get
 ## Red
 
 ```
- ❯ lib/stacks/ingestion-stack.test.ts (32 tests | 1 failed | 31 skipped) 547ms
+ ❯ lib/stacks/ingestion-stack.test.ts (33 tests | 1 failed | 32 skipped) 1221ms
    ❯ VocIngestionStack ingestor roles: the migration's rows (1)
-     × lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 9ms
+     × lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 14ms
  Test Files  1 failed (1)
-      Tests  1 failed | 31 skipped (32)
+      Tests  1 failed | 32 skipped (33)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only
@@ -62,7 +62,7 @@ AssertionError: expected [] to strictly equal [ …(3) ]
 -   "IngestorRoleWebscraper149EBF8E",
 - ]
 + []
- ❯ lib/stacks/ingestion-stack.test.ts:440:70
+ ❯ lib/stacks/ingestion-stack.test.ts:453:70
 ```
 
 The failure is the test's own expectation, shown above.
@@ -72,21 +72,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 4ms
+ ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 31 skipped (32)
+      Tests  1 passed | 32 skipped (33)
 ```
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 4ms
+ ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 7ms
  Test Files  1 passed (1)
-      Tests  1 passed | 31 skipped (32)
+      Tests  1 passed | 32 skipped (33)
 ```
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 4ms
+ ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack ingestor roles: the migration's rows > lets every ingestor role GetItem the migration's freeze row and the cut-over's mark, their keys only 9ms
  Test Files  1 passed (1)
-      Tests  1 passed | 31 skipped (32)
+      Tests  1 passed | 32 skipped (33)
 ```
 
 ## Reasons
@@ -99,4 +99,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25887c96 at d66fc1a34e114f0db112ab4bc4d27409d4fd64fd (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

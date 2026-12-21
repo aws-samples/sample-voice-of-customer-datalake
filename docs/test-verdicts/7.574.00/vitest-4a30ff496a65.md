@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/handler.test.ts::the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved
-digest: 325bfb26668e410dfeb1e81cc2782f564954116a55624aa7bdc3840468aa692b
+digest: deff411af74a493e2a1d1a3b6296f535d430a7a0843b7bca880f4765b262c0b6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
+tree: 25887c961b6240a9060217009c6c052f3427e417
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The invoker's move reader answers true whenever moved is not explicitly false, s
 ```diff
 --- a/voc-datalake/lambda/stream/src/handler.ts
 +++ b/voc-datalake/lambda/stream/src/handler.ts
-@@ -1,1 +1,1 @@
+@@ -58,1 +58,1 @@
 -setInternalApiMove(async () => (await deploymentFreeze.moveState())?.moved === true);
 +setInternalApiMove(async () => (await deploymentFreeze.moveState())?.moved !== false); // voc-eval2 break
 ```
@@ -44,33 +44,45 @@ The invoker's move reader answers true whenever moved is not explicitly false, s
 ## Red
 
 ```
-   → expected [ true, true, true ] to strictly equal [ true, false, false ]
+ ❯ src/handler.test.ts (19 tests | 1 failed | 18 skipped) 22ms
+   ❯ the move the assistant reads (slice D) (1)
+     × hands the invoker the freeze reader's move: true only once the deployment is known to have moved 21ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 skipped (19)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved
 AssertionError: expected [ true, true, true ] to strictly equal [ true, false, false ]
 - Expected
 + Received
+-   false,
+-   false,
++   true,
++   true,
+ ❯ src/handler.test.ts:340:68
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 17 skipped (18)
+ ✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ```
-✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 17 skipped (18)
+ ✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ```
-✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 17 skipped (18)
+ ✓ src/handler.test.ts > the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 18 skipped (19)
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ Tests  1 passed | 17 skipped (18)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 25887c96 at d66fc1a34e114f0db112ab4bc4d27409d4fd64fd (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

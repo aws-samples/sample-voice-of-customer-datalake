@@ -541,7 +541,7 @@ def start_model_check():
     require_admin(event)
     table = _configured_table()
     actor = actor_from_event(event, admin=True)
-    release = model_check.release_now()
+    release = model_pick.release_now()
 
     def record(outcome: str) -> None:
         at = now_iso()
@@ -569,7 +569,7 @@ def _start_if_stale(now: int, order: list[str]) -> tuple[model_check.Check | Non
     """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader
     logged as its starter; and the start's outcome. Both reads of the check, an admin's and a picker's, start it here."""
     by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
-    return model_check.start_if_stale(_configured_table(), now=now, release=model_check.release_now(), by=by,
+    return model_check.start_if_stale(_configured_table(), now=now, release=model_pick.release_now(), by=by,
                                       invoke=_model_check_invoke, offered_ids=frozenset(order))
 
 

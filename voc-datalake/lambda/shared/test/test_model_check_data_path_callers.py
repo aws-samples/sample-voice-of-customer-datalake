@@ -1,12 +1,13 @@
 """Who walks the data path. The data path (ingestion) is never refused by the model check, only re-ordered and counted:
 its one walk is never cut and Bedrock is the judge there. Jobs and runs that call a model stay refused by the check
-(the callers that send their own request, the persona importer and the logo pick, meet Bedrock's own refusal when
-nothing passes, and their refusal is counted at their resolution). So each way onto the data path is held to the
+(every ``converse_blocks`` call off the data path, the persona importer, the logo pick, the design references' and
+design vision's image reads and the library worker, sends its own request and meets Bedrock's own refusal when nothing
+passes, its refusal counted at its resolution). So each way onto the data path is held to the
 callers allowed:
 
 * ``never_refused`` (shared/converse.py, keyword only): ``converse``'s and ``converse_blocks``' data-path walk;
 * ``run_on_data_path`` and ``data_path_chain``: that walk, built in converse; the manual import walks its request
-  with ``run_on_data_path`` and the web reviews ingestor's web search read with ``data_path_chain``;
+  with ``run_on_data_path``, and so does the web reviews ingestor's web search read (``read_on_data_path``);
 * ``fallback_chain(..., verdicts=...)``: a walk by verdicts given, not the cached check's, which counts nothing (the
   AI models page's reads and the data path's own walk);
 * ``invoke_bedrock_llm`` (processor/handler.py), ``summarise_attachments``, ``_parse_job``, ``_model_completion`` and
@@ -20,9 +21,13 @@ and module-level code (a ``functools.partial``, a dict of options). A use is any
 passed on as a value, bound anew; an imported alias resolved), a constant string equal to one of them or to the
 keyword anywhere (a key, ``setdefault('never_refused', ...)``, ``dict.fromkeys``, ``getattr``; such a string has no
 other use, and a module's ``__all__`` list is skipped), a keyword set to anything but a plain ``False``, and
-``fallback_chain`` given ``verdicts=``, ``**`` keywords, passed on as a value or named as a string; each is named
-by the top-level function it is in, a class's method by ``Class.method`` (the rest of a class by the class), and
-``<module>`` outside any. A use anywhere else fails here.
+``fallback_chain`` given ``verdicts=``, ``**`` keywords, passed on as a value or named as a string. ``model_pick.walk``
+is a use however it is reached: imported by name (any alias), as an attribute of any name the ``model_pick`` module is
+bound to or of a dotted ``....model_pick``, or by ``getattr`` on it; and so is any import of the web reviews ingestor's
+handler module (by its dotted path, ``from ...ingestor import handler``, a string naming it as
+``importlib.import_module`` takes, or a bare ``handler`` inside the ingestor's own folder, its Lambda's path). Each
+is named by the top-level function it is in, a class's method by ``Class.method`` (the rest of a class by the class),
+and ``<module>`` outside any. A use anywhere else fails here.
 """
 from __future__ import annotations
 
@@ -34,11 +39,19 @@ REPO: Final = Path(__file__).resolve().parents[3]
 SCANNED: Final = ('lambda', 'plugins')
 KEYWORDS: Final = frozenset({'never_refused'})
 CALLS: Final = frozenset({'data_path_chain', 'run_on_data_path', 'invoke_bedrock_llm', 'summarise_attachments',
-                          '_parse_job', '_model_completion', '_web_search', 'WebReviewsIngestor'})
+                          '_parse_job', '_model_completion', '_web_search', 'read_on_data_path', 'WebReviewsIngestor'})
 #: ``fallback_chain`` with ``verdicts=`` (any value) is a use too, and so is ``fallback_chain`` given verdicts another
 #: way: passed on as a value (a ``partial``, a rebinding), called with ``**`` keywords, or named as a string.
 GIVEN_VERDICTS: Final = 'fallback_chain(verdicts=)'
 CHAIN: Final = 'fallback_chain'
+#: ``shared.model_pick.walk``: a walk by verdicts a caller gives (None: every model), the same way past the check.
+PICK_WALK: Final = 'model_pick.walk'
+#: The web reviews ingestor's handler module: its Lambda entry point runs the ingestor, which walks the data path.
+INGESTOR_HANDLER: Final = 'web_reviews.ingestor.handler'
+INGESTOR_PACKAGE: Final = 'web_reviews.ingestor'
+#: The ingestor's own folder, where its Lambda runs with the folder on the path (a bare ``handler`` is its module).
+INGESTOR_DIR: Final = 'plugins/web_reviews/ingestor/'
+PICK_MODULE: Final = 'model_pick'
 #: (module, top-level function or class, the use): each the one allowed.
 ALLOWED: Final = frozenset({
     ('lambda/shared/converse.py', 'converse', 'never_refused'),                   # (its hand-on to converse_detailed)
@@ -46,6 +59,7 @@ ALLOWED: Final = frozenset({
     ('lambda/shared/converse.py', 'converse_blocks', 'run_on_data_path'),          # (the same for one blocks request)
     ('lambda/shared/converse.py', 'run_on_data_path', 'data_path_chain'),          # (the walk, built once)
     ('lambda/shared/model_config.py', 'data_path_chain', GIVEN_VERDICTS),         # (its capacity chain, unordered)
+    ('lambda/shared/model_config.py', 'fallback_chain', PICK_WALK),               # (the call path's one walk)
     ('lambda/api/settings_handler.py', '_fallback_of', GIVEN_VERDICTS),           # (the page's read of a row)
     ('lambda/api/settings_handler.py', '_default_of', GIVEN_VERDICTS),
     ('lambda/processor/handler.py', 'invoke_bedrock_llm', 'never_refused'),       # (the processor's enrichment)
@@ -53,7 +67,8 @@ ALLOWED: Final = frozenset({
     ('lambda/email_intake/model_calls.py', 'summarise_attachments', 'never_refused'),  # (ingestion: the summaries)
     ('lambda/api/manual_import_processor.py', '_parse_job', 'run_on_data_path'),   # (a person's import: ingestion)
     ('plugins/web_reviews/ingestor/handler.py', '_model_completion', 'never_refused'),  # (reviews read off a page)
-    ('plugins/web_reviews/ingestor/handler.py', 'WebReviewsIngestor._web_search', 'data_path_chain'),  # (a web read)
+    ('plugins/web_reviews/ingestor/web_search_reader.py', 'read_on_data_path', 'run_on_data_path'),  # (a web read)
+    ('plugins/web_reviews/ingestor/handler.py', 'WebReviewsIngestor._web_search', 'read_on_data_path'),
     # (and who calls each function above that walks it: only ingestion's own path)
     ('lambda/email_intake/intake.py', '_summaries', 'summarise_attachments'),             # (an email's attachments)
     ('lambda/api/manual_import_processor.py', 'process_job', '_parse_job'),               # (the import's job)
@@ -75,10 +90,43 @@ def _modules() -> list[Path]:
 
 
 def _aliases(tree: ast.Module) -> dict[str, str]:
-    """Each name an import binds to one of ``CALLS`` or ``fallback_chain`` under another name (``as``)."""
+    """Each name an import binds to one of ``CALLS`` or ``fallback_chain`` under another name (``as``), each name
+    ``shared.model_pick``'s ``walk`` is bound to (as ``PICK_WALK``), and each name the ``model_pick`` module itself is
+    bound to (as ``PICK_MODULE``: ``from shared import model_pick as mp``, ``import shared.model_pick as mp``)."""
     wanted = CALLS | {CHAIN}
-    return {alias.asname: alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
-            for alias in node.names if alias.name in wanted and alias.asname}
+    bound = {alias.asname: alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+             for alias in node.names if alias.name in wanted and alias.asname}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or '').endswith(PICK_MODULE):
+            bound.update({alias.asname or alias.name: PICK_WALK for alias in node.names if alias.name == 'walk'})
+        elif isinstance(node, ast.ImportFrom):
+            bound.update({alias.asname or alias.name: PICK_MODULE for alias in node.names
+                          if alias.name == PICK_MODULE})
+        elif isinstance(node, ast.Import):
+            bound.update({alias.asname: PICK_MODULE for alias in node.names
+                          if alias.asname and alias.name.split('.')[-1] == PICK_MODULE})
+    return bound
+
+
+def _is_pick_module(node: ast.AST, aliases: dict[str, str]) -> bool:
+    """Whether ``node`` names the ``model_pick`` module: a name bound to it, the bare name, or a dotted
+    ``....model_pick``."""
+    if isinstance(node, ast.Name):
+        return node.id == PICK_MODULE or aliases.get(node.id) == PICK_MODULE
+    return isinstance(node, ast.Attribute) and node.attr == PICK_MODULE
+
+
+def _imports_the_handler(node: ast.Import | ast.ImportFrom, in_ingestor: bool) -> bool:
+    """Whether the import loads the ingestor's handler module (``in_ingestor``: the importing module is in its folder,
+    so a bare ``handler`` is it)."""
+    if isinstance(node, ast.Import):
+        return any(alias.name.endswith(INGESTOR_HANDLER) or (in_ingestor and alias.name == 'handler')
+                   for alias in node.names)
+    module = node.module or ''
+    if module.endswith(INGESTOR_HANDLER) or (in_ingestor and node.level == 0 and module == 'handler'):
+        return True
+    from_package = module.endswith(INGESTOR_PACKAGE) or (in_ingestor and node.level == 1 and not module)
+    return from_package and any(alias.name == 'handler' for alias in node.names)
 
 
 def _called(node: ast.Call, aliases: dict[str, str]) -> str | None:
@@ -87,26 +135,46 @@ def _called(node: ast.Call, aliases: dict[str, str]) -> str | None:
     return aliases.get(name, name) if name else None
 
 
-def _found_in(node: ast.AST, aliases: dict[str, str], called: set[int]) -> set[str]:
-    """The uses ``node`` itself makes (not its children's); ``called``: the ids of the nodes some call calls."""
+def _found_in_call(node: ast.Call, aliases: dict[str, str]) -> set[str]:
+    """The uses a call itself makes: ``getattr`` of ``walk`` on the ``model_pick`` module, the keyword set to anything
+    but a plain ``False``, ``fallback_chain`` given ``verdicts=`` or ``**`` keywords."""
     found: set[str] = set()
-    if isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
+    if isinstance(node.func, ast.Name) and node.func.id == 'getattr' and len(node.args) >= 2 \
+            and _is_pick_module(node.args[0], aliases) \
+            and isinstance(node.args[1], ast.Constant) and node.args[1].value == 'walk':
+        found.add(PICK_WALK)  # (``getattr(model_pick, 'walk')``)
+    for keyword in node.keywords:
+        plain_false = isinstance(keyword.value, ast.Constant) and keyword.value.value is False
+        if keyword.arg in KEYWORDS and not plain_false:
+            found.add(keyword.arg)
+        if _called(node, aliases) == CHAIN and keyword.arg in ('verdicts', None):  # (None: a ** keyword)
+            found.add(GIVEN_VERDICTS)
+    return found
+
+
+def _found_in(node: ast.AST, aliases: dict[str, str], called: set[int], *, in_ingestor: bool = False) -> set[str]:
+    """The uses ``node`` itself makes (not its children's); ``called``: the ids of the nodes some call calls;
+    ``in_ingestor``: the module is in the ingestor's own folder."""
+    found: set[str] = set()
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        if _imports_the_handler(node, in_ingestor):
+            found.add(INGESTOR_HANDLER)
+    elif isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
         # (called, passed on as a value, bound anew: ``partial(run_on_data_path, ...)``, ``walk = ...``, ``submit(...)``)
         name = aliases.get(*(node.id,) * 2) if isinstance(node, ast.Name) else node.attr
-        if name in CALLS:
+        if isinstance(node, ast.Attribute) and name == 'walk' and _is_pick_module(node.value, aliases):
+            name = PICK_WALK
+        if name in CALLS | {PICK_WALK}:
             found.add(name)
         elif name == CHAIN and id(node) not in called:  # (fallback_chain passed on: a partial or a rebinding)
             found.add(GIVEN_VERDICTS)
+    elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.endswith(INGESTOR_HANDLER):
+        found.add(INGESTOR_HANDLER)  # (the module named as a string: ``importlib.import_module``)
     elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in KEYWORDS | CALLS | {CHAIN}:
         # (a name spelled as a string: a key, ``fromkeys``, ``getattr``; it has no other use)
         found.add(GIVEN_VERDICTS if node.value == CHAIN else node.value)
     elif isinstance(node, ast.Call):
-        for keyword in node.keywords:
-            plain_false = isinstance(keyword.value, ast.Constant) and keyword.value.value is False
-            if keyword.arg in KEYWORDS and not plain_false:
-                found.add(keyword.arg)
-            if _called(node, aliases) == CHAIN and keyword.arg in ('verdicts', None):  # (None: a ** keyword)
-                found.add(GIVEN_VERDICTS)
+        found |= _found_in_call(node, aliases)
     return found
 
 
@@ -131,13 +199,14 @@ def _uses(path: Path, root: Path = REPO) -> set[tuple[str, str, str]]:
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
     module, aliases = path.relative_to(root).as_posix(), _aliases(tree)
     called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    in_ingestor = module.startswith(INGESTOR_DIR)
     uses: set[tuple[str, str, str]] = set()
     for top in tree.body:
         if _exports(top):
             continue
         for owner, part in _owned(top):
             for node in ast.walk(part):
-                uses |= {(module, owner, use) for use in _found_in(node, aliases, called)}
+                uses |= {(module, owner, use) for use in _found_in(node, aliases, called, in_ingestor=in_ingestor)}
     return uses
 
 
@@ -184,11 +253,52 @@ def test_a_use_outside_any_function_an_alias_and_a_string_key_are_seen(tmp_path)
                                 "from shared.model_config import fallback_chain as fc\n"
                                 "def aliased(p, s):\n    return fc(p, s, verdicts=None)\n"
                                 "def by_attribute():\n"
-                                "    return functools.partial(model_config.fallback_chain, verdicts=None)\n",
+                                "    return functools.partial(model_config.fallback_chain, verdicts=None)\n"
+                                "from shared import model_pick\n"
+                                "from shared.model_pick import walk as unchecked\n"
+                                "def own_walk(p):\n    return unchecked(p, (), None, {}, None, home=None)\n"
+                                "def own_walk_attr(p):\n    return model_pick.walk(p, (), None, {}, None, home=None)\n"
+                                "def runs_the_ingestor(event):\n"
+                                "    from web_reviews.ingestor.handler import lambda_handler\n"
+                                "    return lambda_handler(event, None)\n"
+                                "from shared import model_pick as mp\n"
+                                "import shared.model_pick as picks\n"
+                                "import shared.model_pick\n"
+                                "def walk_by_alias(p):\n    return mp.walk(p, (), None, {}, None, home=None)\n"
+                                "def walk_by_import_alias(p):\n    return picks.walk(p, (), None, {}, None, home=None)\n"
+                                "def walk_dotted(p):\n    return shared.model_pick.walk(p, (), None, {}, None, home=None)\n"
+                                "def walk_looked_up():\n    return getattr(mp, 'walk')\n"
+                                "def walk_of_another_module(steps):\n    return steps.walk()\n"
+                                "def ingestor_by_package():\n    from web_reviews.ingestor import handler\n"
+                                "    return handler\n"
+                                "def ingestor_by_name(importlib):\n"
+                                "    return importlib.import_module('plugins.web_reviews.ingestor.handler')\n"
+                                "def another_handler():\n    import handler\n    return handler\n",
                                 encoding='utf-8')
     uses = {(owner, use) for _module, owner, use in _uses(lib / 'job.py', tmp_path)}
     assert uses == {('<module>', 'never_refused'), ('<module>', 'run_on_data_path'), ('go', 'never_refused'),
                     ('go', 'run_on_data_path'), ('keys', 'never_refused'), ('looked_up', 'data_path_chain'),
                     ('submitted', 'run_on_data_path'), ('<module>', GIVEN_VERDICTS), ('rebound', GIVEN_VERDICTS),
                     ('unpacked', GIVEN_VERDICTS), ('by_name', GIVEN_VERDICTS), ('Job.walked', 'run_on_data_path'),
-                    ('aliased', GIVEN_VERDICTS), ('by_attribute', GIVEN_VERDICTS)}
+                    ('aliased', GIVEN_VERDICTS), ('by_attribute', GIVEN_VERDICTS), ('own_walk', PICK_WALK),
+                    ('own_walk_attr', PICK_WALK), ('runs_the_ingestor', INGESTOR_HANDLER),
+                    ('walk_by_alias', PICK_WALK), ('walk_by_import_alias', PICK_WALK), ('walk_dotted', PICK_WALK),
+                    ('walk_looked_up', PICK_WALK), ('ingestor_by_package', INGESTOR_HANDLER),
+                    ('ingestor_by_name', INGESTOR_HANDLER)}
+
+
+def test_a_bare_handler_import_is_the_ingestors_only_inside_its_folder(tmp_path):
+    # (its Lambda runs with the folder on the path: a sibling module's ``import handler`` or ``from . import handler``
+    # loads the ingestor's handler; anywhere else a bare ``handler`` is another Lambda's)
+    folder = tmp_path / 'plugins' / 'web_reviews' / 'ingestor'
+    folder.mkdir(parents=True)
+    source = ("def bare():\n    import handler\n    return handler\n"
+              "def bare_from():\n    from handler import lambda_handler\n    return lambda_handler\n"
+              "def relative():\n    from . import handler\n    return handler\n")
+    (folder / 'sibling.py').write_text(source, encoding='utf-8')
+    elsewhere = tmp_path / 'lambda' / 'jobs'
+    elsewhere.mkdir(parents=True)
+    (elsewhere / 'other.py').write_text(source, encoding='utf-8')
+    assert {(owner, use) for _m, owner, use in _uses(folder / 'sibling.py', tmp_path)} == {
+        ('bare', INGESTOR_HANDLER), ('bare_from', INGESTOR_HANDLER), ('relative', INGESTOR_HANDLER)}
+    assert _uses(elsewhere / 'other.py', tmp_path) == set()

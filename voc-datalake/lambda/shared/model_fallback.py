@@ -182,8 +182,10 @@ def run_with_fallback[Result](
     head = [model for model in chain if model not in tail]
     ordered = order_for_attempt(head) + order_for_attempt(model for model in chain if model in tail)
     lenient = bool(head) and bool(tail)
-    if ordered and ordered[0] != chain[0]:
-        record_fallback(surface, chain[0], ordered[0], 'cooldown')
+    if ordered:
+        planned = head[0] if head else chain[0]  # (the walk's own first: its first passing model, else the chain's)
+        if ordered[0] != planned:  # (moved by cooldown, never by the check's tail)
+            record_fallback(surface, planned, ordered[0], 'cooldown')
     first_error = None
     for index, model in enumerate(ordered):
         try:

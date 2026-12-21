@@ -69,6 +69,7 @@ function loop(steps: Step[], overrides: Partial<LoopInput> = {}, tools: Assistan
     systemPrompt: 'SYSTEM',
     systemSuffix: '',
     modelId: SONNET55,
+    verdicts: undefined,
     ctx: fakeContext(),
     emitter,
     now: () => NOW,

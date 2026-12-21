@@ -434,9 +434,57 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    `plugin.skipped` audit event, fetching nothing; the next tick runs it.
 3. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
    The steps below write the run's end to that row, or to the scheduled run's own.
-4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items.
+4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items. Every
+   watermark the fetch writes (`set_watermark`) is staged meanwhile, and read back as written
+   (`get_watermark`), so the run sees its own.
 5. Sets the `last_id` watermark to the id of the **last item yielded**. Order your items, or manage
-   your own watermark keys, if "last" is not "newest" for your source.
+   your own watermark keys, if "last" is not "newest" for your source. Once every batch was sent, the
+   staged watermarks are written (since 7.624.00); a run that fails (a send, or an exception from a
+   later step) writes none of them, so the next run reads those items again and the processor's
+   duplicate check (`check_duplicate`) skips the ones that did reach the queue. That includes a
+   source's own `<…>_last_run`, so a source whose run fails is due again at its next tick, whatever
+   its frequency. Outside `run()` a watermark is written at once.
+
+   **A message SQS refuses as malformed is set aside (7.624.00).** When every failure of a send is
+   an entry SQS refused with `SenderFault` and a code that means the message itself is bad
+   (`_shared/sqs_utils.py` `MESSAGE_FAULT_CODES`: `InvalidMessageContents`, `InvalidParameterValue`,
+   `MessageTooLong`, `MessageTooLarge`, `InvalidAttributeName`, `InvalidAttributeValue`), or a
+   message over the processing queue's 1 MiB (`MAX_MESSAGE_BYTES`, the queue's own
+   `maxMessageSizeBytes`, lib/stacks/ingestion-processing-queue.ts `PROCESSING_QUEUE_MAX_MESSAGE_BYTES`;
+   refused as `MessageTooLong` before any call; batches are split at the same sum too, so a batch
+   of valid messages is never refused whole), each such
+   item is set aside when its message names its raw object (`s3_raw_uri`: `normalize_item` wrote it
+   before the send, for every ingestor's items in `run()`), and the run goes on: its watermarks
+   move. Each one is counted (`IngestSetAside`, with the run's `source` as its dimension) and named
+   on the run's row, `<id>: set aside, SQS refused it (<code>); its raw object: <key>` (the key as
+   Data explorer shows it). A refused item whose source's policy keeps no raw copy (redact,
+   summary-only) can never be replayed, so it holds the watermarks back for two runs and is
+   dropped on its third in a row (`MAX_REFUSED_RUNS`): counted (`IngestSetAside` with
+   `outcome=dropped` beside `source`, a series of its own; like a set-aside's, the count is of
+   each try, so an item dropped on a run that then fails for another cause is counted again on
+   the next), named on the completed run's row, `<id>: dropped, SQS refused it (<code>) on <n>
+   runs in a row; no raw copy was kept by the source's policy (<source>)`, and the watermarks
+   move. Its runs in a row are counted by item id under
+   the source's `refused_runs` watermark, written at once (a failed run keeps it; the newest 200
+   items kept); a run that completes ends the count of each item it handed on, and only theirs, so
+   a run in parts (app reviews) keeps the other parts' counts. An item whose id changes every run
+   never reaches the bound and holds the source back, as before. Anything else holds the
+   watermarks back, as above, and counts no refused run: a throttle, a timeout, access denied, a
+   KMS key's error, a code not listed, a response that does not account for its entries, a
+   refused item with no raw object for another cause (no `RAW_DATA_BUCKET`, a raw write that
+   failed: a later run may keep its copy), one with no id, and a profile or a count that cannot
+   be read.
+
+   **To replay an item set aside:** open its raw key in **Data explorer** (the raw-data bucket; a
+   workspace's admins in their workspace). The object's `raw_item` is the item as the ingestor
+   yielded it. Save a new object under `raw/<source>/` (any new name: `raw/` is write-once) whose
+   content is the processor's message for it (`shared/ingest_schemas.py` `IngestMessage`: `id`,
+   `source_platform` (the source the key names), `text` and `created_at` required, the optional
+   fields it lists, no other field), its values taken from `raw_item` (`created_at` its date, else the
+   object's `ingested_at`), with what SQS refused fixed
+   (most often its size: trim the text), and **Sync to DynamoDB** on (`PUT /data-explorer/s3`,
+   `sync_to_dynamo: true`). The route queues it under the source's PII policy, and the processor's
+   duplicate check keeps it from being stored twice.
 6. On success: clears the circuit breaker, writes `completed` with `items_found`, returns
    `{"status": "success", "items_processed": n}`.
 7. On an exception: emits `IngestionErrors`, writes `error` with the exception **type** only

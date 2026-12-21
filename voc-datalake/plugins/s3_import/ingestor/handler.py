@@ -47,6 +47,7 @@ import boto3
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from _shared.raw_original import archive_original
 from _shared.raw_source import RAW_SOURCE_KEY
+from _shared.sqs_utils import MessagesSetAside
 from shared import job_notices
 from shared.import_runs import MAX_MESSAGES, S3_UPLOAD_ACTOR, ImportCounts, ImportRun, record_import_run
 from shared.invocation_cost import measure_invocation_cost
@@ -435,8 +436,10 @@ class S3ImportIngestor(BaseIngestor):
                 total += self.send_to_queue(batch)
             sent_all = True
         except Exception as e:
-            # The error class only: an exception message can quote a row value.
-            report.errors.append(f"stopped after {total} items: {type(e).__name__}")
+            # The error class only: an exception message can quote a row value (a send whose failures were all
+            # malformed messages is the RuntimeError it is: nothing of this import was set aside).
+            name = "RuntimeError" if isinstance(e, MessagesSetAside) else type(e).__name__
+            report.errors.append(f"stopped after {total} items: {name}")
             raise
         finally:
             # Emit in a finally for the same reason the shared helper does: when

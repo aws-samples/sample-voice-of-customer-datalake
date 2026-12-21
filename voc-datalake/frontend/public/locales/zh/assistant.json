@@ -113,7 +113,9 @@
   "errors": {
     "streamClosed": "回答完成前连接已断开，请重试。",
     "generic": "出现问题：{{message}}",
-    "followTimeout": "回答所需时间比预期长。请稍后重新打开此对话查看。"
+    "followTimeout": "回答所需时间比预期长。请稍后重新打开此对话查看。",
+    "modelUnavailable": "目前没有 AI 模型可以运行助手。管理员可以在“管理 → AI 模型”中检查此部署可以调用哪些模型。",
+    "openAiModels": "打开 AI 模型"
   },
   "export": {
     "user": "您",

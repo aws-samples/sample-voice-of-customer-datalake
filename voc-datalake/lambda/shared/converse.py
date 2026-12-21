@@ -35,7 +35,8 @@ from shared.model_config import (
     surface_service_tier,
     takes_thinking_budget,
 )
-from shared.model_fallback import run_with_fallback
+from shared.model_fallback import error_code as bedrock_error_code
+from shared.model_fallback import is_model_unavailable, run_with_fallback
 from shared.model_profile import active_profile
 
 # Retry configuration
@@ -488,17 +489,21 @@ def converse_blocks(
     return send(_resolved_model(model_id, surface, call=True))
 
 
-def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *,
-                             primary: str | None = None) -> tuple[str, Result]:
+def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *, primary: str | None = None,
+                             unavailable: Callable[[BaseException], bool] = is_model_unavailable,
+                             reason: Callable[[BaseException], str] = bedrock_error_code) -> tuple[str, Result]:
     """``attempt(model)`` walked in the data path's order: the data path is never refused by the check, only
     re-ordered and counted (shared/model_config.py ``data_path_chain``: the models the check passes, in its order, then
     every other model of the capacity chain; a refusal or a fall counted there, once). The models the check fails are
     the walk's tail (shared/model_fallback.py ``run_with_fallback``); one of them serving counts
     ``ModelCheckOverruled``, so one call can record both a fall and an overrule. ``primary``: the model asked for (the
-    caller's, a model profile applied), else the surface's resolved one. Returns (the model that served, its result)."""
+    caller's, a model profile applied), else the surface's resolved one. ``unavailable`` and ``reason``: the walk's
+    classifiers (shared/model_fallback.py ``run_with_fallback``: Bedrock's ClientErrors by default), for a caller whose
+    model errors are not Bedrock's (the web search read's). Returns (the model that served, its result)."""
     asked = apply_model_profile(primary) if primary else resolved_model_id(surface)
     chain, passing = data_path_chain(asked, surface)
-    served, result = run_with_fallback(chain, surface, attempt, tail=tuple(m for m in chain if m not in passing))
+    served, result = run_with_fallback(chain, surface, attempt, tail=tuple(m for m in chain if m not in passing),
+                                       unavailable=unavailable, reason=reason)
     if served not in passing:  # (a model the check fails served: its verdict is wrong)
         count_overruled(surface, served)
     return served, result

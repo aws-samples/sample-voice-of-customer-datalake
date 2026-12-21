@@ -266,13 +266,15 @@ class TestTheScrapersApiRunIsDeploymentWide:
     the run reads the shared secret and closes the deployment-wide rows the API wrote and polls."""
 
     @staticmethod
-    def _run() -> tuple[dict, MagicMock, MagicMock, MagicMock]:
+    def _run(table: MagicMock | None = None, send=echo_batch_success) -> tuple[dict, MagicMock, MagicMock, MagicMock]:
+        """One run of the API's scraper: its result, the one table, the SQS client and the DynamoDB resource (*table*
+        and *send*, the queue's answer, a test's own)."""
         from _shared import base_ingestor
         from webscraper.ingestor.handler import lambda_handler
 
         config = {"id": "s1", "name": "Sample shop", "urls": ["https://shop.example.com/reviews"]}
         item = {"id": "r1", "text": "Great product", "created_at": "2026-11-01T00:00:00Z"}
-        table = MagicMock()
+        table = table or MagicMock()
         context = MagicMock(function_name="test-webscraper", memory_limit_in_mb=512,
                             invoked_function_arn="arn:aws:lambda:us-east-1:123456789:function:test",
                             aws_request_id="req-1")
@@ -290,7 +292,7 @@ class TestTheScrapersApiRunIsDeploymentWide:
             patch("webscraper.ingestor.handler.time.sleep"),
         ):
             dynamo.return_value.Table.return_value = table
-            get_sqs.return_value.send_message_batch.side_effect = echo_batch_success
+            get_sqs.return_value.send_message_batch.side_effect = send
             breaker.return_value.is_open.return_value = False
             result = lambda_handler(dict(SCRAPERS_API_RUN), context)
         get_secret.assert_called_once_with(base_ingestor.SECRETS_ARN)
@@ -327,6 +329,18 @@ class TestTheScrapersApiRunIsDeploymentWide:
         assert "workspace_id" not in json.loads(entry["MessageBody"])
         sources = {c.kwargs["Item"]["source"] for c in table.put_item.call_args_list}
         assert sources == {"test_source#scraper_s1_last_run", "test_source#last_id"}
+
+    def test_a_failed_send_writes_no_watermark_so_the_scraper_is_due_again(self):
+        # 7.624.00: its last run (and the run's last id) move only once its reviews were sent
+        table = MagicMock()
+
+        def lost(**kwargs) -> dict:
+            return {"Successful": [], "Failed": [{"Id": e["Id"], "SenderFault": True, "Code": "Lost",
+                                                  "Message": "lost"} for e in kwargs["Entries"]]}
+
+        with pytest.raises(RuntimeError):
+            self._run(table, send=lost)
+        assert [c.kwargs["Item"]["source"] for c in table.put_item.call_args_list if "source" in c.kwargs["Item"]] == []
 
 
 class TestScraperRunRowIsTheWorkspaces:

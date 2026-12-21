@@ -6,8 +6,9 @@ URL, ``max_pages``, ``max_reviews``, ``frequency_minutes``) is read in ONE Agent
 browser session per run (``agentcore_browser``), page by page (``target_reader``), and
 its reviews are taken from the page's JSON-LD or, failing that, from its text by the
 ``enrichment`` model (``extract``). A page unchanged since the last read is skipped
-(``page_cache``), and a read cut short by time or the run's review cap continues in
-the next run from a cursor (``resume``). One browser session serves every target of a run;
+(``page_cache``; a page is marked read only once its reviews are queued), and a read cut
+short by time, the run's review cap or a page that failed continues in the next run from a
+cursor (``resume``). One browser session serves every target of a run;
 when its connection closes mid-run, ONE new session continues with the target that was being
 read and those after it (``MAX_RECONNECTS``). Every target is its own source, stored on it
 as ``source_id`` (``web_trustpilot_example_air``), so source profiles apply per connector. A blocked site
@@ -44,7 +45,7 @@ from cdp_client import BrowserConnectionClosed, CdpError
 from extract import LLM_MAX_TOKENS, LLM_SURFACE, Completion, ExtractedReview, extract_reviews
 from page_cache import PageCache
 from page_reader import BrowserTab, PageLoadError, PageSnapshot
-from resume import ResumeCursor, ResumeStore, next_cursor
+from resume import MAX_FAILED_RUNS, ResumeCursor, ResumeStore, next_cursor
 from snippet_reader import (
     MAX_SNIPPET_REVIEWS,
     SEARCH_REGIONS,
@@ -65,13 +66,12 @@ from web_items import (
     target_from_config,
     url_list,
 )
-from web_search_reader import MAX_WEB_SEARCH_REVIEWS, WebSearchError, WebSearchRead, read_with_fallback
+from web_search_reader import MAX_WEB_SEARCH_REVIEWS, WebSearchError, WebSearchRead, read_on_data_path
 
 from _shared.app_reviews_utils import is_due_for_run
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from shared.converse import converse
 from shared.invocation_cost import measure_invocation_cost
-from shared.model_config import WEB_SEARCH_SURFACE, count_overruled, data_path_chain, resolved_model_id
 from shared.timestamps import now_iso
 from shared.web_review_methods import (
     NO_REVIEWS,
@@ -151,6 +151,10 @@ class WebReviewsIngestor(BaseIngestor):
         #: different, the same stable fields: web_items.relayed_review_key) is queued once.
         self._relayed_ids: set[str] = set()
         self._resume = ResumeStore(self.get_watermark, self.set_watermark)
+        #: Each browser-read target's page cache, by watermark prefix: its pages are marked read once queued.
+        self._page_caches: dict[str, PageCache] = {}
+        #: A read stopped by the browser connection closing: the session is replaced once that target is done.
+        self._session_lost = False
         #: The ``auto`` targets' cascades, by watermark prefix (one per target), and the learned records by domain.
         self._cascades: dict[str, Cascade] = {}
         self._records: dict[str, MethodRecord | None] = {}
@@ -174,6 +178,12 @@ class WebReviewsIngestor(BaseIngestor):
             updates = {**updates, **({'errors': list(self.run_errors)} if self.run_errors else {}),
                        **({'reads': list(self.reads)} if self.reads else {})}
         super()._update_source_run_status(updates)
+
+    def report_set_aside(self, line: str) -> None:
+        """An item SQS refused as malformed and the base set aside (7.624.00): among this run's own errors, whole (its
+        raw key is what an admin replays it from; ``_report`` would cut it at ``MAX_ERROR_CHARS``)."""
+        if len(self.run_errors) < MAX_RUN_ERRORS:
+            self.run_errors.append(line)
 
     def _note_read(self, target: WebTarget, steps: list[StepReport], sent: int, cascade: Cascade | None = None) -> None:
         if len(self.reads) < MAX_RUN_READS:
@@ -292,17 +302,20 @@ class WebReviewsIngestor(BaseIngestor):
 
         cap, target_left = self._review_caps(target, cursor)
         cache = PageCache(target.watermark_prefix, self.get_watermark, self.set_watermark)
+        self._page_caches[target.watermark_prefix] = cache
         limits = ReadLimits(max_pages=target.page_limit, max_reviews=cap, has_time=self._has_time, is_new=is_new,
-                            start_page=cursor.page if cursor else 0, stop_when_nothing_new=cursor is None,
-                            after_page=cache.remember)
+                            start_page=cursor.page if cursor else 0, resumed=cursor is not None,
+                            stop_when_nothing_new=cursor is None)
         if cursor is not None:
             logger.info(f'web_reviews {target.host}: resuming at page {cursor.page + 1} '
                         f'({cursor.reviews} reviews read so far)')
         url = cursor.url if cursor else target.url
         return read_target(tab, url, self._extractor(cache, cursor is not None, notes), limits), target_left
 
-    def _items_of(self, target: WebTarget, result: TargetResult, resume_at: ResumeCursor | None,
+    def _items_of(self, target: WebTarget, result: TargetResult,
                   attribution: dict[str, object] | None = None) -> Generator[dict, None, None]:
+        """The reviews of *result*, handed on to the run's queue (yielded), and the target's watermarks set (a browser
+        read's cursor and pages are ``_browser_items``')."""
         for read in result.reviews:
             item = queue_item(target, read.review, page=read.page, page_url=read.page_url, brand_name=self.brand_name,
                               attribution={**(attribution or {}), **(read.attribution or {})})
@@ -316,13 +329,41 @@ class WebReviewsIngestor(BaseIngestor):
         previous = self._watermark(target)
         if newest and (previous is None or newest > previous.isoformat()):
             self.set_watermark(f'{target.watermark_prefix}_newest_review', newest)
-        self._resume.save(target, resume_at)
         self.set_watermark(f'{target.watermark_prefix}_last_run', now_iso())
         metrics.add_metric(name='WebReviewsRead', unit='Count', value=len(result.reviews))
         logger.info(f'web_reviews {target.host}: {len(result.reviews)} reviews from {result.pages_read} pages '
                     f'(stop: {result.stop})')
+
+    def _browser_items(self, target: WebTarget, result: TargetResult,
+                       resume_at: ResumeCursor | None) -> Generator[dict, None, None]:
+        """A browser read's reviews, handed on to the run's queue; then its pages marked read (only now: a read that
+        ends before its reviews are handed on leaves them unread) and *resume_at* stored as the target's cursor. A read
+        that lost the browser session asks for a new one (``_read_in_one_session``), for the run's other targets."""
+        yield from self._items_of(target, result, attribution=BROWSER_ATTRIBUTION)
+        cache = self._page_caches[target.watermark_prefix]
+        for snapshot in result.taken_pages:
+            cache.remember(snapshot)
+        self._resume.save(target, resume_at)
         if resume_at is not None:
             logger.info(f'web_reviews {target.host}: will resume at page {resume_at.page + 1}')
+        if result.failure is not None:
+            self._report_failed_page(target, result, resume_at)
+        self._session_lost = self._session_lost or result.session_lost
+
+    def _report_failed_page(self, target: WebTarget, result: TargetResult, resume_at: ResumeCursor | None) -> None:
+        """The run's error of a read that stopped at a failed page: kept for the next browser read, or given up (an
+        ``auto`` target's next browser read may be a later run's: its learned plan decides)."""
+        metrics.add_metric(name='WebReviewsPageFailed', unit='Count', value=1)
+        page = result.resume_page + 1
+        if resume_at is None:
+            self._report(f'{target.name}: page {page} of a resumed read failed {MAX_FAILED_RUNS} times in a row; its '
+                         'place is given up, and the next read starts at the first page')
+        elif resume_at.failed_runs:
+            self._report(f'{target.name}: page {page} of a resumed read failed ({result.failure}); the next browser '
+                         f'read tries it again ({resume_at.failed_runs} of {MAX_FAILED_RUNS} failed reads)')
+        else:
+            self._report(f'{target.name}: page {page} failed ({result.failure}); the {len(result.reviews)} reviews '
+                         'before it are kept, and the next browser read starts at it')
 
     def _browse(self, tab: BrowserTab, target: WebTarget,
                 notes: ReadNotes) -> tuple[TargetResult, ResumeCursor | None, ResumeCursor | None] | StepReport:
@@ -360,12 +401,14 @@ class WebReviewsIngestor(BaseIngestor):
         if result.blocked:
             self._report(f'{target.name}: blocked by {result.blocked}')
             metrics.add_metric(name='WebReviewsBlocked', unit='Count', value=1)
-        yield from self._items_of(target, result, resume_at, attribution=BROWSER_ATTRIBUTION)
+        yield from self._browser_items(target, result, resume_at)
         self._note_read(target, [self._browser_step_of(result, self._sent - before)], self._sent - before)
 
     @staticmethod
     def _browser_step_of(result: TargetResult, sent: int) -> StepReport:
         """How a ``browser`` target's read ended, for the run row."""
+        if result.failure is not None and not result.reviews:
+            return StepReport(STEP_BROWSER, STEP_ERROR, detail=f'failed ({result.failure})')
         if result.off_host and not result.extracted:
             return StepReport(STEP_BROWSER, STEP_ERROR, detail='redirected off-host')
         if result.blocked and not result.extracted:
@@ -384,7 +427,9 @@ class WebReviewsIngestor(BaseIngestor):
                          notes: ReadNotes) -> StepReport | None:
         """Why an ``auto`` target's browser read got nothing (None when it read the page): a redirect to another
         site's page (the cascade ends), a block (a bot wall, an HTTP error page, a redirect to an error page), or no
-        review on a page that has some."""
+        review on a page that has some, or a page that failed before any review (a resumed read's own)."""
+        if result.failure is not None and not result.reviews:
+            return StepReport(STEP_BROWSER, STEP_ERROR, detail=f'failed ({result.failure})')
         if result.extracted:
             return None
         if result.off_host and not result.error_page:
@@ -416,14 +461,15 @@ class WebReviewsIngestor(BaseIngestor):
             if failure.detail == REDIRECTED:
                 self._report(f'{target.name}: redirected off-host')
                 cascade.stopped = True  # another site's page: nothing of it is the target's, and no later step reads it
-            yield from self._items_of(target, result, None, attribution=BROWSER_ATTRIBUTION)
+            # (a failed page keeps its place; a block, a redirect or no review ends the backfill, as before)
+            yield from self._browser_items(target, result, resume_at if result.failure is not None else None)
             cascade.add(failure)
             return
         if result.off_host:
             self._report(f'{target.name}: redirected off-host')  # a later page; what was read is kept
         elif result.blocked:
             self._report(f'{target.name}: blocked by {result.blocked}')
-        yield from self._items_of(target, result, resume_at, attribution=BROWSER_ATTRIBUTION)
+        yield from self._browser_items(target, result, resume_at)
         cascade.add(StepReport(STEP_BROWSER, READABLE, reviews=self._sent - before))
 
     # ── bedrock_web_search ───────────────────────────────────────────────────
@@ -431,15 +477,9 @@ class WebReviewsIngestor(BaseIngestor):
     def _web_search(self, target: WebTarget, max_reviews: int) -> WebSearchRead:
         """*target* read by the web search surface's model (Administration -> AI models; its own pick, else
         Luna), stepping down the surface's chain when a model cannot serve (shared/model_config.py)."""
-        # (ingestion, the data path: the check orders the walk and never cuts it, the models it fails last; a refusal
-        # or a fall counted by the ordering walk, a read a failed model served counted as an overrule)
-        chain, passing = data_path_chain(resolved_model_id(WEB_SEARCH_SURFACE), WEB_SEARCH_SURFACE)
-        read = read_with_fallback(target.url, chain, max_reviews, region=aws_region(),
-                                  credentials=boto3.Session().get_credentials(),
-                                  tail=tuple(model for model in chain if model not in passing))
-        if read.model not in passing:
-            count_overruled(WEB_SEARCH_SURFACE, read.model)
-        return read
+        # (ingestion, the data path: web_search_reader.read_on_data_path walks it, never refused by the check)
+        return read_on_data_path(target.url, max_reviews, region=aws_region(),
+                                 credentials=boto3.Session().get_credentials())
 
     def _out_of_reviews_or_time(self, target: WebTarget, step: str, report: bool) -> StepReport | None:
         """Why *step* cannot start now (the run's review cap, too little time left), reported when *report*."""
@@ -474,7 +514,7 @@ class WebReviewsIngestor(BaseIngestor):
                     f'search cache ({read.model}; {read.dropped} dropped as summaries or invalid)')
         result = TargetResult(reviews=[ReadReview(review, 1, target.url) for review in new], pages_read=1, stop='pages')
         before = self._sent
-        yield from self._items_of(target, result, None, attribution=self._citation(target, read, fetched_at))
+        yield from self._items_of(target, result, attribution=self._citation(target, read, fetched_at))
         if not read.fetched:
             return StepReport(STEP_BEDROCK_WEB_SEARCH, STEP_ERROR,
                               detail=f'could not open the page ({read.reason or "no reason"})')
@@ -533,7 +573,7 @@ class WebReviewsIngestor(BaseIngestor):
                                                                                                 fetched_at))
                                        for item in found if is_new(item.review)], pages_read=1, stop='pages')
         before = self._sent
-        yield from self._items_of(target, result, None, attribution={'method_used': STEP_AGENTCORE_WEB_SEARCH})
+        yield from self._items_of(target, result, attribution={'method_used': STEP_AGENTCORE_WEB_SEARCH})
         return StepReport(STEP_AGENTCORE_WEB_SEARCH, READABLE, reviews=self._sent - before)
 
     @staticmethod
@@ -588,6 +628,10 @@ class WebReviewsIngestor(BaseIngestor):
                 else:
                     yield from self._browser_step(tab, cascade)
                 pending.popleft()
+                if self._session_lost:  # (that target's read kept what it read and its place: the others go on)
+                    self._session_lost = False
+                    if pending:
+                        raise BrowserConnectionClosed(f'the connection closed while reading {target.name}')
 
     @tracer.capture_method
     def fetch_new_items(self) -> Generator[dict, None, None]:

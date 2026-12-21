@@ -18,9 +18,10 @@ import {
 } from '../contract.js';
 import type { AssistantRunContext, AssistantToolset, FeedbackSource, LibrarySourceRef, WebSourceRef } from '../types.js';
 import type { ConverseStreamParams } from '../../bedrock/converse-stream.js';
+import type { Verdicts } from '../../bedrock/model-pick.js';
 import type { TurnState } from '../../bedrock/stream-processor.js';
 import {
-  fallbackChain,
+  checkedChain,
   fallbackReason,
   isModelUnavailable,
   markUnavailable,
@@ -57,6 +58,8 @@ export interface LoopInput {
   systemPrompt: string;
   systemSuffix: string;
   modelId: string;
+  /** The model check's verdicts (run.ts): the capacity walk takes only usable models. Undefined: every model. */
+  verdicts: Verdicts;
   ctx: AssistantRunContext;
   emitter: Emitter;
   now: () => Date;
@@ -203,7 +206,7 @@ function switchModel(input: LoopInput, models: ModelSelection, modelId: string):
  */
 async function runTurn(request: TurnRequest, allowFallback: boolean, models: ModelSelection): Promise<TurnOutcome> {
   // (the chat is not profiled, the owner 2026-12-04: an e2e user's chat falls back as anyone's does)
-  const ordered = orderForAttempt(fallbackChain(models.modelId));
+  const ordered = orderForAttempt(checkedChain(models.modelId, request.input.verdicts));
   const head = ordered.at(0) ?? models.modelId;
   if (head !== models.modelId) recordFallback(models.modelId, head, 'cooldown');
   const failures: Error[] = [];
@@ -221,7 +224,8 @@ async function runTurn(request: TurnRequest, allowFallback: boolean, models: Mod
       if (next !== undefined) recordFallback(modelId, next, fallbackReason(err));
     }
   }
-  // The chain always holds the configured model, so the loop ran at least once and recorded a failure.
+  // The chain always holds the configured model (run.ts starts the run on the checked walk's first model, so the
+  // checked chain from it is never empty and starts with it), so the loop ran at least once and recorded a failure.
   throw failures.at(0) ?? new EmptyModelChainError(models.modelId);
 }
 

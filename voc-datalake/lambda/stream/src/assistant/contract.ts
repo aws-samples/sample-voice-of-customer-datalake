@@ -332,6 +332,12 @@ export const SESSION_RUN_STATUSES = ['running', 'finished', 'failed', 'interrupt
  */
 export const STALE_RUN_SECONDS = 960;
 
+/**
+ * The RUN_ERROR code of a run the model check refused (no model of the chat's walk passes): the client shows its own
+ * words for it and an administrator the AI models page (runtime/errors.ts writes it; the SPA's panel reads it).
+ */
+export const MODEL_UNAVAILABLE_CODE = 'model_unavailable';
+
 // ── forwardedProps ─────────────────────────────────────────────────────────
 
 export const MAX_ID_LENGTH = 128;

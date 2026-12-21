@@ -199,6 +199,7 @@ describe('resolveModelOverride — exact read, cache windows and warnings', () =
     expect(client.send.mock.calls.map(([command]) => Reflect.get(command, 'input'))).toStrictEqual([
       { TableName: 'agg', Key: { pk: 'SETTINGS#model', sk: 'config' } },
       { TableName: 'agg', Key: { pk: 'SETTINGS#model_default', sk: 'config' } },
+      { TableName: 'agg', Key: { pk: 'SETTINGS#model_check', sk: 'current' } },   // (the model check's row)
     ]);
   });
 
@@ -217,10 +218,10 @@ describe('resolveModelOverride — exact read, cache windows and warnings', () =
     await resolveModelOverride(client, 'agg');
     advance(59_999);
     await resolveModelOverride(client, 'agg');
-    expect(client.send).toHaveBeenCalledTimes(2);   // one fill: the picks and the default
+    expect(client.send).toHaveBeenCalledTimes(3);   // one fill: the picks, the default and the model check
     advance(60_000);
     await resolveModelOverride(client, 'agg');
-    expect(client.send).toHaveBeenCalledTimes(4);
+    expect(client.send).toHaveBeenCalledTimes(6);
   });
 
   it('warns on a failed read and retries it after 10 s', async () => {
@@ -228,13 +229,16 @@ describe('resolveModelOverride — exact read, cache windows and warnings', () =
     const advance = clock(1_000_000);
     const client = docClientRejecting();
     await resolveModelOverride(client, 'agg');
-    expect(warn.mock.calls).toStrictEqual([['Model override lookup failed; using default:', new Error('AccessDenied')]]);
+    expect(warn.mock.calls).toStrictEqual([
+      ['Model check read failed; keeping the verdicts last read:', new Error('AccessDenied')],
+      ['Model override lookup failed; using default:', new Error('AccessDenied')],
+    ]);
     advance(9_999);
     await resolveModelOverride(client, 'agg');
-    expect(client.send).toHaveBeenCalledTimes(2);   // one fill: both reads sent, one warning
+    expect(client.send).toHaveBeenCalledTimes(3);   // one fill: the three reads sent, one warning each failure kind
     advance(10_000);
     await resolveModelOverride(client, 'agg');
-    expect(client.send).toHaveBeenCalledTimes(4);
+    expect(client.send).toHaveBeenCalledTimes(6);
   });
 
   it('names a value off the allowlist, cut to 80 characters', async () => {
@@ -262,7 +266,7 @@ describe('resolveModelOverride — exact read, cache windows and warnings', () =
     // A partial failure is cached for the 10 s error window, not the minute.
     advance(10_000);
     await resolveModelOverride(client, 'agg');
-    expect(client.send).toHaveBeenCalledTimes(4);
+    expect(client.send).toHaveBeenCalledTimes(6);
   });
 
   it('applies the deployment default when only the picks cannot be read', async () => {

@@ -22,7 +22,14 @@ import type {
   WebSourceRef,
 } from '../types.js';
 import { resolveChatModelId } from '../../bedrock/converse-stream.js';
-import { chatModelForAttachments } from '../../bedrock/model-fallback.js';
+import {
+  MODEL_CHECK_FALL_METRIC,
+  MODEL_REFUSED_METRIC,
+  chatModelForAttachments,
+  checkedChain,
+  countModelCheck,
+} from '../../bedrock/model-fallback.js';
+import type { Verdicts } from '../../bedrock/model-pick.js';
 import { customContextWindow, shownModelId } from '../../bedrock/custom-models.js';
 import { historyBudgetFor } from '../../history-budget.js';
 import { ValidationError } from '../../lib/errors.js';
@@ -31,7 +38,7 @@ import { ProjectAccessLedger } from '../tools/project-access.js';
 import { readScopeForOwner, type ReadScope } from '../tools/read-scope.js';
 import { withoutDocumentGeneration, withoutProjectWrites } from '../tools/registry.js';
 import { events, type Emitter } from './emitter.js';
-import { isClientError, toRunError } from './errors.js';
+import { NoModelAvailableError, isClientError, toRunError } from './errors.js';
 import { extractCallerClaims, getBodyText, isAdminCaller, type LambdaEvent } from './event.js';
 import { flatTurnsToBedrock, flattenHistory } from './flatten.js';
 import { enforceLimits, isUserMessage, lastUserIndex, parseForwardedProps, parseRunAgentInput, partsOf, textOfParts } from './input.js';
@@ -62,6 +69,8 @@ export interface RuntimeDeps {
   toolGuidance: (toolset: AssistantToolset) => string;
   /** Admin override for the `chat` surface, or undefined. */
   resolveModel: () => Promise<string | undefined>;
+  /** The model check's verdicts (bedrock/model-override.ts checkVerdicts); undefined: no check yet, every model usable. */
+  checkVerdicts: () => Promise<Verdicts>;
   webSearchConfigured: () => boolean;
   /** Whether a workspace still shares the deployment's data (session/workspace-sharing.ts); absent fails closed. */
   workspaceSharing?: WorkspaceSharing;
@@ -324,14 +333,18 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   const pageToolset = deps.getToolset({ page, isAdmin, webSearch, alsoInclude: split.toolNames });
   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
   // deployment's chat model, as anyone's.
-  const modelId = chatModelForAttachments(
+  const asked = chatModelForAttachments(
     resolveChatModelId(await deps.resolveModel()),
     partsOf(split.user.content).some((part) => part.type !== 'text'));
+  const session = await runSessionFor(deps.sessions, claims);
+  // (the model check: the chat is a run, refused before any model call when no model of its walk passes, after its
+  // membership refusal; a pick that stopped passing runs on the walk's first model; the attachments' swap first, so the
+  // walk judges the model sent)
+  const verdicts = await deps.checkVerdicts();
+  const modelId = checkedModel(asked, verdicts);
   // Packs never change below (only project write tools can be dropped), so the context event goes out first.
   // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)
   emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
-
-  const session = await runSessionFor(deps.sessions, claims);
   const readScope = readScopeFor(session, claims);
   const sharing = await sharingFor(deps.workspaceSharing, readScope, claims);
   const ctx: AssistantRunContext = {
@@ -396,6 +409,7 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
     systemPrompt: buildStaticPrompt(deps.toolGuidance(toolset)),
     systemSuffix: buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, categoryRestricted, aiWriting }),
     modelId,
+    verdicts,
     ctx,
     emitter,
     now: deps.now,
@@ -455,6 +469,11 @@ const MAX_LOGGED_ERROR_CHARS = 300;
 /** Error class always; message only for service errors (they describe structure, not content). */
 function logRunFailure(err: unknown): void {
   const name = err instanceof Error ? err.name : 'UnknownError';
+  if (err instanceof NoModelAvailableError) {
+    // A run the model check refused is designed, counted (ModelRefused) and alarmed: INFO, as a refused request.
+    console.info(`Assistant run refused: ${name} (no model of its walk passes the model check)`);
+    return;
+  }
   if (isClientError(err)) {
     // A refused request (bad input, over a limit) is the API working as designed: INFO keeps
     // WARN meaningful for operators, matching the Python APIs' 400/404/409/413 handlers.
@@ -473,6 +492,31 @@ export interface RunOutcome {
 export interface RunLimits {
   /** Epoch ms the Lambda invocation is cut off (handler.ts reads it from the Lambda context). */
   deadlineMs?: number;
+}
+
+/** The falls this container logged (`from>to`): each is logged once, as model_check.py's `_log_fall`; every one counts. */
+const loggedFalls = new Set<string>();
+
+/**
+ * The model a chat run starts on under the model check: the walk's first (`asked` when it passes); counted
+ * (ModelCheckFall) when the check moved it, logged once per container per move. Nothing usable: counted (ModelRefused)
+ * and refused, before any model call.
+ */
+function checkedModel(asked: string, verdicts: Verdicts): string {
+  const [first] = checkedChain(asked, verdicts);
+  if (first === undefined) {
+    countModelCheck(MODEL_REFUSED_METRIC, 'chat');
+    throw new NoModelAvailableError();
+  }
+  if (first !== asked) {
+    countModelCheck(MODEL_CHECK_FALL_METRIC, 'chat');
+    const fall = `${asked}>${first}`;
+    if (!loggedFalls.has(fall)) {
+      loggedFalls.add(fall);
+      console.info(`Model check: ${asked} does not pass; the chat runs on ${first}`);
+    }
+  }
+  return first;
 }
 
 /**

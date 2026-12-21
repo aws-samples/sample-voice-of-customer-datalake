@@ -10,6 +10,17 @@ silently discarded.  It distinguishes:
 * ``SenderFault: false`` — throttling or a transient AWS-internal error; these
   are retried up to *max_retries* times (default 3).
 
+Of the permanent failures, a SenderFault entry whose code says the message itself
+is bad (``MESSAGE_FAULT_CODES``: its body, its size, its attributes) can never be
+sent as it is, and so is a message whose body is over the processing queue's limit
+(``MAX_MESSAGE_BYTES``: recorded as ``MessageTooLong`` and never sent; batches are
+split by bytes as well as by count, so a batch of valid messages is never too long).
+When every failure of a call is one of those, the ``RuntimeError`` raised is
+``MessagesSetAside``, carrying each refused item and its code, so an ingestor can set
+them aside (``BaseIngestor``); a caller that does not still fails as before, with the
+same message. Any other failure (a throttle, a timeout, access denied, a KMS key's
+error, a code not listed, a response anomaly) raises a plain ``RuntimeError``.
+
 Every batch response is also *reconciled* against the entries submitted: the
 ``Successful`` and ``Failed`` lists together must account for every entry.  An
 entry that appears in neither is recorded as a permanent failure rather than
@@ -51,16 +62,51 @@ import json
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 
 from shared.logging import logger, metrics
 
-__all__ = ["send_messages_to_queue"]
+__all__ = ["MAX_MESSAGE_BYTES", "MESSAGE_FAULT_CODES", "MessagesSetAside", "send_messages_to_queue"]
 
 _MAX_BATCH_SIZE = 10
 
 # Retry jitter only needs a uniform draw in [0.5, 1.5]; it is not security-relevant.
 _jitter = secrets.SystemRandom()
+
+#: The codes of a SenderFault entry that mean the message itself is bad (its body, its size, its attributes): it can
+#: never be sent as it is. Every other failure is not the message's own (a throttle, a timeout, access denied, a KMS
+#: key's error, a code not listed): it holds an ingestor's watermarks back (``BaseIngestor``).
+MESSAGE_FAULT_CODES: Final = frozenset({
+    "InvalidMessageContents", "InvalidParameterValue", "MessageTooLong", "MessageTooLarge",
+    "InvalidAttributeName", "InvalidAttributeValue",
+})
+#: The processing queue's limit, in bytes, on one message's body, and SQS's on one batch's bodies together: 1 MiB, the
+#: queue's own (lib/stacks/ingestion-processing-queue.ts ``PROCESSING_QUEUE_MAX_MESSAGE_BYTES``, its
+#: ``maxMessageSizeBytes``; test_sqs_queue_limit.py pins the two equal).
+MAX_MESSAGE_BYTES: Final = 1_048_576
+#: The code a message over ``MAX_MESSAGE_BYTES`` is refused with here, before any call (SQS would refuse its batch).
+TOO_LONG: Final = "MessageTooLong"
+
+
+class MessagesSetAside(RuntimeError):
+    """A send whose only failures were messages SQS refused as malformed (``MESSAGE_FAULT_CODES``, or over
+    ``MAX_MESSAGE_BYTES``): ``refused`` holds each submitted item with its code, ``sent`` how many items the call did
+    enqueue. A ``RuntimeError`` with the message a plain one would carry, so a caller that sets nothing aside fails as
+    before."""
+
+    def __init__(self, message: str, refused: list[tuple[dict, str]], sent: int) -> None:
+        super().__init__(message)
+        self.refused = refused
+        self.sent = sent
+
+
+def _body(item: dict) -> str:
+    """The SQS message body of *item* (as ``_send_batch`` sends it)."""
+    return json.dumps(item, default=str)
+
+
+def _body_bytes(item: dict) -> int:
+    return len(_body(item).encode("utf-8"))
 
 
 @dataclass
@@ -77,6 +123,10 @@ class _SendState:
     # feedback item.  Mixing the two lets one anomaly — or the same one seen in
     # several rounds — report more failed items than there were items to lose.
     unattributable_ids: list[str] = field(default_factory=list)
+    # The permanent failures SQS refused as malformed (``MESSAGE_FAULT_CODES``), or over ``MAX_MESSAGE_BYTES``, each
+    # submitted item with its code: also in permanent_failures (one record per lost item), kept apart so a call whose
+    # every failure is one raises ``MessagesSetAside``.
+    refused: list[tuple[dict, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -89,11 +139,21 @@ class _RoundContext:
 
 
 def _split_batches(items: list[dict]) -> list[list[dict]]:
-    """Return successive max-size slices of *items* as a list."""
-    return [
-        items[start : start + _MAX_BATCH_SIZE]
-        for start in range(0, len(items), _MAX_BATCH_SIZE)
-    ]
+    """Return successive slices of *items*, each at most ``_MAX_BATCH_SIZE`` entries and ``MAX_MESSAGE_BYTES`` of
+    bodies together (SQS refuses a longer batch whole); every item is at most ``MAX_MESSAGE_BYTES`` itself."""
+    batches: list[list[dict]] = []
+    batch: list[dict] = []
+    size = 0
+    for item in items:
+        length = _body_bytes(item)
+        if batch and (len(batch) == _MAX_BATCH_SIZE or size + length > MAX_MESSAGE_BYTES):
+            batches.append(batch)
+            batch, size = [], 0
+        batch.append(item)
+        size += length
+    if batch:
+        batches.append(batch)
+    return batches
 
 
 def _sleep_before_retry(
@@ -201,6 +261,8 @@ def _record_failure(
     if failed.get("SenderFault", False):
         # Malformed entry: retrying will fail identically.
         state.permanent_failures.append(item_id)
+        if error_code in MESSAGE_FAULT_CODES:  # (the message itself is bad: an ingestor may set it aside)
+            state.refused.append((failed_item, error_code))
         logger.warning(
             "SQS entry permanently rejected (SenderFault=true); "
             "item_id=%s code=%s label=%s",
@@ -392,7 +454,7 @@ def _send_batch(
     entries = [
         {
             "Id": str(idx),
-            "MessageBody": json.dumps(item, default=str),
+            "MessageBody": _body(item),
         }
         for idx, item in enumerate(batch)
     ]
@@ -425,6 +487,22 @@ def _send_batch(
     return retry
 
 
+def _without_too_long(items: list[dict], log_label: str, state: _SendState) -> list[dict]:
+    """*items* but those whose body is over ``MAX_MESSAGE_BYTES``: SQS would refuse each (and its whole batch), so
+    each is a permanent failure refused as ``TOO_LONG``, never sent."""
+    kept: list[dict] = []
+    for idx, item in enumerate(items):
+        if _body_bytes(item) <= MAX_MESSAGE_BYTES:
+            kept.append(item)
+            continue
+        item_id = str(item.get("id", f"idx-{idx}"))
+        state.permanent_failures.append(item_id)
+        state.refused.append((item, TOO_LONG))
+        logger.warning("SQS message over %d bytes, not sent; item_id=%s label=%s", MAX_MESSAGE_BYTES, item_id,
+                       log_label)
+    return kept
+
+
 def _raise_if_failures(state: _SendState, log_label: str) -> None:
     """Raise RuntimeError naming every failure, if there was any.
 
@@ -435,6 +513,8 @@ def _raise_if_failures(state: _SendState, log_label: str) -> None:
     """
     if not (state.permanent_failures or state.unattributable_ids):
         return
+    # (every failure a message SQS refused as malformed: MessagesSetAside, with the same message)
+    only_refused = len(state.refused) == len(state.permanent_failures) and not state.unattributable_ids
     parts = []
     if state.permanent_failures:
         failed_ids = state.permanent_failures
@@ -461,6 +541,8 @@ def _raise_if_failures(state: _SendState, log_label: str) -> None:
             f"attributed to a submitted entry; "
             f"unusable Id(s)={state.unattributable_ids}"
         )
+    if only_refused:
+        raise MessagesSetAside("; ".join(parts), list(state.refused), state.total_sent)
     raise RuntimeError("; ".join(parts))
 
 
@@ -505,7 +587,7 @@ def send_messages_to_queue(
     # Items still waiting to be sent (starts as all items, shrinks each round).
     # The loop ends when a round retries nothing: _record_failure stops retrying
     # once ``attempt`` reaches *max_retries*, so at most max_retries + 1 rounds run.
-    pending = list(items)
+    pending = _without_too_long(items, log_label, state)
     attempt = 0
 
     try:

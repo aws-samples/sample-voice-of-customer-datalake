@@ -21,6 +21,7 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
   tick's) or refused (any other, 7.585.00). This path stays; its removal is a later owner decision.
 """
 
+import json
 import os
 import secrets
 import sys
@@ -30,6 +31,7 @@ from datetime import UTC, datetime
 from typing import TypeGuard
 from urllib.parse import unquote_plus
 
+from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 # Add shared module to path
@@ -76,8 +78,8 @@ from .plugin_secrets import filter_plugin_secrets, load_shared_plugin_secrets, p
 from .raw_archive import archive_raw_item
 from .raw_source import pop_raw_source
 from .self_invoke import invoke_self
-from .source_policy_gate import policy_messages
-from .sqs_utils import send_messages_to_queue
+from .source_policy_gate import policy_messages, raw_archive_permitted
+from .sqs_utils import MessagesSetAside, send_messages_to_queue
 
 # The ingestor handlers import the Powertools singletons from here.
 __all__ = ["BaseIngestor", "logger", "metrics", "run_in_workspace", "tracer"]
@@ -397,6 +399,26 @@ def read_workspace_values(scope: WorkspaceScope, plugin: str, configs_table: obj
     return values
 
 
+#: Lines of items set aside a run's row shows at most (the rest are counted, and logged).
+SET_ASIDE_LINES_SHOWN = 20
+
+#: Runs in a row SQS may refuse an item whose source keeps no raw copy before it is dropped (``_send_or_set_aside``),
+#: as the web reviews read gives a failing page up after its ``MAX_FAILED_RUNS``.
+MAX_REFUSED_RUNS = 3
+
+#: The watermark key holding each such item's refused runs in a row (``{item id: runs}``, JSON, the newest last),
+#: beside the source's other watermarks; it keeps at most ``MAX_REFUSED_IDS`` items, the newest.
+REFUSED_RUNS_KEY = "refused_runs"
+MAX_REFUSED_IDS = 200
+
+
+def raw_object_key(uri: str) -> str:
+    """The raw object's key as Data explorer shows it: the bucket's name left out, and a workspace's own root too
+    (``ws/{ws}/raw/…`` reads ``raw/…`` there, as every key on the explorer's wire does)."""
+    key = uri.split("/", 3)[3] if uri.startswith("s3://") and uri.count("/") >= 3 else uri
+    return key.split("/", 2)[2] if key.startswith("ws/") and key.count("/") >= 2 else key
+
+
 class BaseIngestor(ABC):
     """Base class for all data source ingestors: one run of one plugin, deployment-wide or in one workspace."""
 
@@ -416,6 +438,15 @@ class BaseIngestor(ABC):
         self.scope = scope
         self.execution_id = execution_id
         self._scheduled_run_key: dict[str, str] | None = None
+        #: The watermarks written while ``run`` fetches, by key, written only once every item it handed on was sent
+        #: (``_write_staged_watermarks``); None outside a run, where ``set_watermark`` writes at once.
+        self._staged_watermarks: dict[str, str] | None = None
+        #: This run's items SQS refused as malformed and set aside, one line each (``report_set_aside``): on the
+        #: completed run's row, for an ingestor that keeps no run errors of its own.
+        self.set_aside_errors: list[str] = []
+        #: The ids of the items this run handed on (``_send_or_set_aside``): a run that completes ends their refused
+        #: runs in a row, and only theirs (``_clear_refused_runs``), so a run in parts keeps the other parts' counts.
+        self._run_item_ids: set[str] = set()
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
@@ -640,8 +671,12 @@ class BaseIngestor(ABC):
         """Get watermark for a specific source/key from DynamoDB.
 
         Watermarks are only ever written as strings (``set_watermark``), so a
-        stored value that is not a string is treated like a missing one.
+        stored value that is not a string is treated like a missing one. While
+        ``run`` fetches, a watermark it staged is read back as written.
         """
+        staged = self._staged_watermarks
+        if staged is not None and key in staged:
+            return staged[key]
         try:
             response = self.watermarks_table.get_item({"source": self._watermark_source(key)})
         except (BotoCoreError, ClientError) as e:
@@ -656,7 +691,18 @@ class BaseIngestor(ABC):
         In a workspace the watermark is listed first (``_list_watermark``): when its directory row cannot be
         written, the watermark is not written either (logged and counted, ``WatermarkNotListed``), so no watermark
         of a workspace is ever unlisted; the next run starts from the one before. A run in a workspace without its
-        aggregates table is a deploy fault: ``ConfigurationError`` is raised, never swallowed."""
+        aggregates table is a deploy fault: ``ConfigurationError`` is raised, never swallowed.
+
+        While ``run`` fetches, the write is staged instead: ``run`` writes it once every item it handed on was sent,
+        and drops it when the run fails, so no watermark moves past an item that never reached the queue."""
+        if self._staged_watermarks is not None:
+            self._staged_watermarks[key] = value
+            return
+        self._put_watermark(key, value)
+
+    def _put_watermark(self, key: str, value: str) -> None:
+        """``set_watermark``'s write, at once even while ``run`` stages (the refused runs' count, which a failed run
+        must keep)."""
         if self.scope is not None:
             try:
                 self._list_watermark(self.scope, key)
@@ -674,6 +720,150 @@ class BaseIngestor(ABC):
             )
         except (BotoCoreError, ClientError) as e:
             logger.exception(f"Failed to save watermark: {e}")
+
+    def _send_or_set_aside(self, items: list[dict]) -> int:
+        """``send_to_queue`` of *items*. A send whose only failures are messages SQS refused as malformed
+        (``MessagesSetAside``) sets each aside when the message names its raw object (``s3_raw_uri``: written by
+        ``normalize_item`` before the send, and kept on the message by a source policy that keeps the raw copy):
+        counted (``IngestSetAside``, by source), named in the run's errors with its raw key, so an admin can replay it
+        from the raw layer (docs/plugin-architecture.md), and the run goes on, its watermarks moving.
+
+        A refused message with no raw object because its source's policy keeps none (redact, summary-only:
+        ``_keeps_no_raw_copy``) can never be replayed, so it is tried again: its refused runs in a row are counted
+        (``_count_refused_runs``) and, until each such item reaches ``MAX_REFUSED_RUNS``, a plain ``RuntimeError``
+        fails the run and its watermarks stay back. On its ``MAX_REFUSED_RUNS``-th it is dropped: counted
+        (``IngestSetAside`` with ``outcome=dropped``), named in the run's errors with its source and code, and the run
+        goes on. Any other refused message with no raw object (no raw bucket, a raw write that failed, an item with
+        no id, a profile or a count that cannot be read) and any other failure raise as before: the run fails and
+        counts it no refused run."""
+        self._run_item_ids.update(str(item.get("id")) for item in items)
+        try:
+            return self.send_to_queue(items)
+        except MessagesSetAside as refused:
+            kept: list[tuple[dict, str, str]] = []
+            unkept: list[tuple[dict, str]] = []
+            held = False
+            for message, code in refused.refused:
+                uri = message.get("s3_raw_uri")
+                if isinstance(uri, str) and uri:
+                    kept.append((message, code, uri))
+                elif self._keeps_no_raw_copy(message):
+                    unkept.append((message, code))
+                else:
+                    held = True
+            runs = self._count_refused_runs([message for message, _code in unkept])
+            if held or runs is None or any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
+                                           for message, _code in unkept):
+                ids = [str(message.get("id")) for message, _code in refused.refused]
+                logger.exception(f"{len(ids)} item(s) refused by SQS as malformed, not all set aside: the run fails "
+                                 f"and its watermarks stay back (one whose source keeps no raw copy is dropped on "
+                                 f"refused run {MAX_REFUSED_RUNS} in a row); ids={ids}")
+                raise RuntimeError(str(refused)) from refused
+            for message, code, uri in kept:
+                key = raw_object_key(uri)
+                item_id = str(message.get("id"))
+                logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
+                self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
+            for message, code in unkept:
+                item_id = str(message.get("id"))
+                logger.exception(f"Dropped: SQS refused {item_id} ({code}) on {runs[item_id]} runs in a row; its "
+                                 "source keeps no raw copy")
+                self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) on {runs[item_id]} runs in a row; "
+                                      f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+            if kept:
+                self._count_set_aside(len(kept))
+            if unkept:
+                self._count_set_aside(len(unkept), dropped=True)
+            return refused.sent
+
+    def _source_of(self, message: dict) -> str:
+        """The source a message is under (its own ``source_platform``, an override's included), else the run's."""
+        return str(message.get("source_platform") or self.source_platform)
+
+    def _keeps_no_raw_copy(self, message: dict) -> bool:
+        """True when *message* has an id and its source's policy in the run's scope keeps no raw copy
+        (``raw_archive_permitted``); a profile that cannot be read is False (the message is held back)."""
+        if not message.get("id"):
+            return False
+        try:
+            return not raw_archive_permitted(self._source_of(message), self.scope)
+        except Exception:  # (an unreadable profile fails closed: held back, as any failure)
+            logger.exception("A refused message's source profile could not be read: it is held back")
+            return False
+
+    def _refused_runs(self) -> dict[str, int] | None:
+        """Each refused item's runs in a row (``REFUSED_RUNS_KEY``), read from the table (never the run's staged
+        writes); a value that does not read as one is none, a read that fails is ``None``."""
+        try:
+            response = self.watermarks_table.get_item({"source": self._watermark_source(REFUSED_RUNS_KEY)})
+        except (BotoCoreError, ClientError):
+            logger.exception("The refused runs in a row could not be read")
+            return None
+        value = response.get("Item", {}).get("value")
+        try:
+            stored = json.loads(value) if isinstance(value, str) else {}
+        except ValueError:
+            return {}
+        if not isinstance(stored, dict):
+            return {}
+        return {str(item_id): runs for item_id, runs in stored.items() if type(runs) is int}
+
+    def _count_refused_runs(self, messages: list[dict]) -> dict[str, int] | None:
+        """One more refused run in a row for each of *messages* (by item id, each counted once a run), written at once
+        (``_put_watermark``): the run fails until each is dropped, and a failed run's staged watermarks are dropped.
+        The newest ``MAX_REFUSED_IDS`` are kept. ``None`` when the count cannot be read (nothing written)."""
+        if not messages:
+            return {}
+        runs = self._refused_runs()
+        if runs is None:
+            return None
+        for item_id in dict.fromkeys(str(message.get("id")) for message in messages):
+            runs[item_id] = max(runs.pop(item_id, 0), 0) + 1  # (the newest last; a count below one starts again)
+        runs = dict(list(runs.items())[-MAX_REFUSED_IDS:])
+        self._put_watermark(REFUSED_RUNS_KEY, json.dumps(runs))
+        return runs
+
+    def _clear_refused_runs(self) -> None:
+        """A run that completed ends the refused runs in a row of the items it handed on, and only theirs (staged with
+        the run's other watermarks)."""
+        runs = self._refused_runs()
+        if not runs:
+            return
+        left = {item_id: count for item_id, count in runs.items() if item_id not in self._run_item_ids}
+        if left != runs:
+            self.set_watermark(REFUSED_RUNS_KEY, json.dumps(left))
+
+    def report_set_aside(self, line: str) -> None:
+        """Say on the run's row that an item was set aside (``_send_or_set_aside``): with the base's own lines on the
+        completed row; an ingestor that keeps its own run errors puts it among them."""
+        self.set_aside_errors.append(line)
+
+    def _count_set_aside(self, count: int, *, dropped: bool = False) -> None:
+        """``IngestSetAside``: *count* items set aside, with the run's source as its dimension, and ``outcome=dropped``
+        for items dropped with no raw copy, a series of its own (a metric that cannot be emitted is logged, never
+        undoes the set-aside)."""
+        try:
+            with single_metric(name="IngestSetAside", unit=MetricUnit.Count, value=count,
+                               namespace=metrics.namespace) as metric:
+                metric.add_dimension(name="source", value=self.source_platform)
+                if dropped:
+                    metric.add_dimension(name="outcome", value="dropped")
+        except Exception:  # (the items are set aside and named; only their count is missing)
+            logger.exception(f"IngestSetAside not emitted ({count} item(s) set aside)")
+
+    def _set_aside_lines(self) -> list[str]:
+        """The run row's lines of the items set aside: the first ``SET_ASIDE_LINES_SHOWN``, then a count of the
+        rest (each one is in the log)."""
+        shown = self.set_aside_errors[:SET_ASIDE_LINES_SHOWN]
+        rest = len(self.set_aside_errors) - len(shown)
+        return [*shown, f"and {rest} more set aside (in the run's log)"] if rest else shown
+
+    def _write_staged_watermarks(self) -> None:
+        """The watermarks the run staged, written now that every item it handed on was sent (each in the order it
+        was first written); a watermark written after this writes at once."""
+        staged, self._staged_watermarks = self._staged_watermarks or {}, None
+        for key, value in staged.items():
+            self.set_watermark(key, value)
 
     def _list_watermark(self, scope: WorkspaceScope, key: str) -> None:
         """The watermark's directory row in voc-aggregates (shared/ws_repo.py ``watermark_directory_key``,
@@ -824,6 +1014,9 @@ class BaseIngestor(ABC):
         items = []
         last_id = None  # pragma: no mutate  read only by the falsy `if last_id` below; '' is as falsy as None
         total_processed = 0
+        # (every watermark the fetch writes waits for the sends: _write_staged_watermarks)
+        self._staged_watermarks = {}
+        self._run_item_ids = set()
 
         try:
             for item in self.fetch_new_items():
@@ -837,17 +1030,21 @@ class BaseIngestor(ABC):
 
                 # Batch send every 100 items
                 if len(items) >= 100:
-                    total_processed += self.send_to_queue(items)
+                    total_processed += self._send_or_set_aside(items)
                     items = []
                     self._update_source_run_status({'items_found': total_processed})
 
             # Send remaining items
             if items:
-                total_processed += self.send_to_queue(items)
+                total_processed += self._send_or_set_aside(items)
 
             # Update watermark
             if last_id:
                 self.set_watermark("last_id", str(last_id))
+            # Every item was sent: only now do the run's watermarks move (its items' refused runs in a row end with
+            # them).
+            self._clear_refused_runs()
+            self._write_staged_watermarks()
 
             # Record success
             self.circuit_breaker.record_success()
@@ -856,6 +1053,7 @@ class BaseIngestor(ABC):
                 'status': 'completed',
                 'items_found': total_processed,
                 'completed_at': now_iso(),
+                **({'errors': self._set_aside_lines()} if self.set_aside_errors else {}),
             })
 
             self._audit("plugin.completed", True, {
@@ -888,3 +1086,7 @@ class BaseIngestor(ABC):
             raise
         else:
             return {"status": "success", "items_processed": total_processed}
+        finally:
+            # (a run's staged watermarks never outlive it: written above once its items were sent, else dropped, so
+            # the next run reads what this one did not send)
+            self._staged_watermarks = None

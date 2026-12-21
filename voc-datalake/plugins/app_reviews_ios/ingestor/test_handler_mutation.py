@@ -45,6 +45,7 @@ from _shared.app_reviews_health import StorefrontFetch
 from _shared.base_ingestor import logger, metrics, tracer
 from _shared.raw_source import RAW_SOURCE_KEY
 from _shared.test.ingestor_fixtures import (
+    FakeWatermarks,
     offline_ingestor_construction,
     with_mock_circuit_breaker,
 )
@@ -110,6 +111,66 @@ def _configs(*entries: dict) -> dict:
 
 
 ONE_APP = _configs({"app_name": "MyApp", "app_id": "123", "max_reviews_per_run": "7"})
+
+
+class TestAnItemSetAside:
+    """7.624.00: an item SQS refused as malformed and the base set aside is a run warning, so a later part's completed
+    row carries it with every part's (app_reviews_parts.py)."""
+
+    def test_is_a_run_warning(self, handler):
+        with _ingestor(handler, ONE_APP) as ingestor:
+            pass
+        ingestor.report_set_aside("ios_123_r1: set aside, SQS refused it (MessageTooLong); its raw object: raw/x")
+        assert (ingestor.run_warnings, ingestor.set_aside_errors) == (
+            ["ios_123_r1: set aside, SQS refused it (MessageTooLong); its raw object: raw/x"], [])
+
+
+class TestAFailedSendMovesNoWatermark:
+    """7.624.00: the app's watermarks (``<app>_last_published_at``, ``<app>_last_run``, ``<app>_last_count``) move
+    only once its reviews were sent; a failed send leaves them, so the next scheduled run reads the reviews again."""
+
+    KINDS = ("last_published_at", "last_run", "last_count")
+
+    @staticmethod
+    def _run(handler, table: FakeWatermarks, *, fail: bool) -> list[str]:
+        """One scheduled run of ONE_APP (one review on the us storefront): the bodies the queue was sent."""
+        with _ingestor(handler, ONE_APP) as ingestor:
+            pass
+        ingestor.watermarks_table = ws_table(SCOPE, table, key="source")
+        ingestor.aggregates_table = MagicMock()
+        with_mock_circuit_breaker(ingestor)
+        sent: list[str] = []
+
+        def queue(**kwargs) -> dict:
+            sent.extend(json.loads(e["MessageBody"])["text"] for e in kwargs["Entries"])
+            if fail:
+                return {"Successful": [], "Failed": [{"Id": e["Id"], "SenderFault": True, "Code": "Lost",
+                                                      "Message": "lost"} for e in kwargs["Entries"]]}
+            return echo_batch_success(**kwargs)
+
+        ingestor._sqs.send_message_batch.side_effect = queue
+        with (
+            patch.object(handler, "fetch_reviews_for_country") as fetch,
+            patch.object(handler.random, "shuffle"),
+            patch("_shared.base_ingestor.RAW_DATA_BUCKET", ""),
+            patch("_shared.sqs_utils.metrics"),
+        ):
+            fetch.side_effect = lambda **kw: StorefrontFetch(
+                [_review("r1", _dated(3))] if kw["country"] == "us" else [])
+            try:
+                ingestor.run()
+            except RuntimeError:
+                pass
+        return sent
+
+    def test_a_failed_send_moves_none_and_the_next_run_reads_the_review_again(self, handler):
+        table = FakeWatermarks()
+        first = self._run(handler, table, fail=True)
+        moved = {kind: f"WS#{WS}#test_source#MyApp_{kind}" in table.values for kind in self.KINDS}
+        again = self._run(handler, table, fail=False)
+        assert (len(first), moved, again == first) == (1, dict.fromkeys(self.KINDS, False), True)
+        assert {kind: f"WS#{WS}#test_source#MyApp_{kind}" in table.values for kind in self.KINDS} == dict.fromkeys(
+            self.KINDS, True)
 
 
 class TestConstruction:

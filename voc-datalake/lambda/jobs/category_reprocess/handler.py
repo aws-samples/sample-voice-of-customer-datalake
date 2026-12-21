@@ -32,6 +32,10 @@ Invariants:
   * Cost ceiling: after ``MAX_REPROCESS_ITEMS`` scanned reviews the job ends as
     'partial' (``stopped_at_ceiling``) with a ``resume_from`` cursor, which
     ``POST /settings/categories/reprocess {resume: <job_id>}`` continues.
+  * A model-check refusal (``NoModelAvailable``: no model of the walk passes)
+    after the job's first review ends it 'partial' too, in the check's words,
+    with a ``resume_from`` cursor resumed the same way; one at its very first
+    review ends it 'failed' (start it again).
   * Lineage (D1, D2, D4): after each in-place update that landed, the review AS IT
     WAS is kept (``shared.silver_provenance.keep_silver_version``, reason 'reprocess',
     actor the admin who started the job), and the update stamps
@@ -567,7 +571,9 @@ def reprocess_item(
     """Reprocess one review and record its outcome.
 
     ``BedrockThrottlingError`` propagates with nothing recorded (the caller
-    hands over and the review is retried by the next invocation).
+    hands over and the review is retried by the next invocation), and so does
+    ``NoModelAvailable`` (the model check refused the call: the caller ends the
+    job 'partial' where it stopped, or 'failed' at its first review).
     """
     include_manual = job.get('include_manual') is True
     mode = job.get('mode')

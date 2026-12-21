@@ -329,3 +329,17 @@ def test_a_failed_model_passed_over_records_its_fallback_to_the_next(monkeypatch
                                                   tail=(HAIKU55, HAIKU45))
     assert (served, [call.args[1:3] for call in recorded.call_args_list]) == (
         (HAIKU45, 'served'), [(SONNET55, HAIKU55), (HAIKU55, HAIKU45)])
+
+
+def test_a_failed_model_put_last_records_no_cooldown(monkeypatch):
+    # (the chain starts with a model the check fails: the walk puts it last, which is no cooldown; a passing model in
+    # cooldown moved by it still is one)
+    monkeypatch.setattr(model_fallback, 'cooldown_until', {})
+    with patch.object(model_fallback, 'record_fallback') as recorded:
+        model_fallback.run_with_fallback([HAIKU55, SONNET55], 'enrichment', lambda _model: 'served', tail=(HAIKU55,))
+    assert recorded.call_args_list == []
+    model_fallback.mark_unavailable(SONNET55)
+    with patch.object(model_fallback, 'record_fallback') as recorded:
+        model_fallback.run_with_fallback([SONNET55, SONNET5, HAIKU55], 'enrichment', lambda _model: 'served',
+                                         tail=(HAIKU55,))
+    assert [call.args for call in recorded.call_args_list] == [('enrichment', SONNET55, SONNET5, 'cooldown')]

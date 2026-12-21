@@ -113,7 +113,9 @@
   "errors": {
     "streamClosed": "The connection closed before the answer finished. Please try again.",
     "generic": "Something went wrong: {{message}}",
-    "followTimeout": "The answer is taking longer than expected. Reopen this conversation later to see it."
+    "followTimeout": "The answer is taking longer than expected. Reopen this conversation later to see it.",
+    "modelUnavailable": "No AI model can run the assistant right now. An administrator can check which models this deployment can call in Administration → AI models.",
+    "openAiModels": "Open AI models"
   },
   "export": {
     "user": "You",

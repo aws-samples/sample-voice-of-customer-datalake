@@ -113,20 +113,30 @@ run (see [Backfill across runs](#backfill-across-runs)).
    (`target_<id>_page_<sha256(url)[:16]>`). When a regular (not resuming) run finds a page exactly as it was, the
    page counts as having no new review (no extraction, no model call), and the read stops there as on any page
    without a new review. The check applies to every page alike (a JSON-LD page never costs a model call, so
-   there it only saves parsing). The hash is written after the page's reviews were taken, and only when it
-   changed: at most one watermark write per page.
+   there it only saves parsing). The hash is written once the page's reviews are handed on to the run's queue
+   (never earlier: a read that ends before they are handed on leaves the page to be read again; the run sends
+   what it was handed in batches, as it does for every watermark it writes), and only when it changed: at most
+   one watermark write per page.
 
 ## Backfill across runs
 
-When a target's read stops because the run ran out of time or reached its 5,000-review cap, while a next page
-exists and the target's own limits are not reached, the plugin stores a cursor (`target_<id>_resume` =
+When a target's read stops because the run ran out of time, reached its 5,000-review cap, or met a page that
+failed (its load or its extraction: a throttle, a model error; that page is read next), while a page is left
+and the target's own limits are not reached, the plugin stores a cursor (`target_<id>_resume` =
 `{"url", "page", "reviews"}`: the page to read next, the pages and reviews read so far). The next run, manual or
 scheduled, starts that target at the cursor: it counts pages and reviews from it (so `max_pages` / `max_reviews`
 apply to the whole backfill), treats every review as new (these are older pages; the deterministic review id and
 the processor's idempotency drop any repeat) and does not stop on a page without a new review. A page cut at the
 run's cap is read again from its start. The cursor is cleared when the target finishes for any other reason (a
-limit reached, no next page, blocked, redirected off-host, or an error), and it is ignored (and cleared) when the
-target's limits were lowered below it. The run log says `resuming at page N` for a resumed target.
+limit reached, no next page, blocked, redirected off-host, or an error outside a page's read), and it is ignored
+(and cleared) when the target's limits were lowered below it. The run log says `resuming at page N` for a resumed
+target. The pages before a failed page are always kept: their reviews are handed on to the run's queue, and only
+then are the pages marked read. A browser connection that closes on a later page is such a failure: the target
+keeps its place, and a new session reads the run's other targets. A resumed read that fails at its own page keeps
+the cursor and counts it (`failed_runs`); the third such read in a row gives the place up and says so in the run's
+errors, and the next read starts at the first page (where, as any read, it stops at the pages it read before).
+Bedrock web search and the snippets never touch the cursor: they read the page's newest reviews, while the cursor
+is the browser's backfill of the older pages.
 
 ## Sources per connector
 

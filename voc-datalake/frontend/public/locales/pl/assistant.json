@@ -117,7 +117,9 @@
   "errors": {
     "streamClosed": "Połączenie zostało zamknięte, zanim odpowiedź została ukończona. Spróbuj ponownie.",
     "generic": "Coś poszło nie tak: {{message}}",
-    "followTimeout": "Odpowiedź trwa dłużej niż zwykle. Otwórz tę rozmowę później, aby ją zobaczyć."
+    "followTimeout": "Odpowiedź trwa dłużej niż zwykle. Otwórz tę rozmowę później, aby ją zobaczyć.",
+    "modelUnavailable": "Żaden model AI nie może teraz uruchomić asystenta. Administrator może sprawdzić w Administracja → Modele AI, które modele to wdrożenie może wywołać.",
+    "openAiModels": "Otwórz modele AI"
   },
   "export": {
     "user": "Ty",

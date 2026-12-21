@@ -292,6 +292,11 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         if len(self.run_warnings) < MAX_RUN_WARNINGS:
             self.run_warnings.append(text)
 
+    def report_set_aside(self, line: str) -> None:
+        """An item SQS refused as malformed and the base set aside (7.624.00): a run warning, so a later part's
+        completed row carries it with every part's."""
+        self.record_run_warning(line)
+
     def new_tally(self, app: AppT) -> StorefrontTally:
         """An empty storefront tally for one collection of *app*."""
         return StorefrontTally(self.PLATFORM_LABEL, app.name, self.app_identifier(app))

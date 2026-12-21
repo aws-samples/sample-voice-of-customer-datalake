@@ -2310,9 +2310,11 @@ wrongly failed model still serves when the passing ones cannot): enriched when a
 call when Bedrock refuses it (its text kept, `enrichment_mode` `defaults`; a summary-only one withheld, `[withheld]`),
 retried by SQS when Bedrock throttles it (a failed model's own error never replaces that throttle). A new review, an
 edited issue's re-enrichment, a CSV correction, a Radar review, a review read off the web, an email's attachments and
-an imported file alike: a verdict loses none of them. A walk none of whose models passes is counted (`ModelRefused`,
-the alarm stands), and a call a model the check fails serves is counted `ModelCheckOverruled` with the model that
-served and logged once per container: the verdict is wrong, so Check again. Email intake's relevance gate stays
+an imported file alike: a verdict loses none of them. (Since 7.624.00 a web reviews target whose later page
+fails to be read, a throttle or a model error, keeps the reviews of the pages before it, and its next browser read
+starts at that page.) A walk none of whose models passes is
+counted (`ModelRefused`, the alarm stands), and a call a model the check fails serves is counted `ModelCheckOverruled`
+with the model that served and logged once per container: the verdict is wrong, so Check again. Email intake's relevance gate stays
 refused and keeps the reply. A right lasting verdict costs what it did before the check: each call makes one walk of
 Bedrock calls refused for access (no tokens billed, not retried), which uses the account's Bedrock request quota.
 Nothing is copied or kept anywhere. The category reprocess job ends `partial` at its first refused review, the check's
@@ -2331,7 +2333,20 @@ surface's model for its image descriptions and reads no check (the GET gives tha
 callers that send their own request off the data path (every `converse_blocks` call: the persona importer, the logo pick, the design references' and design vision's image reads, the library worker)
 take a fallen pick's substitute but, with no model usable, meet Bedrock's own refusal (counted `ModelRefused`), not the check's words. The AI models page's
 words for all this (each verdict, "not confirmed", "not checked", the check's age, enforcement off) come in its page
-part (S4); the chat surface (the streaming assistant) reads the same rules in its next part.
+part (S4).
+
+**The streaming assistant reads it too (S2b).** The stream Lambda reads the check's row with its model settings, on
+the same cache, by the same rules (`lambda/stream/src/bedrock/model-pick.ts`, which runs the shared cases
+`lambda/shared/test/model_pick_cases.json` as the Python suite does): no row or another release's is no check yet, a
+failed read keeps the verdicts the container last read, and `-c modelCheckEnforce=false` reads none. A chat is a run:
+its walk takes only the models that pass, a pick that stopped passing moves to the chat default's line, newest first,
+then the capacity fallback's (counted `ModelCheckFall`); with no model of its walk passing, the run is refused before
+any model call, in the check's words, as a `RUN_ERROR` with the code `model_unavailable` (counted `ModelRefused` under
+the `chat` surface, the alarms' own count). The chat shows its own words for it and, to an administrator, a link to
+Administration -> AI models. The chat's sub-calls (the personas' consult, a persona round, a focus group) run on the
+model the turn settled on, with no walk of their own. The agents' worker (`agent_worker`, the plan-step Lambda) reads
+the row with its settings but its walk and refusal are unchanged until the engineering agents' part (S3). No grant
+changes: both functions already read the aggregates table.
 
 **Counted and alarmed.** Three EMF counts, namespace VoC, by `Deployment` and `Surface`, each once per call:
 `ModelRefused` for a call the check refuses (on the data path, a walk none of whose models passes), `ModelCheckFall`

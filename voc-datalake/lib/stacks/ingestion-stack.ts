@@ -37,11 +37,11 @@ import {
   EMAIL_INTAKE_DLQ_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, PROCESSING_DLQ_BASE_NAME, ingestorFunctionBaseName,
 } from './dlq-alarms';
 import { createScheduleDeadLetterQueue } from './ingestion-schedule-dlq';
+import { createProcessingQueues } from './ingestion-processing-queue';
 import { IngestorRoles } from './ingestion-roles';
 import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
 import { createDesignCapture } from './design-capture';
-import { PROCESSING_QUEUE_VISIBILITY_TIMEOUT } from './processor-timing';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailConfig } from '../utils/inbound-email';
 import { WORKSPACE_PARAMETER_BASE_PATH, workspaceParameterEnv } from '../utils/workspace-secrets';
@@ -161,9 +161,12 @@ export class VocIngestionStack extends VocStack {
     // The workspaces' parameters' base path (`voc/ws`, `<prefix>-voc/ws`): their first save in a workspace makes them.
     const workspaceParameterBasePath = this.prefixed(WORKSPACE_PARAMETER_BASE_PATH);
 
-    // DLQ and Processing Queue
-    const dlq = this.createDLQ(kmsKey);
-    this.processingQueue = this.createProcessingQueue(kmsKey, dlq);
+    // DLQ and Processing Queue (ingestion-processing-queue.ts)
+    const { queue: processingQueue, dlq } = createProcessingQueues(this, {
+      queueName: this.uniqueName('voc-processing-queue'), dlqName: this.uniqueName(PROCESSING_DLQ_BASE_NAME),
+      key: kmsKey, denyInsecureTransport,
+    });
+    this.processingQueue = processingQueue;
 
     // Ingestor execution roles: shared, or dedicated where a plugin needs Bedrock or a schedule
     this.ingestorRoles = new IngestorRoles(this, {
@@ -335,21 +338,6 @@ export class VocIngestionStack extends VocStack {
     return secret;
   }
 
-  private createDLQ(kmsKey: kms.Key): sqs.Queue {
-    const queueName = this.uniqueName(PROCESSING_DLQ_BASE_NAME);
-    const dlq = new sqs.Queue(this, 'ProcessingDLQ', {
-      queueName,
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      retentionPeriod: cdk.Duration.days(14),
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-
-    denyInsecureTransport(dlq);
-
-    return dlq;
-  }
-
   /** The schedule targets' dead-letter queue (#253), created on first use. */
   private scheduleDeadLetterQueue(): sqs.Queue {
     this.scheduleDlq ??= createScheduleDeadLetterQueue(this, {
@@ -358,22 +346,6 @@ export class VocIngestionStack extends VocStack {
       denyInsecureTransport,
     });
     return this.scheduleDlq;
-  }
-
-  private createProcessingQueue(kmsKey: kms.Key, dlq: sqs.Queue): sqs.Queue {
-    const queue = new sqs.Queue(this, 'ProcessingQueue', {
-      queueName: this.uniqueName('voc-processing-queue'),
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      // 6 x the processor timeout + its batching window (AWS Lambda SQS guidance, processor-timing.ts).
-      visibilityTimeout: PROCESSING_QUEUE_VISIBILITY_TIMEOUT,
-      deadLetterQueue: { queue: dlq, maxReceiveCount: 3 },
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-
-    denyInsecureTransport(queue);
-
-    return queue;
   }
 
   private buildCommonEnv(

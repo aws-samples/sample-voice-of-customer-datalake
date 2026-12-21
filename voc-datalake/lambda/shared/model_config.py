@@ -943,8 +943,8 @@ def get_active_model_id(surface: str = DEFAULT_SURFACE, *, call: bool = False) -
     fall is logged once per container. Never raises: with nothing usable it answers the resolved model; a converse()
     call is then refused (``fallback_chain``), and a caller that sends its own request off the data path
     (``converse_blocks``' own resolution, the persona importer, the logo pick) meets Bedrock's own refusal (the product
-    extract walks its own ``fallback_chain``, so the check refuses it; the data path's requests walk
-    shared/converse.py ``run_on_data_path`` and never come here).
+    extract walks its own ``fallback_chain``, so the check refuses it; a data-path call resolves its model here,
+    uncounted, and its walk, shared/converse.py ``run_on_data_path``, counts it once, in ``data_path_chain``).
 
     ``call``: the answer is the model of a call about to be sent by its caller, whose request no ``fallback_chain``
     of its own counts (the callers above): its fall (``ModelCheckFall``) or, with nothing
