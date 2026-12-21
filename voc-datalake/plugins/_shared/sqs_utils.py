@@ -66,7 +66,7 @@ from typing import Any, Final
 
 from shared.logging import logger, metrics
 
-__all__ = ["MAX_MESSAGE_BYTES", "MESSAGE_FAULT_CODES", "MessagesSetAside", "send_messages_to_queue"]
+__all__ = ["MessagesSetAside", "send_messages_to_queue"]
 
 _MAX_BATCH_SIZE = 10
 

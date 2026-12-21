@@ -12,13 +12,12 @@ from unittest.mock import patch
 
 import pytest
 
+from _shared import base_ingestor
 from _shared.test.ingestor_fixtures import FakeWatermarks, with_mock_circuit_breaker
 from _shared.test.sqs_response_fixtures import echo_batch_success, permanent_failure_response
 from _shared.test.workspace_fixtures import SCOPE, WS
 from shared.ingest_tables import ingest_table
 from shared.ws_repo import ws_table
-
-from _shared import base_ingestor
 
 NEWEST = 'newest'
 KEYS = ('test_source#newest', 'test_source#last_id')
@@ -52,6 +51,28 @@ def watermarked_in(scope, items: list[dict], *, fail_at: int | None = None):
                     self.set_watermark(NEWEST, item['created_at'])
 
     return Watermarked(scope)
+
+
+def listed_in_a_workspace(ingestor_aws, monkeypatch, items: list[dict], *, send):
+    """``watermarked_in(SCOPE, items)``'s ingestor, SQS answering with *send*, whose watermark writes and their
+    directory rows are recorded in order (``put <source>``, ``list <sk>``), with the real listing in place of
+    plugins/conftest.py's stub: (the ingestor, its events)."""
+    monkeypatch.setattr(base_ingestor.BaseIngestor, '_list_watermark', REAL_LIST_WATERMARK)
+    monkeypatch.setattr(base_ingestor, 'AGGREGATES_TABLE', 'test-aggregates')
+    events: list[str] = []
+    store = FakeWatermarks()
+    original = store.put_item
+
+    def put(**kw) -> None:
+        events.append('put ' + kw['Item']['source'])
+        original(**kw)
+
+    store.put_item = put
+    ingestor_aws.table.put_item.side_effect = lambda **kw: events.append('list ' + kw['Item']['sk'])
+    ingestor_aws.sqs.send_message_batch.side_effect = send
+    ingestor = with_mock_circuit_breaker(watermarked_in(SCOPE, items))
+    ingestor.watermarks_table = ws_table(SCOPE, store, key='source')
+    return ingestor, events
 
 
 def failing_last(**kwargs) -> dict:
@@ -95,7 +116,7 @@ class TestARunThatFailsMovesNoWatermark:
         items = reviews(3)
         sent, raised = run_once(ingestor_aws, store, items, send=failing_last)
         assert (sent, raised, {key: store.values.get(key) for key in KEYS}) == (
-            ['r0', 'r1'], True, {key: None for key in KEYS})
+            ['r0', 'r1'], True, dict.fromkeys(KEYS))
         again, _ = run_once(ingestor_aws, store, items)
         assert (again, store.values['test_source#newest']) == (['r0', 'r1', 'r2'], items[-1]['created_at'])
 
@@ -103,7 +124,11 @@ class TestARunThatFailsMovesNoWatermark:
         # (the first batch of 100 was sent; the 101st item's batch fails: the watermark is not moved past the first
         # batch either, so the next run sends all 101 again; the processor skips the 100 it stored)
         sends = iter([echo_batch_success] * 10 + [failing_last])
-        sent, raised = run_once(ingestor_aws, store, reviews(101), send=lambda **kw: next(sends)(**kw))
+
+        def send(**kw) -> dict:
+            return next(sends)(**kw)
+
+        sent, raised = run_once(ingestor_aws, store, reviews(101), send=send)
         assert (len(sent), raised, store.values) == (100, True, {})
         again, _ = run_once(ingestor_aws, store, reviews(101))
         assert len(again) == 101
@@ -156,27 +181,14 @@ class TestARunThatSendsEverything:
 
     def test_a_workspace_runs_watermarks_are_each_listed_before_they_are_written(self, ingestor_aws, monkeypatch):
         # (shared/ws_repo.py: the workspace's directory row first, so its delete finds every watermark it wrote)
-        monkeypatch.setattr(base_ingestor.BaseIngestor, '_list_watermark', REAL_LIST_WATERMARK)
-        monkeypatch.setattr(base_ingestor, 'AGGREGATES_TABLE', 'test-aggregates')
-        events: list[str] = []
-        store = FakeWatermarks()
-        original = store.put_item
-
-        def put(**kw) -> None:
-            events.append('put ' + kw['Item']['source'])
-            original(**kw)
-
-        store.put_item = put
-        ingestor_aws.table.put_item.side_effect = lambda **kw: events.append('list ' + kw['Item']['sk'])
-        ingestor_aws.sqs.send_message_batch.side_effect = echo_batch_success
-        ingestor = with_mock_circuit_breaker(watermarked_in(SCOPE, reviews(1)))
-        ingestor.watermarks_table = ws_table(SCOPE, store, key='source')
+        ingestor, events = listed_in_a_workspace(ingestor_aws, monkeypatch, reviews(1), send=echo_batch_success)
         with patch('_shared.base_ingestor.RAW_DATA_BUCKET', ''), patch('_shared.sqs_utils.metrics'):
             ingestor.run()
         assert events == [f'list test_source#{NEWEST}', f'put WS#{WS}#test_source#{NEWEST}',
                           'list test_source#last_id', f'put WS#{WS}#test_source#last_id']
 
-    def test_outside_a_run_a_watermark_is_written_at_once(self, ingestor_aws, store):
+    @pytest.mark.usefixtures('ingestor_aws')
+    def test_outside_a_run_a_watermark_is_written_at_once(self, store):
         ingestor = watermarked([])
         ingestor.watermarks_table = ingest_table(None, SimpleNamespace(Table=lambda _name: store), 'voc-watermarks',
                                                  key='source')

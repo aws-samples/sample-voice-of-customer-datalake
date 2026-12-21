@@ -1,12 +1,12 @@
 ---
 item: 7.624.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py::TestARunThatFailsMovesNoWatermark::test_a_failed_last_send_writes_none_and_the_next_run_reads_them_again
-digest: 976306ab80c297000d5d0236505747ca7d490e50114c448b352206c02b87f35d
+digest: f307e83e7d71db079130f577acc39f6cc66ffd3b38766b39f61a578635c9f5d5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d66fc1a34
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 24fc181d1
+tree: b1fb598e0d0c92e11783e21b446a580cd7d4241f
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/plugins/_shared/sqs_utils.py b/voc-datalake/plugins/_s
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py F [100%]
-voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py:97: in test_a_failed_last_send_writes_none_and_the_next_run_reads_them_again
+voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py:118: in test_a_failed_last_send_writes_none_and_the_next_run_reads_them_again
 E   AssertionError: assert ([], True, {'...st_id': None}) == (['r0', 'r1']...st_id': None})
 E     
 E     At index 0 diff: [] != ['r0', 'r1']
 E     Use -v to get more diff
 FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py::TestARunThatFailsMovesNoWatermark::test_a_failed_last_send_writes_none_and_the_next_run_reads_them_again
-========================= 1 failed, 1 warning in 0.11s =========================
+========================= 1 failed, 1 warning in 0.12s =========================
 ```
 
 ## Green
@@ -92,3 +92,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_unsent_watermarks.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.624.00's (voc-mp-d's parts 1-3; voc-lead's split, 12-21 10:22) at d66fc1a34 with 7.624.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at 24fc181d1, tree b1fb598e): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -47,7 +47,8 @@ def test_the_limit_is_the_queues():
 
 def test_the_cdk_queues_take_the_same_constant():
     found = re.search(r'export const PROCESSING_QUEUE_MAX_MESSAGE_BYTES = ([0-9_]+);', STACK.read_text())
-    assert found is not None and int(found.group(1).replace('_', '')) == sqs_utils.MAX_MESSAGE_BYTES
+    assert found is not None
+    assert int(found.group(1).replace('_', '')) == sqs_utils.MAX_MESSAGE_BYTES
 
 
 def test_a_message_just_under_the_limit_is_sent():

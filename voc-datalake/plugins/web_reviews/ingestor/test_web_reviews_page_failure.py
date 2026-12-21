@@ -15,11 +15,11 @@ from dataclasses import replace
 from datetime import timedelta
 
 import pytest
+import resume
 from botocore.exceptions import ClientError
 from cdp_client import BrowserConnectionClosed
 from page_cache import PageCache
 from page_reader import PageLoadError, PageSnapshot
-import resume
 from resume import ResumeCursor, ResumeStore, next_cursor, parsed_cursor
 from target_reader import ReadReview, TargetResult, read_target
 from test_web_reviews_auto import AggregatesTable, auto_config, auto_run, bedrock_read, stored_record
@@ -160,8 +160,8 @@ class TestTheRunKeepsThemAndReadsTheFailedPageNext:
         first, errors = run(table, Tab(pages), failing)
         assert (first, cursor(table), errors) == (
             ['Page one.'], {'url': PAGE_2, 'page': 1, 'reviews': 1},
-            [f'Trustpilot: page 2 failed ({type(cause).__name__}); the 1 reviews before it are kept, and the next '
-             'browser read starts at it'])
+            [(f'Trustpilot: page 2 failed ({type(cause).__name__}); the 1 reviews before it are kept, and the next '
+              'browser read starts at it')])
         later, _ = run(table, Tab(pages), page_one_reread)
         assert (later, cursor(table)) == (['Page two, read at last.'], {})
 
@@ -171,8 +171,8 @@ class TestTheRunKeepsThemAndReadsTheFailedPageNext:
         items, errors = run(table, Tab(two_pages(), {PAGE_2: BrowserConnectionClosed('closed')}, once=True))
         later, _ = run(table, Tab(two_pages()))
         assert (items, cursor(table), errors, later) == (['Page one.'], {}, [
-            'Trustpilot: page 2 failed (BrowserConnectionClosed); the 1 reviews before it are kept, and the next '
-            'browser read starts at it'], ['Page two.'])
+            ('Trustpilot: page 2 failed (BrowserConnectionClosed); the 1 reviews before it are kept, and the next '
+             'browser read starts at it')], ['Page two.'])
 
     def test_a_page_that_closes_the_browser_every_time_is_bounded_and_the_targets_after_it_are_read(self):
         # (the target's own read is over, its place kept; a new session reads the others; its resumed page closing
@@ -186,8 +186,8 @@ class TestTheRunKeepsThemAndReadsTheFailedPageNext:
         for _ in range(MAX_FAILED_RUNS):
             _, errors = run_targets(table, closing, configs)
         assert (cursor(table), errors) == ({}, [
-            f'Trustpilot: page 2 of a resumed read failed {MAX_FAILED_RUNS} times in a row; its place is given up, and '
-            'the next read starts at the first page'])
+            (f'Trustpilot: page 2 of a resumed read failed {MAX_FAILED_RUNS} times in a row; its place is given up, '
+             'and the next read starts at the first page')])
 
     def test_a_page_is_marked_read_only_once_its_reviews_are_queued(self):
         # (FP31-2, the root cause: a read whose reviews were not handed on leaves its pages unread)
@@ -217,8 +217,8 @@ class TestAResumedReadThatFailsAtItsOwnPage:
         items, errors = run(table, Tab(two_pages(), {URL: PageLoadError('timed out')}))
         assert (items, cursor(table), errors) == (
             [], {'url': URL, 'page': 0, 'reviews': 3, 'failed_runs': 1},
-            [f'Trustpilot: page 1 of a resumed read failed (PageLoadError); the next browser read tries it again (1 '
-             f'of {MAX_FAILED_RUNS} failed reads)'])
+            [(f'Trustpilot: page 1 of a resumed read failed (PageLoadError); the next browser read tries it again (1 '
+              f'of {MAX_FAILED_RUNS} failed reads)')])
 
     def test_it_writes_the_targets_last_run_so_the_bound_counts_its_runs(self):
         # Q31-1: each failed run is a run of the target (its schedule waits for the next), not a 15-minute tick
@@ -236,8 +236,8 @@ class TestAResumedReadThatFailsAtItsOwnPage:
         for _ in range(MAX_FAILED_RUNS):
             _, errors = run(table, failing)
         assert (cursor(table), errors) == ({}, [
-            f'Trustpilot: page 2 of a resumed read failed {MAX_FAILED_RUNS} times in a row; its place is given up, and '
-            'the next read starts at the first page'])
+            (f'Trustpilot: page 2 of a resumed read failed {MAX_FAILED_RUNS} times in a row; its place is given up, '
+             'and the next read starts at the first page')])
         items, errors = run(table, failing)
         assert (items, cursor(table), errors) == ([], {}, [])
 

@@ -31,7 +31,7 @@ import importlib
 import json
 import sys
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -157,10 +157,8 @@ class TestAFailedSendMovesNoWatermark:
         ):
             fetch.side_effect = lambda **kw: StorefrontFetch(
                 [_review("r1", _dated(3))] if kw["country"] == "us" else [])
-            try:
+            with suppress(RuntimeError):
                 ingestor.run()
-            except RuntimeError:
-                pass
         return sent
 
     def test_a_failed_send_moves_none_and_the_next_run_reads_the_review_again(self, handler):

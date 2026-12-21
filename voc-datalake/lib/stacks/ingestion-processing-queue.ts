@@ -1,14 +1,15 @@
 /**
  * VocIngestionStack's processing queue, which every ingestor sends to, and its dead-letter queue: moved here from
- * ingestion-stack.ts in 7.624.00 (that file is at its 400-line cap), unchanged but for their message limit.
+ * ingestion-stack.ts in 7.624.00 (that file is at its 400-line cap), unchanged but for their message limit, and built
+ * by kms-queue-with-dlq.ts, as the email inbox's are.
  *
  * Resources are created on the stack itself (logical ids `ProcessingQueue*`, `ProcessingDLQ*`), encrypted with the
- * stack's key, TLS-only through the stack's shared queue policy.
+ * stack's key, TLS-only through the stack's `denyInsecureTransport` (a policy of its own on each queue).
  */
-import * as cdk from 'aws-cdk-lib';
 import type * as kms from 'aws-cdk-lib/aws-kms';
-import * as sqs from 'aws-cdk-lib/aws-sqs';
+import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
+import { kmsQueueWithDlq } from './kms-queue-with-dlq';
 import { PROCESSING_QUEUE_VISIBILITY_TIMEOUT } from './processor-timing';
 
 /**
@@ -34,26 +35,15 @@ export interface ProcessingQueuesProps {
 export function createProcessingQueues(scope: Construct, props: ProcessingQueuesProps): {
   queue: sqs.Queue; dlq: sqs.Queue;
 } {
-  const dlq = new sqs.Queue(scope, 'ProcessingDLQ', {
-    queueName: props.dlqName,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: props.key,
-    retentionPeriod: cdk.Duration.days(14),
-    // (a message the processing queue took must fit here when it is redriven)
-    maxMessageSizeBytes: PROCESSING_QUEUE_MAX_MESSAGE_BYTES,
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-  props.denyInsecureTransport(dlq);
-  const queue = new sqs.Queue(scope, 'ProcessingQueue', {
-    queueName: props.queueName,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: props.key,
+  return kmsQueueWithDlq(scope, {
+    ids: { queue: 'ProcessingQueue', dlq: 'ProcessingDLQ' },
+    names: { queue: props.queueName, dlq: props.dlqName },
+    key: props.key,
     // 6 x the processor timeout + its batching window (AWS Lambda SQS guidance, processor-timing.ts).
     visibilityTimeout: PROCESSING_QUEUE_VISIBILITY_TIMEOUT,
-    deadLetterQueue: { queue: dlq, maxReceiveCount: 3 },
+    maxReceiveCount: 3,
+    // (on the DLQ too: a message the processing queue took must fit there when it is redriven)
     maxMessageSizeBytes: PROCESSING_QUEUE_MAX_MESSAGE_BYTES,
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
+    denyInsecureTransport: props.denyInsecureTransport,
   });
-  props.denyInsecureTransport(queue);
-  return { queue, dlq };
 }

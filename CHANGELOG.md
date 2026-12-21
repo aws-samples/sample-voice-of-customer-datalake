@@ -135,9 +135,22 @@ follow.
   (the cache could hold reviews older than the moved watermark): its reviews are safe, at the cost of one backfill.
 - An ingestor's runs can overlap (no reserved concurrency; web reviews runs up to 900 s on a 15-minute schedule): a
   run started before another ends reads its targets again. Repeats and their cost, no loss.
+- A web reviews run's row keeps 20 errors: a set-aside or dropped line past them is counted in `IngestSetAside` but not
+  named on the row (7.625.00).
+- A browser connection closing on a resumed page counts toward that page's three failed reads, so a lost session
+  alone can give a target's place up (7.625.00).
+- A dropped item's refused-run count ends with the run that drops it, so a source that reads that review again (web
+  reviews' one-day slack) holds itself back for two more runs before dropping it again (7.625.00).
+- The watermarks are written at a run's end, so a run the Lambda's own timeout ends keeps none of its progress and the
+  next run reads the same work again. Web reviews and GitHub issues stop before their timeout; the other ingestors'
+  bounds are checked in 7.625.00. Repeats and their cost, no loss.
+- On a deployment whose processing queue was 256 KiB, a message between 256 KiB and 1 MiB now reaches the processor
+  instead of being refused at send; what the processor does with a body past a DynamoDB item's 400 KB is checked in
+  7.625.00 (b-'s queues were already 1 MiB, so nothing changes there).
 
 Tenets touched by 7.624.00: tenet 1 (no review an ingestor read is lost to a failed page or a failed send; a
-malformed message is set aside with its raw object, never dropped unseen), tenet 3 (a chat, a run, is refused while no model of its walk passes, in words it can act
+malformed message is set aside with its raw object, or, where its source keeps none, dropped after three refused
+runs, counted and named, never unseen), tenet 3 (a chat, a run, is refused while no model of its walk passes, in words it can act
 on; the chat shows them), tenet 4 (the same rules in both languages, held by one set of cases), tenet 6 (no grant
 changes; the chat's counts by deployment, the alarms counting its refusals), tenet 7 (a fall to another model counted).
 

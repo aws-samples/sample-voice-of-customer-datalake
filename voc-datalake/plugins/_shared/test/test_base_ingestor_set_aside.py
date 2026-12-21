@@ -14,14 +14,12 @@ from unittest.mock import patch
 import pytest
 from botocore.exceptions import ClientError
 
-from _shared import base_ingestor
 from _shared.test.ingestor_fixtures import FakeWatermarks, with_mock_circuit_breaker
 from _shared.test.sqs_response_fixtures import echo_batch_success
-from _shared.test.test_base_ingestor_unsent_watermarks import REAL_LIST_WATERMARK, reviews, watermarked, watermarked_in
-from _shared.test.workspace_fixtures import SCOPE, WS
+from _shared.test.test_base_ingestor_unsent_watermarks import listed_in_a_workspace, reviews, watermarked
+from _shared.test.workspace_fixtures import WS
 from shared.ingest_tables import ingest_table
 from shared.test.source_profile_fixtures import seeded_source_profiles
-from shared.ws_repo import ws_table
 
 BUCKET = 'raw-bucket'
 REFUSED = 'test_source#refused_runs'
@@ -264,16 +262,8 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
 
     def test_in_a_workspace_its_count_is_listed_before_it_is_written(self, ingestor_aws, monkeypatch):
         # (shared/ws_repo.py: the workspace's delete finds every watermark through its directory row)
-        monkeypatch.setattr(base_ingestor.BaseIngestor, '_list_watermark', REAL_LIST_WATERMARK)
-        monkeypatch.setattr(base_ingestor, 'AGGREGATES_TABLE', 'test-aggregates')
-        events: list[str] = []
-        store = FakeWatermarks()
-        original = store.put_item
-        store.put_item = lambda **kw: (events.append('put ' + kw['Item']['source']), original(**kw))[1]
-        ingestor_aws.table.put_item.side_effect = lambda **kw: events.append('list ' + kw['Item']['sk'])
-        ingestor_aws.sqs.send_message_batch.side_effect = refusing('InvalidMessageContents', {'r0'})
-        ingestor = with_mock_circuit_breaker(watermarked_in(SCOPE, reviews(1)))
-        ingestor.watermarks_table = ws_table(SCOPE, store, key='source')
+        ingestor, events = listed_in_a_workspace(ingestor_aws, monkeypatch, reviews(1),
+                                                 send=refusing('InvalidMessageContents', {'r0'}))
         with seeded_source_profiles(workspaces={WS: REDACT}), patch('_shared.sqs_utils.metrics'), \
                 pytest.raises(RuntimeError):
             ingestor.run()

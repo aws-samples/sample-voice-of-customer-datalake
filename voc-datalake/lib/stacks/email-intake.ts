@@ -38,6 +38,7 @@ import * as ses from 'aws-cdk-lib/aws-ses';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { kmsQueueWithDlq } from './kms-queue-with-dlq';
 import type { Construct, IDependable } from 'constructs';
 
 import { createPrivateVersionedBucket } from './core-buckets';
@@ -145,28 +146,6 @@ function inboundBucket(scope: Construct, props: EmailIntakeProps): s3.Bucket {
       { id: 'remove-expired-delete-markers', expiredObjectDeleteMarker: true },
     ],
   });
-}
-
-function intakeQueues(scope: Construct, props: EmailIntakeProps): { queue: sqs.Queue; dlq: sqs.Queue } {
-  const dlq = new sqs.Queue(scope, 'EmailIntakeDLQ', {
-    queueName: props.names.dlq,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: props.kmsKey,
-    retentionPeriod: cdk.Duration.days(14),
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-  const queue = new sqs.Queue(scope, 'EmailIntakeQueue', {
-    queueName: props.names.queue,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: props.kmsKey,
-    visibilityTimeout: cdk.Duration.seconds(INTAKE_TIMEOUT.toSeconds() * 6),
-    retentionPeriod: cdk.Duration.days(14),
-    deadLetterQueue: { queue: dlq, maxReceiveCount: INTAKE_MAX_RECEIVE_COUNT },
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-  props.denyInsecureTransport(dlq);
-  props.denyInsecureTransport(queue);
-  return { queue, dlq };
 }
 
 function intakeCode(): lambda.Code {
@@ -478,7 +457,15 @@ function dnsRecords(scope: Construct, config: InboundEmailConfig): void {
 /** Everything the inbox needs. Call it only when `inboundEmailConfig()` returned a config. */
 export function createEmailIntake(scope: Construct, props: EmailIntakeProps): void {
   const bucket = inboundBucket(scope, props);
-  const { queue, dlq } = intakeQueues(scope, props);
+  const { queue, dlq } = kmsQueueWithDlq(scope, {
+    ids: { queue: 'EmailIntakeQueue', dlq: 'EmailIntakeDLQ' },
+    names: props.names,
+    key: props.kmsKey,
+    visibilityTimeout: cdk.Duration.seconds(INTAKE_TIMEOUT.toSeconds() * 6),
+    retentionPeriod: cdk.Duration.days(14),
+    maxReceiveCount: INTAKE_MAX_RECEIVE_COUNT,
+    denyInsecureTransport: props.denyInsecureTransport,
+  });
   keyStatements(props);
   const notify = intakeTopic(scope, props, queue, dlq);
   cutOverStatement(queue, bucket);
