@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_readiness_names_the_retention_and_every_other_refused_model_in_one_check
-digest: 5ee2de5aa3a876f012a6da5e47ba838f7af0922773222e19997a6324537bb4b4
+digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Both refusals get only the retention fix.
 diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/engineering/readiness.py
 --- a/voc-datalake/lambda/engineering/readiness.py
 +++ b/voc-datalake/lambda/engineering/readiness.py
-@@ -960,7 +960,7 @@
+@@ -982,7 +982,7 @@
          # Fable run), with the other models' price when there are some)
          fix = ' '.join([_put_refused_fix(record), REFUSED_FIX if refused else CHOOSE_FIX, RETENTION_REREAD])
      else:
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:401: in test_readiness_names_the_retention_and_every_other_refused_model_in_one_check
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:406: in test_readiness_names_the_retention_and_every_other_refused_model_in_one_check
 E   AssertionError: assert 'Deploy with ...only read it.' == 'Deploy with ...only read it.'
 E     
 E     Skipping 251 identical leading characters in diff, use -v to show
@@ -60,7 +60,7 @@ E     + ...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_readiness_names_the_retention_and_every_other_refused_model_in_one_check
-========================= 1 failed, 1 warning in 0.23s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `readiness.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

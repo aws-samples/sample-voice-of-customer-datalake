@@ -407,7 +407,8 @@ class TestTheDocumentJob:
         # 7.620.00: with no source named, each category is a partition read of its own, so the list is checked before
         # any job.
         status, body, _ = world.call('POST', '/projects/p1/document', body={'doc_type': 'prd', field: sent})
-        assert (status, body['error']) == (400, message)
+        assert status == 400, body
+        assert body['error'] == message
         world.create_job.assert_not_called()
 
     def test_a_null_feedback_list_is_stored_as_all(self, world):
@@ -459,7 +460,8 @@ class TestTheMergeJob:
             self, world, field, sent, message):
         # 7.620.00: a merge reads the feedback as a document's generation does, so its lists are checked the same.
         status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', field: sent})
-        assert (status, body['error']) == (400, message)
+        assert status == 400, body
+        assert body['error'] == message
         world.create_job.assert_not_called()
 
     @pytest.mark.parametrize(('days', 'stored'), [(None, 30), ('45', 45), (0, 0), (99999, 9999)],
@@ -475,7 +477,8 @@ class TestTheMergeJob:
         # 7.621.00: as a document's generation answers it; the merger used to read a word as a crash, a bool as a
         # day and a negative as all time.
         status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', 'days': days})
-        assert (status, body['error']) == (400, 'days must be a whole number from 0 to 999999 (0 = all time)')
+        assert status == 400, body
+        assert body['error'] == 'days must be a whole number from 0 to 999999 (0 = all time)'
         world.create_job.assert_not_called()
         world.invoke.assert_not_called()
 

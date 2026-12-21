@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_null_selection_is_stored_as_all
-digest: 73676099465bd45f143f51ee5de10cdc46efee3ee29dd8accbc092642d0f2fd3
+digest: 0e8f24002f6a78c91d08d65e3ea6a3fb0394f90725fb24b23ee71ddb1d6351ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4fc16f564
-tree: c39796937b13fbc52240bf0dc0143ca38f218ba5
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: None != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_null_selection_is_stored_as_all
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.621.00 (at 4fc16f564, tree c3979693): train 7.621.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

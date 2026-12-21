@@ -24,6 +24,7 @@ function deps(answer: unknown): PlanStepDeps {
     },
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
+    checkVerdicts: () => Promise.resolve(undefined),
     converse: () => Promise.reject(new Error('a write step calls no model')),
     catalogue: buildCatalogue(fakeDeps()),
   };

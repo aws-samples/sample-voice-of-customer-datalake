@@ -73,6 +73,10 @@ export function runtimeStack(context: Record<string, unknown>, withPeers = true)
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
     }),
+    aggregatesTable: new dynamodb.Table(stack, 'Aggregates', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+    }),
     rawDataBucket: fixtureBucket(stack, 'Raw'),
     workspaceBucket: fixtureBucket(stack, 'Workspace'),
     peers: withPeers ? fakePeers(stack, kmsKey, pins, admitted) : undefined,

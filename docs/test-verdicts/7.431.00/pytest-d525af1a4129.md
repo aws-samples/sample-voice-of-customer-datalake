@@ -5,8 +5,8 @@ digest: 6268df96027462efed10cfacdc7d7743c2c1b7539ca0a7a054026bbca9d4372f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: d07d4817f885818a811b738ce093d46a3d95b4aa
-tree: ce091766a6d89fbce1887c5d370395e3648e6927
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -1481,7 +1481,7 @@
+@@ -1482,7 +1482,7 @@
      hold the rule refuses (precondition (d)); ``run --apply`` without ``--hold`` (the switch is deployed during the
      hold); ``run`` or ``resume --apply`` with
      no region for the session. None: none applies."""
@@ -54,10 +54,10 @@ ___________ test_main_refuses_freeze_apply_before_reading_the_stacks ___________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py:60: in test_main_refuses_freeze_apply_before_reading_the_stacks
     assert script.main(['freeze', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xee825c19eae0>(['freeze', '--apply', '--region', 'us-west-2', '--report', '/mnt/nvme/quick/pytest-of-quick/pytest-3075/test_main_refuses_freeze_apply0/report.json'])
-E    +    where <function main at 0xee825c19eae0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+E    +  where 2 = <function main at 0xffc3df75f110>(['freeze', '--apply', '--region', 'us-west-2', '--report', '<tmp>/test_main_refuses_freeze_apply0/report.json'])
+E    +    where <function main at 0xffc3df75f110> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-============================== 1 failed in 1.68s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
+============================== 1 passed in 1.68s ===============================
+```
+
+```
 ============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 2.84s ===============================
-```
-
-```
-============================== 1 passed in 1.61s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::t
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Refitted** by voc-eval2/1 at dd2bfd2a0: the Break above is the earlier one's rule on train 62's code (main's before-read refusals moved into refused_before_any_read; dropping its freeze check leaves cli_step's refusal, after the stacks are read); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree ce091766 at d07d4817f885818a811b738ce093d46a3d95b4aa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 00:56 split of d07d4817f's moves.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (its Red held pytest's temporary folder path, now cut to <tmp>/; its digest is unchanged): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

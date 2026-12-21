@@ -118,9 +118,9 @@ DEPLOYMENT_KINDS: dict[str, frozenset[str]] = {
     'model_quotas': frozenset({'lambda/shared/model_quota_store.py'}),
     'image_model_quota': frozenset({'lambda/shared/image_model_quota.py'}),
     # Which models the deployment's account can call (7.618.00): its agreements and quotas, every workspace's; the
-    # streaming assistant reads the same row (model-pick.ts).
+    # streaming assistant reads the same row (model-pick.ts), and an engineering run's start its one grant on it.
     'model_check': frozenset({'lambda/shared/model_pick.py', 'lambda/stream/src/bedrock/model-pick.ts',
-                              'lib/utils/model-allowlist.ts'}),
+                              'lib/stacks/engineering-start.ts', 'lib/utils/model-allowlist.ts'}),
     'alerts': frozenset({'lambda/shared/ops_alerts.py'}),
 }
 

@@ -45,6 +45,7 @@ function world(options: { slug?: string; member?: boolean; resolved?: boolean; n
     catalogue: buildCatalogue(fakeDeps()),
     converse: () => Promise.reject(new Error('no model call expected')),
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
+    checkVerdicts: () => Promise.resolve(undefined),
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
     ...(options.noTable === true ? {} : {
       membership: { isMember: () => Promise.resolve(options.member ?? true), isActive: () => Promise.resolve(true) },

@@ -51,6 +51,7 @@ async function stepDeletedAfter(liveReads: number, failing = false) {
       return Promise.resolve(queue.shift() ?? answer([{ text: 'done' }], 'end_turn'));
     },
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
+    checkVerdicts: () => Promise.resolve(undefined),
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
     // The step's read scope asks isMember once, when its first read tool asks; the rounds ask isActive.
     membership: {

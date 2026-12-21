@@ -1,12 +1,12 @@
 ---
 item: 7.391.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
-digest: 445d515acf66e567f99313f28092ce6da10f865fa850f49360c89f475d2237db
+digest: 05f75abfdfc1d31e070200bf5019dca2183c41712ea7c744dba9265cec1e67a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: d66fc1a34
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -57,11 +57,11 @@ E   assert {'preconditio... one: 3g3-r)"} == {'preconditio... the release'}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
-E     {'passed': True} != {'passed': False}
 E     {'detail': "S12a's server switch, its record, the 409, the web app's first run and its agent part are in the checkout:...er; the switch's deployed record; an agent's or workflow's call naming the run's workspace (runs carrying one: 3g3-r)"} != {'detail': 'not judged: the checkout is not the release'}
+E     {'passed': True} != {'passed': False}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.71s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.43s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at d66fc1a34, tree 25887c96): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.621.00
 test: voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheMergeJob::test_a_window_that_is_no_whole_number_is_a_400_before_any_job[a-bool]
-digest: 73676099465bd45f143f51ee5de10cdc46efee3ee29dd8accbc092642d0f2fd3
+digest: 0e8f24002f6a78c91d08d65e3ea6a3fb0394f90725fb24b23ee71ddb1d6351ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4fc16f564
-tree: c39796937b13fbc52240bf0dc0143ca38f218ba5
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py F  [100%]
-voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py:478: in test_a_window_that_is_no_whole_number_is_a_400_before_any_job
-E   AssertionError: assert (400, 'days must be a number') == (400, 'days m... = all time)')
+voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py:481: in test_a_window_that_is_no_whole_number_is_a_400_before_any_job
+E   AssertionError: assert 'days must be a number' == 'days must be...0 = all time)'
 E     
-E     At index 1 diff: 'days must be a number' != 'days must be a whole number from 0 to 999999 (0 = all time)'
-E     Use -v to get more diff
+E     - days must be a whole number from 0 to 999999 (0 = all time)
+E     + days must be a number
 FAILED voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheMergeJob::test_a_window_that_is_no_whole_number_is_a_400_before_any_job[a-bool]
 ========================= 1 failed, 1 warning in 0.56s =========================
 ```
@@ -68,19 +68,19 @@ After `api.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.621.00's (voc-mp-d's merge days fix, 12-20 21:20) at 4fc16f564 with 7.621.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

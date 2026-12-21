@@ -2175,6 +2175,16 @@
   {
     "file": "api/client.ts",
     "method": "POST",
+    "call": "'/settings/model/check'",
+    "probes": [
+      {
+        "path": "/settings/model/check"
+      }
+    ]
+  },
+  {
+    "file": "api/client.ts",
+    "method": "POST",
     "call": "'/settings/model/test'",
     "probes": [
       {

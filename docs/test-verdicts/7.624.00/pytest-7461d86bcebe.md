@@ -1,12 +1,12 @@
 ---
 item: 7.624.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py::TestARefusedItemWhoseSourceKeepsNoRawCopy::test_a_run_that_fails_otherwise_never_counts_toward_the_bound
-digest: 21e944e68428c2348b7f161979dce76f994ff63d7bba4b535987e81f2c57a2de
+digest: 85190524ae585bc938bea21d3978b81cbab3663f203c89b8b468d5d7cdf9635c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 24fc181d1
-tree: b1fb598e0d0c92e11783e21b446a580cd7d4241f
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,20 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-0 made 1 (line 821).
+The line dropped (line 1040).
 
 ```diff
 diff --git a/voc-datalake/plugins/_shared/base_ingestor.py b/voc-datalake/plugins/_shared/base_ingestor.py
 --- a/voc-datalake/plugins/_shared/base_ingestor.py
 +++ b/voc-datalake/plugins/_shared/base_ingestor.py
-@@ -818,7 +818,7 @@
-         if runs is None:
-             return None
-         for item_id in dict.fromkeys(str(message.get("id")) for message in messages):
--            runs[item_id] = max(runs.pop(item_id, 0), 0) + 1  # (the newest last; a count below one starts again)
-+            runs[item_id] = max(runs.pop(item_id, 1), 0) + 1  # (the newest last; a count below one starts again)
-         runs = dict(list(runs.items())[-MAX_REFUSED_IDS:])
-         self._put_watermark(REFUSED_RUNS_KEY, json.dumps(runs))
-         return runs
+@@ -1037,7 +1037,6 @@
+         last_id = None  # pragma: no mutate  read only by the falsy `if last_id` below; '' is as falsy as None
+         total_processed = 0
+         # (every watermark the fetch writes waits for the sends: _write_staged_watermarks)
+-        self._staged_watermarks = {}
+         self._run_item_ids = set()
+         self._dropped_ids = set()
+         self._dropped_before = set()
 ```
 
 ## Red
@@ -52,8 +51,8 @@ diff --git a/voc-datalake/plugins/_shared/base_ingestor.py b/voc-datalake/plugin
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py F      [100%]
-voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py:217: in test_a_run_that_fails_otherwise_never_counts_toward_the_bound
-E   assert (<class 'dict...st_id': 'r2'}) == (<class 'Runt... '{"r1": 2}'})
+voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py:251: in test_a_run_that_fails_otherwise_never_counts_toward_the_bound
+E   assert (<class 'dict... '{"r1": 1}'}) == (<class 'Runt... '{"r1": 2}'})
 E     
 E     At index 0 diff: <class 'dict'> != <class 'RuntimeError'>
 E     Use -v to get more diff
@@ -68,7 +67,7 @@ After `base_ingestor.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py .      [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
@@ -80,7 +79,7 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py .      [100%]
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py .      [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ## Reasons
@@ -93,3 +92,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_set_aside.py .      [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.624.00's (voc-mp-d's fix of voc-lead's WARN, the bound on a refused item with no raw copy; voc-lead 12-21 11:52) at d66fc1a34 with 7.624.00's working tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at 24fc181d1, tree b1fb598e): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- Recorded again by voc-eval/248 at 956c28fc7 for 7.625.00 (part A moved this test's digest, and its verdict's break no longer places: a mutant of the moved lines).

@@ -443,7 +443,13 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    later step) writes none of them, so the next run reads those items again and the processor's
    duplicate check (`check_duplicate`) skips the ones that did reach the queue. That includes a
    source's own `<…>_last_run`, so a source whose run fails is due again at its next tick, whatever
-   its frequency. Outside `run()` a watermark is written at once.
+   its frequency. Outside `run()` a watermark is written at once. A run the Lambda's timeout ends is
+   a failed run too, so an ingestor whose run can outlast it ends itself first: web reviews and
+   GitHub keep a reserve, app reviews checks its budget between apps, and the webscraper (7.625.00)
+   starts no page with less than `RESERVE_SECONDS` (90 s) left, the scraper it stops in keeping its
+   `last_run` and naming the pages it did not read, the ones after it waiting for the next run. Web
+   reviews gives a resumed read's page up after three failed reads of it in a row
+   (`MAX_FAILED_RUNS`), or six that lost the browser (`MAX_LOST_RUNS`, 7.625.00, counted apart).
 
    **A message SQS refuses as malformed is set aside (7.624.00).** When every failure of a send is
    an entry SQS refused with `SenderFault` and a code that means the message itself is bad
@@ -464,9 +470,11 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    each try, so an item dropped on a run that then fails for another cause is counted again on
    the next), named on the completed run's row, `<id>: dropped, SQS refused it (<code>) on <n>
    runs in a row; no raw copy was kept by the source's policy (<source>)`, and the watermarks
-   move. Its runs in a row are counted by item id under
+   move. A completed run marks it dropped, so the item read again (web reviews reads its last day
+   again) is dropped at once and only logged, never named or counted twice; a drop on a run that
+   then fails is named on the next. Its runs in a row are counted by item id under
    the source's `refused_runs` watermark, written at once (a failed run keeps it; the newest 200
-   items kept); a run that completes ends the count of each item it handed on, and only theirs, so
+   items kept); a run that completes ends the count of each item it handed on and did not drop, and only theirs, so
    a run in parts (app reviews) keeps the other parts' counts. An item whose id changes every run
    never reaches the bound and holds the source back, as before. Anything else holds the
    watermarks back, as above, and counts no refused run: a throttle, a timeout, access denied, a

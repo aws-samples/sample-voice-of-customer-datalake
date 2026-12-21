@@ -79,6 +79,6 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
   // dead-letter queue.
   addEngineeringRuntime(scope, {
     uniqueName, layer, kmsKey, engineeringTable: props.engineeringTable, agentsTable: props.agentsTable,
-    rawDataBucket: props.rawDataBucket, peers, workspaceBucket: props.engineeringWorkspaceBucket,
+    aggregatesTable: props.aggregatesTable, rawDataBucket: props.rawDataBucket, peers, workspaceBucket: props.engineeringWorkspaceBucket,
   });
 }

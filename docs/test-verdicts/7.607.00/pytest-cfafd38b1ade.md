@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope
-digest: d29c8b4c49bd967cd168653863a902a087f4f1358ee20bcde4566b2ba077e727
+digest: 1f1da7891ff283d088d807500219239cfc0c399d10fb3addbb1cff5e4dfed605
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Fable is granted to the agents under every inference scope, eu included. In the 
 ```diff
 --- a/voc-datalake/lambda/shared/model_config.py
 +++ b/voc-datalake/lambda/shared/model_config.py
-@@ -261,1 +261,1 @@
+@@ -321,1 +321,1 @@
 -    return frozenset(ALLOWED_MODEL_IDS) | (AGENT_ONLY_MODEL_IDS if scope == "global" else frozenset())
 +    return frozenset(ALLOWED_MODEL_IDS) | AGENT_ONLY_MODEL_IDS  # voc-eval2 break
 ```
@@ -44,12 +44,12 @@ Fable is granted to the agents under every inference scope, eu included. In the 
 
 ```
 _ test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:37: in test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:42: in test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope
     assert FABLE not in agent_model_ids('eu')
 E   AssertionError: assert 'global.anthropic.claude-fable-5-2' not in frozenset({'global.anthropic.claude-fable-5-2', 'global.anthropic.claude-haiku-4-5-20251001-v1:0', 'global.anthropic.c...u-5-5', 'global.anthropic.claude-opus-4-8', 'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-5-5', ...})
 E    +  where frozenset({'global.anthropic.claude-fable-5-2', 'global.anthropic.claude-haiku-4-5-20251001-v1:0', 'global.anthropic.c...u-5-5', 'global.anthropic.claude-opus-4-8', 'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-5-5', ...}) = agent_model_ids('eu')
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 1.04s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

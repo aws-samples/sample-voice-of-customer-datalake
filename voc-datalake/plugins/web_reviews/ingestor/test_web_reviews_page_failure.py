@@ -37,6 +37,9 @@ LAST_RUN = wm('target_t1_last_run')
 DAY_1, DAY_2 = '2026-10-02', '2026-10-01'
 #: The runs in a row a resumed read may fail at its own page before its place is given up (resume.MAX_FAILED_RUNS).
 MAX_FAILED_RUNS = 3
+#: The reads in a row a resumed read may lose the browser at its own page before its place is given up (7.625.00,
+#: resume.MAX_LOST_RUNS).
+MAX_LOST_RUNS = 6
 #: A model call that cannot be served: a throttle the converse layer gave up on, or a model's own error.
 MODEL_FAILURES = [
     pytest.param(BedrockThrottlingError('slow down'), id='a-throttle'),
@@ -176,18 +179,18 @@ class TestTheRunKeepsThemAndReadsTheFailedPageNext:
 
     def test_a_page_that_closes_the_browser_every_time_is_bounded_and_the_targets_after_it_are_read(self):
         # (the target's own read is over, its place kept; a new session reads the others; its resumed page closing
-        # again is counted like any failed page, and given up after the bound)
+        # again counts a lost read, never a failed one, and is given up after that bound, 7.625.00)
         other = 'https://www.trustpilot.com/review/other.example'
         pages = {**two_pages(), other: jsonld_page(other, None, ('Another target.', DAY_1))}
         configs = [target_config(max_pages='2'), target_config(id='t2', app_name='Other', url=other)]
         table, closing = WatermarkTable(), Tab(pages, {PAGE_2: BrowserConnectionClosed('closed')})
         first, errors = run_targets(table, closing, configs)
         assert (first, cursor(table)['url'], errors[1:]) == (['Page one.', 'Another target.'], PAGE_2, [])
-        for _ in range(MAX_FAILED_RUNS):
+        for _ in range(MAX_LOST_RUNS):
             _, errors = run_targets(table, closing, configs)
         assert (cursor(table), errors) == ({}, [
-            (f'Trustpilot: page 2 of a resumed read failed {MAX_FAILED_RUNS} times in a row; its place is given up, '
-             'and the next read starts at the first page')])
+            (f'Trustpilot: page 2 of a resumed read lost the browser {MAX_LOST_RUNS} times in a row; its place is '
+             'given up, and the next read starts at the first page')])
 
     def test_a_page_is_marked_read_only_once_its_reviews_are_queued(self):
         # (FP31-2, the root cause: a read whose reviews were not handed on leaves its pages unread)

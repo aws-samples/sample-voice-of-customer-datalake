@@ -1,12 +1,12 @@
 ---
 item: 7.315.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
-digest: 445d515acf66e567f99313f28092ce6da10f865fa850f49360c89f475d2237db
+digest: 05f75abfdfc1d31e070200bf5019dca2183c41712ea7c744dba9265cec1e67a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: d66fc1a34
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1155: in test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only
 E   AssertionError: assert False is True
-E    +  where False = <function _erasure_reaches at 0xf7901af3ddd0>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function _erasure_reaches at 0xf7901af3ddd0> = <module 'jobs.retention.exports' from 'voc-datalake/lambda/jobs/retention/exports.py'>._erasure_reaches
+E    +  where False = <function _erasure_reaches at 0xf8cd6762a090>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function _erasure_reaches at 0xf8cd6762a090> = <module 'jobs.retention.exports' from 'voc-datalake/lambda/jobs/retention/exports.py'>._erasure_reaches
 E    +    and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = <class 'shared.ws_repo.WorkspaceScope'>('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `ws_repo.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at d66fc1a34, tree 25887c96): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

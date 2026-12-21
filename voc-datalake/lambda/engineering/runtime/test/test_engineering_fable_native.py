@@ -29,6 +29,11 @@ from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBedrock, World, use, world
 from engineering.test.test_readiness import CARDS, SETTINGS, SUBJECT, Ports
 from shared.model_config import AGENT_ONLY_MODEL_IDS
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+# (the engineering pickers read the model check's row (engineering/model_choices.py failing_now): the deployment's
+# tables under moto, empty, so the read meets no check, never AWS)
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 FABLE = 'global.anthropic.claude-fable-5-2'
 OPUS = 'global.anthropic.claude-opus-5-5'

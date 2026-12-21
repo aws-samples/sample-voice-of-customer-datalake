@@ -9,7 +9,9 @@ role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_
 - the shape, always (``ModelChoiceError``, 400);
 - on the native harness, a choice's Bedrock model must be one this deployment grants and prices
   (``harness_switch.native_models``, from the Agents API's own ``ENGINEERING_MODEL_PRICES``): refused when it is saved,
-  and again at the run's start (``runtime/handler.py`` ``_start_models``), never by widening a grant;
+  and again at the run's start (``runtime/handler.py`` ``_start_models``), never by widening a grant; and one the
+  model check passes now (``failing_now``: shared/model_config.py ``check_verdicts``, the deployment's stored check),
+  refused in the check's words (``check_refusal``) and listed with the refused models;
 - on Kiro, any id Kiro's model service takes: Kiro checks it when the session starts (``harness/kiro.py``).
 
 (7.616.00) The account's Fable retention record is read for each request (``request_env``: the record's SSM
@@ -96,21 +98,39 @@ def runs_on(role: str, env: Mapping[str, str]) -> Harness:
     return 'kiro' if role in on_kiro(env) else 'native'
 
 
+def check_refusal(model: str) -> str:
+    """What a choice of a model the model check fails is refused with, and why the Registry greys it."""
+    return (f'{model} does not pass the model check now (it cannot be called in this account): check Administration '
+            '-> AI models (GET /settings/model lists what can run)')
+
+
+def failing_now() -> frozenset[str]:
+    """The models the deployment's model check fails now (shared/model_config.py ``check_verdicts``, read with the
+    model settings on their cache): none with no check yet, another release's row, or ``-c modelCheckEnforce=false``."""
+    from shared.model_config import check_verdicts
+
+    return frozenset(model for model, passes in (check_verdicts() or {}).items() if not passes)
+
+
 def enabled_models(env: Mapping[str, str]) -> list[str]:
-    """The Bedrock models the native harness may run here, sorted ([] when the price setting is off its shape)."""
+    """The Bedrock models the native harness may run here, sorted: granted, priced and passing the model check ([]
+    when the price setting is off its shape)."""
     try:
-        return sorted(native_models(env))
+        return sorted(native_models(env) - failing_now())
     except RuntimeRefused:
         return []
 
 
 def refused_models(env: Mapping[str, str]) -> dict[str, str]:
-    """(7.614.00) The models this deployment grants and prices but holds back for the account's data retention (Fable
-    5.2 until the mode reads ``aws_review``: ``harness_switch.retention_held``), each with why, as the Registry shows
-    them greyed beside ``enabled_models`` ({} when the price setting is off its shape)."""
+    """(7.614.00) The models this deployment grants and prices but holds back, each with why, as the Registry shows
+    them greyed beside ``enabled_models`` ({} when the price setting is off its shape): for the account's data retention
+    (Fable 5.2 until the mode reads ``aws_review``: ``harness_switch.retention_held``), and those the model check fails
+    now (``check_refusal``)."""
     try:
         mode = recorded_mode(env.get(FABLE_RETENTION_ENV, ''))
-        return {model: not_enabled(model, mode=mode) for model in sorted(retention_held(env))}
+        held = {model: not_enabled(model, mode=mode) for model in retention_held(env)}
+        failing = {model: check_refusal(model) for model in native_models(env) & failing_now() if model not in held}
+        return dict(sorted({**held, **failing}.items()))
     except RuntimeRefused:
         return {}
 
@@ -132,8 +152,16 @@ def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
         return choice
     model = bedrock_model(choice, '')
     if model and model not in enabled_models(env):
-        raise ModelChoiceError(refusal(model, env))
+        raise ModelChoiceError(check_refusal(model) if _granted(model, env) else refusal(model, env))
     return choice
+
+
+def _granted(model: str, env: Mapping[str, str]) -> bool:
+    """Whether ``model`` is granted and priced here (so a refusal of it is the model check's, not the grant's)."""
+    try:
+        return model in native_models(env)
+    except RuntimeRefused:
+        return False
 
 
 def effort_applies(card_model: str, choice: str, harness: Harness) -> bool:

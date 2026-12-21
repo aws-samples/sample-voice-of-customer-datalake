@@ -44,8 +44,9 @@ class TestTheList:
         _, payload = route('GET', '/settings/model')
         last = payload['surfaces'][-1]
         assert last == {'key': 'web_reviews_search', 'default_id': LUNA, 'default_usable': True, 'selected': SOL,
-                        'allowlist': 'web_search', 'own_default': True}
-        assert payload['web_search_models'] == WEB_SEARCH_MODELS
+                        'allowlist': 'web_search', 'own_default': True, 'built_in_default': LUNA}
+        # (each row as the list holds it, with S4's not_confirmed: false with no check yet)
+        assert payload['web_search_models'] == [{**model, 'not_confirmed': False} for model in WEB_SEARCH_MODELS]
         assert {s['allowlist'] for s in payload['surfaces'][:-1]} == {'claude'}
         # Every Claude surface's Automatic follows the pin but the product extract's (7.104.00).
         assert [s['key'] for s in payload['surfaces'] if s['own_default']] == ['product_extract', 'web_reviews_search']

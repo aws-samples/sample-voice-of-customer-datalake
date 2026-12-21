@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_selection_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job[sources-web-sources must be a list of strings, got str]
-digest: 73676099465bd45f143f51ee5de10cdc46efee3ee29dd8accbc092642d0f2fd3
+digest: 0e8f24002f6a78c91d08d65e3ea6a3fb0394f90725fb24b23ee71ddb1d6351ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4fc16f564
-tree: c39796937b13fbc52240bf0dc0143ca38f218ba5
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,18 @@ E
 E     At index 1 diff: 'source must be a list of strings, got str' != 'sources must be a list of strings, got str'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py::TestTheResearchJob::test_a_selection_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job[sources-web-sources must be a list of strings, got str]
-========================= 1 failed, 1 warning in 0.59s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
 
 After `projects_handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
+```
 
 ```
 collected 1 item
@@ -74,13 +80,7 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_projects_handler_mutation_1_1007.py .  [100%]
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's two hand-overs, 12-20 05:34 and 06:26) at d127bfa7c with 7.619.00's tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.620.00 (at f4e0c9ce3, tree b8f070d4): train 7.620.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.621.00 (at 4fc16f564, tree c3979693): train 7.621.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

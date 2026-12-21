@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it
-digest: 4ac9e818127282e57e5a1bda0f0468f1f9d9491a8dd1a2a8623cb039f6647451
+digest: aef8dd54cfaf36639afde62c8c06bfaecd20d4a4f068044a2bb73151eea73a97
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A plan step checks the membership at its start, before any tool asks.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/run-step.ts b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
-@@ -89,6 +89,7 @@
+@@ -98,6 +98,7 @@
      // Fresh, when a read tool first asks in this step: a removed member's plan reads none of the workspace's rows, and a
      // step that reads nothing makes no membership read.
      const readScope = lazyReadScope(deps.membership, claims);
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/stream/src/plan-step/run-step.ts b/voc-datalake
 ## Red
 
 ```
-       × makes no membership read in a step that reads nothing, so a failing read cannot fail it 12ms
+       × makes no membership read in a step that reads nothing, so a failing read cannot fail it 13ms
  Test Files  1 failed (1)
       Tests  1 failed | 53 skipped (54)
  FAIL  src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it
@@ -82,7 +82,7 @@ After `run-step.ts` was copied back and compared byte-identical, three runs:
 ```
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 8ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 53 skipped (54)
 ```
@@ -97,3 +97,4 @@ After `run-step.ts` was copied back and compared byte-identical, three runs:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

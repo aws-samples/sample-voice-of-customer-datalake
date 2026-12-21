@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lib/stacks/engineering-fable-price.test.ts::Fable 5.2's price read at deploy > hands its record to the runtime, the start and the delivery, and to the SSM record
-digest: a5a44e564afa7c60ab7428a2627b3d35188ed9032ce970e15847381eea06e697
+digest: 15fec1ad980bac63185df7420137b72aaffd094e0ecd570ea2f6526bd9996595
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/lib/stacks/engineering-fable-price.ts b/voc-datalake/l
 ## Red
 
 ```
-     × hands its record to the runtime, the start and the delivery, and to the SSM record 14ms
+     × hands its record to the runtime, the start and the delivery, and to the SSM record 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 16 skipped (17)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -84,7 +84,7 @@ After `engineering-fable-price.ts` was copied back and compared byte-identical, 
 ```
 
 ```
- ✓ lib/stacks/engineering-fable-price.test.ts > Fable 5.2's price read at deploy > hands its record to the runtime, the start and the delivery, and to the SSM record 4ms
+ ✓ lib/stacks/engineering-fable-price.test.ts > Fable 5.2's price read at deploy > hands its record to the runtime, the start and the delivery, and to the SSM record 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 16 skipped (17)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -99,3 +99,4 @@ After `engineering-fable-price.ts` was copied back and compared byte-identical, 
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.617.00's (voc-mp-e's Fable price read, pre-judged GO at 14:34) at 243444ff4 with 7.617.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

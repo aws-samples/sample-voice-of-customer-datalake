@@ -13,7 +13,7 @@ import type { RunModelFieldOffer } from './useRunModelOffer'
 type FieldProps = ComponentProps<typeof ModelChoiceField>
 
 export function RunModelField({ offer, ...field }: Readonly<
-  Omit<FieldProps, 'harness' | 'enabled' | 'refused' | 'retentionMode' | 'refuseUnoffered' | 'creditPrice'>
+  Omit<FieldProps, 'harness' | 'enabled' | 'refused' | 'retentionMode' | 'refuseUnoffered' | 'creditPrice' | 'error'>
     & { offer: RunModelFieldOffer }
 >) {
   return (

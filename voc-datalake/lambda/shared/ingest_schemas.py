@@ -564,7 +564,8 @@ class IngestMessage(BaseModel):
 
 
 #: The most ids one ``csv_links`` message carries (7.183.00, shared/csv_links.py): 100 ids of at most
-#: ``MAX_ID_LENGTH`` characters stay far under SQS's 256 KiB message limit.
+#: ``MAX_ID_LENGTH`` characters stay far under the processing queue's 1 MiB message limit (7.624.00: its
+#: ``maxMessageSizeBytes``, lib/stacks/ingestion-processing-queue.ts ``PROCESSING_QUEUE_MAX_MESSAGE_BYTES``).
 MAX_LINK_BATCH_IDS = 100
 
 

@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-digest: d29c8b4c49bd967cd168653863a902a087f4f1358ee20bcde4566b2ba077e727
+digest: 1f1da7891ff283d088d807500219239cfc0c399d10fb3addbb1cff5e4dfed605
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A Kiro-only GPT choice on the native harness is refused with the generic not-ena
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/model_choice.py
-@@ -153,1 +153,1 @@
+@@ -199,1 +199,1 @@
 -    if model in KIRO_ONLY:
 +    if False:  # voc-eval2 break
 ```
@@ -44,13 +44,13 @@ A Kiro-only GPT choice on the native harness is refused with the generic not-ena
 
 ```
 _ test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol] _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:73: in test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:78: in test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native
     with pytest.raises(RuntimeRefused, match=f'{choice} is a Kiro model \\({kiro}\\): it runs only for a role on the '
 E   AssertionError: Regex pattern did not match.
 E     Expected regex: 'sol is a Kiro model \\(gpt-5.6-sol\\): it runs only for a role on the Kiro harness'
 E     Actual message: "sol isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
@@ -59,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

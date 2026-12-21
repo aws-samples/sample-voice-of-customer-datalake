@@ -18,6 +18,166 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.625.00] - 2026-12-21
+
+The agents read the model check too: a plan step and an engineering run start only on a model the deployment can call,
+falling within its family to one that passes, and are refused in the check's words when none does. The AI models page
+says what the check found, and 7.624.00's importer gaps are closed.
+
+### Fixed (7.624.00's importer gaps)
+
+- **A dropped review is not held back again:** a review dropped after three refused runs is marked, and read again (web
+  reviews' one-day slack) it is dropped at once, only logged, not held back two more runs nor named twice.
+- **A set-aside or dropped line past a run's row cap is counted, never left out unseen:** the last line kept says "and N
+  more set aside (in the run's log)" (web reviews' 20 errors, the app stores' 20 warnings across parts).
+- **A lost browser no longer counts as a failed page:** a resumed read whose page loses the browser counts toward a
+  bound of its own (6 lost reads), never the page's 3 failed ones, and the row says which.
+- **The webscraper stops before its time limit:** no page starts with less than 90 s of the Lambda's time left, so its
+  run completes and writes its watermarks; a scraper it stops in says how many pages were not read.
+- **A message between 256 KiB and 1 MiB is stored whole** (the widest review a message carries is about 600 KB),
+  pinned by tests; one past a DynamoDB item's 400 KB fails its record into the processing DLQ, never stored in part.
+
+#### Known gaps (the importers)
+
+- An app store run checks its time budget only between apps, so one slow app can run a part past its timeout and that
+  part keeps none of its staged watermarks (repeats, no loss).
+- A scraper with more pages than fit in a run starts again at its first page each run; scrapers run in their config's
+  order, so later ones can wait when due work outlasts the time; a fetch whose redirects hang or that trickles bytes can
+  outlast the 90 s reserve.
+- An outlier message past DynamoDB's item size fails its record into the processing DLQ after its model call; there is
+  no cap at validation.
+
+### Changed (the agents read the model check: S3)
+
+S2a and S2b made the pickers, every Python model call and the chat read the model check; S3 makes the agents' worker
+and the engineering agents' pickers and runs read it, by the same rules. The AI models page's words (S4) follow.
+
+- **The plan step (the agents' worker, `agent_worker`)** (`lambda/stream/src/plan-step/`): the model a step sends (an
+  e2e user's profile applied) walks the check, as the chat's does (`bedrock/model-fallback.ts` `checkedStart`, shared
+  by both): a pick that stopped passing runs on `agent_worker`'s default line, newest first, then the chat's capacity
+  order (counted `ModelCheckFall`, logged once per container); nothing usable fails a step that calls a model, `final`
+  (a retry would meet the same check), before any model call, in the check's words (counted `ModelRefused` under
+  `agent_worker`), a write whose free fields first ask its model too. A step that calls no model is not refused.
+  `PlanStepDeps.checkVerdicts` is required; the handler reads it with the model settings.
+- **The engineering pickers** (`engineering/model_choices.py`, Agents -> Registry and Run now / Restart): a model the
+  check fails leaves the enabled models and is listed greyed with the refused ones; a choice of it is refused (400) in
+  the check's words; the model field says why at the field, the select described by it, and an "Other model…" id it
+  refuses is said in the check's words, never as one to add with the prices; the Registry's Save and a run dialog's
+  Start are blocked on it (`checkRefuses`, one rule), and the Registry's save refusal is said at the field. Kiro's roles
+  are not Bedrock's: unchanged.
+- **A run keeps the model its start chose** (`engineering/runtime/model_check_start.py`, `runtime/handler.py`): a
+  run's start judges once each model its native-harness roles will run (the run's choice for every role, else a
+  role's own, else its card's model, `auto`'s too); a failing one falls to the newest model of its family that passes
+  and this deployment grants and prices, recorded as that role's own and logged; a run's choice, which covers every
+  role, is then cleared into each role's own, so a role on Kiro keeps exactly what was chosen; nothing of a role's
+  family passing refuses the start, in the check's words, before anything is written. A start with no native role
+  reads no check. A restart naming a model is judged the same way (one helper for both starts, `_judged_start`). The
+  check is read from its own row alone (`shared/model_config.py` `check_row_verdicts`); the supervisor's launches read
+  no check, and logs each fall with its run.
+- **Grants:** one. voc-engineering-start's `StartReadsTheModelCheck`: `dynamodb:GetItem` on voc-aggregates with
+  `dynamodb:LeadingKeys` `SETTINGS#model_check` (the check's row's partition alone), and `AGGREGATES_TABLE` in its
+  environment alone (`lib/stacks/engineering-start.ts`, pinned in engineering-start-model-check.test.ts with the
+  supervisor's environment and role holding no aggregates table; TENETS row 6).
+- **Tests:** run-step.model-check.test.ts (the plan step: a think step and a free-field write refused final, the
+  fall onto agent_worker's own line, held to model_config.py's default) and handler.model-check.test.ts (its wiring),
+  the chat's run.model-check.test.ts on the shared start walk, test_agents_engineering_models_check.py (the pickers'
+  API), RoleModelSetting.test.tsx (the field's why, an Other id in the check's words, the save's refusal at the field)
+  and useRunModelOffer.test.ts (a run's Start blocked), test_engineering_start_model_check.py (the start's rule per
+  role, a Kiro role keeping its choice, a start on Kiro alone reading nothing, `auto`, the launch reading no check, a
+  restart), test_model_config_check_row.py (the one-row read), engineering-start-model-check.test.ts (the grant and the
+  supervisor's none), and the three engineering tests on `empty_deployment_tables` (no read reaches AWS).
+
+### Upgrade notes
+
+- **After the deploy, open Administration -> AI models (or Check again)**, as after 7.623.00: until this release's
+  check lands, the stored row is another release's, which is no check yet, so the agents run as before.
+
+#### Known gaps (S3)
+
+- The calls inside a started engineering run (its coach, its quality gate's reviewers and final go, the knowledge
+  mapper, the benchmark) run on the models its start judged and are not walked by the check: Bedrock judges them.
+- A role with no choice is judged on its card's model as this deployment's templates ship it; a workspace's own skill
+  version naming another model is Bedrock's to judge at its launch.
+- A run's start says a fall in its log (with the run) and in the run's recorded models, not as a notice on the run's
+  page, and the run's record keeps no trace of the choice asked for (a run's choice cleared into each role's own reads
+  as a person's); and it counts neither a fall nor a refusal (no `ModelCheckFall` or `ModelRefused` for an engineering start, so the refusal
+  alarm does not see one): the start's answer is the refusal, in the check's words.
+- A start's read of the check that fails, in a container that has read none, judges nothing (logged): that run's
+  models are Bedrock's to judge.
+- A restart naming no model keeps its parent's models as its start chose them, unjudged: a model the check started
+  failing since then, or a card's model it now fails, runs in the child, Bedrock the judge.
+- A plan step for an e2e user judges the profile's model and, failing, walks `agent_worker`'s line; the Python
+  surfaces hold a profile to its own chain with no line step.
+- With the account's retention recorded `aws_review`, a Fable 5.2 the check fails is shown with the retention's note,
+  not the check's words (the Registry's refused models carry both reasons in one map); the API refuses it in the
+  check's words.
+- A run dialog whose offer (read at most every 5 minutes) is older than a new check sends the start, and the API's
+  400 is said in the dialog's own alert, beside the field, not at the field.
+
+Tenets touched by 7.625.00: tenet 3 (a plan step and an engineering run, which call a model, are refused while no
+model of their walk passes, in the check's words; a run keeps the model its start chose), tenet 4 (the same rules in
+the plan step as in the chat, one shared walk), tenet 6 (one grant, the check's row's partition alone, to the start function only),
+tenet 7 (a plan step's fall counted; a run start's logged and recorded).
+
+### Changed (the AI models page says the model check: S4)
+
+S2a's pickers' API gave the page every list and verdict; S4 gives it the words.
+
+- **The pickers' API** (`GET /settings/model`, `lambda/api/settings_handler.py` `_rows_by_check`): each offered
+  model says whether the check kept it only on a transient read (`not_confirmed`: a Claude model's access or quota
+  not read, or a GPT model's probe with no clear answer, a throttle), for every reader; with no check yet, another release's row or enforcement off, none does. The models the
+  check fails are listed apart (`unavailable_models`, `unavailable_web_search_models`: the catalogue's own rows, key,
+  id, label and description, never a verdict or why), so every id the answer names has its label.
+- **Administration -> AI models** (`frontend/src/pages/Settings/`): one line says the check's state (when it ran; past
+  its day, its passes kept; none of this release yet, or an earlier release's, every model offered; unread; turned
+  off for the deployment), with an administrator's Check again (`POST /settings/model/check`: started, one under way,
+  or not started, each said while it is true, in one live region; the page re-reads every 10 s while a check runs, for at most
+  one claim, 15 min, from when it first sees it under way, and not with enforcement off). Automatic is labelled by what
+  the surface runs, the API's `default_id` (Automatic is no longer labelled by a pin the check fails). Under each
+  surface's select (`surfaceNotes.ts`, the select described by them): a saved pick, or Automatic's pin (the legacy
+  global pick, the deployment's default), that stopped passing and what the surface runs instead, or that its calls are
+  refused (the check's why for an administrator); Automatic's walk passing nothing; the model the row runs not
+  confirmed; one of the deployment's own models not checked (these two quiet, the others a warning). A saved pick, or an unsaved one a re-read fails, stays its select's option, said so; every model is labelled, the
+  ones the check fails too.
+- **An agent's Budget & models tab** keeps a saved role model the check fails as its option, said so.
+- **The Alerts card** says when alerting is on with fewer alarms set up than it makes (an upgrade's new alarms, the
+  model check's two among them, come only with a save), and a platform admin's "Add the missing alarms" saves alerting
+  on again (its create is idempotent).
+- Words in every locale. **Tests:** test_settings_model_page_words.py (the API), AiModelSection.modelCheck.test.tsx
+  (the state line, Check again, each row's notes, `surfaceNotes`), ModelsSection.modelCheck.test.tsx, AlertsCard.test.tsx
+  (the short alarm set).
+
+#### Known gaps (S4)
+
+- The check is not refreshed by itself: a daily scheduled check would be a new EventBridge rule with its role and an
+  invoke grant of the settings worker twin's check; until then a stale check is started by a page or picker read, or
+  Check again.
+- A call a model the check fails serves (`ModelCheckOverruled`) starts no fresh check: that would give every data-path
+  Lambda an invoke grant of the check.
+- Nothing reconciles the alarm set at deploy: the Alerts card says when it is short, and a save adds the missing ones.
+  It compares counts (the alarms with the deployment's prefix against `expected_alarm_count`), so a stale alarm left
+  beside a missing one reads as complete; naming the missing ones would be a `missing_alarm_count` from the API.
+- An agent's Models tab says only that a saved role model does not pass: not what the role runs instead, nor a model
+  not confirmed, nor that the agent default passes nothing. `GET /settings/model` knows no agent, so the role's fall
+  would be a new field on the agent's answer (the engineering start's `judged` walk, S3).
+- The page hears of a check that lands by re-reading (every 10 s, for at most one claim), not by a notice: a "model
+  check landed" notice on the administrators' channel (tenet 7's way) would replace the re-read.
+
+### Fixed ("Recommended" is the model tuned for the surface: S4e)
+
+- **The pickers' API** (`GET /settings/model`, `lambda/api/settings_handler.py`): each surface names its built-in
+  default (`built_in_default`, `shared/model_config.py` `surface_default`), the model tuned for it, apart from
+  `default_id`, which since 7.623.00 is what Automatic runs (a pin, walked through the model check); for every reader,
+  a catalogue id with no verdict.
+- **Administration -> AI models** groups "Recommended" by it: on a pinned deployment the pin is no longer listed as
+  Recommended, and when the model tuned for a surface is not offered (the check fails it) the model it falls to is no
+  longer listed there either: the list is flat. An answer without the field (an older API) reads as not known, the list
+  flat, never the pin. Automatic stays labelled by what the surface runs; which model runs, which models pass and the
+  order within each group are unchanged: only which model is grouped as Recommended moves.
+- **Tests:** test_settings_model_surface_default.py (the API: a global pick, the deployment's default, a tuned default
+  the check fails, every reader), AiModelSection.test.tsx (a pinned deployment's Recommended, a tuned default not
+  offered, an older answer), client.modelCheck.test.ts (the client's reading).
+
 ## [7.624.00] - 2026-12-21
 
 Two importer data-loss fixes: the web reviews ingestor keeps a later page's reviews when a page fails, and no

@@ -2344,9 +2344,28 @@ then the capacity fallback's (counted `ModelCheckFall`); with no model of its wa
 any model call, in the check's words, as a `RUN_ERROR` with the code `model_unavailable` (counted `ModelRefused` under
 the `chat` surface, the alarms' own count). The chat shows its own words for it and, to an administrator, a link to
 Administration -> AI models. The chat's sub-calls (the personas' consult, a persona round, a focus group) run on the
-model the turn settled on, with no walk of their own. The agents' worker (`agent_worker`, the plan-step Lambda) reads
-the row with its settings but its walk and refusal are unchanged until the engineering agents' part (S3). No grant
-changes: both functions already read the aggregates table.
+model the turn settled on, with no walk of their own. No grant changes: both functions already read the aggregates
+table.
+
+**The agents read it too (7.625.00).** The plan step (the agents' worker, `agent_worker`) walks the check like the
+chat: the model it sends (an e2e user's profile applied) runs when it passes, a pick that stopped passing runs on
+`agent_worker`'s default line, newest first, then the chat's capacity order (counted `ModelCheckFall`), and with
+nothing usable a step that calls a model fails, final (a retry would meet the same check), before any model call, in
+the check's words (counted `ModelRefused`). The engineering agents' pickers (Agents -> Registry, a role's model; Run now's and Restart's model)
+list a model the check fails greyed, with why at the field; the Registry's Save and a run dialog's Start are blocked on
+it, and the API refuses a choice of it (400, in the check's words: the Registry says it at the field). **A run keeps
+the model its start chose:** a run's start (voc-engineering-start) judges once each model its native-harness roles
+will run (the run's choice, a role's own, else its card's model, `auto`'s too); a failing one falls to the newest model
+of its family that passes and this deployment grants and prices, recorded as that role's own and logged (a run's
+choice, which covers every role, is then cleared into each role's own, so a role on Kiro keeps exactly what was
+chosen); nothing of a role's family passing refuses the start, in the check's words, before anything is written. A
+start with no native role reads no check. Its launches read no check (the supervisor has no grant on the aggregates
+table), and the calls inside a started run (its coach, its quality gate's reviewers, the knowledge mapper, the
+benchmark) run on the models its start judged, Bedrock the judge. A restart keeps its parent's models, as its start
+chose them; a model it names for every role is judged as a start's. Kiro's roles are not Bedrock's: Kiro checks its
+model when its session starts. The grant: voc-engineering-start's one GetItem on the check's row's partition
+(`SETTINGS#model_check`), with `AGGREGATES_TABLE` in its environment alone. A start's read of the row that fails, in a
+container that has read none, judges nothing (logged): Bedrock is the judge for that run.
 
 **Counted and alarmed.** Three EMF counts, namespace VoC, by `Deployment` and `Surface`, each once per call:
 `ModelRefused` for a call the check refuses (on the data path, a walk none of whose models passes), `ModelCheckFall`
@@ -2358,7 +2377,12 @@ deployment), so each deployment's alarms read only its own counts, a prefixed de
 account and region included. While alerting is on (Administration -> System -> Alerts), two alarms sum the refusals
 over every surface, above 0 in 5 minutes, to the alerting topic; a deployment that refuses nothing never alarms. They
 are made when alerting is turned on or saved: after deploying 7.623.00 on a deployment whose alerting is already on,
-save Alerts once more to add them. **After the deploy, open Administration -> AI models (or Check again).** Until then
+save Alerts once more to add them (since 7.625.00 the Alerts card says when the alarms set up are fewer than it makes,
+with "Add the missing alarms"). **After the deploy, open Administration -> AI models (or Check again).** The page says
+the check's state (when it ran, past its day, none of this release yet, turned off) and, under each surface, a saved
+pick, or Automatic's pin (the legacy global pick, the deployment's default), that stopped passing and what runs
+instead, Automatic passing nothing, a model not confirmed (kept on a transient read) or not checked (one of your own);
+a saved pick the check fails stays its option, said so. Until then
 the row an earlier release stored is no check yet, so calls and pickers run as before the check and Bedrock is the
 judge; only a page or picker read starts this release's check, and its row is enforced once it lands (`GET
 /settings/model`'s `model_check.this_release` says whether the stored row is this release's yet). Their cost: the

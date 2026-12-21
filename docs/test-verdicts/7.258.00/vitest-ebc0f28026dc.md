@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > create_workflow from a workspace other than default before the flip: refused, final, nothing sent
-digest: b348267fb5eb8dc0651b0f24e821970d58ed8d1598dd003f0964786a4d340267
+digest: 22a74ccbf941fd0bf5767ea7780832ca1a206ba174f84e546f3ca777ed0b9a7e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -76,7 +76,7 @@ AssertionError: expected { …(3) } to strictly equal { …(3) }
 +   "routes": [
 +     "POST /workflows",
 +   ],
- ❯ src/plan-step/deployment-shared.test.ts:85:67
+ ❯ src/plan-step/deployment-shared.test.ts:86:67
 ```
 
 The failure is the test's own expectation, shown above.
@@ -86,7 +86,7 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_workflow from a workspace other than default before the flip: refused, final, nothing sent 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_workflow from a workspace other than default before the flip: refused, final, nothing sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
@@ -113,4 +113,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.258.00, taken for voc-eval/220 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -45,6 +45,7 @@ function harness(answers: ConverseCommandOutput[]): { deps: PlanStepDeps; comman
       invoke: () => Promise.reject(new Error('a choosing step writes nothing')),
       lookupStoreApp: () => Promise.reject(new Error('a choosing step looks up no app')),
       resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
+      checkVerdicts: () => Promise.resolve(undefined),
     },
   };
 }

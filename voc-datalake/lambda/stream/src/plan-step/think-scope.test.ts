@@ -2,6 +2,7 @@ import type { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { describe, expect, it } from 'vitest';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { fakeContext, fakeDeps } from '../assistant/tools/test-fixtures.js';
+import { stepDefaults } from './example-run-fixtures.js';
 import { runThinkStep } from './think.js';
 
 describe('think steps and category names (owner rule 2026-10-21)', () => {
@@ -14,8 +15,7 @@ describe('think steps and category names (owner rule 2026-10-21)', () => {
         commands.push(command);
         return Promise.resolve({ output: { message: { role: 'assistant', content: [{ text: 'Done.' }] } }, stopReason: 'end_turn', $metadata: {}, metrics: undefined, usage: undefined });
       },
-      resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
-      lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
+      ...stepDefaults(),
     }, {
       step: { id: 's1', pack: 'core', kind: 'think', title: 'Summarise', think: { brief: 'Summarise the complaints.' } },
       ctx: fakeContext(), context: '', modelId: 'global.anthropic.claude-sonnet-5-5',

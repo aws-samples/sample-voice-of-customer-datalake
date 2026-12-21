@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/frontend/src/pages/Agents/useRunModelOffer.test.ts::useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00)
-digest: 0bdb3061bcd4122dd9895f9f66746a28b88150882f3962528dd9ab1af13f03b9
+digest: a93b9b86b2c12decc3de441e80e7687f2ca68fd7d8642b69cb20140c7ff780ba
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ On Kiro the start is blocked for an Other id that does not name Fable and let th
 ```diff
 --- a/voc-datalake/frontend/src/pages/Agents/useRunModelOffer.ts
 +++ b/voc-datalake/frontend/src/pages/Agents/useRunModelOffer.ts
-@@ -33,1 +33,1 @@
+@@ -34,1 +34,1 @@
 -  const fableOnKiro = offer.harness === 'kiro' && draft.pick === 'other' && namesFable(draft.other)
 +  const fableOnKiro = offer.harness === 'kiro' && draft.pick === 'other' && !namesFable(draft.other)  // voc-eval2 break
 ```
@@ -43,11 +43,11 @@ On Kiro the start is blocked for an Other id that does not name Fable and let th
 ## Red
 
 ```
- ❯ src/pages/Agents/useRunModelOffer.test.ts (4 tests | 1 failed | 3 skipped) 17ms
-   ❯ useRunModelOffer (4)
-     × blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 14ms
+ ❯ src/pages/Agents/useRunModelOffer.test.ts (5 tests | 1 failed | 4 skipped) 8ms
+   ❯ useRunModelOffer (5)
+     × blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 6ms
  Test Files  1 failed (1)
-      Tests  1 failed | 3 skipped (4)
+      Tests  1 failed | 4 skipped (5)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00)
 AssertionError: expected [ false, true ] to strictly equal [ true, false ]
@@ -55,7 +55,7 @@ AssertionError: expected [ false, true ] to strictly equal [ true, false ]
 + Received
 -   true,
 +   true,
- ❯ src/pages/Agents/useRunModelOffer.test.ts:40:8
+ ❯ src/pages/Agents/useRunModelOffer.test.ts:41:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -65,21 +65,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 7ms
+ ✓ src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ```
  ✓ src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 8ms
+ ✓ src/pages/Agents/useRunModelOffer.test.ts > useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00) 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+      Tests  1 passed | 4 skipped (5)
 ```
 
 ## Reasons
@@ -92,4 +92,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

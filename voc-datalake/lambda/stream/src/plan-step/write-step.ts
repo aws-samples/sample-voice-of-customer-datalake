@@ -32,6 +32,7 @@ import { missingStoreAppRefusal } from '../assistant/tools/client/store-app-chec
 import { describeToolError, isAssistantToolError } from '../assistant/tools/errors.js';
 import type { CallerClaims, ClientToolDefinition } from '../assistant/types.js';
 import { isRecord } from '../lib/is-record.js';
+import { NoModelAvailableError } from '../assistant/runtime/errors.js';
 import { failed, finalFailure, type PendingWrite, type PlanStepEvent, type PlanStepResult } from './event.js';
 import type { PlanStepDeps } from './deps.js';
 import { sharedAutomationRefusal } from './deployment-shared.js';
@@ -193,6 +194,9 @@ export async function runWriteStep(deps: PlanStepDeps, c: WriteContext): Promise
     return await decide(deps, c, tool);
   } catch (error) {
     if (error instanceof WriteRequestError) return finalFailure(`The write could not be built: ${error.message}`);
+    // (the model check refused the step's model, asked first by its free fields: run-step.ts fails it final, in the
+    // check's words, as a think step's)
+    if (error instanceof NoModelAvailableError) throw error;
     return failed(describeToolError(error));
   }
 }

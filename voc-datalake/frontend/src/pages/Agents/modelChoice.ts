@@ -142,12 +142,30 @@ export function otherModelsOn(enabled: readonly string[], current: string): stri
 /** Why a form's other id cannot be saved: none typed, off its shape, or (native) a model this deployment does not
  * enable; null when it can, or when the pick is not "Other model…". */
 export type ModelIssue = 'empty' | 'format' | 'notEnabled'
-export function modelIssue(draft: ModelDraft, enabled: readonly string[] | null = null): ModelIssue | null {
+
+/** ``refused``: the models held back (the Registry's `bedrock_refused`): an id the model check refuses there is no
+ *  grant issue (its why is the check's, `checkRefuses`); the held Fable stays not enabled. */
+export function modelIssue(draft: ModelDraft, enabled: readonly string[] | null = null,
+  refused: Readonly<Record<string, string>> = {}): ModelIssue | null {
   if (draft.pick !== 'other') return null
   const id = draft.other.trim()
   if (id === '') return 'empty'
   if (!isModelId(id)) return 'format'
-  return enabled !== null && !isNamedChoice(id) && !enabled.includes(id) ? 'notEnabled' : null
+  const checkRefused = id !== BEDROCK_MODELS.fable && Object.hasOwn(refused, id)
+  return enabled !== null && !isNamedChoice(id) && !enabled.includes(id) && !checkRefused ? 'notEnabled' : null
+}
+
+/** The Bedrock model a draft names on a native role (a named Bedrock choice's, or "Other model…"'s id), if any. */
+export function draftModel(draft: ModelDraft): string | null {
+  if (draft.pick === 'other') return draft.other.trim() || null
+  return isNamedChoice(draft.pick) && isBedrockChoice(draft.pick) ? BEDROCK_MODELS[draft.pick] : null
+}
+
+/** Whether the model check refuses the draft's model here: the Registry's `bedrock_refused` holds it, on a role that
+ *  may run on the native harness; never the held Fable, whose note (`HeldNote`) says its own why. */
+export function checkRefuses(draft: ModelDraft, harness: RunHarness, refused: Readonly<Record<string, string>>): boolean {
+  const model = draftModel(draft)
+  return harness !== 'kiro' && model !== null && model !== BEDROCK_MODELS.fable && Object.hasOwn(refused, model)
 }
 
 /** A Claude model's Bedrock id (its family, major and minor version), as the backend's `kiro_pin.py` reads one. */

@@ -16,7 +16,8 @@ import { useId } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import {
-  BEDROCK_MODELS, KIRO_MODELS, choicesOn, isBedrockChoice, isKiroChoice, isNamedChoice, modelIssue, notOffered,
+  BEDROCK_MODELS, KIRO_MODELS, checkRefuses, choicesOn, draftModel, isBedrockChoice, isKiroChoice, isNamedChoice,
+  modelIssue, notOffered,
   otherModelsOn,
 } from './modelChoice'
 import { useModelChoiceText } from './modelChoiceText'
@@ -44,6 +45,8 @@ interface Props {
   /** (7.607.00) A run's field: a named pick its harness does not offer is said to be refused (`notOffered`); the
    *  Registry's shows a saved one as it is. */
   readonly refuseUnoffered?: boolean
+  /** The server's refusal of the field's save or start, in its words: said at the field, the select described by it. */
+  readonly error?: string | null
 }
 
 /** A Kiro role's billing line: its credits at the deployment's price, counted by the cost cap. */
@@ -70,11 +73,11 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
 
 /** A native role's other model: one of the Bedrock models this deployment enables beyond the named three (a choice
  * saved earlier that is none of them is shown, said not to be enabled). */
-function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice' | 'refuseUnoffered' | 'refused' | 'retentionMode'>>) {
+function EnabledModel({ draft, onChange, enabled, refused = {}, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'harness' | 'creditPrice' | 'refuseUnoffered' | 'retentionMode' | 'error'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   const models = otherModelsOn(enabled ?? [], draft.other)
-  const issue = modelIssue(draft, enabled ?? [])
+  const issue = modelIssue(draft, enabled ?? [], refused)
   if (models.length === 0) return <p className="text-[12px] text-muted">{t('modelChoice.other.noneEnabled')}</p>
   return (
     <div className="space-y-1">
@@ -94,12 +97,12 @@ function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Prop
   )
 }
 
-function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice' | 'refuseUnoffered' | 'refused' | 'retentionMode'>>) {
+function OtherModel({ draft, onChange, harness, enabled, refused, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice' | 'refuseUnoffered' | 'retentionMode' | 'error'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
   // (7.607.00: a run on both harnesses too: an id the native roles are not enabled for is refused at its start)
   if (harness === 'native' || harness === 'mixed') {
-    return <EnabledModel draft={draft} onChange={onChange} enabled={enabled} disabled={disabled} />
+    return <EnabledModel draft={draft} onChange={onChange} enabled={enabled} refused={refused} disabled={disabled} />
   }
   const issue = modelIssue(draft)
   // (an id not typed yet is not marked invalid: it only holds the save or the start)
@@ -151,10 +154,19 @@ function ordered(picks: readonly ModelPick[], held: readonly ModelPick[]): { pic
   return [...open(picks.slice(0, at)), ...held.map((pick) => ({ pick, held: true })), ...open(picks.slice(at))]
 }
 
-/** The select's description: the pick's note and the held pick's why, whichever are shown. */
-function describedBy(id: string, note: string | null, holds: boolean): string | undefined {
-  const parts = [...(note === null ? [] : [`${id}-note`]), ...(holds ? [`${id}-held`] : [])]
+/** The select's description: the pick's note, the held pick's why, the model check's and the server's refusal,
+ *  whichever are shown. */
+function describedBy(id: string, note: string | null, holds: boolean, refusal: { check: boolean; error: boolean }):
+  string | undefined {
+  const parts = [...(note === null ? [] : [`${id}-note`]), ...(holds ? [`${id}-held`] : []),
+    ...(refusal.check ? [`${id}-check`] : []), ...(refusal.error ? [`${id}-error`] : [])]
   return parts.length === 0 ? undefined : parts.join(' ')
+}
+
+/** The select's accessible state: invalid while the model check or the server refuses it, described by its notes. */
+function selectAria(id: string, note: string | null, holds: boolean, refusal: { check: boolean; error: boolean }) {
+  return { 'aria-invalid': refusal.check || refusal.error ? true : undefined,
+    'aria-describedby': describedBy(id, note, holds, refusal) }
 }
 
 /** Why Fable is held, with the mode the deployment recorded (one sentence: Fable is the only one). The why shown is
@@ -172,8 +184,27 @@ function HeldNote({ id, holds, mode, blocks }: Readonly<{
   )
 }
 
+/** The field's refusals, each said at the field: the model check's of the draft's model, the server's of its save or
+ *  start (its alert), and a run's pick its harness does not offer. */
+function RefusalNotes({ id, draft, checkFails, error, notOfferedText }: Readonly<{
+  id: string; draft: ModelDraft; checkFails: boolean; error: string | null | undefined; notOfferedText: string | null
+}>) {
+  const { t } = useTranslation('agents')
+  return (
+    <>
+      {checkFails && (
+        <p id={`${id}-check`} className="text-[12px] text-danger">
+          {t('modelChoice.issues.checkFails', { model: draftModel(draft) ?? '' })}
+        </p>
+      )}
+      {Boolean(error) && <p id={`${id}-error`} role="alert" className="text-[12px] text-danger">{error}</p>}
+      {notOfferedText !== null && <p role="alert" className="text-[12px] text-danger">{notOfferedText}</p>}
+    </>
+  )
+}
+
 export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness, enabled = null, creditPrice = null,
-  disabled = false, refuseUnoffered = false, refused: withheld = {}, retentionMode }: Props) {
+  disabled = false, refuseUnoffered = false, refused: withheld = {}, retentionMode, error }: Props) {
   const { t } = useTranslation('agents')
   const id = useId()
   const note = usePickNote(draft.pick, harness)
@@ -182,6 +213,7 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
   const refused = refuseUnoffered && saysNotOffered(draft.pick, harness, enabled, holds)
   const blocked = heldRunPick(refuseUnoffered, holds, draft.pick)
   const held = heldPicks(holds, picks)
+  const checkFails = checkRefuses(draft, harness, withheld)
   const optionText = (pick: ModelPick): string => {
     if (pick === '') return defaultLabel
     return isNamedChoice(pick) ? t(`modelChoice.options.${pick}`) : t('modelChoice.options.other')
@@ -191,7 +223,7 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
       <div className="space-y-1">
         <label htmlFor={id} className="block text-[12px] font-medium text-muted">{label}</label>
         <select id={id} className="select w-full" value={draft.pick} disabled={disabled}
-          aria-describedby={describedBy(id, note, holds)}
+          {...selectAria(id, note, holds, { check: checkFails, error: Boolean(error) })}
           onChange={(event) => {
             const pick = picks.find((value) => value === event.target.value) ?? ''
             onChange({ pick, other: pick === 'other' ? draft.other : '' })
@@ -203,14 +235,11 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
         </select>
         {note !== null && <p id={`${id}-note`} className="text-[12px] text-muted">{note}</p>}
         <HeldNote id={id} holds={holds} mode={retentionMode} blocks={blocked} />
-        {refused && (
-          <p role="alert" className="text-[12px] text-danger">
-            {t('modelChoice.issues.notOffered', { model: optionText(draft.pick) })}
-          </p>
-        )}
+        <RefusalNotes id={id} draft={draft} checkFails={checkFails} error={error}
+          notOfferedText={refused ? t('modelChoice.issues.notOffered', { model: optionText(draft.pick) }) : null} />
       </div>
       {draft.pick === 'other' && (
-        <OtherModel draft={draft} onChange={onChange} harness={harness} enabled={enabled} disabled={disabled} />
+        <OtherModel draft={draft} onChange={onChange} harness={harness} enabled={enabled} refused={withheld} disabled={disabled} />
       )}
       {harness === 'kiro' && creditPrice !== null && <KiroCredits price={creditPrice} />}
     </div>

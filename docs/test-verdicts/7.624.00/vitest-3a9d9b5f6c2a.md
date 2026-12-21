@@ -1,12 +1,12 @@
 ---
 item: 7.624.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.model-check.test.ts::runAssistant — the model check > runs a pick that stopped passing on the chat default's line, newest first, counted as a fall
-digest: 53ee289bf997f37d0b8a986f99c4724c04e3599cf20d99f22221cf592f09c068
+digest: 2258b5c4b2f6e38a1df59fdef55b0d9644f5b1f2bd7be7571ea5f6f948e9e9b6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The run's context event names the pick the check failed, not the model the walk 
 ```diff
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
-@@ -347,1 +347,1 @@
+@@ -341,1 +341,1 @@
 -  emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
 +  emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(asked), webSearch }));
 ```
@@ -43,9 +43,9 @@ The run's context event names the pick the check failed, not the model the walk 
 ## Red
 
 ```
- ❯ src/assistant/runtime/run.model-check.test.ts (9 tests | 1 failed | 8 skipped) 16ms
+ ❯ src/assistant/runtime/run.model-check.test.ts (9 tests | 1 failed | 8 skipped) 17ms
    ❯ runAssistant — the model check (9)
-     × runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 15ms
+     × runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 16ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -55,7 +55,7 @@ AssertionError: expected [ …(3) ] to strictly equal [ …(3) ]
 + Received
 -   "global.anthropic.claude-sonnet-5",
 +   "global.anthropic.claude-sonnet-5-5",
- ❯ src/assistant/runtime/run.model-check.test.ts:95:8
+ ❯ src/assistant/runtime/run.model-check.test.ts:83:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -65,7 +65,7 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/runtime/run.model-check.test.ts > runAssistant — the model check > runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 11ms
+ ✓ src/assistant/runtime/run.model-check.test.ts > runAssistant — the model check > runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 12ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -77,7 +77,7 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 
 ```
- ✓ src/assistant/runtime/run.model-check.test.ts > runAssistant — the model check > runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 11ms
+ ✓ src/assistant/runtime/run.model-check.test.ts > runAssistant — the model check > runs a pick that stopped passing on the chat default's line, newest first, counted as a fall 13ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -92,3 +92,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -19,6 +19,7 @@ from _shared import app_reviews_parts as parts
 from _shared.app_reviews_config import parse_int
 from _shared.app_reviews_health import StorefrontTally, check_review_drop
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.set_aside_lines import set_aside_left_out
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -277,6 +278,8 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         # part's budget (none until run_for_event hands it the Lambda context) and
         # the apps left for the next part when the budget ran out.
         self.carried = parts.Carried()
+        #: This part's items set aside past ``MAX_RUN_WARNINGS``: counted, with the earlier parts', on the row.
+        self.set_aside_unlisted = 0
         self.budget = parts.RunBudget()
         self.pending_apps: list[AppT] = []
 
@@ -294,8 +297,12 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
 
     def report_set_aside(self, line: str) -> None:
         """An item SQS refused as malformed and the base set aside (7.624.00): a run warning, so a later part's
-        completed row carries it with every part's."""
-        self.record_run_warning(line)
+        completed row carries it with every part's. Past ``MAX_RUN_WARNINGS`` it is counted, and the completed row's
+        last line says how many (``set_aside_lines.listed``)."""
+        if len(self.run_warnings) < MAX_RUN_WARNINGS:
+            self.record_run_warning(line)
+        else:
+            self.set_aside_unlisted += 1
 
     def new_tally(self, app: AppT) -> StorefrontTally:
         """An empty storefront tally for one collection of *app*."""
@@ -315,16 +322,21 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             return
         warnings = [*self.carried.warnings, *self.run_warnings]
         super()._update_source_run_status(
-            parts.run_row_updates(updates, self.carried, warnings, MAX_RUN_WARNINGS)
+            parts.run_row_updates(updates, self.carried, warnings, MAX_RUN_WARNINGS,
+                                  self.carried.set_aside_unlisted + self.set_aside_unlisted)
         )
 
     def _continue_in_next_part(self, items_this_part: int) -> None:
         """Hand ``pending_apps`` to the next part; a failed hand-off ends the run as ``error``."""
         total = self.carried.items_found + items_this_part
-        warnings = [*self.carried.warnings, *self.run_warnings][: MAX_RUN_WARNINGS - 1]
+        every = [*self.carried.warnings, *self.run_warnings]
+        warnings = every[: MAX_RUN_WARNINGS - 1]
+        # (the set-aside lines the hand-off cuts are counted on, with the ones no part could list)
+        unlisted = self.carried.set_aside_unlisted + self.set_aside_unlisted + set_aside_left_out(every[len(warnings):])
         apps = [(self.app_identifier(app), app.name) for app in self.pending_apps]
         event = parts.continuation_event(scope=self.scope, execution_id=self.execution_id, apps=apps,
-                                         items_found=total, warnings=warnings, part=self.carried.part + 1)
+                                         items_found=total, warnings=warnings, part=self.carried.part + 1,
+                                         set_aside_unlisted=unlisted)
         super()._update_source_run_status({"items_found": total})
         try:
             parts.start_next_part(event)

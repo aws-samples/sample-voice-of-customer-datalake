@@ -11,6 +11,7 @@ import { currentAttribution, resetAttribution } from '../lib/usage-meter.js';
 import type { PlanStepDeps } from './deps.js';
 import { MAX_FREE_FIELD_CHARS, cleanFreeText } from './free-fields.js';
 import { matchesDefinition } from './matching.js';
+import { stepDefaults } from './example-run-fixtures.js';
 import { runPlanStep } from './run-step.js';
 import { thinkTools } from './think.js';
 
@@ -48,8 +49,7 @@ function harness(routes: Record<string, unknown> = {}, answers: ConverseCommandO
         const next = queue.shift();
         return next === undefined ? Promise.reject(new Error('no answer queued')) : Promise.resolve(next);
       },
-      resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
-      lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
+      ...stepDefaults(),
     },
   };
 }

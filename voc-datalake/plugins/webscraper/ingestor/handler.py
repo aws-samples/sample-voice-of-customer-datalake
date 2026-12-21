@@ -8,7 +8,9 @@ import re
 import secrets
 import time
 from collections.abc import Generator
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any, Final
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -35,6 +37,27 @@ _jitter = secrets.SystemRandom()
 WORD_STAR_RATINGS = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5}
 # `frequency_minutes` value the Scrapers UI shows as 'Manual only'.
 MANUAL_ONLY_FREQUENCY = 0
+
+#: The ingestor's Lambda timeout (manifest.json), the deadline when the handler is given no context.
+DEFAULT_TIMEOUT_SECONDS: Final = 300
+#: The time a run keeps back: no page is started with less left, so the run ends itself, its items sent and its
+#: watermarks written, before the Lambda's time limit does. A page that hangs takes about 51 s (``fetch_public_url``'s
+#: 3 tries of 15 s and 6 s of backoff), its delay 5 s more, and the run's last sends and writes the rest. A fetch whose
+#: every redirect hangs, or a server that trickles its bytes, can still outlast it: its run ends as before 7.625.00.
+RESERVE_SECONDS: Final = 90
+#: The run's clock (``time.monotonic``, bound here: a test that replaces the module's ``time`` for its sleeps keeps it).
+_clock = time.monotonic
+
+
+@dataclass
+class _PagesRead:
+    """What one scraper's pages gave (``_scrape_urls``): its items and pages, their errors, and the page the run's
+    time ran out before (``None``: every page was started)."""
+
+    items: int = 0
+    pages: int = 0
+    errors: list[str] = field(default_factory=list)
+    stopped_at: int | None = None
 
 
 def _scraper_defaults(config: dict) -> dict:
@@ -68,10 +91,13 @@ def _jsonld_created_at(date_published: object) -> object:
 class WebScraperIngestor(BaseIngestor):
     """Configurable web scraper for extracting feedback from websites."""
 
-    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None, target_scraper_id: str | None = None):
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None,
+                 target_scraper_id: str | None = None, *, deadline: float | None = None):
         # execution_id → BaseIngestor manual-run cache clear (#141/#215).
         super().__init__(scope, execution_id=execution_id)
         self.target_scraper_id = target_scraper_id
+        #: When the Lambda's time ends (``_clock``): the run stops starting pages ``RESERVE_SECONDS`` before.
+        self._deadline = deadline if deadline is not None else _clock() + DEFAULT_TIMEOUT_SECONDS
         self.scraper_configs = self._load_scraper_configs()
         self.headers = {
             'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -426,8 +452,48 @@ class WebScraperIngestor(BaseIngestor):
 
         return datetime.now(UTC) >= next_run
 
+    def _has_time(self) -> bool:
+        """Whether a page may still be started (``RESERVE_SECONDS`` before the deadline)."""
+        return self._deadline - _clock() >= RESERVE_SECONDS
+
+    def _scrape_urls(self, config: dict, scraper_id: str, urls: list[str]) -> Generator[dict, None, _PagesRead]:
+        """The items of *config*'s pages, each page's progress on its run row and a delay after it, until the run's
+        time is up (``_has_time``; its first page is always started); returns what they gave."""
+        read = _PagesRead()
+        for index, url in enumerate(urls):
+            if index and not self._has_time():
+                read.stopped_at = index
+                break
+            try:
+                items_before_page = read.items
+                for item in self._scrape_page(config, url):
+                    read.items += 1
+                    yield item
+                read.pages += 1
+
+                if read.items == items_before_page:
+                    logger.info(f"No items found on {url}")
+
+                self._update_run_status(scraper_id, {
+                    'pages_scraped': read.pages,
+                    'items_found': read.items,
+                    'current_url': url
+                })
+
+                # Rate limit: randomized delay between pages to avoid bot detection
+                time.sleep(_jitter.uniform(2.0, 5.0))
+            except Exception as e:
+                error_msg = _run_error_text(url, e)
+                logger.exception(error_msg)
+                read.errors.append(error_msg)
+        return read
+
     def fetch_new_items(self) -> Generator[dict, None, None]:
-        """Fetch new items from all configured scrapers."""
+        """Fetch new items from all configured scrapers, until the run's time is up (``_has_time``).
+
+        Out of time, the run ends itself, so its items are sent and its watermarks written (since 7.624.00 they are
+        written only by a run that completes). A scraper it stopped in keeps its last run, its pages left named on its
+        row (its next due run reads from its first page); the scrapers after it wait for the next run."""
         if not self.scraper_configs:
             logger.warning("No webscraper configurations found")
             if self.execution_id and self.target_scraper_id:
@@ -446,48 +512,36 @@ class WebScraperIngestor(BaseIngestor):
                 logger.info(f"Skipping scraper {scraper_name} - not due yet")
                 continue
 
+            if not self._has_time():
+                logger.warning(f"Out of time before scraper {scraper_name}: it and the ones after it wait for the "
+                               "next run")
+                metrics.add_metric(name="ScraperRunOutOfTime", unit="Count", value=1)
+                break
+
             logger.info(f"Running scraper: {scraper_name}")
             urls = self._get_urls_to_scrape(config)
-            items_found = 0
-            pages_scraped = 0
-            errors = []
-
-            for url in urls:
-                try:
-                    items_before_page = items_found
-                    for item in self._scrape_page(config, url):
-                        items_found += 1
-                        yield item
-                    pages_scraped += 1
-
-                    if items_found == items_before_page:
-                        logger.info(f"No items found on {url}")
-
-                    self._update_run_status(scraper_id, {
-                        'pages_scraped': pages_scraped,
-                        'items_found': items_found,
-                        'current_url': url
-                    })
-
-                    # Rate limit: randomized delay between pages to avoid bot detection
-                    time.sleep(_jitter.uniform(2.0, 5.0))
-                except Exception as e:
-                    error_msg = _run_error_text(url, e)
-                    logger.exception(error_msg)
-                    errors.append(error_msg)
+            read = yield from self._scrape_urls(config, scraper_id, urls)
+            errors = read.errors
+            if read.stopped_at is not None:
+                errors.append(f'stopped before the time limit: {len(urls) - read.stopped_at} of {len(urls)} pages not '
+                              'read in this run (its next run starts again at its first page)')
+                metrics.add_metric(name="ScraperRunOutOfTime", unit="Count", value=1)
 
             self.set_watermark(f'scraper_{scraper_id}_last_run', now_iso())
 
             self._update_run_status(scraper_id, {
                 'status': 'completed' if not errors else 'completed_with_errors',
                 'completed_at': now_iso(),
-                'pages_scraped': pages_scraped,
-                'items_found': items_found,
+                'pages_scraped': read.pages,
+                'items_found': read.items,
                 'errors': errors
             })
 
-            metrics.add_metric(name=f"Scraper_{scraper_id}_Items", unit="Count", value=items_found)
-            logger.info(f"Scraper {scraper_name} found {items_found} items from {pages_scraped} pages")
+            metrics.add_metric(name=f"Scraper_{scraper_id}_Items", unit="Count", value=read.items)
+            logger.info(f"Scraper {scraper_name} found {read.items} items from {read.pages} pages")
+            if read.stopped_at is not None:
+                logger.warning(f"Out of time in scraper {scraper_name}: the ones after it wait for the next run")
+                break
 
 
 def _run_error_text(url: str, error: Exception) -> str:
@@ -517,8 +571,20 @@ def lambda_handler(event, context):
 
     # Manual-run secret-cache clearing (issue #141) is centralized in
     # BaseIngestor.__init__ — passing execution_id below triggers it.
+    deadline = deadline_of(context)
     return run_in_workspace(event, lambda scope: WebScraperIngestor(
         scope,
         execution_id=execution_id,
         target_scraper_id=scraper_id,
+        # (no deadline without a context's: the ingestor's own, its manifest timeout from now)
+        **({'deadline': deadline} if deadline is not None else {}),
     ).run())
+
+
+def deadline_of(context: Any) -> float | None:
+    """When the invocation's time ends (``_clock``), from the Lambda context; ``None`` without one."""
+    remaining = getattr(context, 'get_remaining_time_in_millis', None)
+    millis = remaining() if callable(remaining) else None
+    if isinstance(millis, bool) or not isinstance(millis, int | float):
+        return None
+    return _clock() + millis / 1000

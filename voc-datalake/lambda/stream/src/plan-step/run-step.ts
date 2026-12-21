@@ -10,6 +10,9 @@ import { DEFAULT_PLAN_DAYS } from '../assistant/plan/write-requests.js';
 import type { WriteEnv } from '../assistant/plan/write-routes.js';
 import { isAdminCaller } from '../assistant/runtime/event.js';
 import { profiledModelId } from '../bedrock/model-profile.js';
+import { checkedStart } from '../bedrock/model-fallback.js';
+import { NO_MODEL } from '../bedrock/model-pick.js';
+import { NoModelAvailableError } from '../assistant/runtime/errors.js';
 import { ProjectAccessLedger } from '../assistant/tools/project-access.js';
 import { lazyReadScope, type LazyReadScope } from '../assistant/tools/read-scope.js';
 import { workspaceLiveCheck } from '../assistant/session/workspace-member.js';
@@ -18,7 +21,7 @@ import type { PageContext } from '../assistant/contract.js';
 import type { AssistantRunContext, CallerClaims } from '../assistant/types.js';
 import type { RunLimits } from '../assistant/runtime/run.js';
 import { failed, finalFailure, planStepEventSchema, type PlanStepAnswer, type PlanStepEvent, type PlanStepResult } from './event.js';
-import type { PlanStepDeps } from './deps.js';
+import { AGENT_WORKER_DEFAULT, PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
 import { runThinkStep } from './think.js';
 import { runWriteStep } from './write-step.js';
 
@@ -80,8 +83,14 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
   attributeFrom(claims);
   const isAdmin = isAdminCaller(claims);
   const env = envOf(event, claims);
-  // The approver's e2e profile rides the claims the conductor built from Cognito (bedrock/model-profile.ts).
-  const modelId = memo(async () => profiledModelId(await deps.resolveModel(), claims['cognito:groups'], 'agent_worker'));
+  // The approver's e2e profile rides the claims the conductor built from Cognito (bedrock/model-profile.ts). The model
+  // check judges the model sent (the profile applied): its walk's first, or the step refused before any model call.
+  const modelId = memo(async () => {
+    const asked = profiledModelId(await deps.resolveModel(), claims['cognito:groups'], PLAN_STEP_SURFACE);
+    const first = checkedStart(asked, await deps.checkVerdicts(), PLAN_STEP_SURFACE, AGENT_WORKER_DEFAULT);
+    if (first === undefined) throw new NoModelAvailableError();
+    return first;
+  });
   const { step } = event;
   if (step.kind === 'wait') return finalFailure('A wait step is run by the plan runtime, not by voc-plan-step.');
   if (step.kind === 'think') {
@@ -106,6 +115,7 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
       invoke: (call, claims) => deps.invoke(call, claims),
       catalogue: deps.catalogue,
       resolveModel: () => deps.resolveModel(),
+      checkVerdicts: () => deps.checkVerdicts(),
       lookupStoreApp: (platform, id) => deps.lookupStoreApp(platform, id),
       ...(deps.membership === undefined ? {} : { membership: deps.membership }),
       ...(deps.sharing === undefined ? {} : { sharing: deps.sharing }),
@@ -124,6 +134,8 @@ async function outcome(raw: unknown, deps: PlanStepDeps, limits: RunLimits): Pro
   try {
     return await dispatch(deps, parsed.data, limits);
   } catch (error) {
+    // No model of the step's walk passes the model check: a retry would meet it again, so it is final, in its words.
+    if (error instanceof NoModelAvailableError) return finalFailure(NO_MODEL);
     return failed(describeToolError(error));
   }
 }

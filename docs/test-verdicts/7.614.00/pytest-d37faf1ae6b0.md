@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_fable_retention_check_names_the_recorded_mode_whatever_the_flow_picks[env0-warn-Fable 5.2: data retention is inherit, needs aws_review.-fix0]
-digest: 5ee2de5aa3a876f012a6da5e47ba838f7af0922773222e19997a6324537bb4b4
+digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The advice check passes at inherit.
 diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/engineering/readiness.py
 --- a/voc-datalake/lambda/engineering/readiness.py
 +++ b/voc-datalake/lambda/engineering/readiness.py
-@@ -998,7 +998,7 @@
+@@ -1020,7 +1020,7 @@
                       f'nothing to do unless a role should run Fable.{_why(record)} {RETENTION_ADVICE_FIX}', '',
                       MODELS_DOCS)
      fix = f'{_put_refused_fix(record)} {RETENTION_REREAD}' if put_refused(record) else RETENTION_ADVICE_FIX
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:586: in test_the_fable_retention_check_names_the_recorded_mode_whatever_the_flow_picks
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:591: in test_the_fable_retention_check_names_the_recorded_mode_whatever_the_flow_picks
 E   AssertionError: assert ('pass', 'Fab...d it.', False) == ('warn', 'Fab...d it.', False)
 E     
 E     At index 0 diff: 'pass' != 'warn'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_the_fable_retention_check_names_the_recorded_mode_whatever_the_flow_picks[env0-warn-Fable 5.2: data retention is inherit, needs aws_review.-fix0]
-========================= 1 failed, 1 warning in 0.23s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `readiness.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e, tree 94c6cc19): train 7.615.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

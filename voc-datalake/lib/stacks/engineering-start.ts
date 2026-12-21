@@ -63,6 +63,9 @@ interface StartProps {
   engineeringTable: dynamodb.ITable;
   /** voc-agents: the administrators' hard cap row, read at a budgeted start. */
   agentsTable: dynamodb.ITable;
+  /** voc-aggregates: the model check's row, read at a first start and a restart naming a model (its one GetItem:
+   *  `StartReadsTheModelCheck`). */
+  aggregatesTable: dynamodb.ITable;
   /** The supervisor's EventBridge rule, which a start switches on. */
   ruleName: string;
   /** The supervisor's environment; the start takes all of it but the benchmark's cases (it runs no retrospective). */
@@ -85,6 +88,9 @@ const startPartitions = (runlistPartitions: string): string[] => ['WS#*#RUN#*', 
  * runtime/stop.py), a restart its parent's flow plan (its tasks and step rows, 7.51.00).
  */
 const RUN_PARTITIONS = 'WS#*#RUN#*';
+
+/** The model check's row's partition (lambda/shared/model_pick.py CHECK_KEY's pk). */
+const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';
 
 /**
  * voc-engineering-start's own role (TENETS.md tenet 6: a role per Lambda), with only what `start_run` without its launch
@@ -128,6 +134,13 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   }));
   // (7.616.00) The stored Kiro key's listed models, where a judgement seat on Kiro takes Fable at a start: read only.
   grantKiroListingReads(role, props.agentsTable);
+  // The model check's row (lambda/shared/model_pick.py CHECK_KEY), read at a first start and a restart naming a
+  // model, to judge its roles' models
+  // (engineering/runtime/model_check_start.py): its partition alone, read only; none of the model settings' rows.
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'StartReadsTheModelCheck', actions: ['dynamodb:GetItem'], resources: [props.aggregatesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [MODEL_CHECK_PARTITION] } },
+  }));
   role.addToPrincipalPolicy(viaServices(props.kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['dynamodb']));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SwitchTheSupervisorOn', actions: ['events:EnableRule'],
@@ -168,6 +181,8 @@ export function createEngineeringStart(scope: Construct, props: StartProps): lam
       ...Object.fromEntries(Object.entries(props.environment).filter(([name]) => name !== 'ENGINEERING_BENCHMARK_CASES')),
       // Where the launch is handed on (its role's HandTheLaunchOn).
       ENGINEERING_RUNTIME_FUNCTION: props.runtime.functionName,
+      // The model check's table, a start's alone (`StartReadsTheModelCheck`): the supervisor's launches read no check.
+      AGGREGATES_TABLE: props.aggregatesTable.tableName,
     },
     // Never retried: an asynchronous invoke (which the API's grant would allow) is not retried either.
     retryAttempts: 0,

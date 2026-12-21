@@ -132,7 +132,18 @@ function stubDeps(spec: RunSpec, requests: ApiCall[]): PlanStepDeps {
       const next = queue.shift();
       return next === undefined ? Promise.reject(new FixtureError('no model answer scripted')) : Promise.resolve(next);
     },
+    ...stepDefaults(),
+  };
+}
+
+/**
+ * A step's dependencies a spec leaves as they are: the agent_worker pick (Sonnet 5.5), no model check yet (every model
+ * usable) and a store lookup that finds an app.
+ */
+export function stepDefaults(): Pick<PlanStepDeps, 'resolveModel' | 'checkVerdicts' | 'lookupStoreApp'> {
+  return {
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
+    checkVerdicts: () => Promise.resolve(undefined),
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
   };
 }

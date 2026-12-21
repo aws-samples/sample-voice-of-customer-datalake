@@ -16,6 +16,7 @@ import type { AssistantToolDefinition, CallerClaims } from '../assistant/types.j
 import type { ApiCall } from '../assistant/tools/internal-api.js';
 import { capOutputTokens } from '../bedrock/custom-models.js';
 import { invocationModelId } from '../bedrock/model-override.js';
+import type { Verdicts } from '../bedrock/model-pick.js';
 import type { StoreLookupFn } from '../assistant/tools/client/store-app-check.js';
 import type { WorkspaceMembership } from '../assistant/session/workspace-member.js';
 import type { WorkspaceSharing } from '../assistant/session/workspace-sharing.js';
@@ -26,6 +27,11 @@ export interface PlanStepDeps {
   converse(command: ConverseCommand): Promise<ConverseCommandOutput>;
   /** The `agent_worker` model (admin override, else the surface default). */
   resolveModel(): Promise<string>;
+  /**
+   * The model check's verdicts (bedrock/model-override.ts checkVerdicts, read with the model settings on their cache);
+   * undefined: no check yet, every model usable. The step's model walks them (run-step.ts).
+   */
+  checkVerdicts(): Promise<Verdicts>;
   lookupStoreApp: StoreLookupFn;
   /**
    * The approver's membership of the workspace the step names, checked at its start before a think step's tools read
@@ -41,6 +47,9 @@ export interface PlanStepDeps {
 
 /** The step agents' surface in the admin model picker (shared/model_config.py). */
 export const PLAN_STEP_SURFACE = 'agent_worker';
+
+/** shared/model_config.py SURFACE_DEFAULTS['agent_worker'] (Sonnet 5.5): its pick's default, its walk's home line. */
+export const AGENT_WORKER_DEFAULT = 'global.anthropic.claude-sonnet-5-5';
 
 export interface ConverseRequest {
   modelId: string;

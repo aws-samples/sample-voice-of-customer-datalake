@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared-slug.test.ts::a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent
-digest: 702fe67254fea51e9ffc6f264a68c7e0a77692848c0d74f44f12a07a254528af
+digest: 72ed7b7a4ca5331406b8548bdfaded588f527f3026a4a37690f9c1c441679c98
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.
 ## Red
 
 ```
-     × a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 13ms
+     × a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 14ms
  Test Files  1 failed (1)
       Tests  1 failed (1)
  FAIL  src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent
@@ -84,7 +84,7 @@ AssertionError: expected { …(2) } to strictly equal { …(2) }
 +       "agent_id": "ag_1",
 +     },
 +     "status": "done",
- ❯ src/plan-step/deployment-shared-slug.test.ts:39:31
+ ❯ src/plan-step/deployment-shared-slug.test.ts:40:31
 ```
 
 ## Green
@@ -104,7 +104,7 @@ After `workspace-sharing.ts` was copied back and compared byte-identical, three 
 ```
 
 ```
- ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
+ ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed (1)
 ```
@@ -119,3 +119,4 @@ After `workspace-sharing.ts` was copied back and compared byte-identical, three 
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.615.00 (at 2038bc33e with 7.615.00 in the tree): the train moved this test's digest, and its earlier Break no longer places in today's file (slugSharesDeployment became sharedRefused's first test). The Break is the same rule written against today's code; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

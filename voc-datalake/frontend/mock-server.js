@@ -717,6 +717,8 @@ const handlers = {
     surfaces: Object.entries(mockSurfaceDefaults).map(([key, defaultId]) => ({
       key,
       default_id: defaultId,
+      // The model tuned for the surface (the page's "Recommended"); the mock deploys no pin, so it is default_id too.
+      built_in_default: defaultId,
       selected: mockModelSurfaces[key] ?? null,
       allowlist: key === WEB_SEARCH_SURFACE ? 'web_search' : 'claude',
       // shared/model_config.py keeps_own_default: the product extract and the web search surface keep their own default.
@@ -743,6 +745,8 @@ const handlers = {
     }
     return { success: true, surface, model_id: modelId };
   },
+  // Check again (settings_handler.py start_model_check): the dev mock starts nothing and says it did.
+  'POST /settings/model/check': () => ({ status: 'started' }),
   // Model test + capacity (shared/model_capacity.py). Opus 4.8 is the deliberate
   // zero-quota model so local dev always shows the "No capacity — wait" state.
   'POST /settings/model/test': (body) => {

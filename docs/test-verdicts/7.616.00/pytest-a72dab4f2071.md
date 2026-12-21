@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_the_seats_are_the_cards_whose_kiro_main_is_opus
-digest: 63710ff877ff8d11496b56c4f7c3f4f04c017cd7c87dfee8e0535c3338dbb7d4
+digest: 60b6ff281d84a5b2f719f6e4163895467ddfa593cf2af12c9cb7ae487d90acbc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ Final-go dropped (my pre-judge's t616b.json#j5). In the scratch tree:
 
 ```
 _____________ test_the_seats_are_the_cards_whose_kiro_main_is_opus _____________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:38: in test_the_seats_are_the_cards_whose_kiro_main_is_opus
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:43: in test_the_seats_are_the_cards_whose_kiro_main_is_opus
     assert found == SEATS
 E   AssertionError: assert {'commit-revi...'pr-reviewer'} == frozenset({'c...pr-reviewer'})
 E     
@@ -52,24 +52,24 @@ E     Extra items in the left set:
 E     'final-go'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_the_seats_are_the_cards_whose_kiro_main_is_opus
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.97s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_the_seats_are_the_cards_whose_kiro_main_is_opus
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fab
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -24,21 +24,17 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { meteredConverse } from '../bedrock/converse-stream.js';
 import { resetAttribution } from '../lib/usage-meter.js';
-import { CHAT_SURFACE_DEFAULT } from '../bedrock/model-fallback.js';
-import { resolveModelOverride } from '../bedrock/model-override.js';
+import { checkVerdicts, resolveModelOverride } from '../bedrock/model-override.js';
 import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
-import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
+import { AGENT_WORKER_DEFAULT, PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
 import { createDeploymentFreeze, emitLine, warnLine } from '../assistant/runtime/deployment-freeze.js';
 import { createWorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
 import { invocationDeadlineMs } from '../lib/lambda-deadline.js';
-
-/** shared/model_config.py SURFACE_DEFAULTS['agent_worker'] (Sonnet 5.5, the chat default too). */
-const AGENT_WORKER_DEFAULT = CHAT_SURFACE_DEFAULT;
 
 /** voc-plan-step's Lambda timeout is 300 s: a Bedrock request never outlives it. */
 const PLAN_STEP_BEDROCK_TIMEOUT_MS = 300_000;
@@ -69,6 +65,8 @@ export const deps: PlanStepDeps = {
   // Metered: its bedrock_usage line (lib/usage-meter.ts).
   converse: (command) => meteredConverse(command, PLAN_STEP_BEDROCK_TIMEOUT_MS),
   resolveModel: async () => (await resolveModelOverride(docClient, AGGREGATES_TABLE, PLAN_STEP_SURFACE)) ?? AGENT_WORKER_DEFAULT,
+  // The model check's verdicts, read with the model settings: a step is refused when none of its walk passes.
+  checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
   lookupStoreApp,
   // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts).
   ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),

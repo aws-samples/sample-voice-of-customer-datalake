@@ -60,6 +60,8 @@ ALLOWED: Final = frozenset({
     ('lambda/shared/converse.py', 'run_on_data_path', 'data_path_chain'),          # (the walk, built once)
     ('lambda/shared/model_config.py', 'data_path_chain', GIVEN_VERDICTS),         # (its capacity chain, unordered)
     ('lambda/shared/model_config.py', 'fallback_chain', PICK_WALK),               # (the call path's one walk)
+    # (an engineering run's start: the stored check's verdicts, a failing model within its own line)
+    ('lambda/engineering/runtime/model_check_start.py', '_passing_in_line', PICK_WALK),
     ('lambda/api/settings_handler.py', '_fallback_of', GIVEN_VERDICTS),           # (the page's read of a row)
     ('lambda/api/settings_handler.py', '_default_of', GIVEN_VERDICTS),
     ('lambda/processor/handler.py', 'invoke_bedrock_llm', 'never_refused'),       # (the processor's enrichment)

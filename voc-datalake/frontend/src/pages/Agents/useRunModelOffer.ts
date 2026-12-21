@@ -10,7 +10,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { engineeringRegistryApi, engineeringRegistryKeys } from '../../api/engineeringRegistryApi'
 import { useConfigStore } from '../../store/configStore'
-import { modelIssue, namesFable, notOffered, runHarness } from './modelChoice'
+import { checkRefuses, modelIssue, namesFable, notOffered, runHarness } from './modelChoice'
 import type { ModelDraft, RunHarness } from './modelChoice'
 
 export interface RunModelFieldOffer {
@@ -26,12 +26,14 @@ export interface RunModelFieldOffer {
 }
 
 /** Whether a run's ``draft`` keeps its dialog from starting: an Other id off its shape or not enabled where checked, or
- *  naming Fable where every role runs on Kiro, or a named pick the offer's harness does not take (``notOffered``). Its
- *  type is narrowed to the harness, the enabled models and the check because those are all it reads: a Fable held for
- *  the data retention is not enabled, so it is refused as any pick not offered, with no need of the held models. */
-export function blocksStart(draft: ModelDraft, offer: Pick<RunModelFieldOffer, 'harness' | 'enabled' | 'check'>): boolean {
+ *  naming Fable where every role runs on Kiro, or a named pick the offer's harness does not take (``notOffered``), or
+ *  a pick the model check refuses (``checkRefuses``, the Registry's own rule: its why said at the field). A Fable held
+ *  for the data retention is not enabled, so it is refused as any pick not offered. */
+export function blocksStart(draft: ModelDraft,
+  offer: Pick<RunModelFieldOffer, 'harness' | 'enabled' | 'check' | 'refused'>): boolean {
   const fableOnKiro = offer.harness === 'kiro' && draft.pick === 'other' && namesFable(draft.other)
-  return modelIssue(draft, offer.check) !== null || notOffered(draft.pick, offer.harness, offer.enabled) || fableOnKiro
+  return modelIssue(draft, offer.check, offer.refused) !== null || notOffered(draft.pick, offer.harness, offer.enabled)
+    || fableOnKiro || checkRefuses(draft, offer.harness, offer.refused)
 }
 
 /** The listing is read at most once in this long, whichever dialog opens. */

@@ -3201,6 +3201,7 @@
       "empty": "モデル ID を入力してください。",
       "format": "モデル ID は英字か数字で始まり、英字、数字と . _ : / - だけを含みます（128 文字以内、空白と URL は不可）。",
       "notEnabled": "{{id}} はこのデプロイで有効になっていません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+      "checkFails": "{{model}} は現在このデプロイのモデルチェックに合格していません。管理者は「管理 → AIモデル」で理由を確認できます。",
       "notOffered": "{{model}} はここではこの実行のロールで動きません。別のモデルを選んでください。",
       "fableRetention": "Fable には、このアカウントの Bedrock データ保持を aws_review に設定する必要があります（エージェントオーケストレーション → オートメーション → セットアップ または セットアップを変更… → 実行の前に）。または別のモデルを選択してください。前回のデプロイ時の記録は {{mode}} です。その後変更しましたか？ 新しい -c modelAgreementRetry=<value>（英字、数字、. _ -。例: 20261218）を付けて、いつもの完全なデプロイを実行してください（同じ -c フラグで npm run deploy:infra。CDK_DEPLOY_CHANGED=1 ではありません）。スイッチがオンなら inherit または default は aws_review に設定されます。読み取りだけにするには -c engineeringFableRetention=false を付けます。"
     }

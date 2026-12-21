@@ -36,6 +36,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from _shared.self_invoke import invoke_self
+from _shared.set_aside_lines import listed
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
@@ -73,6 +74,8 @@ class Continuation(BaseModel):
     items_found: int = Field(ge=0)
     warnings: list[str] = Field(default_factory=list, max_length=100)
     part: int = Field(ge=2)
+    #: The items set aside the earlier parts' warnings could not list (``set_aside_lines``); sent only above zero.
+    set_aside_unlisted: int = Field(default=0, ge=0)
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,7 @@ class Carried:
     part: int = 1
     # (app_id, name) of each app still to do, in order.
     apps: tuple[tuple[str, str], ...] = ()
+    set_aside_unlisted: int = 0
 
     @property
     def is_continuation(self) -> bool:
@@ -107,6 +111,7 @@ def parse_continuation(event: object) -> Carried:
         warnings=tuple(text[:MAX_WARNING_CHARS] for text in state.warnings),
         part=state.part,
         apps=tuple((ref.app_id, ref.name) for ref in state.apps),
+        set_aside_unlisted=state.set_aside_unlisted,
     )
 
 
@@ -142,7 +147,7 @@ def hand_off_failure_updates(
 
 def continuation_event(
     *, scope: WorkspaceScope | None, execution_id: str | None, apps: Sequence[tuple[str, str]], items_found: int,
-    warnings: Sequence[str], part: int,
+    warnings: Sequence[str], part: int, set_aside_unlisted: int = 0,
 ) -> dict:
     """The async event that starts *part* of a run with *apps* still to do, in the run's workspace (*scope*; a
     deployment-wide run's parts name none)."""
@@ -152,6 +157,8 @@ def continuation_event(
             "items_found": items_found,
             "warnings": [text[:MAX_WARNING_CHARS] for text in warnings],
             "part": part,
+            # (the items set aside these warnings could not list; only above zero, so other events are unchanged)
+            **({"set_aside_unlisted": set_aside_unlisted} if set_aside_unlisted else {}),
         }
     }
     if scope is not None:
@@ -213,11 +220,13 @@ class RunBudget:
             self.slowest_app_seconds = max(self.slowest_app_seconds, self._clock() - started)
 
 
-def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], cap: int) -> dict:
+def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], cap: int,
+                    set_aside_unlisted: int = 0) -> dict:
     """*updates* of this part as the run row needs them: totals include the
     earlier parts, a later part keeps the first part's ``started_at``, a
     completed run carries every part's warnings as ``errors`` and an error keeps
-    the earlier parts' warnings in front of its own."""
+    the earlier parts' warnings in front of its own. A completed run's set-aside lines past *cap* (and the
+    *set_aside_unlisted* ones no part could list) are counted on its last line (``set_aside_lines.listed``)."""
     out = dict(updates)
     status = out.get("status")
     if "items_found" in out:
@@ -225,7 +234,7 @@ def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], ca
     if carried.is_continuation:
         out.pop("started_at", None)
     if status == "completed" and warnings and "errors" not in out:
-        out["errors"] = list(warnings)[:cap]
+        out["errors"] = listed(warnings, cap, set_aside_unlisted)
     elif status == "error" and carried.warnings:
         # Newest last: when over the cap, this part's own error type is what is kept.
         out["errors"] = [*carried.warnings, *out.get("errors", [])][-cap:]

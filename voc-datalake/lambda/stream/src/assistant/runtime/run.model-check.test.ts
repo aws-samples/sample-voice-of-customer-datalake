@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { EventType } from '@ag-ui/core';
 import { CUSTOM_MODELS_ENV } from '../../bedrock/custom-models.js';
+import { modelCheckCounts as counts } from './__fixtures__/model-check-counts.js';
 import { NO_MODEL, type Verdicts } from '../../bedrock/model-pick.js';
 import type { SessionStore } from '../session/store.js';
 import { parseLambdaEvent } from './event.js';
@@ -47,19 +48,6 @@ function triedModels(h: Harness, failing: readonly string[] = []): string[] {
 
 function checked(h: Harness, verdicts: Verdicts): void {
   h.deps.checkVerdicts = () => Promise.resolve(verdicts);
-}
-
-interface CountLine {
-  _aws: { CloudWatchMetrics: { Metrics: { Name: string }[] }[] };
-  Surface: unknown;
-}
-
-/** The model check's counts written (EMF lines naming a Deployment): [metric, surface] each. */
-function counts(): [string, unknown][] {
-  return vi.mocked(console.log).mock.calls
-    .map(([line]) => (typeof line === 'string' && line.includes('"Deployment"') ? JSON.parse(line) as CountLine : null))
-    .filter((entry): entry is CountLine => entry !== null)
-    .map((entry) => [entry._aws.CloudWatchMetrics[0]?.Metrics[0]?.Name ?? '', entry.Surface]);
 }
 
 describe('runAssistant — the model check', () => {
@@ -129,7 +117,7 @@ describe('runAssistant — the model check', () => {
     await run(runBody(), h);
     const falls = info.mock.calls.filter(([line]) => typeof line === 'string' && line.startsWith('Model check:'));
     expect([falls, counts()]).toStrictEqual([
-      [[`Model check: ${SONNET46} does not pass; the chat runs on ${SONNET55}`]],
+      [[`Model check: ${SONNET46} does not pass; the chat surface runs on ${SONNET55}`]],
       [['ModelCheckFall', 'chat'], ['ModelCheckFall', 'chat']],
     ]);
   });

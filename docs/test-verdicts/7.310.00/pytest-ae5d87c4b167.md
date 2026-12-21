@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-digest: aa551fd912ef1b74ffadbd989282e391ab52c6d64074492a65d5a53a941d5a71
+digest: f9f5a14884aef227377e1feac099c11aa8e5409190ebea3d83907c3011b6d64e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: d66fc1a34
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     Extra items in the right set:
 E     'lambda/custom_resources/retention_defaults_born.py'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-========================= 1 failed, 1 warning in 3.40s =========================
+========================= 1 failed, 1 warning in 3.35s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `retention_defaults_born.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.32s =========================
+========================= 1 passed, 1 warning in 3.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.52s =========================
+========================= 1 passed, 1 warning in 3.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.30s =========================
+========================= 1 passed, 1 warning in 3.31s =========================
 ```
 
 ## Reasons
@@ -102,3 +102,4 @@ voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
 - **Judged again** by voc-eval/248 on voc-lead's train 7.618.00 (at 0e0dec2a1, tree 15c13dce): train 7.618.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.624.00 (at d66fc1a34, tree 25887c96): train 7.624.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

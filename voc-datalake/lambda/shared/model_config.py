@@ -855,16 +855,33 @@ def _load_settings() -> dict:
     # last verdicts this container read answer (``kept_verdicts``).
     check_read, verdicts = True, None
     if check_enforced():  # (off: nothing reads the verdicts, so no read and no failure of it shortens the cache)
-        check, check_read = _read_row(table_name, CHECK_KEY)
-        # (another release's row is no check yet until this release's check lands: S16-3)
-        verdicts = kept_verdicts(verdicts_of(check) if check_read and of_this_release(check, release_now()) else None,
-                                 read=check_read)
+        verdicts, check_read = _check_row(table_name)
     if verdicts is not None:  # (no check: the key left out, which reads as no check yet)
         value[CHECK_VERDICTS] = verdicts
     ttl = _CACHE_TTL_SECONDS if picks_read and default_read and check_read else _ERROR_CACHE_TTL_SECONDS
     _cache["value"] = value
     _cache["expires"] = now + ttl
     return value
+
+
+def _check_row(table_name: str) -> tuple[dict[str, bool] | None, bool]:
+    """The model check's verdicts read from its own row (kept through a failed read, ``kept_verdicts``) and whether
+    the read worked: another release's row is no check yet until this release's check lands (a deploy's first reads
+    run unchecked until then)."""
+    check, check_read = _read_row(table_name, CHECK_KEY)
+    verdicts = kept_verdicts(verdicts_of(check) if check_read and of_this_release(check, release_now()) else None,
+                             read=check_read)
+    return verdicts, check_read
+
+
+def check_row_verdicts() -> dict[str, bool] | None:
+    """The model check's verdicts read from its own row alone (one GetItem, none of the picks' rows), for a caller
+    granted that row only (an engineering run's start, engineering/runtime/model_check_start.py): None with no check
+    yet, ``-c modelCheckEnforce=false`` or no aggregates table. Uncached: a start reads it once."""
+    table_name = os.environ.get("AGGREGATES_TABLE", "")
+    if not table_name or not check_enforced():
+        return None
+    return _check_row(table_name)[0]
 
 
 #: What this container last read of the check's row, under ``"verdicts"`` once a read worked (None there: no row):

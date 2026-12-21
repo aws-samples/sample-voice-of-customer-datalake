@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_fables_agreement_is_named_only_where_the_record_reads_aws_review
-digest: 5ee2de5aa3a876f012a6da5e47ba838f7af0922773222e19997a6324537bb4b4
+digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 243444ff4
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agreement is named whatever the record reads.
 diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/engineering/readiness.py
 --- a/voc-datalake/lambda/engineering/readiness.py
 +++ b/voc-datalake/lambda/engineering/readiness.py
-@@ -1043,7 +1043,7 @@
+@@ -1298,7 +1298,7 @@
      gave: neither '' nor ``AVAILABLE``) and the record reads aws_review (``retention_set``: where the retention
      resource accepts it, as ``AGREEMENT_FIX`` says); '' for any other model, status, agreement (an entitlement, say) or
      record."""
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/engineering/readiness.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:529: in test_fables_agreement_is_named_only_where_the_record_reads_aws_review
+voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:534: in test_fables_agreement_is_named_only_where_the_record_reads_aws_review
 E   assert ('fail', 'Not...hat it did).') == ('fail', 'Not... and region.')
 E     
 E     At index 1 diff: "Not available: global.anthropic.claude-fable-5-2 (not_subscribed, for hunter: Fable 5.2's model agreement is NOT_AVAILABLE)." != 'Not available: global.anthropic.claude-fable-5-2 (not_subscribed, for hunter).'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_fables_agreement_is_named_only_where_the_record_reads_aws_review
-========================= 1 failed, 1 warning in 0.23s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `readiness.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's P3-1 at 22:28 and the document check at 01:56 and 02:23) at e25cf6149 with 7.616.00 in the tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.617.00 (at 243444ff4, tree bdd6e0f8): train 7.617.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

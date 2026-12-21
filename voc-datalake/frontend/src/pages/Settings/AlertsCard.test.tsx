@@ -148,3 +148,42 @@ describe('AlertsCard', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 })
+
+describe('AlertsCard: the alarm set short of what alerting makes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.isAdmin = true
+    auth.isPlatformAdmin = true
+    api.setEnabled.mockResolvedValue({ success: true })
+  })
+
+  it('says how many alarms are set up and adds the missing ones by saving alerting on again', async () => {
+    api.get.mockResolvedValue(status({ enabled: true, alarms: [{ name: 'a', state: 'OK' }], expected_alarm_count: 3 }))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AlertsCard />)
+    expect(await screen.findByText(/1 of the 3 alarms are set up/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add the missing alarms' }))
+    await waitFor(() => { expect(api.setEnabled).toHaveBeenCalledWith(true) })
+  })
+
+  it('says nothing with every alarm there, or with alerting off', async () => {
+    const all = Array.from({ length: 3 }, (_, i) => ({ name: `a${String(i)}`, state: 'OK' }))
+    api.get.mockResolvedValue(status({ enabled: true, alarms: all, expected_alarm_count: 3 }))
+    const { unmount } = renderWithQueryClient(<AlertsCard />)
+    await screen.findByRole('switch', { name: /Email alerts/ })
+    expect(screen.queryByText(/alarms are set up/)).toBeNull()
+    unmount()
+    api.get.mockResolvedValue(status({ enabled: false, alarms: [], expected_alarm_count: 3 }))
+    renderWithQueryClient(<AlertsCard />)
+    await screen.findByRole('switch', { name: /Email alerts/ })
+    expect(screen.queryByText(/alarms are set up/)).toBeNull()
+  })
+
+  it('offers the add only to a platform admin', async () => {
+    auth.isPlatformAdmin = false
+    api.get.mockResolvedValue(status({ enabled: true, alarms: [], expected_alarm_count: 2 }))
+    renderWithQueryClient(<AlertsCard />)
+    expect(await screen.findByText(/0 of the 2 alarms are set up/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add the missing alarms' })).toBeNull()
+  })
+})

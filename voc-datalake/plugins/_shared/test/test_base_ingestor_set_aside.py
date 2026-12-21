@@ -169,7 +169,41 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             [('r1: dropped, SQS refused it (InvalidMessageContents) on 3 runs in a row; no raw copy was kept by the '
               "source's policy (test_source)")],
             [('source=test_source', 1), ('outcome=dropped', 1)])
-        assert (store.values['test_source#newest'], store.values[REFUSED]) == ('2025-01-01T00:02:00Z', '{}')
+        assert (store.values['test_source#newest'], store.values[REFUSED]) == ('2025-01-01T00:02:00Z', '{"r1": 4}')
+
+    def test_read_again_after_its_drop_it_is_dropped_at_once_and_only_logged(self, ingestor_aws, store):
+        # (web reviews reads its last day again: a dropped review comes back, and must not hold the source two more
+        # runs, nor be named and counted again)
+        send = refusing('InvalidMessageContents', {'r1'})
+        with seeded_source_profiles(REDACT):
+            for _ in range(3):  # (the third drops it)
+                run(ingestor_aws, store, reviews(3), send=send)
+            del store.values['test_source#newest']  # (the source reads the same reviews again)
+            outcome, [row], counted, _ = run(ingestor_aws, store, reviews(3), send=send)
+        assert (outcome, row.get('errors'), counted, store.values['test_source#newest'], store.values[REFUSED]) == (
+            {'status': 'success', 'items_processed': 2}, None, [], '2025-01-01T00:02:00Z', '{"r1": 4}')
+
+    def test_a_drop_on_a_run_that_then_failed_is_named_on_the_next(self, ingestor_aws, store):
+        # (the failed run's row holds only its error's type: the drop is named on the run that completes)
+        store.values[REFUSED] = '{"r0": 3}'
+        with seeded_source_profiles(REDACT):
+            outcome, [row], counted, _ = run(ingestor_aws, store, reviews(3),
+                                             send=refusing('InvalidMessageContents', {'r0'}))
+        assert (outcome, len(row['errors']), counted, store.values[REFUSED]) == (
+            {'status': 'success', 'items_processed': 2}, 1, [('source=test_source', 1), ('outcome=dropped', 1)],
+            '{"r0": 4}')
+
+    def test_a_count_stops_at_the_bound_below_the_mark(self, ingestor_aws, store):
+        store.values[REFUSED] = '{"r1": 3, "r2": 1}'  # (r1 reached it on a run r2 held back)
+        with seeded_source_profiles(REDACT):
+            run(ingestor_aws, store, reviews(3), send=refusing('InvalidMessageContents', {'r1', 'r2'}))
+        assert store.values[REFUSED] == '{"r1": 3, "r2": 2}'
+
+    def test_a_dropped_item_that_is_later_sent_ends_its_mark(self, ingestor_aws, store):
+        store.values[REFUSED] = '{"r1": 4}'
+        with seeded_source_profiles(REDACT):
+            run(ingestor_aws, store, reviews(3), send=echo_batch_success)
+        assert store.values[REFUSED] == '{}'
 
     def test_its_first_two_refused_runs_hold_the_watermarks_back(self, ingestor_aws, store):
         send = refusing('InvalidMessageContents', {'r1'})

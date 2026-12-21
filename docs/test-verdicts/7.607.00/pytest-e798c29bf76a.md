@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one
-digest: d29c8b4c49bd967cd168653863a902a087f4f1358ee20bcde4566b2ba077e727
+digest: 1f1da7891ff283d088d807500219239cfc0c399d10fb3addbb1cff5e4dfed605
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The Registry's save checks Fable only against the roles NOT on Kiro, so Fable fo
 ```diff
 --- a/voc-datalake/lambda/engineering/model_choices.py
 +++ b/voc-datalake/lambda/engineering/model_choices.py
-@@ -87,1 +87,1 @@
+@@ -149,1 +149,1 @@
 -    if choice and native_only(choice) and set(roles) & on_kiro(env):
 +    if choice and native_only(choice) and set(roles) - on_kiro(env):  # voc-eval2 break
 ```
@@ -44,12 +44,12 @@ The Registry's save checks Fable only against the roles NOT on Kiro, so Fable fo
 
 ```
 _ test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:85: in test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py:90: in test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one
     with pytest.raises(model_choice.ModelChoiceError, match='fable runs only on the native harness'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ModelChoiceError
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ## Reasons
@@ -79,4 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

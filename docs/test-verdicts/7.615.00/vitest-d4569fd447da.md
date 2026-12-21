@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lib/stacks/engineering-kiro-session-policy.test.ts::only a Kiro session reads the Kiro key > denies every read of the key's parameter, prefixed or not, and no other parameter
-digest: 178a39fca2576983eb3d4ccaae4672c6a8cfc0f48ed20409e0af1a54543dc1fc
+digest: fd2b4bf8678225688f751778870e0ff54d63a55192d984621ac988a397a6970a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The native sessions' policy allows the key's read instead of denying it (my pre-
 ## Red
 
 ```
- ❯ lib/stacks/engineering-kiro-session-policy.test.ts (4 tests | 1 failed | 3 skipped) 7ms
+ ❯ lib/stacks/engineering-kiro-session-policy.test.ts (4 tests | 1 failed | 3 skipped) 8ms
    ❯ only a Kiro session reads the Kiro key (4)
      × denies every read of the key's parameter, prefixed or not, and no other parameter 6ms
  Test Files  1 failed (1)
@@ -109,3 +109,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

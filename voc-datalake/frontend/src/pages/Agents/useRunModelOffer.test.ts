@@ -29,18 +29,28 @@ describe('useRunModelOffer', () => {
   })
 
   it('blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00)', () => {
-    const native = { harness: 'native', enabled: ['global.anthropic.claude-opus-5'], check: ['global.anthropic.claude-opus-5'] } as const
+    const native = { harness: 'native', enabled: ['global.anthropic.claude-opus-5'], check: ['global.anthropic.claude-opus-5'],
+      refused: {} } as const
     expect([blocksStart({ pick: 'sol', other: '' }, native), blocksStart({ pick: 'fable', other: '' }, native),
       blocksStart({ pick: 'opus', other: '' }, native), blocksStart({ pick: 'other', other: 'global.anthropic.claude-opus-5' }, native),
       blocksStart({ pick: 'other', other: 'vendor.model-x' }, native)]).toStrictEqual([true, true, false, false, true])
     // (Auto runs as the role's default natively; an Other id naming Fable never runs on Kiro)
     expect(blocksStart({ pick: 'auto', other: '' }, native)).toBe(false)
-    const kiro = { harness: 'kiro', enabled: [], check: null } as const
+    const kiro = { harness: 'kiro', enabled: [], check: null, refused: {} } as const
     expect([blocksStart({ pick: 'other', other: 'claude-fable-5.2' }, kiro), blocksStart({ pick: 'other', other: 'gpt-5.6-sol' }, kiro)])
       .toStrictEqual([true, false])
-    const any = { harness: 'any', enabled: null, check: null } as const
+    const any = { harness: 'any', enabled: null, check: null, refused: {} } as const
     expect([blocksStart({ pick: 'sol', other: '' }, any), blocksStart({ pick: 'fable', other: '' }, any)]).toStrictEqual(
       [false, false])
+  })
+
+  it('blocks a start on a pick the model check refuses, as the Registry blocks its save, and never on Kiro', () => {
+    const refused = { 'global.anthropic.claude-opus-5-5': 'refused by the check', 'global.anthropic.claude-opus-5': 'too' }
+    const native = { harness: 'native', enabled: ['global.anthropic.claude-sonnet-5-5'], check: ['global.anthropic.claude-sonnet-5-5'], refused } as const
+    const kiro = { harness: 'kiro', enabled: [], check: null, refused } as const
+    expect([blocksStart({ pick: 'opus', other: '' }, native), blocksStart({ pick: 'other', other: 'global.anthropic.claude-opus-5' }, native),
+      blocksStart({ pick: 'sonnet', other: '' }, native), blocksStart({ pick: 'opus', other: '' }, kiro)])
+      .toStrictEqual([true, true, false, false])
   })
 
   it('passes on the listing\'s held models and mode (7.616.00), none and unknown where it names neither', async () => {

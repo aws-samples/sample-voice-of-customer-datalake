@@ -124,7 +124,7 @@ from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
 from engineering.flow.conductor import HUMAN, FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
-from engineering.runtime import caps, egress, harness_switch, kiro_models_run, run_signals
+from engineering.runtime import caps, egress, harness_switch, kiro_models_run, model_check_start, run_signals
 from engineering.runtime import stop as run_stop
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.checkout_cache import (
@@ -990,8 +990,46 @@ def _start_models(event: Mapping[str, Any], definition: str) -> tuple[str, dict[
         on_kiro = judgement_fable.SEATS & harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
         listed = _kiro_listed() if on_kiro else []
         roles = {**judgement_fable.applied(setting, os.environ, listed).choices, **roles}
+    return _judged_start(choice, roles, definition, str(event.get('run_id', '')))
+
+
+def _judged_start(choice: str, roles: Mapping[str, str], definition: str,
+                  run_id: str) -> tuple[str, dict[str, str]]:
+    """A start's models (a first start's or a restart's), judged: refused when a role would run a model this
+    deployment does not grant and price, or Fable on Kiro (``_refuse_native``); then by the model check
+    (``model_check_start``): a native role's model the check fails moved within its family into that role's own (a
+    run's choice cleared into every role's own), logged; nothing of its family passing refuses the start. The check is
+    read here alone, and only for a flow with a native role: a run keeps the model its start chose, and its launches
+    read none."""
     _refuse_native(choice, roles, definition)
-    return choice, roles
+    native = _native_roles(definition)
+    if not native:
+        return choice, dict(roles)
+    from shared.model_config import RANKED, check_row_verdicts
+
+    judged = model_check_start.judged(choice, roles, native, bundled().card_models(), every_role=AGENT_ROLES,
+                                      verdicts=check_row_verdicts(), ranked=RANKED,
+                                      enabled=harness_switch.native_models(os.environ))
+    for fall in judged.falls:
+        logger.info('engineering runtime: the model check moved a model at the start',
+                    extra={'run_id': run_id, 'role': fall.role, 'from': fall.moved_from, 'to': fall.moved_to})
+    return judged.choice, judged.roles
+
+
+def _flow_roles(definition: str) -> frozenset[str]:
+    """The roles the flow ``definition`` launches (every role, for a definition it cannot read: the start refuses a
+    definition off its shape, in its own words)."""
+    try:
+        parsed = json.loads(definition) if definition else None
+    except ValueError:
+        parsed = None
+    return readiness.flow_roles(parsed) if isinstance(parsed, Mapping) else AGENT_ROLES
+
+
+def _native_roles(definition: str) -> frozenset[str]:
+    """The flow's roles that run on the native harness."""
+    kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
+    return (_flow_roles(definition) & harness_switch.KIRO_ROLES) - kiro
 
 
 def _judgement_fable() -> judgement_fable.Setting:
@@ -1034,18 +1072,14 @@ def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> No
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
     ``roles``' own; (7.607.00) or when a role on Kiro would run Fable (``model_choice.native_only``)."""
-    try:
-        parsed = json.loads(definition) if definition else None
-    except ValueError:
-        parsed = None   # (the start refuses a definition off its shape, in its own words)
-    launched = readiness.flow_roles(parsed) if isinstance(parsed, Mapping) else AGENT_ROLES
+    launched = _flow_roles(definition)
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
     for role in sorted(launched & kiro):
         chosen = model_choice.chosen(choice, roles.get(role, ''))
         # (7.616.00: a judgement seat's listed Fable on Kiro is the one Fable Kiro runs; the mark anywhere else is not)
         if chosen and not model_choice.seat_kiro_fable(role, chosen) and model_choice.native_only(chosen):
             raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.not_on_kiro(chosen)}')
-    native = (launched & harness_switch.KIRO_ROLES) - kiro
+    native = _native_roles(definition)
     enabled = harness_switch.native_models(os.environ)
     for role in sorted(native):
         chosen = model_choice.chosen(choice, roles.get(role, ''))
@@ -1960,9 +1994,11 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
         _coordinator_launchable(parent.language)
     meta = runs.table.get_item(Key=meta_key(parent_id), ConsistentRead=True).get('Item') or {}
     copy = runs.table.get_item(Key={'pk': run_pk(parent_id), 'sk': 'FLOW'}, ConsistentRead=True).get('Item') or {}
-    model = _checked_choice(event)
-    if model:
-        _refuse_native(model, parent.role_models, str(copy.get('definition', '')))
+    named = _checked_choice(event)
+    # (7.58.00: the parent's models, as its start chose them, unless the restart names one for every role: then that
+    # one judged as a first start's is, with the parent's roles' own, both as the judgement leaves them)
+    model, role_models = (_judged_start(named, parent.role_models, str(copy.get('definition', '')), child_id) if named
+                          else (parent.model_choice, dict(parent.role_models)))
     commit = parent.commit
     if base == 'head' and parent.connection:
         commit = _head_commit(parent.connection, parent.repo, str(meta.get('default_branch', '')))
@@ -1984,8 +2020,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
                extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
                                         fanned=fanned),
                coordinator_seed=seed_key_of(child_id),
-               # (7.58.00: the parent's models, as its start chose them, unless the restart names one for every role)
-               model_choice=model or parent.model_choice, role_models=parent.role_models)
+               model_choice=model, role_models=role_models)
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async

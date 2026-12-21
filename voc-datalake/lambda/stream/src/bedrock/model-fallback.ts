@@ -64,8 +64,9 @@ const MODEL_UNAVAILABLE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * The configured model first, then the chat default, then the order — de-duplicated. No model profile reaches it: the
- * chat, its one caller, is not profiled (model-profile.ts).
+ * The configured model first, then the chat default, then the order — de-duplicated. The chat's capacity walk and,
+ * under the model check, the plan step's walk past its home line (`checkedChain`); the chat is not profiled
+ * (model-profile.ts), a plan step's e2e profile is.
  */
 export function fallbackChain(primary: string): string[] {
   const candidates = [primary, CHAT_SURFACE_DEFAULT, ...MODEL_FALLBACK_ORDER];
@@ -75,17 +76,45 @@ export function fallbackChain(primary: string): string[] {
 }
 
 /**
- * The chat's walk under the model check (model-pick.ts `walk`): `primary`, then its capacity chain, only the
- * usable models; when `primary` itself is not usable, the chat default's line first, newest first, each in the
- * allowlist. Empty: nothing usable (the run is refused). With no check (`verdicts` undefined) it is `fallbackChain`.
+ * The stream's walk under the model check (model-pick.ts `walk`): `primary`, then its capacity chain, only the
+ * usable models; when `primary` itself is not usable, the line of `home` (the surface's default: the chat's unless
+ * given) first, newest first, each in the allowlist. Empty: nothing usable (the run or step is refused). With no check
+ * (`verdicts` undefined) it is `fallbackChain`.
  */
-export function checkedChain(primary: string, verdicts: Verdicts): string[] {
-  return walk(primary, fallbackChain(primary).slice(1), verdicts, RANKED, ALLOWED_MODEL_IDS, CHAT_SURFACE_DEFAULT);
+export function checkedChain(primary: string, verdicts: Verdicts, home: string = CHAT_SURFACE_DEFAULT): string[] {
+  return walk(primary, fallbackChain(primary).slice(1), verdicts, RANKED, ALLOWED_MODEL_IDS, home);
 }
 
 /** The model check's counts (model_config.py MODEL_REFUSED_METRIC, MODEL_CHECK_FALL_METRIC). */
 export const MODEL_REFUSED_METRIC = 'ModelRefused';
 export const MODEL_CHECK_FALL_METRIC = 'ModelCheckFall';
+
+/** The falls this container logged (`surface:from>to`): each is logged once, as model_check.py's `_log_fall`. */
+const loggedFalls = new Set<string>();
+
+/**
+ * The model a run (the chat) or a step (agent_worker's) starts on under the model check: the walk's first (`asked`
+ * when it passes; `home` the surface's default, whose line a failing pick moves to); counted (ModelCheckFall by
+ * `surface`) every time the check moved it, logged once per container per move. Undefined: nothing usable, counted
+ * (ModelRefused by `surface`); the caller refuses before any model call.
+ */
+export function checkedStart(asked: string, verdicts: Verdicts, surface: string,
+  home: string = CHAT_SURFACE_DEFAULT): string | undefined {
+  const [first] = checkedChain(asked, verdicts, home);
+  if (first === undefined) {
+    countModelCheck(MODEL_REFUSED_METRIC, surface);
+    return undefined;
+  }
+  if (first !== asked) {
+    countModelCheck(MODEL_CHECK_FALL_METRIC, surface);
+    const fall = `${surface}:${asked}>${first}`;
+    if (!loggedFalls.has(fall)) {
+      loggedFalls.add(fall);
+      console.info(`Model check: ${asked} does not pass; the ${surface} surface runs on ${first}`);
+    }
+  }
+  return first;
+}
 
 /**
  * One EMF line: `metric` = 1 by `Deployment` and `Surface`, as model_config.py count_model_check writes it (the shared

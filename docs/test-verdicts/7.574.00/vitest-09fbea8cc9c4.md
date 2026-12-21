@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default
-digest: b348267fb5eb8dc0651b0f24e821970d58ed8d1598dd003f0964786a4d340267
+digest: 22a74ccbf941fd0bf5767ea7780832ca1a206ba174f84e546f3ca777ed0b9a7e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 2038bc33e9628ea472cf609b529ced0d01eb6737
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -44,9 +44,9 @@ The plan step swaps the server's sentence for the sentence from before the move,
 ## Red
 
 ```
- ❯ src/plan-step/deployment-shared.test.ts (24 tests | 1 failed | 23 skipped) 13ms
+ ❯ src/plan-step/deployment-shared.test.ts (24 tests | 1 failed | 23 skipped) 14ms
    ❯ a plan's automation create from a workspace that still shares the deployment's data (15)
-     × after the move into default, refused with the server's moved sentence, pointing to default 12ms
+     × after the move into default, refused with the server's moved sentence, pointing to default 13ms
  Test Files  1 failed (1)
       Tests  1 failed | 23 skipped (24)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -57,8 +57,8 @@ AssertionError: expected { status: 'failed', …(3) } to strictly equal { status
 -   "error": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
 +   "error": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
     "status": "failed",
- ❯ src/plan-step/deployment-shared.test.ts:160:8
-    160|       .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_…
+ ❯ src/plan-step/deployment-shared.test.ts:161:8
+    161|       .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_…
 ```
 
 The failure is the test's own expectation, shown above.
@@ -74,13 +74,13 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
@@ -95,4 +95,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 94c6cc19 at 2038bc33e9628ea472cf609b529ced0d01eb6737 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

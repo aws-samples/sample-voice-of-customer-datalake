@@ -75,7 +75,10 @@ import { normalizeGithubMetrics } from './githubMetricsSchema'
 import { normalizeFormStatsMap, parseFormStatsResponse } from './feedbackFormStatsSchema'
 import { normalizeModelCapacity, normalizeModelTestResult, type ModelTestProbe } from './modelTestSchema'
 import { normalizeImageModelCapacity, normalizeImageModelInfo } from './imageModelSchema'
-import { normalizeCustomModels, normalizeWebSearchModels, readSurfaceAllowlist } from './modelSettingsSchema'
+import {
+  normalizeCustomModels, normalizeModelCheck, normalizeOfferedModels, normalizeWebSearchModels, readFallback,
+  readSurfaceAllowlist,
+} from './modelSettingsSchema'
 import { normalizeResetSource, normalizeSourcesStatus, normalizeToggleSource } from './sourcesStatusSchema'
 
 // API response parser using Zod for runtime validation
@@ -413,7 +416,13 @@ export const api = {
   getModelSettings: async () => {
     const raw = await fetchApi<{
       available_models: Array<{ key: string; id: string; label: string; description: string }>
-      surfaces: Array<{ key: string; default_id: string; selected: string | null; allowlist?: unknown; own_default?: unknown }>
+      surfaces: Array<{ key: string; default_id: string; selected: string | null; allowlist?: unknown; own_default?: unknown
+        fallback?: unknown; default_usable?: unknown; built_in_default?: unknown }>
+      unavailable_models?: unknown
+      unavailable_web_search_models?: unknown
+      model_check?: unknown
+      model_id_fallback?: unknown
+      deployment_default_fallback?: unknown
       web_search_models?: unknown
       custom_models?: unknown
       model_id: string | null
@@ -427,12 +436,29 @@ export const api = {
       // extract, the web search surface); absent on an older API, where every Claude surface runs the pin.
       surfaces: raw.surfaces.map((surface) => ({
         ...surface, allowlist: readSurfaceAllowlist(surface.allowlist), own_default: surface.own_default === true,
+        // The model check (S2a): a pick that stopped passing and what it falls to; whether Automatic's walk passes.
+        fallback: readFallback(surface.fallback), default_usable: surface.default_usable !== false,
+        // The model tuned for the surface ("Recommended"), apart from what Automatic runs; an older API: '', not known
+        // (never default_id, which since the model check may be a pin).
+        built_in_default: typeof surface.built_in_default === 'string' ? surface.built_in_default : '',
       })),
-      web_search_models: normalizeWebSearchModels(raw.web_search_models),
+      available_models: normalizeOfferedModels(raw.available_models),
+      // The models the check fails, to label every id the answer names (S4a); absent on an older API.
+      unavailable_models: normalizeWebSearchModels(raw.unavailable_models),
+      unavailable_web_search_models: normalizeWebSearchModels(raw.unavailable_web_search_models),
+      model_check: normalizeModelCheck(raw.model_check),
+      // The legacy global pick, and the deployment's default, when the check fails it (S2a's; the page reads them
+      // since S4); absent: none.
+      model_id_fallback: readFallback(raw.model_id_fallback),
+      deployment_default_fallback: readFallback(raw.deployment_default_fallback),
+      web_search_models: normalizeOfferedModels(raw.web_search_models),
       custom_models: normalizeCustomModels(raw.custom_models),
       image_model: normalizeImageModelInfo(raw.image_model),
     }
   },
+
+  // An administrator's Check again (POST /settings/model/check): 202 started; 409 one under way; 503 not started.
+  startModelCheck: () => fetchApi<{ status: string; reason?: string }>('/settings/model/check', post()),
 
   // Set (modelId = allowlisted id) or clear (modelId = null) the model for one
   // surface. Backend is admin-gated; the UI only shows this to admins.

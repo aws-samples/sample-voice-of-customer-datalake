@@ -22,13 +22,7 @@ import type {
   WebSourceRef,
 } from '../types.js';
 import { resolveChatModelId } from '../../bedrock/converse-stream.js';
-import {
-  MODEL_CHECK_FALL_METRIC,
-  MODEL_REFUSED_METRIC,
-  chatModelForAttachments,
-  checkedChain,
-  countModelCheck,
-} from '../../bedrock/model-fallback.js';
+import { chatModelForAttachments, checkedStart } from '../../bedrock/model-fallback.js';
 import type { Verdicts } from '../../bedrock/model-pick.js';
 import { customContextWindow, shownModelId } from '../../bedrock/custom-models.js';
 import { historyBudgetFor } from '../../history-budget.js';
@@ -494,28 +488,13 @@ export interface RunLimits {
   deadlineMs?: number;
 }
 
-/** The falls this container logged (`from>to`): each is logged once, as model_check.py's `_log_fall`; every one counts. */
-const loggedFalls = new Set<string>();
-
 /**
- * The model a chat run starts on under the model check: the walk's first (`asked` when it passes); counted
- * (ModelCheckFall) when the check moved it, logged once per container per move. Nothing usable: counted (ModelRefused)
- * and refused, before any model call.
+ * The model a chat run starts on under the model check (bedrock/model-fallback.ts `checkedStart`: a fall counted and
+ * logged once per container). Nothing usable: refused, before any model call.
  */
 function checkedModel(asked: string, verdicts: Verdicts): string {
-  const [first] = checkedChain(asked, verdicts);
-  if (first === undefined) {
-    countModelCheck(MODEL_REFUSED_METRIC, 'chat');
-    throw new NoModelAvailableError();
-  }
-  if (first !== asked) {
-    countModelCheck(MODEL_CHECK_FALL_METRIC, 'chat');
-    const fall = `${asked}>${first}`;
-    if (!loggedFalls.has(fall)) {
-      loggedFalls.add(fall);
-      console.info(`Model check: ${asked} does not pass; the chat runs on ${first}`);
-    }
-  }
+  const first = checkedStart(asked, verdicts, 'chat');
+  if (first === undefined) throw new NoModelAvailableError();
   return first;
 }
 

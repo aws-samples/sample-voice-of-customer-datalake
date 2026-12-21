@@ -1,12 +1,12 @@
 ---
 item: 7.623.00
 test: voc-datalake/lambda/shared/test/test_model_check_data_path_callers.py::test_only_the_data_path_walks_past_the_model_check
-digest: cf895fb141d9a6899d9e3507b3d7db9854a037dca528c0d7004d67d20e39d92d
+digest: edbffba5dc874eac64cb45b73848dcd71f4a8f561012ce5a803ad057acb2c727
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ The document merger job walks past the model check as if it were on the data pat
 
 ```
 ______________ test_only_the_data_path_walks_past_the_model_check ______________
-<scratch>/voc-datalake/lambda/shared/test/test_model_check_data_path_callers.py:221: in test_only_the_data_path_walks_past_the_model_check
+<scratch>/voc-datalake/lambda/shared/test/test_model_check_data_path_callers.py:223: in test_only_the_data_path_walks_past_the_model_check
     assert _all_uses() - ALLOWED == set(), (
 E   AssertionError: only the data path (ingestion) may walk past the model check (never refused, only re-ordered and counted; Bedrock the judge): jobs and runs stay refused
 E   assert {('lambda/job...ver_refused')} == set()
@@ -53,7 +53,7 @@ E     Extra items in the left set:
 E     ('lambda/jobs/document_merger/handler.py', 'handle_job', 'never_refused')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check_data_path_callers.py::test_only_the_data_path_walks_past_the_model_check
-============================== 1 failed in 8.42s ===============================
+============================== 1 failed in 6.15s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check_data_path_callers.py::test_only_the_data_path_walks_past_the_model_check
-============================== 1 passed in 6.51s ===============================
+============================== 1 passed in 6.12s ===============================
 ```
 
 ```
-============================== 1 passed in 6.33s ===============================
+============================== 1 passed in 6.14s ===============================
 ```
 
 ```
-============================== 1 passed in 6.36s ===============================
+============================== 1 passed in 6.01s ===============================
 ```
 
 ## Reasons
@@ -83,4 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check_data_path_call
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 25887c96 at d66fc1a34e114f0db112ab4bc4d27409d4fd64fd (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.614.00
 test: voc-datalake/lib/stacks/engineering-runtime.test.ts::with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00)
-digest: 25f738a603a7347d39578eeccac2096b4419997fee18ed06cf792fbbbe8148f6
+digest: b402924f813dc132d7b7e4d88c135eedee0dd44c6893388fbe6cab8da0b19977
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The agents' own model is granted only where -c engineeringModelPrices prices it,
 ```diff
 --- a/voc-datalake/lib/stacks/engineering-runtime-grants.ts
 +++ b/voc-datalake/lib/stacks/engineering-runtime-grants.ts
-@@ -442,1 +442,1 @@
+@@ -490,1 +490,1 @@
 -  return AGENT_ONLY_MODEL_IDS.filter((id) => DEFAULT_PRICED_AGENT_MODEL_IDS.includes(id) || id in priced);
 +  return AGENT_ONLY_MODEL_IDS.filter((id) => id in priced);  // voc-eval2 break
 ```
@@ -43,10 +43,10 @@ The agents' own model is granted only where -c engineeringModelPrices prices it,
 ## Red
 
 ```
- ❯ lib/stacks/engineering-runtime.test.ts (90 tests | 1 failed | 89 skipped) 5211ms
+ ❯ lib/stacks/engineering-runtime.test.ts (90 tests | 1 failed | 89 skipped) 1898ms
    ❯ with -c engineeringAgents=true (85)
      ❯ the learning loop (a run's retrospective, lambda/engineering/learning/) (25)
-       × grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 61ms
+       × grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 89 skipped (90)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -63,19 +63,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 15ms
+ ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 89 skipped (90)
 ```
 
 ```
- ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 81ms
+ ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 89 skipped (90)
 ```
 
 ```
- ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 17ms
+ ✓ lib/stacks/engineering-runtime.test.ts > with -c engineeringAgents=true > the learning loop (a run's retrospective, lambda/engineering/learning/) > grants the agents' own model (Fable 5.2) by default, priced by the runtime's defaults (7.614.00) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 89 skipped (90)
 ```
@@ -90,4 +90,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree c3c8540f at e25cf614918ad899bc071cee3ad20432c762d71a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

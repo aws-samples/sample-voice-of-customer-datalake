@@ -5,8 +5,8 @@ digest: bed12c5281bb582dfd8d037930b73395f37b13f3a9fbab4cd672787c9c94b42a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ab314f6812627aaad5376a2c10408a43b9527db3
-tree: 7f93c54a69506de54aa49d11650de9d2bd8c578e
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ ______ test_main_refuses_run_apply_without_hold_before_reading_the_stacks ______
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py:177: in test_main_refuses_run_apply_without_hold_before_reading_the_stacks
     assert script.main(['run', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xec00d6bc2980>(['run', '--apply', '--region', 'us-west-2', '--report', '/mnt/nvme/quick/pytest-of-quick/pytest-3551/test_main_refuses_run_apply_wi0/report.json'])
-E    +    where <function main at 0xec00d6bc2980> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+E    +  where 2 = <function main at 0xee757e792da0>(['run', '--apply', '--region', 'us-west-2', '--report', '<tmp>/test_main_refuses_run_apply_wi0/report.json'])
+E    +    where <function main at 0xee757e792da0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_main_refuses_run_apply_without_hold_before_reading_the_stacks
-============================== 1 failed in 2.05s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_main_refuses_run_apply_without_hold_before_reading_the_stacks
-============================== 1 passed in 1.93s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 3.16s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 3.74s ===============================
+============================== 1 passed in 1.78s ===============================
 ```
 
 ## Reasons
@@ -86,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
-- **Judged again** by voc-eval2/1 on tree 7f93c54a at ab314f6812627aaad5376a2c10408a43b9527db3 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 07:19 claim (voc-mp-d's four carried as ab314f681).
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (its Red held pytest's temporary folder path, now cut to <tmp>/; its digest is unchanged): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

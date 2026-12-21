@@ -14,6 +14,8 @@ export const modelApi = {
   getModelSettings: vi.fn<() => Promise<unknown>>(),
   saveModelSettings: vi.fn<(surface: string, modelId: string | null) => Promise<unknown>>(),
   testModel: vi.fn<(modelId: string, probe?: ModelTestProbe) => Promise<ModelTestResult>>(),
+  /** Check again (POST /settings/model/check). */
+  startModelCheck: vi.fn<() => Promise<unknown>>(),
 }
 
 export function modelClientModule() {
@@ -25,6 +27,7 @@ export function modelClientModule() {
       testModel: (modelId: string, probe?: ModelTestProbe) =>
         (probe === undefined || probe === 'basic' ? modelApi.testModel(modelId) : modelApi.testModel(modelId, probe)),
       getModelCapacity: () => Promise.resolve({ models: [], image: null }),
+      startModelCheck: () => modelApi.startModelCheck(),
     },
   }
 }

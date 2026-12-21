@@ -3221,6 +3221,7 @@
       "empty": "Escribe un ID de modelo.",
       "format": "Un ID de modelo empieza por una letra o un dígito y solo contiene letras, dígitos y . _ : / - (como máximo 128 caracteres, sin espacios ni URL).",
       "notEnabled": "{{id}} no está habilitado en esta implementación. Un administrador lo añade con -c engineeringModelPrices (docs/deployment.md).",
+      "checkFails": "{{model}} no supera ahora la comprobación de modelos de esta implementación. Un administrador puede ver por qué en Administración → Modelos de IA.",
       "notOffered": "{{model}} no se ejecuta aquí en los roles de esta ejecución: elige otro modelo.",
       "fableRetention": "Fable necesita que la retención de datos de Bedrock de esta cuenta esté en aws_review (Orquestación de agentes → Automatizaciones → Configurar o Cambiar configuración… → Antes de que pueda ejecutarse), o elige otro modelo; registrada como {{mode}} en la última implementación. ¿Ha cambiado desde entonces? Ejecuta tu implementación completa habitual (npm run deploy:infra con las mismas opciones -c, no CDK_DEPLOY_CHANGED=1) con un nuevo -c modelAgreementRetry=<value> (letras, dígitos, . _ -; p. ej., 20261218); con el interruptor activado, inherit o default se pone en aws_review; añade -c engineeringFableRetention=false para solo leerla."
     }

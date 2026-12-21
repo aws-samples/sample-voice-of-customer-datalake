@@ -142,6 +142,7 @@ from shared.model_config import (
     kept_verdicts,
     offered_picker_surfaces,
     surface_allowlist,
+    surface_default,
     web_search_offered,
 )
 from shared.model_fallback import error_code
@@ -315,7 +316,8 @@ def get_model_settings():
     """Get the per-surface model overrides and the curated allowlist (issue #96).
 
     Returns the allowlist plus, for each pickable surface, its built-in
-    default and the admin-selected override (``selected`` is null when the
+    default (``built_in_default``: the model tuned for it, the page's "Recommended"; a catalogue id, no verdict,
+    for any reader) and the admin-selected override (``selected`` is null when the
     surface is on Automatic). ``model_id`` is a legacy global override kept
     for backward compatibility with the earlier single-model picker; when
     set it applies to any surface left on Automatic, as the deployment's
@@ -331,8 +333,11 @@ def get_model_settings():
     imported model is its ``key`` and ``label`` only, a surface's pick of it its ``key`` (7.66.00: its id is an ARN).
 
     The model check (shared/model_pick.py): the lists hold only the usable models (a pass, a transient
-    read or a quota not listed; with no check yet, or another release's row, every model); each surface's ``default_id`` is its Automatic as its calls resolve it (the
-    legacy global pick, the pinned default or its own default, walked by the check); a pick that stopped passing says
+    read or a quota not listed; with no check yet, or another release's row, every model), each saying whether the
+    check kept it only on a transient read (``not_confirmed``); the models it fails are listed apart
+    (``unavailable_models``, ``unavailable_web_search_models``) so every id the answer names has its label; each
+    surface's ``default_id`` is its Automatic as its calls resolve it (the legacy global pick, the pinned default or its
+    own default, walked by the check); a pick that stopped passing says
     what it falls to (``fallback``); a custom model is ``checked: false``; ``model_check`` says when the check ran,
     whether it is past its day and under way. A stale check is started by this read, whoever reads, when a worker
     twin is there to hand it to (its reader logged).
@@ -356,6 +361,8 @@ def get_model_settings():
                 # Its Automatic as its calls run it (the model check's walk).
                 **_default_of(automatic_model_id(key, legacy_global=legacy_global,
                                                  deployment_default=deployment_default), key, verdicts),
+                # The model tuned for it, apart from what Automatic runs (a pin): the page's "Recommended".
+                'built_in_default': surface_default(key),
                 # Ignore any stored value that has since left the surface's allowlist.
                 'selected': custom_models.shown_id(stored.get(key), admin=admin)
                 if stored.get(key) in surface_allowlist(key) else None,
@@ -367,11 +374,16 @@ def get_model_settings():
             }
             for key in offered_picker_surfaces()
         ]
+        offered, unavailable = _rows_by_check(ALLOWED_MODELS, check, verdicts)
+        web_offered, web_unavailable = (_rows_by_check(WEB_SEARCH_MODELS, check, verdicts) if web_search_offered()
+                                        else ([], []))
         result = {
-            'available_models': [m for m in ALLOWED_MODELS if model_pick.usable(verdicts, m['id'])],
+            'available_models': offered,
+            # The models the check fails (to label every id this answer names; why is an administrator's, below).
+            'unavailable_models': unavailable,
             'custom_models': [{**row, 'checked': False} for row in custom_models.picker_rows(admin=admin)],
-            'web_search_models': [m for m in WEB_SEARCH_MODELS if model_pick.usable(verdicts, m['id'])]
-            if web_search_offered() else [],
+            'web_search_models': web_offered,
+            'unavailable_web_search_models': web_unavailable,
             'model_check': _check_summary(check, read=check_read),
             # A legacy global pick, or the pinned default, that stopped passing: what it falls to on the default
             # surface (each surface's own fall is its ``default_id``: its home line is its own default's).
@@ -618,6 +630,22 @@ def _fallback_of(picked: object, surface: str, check: model_check.Check | None, 
         fallback['why'] = (model_check.WHYS.get(entry.status, model_check.WHYS[model_check.MALFORMED])
                            if entry is not None else UNREAD_WHY)  # (a status the check never writes: no readable verdict)
     return fallback
+
+
+def _rows_by_check(models: list[dict], check: model_check.Check | None,
+                   verdicts: dict[str, bool] | None) -> tuple[list[dict], list[dict]]:
+    """``models`` split by the check: the usable ones, each with ``not_confirmed`` (true when the check kept it only on
+    a transient read: access or quota not read, a throttle; false with no check yet or enforcement off, ``verdicts``
+    None), and the ones it fails (to label every id the answer names; their why is an administrator's)."""
+    offered: list[dict] = []
+    unavailable: list[dict] = []
+    for model in models:
+        if not model_pick.usable(verdicts, model['id']):
+            unavailable.append(dict(model))
+            continue
+        entry = check.models.get(model['id']) if check is not None and verdicts is not None else None
+        offered.append({**model, 'not_confirmed': entry is not None and entry.status in model_pick.TRANSIENT})
+    return offered, unavailable
 
 
 def _fallback_key(fallback: dict[str, object] | None, key: str = 'fallback') -> dict[str, object]:

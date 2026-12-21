@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/stream/src/plan-step/think-workspace-deleted.test.ts::a think step whose workspace is deleted while it runs > reads nothing when the workspace is deleted before its first round
-digest: f1b8bed3ba40f415717bf02d81df4bd83e030cce15813ca718a468d37f2fb5b1
+digest: 939430d682d3b984dd042d60c63f4e3e90e262c93d6bf0ba8d75330b3029bc7f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The think step gets no status check.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/run-step.ts b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/run-step.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/run-step.ts
-@@ -92,7 +92,7 @@
+@@ -101,7 +101,7 @@
      const id = await modelId();
      // And again before each of its tool rounds (7.615.00): a workspace deleted mid-step is read no further.
      const ctx = { ...readContext(claims, isAdmin, id, env, { limits, readScope }),
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/plan-step/run-step.ts b/voc-datalake
 ## Red
 
 ```
-     × reads nothing when the workspace is deleted before its first round 13ms
+     × reads nothing when the workspace is deleted before its first round 14ms
  Test Files  1 failed (1)
       Tests  1 failed | 3 skipped (4)
  FAIL  src/plan-step/think-workspace-deleted.test.ts > a think step whose workspace is deleted while it runs > reads nothing when the workspace is deleted before its first round
@@ -61,7 +61,7 @@ AssertionError: expected [ 2, 3 ] to strictly equal [ +0, 1 ]
 -   1,
 +   2,
 +   3,
- ❯ src/plan-step/think-workspace-deleted.test.ts:75:36
+ ❯ src/plan-step/think-workspace-deleted.test.ts:76:36
 ```
 
 ## Green
@@ -95,3 +95,4 @@ After `run-step.ts` was copied back and compared byte-identical, three runs:
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.615.00's (voc-mp-d's a88d338a1, pre-judged GO) at 2038bc33e with 7.615.00 in the tree. The break is one this test's commit was pre-judged on.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

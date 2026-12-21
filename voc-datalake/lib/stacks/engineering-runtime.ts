@@ -152,6 +152,8 @@ interface EngineeringRuntimeProps {
   engineeringTable: dynamodb.ITable | undefined;
   /** voc-agents (VocCoreStack): the administrators' hard cap row, beside the workflows whose budgets it caps. */
   agentsTable: dynamodb.ITable;
+  /** voc-aggregates (VocCoreStack): the model check's row, which a run's start reads (engineering-start.ts). */
+  aggregatesTable: dynamodb.ITable;
   /** The raw data lake: the connections' caches (`engineering/cache/`). */
   rawDataBucket: s3.IBucket;
   /**

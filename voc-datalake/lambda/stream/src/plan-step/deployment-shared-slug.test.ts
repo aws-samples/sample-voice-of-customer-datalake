@@ -30,6 +30,7 @@ describe("a plan's automation create from a workspace whose META has no slug", (
       catalogue: buildCatalogue(tools),
       converse: (command) => tools.converse(command),
       resolveModel: () => Promise.resolve('model-under-test'),
+      checkVerdicts: () => Promise.resolve(undefined),
       lookupStoreApp: (platform, id) => tools.lookupStoreApp(platform, id),
       membership: { isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true) },
       sharing: createWorkspaceSharing(noSlug, 'voc-workspaces'),

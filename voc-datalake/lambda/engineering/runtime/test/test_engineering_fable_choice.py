@@ -15,6 +15,11 @@ from engineering.runtime.harness.kiro_pin import KIRO_CHOICES, kiro_model
 from engineering.runtime.harness.skills import HARNESS_ENTRY
 from engineering.runtime.interface import RuntimeRefused
 from shared.model_config import AGENT_ONLY_MODEL_IDS, ALLOWED_MODEL_IDS, agent_model_ids
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+# (the engineering pickers read the model check's row (engineering/model_choices.py failing_now): the deployment's
+# tables under moto, empty, so the read meets no check, never AWS)
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 FABLE = 'global.anthropic.claude-fable-5-2'
 SONNET = 'global.anthropic.claude-sonnet-5-5'

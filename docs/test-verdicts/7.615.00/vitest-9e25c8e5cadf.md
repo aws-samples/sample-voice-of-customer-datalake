@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/stream/src/plan-step/think-workspace-deleted.test.ts::a think step whose workspace is deleted while it runs > reads nothing when the status read fails, and fails as a retry may get past
-digest: f1b8bed3ba40f415717bf02d81df4bd83e030cce15813ca718a468d37f2fb5b1
+digest: 939430d682d3b984dd042d60c63f4e3e90e262c93d6bf0ba8d75330b3029bc7f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ AssertionError: expected [ 2, 3, 2 ] to strictly equal [ +0, 1, 1 ]
 +   2,
 +   3,
 +   2,
- ❯ src/plan-step/think-workspace-deleted.test.ts:87:49
+ ❯ src/plan-step/think-workspace-deleted.test.ts:88:49
 ```
 
 ## Green
@@ -71,7 +71,7 @@ AssertionError: expected [ 2, 3, 2 ] to strictly equal [ +0, 1, 1 ]
 After `workspace-member.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/plan-step/think-workspace-deleted.test.ts > a think step whose workspace is deleted while it runs > reads nothing when the status read fails, and fails as a retry may get past 9ms
+ ✓ src/plan-step/think-workspace-deleted.test.ts > a think step whose workspace is deleted while it runs > reads nothing when the status read fails, and fails as a retry may get past 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
@@ -97,3 +97,4 @@ After `workspace-member.ts` was copied back and compared byte-identical, three r
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 as 7.615.00's (voc-mp-d's a88d338a1, pre-judged GO) at 2038bc33e with 7.615.00 in the tree. The break is one this test's commit was pre-judged on.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.625.00 (at 956c28fc7, tree 8e1f81c1): train 7.625.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

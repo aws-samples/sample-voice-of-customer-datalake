@@ -22,6 +22,7 @@ const ENABLED = ['global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-o
 /** Another model this deployment grants and prices (with -c engineeringModelPrices). */
 const OPUS_5 = 'global.anthropic.claude-opus-5'
 const FABLE = 'global.anthropic.claude-fable-5-2'
+const OPUS_55 = 'global.anthropic.claude-opus-5-5'
 const BUILDER = {
   kind: 'role', id: 'builder', base_role: 'builder', title: 'builder', purpose: 'Builds a feature.', launchable: true,
   template: { version: 3, label: 'builder@template-3', digest: 'sha256:b' },
@@ -45,6 +46,8 @@ const select = () => screen.getByLabelText('The model this role runs on')
 const save = () => screen.getByRole('button', { name: 'Save model' })
 const modelId = () => screen.getByLabelText('Model ID')
 const enabledModel = () => screen.getByLabelText('Enabled model')
+/** The ids a select's aria-describedby names. */
+const describedBy = (element: HTMLElement) => (element.getAttribute('aria-describedby') ?? '').split(' ')
 const options = (element: HTMLElement) => [...element.querySelectorAll('option')].map((option) => option.textContent)
 /** (7.614.00) The held note is shown and describes the model select. */
 const heldNoteDescribesTheSelect = (): boolean =>
@@ -243,6 +246,40 @@ describe('Registry: a role\'s model', () => {
     await user.selectOptions(select(), 'opus')
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: model is not a model id')
+  })
+
+  it('says the server\'s refusal at the field: the select is described by it and marked invalid', async () => {
+    const user = userEvent.setup()
+    const words = `${OPUS_55} does not pass the model check now (it cannot be called in this account): check Administration -> AI models (GET /settings/model lists what can run)`
+    routeFetchApi({ [`PUT ${PATH}`]: () => { throw new ApiError(400, words) } })
+    renderSetting({ runs_on: 'native' })
+    await user.selectOptions(select(), 'opus')
+    await user.click(save())
+    const alert = await screen.findByRole('alert')
+    expect([alert.textContent, describedBy(select()).includes(alert.id), select().getAttribute('aria-invalid')])
+      .toStrictEqual([`Not saved: ${words}`, true, 'true'])
+  })
+
+  it('says at the field why a pick the model check refuses cannot be saved, and blocks Save', async () => {
+    const user = userEvent.setup()
+    renderSetting({ runs_on: 'native' }, ENABLED.filter((model) => model !== OPUS_55), null, { [OPUS_55]: 'refused by the check' })
+    await user.selectOptions(select(), 'opus')
+    const why = screen.queryByText(`${OPUS_55} doesn't pass this deployment's model check now. An administrator can see why in Administration → AI models.`)
+    expect([why !== null && describedBy(select()).includes(why.id), select().getAttribute('aria-invalid'),
+      save().hasAttribute('disabled')]).toStrictEqual([true, 'true', true])
+  })
+
+  it('says a saved other model the check refuses in the check\'s words, never as one to add with the prices', () => {
+    renderSetting({ runs_on: 'native', model_choice: OPUS_5 }, ENABLED, null, { [OPUS_5]: 'refused by the check' })
+    expect([screen.queryByText(NOT_ENABLED), screen.queryByText(`${OPUS_5} doesn't pass this deployment's model check now. An administrator can see why in Administration → AI models.`) !== null])
+      .toStrictEqual([null, true])
+  })
+
+  it('says nothing of the model check on a role on Kiro, whose models are not Bedrock\'s', async () => {
+    const user = userEvent.setup()
+    renderSetting({ runs_on: 'kiro' }, ENABLED, null, { [OPUS_55]: 'refused by the check' })
+    await user.selectOptions(select(), 'opus')
+    expect([screen.queryByText(/model check/), save().hasAttribute('disabled')]).toStrictEqual([null, false])
   })
 
   it('says a made card runs its role\'s choice, read only; and nothing on a card never launched', () => {

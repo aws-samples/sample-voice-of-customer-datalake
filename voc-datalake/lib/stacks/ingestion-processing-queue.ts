@@ -17,7 +17,10 @@ import { PROCESSING_QUEUE_VISIBILITY_TIMEOUT } from './processor-timing';
  * raised its limit may still be at 256 KiB, so this sets 1 MiB on every deployment's queue and DLQ: a raise, never a
  * cut, so no message the queues took before is refused. It is set here so it cannot drift from the ingestors'
  * `MAX_MESSAGE_BYTES` (plugins/_shared/sqs_utils.py, pinned equal by plugins/_shared/test/test_sqs_queue_limit.py),
- * which sets aside a longer message before it is sent.
+ * which sets aside a longer message before it is sent. A message between 256 KiB and 1 MiB, refused at the send before,
+ * now reaches the processor, which stores the widest review whole; an item it would build past DynamoDB's 400 KB (a
+ * failed translation stores the text twice; metadata keys and form answers have no count cap) fails its record to the
+ * DLQ, with its alarm (lambda/processor/test/test_large_message.py).
  */
 export const PROCESSING_QUEUE_MAX_MESSAGE_BYTES = 1_048_576;
 

@@ -24,6 +24,7 @@ import { useSourceProfiles } from '../../hooks/useDimensions'
 import { BUILT_IN_SOURCES } from '../../utils/displayLabels'
 import type { AgentDraft } from './agentDraft'
 import { modelSettingsKey } from '../../api/queryKeys'
+import type { ModelCheckFields } from '../../api/modelSettingsSchema'
 
 export interface SectionProps {
   draft: AgentDraft
@@ -180,6 +181,9 @@ export function ModelsSection({ draft, readOnly, onChange }: Readonly<SectionPro
   const { t } = useTranslation('agents')
   const { data } = useQuery({ queryKey: modelSettingsKey(), queryFn: () => api.getModelSettings(), retry: false })
   const models = data?.available_models ?? []
+  // (a saved model the model check fails now stays an option, said so: the select shows what is saved)
+  const checkFields: ModelCheckFields = data ?? {}
+  const unavailable = checkFields.unavailable_models ?? []
   return (
     <div className="space-y-4">
       <p className="text-[12px] text-muted">{t('models.hint')}</p>
@@ -190,6 +194,8 @@ export function ModelsSection({ draft, readOnly, onChange }: Readonly<SectionPro
               onChange={(e) => onChange({ ...draft, models: { ...draft.models, [role]: e.target.value === '' ? null : e.target.value } })}>
               <option value="">{t('models.default')}</option>
               {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              {unavailable.filter((m) => m.id === draft.models[role]).map((m) => (
+                <option key={m.id} value={m.id}>{t('settings:aiModel.check.notPassingOption', { model: m.label })}</option>))}
             </select>
           )}
         </LabeledField>

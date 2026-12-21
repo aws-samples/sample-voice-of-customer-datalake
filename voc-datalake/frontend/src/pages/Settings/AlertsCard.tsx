@@ -113,6 +113,7 @@ function AlertingSwitch({ status, canEdit }: { readonly status: AlertsStatus; re
         hint={t('logs.alerts.costHint', { alarms: status.expected_alarm_count, cost })}
       />
       {status.enabled && <p className="text-xs text-warn">{t('logs.alerts.offDeletesAlarms')}</p>}
+      <MissingAlarms status={status} canEdit={canEdit} busy={toggle.isPending} onAdd={() => toggle.mutate(true)} />
       {status.updated_at !== undefined && (
         <p className="text-xs text-muted">
           {t('logs.alerts.updated', { when: formatDateTime(status.updated_at, i18n.language), who: status.updated_by ?? '' })}
@@ -120,6 +121,27 @@ function AlertingSwitch({ status, canEdit }: { readonly status: AlertsStatus; re
       )}
       {status.enabled && !hasConfirmed && <SettingsNotice text={t('logs.alerts.nobodyListening')} />}
       {toggle.isError && <ErrorLine error={toggle.error} />}
+    </div>
+  )
+}
+
+/** Alerting on with fewer alarms present than the set it makes (an upgrade's new alarms come only with a save): said,
+ *  with a platform admin's way to add them (saving alerting on again creates every alarm, idempotently). */
+function MissingAlarms({ status, canEdit, busy, onAdd }: {
+  readonly status: AlertsStatus; readonly canEdit: boolean; readonly busy: boolean; readonly onAdd: () => void
+}) {
+  const { t } = useTranslation('settings')
+  if (!status.enabled || status.alarms.length >= status.expected_alarm_count) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="text-xs text-warn">
+        {t('logs.alerts.alarmsShort', { present: status.alarms.length, expected: status.expected_alarm_count })}
+      </p>
+      {canEdit && (
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onAdd}>
+          {t('logs.alerts.addMissing')}
+        </button>
+      )}
     </div>
   )
 }

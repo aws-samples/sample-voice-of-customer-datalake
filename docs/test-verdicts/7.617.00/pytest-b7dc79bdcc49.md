@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats
-digest: 5ee2de5aa3a876f012a6da5e47ba838f7af0922773222e19997a6324537bb4b4
+digest: 30315f57094d13d6befa51f499a8f757726a3fed445a6cb23d44c1c1a42d0309
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 243444ff4c3751aeb0bdd501a5eb4e780fb693d0
-tree: bdd6e0f86e8b77a439aa031a0ba17b4dc518d3d2
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Readiness's run models leave out what the judgement setting makes the seats run 
 ```diff
 --- a/voc-datalake/lambda/engineering/readiness.py
 +++ b/voc-datalake/lambda/engineering/readiness.py
-@@ -221,1 +221,1 @@
+@@ -243,1 +243,1 @@
 -        return {role: bedrock_model(self.model_choices.get(role) or self.judgement_choices.get(role, ''), card)
 +        return {role: bedrock_model(self.model_choices.get(role, ''), card)
 ```
@@ -44,31 +44,31 @@ Readiness's run models leave out what the judgement setting makes the seats run 
 
 ```
 _ test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:497: in test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py:502: in test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats
     assert (check.status, check.fix) == ('fail', AGREEMENT)
 E   AssertionError: assert ('pass', '') == ('fail', 'Acc...hat it did).')
 E     
 E     At index 0 diff: 'pass' != 'fail'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 1.08s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_native.py::test_with_the_judgement_setting_on_the_models_check_names_fables_agreement_for_the_seats
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_f
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

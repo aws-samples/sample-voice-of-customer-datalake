@@ -45,7 +45,7 @@ from cdp_client import BrowserConnectionClosed, CdpError
 from extract import LLM_MAX_TOKENS, LLM_SURFACE, Completion, ExtractedReview, extract_reviews
 from page_cache import PageCache
 from page_reader import BrowserTab, PageLoadError, PageSnapshot
-from resume import MAX_FAILED_RUNS, ResumeCursor, ResumeStore, next_cursor
+from resume import MAX_FAILED_RUNS, MAX_LOST_RUNS, ResumeCursor, ResumeStore, next_cursor
 from snippet_reader import (
     MAX_SNIPPET_REVIEWS,
     SEARCH_REGIONS,
@@ -70,6 +70,7 @@ from web_search_reader import MAX_WEB_SEARCH_REVIEWS, WebSearchError, WebSearchR
 
 from _shared.app_reviews_utils import is_due_for_run
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.set_aside_lines import listed
 from shared.converse import converse
 from shared.invocation_cost import measure_invocation_cost
 from shared.timestamps import now_iso
@@ -155,6 +156,8 @@ class WebReviewsIngestor(BaseIngestor):
         self._page_caches: dict[str, PageCache] = {}
         #: A read stopped by the browser connection closing: the session is replaced once that target is done.
         self._session_lost = False
+        #: The items set aside past ``MAX_RUN_ERRORS``: counted on the completed row (``set_aside_lines.listed``).
+        self._set_aside_unlisted = 0
         #: The ``auto`` targets' cascades, by watermark prefix (one per target), and the learned records by domain.
         self._cascades: dict[str, Cascade] = {}
         self._records: dict[str, MethodRecord | None] = {}
@@ -175,15 +178,19 @@ class WebReviewsIngestor(BaseIngestor):
         """A completed run carries its per-target errors (blocked sites) and reads (how each was read), so they reach
         the UI."""
         if updates.get('status') == 'completed':
-            updates = {**updates, **({'errors': list(self.run_errors)} if self.run_errors else {}),
+            errors = listed(self.run_errors, MAX_RUN_ERRORS, self._set_aside_unlisted)
+            updates = {**updates, **({'errors': errors} if errors else {}),
                        **({'reads': list(self.reads)} if self.reads else {})}
         super()._update_source_run_status(updates)
 
     def report_set_aside(self, line: str) -> None:
         """An item SQS refused as malformed and the base set aside (7.624.00): among this run's own errors, whole (its
-        raw key is what an admin replays it from; ``_report`` would cut it at ``MAX_ERROR_CHARS``)."""
+        raw key is what an admin replays it from; ``_report`` would cut it at ``MAX_ERROR_CHARS``). Past the row's
+        ``MAX_RUN_ERRORS`` it is counted, and the row's last line says how many (``set_aside_lines.listed``)."""
         if len(self.run_errors) < MAX_RUN_ERRORS:
             self.run_errors.append(line)
+        else:
+            self._set_aside_unlisted += 1
 
     def _note_read(self, target: WebTarget, steps: list[StepReport], sent: int, cascade: Cascade | None = None) -> None:
         if len(self.reads) < MAX_RUN_READS:
@@ -355,9 +362,15 @@ class WebReviewsIngestor(BaseIngestor):
         ``auto`` target's next browser read may be a later run's: its learned plan decides)."""
         metrics.add_metric(name='WebReviewsPageFailed', unit='Count', value=1)
         page = result.resume_page + 1
-        if resume_at is None:
+        if resume_at is None and result.session_lost:
+            self._report(f'{target.name}: page {page} of a resumed read lost the browser {MAX_LOST_RUNS} times in a '
+                         'row; its place is given up, and the next read starts at the first page')
+        elif resume_at is None:
             self._report(f'{target.name}: page {page} of a resumed read failed {MAX_FAILED_RUNS} times in a row; its '
                          'place is given up, and the next read starts at the first page')
+        elif result.session_lost and resume_at.lost_runs:
+            self._report(f'{target.name}: page {page} of a resumed read lost the browser ({result.failure}); the next '
+                         f'browser read tries it again ({resume_at.lost_runs} of {MAX_LOST_RUNS} lost reads)')
         elif resume_at.failed_runs:
             self._report(f'{target.name}: page {page} of a resumed read failed ({result.failure}); the next browser '
                          f'read tries it again ({resume_at.failed_runs} of {MAX_FAILED_RUNS} failed reads)')

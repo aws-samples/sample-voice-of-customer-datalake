@@ -1,12 +1,12 @@
 ---
 item: 7.616.00
 test: voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_a_start_with_the_setting_off_reads_no_kiro_listing
-digest: 63710ff877ff8d11496b56c4f7c3f4f04c017cd7c87dfee8e0535c3338dbb7d4
+digest: 60b6ff281d84a5b2f719f6e4163895467ddfa593cf2af12c9cb7ae487d90acbc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: e25cf614918ad899bc071cee3ad20432c762d71a
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The start's own guard dropped: with the setting off it reads the Kiro listing. I
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/handler.py
 +++ b/voc-datalake/lambda/engineering/runtime/handler.py
-@@ -988,1 +988,1 @@
+@@ -989,1 +989,1 @@
 -    if setting.on:
 +    if True:  # voc-eval2 break
 ```
@@ -44,34 +44,34 @@ The start's own guard dropped: with the setting off it reads the Kiro listing. I
 
 ```
 ___________ test_a_start_with_the_setting_off_reads_no_kiro_listing ____________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:126: in test_a_start_with_the_setting_off_reads_no_kiro_listing
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:131: in test_a_start_with_the_setting_off_reads_no_kiro_listing
     assert handler._start_models({}, '') == ('', {})
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/engineering/runtime/handler.py:990: in _start_models
+<scratch>/voc-datalake/lambda/engineering/runtime/handler.py:991: in _start_models
     listed = _kiro_listed() if on_kiro else []
              ^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:119: in unread
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py:124: in unread
     raise handler.StartReadFailed("the Kiro key's models could not be read: start the run again")
 E   engineering.runtime.runs.StartReadFailed: the Kiro key's models could not be read: start the run again
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_a_start_with_the_setting_off_reads_no_kiro_listing
-============================== 1 failed in 0.63s ===============================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fable.py::test_a_start_with_the_setting_off_reads_no_kiro_listing
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_judgement_fab
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -37,8 +37,8 @@ const settings = (overrides: Record<string, unknown> = {}) => ({
   ],
   custom_models: [],
   surfaces: [
-    { key: 'chat', default_id: SONNET55, selected: null, allowlist: 'claude' },
-    { key: 'web_reviews_search', default_id: LUNA, selected: null, allowlist: 'web_search' },
+    { key: 'chat', default_id: SONNET55, built_in_default: SONNET55, selected: null, allowlist: 'claude' },
+    { key: 'web_reviews_search', default_id: LUNA, built_in_default: LUNA, selected: null, allowlist: 'web_search' },
   ],
   model_id: null,
   ...overrides,
@@ -79,7 +79,11 @@ describe('the web search surface', () => {
   })
 
   it('keeps Luna as its Automatic while a Claude model is pinned for every other surface', async () => {
-    mockGetModelSettings.mockResolvedValue(settings({ model_id: HAIKU45, deployment_default: SONNET55 }))
+    // As the API says it: the Claude surface's `default_id` is the pin; the web search surface's stays its own.
+    mockGetModelSettings.mockResolvedValue(settings({ model_id: HAIKU45, deployment_default: SONNET55, surfaces: [
+      { key: 'chat', default_id: HAIKU45, selected: null, allowlist: 'claude' },
+      { key: 'web_reviews_search', default_id: LUNA, selected: null, allowlist: 'web_search' },
+    ] }))
     renderSection()
 
     await screen.findByLabelText(ROW)

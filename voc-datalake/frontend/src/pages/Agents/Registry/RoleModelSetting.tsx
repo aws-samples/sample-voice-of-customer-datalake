@@ -18,7 +18,7 @@ import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar
 import { modelShortName } from '../../../components/WorkflowEditor/nodes/nodeText'
 import { serverReason } from '../../../lib/errors'
 import { ModelChoiceField } from '../ModelChoiceField'
-import { modelChoiceOf, draftOf, modelIssue, modelOn } from '../modelChoice'
+import { checkRefuses, modelChoiceOf, draftOf, modelIssue, modelOn, type ModelDraft } from '../modelChoice'
 import { useModelChoiceText } from '../modelChoiceText'
 import { useSkillFormats } from '../skillFormats'
 import type { RegistryCard } from '../../../api/engineeringRegistryApi'
@@ -41,6 +41,14 @@ function Changed({ card }: Readonly<{ card: RegistryCard }>) {
   return <p className="text-[12px] text-muted">{t('registry.model.changed', { who: by, at: format.at(at) })}</p>
 }
 
+/** Whether the form's Save is blocked: an issue with the draft, a pick the model check refuses (a native role's),
+ *  no change, or a save under way. */
+function saveBlocked(draft: ModelDraft, card: RegistryCard, refused: Readonly<Record<string, string>>,
+  state: { issue: unknown; unchanged: boolean; pending: boolean }): boolean {
+  const checkFails = checkRefuses(draft, card.runs_on, refused)
+  return state.issue !== null || checkFails || state.unchanged || state.pending
+}
+
 function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: Readonly<{
   card: RegistryCard; enabled: readonly string[]; refused: Readonly<Record<string, string>>; retentionMode: string
   creditPrice: number | null
@@ -49,14 +57,14 @@ function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: R
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState(() => draftOf(card.model_choice))
   const choice = modelChoiceOf(draft)
-  const issue = modelIssue(draft, card.runs_on === 'native' ? enabled : null)
+  const issue = modelIssue(draft, card.runs_on === 'native' ? enabled : null, refused)
   const runsOn = useRunsOn(card, choice)
   const save = useMutation({
     mutationFn: () => engineeringRegistryApi.setModel(card.base_role, choice),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: engineeringRegistryKeys.all() }) },
   })
   const unchanged = choice === card.model_choice
-  const blocked = issue !== null || unchanged || save.isPending
+  const blocked = saveBlocked(draft, card, refused, { issue, unchanged, pending: save.isPending })
   const reason = save.isError ? serverReason(save.error) : null
   return (
     <section aria-labelledby="role-model" className="card space-y-3">
@@ -68,7 +76,8 @@ function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: R
       </div>
       <ModelChoiceField label={t('registry.model.label')} defaultLabel={t('registry.model.default', { model: modelShortName(card.model) })}
         draft={draft} onChange={(next) => { setDraft(next); save.reset() }} harness={card.runs_on} enabled={enabled} creditPrice={creditPrice}
-        refused={refused} retentionMode={retentionMode} disabled={save.isPending} />
+        refused={refused} retentionMode={retentionMode} disabled={save.isPending}
+        error={reason === null ? null : t('registry.model.refused', { message: reason })} />
       <p className="text-[12px] text-text">{runsOn}</p>
       {card.runs_on === 'kiro' && <p className="text-[12px] text-muted">{t('registry.model.kiroStops')}</p>}
       <p className="text-[12px] text-muted">{t('registry.model.nextRun')}</p>
@@ -79,11 +88,7 @@ function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: R
         </button>
         {save.isSuccess && <span role="status" className="text-[12px] text-ok">{t('registry.model.saved')}</span>}
       </StickyActionBar>
-      {save.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {reason === null ? t('registry.model.failed') : t('registry.model.refused', { message: reason })}
-        </p>
-      )}
+      {save.isError && reason === null && <p role="alert" className="text-sm text-danger">{t('registry.model.failed')}</p>}
     </section>
   )
 }

@@ -5,8 +5,8 @@ digest: 5a358a2d5cca8a25f42db684fa6166ae320473a402d0b06e70fbb7f1a31e61b5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e25cf6149
-tree: c3c8540fc1306be5483958bff5eed7c0f6b85998
+sha: 956c28fc7
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -54,12 +54,12 @@ collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:102: in test_a_session_that_never_falls_back_reports_none
 E   assert 'model_fallback' not in {'step': 'finished: fixed', 'recent_tools': ['finish'], 'tokens': {'global.anthropic.claude-fable-5-2': {'in': 100, 'out': 20}}, 'model_fallback': None}
-E    +  where {'step': 'finished: fixed', 'recent_tools': ['finish'], 'tokens': {'global.anthropic.claude-fable-5-2': {'in': 100, 'out': 20}}, 'model_fallback': None} = <function loads at 0xef776854dd20>('{"step": "finished: fixed", "recent_tools": ["finish"], "tokens": {"global.anthropic.claude-fable-5-2": {"in": 100, "out": 20}}, "model_fallback": null}')
-E    +    where <function loads at 0xef776854dd20> = json.loads
+E    +  where {'step': 'finished: fixed', 'recent_tools': ['finish'], 'tokens': {'global.anthropic.claude-fable-5-2': {'in': 100, 'out': 20}}, 'model_fallback': None} = <function loads at 0xfeeeb47f5d20>('{"step": "finished: fixed", "recent_tools": ["finish"], "tokens": {"global.anthropic.claude-fable-5-2": {"in": 100, "out": 20}}, "model_fallback": null}')
+E    +    where <function loads at 0xfeeeb47f5d20> = json.loads
 E    +    and   '{"step": "finished: fixed", "recent_tools": ["finish"], "tokens": {"global.anthropic.claude-fable-5-2": {"in": 100, "out": 20}}, "model_fallback": null}' = read_text()
-E    +      where read_text = (((PosixPath('/mnt/nvme/quick/pytest-of-quick/pytest-12395/test_a_session_that_never_fall0') / 'home') / '.voc') / 'status.json').read_text
+E    +      where read_text = (((PosixPath('<tmp>/test_a_session_that_never_fall0') / 'home') / '.voc') / 'status.json').read_text
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_session_that_never_falls_back_reports_none
-========================= 1 failed, 1 warning in 0.19s =========================
+========================= 1 failed, 1 warning in 0.27s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `status.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.616.00's (pre-judged GO: voc-mp-e's five at 00:57, 393e9435e at 02:51; voc-mp-d's document check at 01:56 and 02:23) at e25cf6149 with 7.616.00 in the tree.
+- Recorded again by voc-eval/248 at 956c28fc7 for 7.625.00, on its own Break, with pytest's tmp_path cut from the Red (voc-lead 12-21 12:24).

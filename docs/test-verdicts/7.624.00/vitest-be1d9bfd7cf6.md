@@ -1,12 +1,12 @@
 ---
 item: 7.624.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.model-check.test.ts::runAssistant — the model check > logs a refused run at info, as a designed refusal, never as a failed run
-digest: 53ee289bf997f37d0b8a986f99c4724c04e3599cf20d99f22221cf592f09c068
+digest: 2258b5c4b2f6e38a1df59fdef55b0d9644f5b1f2bd7be7571ea5f6f948e9e9b6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: d66fc1a34e114f0db112ab4bc4d27409d4fd64fd
-tree: 25887c961b6240a9060217009c6c052f3427e417
+sha: 956c28fc7da744168f48f4d877bf66b90526081d
+tree: 8e1f81c183e76440024dc8e7201293b674185a81
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A run the model check refuses is logged at error, as a failed run, instead of at
 ```diff
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
-@@ -474,1 +474,1 @@
+@@ -468,1 +468,1 @@
 -    console.info(`Assistant run refused: ${name} (no model of its walk passes the model check)`);
 +    console.error(`Assistant run refused: ${name} (no model of its walk passes the model check)`);
 ```
@@ -43,9 +43,9 @@ A run the model check refuses is logged at error, as a failed run, instead of at
 ## Red
 
 ```
- ❯ src/assistant/runtime/run.model-check.test.ts (9 tests | 1 failed | 8 skipped) 15ms
+ ❯ src/assistant/runtime/run.model-check.test.ts (9 tests | 1 failed | 8 skipped) 12ms
    ❯ runAssistant — the model check (9)
-     × logs a refused run at info, as a designed refusal, never as a failed run 13ms
+     × logs a refused run at info, as a designed refusal, never as a failed run 11ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
@@ -55,7 +55,7 @@ AssertionError: expected [ [], …(1) ] to strictly equal [ …(2) ]
 + Received
 +   [],
 -   [],
- ❯ src/assistant/runtime/run.model-check.test.ts:83:60
+ ❯ src/assistant/runtime/run.model-check.test.ts:71:60
 ```
 
 The failure is the test's own expectation, shown above.
@@ -92,3 +92,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8e1f81c1 at 956c28fc7da744168f48f4d877bf66b90526081d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
