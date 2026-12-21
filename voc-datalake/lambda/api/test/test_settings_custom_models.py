@@ -45,7 +45,7 @@ def route(api_gateway_event, lambda_context):
 
 class TestTheList:
     def test_lists_the_custom_models_and_reads_a_pick_only_where_declared(self, route, table):
-        table.get_item.side_effect = lambda Key: (
+        table.get_item.side_effect = lambda Key, **_kwargs: (
             {'Item': {'surfaces': {'documents': NOVA, 'chat': NOVA}}} if Key['pk'] == 'SETTINGS#model' else {})
         _, payload = route('GET', '/settings/model')
         assert [model['id'] for model in payload['custom_models']] == [NOVA, LLAMA,
@@ -58,13 +58,14 @@ class TestTheList:
     def test_a_non_admin_reads_an_imported_model_by_its_key_and_label_only(self, api_gateway_event, lambda_context,
                                                                             table):
         # (review round 1 of the second gate, 7.66.00: an imported model's id is an ARN; its pick reads as its key)
-        table.get_item.side_effect = lambda Key: (
+        table.get_item.side_effect = lambda Key, **_kwargs: (
             {'Item': {'surfaces': {'memory': MINE}}} if Key['pk'] == 'SETTINGS#model' else {})
         member = {'sub': 'sub-mo', 'cognito:groups': 'users', 'cognito:username': 'mo'}
         _, payload = call_route(lambda_handler, api_gateway_event, lambda_context, method='GET',
                                 path='/settings/model', claims=member)
         rows = {row.get('key'): row for row in payload['custom_models']}
-        assert rows['mine'] == {'key': 'mine', 'label': 'Example imported model'}
+        # (a custom model is never checked, and says so)
+        assert rows['mine'] == {'key': 'mine', 'label': 'Example imported model', 'checked': False}
         assert rows['nova']['id'] == NOVA   # (a Bedrock model's id names no account)
         assert {surface['key']: surface['selected'] for surface in payload['surfaces']}['memory'] == 'mine'
         assert MINE not in repr(payload)

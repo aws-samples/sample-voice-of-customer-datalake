@@ -375,7 +375,7 @@ class TestFailures:
 
     def test_a_refusal_on_sonnet_5_itself_is_not_asked_again(self, world):
         world.source('doc')
-        with patch('shared.product_extract.get_active_model_id', return_value=SONNET5), \
+        with patch('shared.product_extract.resolved_model_id', return_value=SONNET5), \
                 pytest.raises(extract.ExtractFailed) as failed:
             _run(world, ModelAnswer(SONNET5, '', 'refusal', Refusal(None, None), 1, 0, 'max', True))
         assert failed.value.message.startswith('The model declined to read these sources (no reason given).')

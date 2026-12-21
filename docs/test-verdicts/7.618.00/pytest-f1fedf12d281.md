@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_an_event_whose_claim_no_longer_stands_pays_nothing[past-its-cap]
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A claim still stands for its worker past its cap. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/model_check.py
 +++ b/voc-datalake/lambda/shared/model_check.py
-@@ -287,1 +287,1 @@
+@@ -323,1 +323,1 @@
 -    return check is not None and check.claimed_at == claimed_at and now - claimed_at <= CLAIM_SECONDS
 +    return check is not None and check.claimed_at == claimed_at
 ```
@@ -44,29 +44,32 @@ A claim still stands for its worker past its cap. In the scratch tree:
 
 ```
 ____ test_an_event_whose_claim_no_longer_stands_pays_nothing[past-its-cap] _____
-<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:659: in test_an_event_whose_claim_no_longer_stands_pays_nothing
-    reads.assert_not_called()
-E   AssertionError: Expected 'mock' to not have been called. Called 1 times.
-E   Calls: [call()].
+<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:702: in test_an_event_whose_claim_no_longer_stands_pays_nothing
+    assert model_check.run_check_event(_event(), table) == {'models': 0, 'passed': 0}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/shared/model_check.py:576: in run_check_event
+    models=models, access=account_access, quota=quotas.get if quotas is not None else _not_read,
+                                                ^^^^^^^^^^
+E   AttributeError: 'bool' object has no attribute 'get'
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_an_event_whose_claim_no_longer_stands_pays_nothing[past-its-cap]
-============================== 1 failed in 1.58s ===============================
+============================== 1 failed in 1.54s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_an_event_whose_claim_no_longer_stands_pays_nothing[past-its-cap]
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 1.49s ===============================
 ```
 
 ```
-============================== 1 passed in 1.59s ===============================
+============================== 1 passed in 1.51s ===============================
 ```
 
 ```
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -79,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_an_ev
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -9,7 +9,7 @@ import re
 import sys
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
@@ -51,6 +51,7 @@ from shared import (
     model_agreements,
     model_capacity,
     model_check,
+    model_pick,
     onboarding,
     reference_urls,
     reprocess_jobs,
@@ -126,19 +127,24 @@ from shared.logging import logger, tracer
 from shared.model_config import (
     ALLOWED_MODEL_IDS,
     ALLOWED_MODELS,
+    DEFAULT_SURFACE,
     MODEL_DEFAULT_KEY,
     MODEL_SETTINGS_PK,
     MODEL_SETTINGS_SK,
-    SURFACE_DEFAULTS,
     WEB_SEARCH_MODEL_IDS,
     WEB_SEARCH_MODELS,
     WEB_SEARCH_SURFACE,
+    automatic_model_id,
+    check_enforced,
     clear_model_cache,
+    fallback_chain,
     keeps_own_default,
+    kept_verdicts,
     offered_picker_surfaces,
     surface_allowlist,
     web_search_offered,
 )
+from shared.model_fallback import error_code
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
@@ -323,11 +329,19 @@ def get_model_settings():
     A ``claude`` surface also offers the deployment's own models that declare it
     (``custom_models``, ``-c customModels``: shared/custom_models.py, 7.65.00). To anyone but an administrator an
     imported model is its ``key`` and ``label`` only, a surface's pick of it its ``key`` (7.66.00: its id is an ARN).
+
+    The model check (shared/model_pick.py): the lists hold only the usable models (a pass, a transient
+    read or a quota not listed; with no check yet, or another release's row, every model); each surface's ``default_id`` is its Automatic as its calls resolve it (the
+    legacy global pick, the pinned default or its own default, walked by the check); a pick that stopped passing says
+    what it falls to (``fallback``); a custom model is ``checked: false``; ``model_check`` says when the check ran,
+    whether it is past its day and under way. A stale check is started by this read, whoever reads, when a worker
+    twin is there to hand it to (its reader logged).
     """
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
     admin = is_admin(app.current_event.raw_event)
     try:
+        check, verdicts, check_read = _picker_check()
         response = aggregates_table.get_item(
             Key={'pk': MODEL_SETTINGS_PK, 'sk': MODEL_SETTINGS_SK}
         )
@@ -335,10 +349,13 @@ def get_model_settings():
         stored = item.get('surfaces')
         stored = stored if isinstance(stored, dict) else {}
         legacy_global = item.get('model_id')
+        deployment_default = _deployment_default_model()
         surfaces = [
             {
                 'key': key,
-                'default_id': SURFACE_DEFAULTS[key],
+                # Its Automatic as its calls run it (the model check's walk).
+                **_default_of(automatic_model_id(key, legacy_global=legacy_global,
+                                                 deployment_default=deployment_default), key, verdicts),
                 # Ignore any stored value that has since left the surface's allowlist.
                 'selected': custom_models.shown_id(stored.get(key), admin=admin)
                 if stored.get(key) in surface_allowlist(key) else None,
@@ -346,18 +363,27 @@ def get_model_settings():
                 # Whether Automatic keeps the surface's own default under the pick for all surfaces or the
                 # deployment's default (7.104.00: the product extract and the web search surface).
                 'own_default': keeps_own_default(key),
+                **_fallback_key(_fallback_of(stored.get(key), key, check, verdicts, admin=admin)),
             }
             for key in offered_picker_surfaces()
         ]
         result = {
-            'available_models': ALLOWED_MODELS,
-            'custom_models': custom_models.picker_rows(admin=admin),
-            'web_search_models': WEB_SEARCH_MODELS if web_search_offered() else [],
+            'available_models': [m for m in ALLOWED_MODELS if model_pick.usable(verdicts, m['id'])],
+            'custom_models': [{**row, 'checked': False} for row in custom_models.picker_rows(admin=admin)],
+            'web_search_models': [m for m in WEB_SEARCH_MODELS if model_pick.usable(verdicts, m['id'])]
+            if web_search_offered() else [],
+            'model_check': _check_summary(check, read=check_read),
+            # A legacy global pick, or the pinned default, that stopped passing: what it falls to on the default
+            # surface (each surface's own fall is its ``default_id``: its home line is its own default's).
+            **_fallback_key(_fallback_of(legacy_global, DEFAULT_SURFACE, check, verdicts, admin=admin),
+                            'model_id_fallback'),
+            **_fallback_key(_fallback_of(deployment_default, DEFAULT_SURFACE, check, verdicts, admin=admin),
+                            'deployment_default_fallback'),
             'surfaces': surfaces,
             'model_id': legacy_global if legacy_global in ALLOWED_MODEL_IDS else None,
             # The deployment's default, pinned at deploy (SETTINGS#model_default): what a surface on Automatic uses
             # when no global pick is set (shared/model_config.py).
-            'deployment_default': _deployment_default_model(),
+            'deployment_default': deployment_default,
             # The persona-avatar image model: fixed, not a picker choice (shared/image_model_status.py).
             'image_model': image_model_status.image_model_info(),
         }
@@ -409,6 +435,8 @@ def save_model_settings():
             f"model_id must be null or one of: {', '.join(sorted(allowed))}"
         )
     try:
+        if model_id is not None:
+            _refuse_a_failing_pick(model_id)
         if surface is None:
             _save_global_model(model_id)
         else:
@@ -416,6 +444,8 @@ def save_model_settings():
         # Refresh this Lambda's own cache; other containers pick it up within the TTL.
         clear_model_cache()
         bump_config_version(aggregates_table)
+    except ValidationError:
+        raise
     except Exception as e:
         logger.exception(f"Failed to save model settings: {e}")
         raise ServiceError('Failed to save model settings') from e
@@ -494,11 +524,8 @@ def get_model_check():
     models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
     reader logged as its starter; the answer is the stored one meanwhile. Admin-only."""
     require_admin(app.current_event.raw_event)
-    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
     now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
-    check, started = model_check.start_if_stale(
-        _configured_table(), now=now, release=model_check.release_now(), by=by, invoke=_model_check_invoke,
-        offered_ids=frozenset(order))
+    check, started = _start_if_stale(now, order)
     answer = model_check.view(check, now=now, order=order)
     answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
     return answer
@@ -521,11 +548,144 @@ def start_model_check():
         put_new_audit_row(table, {'pk': MODEL_CHECK_AUDIT_PK, 'sk': audit_sort_key(at), 'kind': MODEL_CHECK_AUDIT_KIND,
                                   'outcome': outcome, 'actor': actor, 'release': release, 'at': at})
 
-    outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
-                                invoke=_model_check_invoke, record=record)
+    try:
+        outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
+                                    invoke=_model_check_invoke, record=record)
+    except (ClientError, BotoCoreError) as error:  # (the ask's audit row or its claim unwritable: nothing started)
+        logger.warning('Check again not started: its start failed (the audit row or the claim)',
+                       extra={'error_code': error_code(error), 'by': actor['sub'], 'release': release})
+        outcome = model_check.NOT_STARTED
     status, reason = _MODEL_CHECK_ANSWERS[outcome]
     return Response(status_code=status, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps({'status': outcome, **({'reason': reason} if reason else {})}))
+
+
+#: Why a pick is refused or falls when the check's row could not be read: the verdicts this container last read.
+UNREAD_WHY: Final = ('The model check could not be read just now; the last reading this server made fails this model. '
+                     'Look again in a minute.')
+
+
+def _start_if_stale(now: int, order: list[str]) -> tuple[model_check.Check | None, str | None]:
+    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader
+    logged as its starter; and the start's outcome. Both reads of the check, an admin's and a picker's, start it here."""
+    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
+    return model_check.start_if_stale(_configured_table(), now=now, release=model_check.release_now(), by=by,
+                                      invoke=_model_check_invoke, offered_ids=frozenset(order))
+
+
+def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, bool]:
+    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as its starter;
+    ``under_way`` then true), its verdicts (``{model id: usable}``, shared/model_pick.py; None: no check yet or
+    enforcement off, every model usable) and whether the row was read. Each read is kept as the call path keeps its own
+    (shared/model_config.py ``kept_verdicts``): a row that cannot be read answers what this container last read of it,
+    never "no check yet" for a row it has read."""
+    now = model_check.epoch_now()
+    started = None
+    try:
+        if os.environ.get('ASSIST_WORKER_FUNCTION'):
+            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()])
+        else:  # (no worker twin to hand a check to: a local run reads what is stored)
+            check = model_check.stored(_configured_table(), now=now)
+    except (ClientError, BotoCoreError) as error:  # (kept_verdicts logs it, with its code)
+        if not check_enforced():  # (nothing reads the verdicts: no kept answer, no log)
+            return None, None, False
+        return None, kept_verdicts(None, read=False, error=error_code(error)), False
+    verdicts = kept_verdicts(_this_release_verdicts(check), read=True)
+    if started in (model_check.STARTED, model_check.UNDER_WAY):  # (the first check too: no row, its claim just put)
+        check = replace(check, under_way=True) if check is not None else model_check.Check(
+            checked_at=None, release=None, models={}, under_way=True)
+    if verdicts is None:
+        logger.info('Model pickers: no check of this release yet, every model offered')
+        return check, None, True
+    return check, verdicts if check_enforced() else None, True
+
+
+def _fallback_of(picked: object, surface: str, check: model_check.Check | None, verdicts: dict[str, bool] | None,
+                 *, admin: bool) -> dict[str, object] | None:
+    """What a saved pick that stopped passing falls to: ``{from, to}`` (``to`` the first model of the very walk its
+    calls run, None when none is usable and they are refused), and ``why``, the check's words, for an administrator
+    only (the account's state in words). None for a pick that passes, or none."""
+    if not isinstance(picked, str) or picked not in surface_allowlist(surface) or model_pick.usable(verdicts, picked):
+        return None
+    try:
+        to: str | None = fallback_chain(picked, surface, verdicts=verdicts)[0]
+    except model_pick.NoModelAvailable:
+        to = None
+    fallback: dict[str, object] = {'from': custom_models.shown_id(picked, admin=admin),
+                                   'to': custom_models.shown_id(to, admin=admin) if to else None}
+    entry = check.models.get(picked) if check is not None else None
+    if admin:  # (the row unread: the kept verdicts failed it, said so)
+        fallback['why'] = (model_check.WHYS.get(entry.status, model_check.WHYS[model_check.MALFORMED])
+                           if entry is not None else UNREAD_WHY)  # (a status the check never writes: no readable verdict)
+    return fallback
+
+
+def _fallback_key(fallback: dict[str, object] | None, key: str = 'fallback') -> dict[str, object]:
+    """``{key: fallback}`` when there is one, else nothing (the answer's shape unchanged for a pick that passes)."""
+    return {key: fallback} if fallback is not None else {}
+
+
+def _default_of(automatic: str, surface: str, verdicts: dict[str, bool] | None) -> dict[str, object]:
+    """A surface's Automatic as its calls run it: ``default_id`` the first model of the walk of ``automatic`` (what it
+    resolves to on Automatic, shared/model_config.py ``automatic_model_id``: then its default's line, newest first, then
+    the capacity fallback's), always a model id; ``default_usable`` false when nothing of that walk is usable (its calls
+    are refused) and ``default_id`` is then ``automatic``."""
+    try:
+        return {'default_id': fallback_chain(automatic, surface, verdicts=verdicts)[0], 'default_usable': True}
+    except model_pick.NoModelAvailable:
+        return {'default_id': automatic, 'default_usable': False}
+
+
+def _this_release_verdicts(check: model_check.Check | None) -> dict[str, bool] | None:
+    """The stored check's verdicts, or None (no check yet) for no row or another release's: the pickers read the row
+    as the call path does (shared/model_pick.py ``of_this_release``, ruling S16-3)."""
+    if check is None or check.release != model_pick.release_now():
+        return None
+    return check.verdicts
+
+
+def _refuse_a_failing_pick(model_id: str) -> None:
+    """Refuse a pick the stored model check fails lastingly, in its words; with no check yet, a model it does
+    not hold (a custom model, not checked), a transient read, enforcement off, or the check's row unread (logged), the
+    pick stands."""
+    if not check_enforced():
+        return
+    try:
+        check = model_check.stored(_configured_table(), now=model_check.epoch_now())
+    except (ClientError, BotoCoreError) as error:
+        # (the verdicts this container last read decide, as on the call path; none read yet: the pick stands)
+        kept = kept_verdicts(None, read=False, error=error_code(error))
+        if not model_pick.usable(kept, model_id):
+            raise ValidationError(_refused(model_id, UNREAD_WHY)) from None
+        return
+    verdicts = kept_verdicts(_this_release_verdicts(check), read=True)  # (kept, as the GET and the calls keep theirs)
+    if check is None or model_pick.usable(verdicts, model_id):
+        return
+    status = check.models[model_id].status  # (held: ``usable`` answers yes for a model the row does not hold)
+    raise ValidationError(_refused(model_id, model_check.WHYS.get(status, model_check.WHYS[model_check.MALFORMED])))
+
+
+def _refused(model_id: str, why: str) -> str:
+    """A refused pick's words: the model, the check's words for it, and what to do."""
+    return (f"{model_id} does not pass the model check: {why} "
+            'Pick a model that passes, or check again in Administration -> AI models.')
+
+
+def _check_summary(check: model_check.Check | None, *, read: bool) -> dict[str, object]:
+    """The model check as the page reads it: whether its row was read (``read``), whether calls and lists follow it
+    (``enforced``: ``-c modelCheckEnforce=false`` turns it off), when it ran, whether it is past its day (its passes kept,
+    flagged as old) and under way. ``checked_at`` None with ``read`` true: no check yet (or only its claim).
+    ``this_release``: whether the stored row is this release's (False: another release's, which the lists and the calls
+    read as no check yet until this release's check lands, ruling S16-3; None: none stored yet)."""
+    now = model_check.epoch_now()
+    return {'read': read, 'enforced': check_enforced(),
+            'this_release': (check.release == model_pick.release_now()
+                             if check is not None and check.checked_at is not None else None),
+            'checked_at': check.checked_at if check is not None else None,
+            # (a check that never ran is not past its day: None, as with no row)
+            'expired': model_check.is_expired(check, now=now) if check is not None and check.checked_at is not None
+            else None,
+            'under_way': check.under_way if check is not None else False}
 
 
 def _deployment_default_model() -> str | None:

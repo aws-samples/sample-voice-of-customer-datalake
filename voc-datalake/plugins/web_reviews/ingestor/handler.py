@@ -71,7 +71,7 @@ from _shared.app_reviews_utils import is_due_for_run
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from shared.converse import converse
 from shared.invocation_cost import measure_invocation_cost
-from shared.model_config import WEB_SEARCH_SURFACE, fallback_chain, get_active_model_id
+from shared.model_config import WEB_SEARCH_SURFACE, count_overruled, data_path_chain, resolved_model_id
 from shared.timestamps import now_iso
 from shared.web_review_methods import (
     NO_REVIEWS,
@@ -130,6 +130,7 @@ def _model_completion(prompt: str, system_prompt: str) -> str:
     return converse(
         prompt=prompt, system_prompt=system_prompt, max_tokens=LLM_MAX_TOKENS, temperature=None,
         surface=LLM_SURFACE, step_name='web_reviews', max_continuations=0,
+        never_refused=True,  # (ingestion: the data path, never refused by the model check, only re-ordered and counted)
     )
 
 
@@ -430,9 +431,15 @@ class WebReviewsIngestor(BaseIngestor):
     def _web_search(self, target: WebTarget, max_reviews: int) -> WebSearchRead:
         """*target* read by the web search surface's model (Administration -> AI models; its own pick, else
         Luna), stepping down the surface's chain when a model cannot serve (shared/model_config.py)."""
-        chain = fallback_chain(get_active_model_id(WEB_SEARCH_SURFACE), WEB_SEARCH_SURFACE)
-        return read_with_fallback(target.url, chain, max_reviews, region=aws_region(),
-                                  credentials=boto3.Session().get_credentials())
+        # (ingestion, the data path: the check orders the walk and never cuts it, the models it fails last; a refusal
+        # or a fall counted by the ordering walk, a read a failed model served counted as an overrule)
+        chain, passing = data_path_chain(resolved_model_id(WEB_SEARCH_SURFACE), WEB_SEARCH_SURFACE)
+        read = read_with_fallback(target.url, chain, max_reviews, region=aws_region(),
+                                  credentials=boto3.Session().get_credentials(),
+                                  tail=tuple(model for model in chain if model not in passing))
+        if read.model not in passing:
+            count_overruled(WEB_SEARCH_SURFACE, read.model)
+        return read
 
     def _out_of_reviews_or_time(self, target: WebTarget, step: str, report: bool) -> StepReport | None:
         """Why *step* cannot start now (the run's review cap, too little time left), reported when *report*."""

@@ -45,6 +45,11 @@
       "reason": "lib/utils/inference-scope.ts applies BEDROCK_INFERENCE_SCOPE=eu to EVERY Lambda on purpose (docs/eu-deployment.md); only Bedrock callers read it."
     },
     {
+      "key": "*::MODEL_CHECK_ENFORCE",
+      "kind": "set-never-read",
+      "reason": "lib/utils/model-check-enforce.ts sets MODEL_CHECK_ENFORCE=false on EVERY Lambda with -c modelCheckEnforce=false, as the inference scope does, so a function that later resolves a model cannot miss it (docs/deployment.md); only the model resolvers (lambda/shared/model_config.py) read it."
+    },
+    {
       "key": "VocApiStack/WorkspacesApi*::CUSTOM_MODELS",
       "kind": "read-never-set",
       "reason": "The platform cost page (shared/platform_costs.py) imports shared/model_prices.py for PRICE_LIST's date and source only; the rows' prices were computed by the cost rollup, which is given the -c customModels registry (lib/utils/custom-models.ts readsCustomModelRegistry). Its '' default (no custom model) prices nothing here."

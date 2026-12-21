@@ -16,6 +16,9 @@ from shared import model_fallback
 from shared.converse import BedrockThrottlingError, converse_chain_detailed, converse_detailed
 from shared.model_config import ALLOWED_MODEL_IDS, MODEL_FALLBACK_ORDER, fallback_chain
 from shared.test.converse_fixtures import metric_recorder
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 OPUS55 = 'global.anthropic.claude-opus-5-5'
 SONNET55 = 'global.anthropic.claude-sonnet-5-5'
@@ -289,3 +292,40 @@ class TestConverseChainFallback:
         with pytest.raises(ClientError):
             converse_chain_detailed([{'step_name': 'one', 'user': 'x'}], surface='chat')
         assert fake.tried == [SONNET55]
+
+
+def test_a_failed_models_own_error_on_the_data_path_is_passed_over_and_said(monkeypatch):
+    # (the walk's tail, a model the check fails: its own error never replaces the passing model's throttle, but it is
+    # logged with its model and code, so an overruled walk's path can be read back)
+    monkeypatch.setattr(model_fallback, 'cooldown_until', {})
+    asked: list[str] = []
+
+    def attempt(model: str) -> str:
+        asked.append(model)
+        raise _error('ThrottlingException') if model == SONNET55 else _error('AccessDeniedException', 'no')
+    with patch.object(model_fallback, 'logger') as logger, patch.object(model_fallback, 'record_fallback'), \
+            pytest.raises(ClientError) as raised:
+        model_fallback.run_with_fallback([SONNET55, HAIKU55], 'enrichment', attempt, tail=(HAIKU55,))
+    said = [call.kwargs['extra'] for call in logger.warning.call_args_list
+            if call.kwargs.get('extra', {}).get('model_id') == HAIKU55]
+    assert (asked, model_fallback.error_code(raised.value), said) == (
+        [SONNET55, HAIKU55], 'ThrottlingException',
+        [{'surface': 'enrichment', 'model_id': HAIKU55, 'error_code': 'AccessDeniedException'}])
+
+
+def test_a_failed_model_passed_over_records_its_fallback_to_the_next(monkeypatch):
+    # (the passing model throttled, then a failed model's own error, then the last failed model serves: every move of
+    # the walk is recorded, the passed-over one's too, so the metric names the model that served)
+    monkeypatch.setattr(model_fallback, 'cooldown_until', {})
+
+    def attempt(model: str) -> str:
+        if model == SONNET55:
+            raise _error('ThrottlingException')
+        if model == HAIKU55:
+            raise _error('AccessDeniedException', 'no')
+        return 'served'
+    with patch.object(model_fallback, 'record_fallback') as recorded:
+        served = model_fallback.run_with_fallback([SONNET55, HAIKU55, HAIKU45], 'enrichment', attempt,
+                                                  tail=(HAIKU55, HAIKU45))
+    assert (served, [call.args[1:3] for call in recorded.call_args_list]) == (
+        (HAIKU45, 'served'), [(SONNET55, HAIKU55), (HAIKU55, HAIKU45)])

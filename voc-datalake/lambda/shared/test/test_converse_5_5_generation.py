@@ -12,6 +12,9 @@ import pytest
 
 from shared import model_config
 from shared.converse import converse_detailed
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 OPUS55 = 'global.anthropic.claude-opus-5-5'
 HAIKU55 = 'global.anthropic.claude-haiku-5-5'

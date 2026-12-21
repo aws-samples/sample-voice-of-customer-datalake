@@ -21,12 +21,16 @@ from shared.model_config import (
     SERVICE_TIERS,
     apply_model_profile,
     context_window_tokens,
+    count_overruled,
+    data_path_chain,
     fallback_chain,
     get_active_model_id,
     invocation_model_id,
     max_output_tokens,
     model_for_documents,
     omits_temperature,
+    requested_model_id,
+    resolved_model_id,
     supports_flex,
     surface_service_tier,
     takes_thinking_budget,
@@ -424,9 +428,12 @@ def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) ->
     return kwargs
 
 
-def _resolved_model(model_id: str | None, surface: str) -> str:
-    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both."""
-    return apply_model_profile(model_id) if model_id else get_active_model_id(surface)
+def _resolved_model(model_id: str | None, surface: str, *, call: bool = False) -> str:
+    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both. ``call``:
+    the resolution is a call's that no ``fallback_chain`` of its own counts (``get_active_model_id``)."""
+    if model_id:
+        return apply_model_profile(model_id)
+    return get_active_model_id(surface, call=True) if call else get_active_model_id(surface)
 
 
 #: The content block types a model reads only when it reads documents (a custom model's ``documents`` flag).
@@ -450,6 +457,7 @@ def converse_blocks(
     model_id: str | None = None,
     max_retries: int = DEFAULT_MAX_RETRIES,
     call_label: str = 'the Bedrock call',
+    never_refused: bool = False,
 ) -> dict[str, Any]:
     """ONE Converse call whose user turn is ``content`` (image, document or text blocks).
 
@@ -460,16 +468,40 @@ def converse_blocks(
     fallback model: the caller gets Bedrock's raw response and reads its own blocks
     (text).
     ``client`` is the caller's Bedrock runtime client (each caller keeps its own seam).
+    ``never_refused``: ingestion's call (email intake's attachment summaries), walked in the data path's order
+    (``run_on_data_path``: never refused by the check, only re-ordered and counted), one request a model.
     """
-    used_model = _resolved_model(model_id, surface)
-    if any(kind in block for block in content for kind in _MEDIA_BLOCKS):
-        used_model = model_for_documents(used_model, surface, visual=_reads_pages(content))
     messages = [{'role': 'user', 'content': list(content)}]
-    kwargs = build_blocks_request(used_model, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens)
-    return bedrock_call_with_retry(
-        lambda: client.converse(**kwargs),
-        max_retries=max_retries, step_name=step_name, call_label=call_label,
-    )
+
+    def send(model: str) -> dict[str, Any]:
+        if any(kind in block for block in content for kind in _MEDIA_BLOCKS):
+            model = model_for_documents(model, surface, visual=_reads_pages(content))
+        kwargs = build_blocks_request(model, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens)
+        return bedrock_call_with_retry(
+            lambda: client.converse(**kwargs),
+            max_retries=max_retries, step_name=step_name, call_label=call_label,
+        )
+
+    if never_refused:
+        return run_on_data_path(surface, send, primary=model_id)[1]
+    # (no fallback_chain counts this call: a fall the model check forces is counted by the resolution, call=True)
+    return send(_resolved_model(model_id, surface, call=True))
+
+
+def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *,
+                             primary: str | None = None) -> tuple[str, Result]:
+    """``attempt(model)`` walked in the data path's order: the data path is never refused by the check, only
+    re-ordered and counted (shared/model_config.py ``data_path_chain``: the models the check passes, in its order, then
+    every other model of the capacity chain; a refusal or a fall counted there, once). The models the check fails are
+    the walk's tail (shared/model_fallback.py ``run_with_fallback``); one of them serving counts
+    ``ModelCheckOverruled``, so one call can record both a fall and an overrule. ``primary``: the model asked for (the
+    caller's, a model profile applied), else the surface's resolved one. Returns (the model that served, its result)."""
+    asked = apply_model_profile(primary) if primary else resolved_model_id(surface)
+    chain, passing = data_path_chain(asked, surface)
+    served, result = run_with_fallback(chain, surface, attempt, tail=tuple(m for m in chain if m not in passing))
+    if served not in passing:  # (a model the check fails served: its verdict is wrong)
+        count_overruled(surface, served)
+    return served, result
 
 
 @dataclass
@@ -592,6 +624,8 @@ def converse(
     max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
+    *,
+    never_refused: bool = False,
 ) -> str:
     """Text completion — the text of :func:`converse_detailed` (same arguments).
 
@@ -604,7 +638,7 @@ def converse(
         surface=surface, max_retries=max_retries, raise_on_throttle=raise_on_throttle,
         step_name=step_name, max_continuations=max_continuations,
         empty_raise_deadline_seconds=empty_raise_deadline_seconds,
-        service_tier=service_tier,
+        service_tier=service_tier, never_refused=never_refused,
     ).text
 
 
@@ -622,6 +656,8 @@ def converse_detailed(
     max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
+    *,
+    never_refused: bool = False,
 ) -> ConverseResult:
     # jscpd:ignore-end of the accepted pair
     """
@@ -640,7 +676,10 @@ def converse_detailed(
         surface: AI surface whose configured model to use when ``model_id`` is
             None (e.g. "chat", "documents", "prototype", "enrichment",
             "utility"). See shared.model_config for the resolution order and
-            defaults. Ignored when ``model_id`` is passed explicitly.
+            defaults. With an explicit ``model_id`` it still names the walk
+            (the model check's home line and allowed set) and the model asked
+            for (``requested_model_id``): pass the surface the model was
+            resolved for.
         max_retries: Maximum retry attempts for throttling (default: 5)
         raise_on_throttle: If True, raise BedrockThrottlingError after max retries
         step_name: Name of the current step for logging
@@ -663,12 +702,18 @@ def converse_detailed(
             is re-sent ONCE on 'default' (one WARNING log, no ERROR), a
             ``FlexFallback`` metric (dimension Surface) is emitted, and the
             result says so.
+        never_refused: the data path's walk (``run_on_data_path``): the check orders it and never cuts it, the
+            models it passes first, then the rest of the capacity chain, so Bedrock is the judge; a refusal (none
+            passes) or a fall is counted once, by the ordering walk, and a call a model the check fails serves is
+            counted ``ModelCheckOverruled``: one call can record both a fall and an overrule. Keyword only; only
+            ingestion passes it (pinned: shared/test/test_model_check_data_path_callers.py).
 
     Returns:
         ConverseResult — the text (concatenated across any continuations) plus
         the requested/resolved tier, whether Flex fell back, the model that
         actually answered (``model_id``) and the one that was asked for
-        (``requested_model_id``; they differ after a capacity fallback).
+        (``requested_model_id``; they differ after a capacity fallback, or when the model check moved the surface's
+        model).
 
     Model fallback: when the requested model cannot serve right now (granted
     but throttled to zero after the retry budget, unavailable, not enabled —
@@ -680,8 +725,14 @@ def converse_detailed(
         BedrockThrottlingError: If throttled after max retries on every model
             of the chain and raise_on_throttle=True (the first model's error)
         ClientError: For non-retryable AWS errors
+        NoModelAvailable: When the model check passes none of the chain's models
+            (shared/model_pick.py, a 503; raised before any model call)
     """
     primary = _resolved_model(model_id, surface)
+    # The model asked for, explicit or resolved: the surface's resolved one when the model check moved it to
+    # ``primary`` (so ``model_fallback`` says so), and the walk from it the one the AI models page shows. (It reads the
+    # settings' cache again: at the cache's turn the two reads may see different rows, and the walk follows the second.)
+    requested = requested_model_id(surface, primary)
     requested_tier = _validated_tier(service_tier, surface)
     start_time = time.time()
 
@@ -696,8 +747,11 @@ def converse_detailed(
             requested_tier=requested_tier, start_time=start_time,
         )
 
-    _, result = run_with_fallback(fallback_chain(primary, surface), surface, attempt)
-    result.requested_model_id = primary
+    if never_refused:
+        _, result = run_on_data_path(surface, attempt, primary=requested)
+    else:
+        _, result = run_with_fallback(fallback_chain(requested, surface), surface, attempt)
+    result.requested_model_id = requested
     return result
 
 

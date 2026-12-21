@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 from shared import forms_v2_report_ai as ai
 from shared.exceptions import ValidationError
+from shared.model_pick import NoModelAvailable
 
 REQUEST = {'form_id': 'ff_0123', 'answers': [{'response_id': 'r1', 'text': 'Labs ran long'},
                                              {'response_id': 'r2', 'text': 'Great presenter'}],
@@ -111,6 +112,13 @@ class TestTheSummary:
 
     def test_an_answer_with_nothing_usable_is_no_summary(self):
         assert ai.summarize(ai.validate_request(REQUEST), _Model('no json here'))['code'] == 'no_summary'
+
+    def test_the_model_check_passing_none_of_its_models_is_no_model(self):
+        try:
+            code = ai.summarize(ai.validate_request(REQUEST), _Model(NoModelAvailable()))['code']
+        except NoModelAvailable:  # (escaped: the job failed with its generic message)
+            code = 'escaped'
+        assert code == 'no_model'
 
     def test_a_deployment_without_a_model_says_so_and_another_error_fails_the_job(self):
         denied = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'Converse')

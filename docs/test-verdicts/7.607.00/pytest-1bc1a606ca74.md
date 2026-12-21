@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/shared/test/test_model_config.py::TestAllowlistLockstep::test_cdk_agent_only_models_match_python
-digest: 1dc6a36d9b2e638d1e8a6fb3e001ca56ad9da4807ef3c026697db7f9019af2d0
+digest: 91febd5f8c3bc40d9086a4270e939110898fea8d77ccd81d945b6eb9229bf6d6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The CDK's agents-only grant list gains Opus 5.5, one model more than the harness
 ```diff
 --- a/voc-datalake/lib/utils/model-allowlist.ts
 +++ b/voc-datalake/lib/utils/model-allowlist.ts
-@@ -95,1 +95,1 @@
+@@ -98,1 +98,1 @@
 -export const AGENT_ONLY_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
 +export const AGENT_ONLY_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2', 'global.anthropic.claude-opus-5-5'];  // voc-eval2 break
 ```
@@ -52,24 +52,24 @@ E     Extra items in the left set:
 E     'global.anthropic.claude-opus-5-5'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_config.py::TestAllowlistLockstep::test_cdk_agent_only_models_match_python
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_config.py::TestAllowlistLockstep::test_cdk_agent_only_models_match_python
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 1.35s ===============================
 ```
 
 ```
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 1.36s ===============================
 ```
 
 ```
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 1.36s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_config.py::TestAllow
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

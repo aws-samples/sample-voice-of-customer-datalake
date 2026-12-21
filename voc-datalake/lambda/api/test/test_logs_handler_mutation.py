@@ -552,6 +552,9 @@ class TestProcessingFieldRedaction:
                      'Bedrock throttled the request; SQS will retry the message', id='throttling-class-name'),
         pytest.param('bedrock_throttling', 'bedrock_throttling',
                      'Bedrock throttled the request; SQS will retry the message', id='throttling-snake-case'),
+        pytest.param('NoModelAvailable', 'NoModelAvailable',
+                     'The model check refused a model call (Administration -> AI models); SQS will retry the message, '
+                     'then the processing DLQ keeps it', id='a-refusal-by-the-model-check'),
         pytest.param('Jane Doe <jane@example.com>', 'UnknownError',
                      'Processing failed; details are in the processor CloudWatch logs', id='a-hostile-type'),
         pytest.param(7, 'UnknownError', 'Processing failed; details are in the processor CloudWatch logs',

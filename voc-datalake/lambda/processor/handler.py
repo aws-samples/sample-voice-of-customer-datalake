@@ -32,6 +32,7 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   ``workspace_active``). With the hard delete on, each batch adds its drops to each such workspace's drop counter,
   ``WS#{ws}`` / ``WSDELETE_DROPS`` (``DroppedPerWorkspace``: one UpdateItem per workspace per batch, no read).
 """
+import functools
 import json
 import os
 import re
@@ -113,8 +114,9 @@ from shared.ingest_schemas import (
 )
 from shared.ingest_tables import table_view, update_with_key
 from shared.logging import logger, metrics, tracer
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.model_profile import PAYLOAD_KEY, model_profile_scope, profile_from_payload
-from shared.processing_logs import PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
+from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
 from shared.raw_fallback import archive_inline_raw
@@ -332,6 +334,13 @@ def log_validation_failure(source_platform: str, message_id: object, errors: lis
         logger.exception(f"Failed to log validation failure: {e}")
 
 
+def _error_message(error: BaseException) -> str:
+    """A processing error's fixed words for its log row (never ``str(error)``)."""
+    if isinstance(error, BedrockThrottlingError):
+        return THROTTLED_MESSAGE
+    return MODEL_REFUSED_MESSAGE if isinstance(error, NoModelAvailable) else PROCESSING_FAILED_MESSAGE
+
+
 def log_processing_error(source_platform: str, message_id: object, error: BaseException,
                          scope: WorkspaceScope | None = None):
     """
@@ -346,7 +355,7 @@ def log_processing_error(source_platform: str, message_id: object, error: BaseEx
             **_log_row_base('processing', source_platform, message_id, scope),
             'log_type': 'processing_error',
             'error_type': type(error).__name__,
-            'error_message': THROTTLED_MESSAGE if isinstance(error, BedrockThrottlingError) else PROCESSING_FAILED_MESSAGE,
+            'error_message': _error_message(error),
         }
         table_view(scope,aggregates_table).put_item(log_entry)
     except (ClientError, BotoCoreError) as e:
@@ -537,10 +546,16 @@ def get_comprehend_sentiment(text: str, language: str) -> dict:
 def invoke_bedrock_llm(raw_record: dict, raise_on_throttle: bool = True,
                        scope: WorkspaceScope | None = None) -> dict:
     """Invoke Bedrock for structured insights (throttling re-raised for SQS retry), with ``scope``'s categories and
-    dimensions (the deployment's without one)."""
+    dimensions (the deployment's without one). The data path is never refused by the check, only re-ordered and
+    counted; Bedrock is the judge there: the call walks the models the check passes first, then every other model of
+    the capacity chain, never cut (``never_refused``, shared/model_config.py ``data_path_chain``), so a record ends as
+    it did before the check: enriched when a model serves it, stored as a failed call when Bedrock refuses it. A walk
+    none of whose models passes is counted ``ModelRefused``; a call a model the check fails serves,
+    ``ModelCheckOverruled``."""
     return invoke_enrichment_llm(
         raw_record, build_categories_instruction(scope),
-        converse_fn=converse_detailed, raise_on_throttle=raise_on_throttle,
+        # (looked up at call time: this module's converse_detailed stays the seam)
+        converse_fn=functools.partial(converse_detailed, never_refused=True), raise_on_throttle=raise_on_throttle,
         dimensions_config=get_dimensions_config(scope),
     )
 
@@ -1376,6 +1391,15 @@ def _process_record(raw_record: dict) -> dict:
         # Re-raise to fail this record - SQS will retry after visibility timeout
         logger.warning(f"Bedrock throttled for {source_platform}, message will be retried by SQS")
         count_metric("BedrockThrottleRetry")
+        log_processing_error(source_platform, source_id, e, scope)
+        raise
+
+    except NoModelAvailable as e:
+        # A refusal reaching here is a bug: the data path is never refused by the check (enrichment's call walks the
+        # models it passes first and every other after; pinned: test_model_check_data_path.py). Kept as a retry, so the
+        # record stays in SQS, then the processing DLQ, never acked unenriched.
+        logger.warning(f"Model check refused {source_platform}/{source_id}: {NO_MODEL} "
+                       "SQS retries it, then the processing DLQ keeps it.")
         log_processing_error(source_platform, source_id, e, scope)
         raise
 

@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 
 PROCESSING_FAILED_MESSAGE: Final = 'Processing failed; details are in the processor CloudWatch logs'
 THROTTLED_MESSAGE: Final = 'Bedrock throttled the request; SQS will retry the message'
+#: A record the model check refused: no model of its call's walk passes it.
+MODEL_REFUSED_MESSAGE: Final = ('The model check refused a model call (Administration -> AI models); SQS will retry '
+                                'the message, then the processing DLQ keeps it')
 
 
 def log_partition(kind: str, source: str, workspace: WorkspaceScope | None = None) -> str:

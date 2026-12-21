@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lib/stacks/design-capture.test.ts::voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00)
-digest: 03b537f45c5631b9ed735c5e2233be1f059e782c020fcdc8cec8e93000f0ab27
+digest: afcc3e8c48e609595427ba8086792591bde37c831bcb479b4dd382727a1ac62e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The capture role loses its workspace status read: `grantWorkspaceStatusRead(role
 diff --git a/voc-datalake/lib/stacks/design-capture.ts b/voc-datalake/lib/stacks/design-capture.ts
 --- a/voc-datalake/lib/stacks/design-capture.ts
 +++ b/voc-datalake/lib/stacks/design-capture.ts
-@@ -124,7 +124,7 @@
+@@ -126,7 +126,7 @@
    kmsKey.grantEncryptDecrypt(role);
    // A workspace's capture or render writes only while the workspace is active, as every writer of a workspace's
    // data: its `META` status alone (lambda/shared/ws_repo.py workspace_is_active), never a name, slug or member.
@@ -52,9 +52,9 @@ diff --git a/voc-datalake/lib/stacks/design-capture.ts b/voc-datalake/lib/stacks
 ## Red
 
 ```
- ❯ lib/stacks/design-capture.test.ts (12 tests | 1 failed | 11 skipped) 448ms
+ ❯ lib/stacks/design-capture.test.ts (12 tests | 1 failed | 11 skipped) 425ms
    ❯ voc-design-capture in VocIngestionStack (11)
-     × reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 7ms
+     × reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 13ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -86,13 +86,13 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 
 ```
- ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 4ms
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 4ms
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -101,4 +101,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 The synthesized ingestion stack's capture role holds the status read the workers' check needs, scoped to voc-workspaces' META status (`WS#*`; pk, sk, status), and the function is told the table (`WORKSPACES_TABLE`). Without the grant the check could not read the status; a wider grant would read more than the status. Red when the grant is dropped.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/245's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

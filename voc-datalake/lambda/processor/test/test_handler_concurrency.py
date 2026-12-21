@@ -23,6 +23,7 @@ from unittest.mock import MagicMock, patch
 import boto3
 import pytest
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from processor import handler
@@ -212,6 +213,36 @@ class TestPartialBatchSemanticsUnderConcurrency:
         assert response == {'batchItemFailures': [{'itemIdentifier': 'm2'}, {'itemIdentifier': 'm7'}]}
         written = sorted(item['source_id'] for item in _written(write))
         assert written == sorted(f'src-{n}' for n in range(BATCH) if n not in (2, 7))
+
+    def test_a_refused_batch_is_judged_by_bedrock_and_stores_every_record(self):
+        # (the data path is never refused by the check: each record's one call walks the models anyway, and Bedrock
+        # denies it: every record is stored as a failed call, record 3, summary-only, withheld, as before the check)
+        from shared.model_pick import NoModelAvailable
+        model_step = handler.invoke_bedrock_llm  # (the real one: the processor's judged call)
+        asked: list[bool] = []
+
+        def bedrock_judges(**kwargs: object) -> object:
+            asked.append(bool(kwargs.get('never_refused')))
+            if kwargs.get('never_refused'):
+                raise ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no access'}}, 'Converse')
+            raise NoModelAvailable
+
+        bodies = [_body(n, pii_policy_applied='summary_only' if n == 3 else 'redact') for n in range(BATCH)]
+        with _fake_enrichment(_Gauge()) as write, \
+                patch('processor.handler.invoke_bedrock_llm', side_effect=model_step), \
+                patch('processor.handler.build_categories_instruction', return_value=''), \
+                patch('processor.handler.get_dimensions_config', return_value=[]), \
+                patch('processor.handler.converse_detailed', side_effect=bedrock_judges), \
+                patch('shared.categorization.get_active_model_id', return_value='test-model'):
+            response = handler.lambda_handler(_event(bodies), _context())
+
+        assert response == {'batchItemFailures': []}
+        written = _written(write)
+        assert sorted(item['source_id'] for item in written) == sorted(f'src-{n}' for n in range(BATCH))
+        assert {item['enrichment_mode'] for item in written} == {'defaults'}
+        assert [item['source_id'] for item in written if item['original_text'] == handler.WITHHELD_TEXT] == ['src-3']
+        assert (sorted(asked), {'AccessDeniedException' in item['llm_metadata']['error'] for item in written}) == (
+            [True] * BATCH, {True})
 
     def test_every_processed_record_is_counted_once(self):
         """Powertools' add_metric is a read-modify-write of one dict entry; two threads

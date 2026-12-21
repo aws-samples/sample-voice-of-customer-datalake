@@ -247,13 +247,51 @@ class TestTheHandler:
 
         stored = target_config(method='bedrock_web_search', model='openai.gpt-5.4')  # a 7.41.00 page model: ignored
         with ingestor([stored]) as run, \
-                patch.object(handler, 'get_active_model_id', return_value=pick) as resolve, \
+                patch('shared.model_config.check_verdicts', return_value=None), \
+                patch.object(handler, 'resolved_model_id', return_value=pick) as resolve, \
                 patch.object(handler, 'read_with_fallback',
                              return_value=WebSearchRead(reviews=[], model='x', fetched=True)) as reader:
             list(run.fetch_new_items())
-        resolve.assert_called_once_with('web_reviews_search')
+        resolve.assert_called_once_with('web_reviews_search')  # (walked from the model the surface asked for)
         assert reader.call_args.args[1] == chain
         assert reader.call_args.kwargs['region']
+
+    def test_a_read_the_check_moved_counts_one_fall_by_its_surface(self, capsys):
+        # (the real resolution under a check failing Luna, the surface's pick: one ModelCheckFall, by its walk)
+        import json as _json
+
+        from web_reviews.ingestor import handler
+
+        with ingestor([target_config(method='bedrock_web_search')]) as run, \
+                patch('shared.model_config.check_verdicts', return_value={'openai.gpt-5.6-luna': False}), \
+                patch.object(handler, 'resolved_model_id', return_value='openai.gpt-5.6-luna'), \
+                patch.object(handler, 'read_with_fallback',
+                             return_value=WebSearchRead(reviews=[], model='openai.gpt-5.6-terra', fetched=True)) as reader:
+            list(run.fetch_new_items())
+        counts = [(line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name'], line['Surface'])
+                  for line in map(_json.loads, (x for x in capsys.readouterr().out.splitlines()
+                                                if '"CloudWatchMetrics"' in x and '"Surface"' in x))]
+        assert reader.call_args.args[1][0] == 'openai.gpt-5.6-terra'
+        assert counts == [('ModelCheckFall', 'web_reviews_search')]
+
+    def test_a_read_a_failed_model_serves_is_counted_as_an_overrule(self, capsys):
+        # (ingestion: the check failing Luna puts it last, the reader's tail; Luna serving counts the overrule)
+        import json as _json
+
+        from web_reviews.ingestor import handler
+
+        luna = 'openai.gpt-5.6-luna'
+        with ingestor([target_config(method='bedrock_web_search')]) as run, \
+                patch('shared.model_config.check_verdicts', return_value={luna: False}), \
+                patch.object(handler, 'resolved_model_id', return_value=luna), \
+                patch.object(handler, 'read_with_fallback',
+                             return_value=WebSearchRead(reviews=[], model=luna, fetched=True)) as reader:
+            list(run.fetch_new_items())
+        counts = [line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name']
+                  for line in map(_json.loads, (x for x in capsys.readouterr().out.splitlines()
+                                                if '"CloudWatchMetrics"' in x and '"Surface"' in x))]
+        assert (reader.call_args.args[1][-1], reader.call_args.kwargs['tail'], counts) == (
+            luna, (luna,), ['ModelCheckFall', 'ModelCheckOverruled'])
 
 
 @pytest.fixture
@@ -282,6 +320,15 @@ class TestTheCapacityFallback:
         recorded.assert_called_once_with('web_reviews_search', 'openai.gpt-5.6-luna', 'openai.gpt-5.6-terra',
                                          'HTTP 429')
         assert model_fallback.is_cooling_down('openai.gpt-5.6-luna')
+
+    def test_the_models_the_check_fails_are_asked_last(self):
+        # (ingestion: Luna, failed by the check, is the walk's tail; the passing models are asked before it)
+        post = Recorder((200, answer([review()])))
+        with patch.object(model_fallback, 'record_fallback'):
+            result = read_with_fallback(URL, WEB_SEARCH_FALLBACK_ORDER, 20, region='us-west-2', credentials=CREDENTIALS,
+                                        post=post, tail=('openai.gpt-5.6-luna',))
+        assert ([body['model'] for _url, body, _h, _t in post.sent], result.model) == (
+            ['openai.gpt-5.6-terra'], 'openai.gpt-5.6-terra')
 
     def test_no_capacity_steps_down_the_whole_family(self):
         busy = (503, {'error': {'message': 'Service Unavailable'}})

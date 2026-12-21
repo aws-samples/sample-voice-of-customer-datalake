@@ -22,9 +22,11 @@ from logs_handler import lambda_handler
 from shared.ops_alerts import (
     MAX_SUBSCRIBERS,
     PENDING_CONFIRMATION,
+    _chunks,
     alarm_definitions,
     billed_metric_count,
     load_targets,
+    model_refused_surfaces,
 )
 from shared.test.cognito_doubles import live_cognito
 
@@ -40,9 +42,14 @@ ALERT_ENV = {
     'OPS_ALERTS_PROCESSOR_FUNCTION': 'voc-feedback-processor-123456789012-us-east-1',
     'OPS_ALERTS_AGGREGATOR_FUNCTION': 'voc-aggregation-processor-123456789012-us-east-1',
     'OPS_ALERTS_INGESTOR_FUNCTIONS': INGESTORS,
+    'AGGREGATES_TABLE': 'voc-aggregates-123456789012-us-east-1',  # (the model check's refusal alarms read it)
 }
 # 2 queues + processor errors + aggregator errors + aggregator iterator age + 1 ingestor SUM.
-EXPECTED_ALARMS = 6
+#: The model check's refusal alarms: one per chunk of every surface a call can name, ten an alarm.
+REFUSAL_SLUGS = tuple('model-refused' if number == 1 else f'model-refused-{number}'
+                      for number in range(1, len(_chunks(model_refused_surfaces())) + 1))
+#: Six of the deployment's own, and the refusal alarms.
+EXPECTED_ALARMS = 6 + len(REFUSAL_SLUGS)
 USER_CLAIMS = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}
 #: An administrator outside `platform-admins`: reads the alerts, writes none (docs/multi-workspace.md).
 ADMIN_CLAIMS = {'sub': 'admin-1', 'email': 'admin@example.com', 'cognito:username': 'ada', 'cognito:groups': 'admins'}
@@ -194,7 +201,7 @@ class TestAlarmLifecycle:
         names = _alarm_names(world['cloudwatch'])
         assert names == sorted(f'{PREFIX}-{slug}' for slug in (
             'processing-dlq', 'aggregator-stream-failures', 'processor-errors',
-            'aggregator-errors', 'aggregator-iterator-age', 'ingestor-errors'))
+            'aggregator-errors', 'aggregator-iterator-age', 'ingestor-errors', *REFUSAL_SLUGS))
         row = world['table'].get_item(Key={'pk': 'SETTINGS#alerts', 'sk': 'config'})['Item']
         assert (row['enabled'], row['updated_by']) == (True, 'test@example.com')
 
@@ -262,13 +269,14 @@ class TestAlarmDefinitions:
         many = ','.join(f'voc-ingestor-p{i}' for i in range(12))
         targets = load_targets({**ALERT_ENV, 'OPS_ALERTS_INGESTOR_FUNCTIONS': many})
         assert targets is not None
-        ingestor = [d for d in alarm_definitions(targets) if 'Metrics' in d]
+        ingestor = [d for d in alarm_definitions(targets) if '-ingestor-errors' in d['AlarmName']]
         assert [d['AlarmName'] for d in ingestor] == [f'{PREFIX}-ingestor-errors', f'{PREFIX}-ingestor-errors-2']
 
     def test_bills_one_metric_per_alarm_plus_one_per_summed_ingestor(self):
         targets = load_targets(ALERT_ENV)
         assert targets is not None
-        assert billed_metric_count(alarm_definitions(targets)) == 5 + 2
+        # (and one per surface the model check's refusal alarms sum)
+        assert billed_metric_count(alarm_definitions(targets)) == 5 + 2 + len(model_refused_surfaces())
 
     def test_iterator_age_alarm_needs_three_periods_over_fifteen_minutes(self):
         alarm = self._by_slug()['aggregator-iterator-age']

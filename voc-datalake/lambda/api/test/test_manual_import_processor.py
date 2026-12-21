@@ -13,6 +13,35 @@ from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 
 pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
+def _walked_on(model: str):
+    """``run_on_data_path`` stood in for: one model, ``model``, asked and serving."""
+    return lambda _surface, attempt: (model, attempt(model))
+
+
+@patch('manual_import_processor.bedrock')
+@patch('manual_import_processor.aggregates_table')
+def test_a_persons_import_walks_the_data_paths_order_past_a_model_that_cannot_serve(mock_table, mock_bedrock,
+                                                                                   monkeypatch):
+    # (ingestion: the passing model first; gone at Bedrock, the walk goes on to the model the check fails, which serves)
+    from botocore.exceptions import ClientError
+
+    from shared import converse, model_fallback
+    passing, failed = 'global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-4-6'
+    monkeypatch.setattr(model_fallback, 'cooldown_until', {})
+    monkeypatch.setattr(converse, 'resolved_model_id', lambda _surface: passing)
+    monkeypatch.setattr(converse, 'data_path_chain', lambda _asked, _surface: ((passing, failed), frozenset({passing})))
+    monkeypatch.setattr(converse, 'count_overruled', lambda surface, model: overruled.append((surface, model)))
+    overruled: list[tuple[str, str]] = []
+    gone = ClientError({'Error': {'Code': 'ResourceNotFoundException', 'Message': 'gone'}}, 'InvokeModel')
+    mock_table.get_item.return_value = TestCapabilityAwareBedrockBody.JOB_ITEM
+    mock_bedrock.invoke_model.side_effect = [gone, TestCapabilityAwareBedrockBody.BEDROCK_RESPONSE]
+
+    from manual_import_processor import process_job
+    process_job('job-walked')
+    asked = [call.kwargs['modelId'] for call in mock_bedrock.invoke_model.call_args_list]
+    assert (asked, overruled) == ([passing, failed], [('utility', failed)])
+
+
 class TestCapabilityAwareBedrockBody:
     """The raw invoke_model body must match the resolved model's capabilities.
 
@@ -45,33 +74,33 @@ class TestCapabilityAwareBedrockBody:
         kwargs = mock_bedrock.invoke_model.call_args.kwargs
         return kwargs, json.loads(kwargs['body'])
 
-    @patch('manual_import_processor.get_active_model_id')
+    @patch('manual_import_processor.run_on_data_path')
     @patch('manual_import_processor.bedrock')
     @patch('manual_import_processor.aggregates_table')
     def test_routes_model_through_utility_surface(self, mock_table, mock_bedrock, mock_resolve):
-        """Model ID comes from get_active_model_id('utility'), not a hardcoded env."""
-        mock_resolve.return_value = 'global.anthropic.claude-sonnet-5'
+        """Model ID comes from the utility surface's data-path walk, not a hardcoded env."""
+        mock_resolve.side_effect = _walked_on('global.anthropic.claude-sonnet-5')
 
         kwargs, _ = self._invoke_and_capture_body(mock_table, mock_bedrock)
 
-        mock_resolve.assert_called_once_with('utility')
+        assert mock_resolve.call_args.args[0] == 'utility'  # (a person's import: the data path's walk)
         assert kwargs['modelId'] == 'global.anthropic.claude-sonnet-5'
 
-    @patch('manual_import_processor.get_active_model_id')
+    @patch('manual_import_processor.run_on_data_path')
     @patch('manual_import_processor.bedrock')
     @patch('manual_import_processor.aggregates_table')
     def test_adaptive_thinking_model_omits_thinking_and_temperature(
         self, mock_table, mock_bedrock, mock_resolve
     ):
         """Sonnet 5 (adaptive thinking always-on) rejects both params."""
-        mock_resolve.return_value = 'global.anthropic.claude-sonnet-5'
+        mock_resolve.side_effect = _walked_on('global.anthropic.claude-sonnet-5')
 
         _, body = self._invoke_and_capture_body(mock_table, mock_bedrock)
 
         assert 'thinking' not in body
         assert 'temperature' not in body
 
-    @patch('manual_import_processor.get_active_model_id')
+    @patch('manual_import_processor.run_on_data_path')
     @patch('manual_import_processor.bedrock')
     @patch('manual_import_processor.aggregates_table')
     def test_budgeted_thinking_model_keeps_thinking_but_omits_temperature(
@@ -79,7 +108,7 @@ class TestCapabilityAwareBedrockBody:
     ):
         """Haiku 4.5 accepts an explicit thinking budget; temperature stays
         omitted everywhere (defaults to 1, the only value thinking accepts)."""
-        mock_resolve.return_value = 'global.anthropic.claude-haiku-4-5-20251001-v1:0'
+        mock_resolve.side_effect = _walked_on('global.anthropic.claude-haiku-4-5-20251001-v1:0')
 
         _, body = self._invoke_and_capture_body(mock_table, mock_bedrock)
 

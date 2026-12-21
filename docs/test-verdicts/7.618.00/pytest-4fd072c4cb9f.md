@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_the_row_says_whether_its_quotas_were_read
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,40 +35,40 @@ The stored row says its quotas were not read, whatever they were. In the scratch
 ```diff
 --- a/voc-datalake/lambda/shared/model_check.py
 +++ b/voc-datalake/lambda/shared/model_check.py
-@@ -261,1 +261,1 @@
--            'quotas_read': quotas_read, 'models': {model_id: {'family': e.family, 'status': e.status, 'read': e.read, 'carried': e.carried}
-+            'quotas_read': False, 'models': {model_id: {'family': e.family, 'status': e.status, 'read': e.read, 'carried': e.carried}
+@@ -290,1 +290,1 @@
+-            'quotas_read': quotas_read, 'models': {model_id: _stored_entry(e) for model_id, e in entries.items()}}
++            'quotas_read': False, 'models': {model_id: _stored_entry(e) for model_id, e in entries.items()}}
 ```
 
 ## Red
 
 ```
 ________________ test_the_row_says_whether_its_quotas_were_read ________________
-<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:737: in test_the_row_says_whether_its_quotas_were_read
+<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:793: in test_the_row_says_whether_its_quotas_were_read
     assert (check.quotas_read, _row(table).get('quotas_read')) == (True, True)
 E   assert (False, False) == (True, True)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_the_row_says_whether_its_quotas_were_read
-============================== 1 failed in 1.61s ===============================
+============================== 1 failed in 1.49s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_the_row_says_whether_its_quotas_were_read
-============================== 1 passed in 1.53s ===============================
+============================== 1 passed in 1.47s ===============================
 ```
 
 ```
-============================== 1 passed in 1.54s ===============================
+============================== 1 passed in 1.48s ===============================
 ```
 
 ```
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_the_r
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at b737a8ada: the Break above is the earlier one's rule on the code as 7.623.00 (S2a) left it (the same rule (the stored row says whether its quotas were read), on the row as S2a left it (`_stored_entry`)); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

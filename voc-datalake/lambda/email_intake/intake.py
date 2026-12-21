@@ -42,6 +42,7 @@ from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
+from shared.model_pick import NoModelAvailable
 from shared.queued_stamp import stamped
 from shared.source_policy import policy_message
 from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, workspace_payload
@@ -228,11 +229,15 @@ def _gated_out(ctx: IntakeContext, text: str) -> bool:
     """True when a reply's new text adds nothing (``no_new_info``)."""
     if model_calls.is_trivial_reply(text):
         return True
+    if not model_calls.relevance_runs():  # (the model check refuses the gate: kept as feedback, no budget spent)
+        logger.warning('Relevance gate refused by the model check; keeping the reply')
+        return False
     _spend(ctx)
     try:
         return model_calls.relevance_label(text) == model_calls.LABEL_NONE
-    except (BedrockThrottlingError, BotoCoreError, ClientError) as error:
-        # Fail open: when the gate cannot answer, the reply is kept as feedback.
+    except (BedrockThrottlingError, BotoCoreError, ClientError, NoModelAvailable) as error:
+        # Fail open: when the gate cannot answer (the model check passing none of its models too), the reply is kept as
+        # feedback.
         logger.warning('Relevance gate failed; keeping the reply', extra={'error_type': type(error).__name__})
         return False
 
@@ -241,7 +246,7 @@ def _summaries(ctx: IntakeContext, subject: str, attachments: list[mime.Attachme
     readable = [attachment for attachment in attachments if attachment.kind in ('document', 'image')]
     if not readable:
         return {}
-    _spend(ctx)
+    _spend(ctx)  # (ingestion: the summaries' call walks the data path's order, its counts its own)
     return model_calls.summarise_attachments(ctx.bedrock, subject, readable)
 
 

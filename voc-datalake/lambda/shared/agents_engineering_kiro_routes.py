@@ -29,6 +29,7 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 
 from shared import engineering_agent_runs as eng_runs
 from shared import engineering_kiro_key as kiro_key
+from shared import start_outcome
 from shared.agents_store import require_agents_table as _agents_table
 from shared.aws import get_ssm_client
 from shared.engineering_agent_runs import start_client as _start_client
@@ -105,7 +106,7 @@ def _ask(table: Any, kind: str, by: str) -> dict[str, str]:
     """A listing asked for (``kind``), its answer for the route; 503 when the table is out of reach. A deployment that
     names no start function runs no engineering agent: nothing is asked (no lock, no audit row)."""
     if not os.environ.get(eng_runs.START_FUNCTION_ENV, ''):
-        return {'status': kiro_key.NOT_STARTED, 'reason': 'this deployment names no engineering start function'}
+        return {'status': start_outcome.NOT_STARTED, 'reason': 'this deployment names no engineering start function'}
     try:
         return kiro_key.ask_listing(table, kind=kind, by=by, at=datetime.now(UTC), start=_start(by),
                                     listing_id=eng_runs.new_run_id())
@@ -156,7 +157,7 @@ def refresh_engineering_kiro_models():
     if json_object_body(app):
         raise ValidationError('the body is {}')
     asked = _ask(_agents_table(), 'kiro_models.refresh', by)
-    if asked['status'] == kiro_key.STARTED:
+    if asked['status'] == start_outcome.STARTED:
         return Response(status_code=202, content_type='application/json', body=json.dumps({'listing': asked}))
     if asked['status'] == kiro_key.UNREACHED:
         raise ServiceUnavailableError(f"The models were not listed: {asked['reason']}.")

@@ -1079,6 +1079,7 @@ missing, the alarms themselves say whether alerting is on.
 | `email-intake-dlq` | `voc-email-intake-dlq` (Ingestion, only with `-c inboundEmailDomain`): received emails that failed 9 times ([docs/email-intake.md](email-intake.md)) | same |
 | `email-intake-age` (only with `-c inboundEmailDomain`; one more alarm metric) | `voc-email-intake` (Ingestion): the intake queue's oldest message | Max of `ApproximateAgeOfOldestMessage` > 36 hours over one 5-minute period: mail waiting past a day, as an intake consumer that no longer receives (its event source mapping disabled or deleted, as M3's manual hold leaves it if not resumed) leaves it; check the mapping is `Enabled`. SQS leaves out a message received three times or more, so mail the intake receives and fails, or defers (a spent model budget; M3's freeze from 7.595.00), drops out of it; `email-intake-dlq` covers that path. Like every alert it exists only while alerting is on |
 | `processor-errors` | `voc-feedback-processor` Lambda `Errors` | Sum > 0 over 5 minutes |
+| `model-refused` (and `model-refused-2`, ten surfaces an alarm; 7.623.00) | `VoC` `ModelRefused` by this deployment's `Deployment` over every surface a call can name: the model check refused a call, or on the data path found no model of its walk passing, where the call is still made and Bedrock judges it (docs: the model check section) | Sum > 0 over 5 minutes |
 | `aggregator-errors` | `voc-aggregation-processor` Lambda `Errors` | Sum > 0 over 5 minutes |
 | `aggregator-iterator-age` | `voc-aggregation-processor` `IteratorAge` | Max > 15 minutes for 3 consecutive 5-minute periods (dashboard metrics going stale) |
 | `ingestor-errors` | every enabled plugin ingestor's `Errors`, one metric-math `SUM` | Sum > 0 over 5 minutes (more than 10 ingestors split into `ingestor-errors-2`, …) |
@@ -2246,27 +2247,115 @@ reads `available` (the agreement, as the capacity column reads it) and its token
 model call is made for it; Fable 5.2 is checked the same way, on top of its data retention gate. Each check reads both
 afresh: the stored quotas are re-read from Service Quotas first (when that fails, every quota is read as not read,
 never the stored values as fresh, and the row says the quotas were not read; when it succeeds, a model Service Quotas
-lists no quota for fails as "not listed", a lasting failure), and the cached access reads are forgotten. A GPT model of the web search surface,
-only while a plugin reads with it, passes on one probe each (the Test above: 16 output tokens, no tool; five models
-today). A read that says nothing lasting (access or the quota not read, a quota served stale, a throttle, the probe's
-no capacity, a model not ready, an error) keeps the model's last lasting verdict once, then fails closed, and a check
-holding one is read again after an hour: a Claude model's access and quota every hour while one stays transient (no
-model call), a transient GPT model's probe once (a retry keeps every other GPT verdict). The check runs in the `voc-settings-assist` twin, never on a request
-(the twin's async retries are off): when an admin asks (`POST /settings/model/check`, recorded in `AUDIT#model_check`
-before the check is handed over: a record that cannot be written starts nothing), and on the first read of the stored
-check once it is stale: none yet, another release's, a check of other models than those offered now (an inference
-scope or a web search plugin changed), a full check 24 h old (hourly retries never put it off: the row keeps the last
-full check's time), or an hour old with a transient read in it (`GET
-/settings/model/check`, an admin's read; that reader is logged as its starter). So a check's probes run at most once
-a day, once per release, per change of the offered models and per admin's ask, and once more for a transient GPT
-model; a Claude model's reads also every hour while one stays transient. One runs at a time per deployment (a 15-minute
-claim on the row), a read never starts one over a check that landed after it read the row, and the twin runs only an
-event of its own release whose claim still stands, under its cap, before it reads anything (an event that waited past
-its claim, or one delivered again after its check landed, pays nothing; during a rolling deploy an event of the other
-release is skipped and its claim ends at its cap). A check that fails keeps its claim to the cap, so it is tried again
-at most once every 15 minutes. The answer lists the models in the order they are offered, and says when the row is
-past its day (`expired`) and whether its quotas were read (`quotas_read`). A deploy of the same release with a
-new `-c modelAgreementRetry` does not start one: ask for the check after it.
+lists no quota for reads "not listed": lasting, but a call may still run it, since a missing quota name is no evidence
+it cannot be called, and the pickers show it), and the cached access reads are forgotten. A GPT model of the web
+search surface, only while a plugin reads with it, passes on one probe each (the Test above: 16 output tokens, no
+tool; five models today). A read that says nothing lasting (access or the quota not read, a quota served stale, a
+throttle, the probe's no capacity, a model not ready, an error) keeps the model's last lasting verdict once, then
+fails open (usable; Bedrock judges the call; the page says so and keeps the last lasting failure, with its time, as
+history), and a check holding one is read again after an hour: a Claude model's access and quota every hour while one
+stays transient (no model call), a transient GPT model's probe once (a retry keeps every other GPT verdict). The check
+runs in the `voc-settings-assist` twin, never on a request (the twin's async retries are off): when an admin asks
+(`POST /settings/model/check`, recorded in `AUDIT#model_check` before the check is handed over: a record that cannot
+be written starts nothing), and on the first read of the stored check once it is stale: none yet, another release's, a
+check of other models than those offered now (an inference scope or a web search plugin changed), a full check 24 h
+old (hourly retries never put it off: the row keeps the last full check's time), or an hour old with a transient read
+in it (`GET /settings/model/check`, an admin's read, and since 7.623.00 every picker load, `GET /settings/model`,
+any signed-in reader's; whoever starts it is logged as its starter). So a check's probes run at
+most once a day, once per release, per change of the offered models and per admin's ask, and once more for a transient
+GPT model; a Claude model's reads also every hour while one stays transient. One runs at a time per deployment (a
+15-minute claim on the row), a read never starts one over a check that landed after it read the row, and the twin runs
+only an event of its own release whose claim still stands, under its cap, before it reads anything (an event that
+waited past its claim, or one delivered again after its check landed, pays nothing; during a rolling deploy an event
+of the other release is skipped and its claim ends at its cap). A check that fails keeps its claim to the cap, so it
+is tried again at most once every 15 minutes. The answer lists the models in the order they are offered, and says when
+the row is past its day (`expired`) and whether its quotas were read (`quotas_read`). A deploy of the same release
+with a new `-c modelAgreementRetry` does not start one: ask for the check after it.
+
+**The pickers read it (7.623.00, `shared/model_pick.py`).** `GET /settings/model` lists only the models a call may
+run: one that passes, one whose quota is not listed, or one whose read was transient (access or the quota not read, a
+throttle, an agreement still pending: the check could not read it, which says nothing lasting); with no check yet (no
+row at all, or a row another release stored, by its own release stamp: as on the call path), every model, as before. A
+lasting failure (no access, not subscribed, not in the region, no quota) leaves the model out, and a pick of it is
+refused (while enforced; with the row unread, by the verdicts this container last read). A surface's Automatic is what
+its calls run (`default_id`: the legacy global pick, the pinned default or its own default, as its calls resolve it,
+walked by the check; `default_usable: false` when none of its walk passes; under a model profile, the profile's
+model). Each model has a `line` (Opus, Sonnet, Haiku, Fable, GPT) and a `rank` in it (1 the oldest; a new model takes
+the next: `shared/model_config.py`); a pick that stopped passing falls to its surface default's line, newest first, so
+enrichment stays on a Haiku and the prototype on an Opus, then to the capacity fallback's usable models; the answer
+says what it falls to (`fallback`, and the check's words to an administrator only; a legacy global pick's or the
+pinned default's `to` is the default surface's, each surface's own its `default_id`). A model of your own (`-c
+customModels`) is never checked and says so.
+
+Every model resolution (`get_active_model_id`; a job that sends its own request, the persona importer's, say,
+resolves with `call=True`, so its fall, and with nothing usable its refusal, is counted once per call) and every `converse()` call read the check with their model
+settings (one more row on the same cache; a failed read keeps the verdicts this container last read; a container that
+has read none yet runs every model until a read works, each failed read logged with its error, so a missing grant
+shows as one). While every model passes, the capacity fallback is as it was, but for enrichment, whose call now names
+its surface: a throttled enrichment pick falls to its own line's Haiku 5.5 first, where 7.622.00 walked the default
+surface's Sonnets first; a model profile, the web search surface and the product extract never leave their own models;
+a fall is logged once per container, and the call names the model it asked for (`requested_model_id`, enrichment's
+`requested_model`); a `converse()` call none of whose models passes is refused with "No model is available for this
+right now: check Administration -> AI models (GET /settings/model lists what can run)." A check past its day keeps its
+passes and fails what it says failed.
+
+Every call the check fails is refused, whether its verdict is right (no access to any model of the walk) or wrong (a
+wrong lasting verdict stands until Check again reads right, or the flag below is deployed; one a fresh check reads
+again, an access read gone wrong say, lasts until a person deploys the flag), except on the data path, which is
+never refused by the check, only re-ordered and counted: Bedrock is the judge there. The data path is ingestion: the
+processor's enrichment, the web reviews ingestor's reads, email intake's attachment summaries and a person's manual
+import. Each makes one walk that is never cut: the models the check passes, in its order (home line first; a passing
+model in cooldown still before every failed one), then every other model of the capacity chain. So every record ends as it did before 7.623.00 whatever the verdict, a partly wrong one included (a
+wrongly failed model still serves when the passing ones cannot): enriched when a model serves it, stored as a failed
+call when Bedrock refuses it (its text kept, `enrichment_mode` `defaults`; a summary-only one withheld, `[withheld]`),
+retried by SQS when Bedrock throttles it (a failed model's own error never replaces that throttle). A new review, an
+edited issue's re-enrichment, a CSV correction, a Radar review, a review read off the web, an email's attachments and
+an imported file alike: a verdict loses none of them. A walk none of whose models passes is counted (`ModelRefused`,
+the alarm stands), and a call a model the check fails serves is counted `ModelCheckOverruled` with the model that
+served and logged once per container: the verdict is wrong, so Check again. Email intake's relevance gate stays
+refused and keeps the reply. A right lasting verdict costs what it did before the check: each call makes one walk of
+Bedrock calls refused for access (no tokens billed, not retried), which uses the account's Bedrock request quota.
+Nothing is copied or kept anywhere. The category reprocess job ends `partial` at its first refused review, the check's
+words as its error and its place kept (every later one is refused alike): after Check again, resume it, and it starts
+at the review it stopped on, rewriting none already rewritten (refused at its very first review, it has no place to
+resume from and ends `failed`: start it again). The other jobs and runs that call a model fail. When a
+whole line fails (enrichment's Haiku line, say),
+its calls run on the capacity fallback's models, a Sonnet, until the check reads right or the flag is deployed:
+several times the cost per item, logged once per container with its from and to, and counted by deployment and surface
+(`ModelCheckFall`). On the web search surface, whose walk is a price order, a wrong verdict on Luna alone moves every
+web reviews call to Terra, about ten times its price per token.
+
+Not read yet: the product doc extractor (its own Lambda, which cannot import the shared code) resolves the `documents`
+surface's model for its image descriptions and reads no check (the GET gives that surface's `default_id` and
+`fallback.to` by the check's walk all the same, so the page can name a model those calls do not run), and the
+callers that send their own request off the data path (every `converse_blocks` call: the persona importer, the logo pick, the design references' and design vision's image reads, the library worker)
+take a fallen pick's substitute but, with no model usable, meet Bedrock's own refusal (counted `ModelRefused`), not the check's words. The AI models page's
+words for all this (each verdict, "not confirmed", "not checked", the check's age, enforcement off) come in its page
+part (S4); the chat surface (the streaming assistant) reads the same rules in its next part.
+
+**Counted and alarmed.** Three EMF counts, namespace VoC, by `Deployment` and `Surface`, each once per call:
+`ModelRefused` for a call the check refuses (on the data path, a walk none of whose models passes), `ModelCheckFall`
+for a call the check moves off the model it asked for, and `ModelCheckOverruled` for a data-path call that a model the
+check fails serves. One call can record both a fall and an overrule (moved off its pick, then served by a model the
+check fails). `Deployment` is
+the deployment's aggregates table name (an internal name, already in the account's own CloudWatch, unique per
+deployment), so each deployment's alarms read only its own counts, a prefixed deployment beside another in the same
+account and region included. While alerting is on (Administration -> System -> Alerts), two alarms sum the refusals
+over every surface, above 0 in 5 minutes, to the alerting topic; a deployment that refuses nothing never alarms. They
+are made when alerting is turned on or saved: after deploying 7.623.00 on a deployment whose alerting is already on,
+save Alerts once more to add them. **After the deploy, open Administration -> AI models (or Check again).** Until then
+the row an earlier release stored is no check yet, so calls and pickers run as before the check and Bedrock is the
+judge; only a page or picker read starts this release's check, and its row is enforced once it lands (`GET
+/settings/model`'s `model_check.this_release` says whether the stored row is this release's yet). Their cost: the
+counts are custom metrics, up to three per surface per deployment (39 for the 13 surfaces), each billed only in a
+month it is written, and the two alarms' 13 metrics only while alerting is on. A Known gap: the repo's other per-deployment alarms that read a Powertools
+`service` dimension (the freeze's, retention's, MCP's and the engineering denied reads') read a base service name, the
+same in every deployment, so deployments sharing an account and region fire each other's.
+
+**The escape hatch: `-c modelCheckEnforce=false`.** If the check ever holds a wrong lasting verdict (an access read
+gone wrong, say), deploy with `-c modelCheckEnforce=false`: the check still runs and is shown (`GET /settings/model`
+says `model_check.enforced: false`; the page's words for it come in its page part), and no call and no list reads it.
+Remove the flag on the next deploy once Check again reads right.
 
 The quota is matched by name in `servicequotas:ListServiceQuotas` (service code
 `bedrock`): `Global cross-region model inference tokens per minute for Anthropic

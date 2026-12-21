@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_forgetting_the_access_cache_reads_access_again
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -44,29 +44,29 @@ Forgetting the access cache forgets nothing: a cached access read is served agai
 
 ```
 _____________ test_forgetting_the_access_cache_reads_access_again ______________
-<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:576: in test_forgetting_the_access_cache_reads_access_again
+<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:621: in test_forgetting_the_access_cache_reads_access_again
     assert len(calls) == 2
 E   assert 1 == 2
 E    +  where 1 = len([1])
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_forgetting_the_access_cache_reads_access_again
-============================== 1 failed in 1.33s ===============================
+============================== 1 failed in 1.34s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_forgetting_the_access_cache_reads_access_again
-============================== 1 passed in 1.29s ===============================
-```
-
-```
-============================== 1 passed in 1.37s ===============================
-```
-
-```
 ============================== 1 passed in 1.32s ===============================
+```
+
+```
+============================== 1 passed in 1.25s ===============================
+```
+
+```
+============================== 1 passed in 1.26s ===============================
 ```
 
 ## Reasons
@@ -79,3 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_forge
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_fable_is_checked_as_the_others_its_quota_included
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A Claude model with a quota of 0 passes. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/model_check.py
 +++ b/voc-datalake/lambda/shared/model_check.py
-@@ -212,1 +212,1 @@
+@@ -228,1 +228,1 @@
 -    return PASSES if quota['tokens_per_minute'] > 0 else 'no_quota'
 +    return PASSES if quota['tokens_per_minute'] >= 0 else 'no_quota'
 ```
@@ -51,24 +51,24 @@ E
 E     At index 1 diff: 'available' != 'no_quota'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_fable_is_checked_as_the_others_its_quota_included
-============================== 1 failed in 1.57s ===============================
+============================== 1 failed in 1.69s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_fable_is_checked_as_the_others_its_quota_included
-============================== 1 passed in 1.55s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 1.76s ===============================
 ```
 
 ```
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.58s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_fable
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

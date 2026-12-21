@@ -170,7 +170,7 @@ def ask_logo_model(content: Sequence[dict]) -> ModelAnswer:
     from shared.model_config import get_active_model_id, model_for_documents
 
     # The model that reads the images: a picked custom model that reads none leaves them to the surface default.
-    model_id = model_for_documents(get_active_model_id(SURFACE), SURFACE)
+    model_id = model_for_documents(get_active_model_id(SURFACE, call=True), SURFACE)  # (its own request: a fall counted)
     response = converse_blocks(_bedrock_client(), content, surface=SURFACE, system_prompt=PICK_SYSTEM_PROMPT,
                                max_tokens=PICK_MAX_TOKENS, max_retries=1, step_name=STEP_NAME, model_id=model_id,
                                call_label='client.converse(logo pick)')

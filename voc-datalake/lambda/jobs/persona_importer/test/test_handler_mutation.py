@@ -219,7 +219,7 @@ class TestTheConverseRequest:
 
     def test_the_model_is_resolved_for_the_documents_surface(self, run, text_import_event):
         run(text_import_event)
-        run.model.assert_called_once_with('documents')
+        run.model.assert_called_once_with('documents', call=True)  # (its own request: a fall counted)
 
     def test_the_call_goes_through_the_retry_policy_under_its_step_name(
         self, run, text_import_event,

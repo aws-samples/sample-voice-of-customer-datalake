@@ -40,8 +40,11 @@ from shared.model_config import (
     takes_thinking_budget,
     uses_adaptive_thinking,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.model_config_fixtures import stored_model_config
 from shared.test.repo_paths import repo_root
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 REGISTRY = (repo_root() / 'lib' / 'test-support' / 'custom-models-env.json').read_text(encoding='utf-8')
 NOVA = 'amazon.nova-pro-v1:0'

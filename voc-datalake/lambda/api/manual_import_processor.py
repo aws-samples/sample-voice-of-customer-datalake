@@ -16,11 +16,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared import job_notices
 from shared.aws import get_bedrock_client, get_dynamodb_resource
-from shared.converse import bedrock_call_with_retry
+from shared.converse import bedrock_call_with_retry, run_on_data_path
 from shared.exceptions import ValidationError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, tracer
-from shared.model_config import anthropic_model, get_active_model_id, uses_adaptive_thinking
+from shared.model_config import anthropic_model, uses_adaptive_thinking
 
 dynamodb = get_dynamodb_resource()
 bedrock = get_bedrock_client()
@@ -245,23 +245,26 @@ def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
         # JSON answer in one call; a truncated response falls through
         # parse_llm_response() into unparsed_sections rather than corrupting.
         # Claude's own request body (anthropic_version): a custom model picked for utilities is not sent it.
-        model_id = anthropic_model(get_active_model_id('utility'), 'utility')
-        logger.info(f"Invoking Bedrock for job {job_id} with model {model_id}")
-
         # Through the shared retry policy: this raw invoke_model path does not go
         # through converse(), and the shared client makes one botocore attempt by
         # design (see BEDROCK_READ_TIMEOUT_SECONDS), so without this a single
         # throttle would fail the whole import job.
-        bedrock_response = bedrock_call_with_retry(
-            lambda: bedrock.invoke_model(
-                modelId=model_id,
-                body=json.dumps(_parse_request_body(model_id, user_prompt)),
-                contentType="application/json",
-                accept="application/json"
-            ),
-            step_name=f'manual_import_parse_{job_id}',
-            call_label='client.invoke_model()',
-        )
+        def parse_on(model: str) -> Any:  # (InvokeModel's response: its body read below)
+            model_id = anthropic_model(model, 'utility')
+            logger.info(f"Invoking Bedrock for job {job_id} with model {model_id}")
+            return bedrock_call_with_retry(
+                lambda: bedrock.invoke_model(
+                    modelId=model_id,
+                    body=json.dumps(_parse_request_body(model_id, user_prompt)),
+                    contentType="application/json",
+                    accept="application/json"
+                ),
+                step_name=f'manual_import_parse_{job_id}',
+                call_label='client.invoke_model()',
+            )
+
+        # (a person's import is ingestion: the data path, never refused by the check, only re-ordered and counted)
+        _served, bedrock_response = run_on_data_path('utility', parse_on)
 
         response_text = _first_text_block(json.loads(bedrock_response['body'].read()))
 

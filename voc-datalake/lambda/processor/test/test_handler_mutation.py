@@ -554,9 +554,12 @@ class TestInvokeBedrockLlm:
 
         # The deployment's categories: no workspace scope.
         instruction.assert_called_once_with(None)
+        # (its model step walks the data path: never refused by the check, only re-ordered and counted)
+        converse_fn = enrich.call_args.kwargs.pop('converse_fn')
+        assert (converse_fn.func, converse_fn.args, converse_fn.keywords) == (
+            handler.converse_detailed, (), {'never_refused': True})
         enrich.assert_called_once_with(
-            record, 'CATEGORIES', converse_fn=handler.converse_detailed, raise_on_throttle=raise_on_throttle,
-            dimensions_config=[feedback_type_dimension()],
+            record, 'CATEGORIES', raise_on_throttle=raise_on_throttle, dimensions_config=[feedback_type_dimension()],
         )
 
 
@@ -929,6 +932,34 @@ class TestRecordHandlerResponses:
         log_error.assert_called_once_with('webscraper', 'test-source-id-123', error, None)
         write.assert_not_called()
         log.exception.assert_not_called()
+
+    @patch('processor.handler.log_processing_error')
+    @patch('processor.handler.write_to_dynamodb')
+    def test_a_refusal_by_the_model_check_is_warned_once_in_its_words_recorded_and_re_raised(
+        self, write, log_error, metrics, log, sample_sqs_record,
+    ):
+        from shared.model_pick import NO_MODEL, NoModelAvailable
+        error = NoModelAvailable()
+        with patch('processor.handler.validate_sqs_message', return_value=(sample_sqs_record, [])), \
+             patch('processor.handler.process_feedback', side_effect=error), \
+             pytest.raises(NoModelAvailable) as raised:
+            handler.record_handler(_record(sample_sqs_record))
+
+        assert raised.value is error
+        assert log.warning.call_args_list == [call(
+            f"Model check refused webscraper/test-source-id-123: {NO_MODEL} "
+            "SQS retries it, then the processing DLQ keeps it.")]
+        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error, None)
+        metrics.add_metric.assert_not_called()  # (counted ModelRefused by its walk, not again here)
+        log.exception.assert_not_called()
+        write.assert_not_called()
+
+    def test_each_processing_error_has_its_own_fixed_words(self):
+        from shared.model_pick import NoModelAvailable
+        from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
+        assert [handler._error_message(e) for e in (
+            BedrockThrottlingError('slow'), NoModelAvailable(), ValueError('x'))] == [
+            THROTTLED_MESSAGE, MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE]
 
     @patch('processor.handler.log_processing_error')
     @patch('processor.handler.write_to_dynamodb')

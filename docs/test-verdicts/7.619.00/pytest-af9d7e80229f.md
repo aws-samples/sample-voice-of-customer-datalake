@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py::TestThePersistedRow::test_its_row_holds_only_fields_the_export_classifies
-digest: 891673fea074d54d74f649a7aef022c6fcd10176f2c481206ea56053520f3c34
+digest: b60e889315a76bc6232578ef903b9739769e6192b67a7b6eb72398c80fea35bb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: b737a8ada
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/lambda/jobs/workspace_export/project_fields.py b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 --- a/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
-@@ -131,7 +131,7 @@
+@@ -133,7 +133,7 @@
      'doc_id', 'filename', 'content_type', 'size_bytes', 's3_raw_key', 's3_extracted_key', 'extracted_chars', 'error',
      'context',
      # A persona (schemas/persona.schema.json and its writers).
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
 ========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/jobs/persona_importer/test/test_handler_mutation.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's last hand-over of the series, 12-20 11:09) at d127bfa7c with 7.619.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

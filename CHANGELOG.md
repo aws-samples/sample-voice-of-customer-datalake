@@ -18,6 +18,285 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.623.00] - 2026-12-21
+
+The pickers' API, the model resolution and every model call read 7.618.00's model check: the lists hold only the
+models the deployment can call, and the data path is never refused by the check, only re-ordered and counted.
+
+### Changed (the pickers' API reads the model check: S2a)
+
+7.618.00's check (S1) said which models the deployment can call; now the app's pickers' API and its model resolution
+read it (the owner's rule: every picker shows only the models the deployment can call, the newest that passes as its
+default). The streaming assistant's chat reads the same rules in S2b, the engineering agents' in S3, and the AI models
+page's words come in S4.
+
+- **The check's quota read, S1's deferred first item:** `model_capacity.fresh_quotas` reads every checked model's
+  quota in one reading (by code when the stored row has a code for each, else the full listing, which learns a quota
+  that appeared since: Fable 5.2's, a new model's) and the check matches each model against that reading itself, never
+  a read back of the row. And the GPT half of the hour's retry is pinned.
+- **Lines and ranks:** each model row has `line` (opus, sonnet, haiku, fable, gpt) and `rank` (1 the oldest of its
+  line, the newest the highest), from the order the allowlist states; the gpt line by age too (5.4 1, 5.5 2, then Sol
+  3, Terra 4, Luna 5), its price order living in WEB_SEARCH_FALLBACK_ORDER alone. A new model takes the next rank
+  (highest + 1) and no row moves; tests hold every offered model ranked, each line 1, 2, ... with no tie, and the
+  newest the highest. A held surface (the web search surface, the product extract, a model profile) walks its own
+  order, with no home-line step; while every model passes, every walk is the capacity fallback's, as in 7.622.00, but
+  enrichment's (below).
+- **Enrichment's capacity walk is its own line's (a behaviour change):** enrichment's call names its surface, so even
+  while every model passes, a throttled enrichment pick (an Opus or Sonnet pick, a custom model) falls to Haiku 5.5
+  first, then the Sonnets, where 7.622.00 walked the default surface's Sonnets first: cheaper, pinned before and after.
+- **The rules, `shared/model_pick.py`**, in one set of cases, `shared/test/model_pick_cases.json` (its own rank table,
+  held to the allowlist), which the stream Lambda's suite will run too (S2b), so the two languages cannot drift:
+  - no check yet (no row at all, or a row another release stored, by its own `release` stamp; a row with none is
+    another release's): every model usable, calls run as before the check and Bedrock is the judge; once this
+    release's row lands, its verdicts rule;
+  - a model the row holds is usable if it passes, its read was transient (`TRANSIENT`, now its one home: the check
+    could not read it; an agreement still pending among them), or its quota is not listed (`NOT_LISTED`: lasting, but
+    no evidence the model cannot be called; the page says so, the pickers show it); not for a lasting failure (no
+    access, not subscribed, not in the region, no quota), whatever its quota reads; an expired row keeps its passes
+    and fails what it says failed;
+  - a model the row does not hold (a custom model) is usable, "not checked";
+  - the walk: while every model passes, the capacity fallback as it was; a pick that stopped passing falls to its
+    surface default's line, newest first (so enrichment never goes to Opus), then the fallback's usable models, each
+    in the surface's allowlist; a held surface (a model profile, the web search surface, the product extract) never
+    leaves its own models; nothing usable is a refusal (but on the data path, below).
+- **The model resolution and `converse()`** (shared/model_config.py, shared/converse.py): the check's row is read with
+  the model settings, on the same cache; a failed read keeps the verdicts this container last read (never "no check
+  yet" for a row it has read; the pickers' reads keep theirs in the same memory), and a container that has read none
+  yet runs every model until a read works, each failed read logged with its error; `fallback_chain` walks only usable
+  models and raises `NoModelAvailable` (503) when none is: "No model is available for this right now: check
+  Administration -> AI models (GET /settings/model lists what can run)."; `get_active_model_id` answers the walk's
+  first model, a fall logged once per container; `converse()` walks from the model its surface asked for (the
+  resolved one when the check moved it, for an explicit model too: the walk the AI models page shows) and names it, so
+  `model_fallback` says the call fell; enrichment's call names its surface and its record the model asked for
+  (`requested_model`). Every caller of `converse()` was swept for the refusal: the callers on the data path walk
+  past it (below); email intake's relevance gate asks first whether the check lets its surface run
+  (`model_calls.relevance_runs`) and, refused, keeps the reply with no daily model budget spent; the forms draft and
+  report answer `no_model`; every other caller handles it as a failed model call (its job, step or record fails, or
+  its fallback answers).
+- **The data path is never refused by the check, only re-ordered and counted; Bedrock is the judge there.** Its
+  calls make one walk that is never cut (`model_config.data_path_chain`): the models the check passes, in its order
+  (home line first), then every other model of the capacity chain. The data path is ingestion: the processor's
+  enrichment, the web reviews ingestor's reads (a page's reviews, a web search read), email intake's attachment
+  summaries and a person's manual import. A `converse()` call walks it with `never_refused=True` (keyword only; the
+  processor hands `functools.partial(converse_detailed, never_refused=True)` to its enrichment as its one seam); a
+  request sent on its own (`converse_blocks`, the manual import's) walks the same order through
+  `shared.converse.run_on_data_path`. Each way onto it is held to those callers (shared/test/
+  test_model_check_data_path_callers.py: every production module whole, an imported alias and a key set by name
+  included). Within the walk a cooling model stays in its half (a passing model in cooldown is still tried before
+  every failed one), and a failed model's own error never replaces a passing model's throttle (the record is retried,
+  not stored failed). So a record ends as it did before the check whatever the verdict, a partly wrong one included (a
+  wrongly failed model still serves when the passing ones cannot): enriched when a model serves it, stored as a failed
+  call when Bedrock refuses it (its text kept, a summary-only one withheld), retried by SQS when Bedrock throttles it.
+  A new review, a summary-only one, an edited issue's re-enrichment, a CSV correction, a Radar review, a review read
+  off the web, an email's attachments and an imported file alike: none is lost to a verdict, right or wrong. A walk
+  none of whose models passes is counted `ModelRefused` (once per attempt); a call a model the check fails serves is
+  counted `ModelCheckOverruled` with the model that served (the verdict is wrong: Check again) and logged once per
+  container and model. The cost of a right lasting verdict (no access to any model of the walk) is what it was before
+  the check: each call makes one walk of Bedrock calls refused for access (no tokens billed, not retried), which uses
+  the account's Bedrock request quota. Nothing is copied or kept anywhere.
+- **Jobs and runs stay refused by the check:** the category reprocess, the documents, the research run, the forms
+  draft and report and email intake's relevance gate meet the check's refusal (`NoModelAvailable`, its words). The
+  callers that send their own request off the data path, every `converse_blocks` call off the data path (the persona importer, the logo pick, the design references' and design vision's image reads, the library worker), resolve their model with `call=True`
+  (shared/converse.py `_resolved_model`, `get_active_model_id(surface, call=True)`), which with nothing usable counts
+  `ModelRefused` there and hands back the resolved model, so they meet Bedrock's own refusal, not the check's words.
+- **Email intake's attachment summaries walk the data path's order** (`converse_blocks(..., never_refused=True)`),
+  after the daily budget's check as before; the relevance gate stays refused (it keeps the reply).
+- **The category reprocess stops at the first refusal, resumable (a change to an existing job):** where it counted
+  each refused review failed and read on to its cap, it now ends `partial` at the first `NoModelAvailable`, the check's
+  words as its error and its cursor kept (`resume_from`), as a throttle hands over: every later review is refused
+  alike. Check again, then resume it: the rerun starts at the review it stopped on and rewrites none already
+  rewritten. A job refused at its first review has no place to resume from, so it ends `failed` with the same words:
+  start it again after Check again.
+- **`-c modelCheckEnforce=false`** (the escape hatch for a wrong lasting verdict): `MODEL_CHECK_ENFORCE=false` on every
+  Lambda (lib/utils/model-check-enforce.ts; nothing set by default, so templates do not move); the check still runs
+  and shows, and no call and no list reads it. docs/deployment.md says how.
+- **Counted and alarmed:** each call the check refuses writes one EMF count, `ModelRefused`, each call it moves off
+  the model it asked for one `ModelCheckFall`, and each data-path call a failed model serves one `ModelCheckOverruled`,
+  namespace VoC, by `Deployment` (the aggregates table's name, unique per deployment; shared/model_pick.py
+  `deployment_of`, which the alarms read too; `unknown` for a Lambda without one, which reads no check and refuses
+  nothing) and `Surface`, where the call's own walk is made (shared/model_config.py `fallback_chain` and
+  `count_model_check`): once per call, an explicit model's included; a page read and a resolution that runs no call
+  (a prompt's sizing, a provenance read) count nothing; a resolution for a call that sends its own request
+  (`get_active_model_id(surface, call=True)`) counts its fall and, with nothing usable, its refusal; email intake's
+  refused readings count the call they stand for; one call can record both a fall and an overrule (moved off its pick,
+  then served by a model the check fails); an unknown surface is counted under `default`; a count that cannot be
+  written never changes the call. While alerting
+  is on, two alarms (shared/ops_alerts.py, made at run time as the freeze's are) sum their own deployment's refusals
+  over every surface (`SURFACE_DEFAULTS`, ten an alarm), above 0 in 5 minutes, to the alerting topic; missing data is
+  not breaching, so a quiet deployment never alarms. They are made when an admin turns alerting on or saves it again
+  (Upgrade notes, below). Until a page or picker read starts this release's check, the row an earlier release stored is
+  no check yet, so calls and pickers run as before S2a and Bedrock is the judge; it is enforced once it lands. The
+  alarms need no CDK change or grant. Their cost: up to 39 custom metrics per deployment (three per surface, 13
+  surfaces), billed only in a month a refusal, a fall or an overrule writes a data point, and the two alarms' 13
+  metrics while alerting is on: small and fixed.
+- **7.618.00's check reads five things differently now:** a transient read is usable meanwhile, a first one with no
+  verdict before it and a second in a row alike: where S1 failed such a model closed, the call path now runs it and
+  `GET /settings/model/check` says it is usable meanwhile (its `why` ends so), and each entry keeps the last lasting
+  failure as history with its time (`last_failure`, `last_failure_at`, new fields of each entry; the route's
+  `last_failure: {status, why, at}`); a quota not listed (`quota_not_listed`) passes, where S1 read it as a lasting
+  failure; a model whose subscription agreement is still `PENDING` reads `access_unknown`, a transient read, usable;
+  and a malformed stored entry is kept and listed (`status: malformed`, never usable), where S1 dropped it, and its row
+  starts a new check. `passes` in the route now means "a call may run it".
+- **GET /settings/model:** the lists hold only the usable models; `model_check.this_release` says whether the stored
+  row is this release's (false: another release's, read as no check yet; null: none stored yet); each surface's
+  `default_id` is its Automatic as its calls resolve it (the legacy global pick, the pinned default or its own
+  default; under a model profile, the profile's model), walked by the check (`default_usable: false` when none of its
+  walk passes, `default_id` then that model); a saved pick that stopped passing says what its calls fall to
+  (`fallback`), and the legacy global pick and the deployment default what they fall to on the default surface
+  (`model_id_fallback`, `deployment_default_fallback`; each surface's own fall is its `default_id`): `{from, to}`, and
+  `why`, the check's words, to an administrator only; a custom model is `checked: false`; `model_check: {read,
+  enforced, this_release, checked_at, expired, under_way}`. The read starts a stale check for any signed-in reader
+  (with a worker twin; one at a time by the claim; the reader logged; the answer then `under_way`, the first check's
+  too); a check that never ran is not `expired`; a row that cannot be read answers the verdicts this container last
+  read, `read: false`. The check's row is read by one rule for the lists, the PUT and the calls alike: a malformed
+  entry is kept, not usable, with its words.
+- **The Logs view** gives a processing row of type `NoModelAvailable` its own fixed words (the check refused a model
+  call; shared/processing_logs.py `MODEL_REFUSED_MESSAGE`), as it gives a throttle's. No step of the data path raises
+  one now; the processor's branch for it is kept as a retry (pinned unreached).
+- **PUT /settings/model** refuses a model the check fails lastingly (400, in its words); a transient read or
+  enforcement off lets the pick stand; with the check's row unread, the verdicts this container last read decide (none
+  read yet: the pick stands), the error logged with its code.
+- **Check again (S1's deferred):** an ask whose audit row cannot be written answers 503 `{status: not_started,
+  reason}`, logged with who asked; the outcome words (`started`, `under_way`, `not_started`) have one home,
+  `shared/start_outcome.py`, which the Kiro key's listing and the model check share.
+- **Grants:** the design-capture role may read `SETTINGS#model_check` beside the model settings it read (it resolves a
+  model through shared/model_config.py; lib/stacks/design-capture.ts, its test). Every other function that reads the
+  check reads the whole table already (the product doc extractor reads no check). No other grant, queue or resource
+  changes.
+- **Tests:** test_model_pick.py (the shared cases, the ranks, every transient status), test_model_config_check.py (the
+  walk, the kept verdicts, a cold container, enforcement, a profile, a legacy primary, the web search surface, a
+  refusal and the fall through converse(), the data path's walk with every passing model first and none cut, its
+  counts), test_settings_model_pickers.py (the kept verdicts, a malformed entry, the pinned default, under way),
+  test_model_capacity_fresh_quotas.py, email intake (the gate refused, the
+  summaries asked and overruled) and the forms draft and report, the counts (test_model_config_check.py: a refusal, a
+  fall, an explicit model's, a call that sends its own request, a resolution's none, an unknown surface, a count that
+  cannot be written; test_model_calls_and_handler.py: the intake readings'), the refusal alarms
+  (test_model_check_alarm.py, test_logs_alerts.py), the data path under the check (test_model_check_data_path.py,
+  through the processor's real walk: counted once and asked on the walk's pick; Bedrock refusing it stores the failed
+  call and acks the record, a summary-only one withheld; a right verdict's cost one walk, each model once; Bedrock
+  serving it stores it enriched; a wrongly failed model serving when the passing ones are throttled, exactly the
+  passing models first, in order; a cooling passing model still before a failed one; a failed model's own error never
+  replacing the throttle; a throttled call failing the record for SQS; no step raising a refusal; an edited issue's
+  re-enrichment alike), a refused batch stored whole (test_handler_concurrency.py), the processor's one seam
+  (test_handler_mutation.py), a request sent on its own walking the same order and counting its overrule
+  (test_model_config_check.py), the manual import's and the summaries' walks, the web reviews ingestor's reads on the
+  data path (its page reads and its web search read), the reprocess ending
+  partial at a refusal and its resume redoing nothing (category_reprocess/test/test_handler.py,
+  test_replay_slices.py), who walks the data path (test_model_check_data_path_callers.py: every production module,
+  module-level code, an aliased import and a key set by name included), model-check-enforce.test.ts.
+
+### Upgrade notes
+
+- **After the deploy, open Administration -> AI models (or Check again):** until a page or picker read lands this
+  release's check, the row an earlier release stored is no check yet, so calls run as before 7.623.00.
+- **A deployment whose alerting is already on gets the two refusal alarms only when an admin saves Alerts again**
+  (Administration -> System -> Alerts).
+- **A wrong lasting verdict:** Check again; if it stays wrong (an access read gone wrong, say), deploy with
+  `-c modelCheckEnforce=false` (docs/deployment.md). Meanwhile ingestion runs as before (new feedback, web reviews,
+  email attachments and imports: Bedrock judges them; `ModelCheckOverruled` counts the calls it serves); only jobs and
+  runs that call a model are refused.
+- **The category reprocess job ends partial at its first refused review**, with the check's words as its error and
+  its place kept: resume it after Check again (refused at its very first review, it ends failed: start it again).
+- No new stack resource or policy statement. One grant widened: the design-capture role's GetItem also reads
+  `SETTINGS#model_check`. One opt-in deploy flag: `-c modelCheckEnforce=false`.
+
+#### Known gaps (S2a)
+
+- The call path never starts a stale check: a row past its day keeps failing what it failed until someone opens the AI
+  models page (whose read starts one) or asks for Check again; a call `ModelCheckOverruled` counts does not start one
+  either (it would need a new grant). The later fix is a daily EventBridge rule, and a fresh check on an overrule, in
+  S4.
+- A verdict that fails every model of a surface's walk refuses its jobs' and runs' calls, a right verdict (no
+  access) as a wrong one, until Check again reads right or `-c modelCheckEnforce=false` is deployed: the category
+  reprocess job ends partial with the check's words (resumable; failed when refused at its first review), and the
+  jobs and runs that call a model fail. The research run's synchronous fallback (no state machine) answers it as a 500, not a 503.
+- The refusals are alarmed only while alerting is on: with it off, a wrong lasting verdict's window is counted
+  (`ModelRefused`) but nobody is told until S4's page words; and on upgrade a deployment whose alerting is already on
+  gets the two alarms only when an admin saves Alerts again.
+- Nothing reconciles the alarm set without an admin's save: `enable_alarms` runs only from `set_alerting`; the Alerts
+  page's read (`alerts_status`) lists the alarms present beside `expected_alarm_count` but shows only the count's cost
+  and creates nothing; no schedule or deploy-time resource touches ops_alerts. Alarms reconciled at deploy, or the
+  page saying when the present set is short, is S4's.
+- A model with no quota code (its quota never listed, Fable 5.2 before its quota exists) makes every check, each
+  hourly retry included, read the full quota listing (10-15 s, with throttling's risk) instead of the read by code.
+  And converse still infers the model an enrichment call asked for by walking again from the resolved model (a second
+  settings read): letting converse walk from `resolved_model_id` when no model is given is S2b's to decide (two Known
+  gaps below go with it: a fall's cause, and an explicit model passed without its surface).
+- The model check's counts name their deployment, but the repo's other per-deployment alarms that read a Powertools
+  `service` dimension (the freeze's, retention's, MCP's and the engineering denied reads') read a base service name,
+  the same in every deployment, so deployments sharing an account and region fire each other's (they predate S2a). A
+  member's picker load may start the check, so the row's `by` and its log lines hold that member's Cognito sub, which
+  no erasure reaches.
+- A wrong verdict that fails a whole line (enrichment's Haiku line, say) moves a job's or run's calls to the capacity
+  fallback's models, a Sonnet, until the check reads right, and puts the line's models last on the data path's walk:
+  several times the cost per item, counted by surface per call (`ModelCheckFall`) and logged once per container. On the
+  web search surface a wrong verdict on Luna alone moves every web reviews call to Terra, about ten times its price per
+  token (and Sol after it costs more): its walk is a price order. A real failure on a Haiku or Sonnet line costs the
+  same as before or less (the walk tries the line's next model, Haiku 4.5, before the capacity fallback's Sonnet,
+  which it fell to before); on the Opus line it costs more: a failing Opus 5.5 now falls to Opus 5, then Opus 4.8, at
+  Opus prices instead of Sonnet's (the account's rate card has the ratio), where the capacity fallback left Opus out
+  and fell to Sonnet 5.5. That follows the owner's rule (the newest that passes in its family).
+- The shared cases pin the walk itself; what each surface hands it (its home, its allowed set, its capacity order) is
+  model_config.py's, which S2b mirrors with cases of its own for the chat surface.
+- A member's picker shows no "not confirmed" for a model kept on a transient read: the GET marks no such model, and
+  `GET /settings/model/check`, which says so, is an administrator's. S4 adds the flag with the page's words.
+- While a check keeps failing to land (its run errs, so the row gets no `checked_at`), each reader's load after the
+  claim's cap starts another: the probes then run at most once per claim cap, not once a day.
+- Any signed-in reader can tell which models fail from the lists, `default_usable` and `fallback.to`; only `why` (the
+  account's state in words) is an administrator's.
+- A role whose aggregates GetItem is held by LeadingKeys and that resolves a model must hold `SETTINGS#model_check`
+  too, else every read of the settings fails over to the 10-second error window (its picks read six times as often, a
+  warning every 10 s) and a cold container never enforces the check. design-capture was the one such role (granted,
+  with its CDK test); no synth test holds every role to it yet.
+- A member's picker load that starts the check (its five GPT probes) is logged with the reader, not written to
+  `AUDIT#model_check` as an admin's Check again is: bounded by the claim and the daily cap.
+- A record shows that a call fell (`requested_model` against `model_name`) but not why: the check's verdict and a
+  capacity fall at call time read alike. An enrichment call that fails (a Bedrock or JSON error) after the check moved
+  its pick names the model it moved to as `requested_model`, where a served one names the pick: asking for the pick
+  there would be a second settings read, which enrichment does not make. An explicit model that is exactly the first of its surface's walk while the
+  surface's resolved model fails reads as a fall from that model (converse infers the move; S2b's design note: a
+  caller that resolves its model may pass the resolved one beside it instead).
+- A caller that passes `converse()` an explicit model resolved for a surface must pass that surface too: without it,
+  its walk and its record are the default surface's (`requested_model_id` names the fallen model, so `model_fallback`
+  is false). Enrichment passes it; the other explicit-model callers were not swept for it (the docstring says so).
+- The callers that send their own request off the data path (every `converse_blocks` call: the persona importer, the logo pick, the design references' and design vision's image reads, the library worker) take a fallen pick's substitute
+  through `get_active_model_id(surface, call=True)`, its fall counted once per call (`ModelCheckFall`), but with
+  nothing usable they send the resolved model and meet Bedrock's own refusal (counted `ModelRefused`), not the
+  check's words. The product doc extractor (its own Lambda) resolves the `documents` surface's model for its image
+  descriptions and reads no check, though the GET gives that surface's `default_id` and `fallback.to` by the check's
+  walk, so the page can name a model those calls do not run.
+- `model_for_documents` and `anthropic_model` switch a custom-model pick to its surface's default after the walk,
+  without asking the check: a request with documents or images, or Anthropic's own body, may go to a default the check
+  fails lastingly (a custom model that reads no documents, on a surface whose default fails), and meets Bedrock's own
+  refusal. On the data path the switch is made inside each attempt, so the walk's counts, cooldown and fallback
+  record name the custom model, not the default sent in its place. S2b or later walks that default.
+- Until S4, the AI models page names ids that are not in the filtered `available_models`: `selected` for a pick that
+  stopped passing, a surface's `default_id` when `default_usable` is false, `deployment_default` and the legacy
+  `model_id`; a reader that labels them from the list (the AI models page, an agent's Models tab) finds no label for
+  them, and has no words for `fallback`, "not confirmed", "not checked", the check's age or enforcement off. S2a is
+  the pickers' API; the page's words for it are S4's.
+- The chat surface (the stream Lambda) is S2b's: until then chat calls run the stored chat pick unchecked, though the
+  GET already gives chat's `default_id` and `fallback.to` by the check's walk and the PUT refuses a failing chat pick.
+  The engineering agents' pickers and runs are S3's.
+- After a model declines, converse asks the surface's refusal fallback (`refusal_fallback`), which does not read the
+  check: a failing one ends in Bedrock's own error, as before the check.
+- A web reviews target whose later page fails to be read (a throttle, a model error) loses the reviews of the pages
+  before it, as before S2a: the read raises, the run drops its result, and those pages, already marked read, are
+  unchanged to the next incremental read, so their reviews are never queued. A model-check refusal is no longer one of
+  the causes (the page read walks the data path). Its fix is its own item after S2a, with its tests.
+
+Tenets touched by 7.623.00: tenet 1 (the data path is never refused by the check, only re-ordered and counted: no
+review, edit, Radar review, web review, email attachment or import is lost to a verdict; email intake's attachment
+summaries walk the data path's order), tenet 3 (jobs and runs that call a model are refused while no model of their
+walk passes, the category reprocess ending partial with the check's words, resumable; email intake keeps a reply when
+its relevance gate is refused; ingestion never waits for the check), tenet 4 (the walk and its counts live in shared/
+on the server, so the API, MCP, email and the web app's imports get the same rule), tenet 6
+(one grant widened, design-capture's read of the check's row; the check is no access control; a right verdict's cost
+in Bedrock request quota; the counts and alarms by deployment), tenet 7 (a wrong verdict's fall to pricier models,
+counted), D2 and D4 (a fall's model named on its record, its cause not), D5 (a member's Cognito sub in the check row's
+`by`, which no erasure reaches), D8 (the check and its counts are the deployment's, by deployment and surface: no
+workspace's reviews, summaries or imports are read across, copied or named in them).
+
 ## [7.622.00] - 2026-12-20
 
 The merge wizard says what a merge will read: its summary and its persona step no longer promise every document or

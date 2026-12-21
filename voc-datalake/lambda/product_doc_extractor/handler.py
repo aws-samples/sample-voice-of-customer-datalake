@@ -45,7 +45,7 @@ WHY NO aws_lambda_powertools, AND NO `lambda/shared/` IMPORTS
 
     The cost of that isolation is this file re-implements four small things that
     exist in `shared/`: model resolution (see _resolve_model_id, which mirrors
-    `shared/model_config.py::get_active_model_id` exactly), the reserved-word
+    `shared/model_config.py::resolved_model_id` exactly: it reads no model check), the reserved-word
     aliasing in the status writes (pattern from `shared/jobs.py`), structured
     JSON logging with per-record context (see JsonFormatter — powertools' output
     shape and `append_keys` behaviour, in a stdlib Formatter subclass, on a named

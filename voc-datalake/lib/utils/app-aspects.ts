@@ -38,6 +38,7 @@ import { applyEngineeringWorkspaceEnv } from './engineering-workspace';
 import { applyExactGrants } from './exact-grants';
 import { applyAppVersionEnv } from './app-version-env';
 import { applyInferenceScopeEnv } from './inference-scope';
+import { applyModelCheckEnforceEnv } from './model-check-enforce';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
 import { applyWorkspacesNativeEnv } from './workspaces-native';
 
@@ -71,6 +72,7 @@ export function applyAppAspects(scope: IConstruct,
   applyLambdaLogRetention(scope);
   applyProtectedLogRetention(scope, shouldProtectData(scope.node.tryGetContext('protectData')));
   applyInferenceScopeEnv(scope);
+  applyModelCheckEnforceEnv(scope);
   applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
   applyWorkspacesNativeEnv(scope, workspacesNative);

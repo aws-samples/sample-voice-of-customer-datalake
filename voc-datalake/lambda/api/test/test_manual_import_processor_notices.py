@@ -17,7 +17,7 @@ PARSED = {'body': MagicMock(read=lambda: json.dumps({
 def table() -> Iterator[MagicMock]:
     mock = MagicMock()
     mock.get_item.return_value = {'Item': {'raw_text': 'pasted', 'source_origin': 'g2', 'started_by_sub': 'admin-sub'}}
-    with patch.object(mip, 'aggregates_table', mock), patch.object(mip, 'get_active_model_id', return_value='m'):
+    with patch.object(mip, 'aggregates_table', mock), patch.object(mip, 'run_on_data_path', side_effect=lambda _surface, attempt: ('m', attempt('m'))):
         yield mock
 
 

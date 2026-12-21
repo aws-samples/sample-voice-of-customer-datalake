@@ -291,6 +291,31 @@ def run_refresh_event() -> dict[str, bool]:
     return {"refreshed": not reading.stale}
 
 
+def fresh_quotas(model_ids: list[str]) -> dict[str, Quota | None] | None:
+    """Each of ``model_ids``' quota read afresh, for the model check (shared/model_check.py): re-read by code
+    when the stored row holds a code for every one of them, else the full listing, which learns a quota that appeared
+    since (a new model's, Fable 5.2's), and the reading saved as a refresh saves it. Each model is matched against this
+    reading itself, never a read back of the row; None for a model the reading does not name. None when Service Quotas
+    could not be read: the check then reads no quota as read, never the stored values as fresh."""
+    names = {model_id: quota_name(model_id) for model_id in model_ids}
+    wanted = [name for name in names.values() if name is not None]
+    stored = model_quota_store.load()
+    values: dict[str, float] | None = None
+    codes: dict[str, str] = stored.codes if stored is not None else {}
+    try:
+        if stored is not None and all(_matching_name(name, codes) is not None for name in wanted):
+            values = model_quota_store.refresh_by_code(_service_quotas_client(), codes)
+        if values is None:
+            values, codes = _list_bedrock_quotas()
+    except (ClientError, BotoCoreError) as error:
+        logger.warning("Quotas not read afresh for the model check",
+                       extra={"error_code": model_quota_store.error_code(error)})
+        return None
+    model_quota_store.save(model_quota_store.stored_now(values, codes, _expected_names()))  # (best effort: never raises)
+    clear_quota_cache()
+    return {model_id: (_match_quota(name, values) if name is not None else None) for model_id, name in names.items()}
+
+
 def _cached_quotas() -> _Reading | None:
     """The cached quotas (refreshed after the TTL), or None when they cannot be read.
 

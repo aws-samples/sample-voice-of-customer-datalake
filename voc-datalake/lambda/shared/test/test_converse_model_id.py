@@ -15,6 +15,9 @@ from shared.converse import (
     converse_chain_detailed,
     converse_detailed,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 SURFACE_MODELS = {
     'documents': 'global.anthropic.claude-sonnet-5',

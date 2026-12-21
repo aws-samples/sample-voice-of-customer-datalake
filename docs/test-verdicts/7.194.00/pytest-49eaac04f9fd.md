@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
-digest: 1f65f2f332deac89d0e7e795e418bc625039147b4e42848fb9d337940456beae
+digest: fed0a3a78640a44e3425ebc9900a846fb70bf17ee253bfca63b78cf92618f1e4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree w
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -548,7 +548,7 @@
+@@ -560,7 +560,7 @@
      the job's scope's (``ctx.workspace``, the job event's: in a workspace since 3h-S8)."""
      workspace = ctx.workspace
      try:
@@ -60,7 +60,7 @@ E
 E     Left contains one more item: 'PROJECT#p1'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 1.87s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 1.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 1.82s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 1.80s ===============================
 ```
 
 ## Reasons
@@ -88,5 +88,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::test_a
   code under test computed.
 - **Stable.** Green 3/3 after the restore (and its five files, 87 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.194.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

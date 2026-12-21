@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestTheProposal::test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
-digest: 1f65f2f332deac89d0e7e795e418bc625039147b4e42848fb9d337940456beae
+digest: fed0a3a78640a44e3425ebc9900a846fb70bf17ee253bfca63b78cf92618f1e4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-p7109-02/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: b737a8ada
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Re-evaluated (voc-eval/6) on the release as moved onto ecce2e15e and renumbered 
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -482,7 +482,7 @@
+@@ -487,7 +487,7 @@
      so its ``fields`` is the schema's array; one asked for in the prompt alone (the fallback,
      shared/product_extract_model.py) may key them by field instead (``_entries``)."""
      by_id = {source.source_id: source for source in sources}
@@ -49,7 +49,6 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 +    answered = _entries(raw.get('fields'), keyed=False)
      fields = {name: _field(name, answered.get(name), by_id, state) for name in FIELD_ORDER}
      return fields, _questions(raw.get('questions'), fields)
- 
 ```
 
 ## Red
@@ -63,7 +62,7 @@ E
 E     At index 0 diff: 'gap' != 'proposed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_product_extract.py::TestTheProposal::test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
-========================= 1 failed, 1 warning in 1.50s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -73,22 +72,20 @@ After `product_extract.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
-
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -104,3 +101,4 @@ voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
 - **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 443, green 3/3 (0.51, 0.46, 0.47 s).
 - **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 447, green 3/3 (0.59, 0.55, 0.56 s).
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.112.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.623.00 (at b737a8ada, tree febaa49f): train 7.623.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

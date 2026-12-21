@@ -10,7 +10,7 @@
 from unittest.mock import patch
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EndpointConnectionError
 from handler_events_fixtures import call_route
 from test_settings_handler_mutation import aggregates_mock
 
@@ -98,24 +98,37 @@ def test_a_fresh_check_is_read_as_stored(route):
         _, body = route('GET', '/settings/model/check')
     assert body['under_way'] is False
     assert body['models'] == [{'model_id': 'm', 'family': 'claude', 'passes': False, 'status': 'no_quota',
-                               'why': model_check.WHYS['no_quota'], 'carried': False}]
+                               'why': model_check.WHYS['no_quota'], 'carried': False, 'last_failure': None}]
 
 
 def test_the_worker_twin_runs_the_check(table, lambda_context):
     with patch.object(model_check, 'run_check_event', return_value={'models': 1, 'passed': 1}) as run:
         try:
-            answer = lambda_handler({'action': model_check.CHECK_ACTION, 'by': 'u', 'trigger': 'age'}, lambda_context)
+            answer = lambda_handler(EVENT, lambda_context)
         except KeyError:  # (an event the handler does not dispatch falls to the API resolver, which needs a request)
             answer = None
     assert answer == {'models': 1, 'passed': 1}
-    assert run.call_args.args == ({'action': model_check.CHECK_ACTION, 'by': 'u', 'trigger': 'age'}, table)
+    assert run.call_args.args == (EVENT, table)
 
 
-def test_an_audit_that_fails_starts_no_check(route, table, monkeypatch):
+#: The worker's event as model_check.start sends it (its claim's time and the starter's release).
+EVENT = {'action': model_check.CHECK_ACTION, 'by': 'u', 'trigger': 'age', 'release': '7.619.0',
+         'claimed_at': 1_800_000_000}
+
+
+@pytest.mark.parametrize('failure', [ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'm'}}, 'PutItem'),
+                                     EndpointConnectionError(endpoint_url='https://dynamodb.example')],
+                         ids=['client-error', 'botocore-error'])
+def test_an_audit_that_fails_starts_no_check(route, table, monkeypatch, failure):
     monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-settings-assist')
-    table.put_item.side_effect = ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'm'}}, 'PutItem')
-    with patch.object(settings_handler, 'invoke_lambda_async') as invoke, pytest.raises(ClientError):
-        route('POST', '/settings/model/check')
+    table.put_item.side_effect = failure
+    with patch.object(settings_handler, 'invoke_lambda_async') as invoke:
+        try:
+            response, body = route('POST', '/settings/model/check')
+        except (ClientError, EndpointConnectionError):  # (escaped: API Gateway's bare 502)
+            response, body = {'statusCode': 502}, None
+    assert (response['statusCode'], body) == (503, {
+        'status': model_check.NOT_STARTED, 'reason': 'The model check could not be started: try again in a minute.'})
     invoke.assert_not_called()
     claim, give_back = (call.kwargs['UpdateExpression'] for call in table.update_item.call_args_list)
     assert (claim, give_back) == ('SET refresh_requested_at = :now', 'REMOVE refresh_requested_at')

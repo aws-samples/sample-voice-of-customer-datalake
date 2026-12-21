@@ -118,7 +118,7 @@ class TestAskLogoModel:
                 patch.object(logo_pick, '_bedrock_client', return_value='bedrock'):
             answer = ask_logo_model(content)
         assert answer == ModelAnswer('{"logo": 1}', PICK_MODEL)
-        resolve.assert_called_once_with(SURFACE)
+        resolve.assert_called_once_with(SURFACE, call=True)  # (its own request: a fall counted)
         assert converse.call_args.args == ('bedrock', content)
         assert converse.call_args.kwargs['model_id'] == PICK_MODEL
         assert converse.call_args.kwargs['surface'] == SURFACE == 'enrichment'

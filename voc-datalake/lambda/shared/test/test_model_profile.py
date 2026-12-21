@@ -27,6 +27,9 @@ from shared.model_profile import (
     profile_from_job_event,
     stamp_config,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 HAIKU55 = 'global.anthropic.claude-haiku-5-5'
 SONNET55 = 'global.anthropic.claude-sonnet-5-5'

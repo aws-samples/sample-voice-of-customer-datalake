@@ -222,8 +222,9 @@ class TestTheKeysThatAreRead:
 
         extractor._resolve_model_id()
 
-        # The picks, then the deployment's default (pinned at deploy).
-        assert [call.kwargs for call in aggregates.get_item.call_args_list] == MODEL_ROWS_READ
+        # The picks, then the deployment's default (pinned at deploy). This Lambda resolves its own model and calls
+        # Bedrock itself: it reads no model check (S2a's Known gaps).
+        assert [call.kwargs for call in aggregates.get_item.call_args_list] == MODEL_ROWS_READ[:2]
 
     def test_an_event_without_a_bucket_falls_back_to_the_configured_one(
         self, extractor, wire, pending_doc,

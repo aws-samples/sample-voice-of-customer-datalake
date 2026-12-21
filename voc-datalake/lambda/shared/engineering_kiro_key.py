@@ -39,6 +39,7 @@ from shared import engineering_kiro_listing as listing
 from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_rows import setting_partition
 from shared.logging import logger
+from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
 
 __all__ = [
     'KeyUnrecorded', 'KiroKeyError', 'StartNotSent', 'StartRefused', 'ask_listing', 'check_key', 'read_state', 'remove_key',
@@ -97,11 +98,8 @@ def stored_listing(table: Any, *, now: int | None = None) -> dict[str, Any]:
                                   key_at=state.stored_at if state.set else None)
 
 
-#: What a listing's ask answers: started; one under way already; not started, and why (refused, or no key); or the
-#: runtime out of reach (asking again is safe).
-STARTED: Final = 'started'
-UNDER_WAY: Final = 'under_way'
-NOT_STARTED: Final = 'not_started'
+#: What a listing's ask answers: a start's outcome (shared/start_outcome.py: started; one under way already; not
+#: started, and why: refused, or no key); or the runtime out of reach (asking again is safe).
 UNREACHED: Final = 'unreached'
 #: The start's outcome not known (it may have handed the listing on): the lock kept until the listing ends or its cap.
 UNKNOWN: Final = 'unknown'

@@ -643,7 +643,7 @@ class TestModelCalls:
         monkeypatch.setattr('shared.converse.bedrock_call_with_retry', retry)
         monkeypatch.setattr('shared.converse.get_active_model_id', model)
         assert dr.summarise_image(b'img', 'png', '</reference> facts') == 'ab'
-        model.assert_called_once_with('utility')
+        model.assert_called_once_with('utility', call=True)  # (converse_blocks: its own request)
         client.converse.assert_called_once_with(
             modelId='model-id', system=[{'text': dr.DESIGN_SYSTEM_PROMPT}],
             messages=[{'role': 'user', 'content': [

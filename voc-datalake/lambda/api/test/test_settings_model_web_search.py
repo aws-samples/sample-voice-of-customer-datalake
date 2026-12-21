@@ -39,12 +39,12 @@ def route(api_gateway_event, lambda_context):
 class TestTheList:
     @pytest.mark.usefixtures('offered')
     def test_the_surface_is_last_with_its_own_models_and_luna_by_default(self, route, table):
-        table.get_item.side_effect = lambda Key: (
+        table.get_item.side_effect = lambda Key, **_kwargs: (
             {'Item': {'surfaces': {'web_reviews_search': SOL, 'chat': SOL}}} if Key['pk'] == 'SETTINGS#model' else {})
         _, payload = route('GET', '/settings/model')
         last = payload['surfaces'][-1]
-        assert last == {'key': 'web_reviews_search', 'default_id': LUNA, 'selected': SOL, 'allowlist': 'web_search',
-                        'own_default': True}
+        assert last == {'key': 'web_reviews_search', 'default_id': LUNA, 'default_usable': True, 'selected': SOL,
+                        'allowlist': 'web_search', 'own_default': True}
         assert payload['web_search_models'] == WEB_SEARCH_MODELS
         assert {s['allowlist'] for s in payload['surfaces'][:-1]} == {'claude'}
         # Every Claude surface's Automatic follows the pin but the product extract's (7.104.00).
@@ -55,7 +55,7 @@ class TestTheList:
 
     @pytest.mark.usefixtures('offered')
     def test_a_claude_model_stored_for_it_reads_as_automatic(self, route, table):
-        table.get_item.side_effect = lambda Key: (
+        table.get_item.side_effect = lambda Key, **_kwargs: (
             {'Item': {'surfaces': {'web_reviews_search': SONNET55}}} if Key['pk'] == 'SETTINGS#model' else {})
         _, payload = route('GET', '/settings/model')
         assert payload['surfaces'][-1]['selected'] is None

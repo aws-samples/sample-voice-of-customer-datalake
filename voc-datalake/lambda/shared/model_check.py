@@ -8,17 +8,21 @@ pickers read it (S2, S3).
 
 - a Claude model (the Settings allowlist, and the engineering agents' own under the global scope): its access
   (``bedrock:GetFoundationModelAvailability``, shared/model_agreements.py ``with_access``) is ``available`` and its
-  tokens-per-minute quota (Service Quotas, shared/model_capacity.py ``lookup_quota``) is above 0. No model call. The
-  worker reads both afresh for each check: the stored quotas re-read from Service Quotas, the access cache forgotten;
-  when that re-read fails, every quota is read as not read (``quota_unknown``, transient), never the stored values as
-  fresh, and the row says so (``quotas_read``); when it succeeds, a model Service Quotas lists no quota for is
-  ``quota_not_listed``, a lasting failure.
+  tokens-per-minute quota (Service Quotas, shared/model_capacity.py ``fresh_quotas``) is above 0. No model call. The
+  worker reads both afresh for each check: every quota re-read from Service Quotas (by code, or the full listing when
+  a checked model has no stored code, so a quota that appeared since is learned) and each model matched against that
+  reading itself, never a read back of the stored row; the access cache forgotten. When the re-read fails, every
+  quota is read as not read (``quota_unknown``, transient), never the stored values as fresh, and the row says so
+  (``quotas_read``); when it succeeds, a model the reading names no quota for is ``quota_not_listed``, a lasting
+  status a call may still run (shared/model_pick.py ``NOT_LISTED``: no evidence the model cannot be called).
 - a GPT model of the web search surface, only while a plugin reads with it: no quota is read for these, so ONE probe
   per model (shared/web_search_model_probe.py: 16 output tokens, no tool; five models today) and its ``ok``.
 
 A status that says nothing lasting (``TRANSIENT``: access or the quota not read, a throttle, the GPT probe's
 ``no_capacity``, a model not ready, an error) keeps the model's last lasting verdict once (``carried``), so a throttled
-read does not empty every picker; a second one in a row fails closed. A check holding such a read is read again
+read does not empty every picker; a second one in a row fails open (ruling F3): the model is usable on the call path
+and in the pickers, Bedrock judges the call, and the page says so, keeping the last lasting failure, with when it was
+read, as history (``last_failure``, ``last_failure_at``). A check holding such a read is read again
 after ``RETRY_SECONDS``, not after a day: a Claude model's (no model call: its access and quota) every hour while one
 stays transient; a GPT model's probe once (a retry keeps every other GPT verdict as it stands, and a retry's own
 transient probe waits for the day).
@@ -35,8 +39,8 @@ pickers can be traced after the row is rewritten. Its words are given at read ti
 - the first read once the row is stale (``_stale_by``): no check yet; another release's (the row's ``release`` is not
   this Lambda's ``APP_VERSION``); a check of other models than those offered now (a scope or a web search plugin
   changed); a full check ``STALE_SECONDS`` old (``full_at``: hourly retries never put the day off); or
-``RETRY_SECONDS`` old holding a transient read. In S1 an admin's read of
-  ``GET /settings/model/check`` (S2 opens it to every picker load); whoever started it is logged.
+  ``RETRY_SECONDS`` old holding a transient read. The reads that start it: an admin's ``GET /settings/model/check``
+  and every picker load (``GET /settings/model``); whoever started it is logged.
 
 So a check costs one probe per web search GPT model (five today), and checks run at most: one a day; one per release,
 per change of the offered models, and per admin's ask; and the hour's retries: a Claude model's reads every hour while
@@ -57,13 +61,12 @@ timeout (lib/stacks/api-assist-workers.ts, ``retryAttempts: 0``).
 The row is a cache of the AWS account's state (as ``SETTINGS#model_quotas`` is), not primary data (TENETS.md D1, D2):
 rebuilt by every check but a retry, which keeps the GPT verdicts it does not probe, and fully at least daily; its
 history is the "Model check stored" log lines, kept as the Lambda's logs are (30 days). ``view`` says when a row is
-past its day (``expired``), for a reader to fail closed on it.
+past its day (``expired``): a reader keeps its passes, flagged as old, and fails what it says failed (ruling 2).
 
 The table, clock and every read are passed in, so each rule has its test (shared/test/test_model_check.py).
 """
 from __future__ import annotations
 
-import os
 import time
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -75,10 +78,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import image_model_status, model_capacity
 from shared.aws import is_conditional_check_failure
-from shared.engineering_kiro_key import NOT_STARTED, STARTED, UNDER_WAY  # a start's outcome, the Kiro listing's words
 from shared.logging import logger
 from shared.model_agreements import with_access
-from shared.model_capacity import STATUS_MESSAGES, ProbeResult, Quota, lookup_quota
+from shared.model_capacity import STATUS_MESSAGES, ProbeResult, Quota
 from shared.model_config import (
     AGENT_ONLY_MODELS,
     ALLOWED_MODELS,
@@ -86,10 +88,12 @@ from shared.model_config import (
     inference_scope,
     web_search_offered,
 )
+from shared.model_pick import CHECK_KEY as ROW_KEY  # (the row's one home: model_config reads it too)
+from shared.model_pick import PASSES, TRANSIENT, release_now, status_usable
 from shared.model_quota_store import error_code
+from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
 from shared.web_search_model_probe import probe_web_search_model
 
-ROW_KEY: Final = {'pk': 'SETTINGS#model_check', 'sk': 'current'}
 #: A check older than this is read again on the next read (voc-lead's 02:56: 24 h).
 STALE_SECONDS: Final = 24 * 3600
 #: A check holding a transient read is read again sooner, once: an hour, as the stored quotas are.
@@ -119,11 +123,11 @@ NOT_NAMED: Final = 'unknown'
 #: An admin's start: no condition on the row's ``checked_at`` (Check again checks again, whatever the row says).
 ANY_ROW: Final = object()
 
-PASSES: Final = 'available'
-#: Statuses that say nothing lasting about the model: its last lasting verdict is kept, once. The GPT probe's
-#: ``no_capacity`` is a 429 or 503 naming capacity or a quota, a busy moment (a Claude model's zero quota is ``no_quota``).
-TRANSIENT: Final = frozenset({'access_unknown', 'quota_unknown', 'throttled', 'no_capacity', 'unavailable', 'not_ready',
-                              'error'})
+
+#: A stored entry with no readable status (not a mapping, or its status not a string): not usable, as
+#: shared/model_pick.py ``verdicts_of`` reads it; it starts a check (``_stale_by``) and is never carried over a
+#: transient read (``_entry``), so the check never writes it back.
+MALFORMED: Final = 'malformed'
 
 #: Each status in words (the probe's own from shared/model_capacity.py).
 WHYS: Final[Mapping[str, str]] = {
@@ -137,6 +141,7 @@ WHYS: Final[Mapping[str, str]] = {
     'no_capacity': 'The model is busy right now (its capacity or quota was reached); it is checked again within the '
                    'hour.',
     'access_unknown': "The model's access could not be read.",
+    MALFORMED: "The stored check holds no readable verdict for this model: check again.",
 }
 
 Access = Callable[[list[str]], Mapping[str, str]]
@@ -155,10 +160,15 @@ class Entry:
     status: str
     read: str
     carried: bool = False
+    #: The last lasting failure this entry keeps as history over transient reads, and the check time that read it.
+    last_failure: str | None = None
+    last_failure_at: int | None = None
 
     @property
     def passes(self) -> bool:
-        return self.status == PASSES
+        """Whether a call may run the model: the call path's and the pickers' rule (shared/model_pick.py), so no page
+        says it fails while calls run it (ruling F3)."""
+        return status_usable(self.status)
 
 
 @dataclass(frozen=True)
@@ -174,6 +184,12 @@ class Check:
     claimed_at: int | None = None
     full_at: int | None = None
     quotas_read: bool | None = None
+
+    @property
+    def verdicts(self) -> dict[str, bool]:
+        """``{model id: usable}``, by shared/model_pick.py's rule (a malformed entry not usable): what
+        ``verdicts_of`` reads of the same row, which the call path uses."""
+        return {model_id: status_usable(entry.status) for model_id, entry in self.models.items()}
 
     @property
     def full(self) -> int | None:
@@ -200,7 +216,7 @@ def offered_now() -> list[tuple[str, str]]:
 def claude_status(access: str, quota: Quota | None, *, quotas_read: bool = False) -> str:
     """A Claude model's status: its access first, then its quota (``available`` only with both). A quota served stale
     (Service Quotas failed, the last stored reading answered) is not read; no quota after a listing that was read
-    (``quotas_read``) is ``quota_not_listed``, a lasting failure."""
+    (``quotas_read``) is ``quota_not_listed``, which a call may still run (``NOT_LISTED``)."""
     if access == 'unknown':
         return 'access_unknown'
     if access != PASSES:
@@ -212,11 +228,23 @@ def claude_status(access: str, quota: Quota | None, *, quotas_read: bool = False
     return PASSES if quota['tokens_per_minute'] > 0 else 'no_quota'
 
 
-def _entry(family: str, read: str, before: Entry | None) -> Entry:
-    """This check's entry: the read, or the last lasting verdict kept once over a transient read."""
-    if read in TRANSIENT and before is not None and before.read not in TRANSIENT:
-        return Entry(family=family, status=before.status, read=read, carried=True)
+def _entry(family: str, read: str, before: Entry | None, before_at: int | None = None) -> Entry:
+    """This check's entry: the read, or the last lasting verdict kept once over a transient read (a malformed entry
+    is no verdict: never carried). Over transient reads it keeps the last lasting failure as history (``before_at``: the
+    check time that read ``before``)."""
+    if read in TRANSIENT and before is not None and before.read not in TRANSIENT and not _unreadable(before):
+        return Entry(family=family, status=before.status, read=read, carried=True, **_history(before, before_at))
+    if read in TRANSIENT and before is not None:  # (a second transient in a row: fails open, its history kept)
+        return Entry(family=family, status=read, read=read, **_history(before, before_at))
     return Entry(family=family, status=read, read=read)
+
+
+def _history(before: Entry, before_at: int | None) -> dict[str, Any]:
+    """The last lasting failure an entry keeps over a transient read: ``before`` itself when it read one, else what
+    ``before`` kept."""
+    if not before.carried and not _unreadable(before) and not status_usable(before.status):
+        return {'last_failure': before.status, 'last_failure_at': before_at}
+    return {'last_failure': before.last_failure, 'last_failure_at': before.last_failure_at}
 
 
 def _probes(ids: list[str], probe: Probe) -> dict[str, str]:
@@ -253,13 +281,13 @@ def run_check(table: Any, *, now: int, release: str, by: str, trigger: str, mode
     gpt = [model_id for model_id, family in models if family == WEB_SEARCH_FAMILY]
     probed = [model_id for model_id in gpt if _to_probe(model_id, trigger, before)]
     reads |= _probes(probed, probe)
-    entries = {model_id: _entry(family, reads[model_id], previous.get(model_id)) for model_id, family in models
+    before_at = before.checked_at if before is not None else None
+    entries = {model_id: _entry(family, reads[model_id], previous.get(model_id), before_at) for model_id, family in models
                if model_id in reads}
     entries |= {model_id: previous[model_id] for model_id in gpt if model_id not in reads}
     full_at = before.full if trigger == RETRY and before is not None and before.full is not None else now
     item = {**ROW_KEY, 'checked_at': now, 'full_at': full_at, 'release': release, 'by': by, 'trigger': trigger,
-            'quotas_read': quotas_read, 'models': {model_id: {'family': e.family, 'status': e.status, 'read': e.read, 'carried': e.carried}
-                       for model_id, e in entries.items()}}
+            'quotas_read': quotas_read, 'models': {model_id: _stored_entry(e) for model_id, e in entries.items()}}
     try:
         if claimed_at is None:
             table.put_item(Item=item)
@@ -275,6 +303,14 @@ def run_check(table: Any, *, now: int, release: str, by: str, trigger: str, mode
         'trigger': trigger, 'by': by, 'release': release, 'passed': sum(e.passes for e in entries.values()),
         'models': {model_id: {'status': e.status, 'read': e.read} for model_id, e in entries.items()}})
     return entries
+
+
+def _stored_entry(entry: Entry) -> dict[str, Any]:
+    """An entry as the row holds it (its history only when it keeps one)."""
+    stored: dict[str, Any] = {'family': entry.family, 'status': entry.status, 'read': entry.read, 'carried': entry.carried}
+    if entry.last_failure is not None:
+        stored |= {'last_failure': entry.last_failure, 'last_failure_at': entry.last_failure_at}
+    return stored
 
 
 def _complete(statuses: Mapping[str, str], ids: Iterable[str]) -> dict[str, str]:
@@ -300,11 +336,15 @@ def _entries(raw: object) -> dict[str, Entry]:
         return {}
     entries: dict[str, Entry] = {}
     for model_id, value in raw.items():
-        if not isinstance(value, Mapping):
-            continue
-        family, status, read = value.get('family'), value.get('status'), value.get('read')
-        if isinstance(family, str) and isinstance(status, str) and isinstance(read, str):
-            entries[str(model_id)] = Entry(family=family, status=status, read=read, carried=value.get('carried') is True)
+        fields = value if isinstance(value, Mapping) else {}
+        family, status, read = (fields.get(name) for name in ('family', 'status', 'read'))
+        # (a malformed entry is kept, as model_pick.verdicts_of reads it: its status, else MALFORMED, never usable)
+        kept = status if isinstance(status, str) else MALFORMED
+        entries[str(model_id)] = Entry(family=family if isinstance(family, str) else '', status=kept,
+                                       read=read if isinstance(read, str) else kept,
+                                       carried=fields.get('carried') is True,
+                                       last_failure=_text(fields.get('last_failure')),
+                                       last_failure_at=_seconds(fields.get('last_failure_at')))
     return entries
 
 
@@ -322,14 +362,19 @@ def stored(table: Any, *, now: int) -> Check | None:
                  quotas_read=item.get('quotas_read') if isinstance(item.get('quotas_read'), bool) else None)
 
 
+def _unreadable(entry: Entry) -> bool:
+    """Whether ``entry`` holds no verdict the check writes: malformed, or a status it never writes (both not usable)."""
+    return entry.status == MALFORMED or entry.status not in WHYS
+
+
 def _stale_by(check: Check | None, *, now: int, release: str, offered_ids: frozenset[str]) -> str | None:
     """Why the next read starts a check (the module docstring), or None: it needs none."""
     if check is None or check.checked_at is None:
         return FIRST
     if check.release != release:
         return NEW_RELEASE
-    if frozenset(check.models) != offered_ids:
-        return OFFER
+    if frozenset(check.models) != offered_ids or any(_unreadable(e) for e in check.models.values()):
+        return OFFER  # (a malformed entry is a model the row did not check: read again, as a new offer is)
     if now - (check.full or check.checked_at) >= STALE_SECONDS:
         return AGE
     if now - check.checked_at >= RETRY_SECONDS and _retry_due(check):
@@ -433,12 +478,16 @@ def start_if_stale(table: Any, *, now: int, release: str, by: str, invoke: Invok
     outcome = start(table, now=now, by=by, trigger=trigger, invoke=invoke, seen=seen)
     if outcome != UNDER_WAY:
         return check, outcome
-    now_stored = stored(table, now=now)
+    try:
+        now_stored = stored(table, now=now)
+    except (ClientError, BotoCoreError):  # (the re-read failed: the first read stands, with the claim that refused ours)
+        return check, UNDER_WAY
     return now_stored, UNDER_WAY if now_stored is not None and now_stored.under_way else None
 
 
 def is_expired(check: Check | None, *, now: int) -> bool:
-    """Whether the row is past its day and the claim's cap (none yet counts): a reader fails closed on its passes."""
+    """Whether the row is past its day and the claim's cap (none yet counts): its passes are kept, flagged as old, and
+    it fails what it says failed (ruling 2)."""
     full = check.full if check is not None else None
     return full is None or now - full > STALE_SECONDS + CLAIM_SECONDS
 
@@ -456,23 +505,48 @@ def view(check: Check | None, *, now: int, order: Iterable[str] = ()) -> dict[st
     return {'checked_at': check.checked_at, 'release': check.release, 'under_way': check.under_way, 'expired': expired,
             'quotas_read': check.quotas_read,
             'models': [{'model_id': model_id, 'family': e.family, 'passes': e.passes, 'status': e.status,
-                        'why': WHYS.get(e.status, WHYS['error']), 'carried': e.carried}
+                        'why': _why(e), 'carried': e.carried, 'last_failure': _last_failure(e)}
                        for model_id, e in ((model_id, check.models[model_id]) for model_id in ids)]}
 
 
+#: A transient read's words beside its own (ruling F3): the model is usable meanwhile, as the pickers offer it.
+USABLE_MEANWHILE: Final = 'Not read now: the model is usable meanwhile, and Bedrock judges each call.'
+
+
+def _why(entry: Entry) -> str:
+    """An entry's verdict in words: a transient read not carried says it is usable meanwhile."""
+    words = WHYS.get(entry.status, WHYS[MALFORMED])
+    return f'{words} {USABLE_MEANWHILE}' if entry.status in TRANSIENT else words
+
+
+def _last_failure(entry: Entry) -> dict[str, Any] | None:
+    """The last lasting failure an entry keeps as history, with its words and when it was read (None: none)."""
+    if entry.last_failure is None:
+        return None
+    return {'status': entry.last_failure, 'why': WHYS.get(entry.last_failure, WHYS[MALFORMED]),
+            'at': entry.last_failure_at}
+
+
 def account_access(ids: list[str]) -> dict[str, str]:
-    """Each model's access status, read as Administration -> AI models reads it (never raises; ``unknown`` unread)."""
+    """Each model's access status, read as Administration -> AI models reads it (never raises; ``unknown`` unread), but
+    an agreement still being accepted (``PENDING``, a deploy's own say) is ``unknown``: no lasting verdict yet, read
+    again within the hour (S2a's S16-1; the shared reading, which image models and readiness use, says not_subscribed)."""
     rows = with_access([{'model_id': model_id, 'label': '', 'quota': None} for model_id in ids])
-    return {row['model_id']: row['access']['status'] for row in rows}
+    return {row['model_id']: _check_access(row['access']) for row in rows}
 
 
-def fresh_reads() -> bool:
-    """Before a check: the stored quotas re-read from Service Quotas, and both per-container caches forgotten, so an
-    admin's Check again sees a quota or an agreement changed since. False when the re-read failed (best effort)."""
-    refreshed = model_capacity.run_refresh_event()['refreshed']
-    model_capacity.clear_quota_cache()
+def _check_access(access: Mapping[str, Any]) -> str:
+    status = access['status']
+    return 'unknown' if status == 'not_subscribed' and access.get('agreement') == 'PENDING' else status
+
+
+def fresh_reads(model_ids: list[str]) -> dict[str, Quota | None] | None:
+    """Before a check: each Claude model's quota read afresh from Service Quotas and matched against that reading itself
+    (shared/model_capacity.py ``fresh_quotas``: by code, or the full listing when a model has no stored code), and the
+    access cache forgotten, so an admin's Check again sees a quota or an agreement changed since. None when Service
+    Quotas could not be read."""
     image_model_status.clear_access_cache()
-    return refreshed
+    return model_capacity.fresh_quotas(model_ids)
 
 
 def _not_read(_model_id: str) -> Quota | None:
@@ -495,22 +569,17 @@ def run_check_event(event: Mapping[str, Any], table: Any) -> dict[str, int]:
         if not _holds(check, claimed_at, now):
             logger.warning('Model check event skipped: its claim no longer stands', extra={'trigger': trigger})
             return {'models': 0, 'passed': 0}
-        refreshed = fresh_reads()
+        models = offered_now()
+        quotas = fresh_reads([model_id for model_id, family in models if family != WEB_SEARCH_FAMILY])
         entries = run_check(
             table, now=now, release=release_now(), by=by or NOT_NAMED, trigger=trigger or NOT_NAMED,
-            models=offered_now(), access=account_access, quota=lookup_quota if refreshed else _not_read,
-            probe=probe_web_search_model, claimed_at=claimed_at, quotas_read=refreshed)
+            models=models, access=account_access, quota=quotas.get if quotas is not None else _not_read,
+            probe=probe_web_search_model, claimed_at=claimed_at, quotas_read=quotas is not None)
     except (ClientError, BotoCoreError) as error:
         logger.warning('Model check failed; its claim stands to its cap', extra={
             'by': by, 'trigger': trigger, 'error': error_code(error)})
         return {'models': 0, 'passed': 0}
     return {'models': len(entries), 'passed': sum(e.passes for e in entries.values())}
-
-
-def release_now() -> str:
-    """This Lambda's release (``APP_VERSION``: lib/utils/app-version-env.ts sets it on every function naming
-    ``AGGREGATES_TABLE``, the settings API and its worker twin among them)."""
-    return os.environ.get('APP_VERSION', '') or 'unknown'
 
 
 def epoch_now() -> int:

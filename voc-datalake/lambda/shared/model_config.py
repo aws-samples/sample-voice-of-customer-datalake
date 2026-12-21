@@ -53,7 +53,9 @@ Lambdas without the AGGREGATES_TABLE environment variable, or without read
 access to the table, silently use the surface default — the lookup must
 never break an inference path.
 """
+import json
 import os
+import sys
 import time
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
@@ -61,6 +63,15 @@ from collections.abc import Set as AbstractSet
 from shared.aws import BEDROCK_MODEL_ID, get_dynamodb_resource
 from shared.custom_models import custom_ids_for, custom_model
 from shared.logging import logger
+from shared.model_pick import (
+    CHECK_KEY,
+    NoModelAvailable,
+    deployment_of,
+    of_this_release,
+    release_now,
+    verdicts_of,
+    walk,
+)
 from shared.model_profile import E2E_PROFILE, active_profile
 from shared.usage_meter import log_usage, remember_request
 
@@ -70,6 +81,30 @@ MODEL_SETTINGS_SK = "config"
 MODEL_DEFAULT_KEY = {"pk": "SETTINGS#model_default", "sk": "config"}
 #: Where _load_settings puts the deployment default's model id in the settings it returns (no stored attribute).
 DEPLOYMENT_DEFAULT = "deployment_default"
+#: The model check's verdicts in the cached settings (``{model id: usable}``, or None: no check yet).
+CHECK_VERDICTS = "model_check"
+#: ``-c modelCheckEnforce=false`` (the escape hatch for a wrong lasting verdict): this env, "false", on every
+#: Lambda (lib/utils/model-check-enforce.ts); the check still runs and shows, and no call or list reads it.
+MODEL_CHECK_ENFORCE_ENV = "MODEL_CHECK_ENFORCE"
+#: The model check's counts (the TEN-1 ruling), one EMF line per call, by ``Deployment`` and
+#: ``Surface`` (``MODEL_CHECK_DIMENSIONS``, ruling F1; shared/ops_alerts.py sums its own deployment's ``ModelRefused``
+#: over every surface, ``SURFACE_DEFAULTS``): a call refused (no model of its walk usable; email intake's pre-check
+#: stands for the call it skips), and a call the check moved off the model it asked for, both where the call's own walk
+#: is made (``fallback_chain``), or, for a caller that sends its own request, at its resolution
+#: (``get_active_model_id(surface, call=True)``). Never a served call's, a page read's or a plain resolution's (a
+#: prompt's sizing, a provenance read). The contract S2b's stream Lambda writes
+#: too is in shared/test/model_pick_cases.json (``counts``).
+MODEL_CHECK_METRICS_NAMESPACE = "VoC"
+MODEL_REFUSED_METRIC = "ModelRefused"
+MODEL_CHECK_FALL_METRIC = "ModelCheckFall"
+#: A data-path call served by a model the check fails: proof its verdict is wrong (``data_path_chain``).
+MODEL_CHECK_OVERRULED_METRIC = "ModelCheckOverruled"
+#: The counts' one dimension set (ruling F1): each deployment's refusal alarms read only its own.
+MODEL_CHECK_DIMENSIONS = ("Deployment", "Surface")
+#: Fell picks already logged in this container, ``(surface, from, to)``.
+_FALLS_LOGGED: set[tuple[str, str, str]] = set()
+#: Overruled verdicts already logged in this container, ``(surface, model)``.
+_OVERRULED_LOGGED: set[tuple[str, str]] = set()
 
 # --- Curated allowlist -------------------------------------------------------
 # MUST stay in lockstep with:
@@ -122,9 +157,18 @@ DEPLOYMENT_DEFAULT = "deployment_default"
 #                       Bedrock ValidationException.
 #: Every effort level, lowest first (Claude's ``output_config.effort``).
 _EVERY_EFFORT = ("low", "medium", "high", "xhigh", "max")
+#: Each row's ``line`` (opus, sonnet, haiku; fable and gpt below) and ``rank`` within it, 1 the oldest (the
+#: model check's pickers: shared/model_pick.py), in the order each line's descriptions state ("Newest", "Previous-
+#: generation", "Older-generation"); the gpt line by age too (5.4 1, 5.5 2, then the three 5.6: Sol 3, Terra 4, Luna 5;
+#: ruling 4b), its price order living in WEB_SEARCH_FALLBACK_ORDER alone. A surface stays in its default's line,
+#: falling to its newest that passes (the highest rank); a held surface walks its own order instead. A new model takes the
+#: next rank (highest + 1); never renumber, so this table, the stream Lambda's copy and the shared cases' cannot drift
+#: (ruling 4); never a tie, never a gap (shared/test/test_model_pick.py).
 ALLOWED_MODELS = [
     {
         "key": "opus55",
+        "line": "opus",
+        "rank": 3,
         "id": "global.anthropic.claude-opus-5-5",
         "label": "Claude Opus 5.5",
         "description": "Deepest reasoning — default for prototypes and the agent conductor and reviewer",
@@ -138,6 +182,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "sonnet55",
+        "line": "sonnet",
+        "rank": 3,
         "id": "global.anthropic.claude-sonnet-5-5",
         "label": "Claude Sonnet 5.5",
         "description": "Newest Sonnet with a 1M-token context — default for the AI assistant, documents and utilities",
@@ -155,6 +201,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "sonnet5",
+        "line": "sonnet",
+        "rank": 2,
         "id": "global.anthropic.claude-sonnet-5",
         "label": "Claude Sonnet 5",
         "description": "Previous-generation Sonnet — strong analysis and generation",
@@ -166,6 +214,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "sonnet46",
+        "line": "sonnet",
+        "rank": 1,
         "id": "global.anthropic.claude-sonnet-4-6",
         "label": "Claude Sonnet 4.6",
         "description": "Previous-generation Sonnet (4.6) — strong quality, accepts temperature tuning",
@@ -179,6 +229,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "opus5",
+        "line": "opus",
+        "rank": 2,
         "id": "global.anthropic.claude-opus-5",
         "label": "Claude Opus 5",
         "description": "Previous-generation Opus — also the automatic fallback when Opus 5.5 declines a request",
@@ -190,6 +242,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "opus48",
+        "line": "opus",
+        "rank": 1,
         "id": "global.anthropic.claude-opus-4-8",
         "label": "Claude Opus 4.8",
         "description": "Previous-generation Opus (4.8) — the automatic fallback when Opus 5 declines a request",
@@ -201,6 +255,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "haiku55",
+        "line": "haiku",
+        "rank": 2,
         "id": "global.anthropic.claude-haiku-5-5",
         "label": "Claude Haiku 5.5",
         "description": "Fastest and cheapest — default for high-volume enrichment and memory",
@@ -215,6 +271,8 @@ ALLOWED_MODELS = [
     },
     {
         "key": "haiku45",
+        "line": "haiku",
+        "rank": 1,
         "id": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
         "label": "Claude Haiku 4.5",
         "description": "Previous-generation Haiku — fast and cheap, accepts temperature tuning",
@@ -241,6 +299,8 @@ ALLOWED_MODEL_IDS = {m["id"] for m in ALLOWED_MODELS}
 AGENT_ONLY_MODELS = [
     {
         "key": "fable52",
+        "line": "fable",
+        "rank": 1,
         "id": "global.anthropic.claude-fable-5-2",
         "label": "Claude Fable 5.2",
         "description": "The frontier model, for the engineering agents' judgement seats (opt-in per role or run)",
@@ -380,19 +440,21 @@ PICKER_SURFACES = (
 WEB_SEARCH_SURFACE = "web_reviews_search"
 # The descriptions follow the Marketplace offers' rate cards (ListFoundationModelAgreementOffers, us-west-2, 2026-11-15).
 WEB_SEARCH_MODELS = [
-    {"key": "gpt56luna", "id": "openai.gpt-5.6-luna", "label": "OpenAI GPT-5.6 Luna",
+    {"key": "gpt56luna", "line": "gpt", "rank": 5, "id": "openai.gpt-5.6-luna", "label": "OpenAI GPT-5.6 Luna",
      "description": "Lowest price per token of the family — the default for review pages read from the Bedrock web "
                     "search index"},
-    {"key": "gpt56terra", "id": "openai.gpt-5.6-terra", "label": "OpenAI GPT-5.6 Terra",
+    {"key": "gpt56terra", "line": "gpt", "rank": 4, "id": "openai.gpt-5.6-terra", "label": "OpenAI GPT-5.6 Terra",
      "description": "GPT-5.6 at about ten times Luna's price per token"},
-    {"key": "gpt56sol", "id": "openai.gpt-5.6-sol", "label": "OpenAI GPT-5.6 Sol",
+    {"key": "gpt56sol", "line": "gpt", "rank": 3, "id": "openai.gpt-5.6-sol", "label": "OpenAI GPT-5.6 Sol",
      "description": "The highest-priced GPT-5.6"},
-    {"key": "gpt55", "id": "openai.gpt-5.5", "label": "OpenAI GPT-5.5",
+    {"key": "gpt55", "line": "gpt", "rank": 2, "id": "openai.gpt-5.5", "label": "OpenAI GPT-5.5",
      "description": "Previous-generation GPT"},
-    {"key": "gpt54", "id": "openai.gpt-5.4", "label": "OpenAI GPT-5.4",
+    {"key": "gpt54", "line": "gpt", "rank": 1, "id": "openai.gpt-5.4", "label": "OpenAI GPT-5.4",
      "description": "Older-generation GPT"},
 ]
 WEB_SEARCH_MODEL_IDS = frozenset(m["id"] for m in WEB_SEARCH_MODELS)
+#: Every row's ``(line, rank)`` (shared/model_pick.py walks a line newest first).
+RANKED = {m["id"]: (m["line"], m["rank"]) for m in [*ALLOWED_MODELS, *AGENT_ONLY_MODELS, *WEB_SEARCH_MODELS]}
 #: When the web search surface's model cannot serve (throttled, no capacity), the read steps down this order.
 WEB_SEARCH_FALLBACK_ORDER = tuple(m["id"] for m in WEB_SEARCH_MODELS)
 #: Set ('true') on the settings Lambda when an enabled plugin reads with the web search surface
@@ -534,7 +596,30 @@ def surface_default(surface: str) -> str:
     return SURFACE_DEFAULTS.get(surface, BEDROCK_MODEL_ID)
 
 
-def fallback_chain(primary: str, surface: str = DEFAULT_SURFACE) -> tuple[str, ...]:
+_CACHED = object()
+
+
+def count_model_check(metric: str, surface: str) -> None:
+    """One EMF line: ``metric`` = 1 by ``Deployment`` and ``Surface`` (``MODEL_CHECK_DIMENSIONS``; no service dimension:
+    the alarm's own set; the deployment is shared/model_pick.py ``deployment_of``'s, which its alarms read too). Never
+    raises: a count must never fail or change a model call."""
+    try:
+        document = {
+            "_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{
+                "Namespace": MODEL_CHECK_METRICS_NAMESPACE, "Dimensions": [list(MODEL_CHECK_DIMENSIONS)],
+                "Metrics": [{"Name": metric, "Unit": "Count"}]}]},
+            "Deployment": deployment_of(),
+            # (an unknown surface, which no alarm reads, is counted under the one the walk falls back to)
+            "Surface": surface if surface in SURFACE_DEFAULTS else DEFAULT_SURFACE, metric: 1,
+        }
+        sys.stdout.write(json.dumps(document) + "\n")
+        sys.stdout.flush()
+    except Exception as error:  # noqa: BLE001 - a count must never fail a model call
+        logger.warning("Model check count not written", extra={"metric": metric, "error_type": type(error).__name__})
+
+
+def fallback_chain(primary: str, surface: str = DEFAULT_SURFACE, *,
+                   verdicts: object = _CACHED, counted: bool = True) -> tuple[str, ...]:
     """Models to try, in order, when ``primary`` cannot serve for ``surface``.
 
     ``primary`` (the resolved or explicitly passed model) first, then the
@@ -546,6 +631,12 @@ def fallback_chain(primary: str, surface: str = DEFAULT_SURFACE) -> tuple[str, .
     instead (WEB_SEARCH_FALLBACK_ORDER), and a model profile does not apply to it.
     A surface with its own default (the product extract) walks its own order
     (``_OWN_DEFAULT_SURFACES``) unless a model profile is in force.
+
+    The model check (shared/model_pick.py) walks it: only usable models; a primary that stopped passing first
+    falls to the surface default's line, newest first, each line-mate in the surface's allowlist (a held surface: its
+    own order, no home-line step, ruling 4b); the chain itself filtered to the allowlist once, here.
+    ``verdicts`` (``{model id: usable}``, or None for no check) is the cached check's unless given (the AI models page
+    passes the row it just read). Raises ``NoModelAvailable`` (a 503) when nothing is usable.
     """
     family = _OWN_FAMILY_SURFACES.get(surface)
     profile = active_profile()
@@ -560,11 +651,46 @@ def fallback_chain(primary: str, surface: str = DEFAULT_SURFACE) -> tuple[str, .
     else:
         candidates = [primary, surface_default(surface), *MODEL_FALLBACK_ORDER]
     chain: list[str] = []
-    for index, model in enumerate(candidates):
+    for index, model in enumerate(candidates):  # (the one allowlist filter of every surface's chain)
         allowed = index == 0 or model in allowlist
         if allowed and model and model not in chain:
             chain.append(model)
-    return tuple(chain)
+    held = family is not None or profile_chain is not None or surface in _OWN_DEFAULT_SURFACES
+    read = check_verdicts() if verdicts is _CACHED else verdicts
+    usable = walk(chain[0], chain[1:], read if isinstance(read, dict) else None, RANKED,
+                  None if held else allowlist, home=None if held else surface_default(surface)) if chain else ()
+    on_call = counted and verdicts is _CACHED  # (a call's own walk; never a page read's or a resolution's)
+    if not usable:
+        if on_call:
+            count_model_check(MODEL_REFUSED_METRIC, surface)
+        raise NoModelAvailable
+    if on_call and usable[0] != chain[0]:  # (the check moved this call off the model it asked for)
+        count_model_check(MODEL_CHECK_FALL_METRIC, surface)
+        _log_fall(surface, chain[0], usable[0])
+    return usable
+
+
+def data_path_chain(primary: str, surface: str = DEFAULT_SURFACE) -> tuple[tuple[str, ...], frozenset[str]]:
+    """The data path's walk: the check orders it and never cuts it (the data path is never refused by the check, only
+    re-ordered and counted; Bedrock is the judge there). The models the check passes, in its walk's order (home line
+    first; a refusal or a fall counted as any call's walk counts it), then every other model of the capacity chain in
+    that chain's order; and the set it passed, so a call another model serves is known to overrule its verdict."""
+    try:
+        passing = fallback_chain(primary, surface)
+    except NoModelAvailable:
+        passing = ()
+    rest = tuple(model for model in fallback_chain(primary, surface, verdicts=None) if model not in passing)
+    return (*passing, *rest), frozenset(passing)
+
+
+def count_overruled(surface: str, model: str) -> None:
+    """A data-path call served by ``model``, which the check fails: counted (``ModelCheckOverruled``) and logged once
+    per container per model; a fresh check is left to a person (Check again)."""
+    count_model_check(MODEL_CHECK_OVERRULED_METRIC, surface)
+    if (surface, model) not in _OVERRULED_LOGGED:
+        _OVERRULED_LOGGED.add((surface, model))
+        logger.warning("Model check overruled: Bedrock served a model the check fails; Check again",
+                       extra={"surface": surface, "model": model})
 
 
 def refusal_fallback(surface: str, model_id: str) -> str | None:
@@ -704,8 +830,9 @@ def _load_settings() -> dict:
     """Return the cached model settings, or {} when absent/unreadable.
 
     Shape: ``{'surfaces': {surface: model_id}, 'model_id': <legacy global>,
-    'deployment_default': <model id>}`` (the last from SETTINGS#model_default,
-    never stored under that name). Never raises: a missing table env or a
+    'deployment_default': <model id>, 'model_check': {model id: usable}}`` (the
+    third from SETTINGS#model_default, the last from the model check's row,
+    shared/model_pick.py; neither stored under that name). Never raises: a missing table env or a
     missing item leaves its part out, and each row's read failure is absorbed
     on its own (what the other row answered is kept, cached for the 10 s error
     window), so callers fall back to surface defaults.
@@ -720,13 +847,57 @@ def _load_settings() -> dict:
     # way the streaming-chat lookup does (lambda/stream/src/bedrock/model-override.ts).
     item, picks_read = _read_row(table_name, {"pk": MODEL_SETTINGS_PK, "sk": MODEL_SETTINGS_SK})
     value: dict = dict(item) if isinstance(item, dict) else {}
+    value.pop(CHECK_VERDICTS, None)  # (the verdicts come from the check's own row only, never the picks')
     pinned, default_read = _read_row(table_name, MODEL_DEFAULT_KEY)
     if isinstance(pinned, dict) and pinned.get("model_id"):
         value[DEPLOYMENT_DEFAULT] = pinned["model_id"]
-    ttl = _CACHE_TTL_SECONDS if picks_read and default_read else _ERROR_CACHE_TTL_SECONDS
+    # The model check's row (shared/model_pick.py): one more read on the same cache. Unread (an error), the
+    # last verdicts this container read answer (``kept_verdicts``).
+    check_read, verdicts = True, None
+    if check_enforced():  # (off: nothing reads the verdicts, so no read and no failure of it shortens the cache)
+        check, check_read = _read_row(table_name, CHECK_KEY)
+        # (another release's row is no check yet until this release's check lands: S16-3)
+        verdicts = kept_verdicts(verdicts_of(check) if check_read and of_this_release(check, release_now()) else None,
+                                 read=check_read)
+    if verdicts is not None:  # (no check: the key left out, which reads as no check yet)
+        value[CHECK_VERDICTS] = verdicts
+    ttl = _CACHE_TTL_SECONDS if picks_read and default_read and check_read else _ERROR_CACHE_TTL_SECONDS
     _cache["value"] = value
     _cache["expires"] = now + ttl
     return value
+
+
+#: What this container last read of the check's row, under ``"verdicts"`` once a read worked (None there: no row):
+#: kept through a failed read, so a row that exists never reads as "no check yet" because one read failed
+#: (ruling A). The call path's reads and the pickers' (api/settings_handler.py) keep theirs here alike.
+_LAST_CHECK: dict[str, dict[str, bool] | None] = {}
+
+
+def kept_verdicts(verdicts: dict[str, bool] | None, *, read: bool, error: str | None = None) -> dict[str, bool] | None:
+    """The verdicts of a read of the check's row (``verdicts``; None: no row), kept for this container, or, when the read
+    failed, the last this container read (ruling A). A container with no read that worked yet has none: every
+    model is usable until a read works, and each failed read says so (with ``error``, its code, when the caller has it;
+    ``_read_row`` logs its own)."""
+    if read:
+        _LAST_CHECK["verdicts"] = verdicts
+    elif "verdicts" not in _LAST_CHECK:
+        logger.warning("Model check unread, and none read yet in this container: every model usable until a read works",
+                       extra={"error_code": error})
+    else:
+        logger.warning("Model check unread: the verdicts this container last read answer", extra={"error_code": error})
+    return _LAST_CHECK.get("verdicts")
+
+
+def check_enforced() -> bool:
+    """Whether calls and lists read the model check (``-c modelCheckEnforce=false`` turns it off)."""
+    return os.environ.get(MODEL_CHECK_ENFORCE_ENV, "").strip().lower() != "false"
+
+
+def check_verdicts() -> dict[str, bool] | None:
+    """The model check's verdicts as every call reads them (cached with the settings): ``{model id: usable}``, or
+    None (no check yet, enforcement off: ``_load_settings`` reads none, or a cold container's first read failing)."""
+    verdicts = _load_settings().get(CHECK_VERDICTS)
+    return verdicts if isinstance(verdicts, dict) else None
 
 
 def _allowlisted(model_id, allowlist: AbstractSet[str] = ALLOWED_MODEL_IDS) -> str | None:
@@ -766,7 +937,55 @@ def warn_unknown_surface(surface: str) -> None:
                    'default, else BEDROCK_MODEL_ID', extra={'surface': str(surface)[:64]})
 
 
-def get_active_model_id(surface: str = DEFAULT_SURFACE) -> str:
+def get_active_model_id(surface: str = DEFAULT_SURFACE, *, call: bool = False) -> str:
+    """The model ``surface`` runs: ``resolved_model_id``'s, or, when the model check fails it, the first model of its
+    walk that passes (shared/model_pick.py: its surface default's line, newest first, then the capacity fallback); a
+    fall is logged once per container. Never raises: with nothing usable it answers the resolved model; a converse()
+    call is then refused (``fallback_chain``), and a caller that sends its own request off the data path
+    (``converse_blocks``' own resolution, the persona importer, the logo pick) meets Bedrock's own refusal (the product
+    extract walks its own ``fallback_chain``, so the check refuses it; the data path's requests walk
+    shared/converse.py ``run_on_data_path`` and never come here).
+
+    ``call``: the answer is the model of a call about to be sent by its caller, whose request no ``fallback_chain``
+    of its own counts (the callers above): its fall (``ModelCheckFall``) or, with nothing
+    usable, its refusal (``ModelRefused``; the call is still sent, Bedrock the judge) is counted here, once per call.
+    Without it nothing is counted: a converse() call's walk counts its own."""
+    resolved = resolved_model_id(surface)
+    try:
+        model = fallback_chain(resolved, surface, counted=False)[0]
+    except NoModelAvailable:
+        if call:  # (a call that sends its own request has no walk of its own: its refusal is counted here, once)
+            count_model_check(MODEL_REFUSED_METRIC, surface)
+        return resolved  # (a converse() call's own walk is refused and counted where it raises)
+    if model != resolved:  # (logged here too, for a caller that sends its own request)
+        if call:  # (the call that sends its own request: its fall, counted once here)
+            count_model_check(MODEL_CHECK_FALL_METRIC, surface)
+        _log_fall(surface, resolved, model)
+    return model
+
+
+def _log_fall(surface: str, from_model: str, to_model: str) -> None:
+    """A fall the model check forced, logged once per container (``(surface, from, to)``)."""
+    if (surface, from_model, to_model) not in _FALLS_LOGGED:
+        _FALLS_LOGGED.add((surface, from_model, to_model))
+        logger.info("Model check: a pick that stopped passing falls to another model",
+                    extra={"surface": surface, "from": from_model, "to": to_model})
+
+
+def requested_model_id(surface: str, active: str) -> str:
+    """The model ``surface`` asked for when it runs ``active`` (``get_active_model_id``'s): its resolved model when the
+    model check moved it to ``active`` (a fall: converse's ``requested_model_id``, so ``model_fallback`` says so as it
+    does for a fall at call time), else ``active``."""
+    resolved = resolved_model_id(surface)
+    if resolved == active:
+        return active
+    try:
+        return resolved if fallback_chain(resolved, surface, counted=False)[0] == active else active
+    except NoModelAvailable:
+        return active
+
+
+def resolved_model_id(surface: str = DEFAULT_SURFACE) -> str:
     """Resolve the Bedrock model ID to use for a given AI surface.
 
     Never raises. Precedence: active model profile (every surface) >
@@ -792,10 +1011,15 @@ def get_active_model_id(surface: str = DEFAULT_SURFACE) -> str:
         per_surface = _allowlisted(surfaces.get(surface), surface_allowlist(surface))
         if per_surface:
             return per_surface
-    legacy_global = _allowlisted(settings.get("model_id"))
-    if legacy_global:
-        return legacy_global
-    pinned = _allowlisted(settings.get(DEPLOYMENT_DEFAULT))
-    if pinned:
-        return pinned
-    return surface_default(surface)
+    return automatic_model_id(surface, legacy_global=settings.get("model_id"),
+                              deployment_default=settings.get(DEPLOYMENT_DEFAULT))
+
+
+def automatic_model_id(surface: str, *, legacy_global: object, deployment_default: object) -> str:
+    """What ``surface`` resolves to on Automatic (no pick of its own), before the model check: a surface that keeps its
+    own default (``keeps_own_default``), its built-in default; else the legacy global pick, the deployment's pinned
+    default, then its built-in default, the first allowlisted. ``resolved_model_id`` past a surface's own pick, and the
+    AI models page's ``default_id`` (api/settings_handler.py), both read it."""
+    if keeps_own_default(surface):
+        return surface_default(surface)
+    return _allowlisted(legacy_global) or _allowlisted(deployment_default) or surface_default(surface)

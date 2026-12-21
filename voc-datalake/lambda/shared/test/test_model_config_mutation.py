@@ -65,6 +65,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
         assert ALLOWED_MODELS == [
             {
                 'key': 'opus55',
+                'line': 'opus',
+                'rank': 3,
                 'id': OPUS55,
                 'label': 'Claude Opus 5.5',
                 'description': (
@@ -78,6 +80,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'sonnet55',
+                'line': 'sonnet',
+                'rank': 3,
                 'id': SONNET55,
                 'label': 'Claude Sonnet 5.5',
                 'description': (
@@ -91,6 +95,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'sonnet5',
+                'line': 'sonnet',
+                'rank': 2,
                 'id': SONNET5,
                 'label': 'Claude Sonnet 5',
                 'description': 'Previous-generation Sonnet — strong analysis and generation',
@@ -102,6 +108,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'sonnet46',
+                'line': 'sonnet',
+                'rank': 1,
                 'id': SONNET46,
                 'label': 'Claude Sonnet 4.6',
                 'description': (
@@ -115,6 +123,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'opus5',
+                'line': 'opus',
+                'rank': 2,
                 'id': OPUS5,
                 'label': 'Claude Opus 5',
                 'description': (
@@ -128,6 +138,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'opus48',
+                'line': 'opus',
+                'rank': 1,
                 'id': OPUS48,
                 'label': 'Claude Opus 4.8',
                 'description': (
@@ -141,6 +153,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'haiku55',
+                'line': 'haiku',
+                'rank': 2,
                 'id': HAIKU55,
                 'label': 'Claude Haiku 5.5',
                 'description': 'Fastest and cheapest — default for high-volume enrichment and memory',
@@ -152,6 +166,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             },
             {
                 'key': 'haiku45',
+                'line': 'haiku',
+                'rank': 1,
                 'id': HAIKU45,
                 'label': 'Claude Haiku 4.5',
                 'description': 'Previous-generation Haiku — fast and cheap, accepts temperature tuning',

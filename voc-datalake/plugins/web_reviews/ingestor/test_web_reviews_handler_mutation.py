@@ -256,7 +256,7 @@ class TestTheModel:
             assert handler._model_completion('prompt', 'system') == '[]'
         converse.assert_called_once_with(
             prompt='prompt', system_prompt='system', max_tokens=handler.LLM_MAX_TOKENS, temperature=None,
-            surface=handler.LLM_SURFACE, step_name='web_reviews', max_continuations=0,
+            surface=handler.LLM_SURFACE, step_name='web_reviews', max_continuations=0, never_refused=True,
         )
 
     def test_extraction_uses_the_ingestors_completion(self):

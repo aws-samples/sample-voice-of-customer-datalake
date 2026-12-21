@@ -51,7 +51,7 @@ from shared.ops_alerts_service import (
 )
 from shared.platform_admin import require_platform_admin
 from shared.platform_admin_gate import require_live_platform_admin
-from shared.processing_logs import PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE, log_partition
+from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE, log_partition
 from shared.request_body import json_object_body
 from shared.request_workspace import request_workspace, require_settings_admin
 from shared.scraper_run_errors import ERROR_TYPE_SHAPE, MAX_RETURNED_ERRORS, redacted_scraper_errors
@@ -441,6 +441,10 @@ MAX_RETURNED_KEYS = 50
 VALIDATION_ERROR_WITHHELD = 'Validation failed (details withheld)'
 UNKNOWN_ERROR_TYPE = 'UnknownError'
 _THROTTLING_ERROR_TYPES = frozenset({'BedrockThrottlingError', 'bedrock_throttling'})
+#: A processing row's fixed words, by its type (the stored message is never echoed): a throttle's, a refusal by the
+#: model check's (shared/model_pick.py ``NoModelAvailable``), else the generic failure's.
+_PROCESSING_WORDS = {**dict.fromkeys(_THROTTLING_ERROR_TYPES, THROTTLED_MESSAGE),
+                     'NoModelAvailable': MODEL_REFUSED_MESSAGE}
 # Scraper run errors: shared/scraper_run_errors.py (also used by scrapers_handler).
 
 
@@ -493,7 +497,7 @@ def _redacted_processing_fields(item: dict) -> dict:
     return {
         'error_type': error_type,
         # Derived from the type alone: the stored `error_message` is never echoed.
-        'error_message': THROTTLED_MESSAGE if error_type in _THROTTLING_ERROR_TYPES else PROCESSING_FAILED_MESSAGE,
+        'error_message': _PROCESSING_WORDS.get(error_type, PROCESSING_FAILED_MESSAGE),
     }
 
 

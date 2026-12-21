@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_a_row_past_its_day_and_the_claims_cap_is_expired[at-its-day-and-cap]
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A row is expired already at its day plus the claim's cap, not past it. In the sc
 ```diff
 --- a/voc-datalake/lambda/shared/model_check.py
 +++ b/voc-datalake/lambda/shared/model_check.py
-@@ -443,1 +443,1 @@
+@@ -492,1 +492,1 @@
 -    return full is None or now - full > STALE_SECONDS + CLAIM_SECONDS
 +    return full is None or now - full >= STALE_SECONDS + CLAIM_SECONDS
 ```
@@ -44,28 +44,28 @@ A row is expired already at its day plus the claim's cap, not past it. In the sc
 
 ```
 __ test_a_row_past_its_day_and_the_claims_cap_is_expired[at-its-day-and-cap] ___
-<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:751: in test_a_row_past_its_day_and_the_claims_cap_is_expired
+<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:807: in test_a_row_past_its_day_and_the_claims_cap_is_expired
     assert model_check.view(model_check.stored(table, now=NOW), now=NOW)['expired'] is expired
 E   assert True is False
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_row_past_its_day_and_the_claims_cap_is_expired[at-its-day-and-cap]
-============================== 1 failed in 1.67s ===============================
+============================== 1 failed in 1.57s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_row_past_its_day_and_the_claims_cap_is_expired[at-its-day-and-cap]
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ```
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ```
-============================== 1 passed in 1.65s ===============================
+============================== 1 passed in 1.53s ===============================
 ```
 
 ## Reasons
@@ -78,3 +78,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_row
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

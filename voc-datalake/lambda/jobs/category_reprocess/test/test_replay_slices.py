@@ -121,6 +121,26 @@ class TestPartialAndResume:
         assert _view(tables, second['sk'])['resumed_from'] == first['sk']
         assert _view(tables, first['sk'])['resumable'] is False
 
+    def test_a_refusal_ends_partial_and_a_resume_redoes_nothing_already_rewritten(self, tables, worker_context,
+                                                                                  converse_mock):
+        # (the model check refuses the second review's call: the job stops 'partial' with the check's words; once the
+        # check reads right, the resume starts after the first review and reads only the rest)
+        from shared.model_pick import NO_MODEL, NoModelAvailable
+        for index in range(3):
+            tables['feedback'].put_item(Item=feedback_item(f'i{index}'))
+        first = _start(tables)
+        served = converse_mock.return_value
+        converse_mock.side_effect = [served, NoModelAvailable()]
+        assert handler.run_job({'job_id': first['sk']}, worker_context)['status'] == jobs.STATUS_PARTIAL
+        view = _view(tables, first['sk'])
+        assert (view['resumable'], view.get('error'), view['updated']) == (True, NO_MODEL, 1)
+        converse_mock.side_effect = None
+        resume = jobs.resume_point(jobs.get_job(tables['aggregates'], first['sk']))
+        second = _start(tables, resume=resume)
+        assert handler.run_job({'job_id': second['sk']}, worker_context)['status'] == 'completed'
+        assert (_view(tables, second['sk'])['scanned'], converse_mock.call_count) == (2, 4)  # (1 + the refused + 2)
+        assert all(item['category'] == 'shipping' for item in _items(tables['feedback']).values())
+
     def _partial(self, tables, worker_context):
         tables['feedback'].put_item(Item=feedback_item('a'))
         tables['feedback'].put_item(Item=feedback_item('b'))

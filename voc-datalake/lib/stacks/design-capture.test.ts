@@ -12,7 +12,7 @@ import { itemAt } from '../test-support/guards';
 import { byCodeUnit } from '../utils/compare';
 import { SYNTH_REGION, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
-import { ALLOWED_MODEL_IDS, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
+import { ALLOWED_MODEL_IDS, MODEL_CHECK_PARTITION, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import { PY_LAMBDA_ASSET_EXCLUDES, rootPluginAssetExcludes } from '../utils/lambda-asset-excludes';
 import {
   DESIGN_CAPTURE_MEMORY_MB, DESIGN_CAPTURE_TIMEOUT, DESIGN_ICONS_PREFIX, DESIGN_SYSTEM_PARTITION, LOGO_PREVIEW_PREFIX,
@@ -98,7 +98,7 @@ describe('voc-design-capture in VocIngestionStack', () => {
     expect(WORKSPACE_DESIGN_SYSTEM_PARTITION).toBe(workspace);
     expect(dynamo.map((s) => [s.actions, s.condition])).toStrictEqual([
       [['dynamodb:GetItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-        DESIGN_SYSTEM_PARTITION, workspace, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] } }],
+        DESIGN_SYSTEM_PARTITION, workspace, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION, MODEL_CHECK_PARTITION] } }],
       [['dynamodb:UpdateItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
         DESIGN_SYSTEM_PARTITION, workspace] } }],
     ]);

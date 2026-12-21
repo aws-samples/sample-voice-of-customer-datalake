@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/api/test/test_settings_model_check.py::test_the_read_answers_the_stored_check_and_says_a_check_it_started_or_met_is_under_way[started-True]
-digest: 564bcc9f1a571cb78e0e8f205b744fc6fdf8bdb4c717ac67c45fb26b2379810b
+digest: acb67db60922450c37ed889044af171c509a010512f86e3af862cf4dbe5f2298
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The read no longer says a check it started is under way. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -503,1 +503,1 @@
+@@ -530,1 +530,1 @@
 -    answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
 +    answer['under_way'] = answer['under_way']
 ```
@@ -53,24 +53,24 @@ E     Differing items:
 E     {'under_way': False} != {'under_way': True}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_model_check.py::test_the_read_answers_the_stored_check_and_says_a_check_it_started_or_met_is_under_way[started-True]
-============================== 1 failed in 1.90s ===============================
+============================== 1 failed in 1.91s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_check.py::test_the_read_answers_the_stored_check_and_says_a_check_it_started_or_met_is_under_way[started-True]
-============================== 1 passed in 1.91s ===============================
+============================== 1 passed in 1.89s ===============================
 ```
 
 ```
-============================== 1 passed in 2.01s ===============================
+============================== 1 passed in 2.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.91s ===============================
+============================== 1 passed in 2.03s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_model_check.py::test
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

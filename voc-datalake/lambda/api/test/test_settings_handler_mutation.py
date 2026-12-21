@@ -784,12 +784,14 @@ class TestTheModelSettingsRow:
     def test_the_row_is_read_by_its_key(self, route, table):
         route('GET', '/settings/model')
         # The picks, then the deployment's default (pinned at deploy), which the answer names.
-        assert [call.kwargs for call in table.get_item.call_args_list] == MODEL_ROWS_READ
+        # (the model check first, read strongly consistent, then the picks and the default)
+        assert [call.kwargs for call in table.get_item.call_args_list] == [
+            {'Key': {'pk': 'SETTINGS#model_check', 'sk': 'current'}, 'ConsistentRead': True}, *MODEL_ROWS_READ[:2]]
 
     def test_a_failed_read_of_the_default_still_answers_the_picks(self, route, table):
         failure = ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'GetItem')
 
-        def picks_only(Key):
+        def picks_only(Key, **_kwargs):
             if Key['pk'] == 'SETTINGS#model_default':
                 raise failure
             return {'Item': {'model_id': OPUS}}
@@ -799,12 +801,12 @@ class TestTheModelSettingsRow:
         assert (response['statusCode'], payload['model_id'], payload['deployment_default']) == (200, OPUS, None)
 
     def test_a_default_outside_the_allowlist_is_not_named(self, route, table):
-        table.get_item.side_effect = lambda Key: (
+        table.get_item.side_effect = lambda Key, **_kwargs: (
             {'Item': {'model_id': 'anthropic.unknown'}} if Key['pk'] == 'SETTINGS#model_default' else {})
         assert route('GET', '/settings/model')[1]['deployment_default'] is None
 
     def test_the_answer_names_the_deployment_s_default(self, route, table):
-        table.get_item.side_effect = lambda Key: {'Item': {'model_id': OPUS}} if Key['pk'] == 'SETTINGS#model_default' else {}
+        table.get_item.side_effect = lambda Key, **_kwargs: {'Item': {'model_id': OPUS}} if Key['pk'] == 'SETTINGS#model_default' else {}
         _, payload = route('GET', '/settings/model')
         assert (payload['model_id'], payload['deployment_default']) == (None, OPUS)
 
@@ -847,9 +849,12 @@ class TestTheModelSettingsRow:
 
     @pytest.mark.usefixtures('fixed_now')
     def test_setting_the_global_override_keeps_the_surfaces(self, route, table):
-        table.get_item.return_value = {'Item': {'surfaces': {'chat': HAIKU}}}
+        picks = {'surfaces': {'chat': HAIKU}}
+        table.get_item.side_effect = lambda Key, **_k: {'Item': picks} if Key['pk'] == 'SETTINGS#model' else {}
         route('PUT', '/settings/model', {'model_id': OPUS})
-        table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#model', 'sk': 'config'})
+        # (the picks' row read once; the model check's row is read beside it)
+        assert [call for call in table.get_item.call_args_list if call.kwargs['Key']['pk'] == 'SETTINGS#model'] == [
+            call(Key={'pk': 'SETTINGS#model', 'sk': 'config'})]
         table.put_item.assert_called_once_with(Item={
             'pk': 'SETTINGS#model', 'sk': 'config', 'surfaces': {'chat': HAIKU}, 'model_id': OPUS,
             'updated_at': FIXED_NOW_ISO,

@@ -126,7 +126,7 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
     # converse_blocks (the shared shaping and retry policy: without the retry a
     # single throttle would fail the import job outright, and this surface is
     # reached straight after an upload). No temperature is sent.
-    model_id = get_active_model_id('documents')
+    model_id = get_active_model_id('documents', call=True)  # (its own request: a fall the check forced, counted)
     if input_type == 'image':
         # The model that reads the image: a picked custom model that reads none leaves it to the surface default.
         model_id = model_for_documents(model_id, 'documents')

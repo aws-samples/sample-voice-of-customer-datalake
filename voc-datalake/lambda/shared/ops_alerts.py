@@ -59,6 +59,17 @@ What is alarmed, and from where, comes from CDK as environment variables:
 * ``OPS_ALERTS_INTAKE_QUEUE`` (only with the email inbox, 7.597.00): the intake queue. ONE alarm on its
   ``ApproximateAgeOfOldestMessage`` over one 5-minute period above ``INTAKE_AGE_THRESHOLD_SECONDS``: mail waiting
   past a day, as a consumer that no longer receives (its event source mapping disabled or deleted) leaves it.
+
+One alarm set needs only the aggregates table (``AGGREGATES_TABLE``, which names the deployment): every deployment's
+model calls. Metric math alarms (ten surfaces each) SUM
+the model check's ``ModelRefused`` (namespace ``VoC``, an EMF line by ``Deployment`` and ``Surface`` that
+shared/model_config.py ``count_model_check`` prints for each call the check refuses) over every surface a call can
+name (``SURFACE_DEFAULTS``) of its own deployment alone (shared/model_pick.py ``deployment_of``), over 5 minutes above
+0: no model of a surface's walk passes the check, so its jobs' and runs' calls are refused until it reads right or
+``-c modelCheckEnforce=false`` is deployed; the data path's (the processor's enrichment, the web reviews ingestor's
+reads, email intake's attachment summaries, a person's manual import) are counted and asked of Bedrock anyway (the
+data path is never refused by the check, ruling FP21-1). A deployment whose alerting was already on gets them
+when an admin saves alerting again.
 """
 from __future__ import annotations
 
@@ -69,6 +80,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.exceptions import ValidationError
+from shared.model_pick import UNKNOWN_DEPLOYMENT, deployment_of
 
 ALERTS_SETTINGS_KEY: Final = {'pk': 'SETTINGS#alerts', 'sk': 'config'}
 MAX_SUBSCRIBERS: Final = 10
@@ -151,6 +163,8 @@ class AlertTargets:
     workspace_delete_service: str = ''
     freeze_services: tuple[str, ...] = ()
     intake_queue: str = ''
+    #: The deployment its model check refusal alarms read (shared/model_pick.py ``deployment_of``).
+    deployment: str = UNKNOWN_DEPLOYMENT
 
 
 def _csv(raw: str | None) -> list[str]:
@@ -186,6 +200,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
         freeze_services=tuple(_csv(source.get('OPS_ALERTS_FREEZE_SERVICES'))),
         intake_queue=source.get('OPS_ALERTS_INTAKE_QUEUE', '').strip(),
+        deployment=deployment_of(source),
     )
 
 
@@ -241,13 +256,16 @@ def _iterator_age_alarm(targets: AlertTargets, function_name: str) -> dict[str, 
     }
 
 
-def _summed(namespace: str, metric: str, dimension: str, values: Iterable[str], label: str) -> list[dict[str, Any]]:
-    """A metric math alarm's ``Metrics``: the 5-minute Sum of ``metric`` for each dimension value, and their SUM."""
+def _summed(namespace: str, metric: str, dimension: str, values: Iterable[str], label: str,
+            fixed: tuple[str, str] | None = None) -> list[dict[str, Any]]:
+    """A metric math alarm's ``Metrics``: the 5-minute Sum of ``metric`` for each dimension value, and their SUM;
+    ``fixed``, one more dimension every metric carries (the model check's ``Deployment``)."""
+    given = [{'Name': fixed[0], 'Value': fixed[1]}] if fixed is not None else []
     metrics: list[dict[str, Any]] = [{
         'Id': f'm{index}',
         'MetricStat': {
             'Metric': {'Namespace': namespace, 'MetricName': metric,
-                       'Dimensions': [{'Name': dimension, 'Value': value}]},
+                       'Dimensions': [*given, {'Name': dimension, 'Value': value}]},
             'Period': PERIOD_SECONDS,
             'Stat': 'Sum',
         },
@@ -394,6 +412,37 @@ def _intake_age_alarm(targets: AlertTargets) -> dict[str, Any]:
     }
 
 
+_MODEL_REFUSED_DESCRIPTION: Final = (
+    'The model check refused model calls: no model of a surface\'s walk passes it (shared/model_pick.py). Jobs and '
+    'runs that call a model then fail, until the check reads right; new feedback is counted here but asked of Bedrock '
+    'anyway (the data path is never refused by the check), so a right verdict leaves it as a failed call leaves it and '
+    'costs Bedrock request quota, and a ModelCheckOverruled count means Bedrock served what the check fails: the '
+    'verdict is wrong. Open Administration -> AI models and Check again; if the verdict is '
+    'right (no access or quota for any model of the surface\'s walk), grant the account that access or quota and '
+    'Check again; if it is wrong (an access read gone wrong, say), deploy with -c modelCheckEnforce=false.'
+)
+
+
+def model_refused_surfaces() -> list[str]:
+    """Every surface a model call can name (shared/model_config.py ``SURFACE_DEFAULTS``), sorted: the alarms' list."""
+    from shared.model_config import SURFACE_DEFAULTS  # (at first use: alarm definitions only)
+    return sorted(SURFACE_DEFAULTS)
+
+
+def _model_refused_alarm(targets: AlertTargets, slug: str, surfaces: list[str]) -> dict[str, Any]:
+    """The model check's refusals (shared/model_config.py ``count_model_check``, its metric's one home): an
+    EMF count by Deployment and Surface, summed over ``surfaces`` of this deployment alone (another deployment's
+    refusals are no data point here). A deployment that refuses no call writes no data point: missing data is not
+    breaching."""
+    from shared.model_config import MODEL_CHECK_METRICS_NAMESPACE, MODEL_REFUSED_METRIC  # (at first use)
+    return {
+        **_base(targets, slug, _MODEL_REFUSED_DESCRIPTION),
+        'Metrics': _summed(MODEL_CHECK_METRICS_NAMESPACE, MODEL_REFUSED_METRIC, 'Surface', surfaces, 'Refused calls',
+                           fixed=('Deployment', targets.deployment)),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
 def _chunks(values: Iterable[str]) -> list[list[str]]:
     """``values`` in alarms of at most ``MAX_METRICS_PER_ALARM`` metrics."""
     items = list(values)
@@ -427,6 +476,9 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_freeze_unreadable_alarm(targets, slug, chunk))
     if targets.intake_queue:
         alarms.append(_intake_age_alarm(targets))
+    refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
+    for number, chunk in enumerate(refusals, start=1):
+        alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))
     return alarms
 
 

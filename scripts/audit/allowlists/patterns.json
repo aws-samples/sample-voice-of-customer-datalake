@@ -325,7 +325,7 @@
     {
       "rule": "raw-bedrock-call",
       "path": "voc-datalake/lambda/api/manual_import_processor.py",
-      "scope": "_parse_job",
+      "scope": "_parse_job.parse_on",
       "reason": "legacy Anthropic Messages body over invoke_model; moving it to Converse changes the request on the wire and the response parsing (as the 5.28 duplicate audit found), which a byte-identical consolidation must not do. Candidate for a behaviour change with its own tests"
     },
     {

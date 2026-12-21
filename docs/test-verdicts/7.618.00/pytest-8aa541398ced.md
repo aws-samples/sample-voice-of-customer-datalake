@@ -1,12 +1,12 @@
 ---
 item: 7.618.00
 test: voc-datalake/lambda/shared/test/test_model_check.py::test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way
-digest: 81cc61d44d30e04b90f1ba1814217e69a535ad3fe1df78cdfcb7ddf23e9b15a7
+digest: 2daaa7d191806ef34cfd201da9d002b1d6455d4857c36eb12954266199aab66a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e
-sha: 0e0dec2a1a08758359667afb74b4ccca69b7b499
-tree: 15c13dce748602ac6a6f483aafdfccd747c4875f
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ A refused ask is not recorded. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/model_check.py
 +++ b/voc-datalake/lambda/shared/model_check.py
-@@ -392,1 +392,1 @@
+@@ -437,1 +437,1 @@
 -        _record_safely(record, outcome, by)
 +        pass
 ```
@@ -44,30 +44,30 @@ A refused ask is not recorded. In the scratch tree:
 
 ```
 _ test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way _
-<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:428: in test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way
+<scratch>/voc-datalake/lambda/shared/test/test_model_check.py:471: in test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way
     assert logger.exception.call_count == 1
 E   AssertionError: assert 0 == 1
-E    +  where 0 = <MagicMock name='mock.exception' id='249235041609648'>.call_count
-E    +    where <MagicMock name='mock.exception' id='249235041609648'> = <MagicMock id='249235027623424'>.exception
+E    +  where 0 = <MagicMock name='mock.exception' id='271806445987088'>.call_count
+E    +    where <MagicMock name='mock.exception' id='271806445987088'> = <MagicMock id='271806419515584'>.exception
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way
-============================== 1 failed in 1.61s ===============================
+============================== 1 failed in 1.55s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_refused_asks_record_that_fails_is_logged_and_the_ask_still_answers_under_way
-============================== 1 passed in 1.54s ===============================
-```
-
-```
-============================== 1 passed in 1.51s ===============================
-```
-
-```
 ============================== 1 passed in 1.52s ===============================
+```
+
+```
+============================== 1 passed in 1.53s ===============================
+```
+
+```
+============================== 1 passed in 1.53s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_check.py::test_a_ref
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

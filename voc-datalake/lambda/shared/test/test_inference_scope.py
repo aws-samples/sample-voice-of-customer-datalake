@@ -20,7 +20,10 @@ from shared.model_config import (
     invocation_model_id,
     scope_bedrock_client,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.repo_paths import repo_root
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 SONNET5 = 'global.anthropic.claude-sonnet-5'
 SONNET55 = 'global.anthropic.claude-sonnet-5-5'

@@ -31,6 +31,7 @@ from botocore.exceptions import ClientError
 from shared import forms_recall
 from shared import forms_v2 as fv2
 from shared.exceptions import ValidationError
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import data_block
 
 __all__ = ['DRAFT_FAILURE', 'DRAFT_JOB', 'run_job', 'validate_request']
@@ -508,6 +509,9 @@ def run_job(config: dict) -> dict:
     request = validate_request(fv2.plain(config))
     try:
         return draft(request)
+    except NoModelAvailable:  # (the model check passes none of its models)
+        return {'success': False, 'code': 'no_model',
+                'error': 'No AI model is available to draft forms in this deployment.'}
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') in NO_MODEL_ERRORS:
             return {'success': False, 'code': 'no_model',

@@ -152,15 +152,30 @@ def test_the_check_is_stored_whole_with_its_release_its_starter_and_each_verdict
 
 # --- a transient read ------------------------------------------------------------------------------------------------
 
-def test_a_transient_read_keeps_the_last_verdict_once_then_fails_closed(table):
+def test_a_transient_read_keeps_the_last_verdict_once_then_fails_open(table):
     _run(table, Reads(), [(LUNA, 'web_search')])
     throttled = Reads(probes={LUNA: 'throttled'})
     kept = _run(table, throttled, [(LUNA, 'web_search')], now=NOW + 60)[LUNA]
     assert (kept.passes, kept.read, kept.carried) == (True, 'throttled', True)
     again = _run(table, throttled, [(LUNA, 'web_search')], now=NOW + 120)[LUNA]
-    assert (again.passes, again.status, again.carried) == (False, 'throttled', False)
+    assert (again.passes, again.status, again.carried) == (True, 'throttled', False)
     third = _run(table, throttled, [(LUNA, 'web_search')], now=NOW + 180)[LUNA]
-    assert (third.passes, third.status, third.carried) == (False, 'throttled', False)
+    assert (third.passes, third.status, third.carried) == (True, 'throttled', False)
+
+
+def test_a_lasting_failure_is_kept_as_history_over_transient_reads_the_page_saying_usable_meanwhile(table):
+    # (ruling F3: no page says it fails while the calls run it, and the failure stays readable with its time)
+    _run(table, Reads(quotas={OPUS: 0}), [(OPUS, 'claude')])
+    unread = Reads(access={OPUS: 'unknown'})
+    carried = _run(table, unread, [(OPUS, 'claude')], now=NOW + 60)[OPUS]
+    later = _run(table, unread, [(OPUS, 'claude')], now=NOW + 120)[OPUS]
+    shown = model_check.view(model_check.stored(table, now=NOW + 121), now=NOW + 121)['models'][0]
+    assert (carried.passes, carried.last_failure, carried.last_failure_at) == (False, 'no_quota', NOW)
+    assert (later.passes, later.status, later.last_failure, later.last_failure_at) == (True, 'access_unknown',
+                                                                                        'no_quota', NOW)
+    assert shown['passes'] is True
+    assert shown['why'].endswith(model_check.USABLE_MEANWHILE)
+    assert shown['last_failure'] == {'status': 'no_quota', 'why': model_check.WHYS['no_quota'], 'at': NOW}
 
 
 def test_the_gpt_probes_no_capacity_is_a_busy_moment_its_last_verdict_kept(table):
@@ -175,9 +190,30 @@ def test_a_lasting_failure_is_never_carried(table):
     assert (entry.passes, entry.carried) == (False, False)
 
 
-def test_a_transient_read_with_no_verdict_before_it_fails_closed(table):
+@pytest.mark.parametrize('access', ['no_access', 'not_subscribed', 'not_in_region'])
+def test_a_model_whose_access_is_refused_is_unusable_whatever_its_quota_reads(access):
+    # (ruling S16-2: a quota not listed is usable; a refused access never is)
+    from shared.model_pick import status_usable
+    reads = [model_check.claude_status(access, quota, quotas_read=True) for quota in (None, _quota(0), _quota(1000))]
+    assert (reads, [status_usable(read) for read in reads]) == ([access] * 3, [False] * 3)
+
+
+def test_an_agreement_still_pending_reads_as_access_unknown_a_model_a_call_may_run(monkeypatch):
+    # (being accepted, a deploy's own say: no lasting verdict yet, read again within the hour; S2a's S16-1)
+    from shared.model_pick import status_usable
+    access = {OPUS: {'status': 'not_subscribed', 'agreement': 'PENDING'},
+              HAIKU: {'status': 'not_subscribed', 'agreement': 'NOT_AVAILABLE'}}
+    monkeypatch.setattr(model_check, 'with_access',
+                        lambda rows: [{**row, 'access': access[row['model_id']]} for row in rows])
+    statuses = [model_check.claude_status(read, _quota(1000), quotas_read=True)
+                for read in model_check.account_access([OPUS, HAIKU]).values()]
+    assert (statuses, [status_usable(s) for s in statuses]) == (['access_unknown', 'not_subscribed'], [True, False])
+
+
+def test_a_transient_read_with_no_verdict_before_it_is_usable_meanwhile(table):
+    # (ruling F3: the page says what the call path does; Bedrock judges the call)
     entry = _run(table, Reads(access={OPUS: 'unknown'}), [(OPUS, 'claude')])[OPUS]
-    assert (entry.passes, entry.carried) == (False, False)
+    assert (entry.passes, entry.carried) == (True, False)
 
 
 # --- when it runs ----------------------------------------------------------------------------------------------------
@@ -232,6 +268,13 @@ def test_a_retrys_own_transient_probe_waits_for_the_day(table):
     invoke = MagicMock()
     assert _start_if_stale(table, invoke)[1] is None
     invoke.assert_not_called()
+
+
+def test_a_gpt_models_transient_probe_makes_the_hours_retry_due_once(table):
+    _store_read(table, 'throttled', age=model_check.RETRY_SECONDS, trigger='age', model=LUNA, family='web_search')
+    invoke = MagicMock()
+    assert _start_if_stale(table, invoke)[1] == model_check.STARTED
+    assert invoke.call_args.args[0]['trigger'] == 'retry'
 
 
 def test_a_claude_models_transient_read_is_retried_every_hour_even_after_a_retry(table):
@@ -473,9 +516,10 @@ def test_the_view_says_each_verdict_in_words(table):
     assert model_check.view(model_check.stored(table, now=NOW + 1), now=NOW + 1, order=[OPUS, HAIKU]) == {
         'checked_at': NOW, 'release': RELEASE, 'under_way': False, 'expired': False, 'quotas_read': False, 'models': [
             {'model_id': OPUS, 'family': 'claude', 'passes': True, 'status': 'available',
-             'why': model_check.WHYS['available'], 'carried': False},
+             'why': model_check.WHYS['available'], 'carried': False, 'last_failure': None},
             {'model_id': HAIKU, 'family': 'claude', 'passes': False, 'status': 'no_quota',
-             'why': 'The tokens-per-minute quota for this model is 0 in this account.', 'carried': False}]}
+             'why': 'The tokens-per-minute quota for this model is 0 in this account.', 'carried': False,
+             'last_failure': None}]}
 
 
 def test_every_status_the_check_can_store_has_words():
@@ -494,10 +538,9 @@ def test_no_check_yet_is_an_empty_view():
 def test_the_worker_runs_the_check_its_starter_asked_for_with_the_deployments_reads(table, monkeypatch):
     reads = Reads(probes={SOL: 'no_access'})
     monkeypatch.setattr(model_check, 'account_access', reads.access)
-    monkeypatch.setattr(model_check, 'lookup_quota', reads.quota)
     monkeypatch.setattr(model_check, 'probe_web_search_model', reads.probe)
     monkeypatch.setattr(model_check, 'epoch_now', lambda: NOW)
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: True)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda ids: {model_id: reads.quota(model_id) for model_id in ids})
     monkeypatch.setenv('APP_VERSION', RELEASE)
     monkeypatch.setenv('WEB_SEARCH_MODELS_OFFERED', 'true')
     monkeypatch.delenv('BEDROCK_INFERENCE_SCOPE', raising=False)
@@ -532,18 +575,20 @@ def claimed(table: Any, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_worker_reads_the_quotas_and_the_access_afresh_before_the_check(table, monkeypatch):
     order = MagicMock()
     order.check.return_value = {}
-    order.refresh.return_value = {'refreshed': True}
-    monkeypatch.setattr(model_check.model_capacity, 'run_refresh_event', order.refresh)
-    monkeypatch.setattr(model_check.model_capacity, 'clear_quota_cache', order.forget_quotas)
+    order.fresh_quotas.return_value = {}
     monkeypatch.setattr(model_check.image_model_status, 'clear_access_cache', order.forget_access)
+    monkeypatch.setattr(model_check.model_capacity, 'fresh_quotas', order.fresh_quotas)
     monkeypatch.setattr(model_check, 'run_check', order.check)
+    monkeypatch.delenv('BEDROCK_INFERENCE_SCOPE', raising=False)
     model_check.run_check_event(_event(), table)
-    assert [call[0] for call in order.mock_calls] == ['refresh', 'forget_quotas', 'forget_access', 'check']
+    assert [call[0] for call in order.mock_calls] == ['forget_access', 'fresh_quotas', 'check']
+    # (every Claude model's quota, the agents' own included; never a GPT model's)
+    assert order.fresh_quotas.call_args.args[0] == [m['id'] for m in [*ALLOWED_MODELS, *AGENT_ONLY_MODELS]]
 
 
 @pytest.mark.usefixtures('claimed')
 def test_the_worker_catches_its_aws_errors_and_keeps_its_claim_to_its_cap(table, monkeypatch):
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: True)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: {})
     failed = ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'm'}}, 'PutItem')
     monkeypatch.setattr(model_check, 'run_check', MagicMock(side_effect=failed))
     try:
@@ -556,7 +601,7 @@ def test_the_worker_catches_its_aws_errors_and_keeps_its_claim_to_its_cap(table,
 
 @pytest.mark.usefixtures('claimed')
 def test_an_event_naming_no_starter_is_recorded_as_unknown_never_as_an_admin(table, monkeypatch):
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: True)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: {})
     run = MagicMock(return_value={})
     monkeypatch.setattr(model_check, 'run_check', run)
     model_check.run_check_event(_event(), table)
@@ -583,7 +628,7 @@ def test_the_worker_skips_an_event_of_another_release_or_with_no_claim_its_claim
                                                                                                event):
     run = MagicMock(return_value={})
     monkeypatch.setattr(model_check, 'run_check', run)
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: True)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: {})
     if 'claimed_at' in event:
         _store(table, checked_at=None, refresh_requested_at=Decimal(NOW))
     else:
@@ -618,7 +663,7 @@ def test_a_failed_hand_overs_give_back_never_removes_a_newer_starts_claim(table)
 @pytest.mark.parametrize('refreshed', [True, False])
 @pytest.mark.usefixtures('claimed')
 def test_the_check_is_told_whether_the_quotas_were_read(table, monkeypatch, refreshed):
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: refreshed)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: {} if refreshed else None)
     run = MagicMock(return_value={})
     monkeypatch.setattr(model_check, 'run_check', run)
     model_check.run_check_event(_event(), table)
@@ -627,8 +672,7 @@ def test_the_check_is_told_whether_the_quotas_were_read(table, monkeypatch, refr
 
 @pytest.mark.usefixtures('claimed')
 def test_a_failed_quota_re_read_reads_every_quota_as_not_read(table, monkeypatch):
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: False)
-    monkeypatch.setattr(model_check, 'lookup_quota', lambda _model_id: _quota(1000))  # (the stored, maybe old, values)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: None)
     run = MagicMock(return_value={})
     monkeypatch.setattr(model_check, 'run_check', run)
     model_check.run_check_event(_event(), table)
@@ -675,9 +719,8 @@ class _PutFails:
 @pytest.mark.usefixtures('claimed')
 def test_a_put_that_fails_is_an_error_never_another_starts_row(table, monkeypatch):
     reads = Reads()
-    monkeypatch.setattr(model_check, 'fresh_reads', lambda: True)
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda ids: {model_id: reads.quota(model_id) for model_id in ids})
     monkeypatch.setattr(model_check, 'account_access', reads.access)
-    monkeypatch.setattr(model_check, 'lookup_quota', reads.quota)
     monkeypatch.setattr(model_check, 'probe_web_search_model', reads.probe)
     logger = MagicMock()
     monkeypatch.setattr(model_check, 'logger', logger)
@@ -686,10 +729,20 @@ def test_a_put_that_fails_is_an_error_never_another_starts_row(table, monkeypatc
         'Model check failed; its claim stands to its cap']
 
 
-@pytest.mark.parametrize('refreshed', [True, False])
-def test_the_reads_are_fresh_only_when_the_quota_re_read_says_so(monkeypatch, refreshed):
-    monkeypatch.setattr(model_check.model_capacity, 'run_refresh_event', lambda: {'refreshed': refreshed})
-    assert model_check.fresh_reads() is refreshed
+@pytest.mark.parametrize('reading', [{OPUS: _quota(1000)}, None], ids=['read', 'not-read'])
+def test_the_checks_quotas_are_the_fresh_readings_own(monkeypatch, reading):
+    monkeypatch.setattr(model_check.model_capacity, 'fresh_quotas', lambda _ids: reading)
+    assert model_check.fresh_reads([OPUS]) == reading
+
+
+@pytest.mark.usefixtures('claimed')
+def test_each_model_is_matched_against_the_fresh_reading_never_a_read_back(table, monkeypatch):
+    monkeypatch.setattr(model_check, 'fresh_reads', lambda _ids: {OPUS: _quota(1000), HAIKU: None})
+    run = MagicMock(return_value={})
+    monkeypatch.setattr(model_check, 'run_check', run)
+    model_check.run_check_event(_event(), table)
+    quota = run.call_args.kwargs['quota']
+    assert (quota(OPUS), quota(HAIKU), run.call_args.kwargs['quotas_read']) == (_quota(1000), None, True)
 
 
 def test_a_check_whose_claim_is_taken_during_its_run_stores_nothing(table):
@@ -724,10 +777,13 @@ def test_a_retry_carries_the_last_full_checks_time_and_any_other_check_sets_its_
     assert _row(table)['full_at'] == NOW
 
 
-def test_a_quota_not_listed_is_a_lasting_failure_never_carried(table):
-    _run(table, Reads(), [(OPUS, 'claude')])
-    entry = _run(table, Reads(quotas={OPUS: None}), [(OPUS, 'claude')], now=NOW + 60, quotas_read=True)[OPUS]
-    assert (entry.status, entry.passes, entry.carried) == ('quota_not_listed', False, False)
+def test_a_quota_not_listed_is_a_lasting_status_never_carried(table):
+    # (the reading names another checked model's quota: it was read, so the missing one is not listed)
+    _run(table, Reads(), [(OPUS, 'claude'), (HAIKU, 'claude')])
+    entries = _run(table, Reads(quotas={OPUS: None}), [(OPUS, 'claude'), (HAIKU, 'claude')], now=NOW + 60,
+                   quotas_read=True)
+    assert (entries[OPUS].status, entries[OPUS].passes, entries[OPUS].carried, entries[HAIKU].status) == (
+        'quota_not_listed', True, False, 'available')  # (usable on the call path, ruling S16-2: so it passes)
 
 
 def test_the_row_says_whether_its_quotas_were_read(table):
@@ -754,3 +810,73 @@ def test_a_row_past_its_day_and_the_claims_cap_is_expired(table, age, expired):
 def test_a_gpt_probes_no_capacity_is_said_as_a_busy_moment():
     assert model_check.WHYS['no_capacity'] == ('The model is busy right now (its capacity or quota was reached); it is '
                                                'checked again within the hour.')
+
+
+@pytest.mark.parametrize('entry', [model_check.Entry('', model_check.MALFORMED, model_check.MALFORMED),
+                                   model_check.Entry('claude', 'bogus', 'bogus')],
+                         ids=['malformed', 'a-status-the-check-never-writes'])
+def test_a_malformed_entry_starts_a_check_as_a_model_the_row_did_not_check(entry):
+    models = {'a': model_check.Entry('claude', 'available', 'available'), 'b': entry}
+    check = model_check.Check(checked_at=NOW, release='r', models=models, under_way=False, full_at=NOW)
+    assert model_check._stale_by(check, now=NOW + 1, release='r', offered_ids=frozenset(models)) == model_check.OFFER
+
+
+def test_the_stored_checks_verdicts_are_the_call_paths_for_every_kind_of_entry():
+    from shared.model_pick import verdicts_of
+    item = {'pk': 'SETTINGS#model_check', 'sk': 'current', 'checked_at': NOW, 'release': 'r',
+            'models': {'pass': {'family': 'claude', 'status': 'available', 'read': 'available'},
+                       'transient': {'family': 'claude', 'status': 'throttled', 'read': 'throttled'},
+                       'lasting': {'family': 'claude', 'status': 'no_quota', 'read': 'no_quota'},
+                       'no-status': {'family': 'claude', 'read': 'available'},
+                       'list-status': {'family': 'claude', 'status': ['available'], 'read': 'available'},
+                       'not-a-map': 'available'}}
+    table = MagicMock()
+    table.get_item.return_value = {'Item': item}
+    check = model_check.stored(table, now=NOW)
+    assert check is not None
+    assert check.verdicts == verdicts_of(item)
+
+
+def test_a_status_the_check_never_writes_is_said_as_no_readable_verdict():
+    models = {'b': model_check.Entry('claude', 'bogus', 'bogus')}
+    check = model_check.Check(checked_at=NOW, release='r', models=models, under_way=False, full_at=NOW)
+    assert [m['why'] for m in model_check.view(check, now=NOW + 1)['models']] == [
+        model_check.WHYS[model_check.MALFORMED]]
+
+
+def test_a_failed_read_after_a_refused_claim_answers_the_first_read_under_way(table, monkeypatch):
+    _store(table, release='7.617.0')
+    first = model_check.stored(table, now=NOW)
+    assert first is not None
+    reads = iter([first])
+
+    def read(_table: object, *, now: int) -> object:
+        del now
+        for check in reads:
+            return check
+        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'GetItem')
+    monkeypatch.setattr(model_check, 'stored', read)
+    monkeypatch.setattr(model_check, '_claim', lambda *_args: model_check.UNDER_WAY)
+    try:
+        answer = model_check.start_if_stale(table, now=NOW, release=RELEASE, by='sub-9', invoke=MagicMock(),
+                                            offered_ids=frozenset(first.models))
+    except ClientError:  # (the re-read's failure escaped: the reader would say the row was not read)
+        answer = 'raised'
+    assert answer == (first, model_check.UNDER_WAY)
+
+
+@pytest.mark.parametrize('before', [model_check.Entry('', model_check.MALFORMED, model_check.MALFORMED),
+                                    model_check.Entry('claude', 'bogus', 'bogus')],
+                         ids=['malformed', 'a-status-the-check-never-writes'])
+def test_a_malformed_entry_is_never_carried_over_a_transient_read(before):
+    assert model_check._entry('claude', 'throttled', before) == model_check.Entry('claude', 'throttled', 'throttled')
+
+
+def test_an_entry_with_a_status_and_no_read_reads_its_status():
+    item = {'pk': 'SETTINGS#model_check', 'sk': 'current', 'checked_at': NOW, 'release': 'r',
+            'models': {'m': {'family': 'claude', 'status': 'no_quota'}}}
+    table = MagicMock()
+    table.get_item.return_value = {'Item': item}
+    check = model_check.stored(table, now=NOW)
+    assert check is not None
+    assert check.models['m'] == model_check.Entry('claude', 'no_quota', 'no_quota')

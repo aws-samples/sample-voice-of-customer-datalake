@@ -22,6 +22,7 @@ from shared.exceptions import ValidationError
 from shared.forms_v2 import MAX_HIDDEN_VALUE_CHARS, MAX_OPEN_TEXT_CHARS
 from shared.forms_v2_draft import NO_MODEL_ERRORS
 from shared.item_facets import SENTIMENT_VALUES
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import data_block
 
 __all__ = ['REPORT_FAILURE', 'REPORT_JOB', 'summarize', 'validate_request']
@@ -167,6 +168,9 @@ def summarize(request: Mapping[str, Any], call_model: ModelCall | None = None) -
     from shared.memory_store import parse_json_object
     try:
         text, model = (call_model or _converse)(SYSTEM_PROMPT, user_prompt(request))
+    except NoModelAvailable:  # (the model check passes none of its models)
+        return {'success': False, 'code': 'no_model',
+                'error': 'No AI model is available to summarize answers in this deployment.'}
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') in NO_MODEL_ERRORS:
             return {'success': False, 'code': 'no_model',

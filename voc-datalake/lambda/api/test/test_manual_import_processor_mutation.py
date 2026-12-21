@@ -99,12 +99,17 @@ class World:
         return [c.args[0] for c in getattr(self.logger, level).call_args_list]
 
 
+def _walked_on(model: str) -> MagicMock:
+    """``run_on_data_path`` stood in for (a person's import walks the data path): ``model`` asked and serving."""
+    return MagicMock(side_effect=lambda _surface, attempt: (model, attempt(model)))
+
+
 @pytest.fixture
 def world() -> Iterator[World]:
     table, bedrock, logger = MagicMock(), MagicMock(), MagicMock()
     with patch.object(p, 'aggregates_table', table), patch.object(p, 'bedrock', bedrock), \
             patch.object(p, 'logger', logger), \
-            patch.object(p, 'get_active_model_id', MagicMock(return_value=ADAPTIVE_MODEL)):
+            patch.object(p, 'run_on_data_path', _walked_on(ADAPTIVE_MODEL)):
         yield World(table, bedrock, logger)
 
 
@@ -261,7 +266,7 @@ class TestTheBedrockRequest:
     def test_the_body_is_the_messages_request_for_the_models_capabilities(self, world, model, thinking):
         world.job(raw_text='x')
         world.answer(_text('{"reviews": []}'))
-        with patch.object(p, 'get_active_model_id', MagicMock(return_value=model)):
+        with patch.object(p, 'run_on_data_path', _walked_on(model)):
             world.run()
         body = world.body()
         assert body == {

@@ -7,6 +7,7 @@ those kwargs (the callers' own suites pin the same requests from their side).
 """
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -37,6 +38,25 @@ def _client(answer: dict | None = None) -> Any:
 
 
 class TestTheRequest:
+    @pytest.mark.usefixtures('retry')
+    def test_a_data_path_request_walks_past_a_model_gone_at_bedrock(self, monkeypatch):
+        # (ingestion, never_refused: the passing model first; gone, the next one of the walk serves)
+        from botocore.exceptions import ClientError
+
+        from shared import model_fallback
+        monkeypatch.setattr(model_fallback, 'cooldown_until', {})
+        client = _client()
+        gone = ClientError({'Error': {'Code': 'ResourceNotFoundException', 'Message': 'gone'}}, 'Converse')
+        client.converse.side_effect = [gone, {'output': {'message': {'content': []}}}]
+        with patch('shared.converse.resolved_model_id', return_value=MODEL), \
+                patch('shared.converse._resolved_model', return_value=MODEL), \
+                patch('shared.converse.data_path_chain',
+                      return_value=((MODEL, NO_TEMPERATURE_MODEL), frozenset({MODEL}))), \
+                contextlib.suppress(ClientError):  # (no walk: the request ends on the first model's error)
+            converse_blocks(client, IMAGE, surface='utility', system_prompt='s', max_tokens=10, step_name='x',
+                            never_refused=True)
+        assert [call.kwargs['modelId'] for call in client.converse.call_args_list] == [MODEL, NO_TEMPERATURE_MODEL]
+
     def test_an_image_turn_carries_the_system_prompt_and_the_budget_only(self):
         assert build_blocks_request(MODEL, messages=[{'role': 'user', 'content': IMAGE}],
                                     system_prompt='S', max_tokens=100) == {
@@ -68,7 +88,7 @@ class TestTheCall:
         with patch('shared.converse.get_active_model_id', return_value=MODEL) as model:
             assert converse_blocks(client, IMAGE, surface='documents', system_prompt='S', max_tokens=5,
                                    step_name='step') is answer
-        model.assert_called_once_with('documents')
+        model.assert_called_once_with('documents', call=True)  # (its own request: a fall counted)
         client.converse.assert_called_once_with(
             modelId=MODEL, system=[{'text': 'S'}], messages=[{'role': 'user', 'content': IMAGE}],
             inferenceConfig={'maxTokens': 5},
@@ -99,7 +119,9 @@ class TestTheEmailAttachmentRequestIsUnchanged:
         client = _client({'output': {'message': {'content': [{'text': '[]'}]}}})
         attachments = [Attachment('invoice.pdf', 'application/pdf', 'document', 3, b'pdf'),
                        Attachment('shot.png', 'image/png', 'image', 3, b'png')]
-        with patch('shared.converse.get_active_model_id', return_value=MODEL) as model:
+        # (ingestion: the data path's walk, never refused by the check; one model here)
+        with patch('shared.converse.resolved_model_id', return_value=MODEL) as model, \
+                patch('shared.converse.data_path_chain', return_value=((MODEL,), frozenset({MODEL}))):
             model_calls.summarise_attachments(client, 'Hello', attachments)
         model.assert_called_once_with(model_calls.SURFACE)
         prompt = (f'{model_calls.data_block("email", "Subject: Hello")}\n\n'

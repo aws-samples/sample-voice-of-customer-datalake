@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-digest: 1f65f2f332deac89d0e7e795e418bc625039147b4e42848fb9d337940456beae
+digest: fed0a3a78640a44e3425ebc9900a846fb70bf17ee253bfca63b78cf92618f1e4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-p7109-01/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: b737a8ada2cba6f5487fe5806c9c6a3db1b48354
+tree: febaa49ff8b5a842676987f24417834e5cd11cc2
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ lifecycle states as an enum.
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -371,15 +371,20 @@
+@@ -376,15 +376,20 @@
      citation = {'type': 'object', 'additionalProperties': False, 'required': ['source_id', 'quote', 'page'],
                  'properties': {'source_id': _string(), 'quote': _string(),
                                 'page': {'anyOf': [{'type': 'integer'}, {'type': 'null'}]}}}
@@ -76,17 +76,18 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 ## Red
 
 ```
+___ TestThePrompt.test_the_schema_stays_small_enough_for_bedrock_to_compile ____
+<scratch>/voc-datalake/lambda/shared/test/test_product_extract.py:289: in test_the_schema_stays_small_enough_for_bedrock_to_compile
+    assert len(json.dumps(extract.proposal_schema())) < 2500
 E   assert 8506 < 2500
 E    +  where 8506 = len('{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...iators", "known_limitations", "non_goals", "success_metrics", "free_form_notes"]}, "question": {"type": "string"}}}}}}')
-E    +    where '{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...iators", "known_limitations", "non_goals", "success_metrics", "free_form_notes"]}, "question": {"type": "string"}}}}}}' = <function dumps at 0xf455da013cc0>({'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}})
-E    +      where <function dumps at 0xf455da013cc0> = json.dumps
-E    +      and   {'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}} = <function proposal_schema at 0xf455d7d2cbf0>()
-E    +        where <function proposal_schema at 0xf455d7d2cbf0> = extract.proposal_schema
+E    +    where '{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...iators", "known_limitations", "non_goals", "success_metrics", "free_form_notes"]}, "question": {"type": "string"}}}}}}' = <function dumps at 0xf84895fd0eb0>({'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}})
+E    +      where <function dumps at 0xf84895fd0eb0> = json.dumps
+E    +      and   {'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}} = <function proposal_schema at 0xf84893d33b60>()
+E    +        where <function proposal_schema at 0xf84893d33b60> = extract.proposal_schema
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 1.48s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -94,15 +95,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 1.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 1.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ## Reasons
@@ -118,5 +119,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::TestTh
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark. Its body is the one the
   earlier ACCEPT judged; only the file's fixtures moved, which is why the digest changed and this verdict replaces
   the earlier one.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.109.01, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree febaa49f at b737a8ada2cba6f5487fe5806c9c6a3db1b48354 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

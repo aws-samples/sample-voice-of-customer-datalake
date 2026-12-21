@@ -121,6 +121,7 @@ from shared.jobs import has_time_left
 # CategoryReprocess bundling in processing-stack-consolidated.ts), and tests
 # import it as `jobs.category_reprocess.handler` from the lambda/ root.
 from shared.logging import logger, metrics
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.raw_versions import raw_root
 from shared.reprocess_lineage import AnswerRecorder, change_stamps, job_actor, job_config
 from shared.reprocess_slices import (
@@ -582,8 +583,8 @@ def reprocess_item(
                 feedback_table, item, dimensions_config or [], categories_config, actor))
             return
         _record(counters, _recategorise(feedback_table, item, job, categories_config, counters))
-    except BedrockThrottlingError:
-        raise
+    except (BedrockThrottlingError, NoModelAvailable):
+        raise  # (a throttle hands over; a refusal by the model check stops the job, every review after it alike)
     except Exception as e:
         if is_conditional_check_failure(e):
             # Changed under us — in practice a manual correction, which wins.
@@ -792,16 +793,9 @@ def _reprocess_pages(
                                                  **jobs.scope_option(scope))
             try:
                 reprocess_item(writes, item, job, categories_config, counters, dimensions_config)
-            except BedrockThrottlingError:
-                if throttle_restarts >= MAX_THROTTLE_RESTARTS:
-                    jobs.finish_job(aggregates_table, job_id, jobs.STATUS_FAILED, counters=counters,
-                                    error='Bedrock kept throttling; try again later', worker_token=token,
-                                    **jobs.scope_option(scope))
-                    return {'status': jobs.STATUS_FAILED}
-                return _checkpoint_and_hand_over(
-                    aggregates_table, context, job_id, counters, cursor, throttle_restarts + 1, token,
-                    **jobs.scope_option(scope),
-                )
+            except (NoModelAvailable, BedrockThrottlingError) as error:
+                return _stopped_by(error, aggregates_table, context, job_id, counters, cursor, throttle_restarts, token,
+                                   scope)
             cursor = position_after(page, item)
             throttle_restarts = 0
         cursor = page.get('LastEvaluatedKey') or None
@@ -854,6 +848,32 @@ def _finish_at_ceiling(aggregates_table: Any, job_id: str, counters: dict, token
                     worker_token=token, stopped_at_ceiling=True, resume_from=cursor, **jobs.scope_option(scope))
     metrics.add_metric(name="CategoryReprocessStoppedAtCeiling", unit="Count", value=1)
     return {'status': jobs.STATUS_PARTIAL, 'stopped_at_ceiling': True, **_result_counters(counters)}
+
+
+def _stopped_by(
+    error: NoModelAvailable | BedrockThrottlingError, aggregates_table: Any, context: Any, job_id: str, counters: dict,
+    cursor: dict | None, throttle_restarts: int, token: str, scope: WorkspaceScope | None,
+) -> dict:
+    """The job's end, or its hand-over, when a review's model call was refused or throttled (``cursor``: the last
+    review done)."""
+    if isinstance(error, NoModelAvailable):
+        # (the model check passes no model of enrichment's walk: every later review is refused alike, so the job stops
+        # here with the check's words, 'partial' at the last review done, as the ceiling ends it: Check again, then
+        # resume it, and it starts after the reviews already rewritten. Refused before any review was done, it has no
+        # place to resume from, so it ends 'failed': a new job reads the whole slice.)
+        status = jobs.STATUS_PARTIAL if cursor else jobs.STATUS_FAILED
+        jobs.finish_job(aggregates_table, job_id, status, counters=counters, error=NO_MODEL,
+                        worker_token=token, resume_from=cursor, **jobs.scope_option(scope))
+        return {'status': status, **_result_counters(counters)}
+    if throttle_restarts >= MAX_THROTTLE_RESTARTS:
+        jobs.finish_job(aggregates_table, job_id, jobs.STATUS_FAILED, counters=counters,
+                        error='Bedrock kept throttling; try again later', worker_token=token,
+                        **jobs.scope_option(scope))
+        return {'status': jobs.STATUS_FAILED}
+    return _checkpoint_and_hand_over(
+        aggregates_table, context, job_id, counters, cursor, throttle_restarts + 1, token,
+        **jobs.scope_option(scope),
+    )
 
 
 def _checkpoint_and_hand_over(

@@ -23,7 +23,7 @@
  * it, plugins/_shared (agentcore_browser logs through it) and lambda/shared; the ingestion layer carries
  * websocket-client. Resources are created on the stack itself (logical ids `DesignCapture*`).
  */
-import { MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
+import { MODEL_CHECK_PARTITION, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -103,7 +103,9 @@ function designCaptureRole(stack: cdk.Stack, props: DesignCaptureProps): iam.Rol
     actions: ['dynamodb:GetItem'],
     resources: [aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-      DESIGN_SYSTEM_PARTITION, WORKSPACE_DESIGN_SYSTEM_PARTITION, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] } },
+      DESIGN_SYSTEM_PARTITION, WORKSPACE_DESIGN_SYSTEM_PARTITION, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION,
+      // (the model check, read with the model settings: lambda/shared/model_config.py)
+      MODEL_CHECK_PARTITION] } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'RecordDesignReferenceOutcome',

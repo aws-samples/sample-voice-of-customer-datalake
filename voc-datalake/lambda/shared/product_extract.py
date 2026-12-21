@@ -61,7 +61,12 @@ from shared.jobs import JobContext
 from shared.library_extract import PAGE_BREAK, format_of
 from shared.logging import logger
 from shared.memory_store import parse_json_object
-from shared.model_config import PRODUCT_EXTRACT_SURFACE, fallback_chain, get_active_model_id, refusal_fallback
+from shared.model_config import (
+    PRODUCT_EXTRACT_SURFACE,
+    fallback_chain,
+    refusal_fallback,
+    resolved_model_id,
+)
 from shared.product_extract_model import (
     FINISH_RESERVE_SECONDS,
     MODEL_BUDGET_SECONDS,
@@ -517,16 +522,23 @@ def _ask(ctx: JobContext, clients: Clients, call: ExtractCall, models: tuple[str
         raise ExtractFailed(TIMED_OUT, code='timed_out') from error
 
 
+def _requested_and_chain() -> tuple[str, tuple[str, ...]]:
+    """The model the extract asks for (its pick: the resolved one when the model check moved it, as converse names it)
+    and its walk from it, which counts a fall the check forced and is refused with nothing usable."""
+    requested = resolved_model_id(PRODUCT_EXTRACT_SURFACE)
+    return requested, fallback_chain(requested, PRODUCT_EXTRACT_SURFACE)
+
+
 def _answer(ctx: JobContext, clients: Clients, call: ExtractCall) -> tuple[ModelAnswer, str]:
     """The model's answer and the model asked for (the answer names the one that answered: Sonnet 5 after a
     refusal, or a capacity fallback)."""
-    requested = get_active_model_id(PRODUCT_EXTRACT_SURFACE)
     budget = _budget_seconds(ctx)
     if budget < 60:
         raise ExtractFailed(TIMED_OUT, code='timed_out')
     deadline = clients.clock() + budget
     ctx.update_progress(30, 'thinking')
-    answer = _ask(ctx, clients, call, fallback_chain(requested, PRODUCT_EXTRACT_SURFACE), deadline)
+    requested, chain = _requested_and_chain()
+    answer = _ask(ctx, clients, call, chain, deadline)
     if answer.refusal is not None:
         logger.warning('The product extract was declined', extra={
             'model_id': answer.model_id, 'category': answer.refusal.category})
