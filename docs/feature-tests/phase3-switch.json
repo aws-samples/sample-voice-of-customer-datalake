@@ -369133,8 +369133,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_a_stopped_scraper_reads_on_from_its_place_and_its_pass_then_ends",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-a203e5c50f57.md",
           "rejections": [],
           "judged": {
@@ -369147,21 +369147,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
-              "own": "400e40864081f68c2d118e1915f339a913598da3ac9223de4a394ac742284c89",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "own": "85f91fd318a4b8c4b85d3df71185414672282e05698389b7f2a5438b419875f2",
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369170,8 +369170,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_a_resumed_pass_the_time_cuts_again_moves_its_place_on",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-b011af62d827.md",
           "rejections": [],
           "judged": {
@@ -369184,21 +369184,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "a3b208d8114750d0a148b8c7eb2e41b064fc4fad8b8b071d471d88dc661340f4",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369207,8 +369207,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_its_row_says_how_many_pages_are_left_and_where_the_next_run_resumes",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-fda7c8bb81b1.md",
           "rejections": [],
           "judged": {
@@ -369221,21 +369221,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "cff10d303121519bda4c72f9deaa949f0a645bc3b971e21faf4997e6c835d856",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369244,8 +369244,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_a_scraper_of_one_page_reads_no_place",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-511b9c367a19.md",
           "rejections": [],
           "judged": {
@@ -369258,21 +369258,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "579d7c15d7f600e47cf66794d79a0bb159ec7a30dbd4f0d43c8085965a3531f1",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369281,8 +369281,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_a_place_that_no_longer_reads_as_one_starts_at_page_1[not json]",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-737ed0338867.md",
           "rejections": [],
           "judged": {
@@ -369295,21 +369295,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "51c6a845cd3aac6b0609db25bc37f7d6e9243ed969bd3a2eeeffa4a36ed482d4",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369318,8 +369318,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_a_scraper_with_no_place_writes_none",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-89fc431a1b67.md",
           "rejections": [],
           "judged": {
@@ -369332,21 +369332,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "adc5174f4b916b26bc797063591f251320ea02d165c5813b6f384f077492cc77",
-              "module": "5a0d380809b11e73e154c83feffc205c364198172af9e14a5ba43aa8c9d6206d"
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369355,8 +369355,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_the_longest_waiting_run_first",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-a0a55ec01406.md",
           "rejections": [],
           "judged": {
@@ -369369,21 +369369,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "e592e406a420aafd028a66f6a4bb78ae4540a1643d1bc2204fe180a958a32193",
-              "module": "a3cd73ec9e25aba86be52e1c5cc6950928de24c21d75f8050572557726f40266"
+              "module": "6b5bf68095f067622a26bb32e29aca0f0bdae454bab953422fc75e8f9dc3cf9e"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369392,8 +369392,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_two_are_put_in_order_too",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-84485fbb2669.md",
           "rejections": [],
           "judged": {
@@ -369406,21 +369406,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "9181b756fe642c920dc0f445c52f8aa2e0cf5fb6be4f0564e651b0b6d47fdcda",
-              "module": "a3cd73ec9e25aba86be52e1c5cc6950928de24c21d75f8050572557726f40266"
+              "module": "6b5bf68095f067622a26bb32e29aca0f0bdae454bab953422fc75e8f9dc3cf9e"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369429,8 +369429,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_equal_ones_keep_their_config_order",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-70672f4e8b6b.md",
           "rejections": [],
           "judged": {
@@ -369443,21 +369443,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "c94d5b0889cf0510a4a4daab117388f7140068040081d51862971e2444309d6d",
-              "module": "a3cd73ec9e25aba86be52e1c5cc6950928de24c21d75f8050572557726f40266"
+              "module": "6b5bf68095f067622a26bb32e29aca0f0bdae454bab953422fc75e8f9dc3cf9e"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369466,8 +369466,8 @@
           "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_a_manual_run_of_one_scraper_runs_it_alone",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "b6b7a0f00b19d336c160b010e841f1ba036c5021c6e2e8c3ace0dda687126933",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
           "verdict": "docs/test-verdicts/7.626.00/pytest-e13afa288bf3.md",
           "rejections": [],
           "judged": {
@@ -369480,21 +369480,21 @@
               "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
               "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
               "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
-              "voc-datalake/plugins/webscraper/ingestor/handler.py": "d234605099025efdf507facf0e020a5c6017b7bcd1d20b418f8f3193f54f2f49",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
               "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
               "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
               "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
             },
             "test": {
               "own": "e0a8f8e22098cfbf5a3cb3993a6b4a377b2da97361597326daef99ca2464bc3d",
-              "module": "a3cd73ec9e25aba86be52e1c5cc6950928de24c21d75f8050572557726f40266"
+              "module": "6b5bf68095f067622a26bb32e29aca0f0bdae454bab953422fc75e8f9dc3cf9e"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
-              "item.exemption": "d8a211dad63d37f09ab4197c020bb7f1f5bfa97d46236fa36227af5862a50d89",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
               "docs/test-verdicts/7.626.00/decision.md": null,
-              "docs/test-verdicts/7.626.00/exemption.md": null
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
             }
           }
         },
@@ -369503,8 +369503,8 @@
           "node": "voc-datalake/lambda/api/test/test_failed_translation_readers.py::test_a_view_ranks_it_on_its_original_text",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "187439b2aa54407cc904283b9460dca512157dea6dadc3191e7459605f50ba81",
+          "accepted_at": "4adc07031",
+          "digest": "ff16a530d971aba25657d5fd93677a3c3de2babc37044caf8cbbf0e70cd2765f",
           "verdict": "docs/test-verdicts/7.626.00/pytest-a16f05fe60d4.md",
           "rejections": [],
           "judged": {
@@ -369535,7 +369535,7 @@
             },
             "test": {
               "own": "43f6070c21a9ac721eb1f5971dc017639cf86a06d4895c6eb671a2abe5754cdc",
-              "module": "379374be9565addc23781de4f6d554f2d74b4f4c865985dc841090810deca5d3"
+              "module": "e73d1d8ea5100dde3976031d02949bae494a691fa552bd990c48d12118139a60"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
@@ -369551,8 +369551,8 @@
           "node": "voc-datalake/lambda/api/test/test_failed_translation_readers.py::test_the_search_finds_it_by_its_original_text",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "187439b2aa54407cc904283b9460dca512157dea6dadc3191e7459605f50ba81",
+          "accepted_at": "4adc07031",
+          "digest": "ff16a530d971aba25657d5fd93677a3c3de2babc37044caf8cbbf0e70cd2765f",
           "verdict": "docs/test-verdicts/7.626.00/pytest-1a7282a14c03.md",
           "rejections": [],
           "judged": {
@@ -369583,7 +369583,7 @@
             },
             "test": {
               "own": "16952986ee59b47417e914dd2b4ff2ddaa4df56cddbf71833d880658da020ebe",
-              "module": "379374be9565addc23781de4f6d554f2d74b4f4c865985dc841090810deca5d3"
+              "module": "e73d1d8ea5100dde3976031d02949bae494a691fa552bd990c48d12118139a60"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
@@ -369599,8 +369599,8 @@
           "node": "voc-datalake/lambda/api/test/test_failed_translation_readers.py::test_the_export_writes_it_whole_without_the_key",
           "written_by": "voc-mp-d",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "70aceb5cd",
-          "digest": "187439b2aa54407cc904283b9460dca512157dea6dadc3191e7459605f50ba81",
+          "accepted_at": "4adc07031",
+          "digest": "ff16a530d971aba25657d5fd93677a3c3de2babc37044caf8cbbf0e70cd2765f",
           "verdict": "docs/test-verdicts/7.626.00/pytest-028fe23b68b3.md",
           "rejections": [],
           "judged": {
@@ -369631,7 +369631,7 @@
             },
             "test": {
               "own": "68b50eb5e24ace88f0b706ed0e4df4c591de10f4bb73499f559888c2778693af",
-              "module": "379374be9565addc23781de4f6d554f2d74b4f4c865985dc841090810deca5d3"
+              "module": "e73d1d8ea5100dde3976031d02949bae494a691fa552bd990c48d12118139a60"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
@@ -370262,6 +370262,43 @@
             "test": {
               "own": "8e88bf12c768c9274124c57de187ae84ba1901ac4c332b51188e3119e5b78fd2",
               "module": "d9e38c7c198e505a2f98ed9210d8775f0b0badbe373775489c5aa9f79363bc37"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "c623b1e9deb295e028082efdb808dd695cd82d307d88e49b5ba47803bdf09d17",
+              "item.exemption": "06585f3685c9a872a574625ecfc5c58018f51febc5d5717f779b10de73dcae27",
+              "docs/test-verdicts/7.626.00/decision.md": null,
+              "docs/test-verdicts/7.626.00/exemption.md": "646997806183065e2b8be25f22ccf19b940de635923898e57f0819cb49b5d8df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestThePlace::test_where_a_pass_resumed_is_logged_and_never_stored_in_its_row",
+          "written_by": "voc-mp-d",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "4adc07031",
+          "digest": "e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc",
+          "verdict": "docs/test-verdicts/7.626.00/pytest-01c8269dd061.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/plugins/_shared/__init__.py": "9a0037abf657a5d32344e93ab4bab0b66e188468cd1b348f7aa008e91f1d9463",
+              "voc-datalake/plugins/_shared/base_ingestor.py": "d61b8afb0f1a1ede2b118cafe6d5c86e405400b6ba8fe8a471e72248a92bfd2b",
+              "voc-datalake/plugins/_shared/plugin_secrets.py": "53915fe8c04ed3fb99795f4aa796fbfe38cc1f447be2222c07a1c7348c374559",
+              "voc-datalake/plugins/_shared/test/ingestor_fixtures.py": "00c5562f0b5c02c8f529a088acf9d136a1ce4a75c756ef6fbea7b193cf8d21bd",
+              "voc-datalake/plugins/_shared/test/scoped_secret.py": "98f9857172084e61fa7d56b623a7f38d9c8fbb52ef7c9f86df35181c8eff7b7b",
+              "voc-datalake/plugins/_shared/test/workspace_fixtures.py": "82dce653eb08b6d907989dd82cbc218f904a6052aa981853ce794e98385378fd",
+              "voc-datalake/plugins/conftest.py": "7dc8bae6c59cf5515be483538881bd48df9b8b306cdedba034a85908995edc05",
+              "voc-datalake/plugins/webscraper/ingestor/handler.py": "54bf3deac37cd2b9eaafb22d4d4f6177bcd063721d5f541ca0fec2ad5560524b",
+              "voc-datalake/plugins/webscraper/ingestor/test_webscraper_time_limit.py": "1cfa9dad76c8ad8533d2b547f80575bdedf52c437b45739764ab7c8352c3fa1d",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "a6bb81c3137d61541d9f8da23ab4bb62f33c0265143aa6c57af7642c31b1f7e6"
+            },
+            "test": {
+              "own": "ccd39a591a1e6fa3f9596273168966866d7f10f116a64f5798b7bd0239a96ea6",
+              "module": "c2a69ba199dc1590d6a1edee00c5467f0cc00758924c3ea903e2686e21f9346b"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",

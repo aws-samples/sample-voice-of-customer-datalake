@@ -25,6 +25,7 @@ class Runs:
         self.configs = configs
         self.store: dict[str, str] = {}
         self.rows: dict[str, dict] = {}
+        self.logged: list[str] = []
 
     def run(self, seconds: float = 300, *, execution_id: str | None = 'run-1', target: str | None = None) -> list[str]:
         """One run's items (their urls), its rows in ``rows`` and its watermarks in ``store``."""
@@ -37,6 +38,7 @@ class Runs:
         ingestor.secrets = {'configs': json.dumps(self.configs)}
         ingestor.scraper_configs = ingestor._load_scraper_configs()
         self.rows = {}
+        self.logged = []
 
         def page(_config, url):
             clock.now += clock.page_seconds
@@ -48,7 +50,8 @@ class Runs:
         with patch.object(handler, 'time', clock), patch.object(handler, '_clock', clock.monotonic), \
                 patch.object(ingestor, '_scrape_page', page), patch.object(ingestor, '_update_run_status', row), \
                 patch.object(ingestor, 'get_watermark', lambda key, default=None: self.store.get(key, default)), \
-                patch.object(ingestor, 'set_watermark', self.store.__setitem__):
+                patch.object(ingestor, 'set_watermark', self.store.__setitem__), \
+                patch.object(handler.logger, 'info', lambda message, *_a, **_k: self.logged.append(message)):
             return [item['id'] for item in ingestor.fetch_new_items()]
 
 
@@ -62,9 +65,17 @@ class TestThePlace:
         first = runs.run()
         cursor = json.loads(runs.store[CURSOR])
         second = runs.run()
-        resumed = runs.rows['a']['resumed_at_page']
-        assert (pages_of(first), cursor['index'], pages_of(second), runs.store[CURSOR], resumed) == (
-            list(range(11)), 11, list(range(11, 20)), '', 12)
+        assert (pages_of(first), cursor['index'], pages_of(second), runs.store[CURSOR]) == (
+            list(range(11)), 11, list(range(11, 20)), '')
+
+    def test_where_a_pass_resumed_is_logged_and_never_stored_in_its_row(self):
+        # (voc-lead 20:26: a key no reader returns is not stored; the run's log says it)
+        runs = Runs([scraper('a', 20)])
+        runs.run()
+        runs.run()
+        resumed = [line for line in runs.logged if 'resumes at page' in line]
+        assert (resumed, 'resumed_at_page' in runs.rows['a'], runs.rows['a']['status']) == (
+            ['Scraper a resumes at page 12 of 20'], False, 'completed')
 
     def test_a_resumed_pass_the_time_cuts_again_moves_its_place_on(self):
         # (voc-lead's pin: never back to page 1)

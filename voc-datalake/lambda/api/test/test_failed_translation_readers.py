@@ -3,8 +3,8 @@ translation stores no copy). One pin per kind on such an item: a view (the Simil
 export (the workspace export writes the item whole, the key absent)."""
 from unittest.mock import MagicMock
 
-from api.metrics_handler import _matches_query
 from jobs.workspace_export.entities import Source
+from metrics_handler import _matches_query
 from shared.feedback_similarity import item_tokens, tokens
 from shared.ws_repo import WorkspaceScope
 

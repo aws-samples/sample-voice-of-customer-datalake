@@ -575,7 +575,6 @@ class WebScraperIngestor(BaseIngestor):
                 'pages_scraped': read.pages,
                 'items_found': read.items,
                 'errors': errors,
-                **({'resumed_at_page': start + 1} if start else {}),
             })
 
             metrics.add_metric(name=f"Scraper_{scraper_id}_Items", unit="Count", value=read.items)

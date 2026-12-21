@@ -1,12 +1,12 @@
 ---
 item: 7.626.00
 test: voc-datalake/lambda/api/test/test_failed_translation_readers.py::test_a_view_ranks_it_on_its_original_text
-digest: 187439b2aa54407cc904283b9460dca512157dea6dadc3191e7459605f50ba81
+digest: ff16a530d971aba25657d5fd93677a3c3de2babc37044caf8cbbf0e70cd2765f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 70aceb5cd
-tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
+sha: 4adc07031
+tree: 63fc24b3ccda345f543cbdb534ab3fe29ec0c7f4
 checks:
   tests_item: true
   real_path: true
@@ -57,11 +57,11 @@ E   AssertionError: assert frozenset({'l...t', 'parcel'}) == frozenset({'k...cel
 E     
 E     Extra items in the right set:
 E     'spät'
-E     'lieferung'
 E     'kam'
+E     'lieferung'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_failed_translation_readers.py::test_a_view_ranks_it_on_its_original_text
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `feedback_similarity.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_failed_translation_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_failed_translation_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_failed_translation_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,5 @@ voc-datalake/lambda/api/test/test_failed_translation_readers.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.626.00's (voc-mp-d's outlier fix, its readers; voc-lead 12-21 18:58) at 70aceb5cd with 7.626.00's working tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 4adc07031, tree 63fc24b3): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 4adc07031, tree 63fc24b3): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
