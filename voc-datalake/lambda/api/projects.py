@@ -2924,7 +2924,8 @@ def _record_avatar(item: dict, avatar_result: dict) -> None:
     item['avatar_prompt'] = avatar_result.get('avatar_prompt')
     failure = avatar_result.get('failure')
     if not item['avatar_url'] and (failure or {}).get('reason') != 'disabled':
-        # (7.627.00: the persona says its avatar could not be made and offers Regenerate; avatars switched off is a
+        # (7.627.00: a persona left without its avatar is marked here and in _attach_avatars' two failure branches,
+        # 7.627.00 (2), so it says its avatar could not be made and offers Regenerate; avatars switched off is a
         # setting, not a failure)
         item['avatar_failed'] = True
     if item['avatar_url']:

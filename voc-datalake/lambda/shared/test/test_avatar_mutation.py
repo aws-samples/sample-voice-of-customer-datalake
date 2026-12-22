@@ -104,7 +104,7 @@ class TestImageModelClientConfiguration:
         assert call.args == ('bedrock-runtime',)
         assert call.kwargs['region_name'] == 'us-west-2'
         assert config.max_pool_connections == 16 == IMAGE_CLIENT_POOL_CONNECTIONS
-        assert config.retries == {'mode': 'standard', 'max_attempts': 3}
+        assert config.retries == {'mode': 'standard', 'total_max_attempts': 3}
         assert IMAGE_CLIENT_MAX_ATTEMPTS == 3
         assert config.read_timeout == 120 == IMAGE_CLIENT_READ_TIMEOUT
         assert config.connect_timeout == 10 == IMAGE_CLIENT_CONNECT_TIMEOUT

@@ -1,12 +1,12 @@
 ---
 item: 7.627.00
 test: voc-datalake/lambda/shared/test/test_avatar_transient_retries.py::test_a_first_model_error_then_success_gives_an_avatar
-digest: 022c8162f81195fe95b0a599e16b7b479e0fe7b459cd8d011d40ba646aa12066
+digest: cd0d0f9f19a76a121f7036c9d8046fb3df889ce24ad6335483a19f56c4033337
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 30e8fe5f7
-tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
+sha: f4406ff99
+tree: 4834896f7203d6b0a305b53bf3974337d20e1c33
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-'ModelErrorException' made 'voc-eval' (line 138).
+ModelErrorException leaves the codes the avatar loop tries again (the verdict's break, placed again on the set 7.628.00 rewrote as one line).
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/avatar.py b/voc-datalake/lambda/shared/avatar.py
 --- a/voc-datalake/lambda/shared/avatar.py
 +++ b/voc-datalake/lambda/shared/avatar.py
-@@ -135,7 +135,7 @@
- # botocore's `standard` mode retries throttling and connection errors, never these model answers, so one bad answer
- # left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff between.
- TRANSIENT_IMAGE_ERRORS: Final = frozenset({
--    'ModelErrorException', 'ModelNotReadyException', 'ModelTimeoutException', 'ServiceUnavailableException',
-+    'voc-eval', 'ModelNotReadyException', 'ModelTimeoutException', 'ServiceUnavailableException',
-     'InternalServerException', 'ThrottlingException',
- })
+@@ -136,7 +136,7 @@
+ # and ModelNotReadyException (modeled retryable) itself, IMAGE_CLIENT_MAX_ATTEMPTS in all, but never these two, so one
+ # bad answer left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff
+ # between; only these, so no call is retried in both layers (7.628.00: up to 9 calls under throttling before).
+-TRANSIENT_IMAGE_ERRORS: Final = frozenset({'ModelErrorException', 'ModelTimeoutException'})
++TRANSIENT_IMAGE_ERRORS: Final = frozenset({'voc-eval', 'ModelTimeoutException'})
  IMAGE_MODEL_TRIES: Final = 3
+ IMAGE_MODEL_BACKOFF_SECONDS: Final = (2.0, 4.0)
+ #: The wait between tries (``time.sleep``; bound here for the tests).
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/avatar.py b/voc-datalake/lambda/shared/a
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_avatar_transient_retries.py F       [100%]
-voc-datalake/lambda/shared/test/test_avatar_transient_retries.py:45: in test_a_first_model_error_then_success_gives_an_avatar
+voc-datalake/lambda/shared/test/test_avatar_transient_retries.py:50: in test_a_first_model_error_then_success_gives_an_avatar
 E   assert (False, 1, []) == (True, 2, [2.0])
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_avatar_transient_retries.py::test_a_first_model_error_then_success_gives_an_avatar
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `avatar.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_avatar_transient_retries.py .       [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_avatar_transient_retries.py .       [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_avatar_transient_retries.py .       [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_avatar_transient_retries.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.627.00's (voc-mp-d's items 1 and 3 and the avatars; voc-lead 12-21 21:34) at 30e8fe5f7 with 7.627.00's working tree.
+- Recorded again by voc-eval/248 at f4406ff99 for 7.628.00 (its one-retry-layer fix rewrote TRANSIENT_IMAGE_ERRORS), the verdict's break placed again.

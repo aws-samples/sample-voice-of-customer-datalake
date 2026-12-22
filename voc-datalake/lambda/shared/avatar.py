@@ -125,19 +125,18 @@ IMAGE_CLIENT_POOL_CONNECTIONS = 16
 # Retries: botocore's default is the `legacy` mode, which does not back off on
 # throttling. A 10-wide fan-out against on-demand image-model quota makes
 # ThrottlingException the expected failure, and `standard` is what turns it into a retry
-# instead of an avatar that silently comes back empty.
+# instead of an avatar that silently comes back empty. The calls in all, the first one included
+# (`total_max_attempts`; `max_attempts` counts only the retries: 4 calls, 7.628.00).
 IMAGE_CLIENT_MAX_ATTEMPTS = 3
 IMAGE_CLIENT_READ_TIMEOUT = 120
 IMAGE_CLIENT_CONNECT_TIMEOUT = 10
 
-# The image model's own errors worth another try (7.627.00): its 424 when it failed on the request
-# (ModelErrorException), a model not ready or timed out, a 5xx, and throttling past the client's own retries.
-# botocore's `standard` mode retries throttling and connection errors, never these model answers, so one bad answer
-# left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff between.
-TRANSIENT_IMAGE_ERRORS: Final = frozenset({
-    'ModelErrorException', 'ModelNotReadyException', 'ModelTimeoutException', 'ServiceUnavailableException',
-    'InternalServerException', 'ThrottlingException',
-})
+# The image model's own answers worth another try (7.627.00): its 424 when it failed on the request
+# (ModelErrorException) and its 408 (ModelTimeoutException). The client's `standard` mode retries throttling, the 5xx
+# and ModelNotReadyException (modeled retryable) itself, IMAGE_CLIENT_MAX_ATTEMPTS in all, but never these two, so one
+# bad answer left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff
+# between; only these, so no call is retried in both layers (7.628.00: up to 12 calls under throttling before).
+TRANSIENT_IMAGE_ERRORS: Final = frozenset({'ModelErrorException', 'ModelTimeoutException'})
 IMAGE_MODEL_TRIES: Final = 3
 IMAGE_MODEL_BACKOFF_SECONDS: Final = (2.0, 4.0)
 #: The wait between tries (``time.sleep``; bound here for the tests).
@@ -169,7 +168,7 @@ def get_image_model_client(region: str) -> BedrockRuntimeClient:
                     region_name=region,
                     config=Config(
                         max_pool_connections=IMAGE_CLIENT_POOL_CONNECTIONS,
-                        retries={'mode': 'standard', 'max_attempts': IMAGE_CLIENT_MAX_ATTEMPTS},
+                        retries={'mode': 'standard', 'total_max_attempts': IMAGE_CLIENT_MAX_ATTEMPTS},
                         read_timeout=IMAGE_CLIENT_READ_TIMEOUT,
                         connect_timeout=IMAGE_CLIENT_CONNECT_TIMEOUT,
                     ),

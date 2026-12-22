@@ -1,6 +1,6 @@
 """A persona whose avatar could not be made says so (7.627.00, the owner's item 1): its generation stores
 ``avatar_failed``, never when avatars are switched off (a setting), also when its worker cannot start or raises
-(7.628.00), and a regenerate that succeeds removes it from the stored persona."""
+(7.627.00 (2)), and a regenerate that succeeds removes it from the stored persona."""
 from collections.abc import Iterator
 from typing import Any, Self
 from unittest.mock import patch

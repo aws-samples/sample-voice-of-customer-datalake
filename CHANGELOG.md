@@ -18,6 +18,28 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.628.00] - 2026-12-22
+
+7.627.00 (2)'s Known gap closed: an avatar call is retried in one layer only. That gap said "up to 9 calls"; the
+measure on the real client says 12.
+
+### Fixed (an avatar call is retried once over, not twice)
+
+- **Each passing error of the image model is retried in one layer** (`lambda/shared/avatar.py`, found by 7.627.00
+  (2)'s release review). The image client retried throttling, the 500 and 503 and `ModelNotReadyException` itself
+  (botocore's `max_attempts: 3` counts the retries after the first call: 4 calls), and the avatar's own retry tried the
+  same four 3 times each: under throttling, one avatar made 12 calls. Now the client makes at most 3 calls in all
+  (`total_max_attempts`, which counts the first), and the avatar's retry keeps only the two answers the client never
+  retries, `ModelErrorException` (424) and `ModelTimeoutException` (408), each still tried 3 times with the 2 s and
+  4 s waits. Each of the six is sent at most 3 times.
+- **Tests:** `test_avatar_transient_retries.py` `test_a_transient_error_is_sent_at_most_three_times_in_all`, one case
+  per code (429, 429, 500, 503, 424, 408), counting the requests the real client sends (every request answered in the
+  test, no network): the four client-retried codes sent 12 before the fix. `test_avatar_mutation.py` pins the client's
+  retry config. `test_each_transient_error_is_tried_again` now lists only the loop's two codes.
+
+Tenets touched by 7.628.00: tenet 6 (an avatar asks the model no more than it needs; pay per use, no call repeated
+in two layers). 7 untouched (no new resource).
+
 ## [7.627.00] - 2026-12-21
 
 The owner's items: a persona's avatar retries and says when it could not be made, and the document editor opens as
