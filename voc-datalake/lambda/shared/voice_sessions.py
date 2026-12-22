@@ -67,7 +67,7 @@ from botocore.auth import SigV4QueryAuth
 from botocore.awsrequest import AWSRequest
 from botocore.exceptions import ClientError
 
-from shared import persona_grounding, product_sources
+from shared import model_config, model_pick, persona_grounding, product_sources
 from shared.aws import Counter, count_once, get_agentcore_client, is_conditional_check_failure
 from shared.category_access import CategoryScope
 from shared.company_personas import is_company_container
@@ -82,6 +82,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.logging import logger
+from shared.persona_gender import persona_gender
 from shared.project_access import Caller
 from shared.project_keys import project_pk
 from shared.project_writes import project_meta_key
@@ -108,9 +109,13 @@ VOICES: Final[Mapping[str, str]] = {
     'tina': 'feminine', 'lennart': 'masculine', 'lupe': 'feminine', 'carlos': 'masculine', 'carolina': 'feminine',
     'leo': 'masculine',
 }
-#: The deterministic default: the two voices that speak every supported language, by a hash of the persona's id,
-#: never by its name, picture or anything that could stereotype.
+#: The deterministic default: the two voices that speak every supported language, by the gender the persona was
+#: generated with (7.627.00, shared/persona_gender.py), never one guessed from its name; with none (a persona generated
+#: before, "nonbinary", the product interviewer), by a hash of the id.
 DEFAULT_VOICE_PAIR: Final = ('tiffany', 'matthew')
+GENDER_VOICES: Final[Mapping[str, str]] = {'female': 'tiffany', 'male': 'matthew'}
+#: The surface whose model picks a persona turn's citations after it (7.627.00, the relay's turn-citations.ts).
+CITE_SURFACE: Final = 'utility'
 #: Our UI locales the model speaks, and those it does not (protocol.ts VOICE_LANGUAGES).
 VOICE_LANGUAGES: Final = ('en', 'de', 'es', 'fr', 'pt')
 UNSUPPORTED_LANGUAGES: Final = ('ja', 'ko', 'pl', 'zh')
@@ -234,9 +239,28 @@ def default_voice(owner_id: str) -> str:
 
 
 def persona_voice(persona: Mapping[str, Any]) -> str:
-    """The voice a persona speaks with: its chosen one, else its default."""
+    """The voice a persona speaks with: its chosen one; else the one its stated gender takes (7.627.00); else its
+    default."""
     chosen = persona.get('voice_id')
-    return chosen if isinstance(chosen, str) and chosen in VOICES else default_voice(str(persona.get('persona_id')))
+    if isinstance(chosen, str) and chosen in VOICES:
+        return chosen
+    gender = persona_gender(persona.get('gender'))
+    if gender in GENDER_VOICES:
+        return GENDER_VOICES[gender]
+    return default_voice(str(persona.get('persona_id')))
+
+
+def cite_model() -> str | None:
+    """The model a persona session's turns are cited with (7.627.00): the utility surface's, walked through the model
+    check as a run's start does; None when no model passes, or the check cannot be read (logged): the session then
+    shows no citations, never an error."""
+    try:
+        return model_config.fallback_chain(model_config.resolved_model_id(CITE_SURFACE), CITE_SURFACE)[0]
+    except model_pick.NoModelAvailable:
+        return None
+    except Exception:
+        logger.exception('The citation model could not be picked: this voice session shows no citations')
+        return None
 
 
 def languages() -> dict[str, list[str]]:
@@ -615,9 +639,11 @@ def _subject_input(stores: Stores, project_id: str, persona: Mapping[str, Any] |
     if persona is None:
         return {'kind': start.talks_to.kind,
                 **product_interview(stores.projects, project_id, start.questions, workspace=workspace)}
+    cited_with = cite_model()
     return {
         'kind': PERSONA_INTERVIEW, 'persona': {name: persona[name] for name in PROFILE_FIELDS if name in persona},
         'evidence': _evidence(stores, project_id, persona, category_scope, workspace=workspace),
+        **({} if cited_with is None else {'cite_model_id': cited_with}),
     }
 
 

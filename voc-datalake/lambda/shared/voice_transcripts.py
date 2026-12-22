@@ -240,14 +240,15 @@ def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: 
     project_id = str(row['project_id'])
     summary, quotes = _summary(turns, persona_name, summarize)
     cited = list(dict.fromkeys(one for turn in turns for one in turn.feedback_ids))
-    started = str(row.get('connected_at') or row.get('created_at') or '')
 
     def build(doc_id: str) -> dict[str, Any]:
         now = stores.now().isoformat()
         return {
             **document_keys(project_id, f'DOC#{doc_id}', now, workspace=workspace), 'document_id': doc_id,
             'document_type': PERSONA_INTERVIEW_TYPE, 'synthetic': True,
-            'title': f'Interview with {persona_name or "a persona"}'[:200] + (f' ({started[:10]})' if started else ''),
+            # (7.627.00) No date in the title: the document card's row shows the date already, and the ordinal tells
+            # one persona's interviews apart.
+            'title': f'Interview with {persona_name or "a persona"}'[:200],
             'content': content_markdown(persona_name, turns, summary, quotes),
             'derivation': {
                 'kind': PERSONA_INTERVIEW_TYPE, 'persona_ids': [str(row['persona_id'])],

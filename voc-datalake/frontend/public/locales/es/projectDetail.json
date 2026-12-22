@@ -63,7 +63,10 @@
       "newBlank": "En blanco",
       "newBlankHint": "Un {{type}} vacío con su esquema: usted le pone nombre y lo escribe en la página.",
       "newWizard": "Con el asistente",
-      "newWizardHint": "Elija primero la evidencia y responda a las preguntas guiadas."
+      "newWizardHint": "Elija primero la evidencia y responda a las preguntas guiadas.",
+      "newBuild": "Crear un prototipo",
+      "newBuildHint": "Elige a partir de qué se crea; luego se crea en segundo plano.",
+      "newBlankDocumentHint": "Un documento vacío: le pones nombre y lo escribes en la página."
     },
     "noDocuments": "Sin documentos",
     "ordinal": "{{ordinal}} de {{total, number}}",
@@ -187,6 +190,16 @@
         },
         "incorporationResultNoVersion": "Aplicado: {{marked}}, {{replied}}."
       },
+      "menu": "Prototipo",
+      "actionsLabel": "Acciones del prototipo",
+      "menubarLabel": "Menús del prototipo",
+      "toolbarLabel": "Herramientas del prototipo",
+      "assistantHint": "Abre el asistente para proponer un borrador de este prototipo.",
+      "openNewTabHint": "Abre el prototipo por sí solo, en una pestaña nueva.",
+      "downloadHtmlHint": "Guarda el prototipo como un archivo HTML.",
+      "pinsHint": "Lo que los evaluadores marcaron en esta versión, junto a la vista previa.",
+      "walkthroughHint": "Edita los pasos del recorrido, junto a la vista previa.",
+      "showWalkthroughHint": "Reproduce el recorrido en la vista previa desde su primer paso.",
       "assistant": {
         "button": "Editar con el asistente",
         "prompt": "Cambia este prototipo: "
@@ -421,7 +434,7 @@
     "occupationPlaceholder": "Gerente de producto",
     "voice": "Voz al hablar con esta persona",
     "voiceDefault": "Predeterminada (elegida para esta persona)",
-    "voiceHelp": "Nunca se elige por el nombre ni el origen de la persona. Tiffany y Matthew hablan todos los idiomas admitidos; las demás voces, solo el suyo.",
+    "voiceHelp": "La voz predeterminada sigue el género con el que se generó la persona, nunca uno deducido de su nombre. Tiffany y Matthew hablan todos los idiomas admitidos; las demás voces, el suyo propio.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "femenina",
     "voiceMasculine": "masculina",
@@ -466,6 +479,8 @@
     "regenerateAvatarConfirmMessage": "La IA dibuja una imagen nueva para esta persona y reemplaza la actual. Tarda unos segundos.",
     "regeneratingAvatar": "Generando un avatar nuevo…",
     "regenerateAvatarFailed": "No se pudo regenerar el avatar. Inténtalo de nuevo.",
+    "avatarNotMade": "No se pudo crear el avatar.",
+    "avatarNotMadeRetry": "Regenerar",
     "notesCount_many": "{{count, number}} notas",
     "promote": {
       "button": "Pasar a la empresa",

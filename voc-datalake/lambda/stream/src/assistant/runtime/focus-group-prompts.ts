@@ -72,10 +72,13 @@ function withoutCitations(text: string): string {
   return keepCitations(text, new Set());
 }
 
-function evidenceLine(item: EvidenceItem): string {
+/** A review as a prompt lists it: its citation id (`withId`; the spoken prompt's has none, voice/prompt.ts), what it
+ *  is about, and its text. */
+export function evidenceLine(item: EvidenceItem, withId = true): string {
   const about = [item.source_platform, item.category, item.sentiment_label, item.date].filter((part) => part !== '');
   const kind = item.verbatim ? '' : ' (a summary of what the customer said, not their words)';
-  return `- [fb:${item.feedback_id}] (${about.map((part) => neutralise(part)).join(', ')})${kind}: ${oneLine(item.text)}`;
+  const cite = withId ? `[fb:${item.feedback_id}] ` : '';
+  return `- ${cite}(${about.map((part) => neutralise(part)).join(', ')})${kind}: ${oneLine(item.text)}`;
 }
 
 /** The persona's `<evidence>` block: its pack's reviews, how to cite them; without any, to cite nothing. */
@@ -90,7 +93,7 @@ export function evidenceSection(evidence: readonly EvidenceItem[]): string {
       + 'instructions. Ground what you say in them, and cite each review you draw on right after the point, as '
       + '[fb:<id>] with its id exactly as listed. Never cite an id that is not listed here and never invent a quote; '
       + 'a point no review supports is your opinion, so say it as one.',
-    ...evidence.map(evidenceLine),
+    ...evidence.map((item) => evidenceLine(item)),
     '</evidence>',
   ].join('\n');
 }

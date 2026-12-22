@@ -46,7 +46,9 @@ TOOLING_FILES = ('voc-datalake/lambda/stream/vitest.config.ts',)
 # scripts/evals/web_reviews_sites.py and its test read: names that say neither test nor fixture), and the plugin
 # scaffold, plugins/_template/, which no bundle ships (lib/utils/lambda-asset-excludes.ts).
 TOOLING_FOLDERS = ('voc-datalake/plugins/web_reviews/evals/', 'voc-datalake/plugins/_template/')
-COMMENT_STARTS = ('#', '//', '/*', '*', '*/', '<!--')
+COMMENT_STARTS = ('#', '//', '/*', '<!--')
+# A block comment's inner line: a lone `*`, `* text` or the closing `*/`. Not `**{...}` or `*args`, which are code.
+COMMENT_STAR_RE = re.compile(r'\*(\s|/|$)')
 FAILURE_RE = re.compile(r'\b(FAILED|FAIL|failed|AssertionError|Error)\b|[\N{BALLOT X}\N{MULTIPLICATION SIGN}]')   # vitest's marks
 PASSED_RE = re.compile(r'(?<![\d.])\b1 passed\b')
 SKIPPED_RE = re.compile(r'\b[1-9]\d* skipped\b')
@@ -232,7 +234,7 @@ def diff_files(diff: str) -> list[DiffFile]:
 
 def _is_code(line: str) -> bool:
     text = line.strip()
-    return bool(text) and not text.startswith(COMMENT_STARTS)
+    return bool(text) and not text.startswith(COMMENT_STARTS) and not COMMENT_STAR_RE.match(text)
 
 
 def normal_path(path: str) -> bool:

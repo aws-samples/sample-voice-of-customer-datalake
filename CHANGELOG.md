@@ -18,6 +18,195 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.627.00] - 2026-12-21
+
+The owner's items: a persona's avatar retries and says when it could not be made, and the document editor opens as
+the page alone; and 7.626.00's app store gaps closed.
+
+### Fixed (an app store collection keeps to its schedule)
+
+- **A collection cut short for time** that is its part's first writes its `last_run`, keeping `last_published_at` and
+  its count back, so the app keeps to its frequency and its next due run reads again from the newest; a later app cut
+  short writes nothing and is handed to the next part with the apps after it, at most once a run. This closes
+  7.626.00's Known gap of an app due on every scheduled tick.
+- **A manual Run now of a webscraper starts at page 1:** the saved place is the scheduled backfill's; a manual pass
+  that ends clears it, and one the time cuts stores its own. This closes 7.626.00's Known gap.
+- Tenet 1's row names 7.626.00's completeness gaps: what an importer run cut short leaves late or never reaches.
+
+### Changed (the owner's items)
+
+- **A persona's avatar retries a model's passing error** (`ModelErrorException` and the other transient errors, with
+  backoff and a bound), and one that still could not be made says so: "The avatar couldn't be made.", with Regenerate
+  for an editor. Avatars switched off show no such note. Known gap (found by the release review; fixed in the next
+  release): an avatar whose worker could not start, or whose worker raised, is counted as failed but its persona is
+  not marked, so it shows its initial with no note.
+- **The document editor opens as the page alone, at the full width,** with Contents and Comments closed. A view chosen
+  before stays as chosen: someone who switched any view before 7.627.00 keeps Contents until they close it.
+
+### Fixed (the document page's menus on a phone)
+
+- **On a phone, the document page's menus open under the whole menu bar, never over the buttons of its second row**
+  (`menuBar.ts` `MENUBAR_CLASS`, `MENUBAR_MENU_CLASS`: CSS only; from `sm` up a menu hangs from its own button, 4 px
+  under it, as before). Found by the canvas accessibility spec's phone cases (axe on the File menu). Tests:
+  `DocumentActionsBar.menubar.test.tsx` (what places each menu's popup at a phone's width and from `sm` up, red
+  before the fix) and `document-canvas-a11y.spec.ts`'s new cases at 1440 and 390 (every menu's top at or below the
+  bar's bottom on a phone; at 1440 exactly 4 px under its button).
+- **The legacy inline prototype's Download .html** uses the app's one download helper (`utils/file.ts`
+  `downloadFile`), and the link row on Prioritization no longer carries a download it never showed.
+
+### Changed (the voice persona speaks the person's language, cites after its turn, and sounds like itself)
+
+- **Language and citations** (`lambda/stream/src/voice/`): the persona's spoken prompt lists its reviews without their
+  ids and gives it no tool (Nova Sonic speaks what it writes), and tells it to restate a review in its own words, in
+  the language it is speaking with the person, never to read one out or switch to a review's language. The reviews a
+  turn drew on are picked after the turn (`turn-citations.ts`): once the persona's spoken turn ends, or the person
+  speaks over it, one short Converse call to the citation model the session's start chose through the model check
+  (the utility surface's model, `voice_sessions.py` `cite_model`, written into the session's input as
+  `cite_model_id`; none passing, or the check unreadable: no citations) is given the text the turn kept and the pack,
+  and answers at most 3 ids, only the pack's, within 8 seconds. The call is shaped like the stream's other Converse
+  calls (`bedrock/answer-text.ts` `textAnswer`: the model under the deployment's inference scope, no temperature,
+  thinking room for an adaptive-thinking model). The turn is never held for it; a call that fails or times out gives
+  no citation, never an error, and is logged once by how it ended (`citation_failed` with the error's name, or
+  `citation_timed_out`; the session's id, never text; an answered call logs nothing); the transcript holds a turn back from a part until its calls settle, and the session's
+  end waits for a call still out (at most its 8 seconds) before the last part, its time stopped before that wait.
+  Text that looks like a tool call (`<call …>`, `<tool_use>`, `<invoke …>`) is dropped from a turn's joined text
+  before any caption, stored turn, rollover history or saved document sees it (`tool-shaped.ts`): a whole element
+  with its content (one split across two text events too), an opening tag with no close after it with everything
+  after it, a lone closing tag on its own. **Cost:** one short text-model call per persona turn on the utility surface's model (Sonnet 5.5
+  by default): about 2,000 to 3,000 input tokens (a pack of at most 20 reviews of at most 400 characters each, their
+  ids, the turn's text and the instructions; more for reviews in scripts that take more tokens), a few dozen output
+  tokens, and up to 2,048 more of thinking on an adaptive-thinking model.
+- **The voice matches the persona:** the persona plan states each persona's gender with its name (`female`, `male` or
+  `nonbinary`; prompt 2.4.0), the persona's own call is told it, and the persona keeps the plan's gender over the one
+  its call writes (api/projects.py; the values and their words: `shared/persona_gender.py`); its avatar prompt names
+  it and never infers one from the name; its
+  default voice follows it (`female` tiffany, `male` matthew; `nonbinary`, or a persona generated before, keeps the
+  pick by a hash of its id); a chosen voice still wins. No backfill: an existing persona keeps today's voice and
+  avatar until it is regenerated or a voice is picked. The voice field's help states the gender rule, in every
+  locale.
+- **The relay's role** gains the app's one shared model grant, invoke only (lib/utils/claude-model-grant.ts
+  `grantClaudeModels`: the Claude allowlist and the deployment's own `-c customModels`): the citation call. No stream,
+  no wildcard, pinned by `voice-relay.test.ts`.
+- **Tests:** `turn-citations.test.ts` (the Turkish review, the model and the instructions reach the call for a turn
+  restating it in English, and the id answered is cited: whether a model matches across languages is live-only; the cross-language sentence
+  pinned; an id the model names outside the pack is dropped, at most 3; a timeout at 8 seconds or a failure gives no
+  citation, the call itself given the deadline's signal; an id cannot close its block), `answer-text.test.ts` and
+  `converse-stream.test.ts` (the call's shape; its abort signal reaches the client), `conversation.test.ts` (every
+  tool use answered "unknown tool"; citations asked after the turn, a turn spoken over included, on that turn even
+  when they come late, the turn never held; a tool-shaped string, whole or split, never reaches the caption),
+  `transcript.test.ts` (a turn whose calls are out held back from a part until all settle), `voice-session.test.ts`
+  (the session asks the model its start chose; none chosen, nothing asked; the citations reach the stored part, the
+  end's last one included), `session-input.test.ts`, `prompt.test.ts`, `test_voice_persona_gender_citations.py` (a
+  masculine persona gets matthew; the citation model's pick), `test_persona_gender_generation.py` (the plan's gender
+  told and kept; the generator's gender kept; the avatar prompt's gender). The end-to-end layer is live-only (Nova
+  Sonic): it waits for its live pass on b-.
+- **A repo check: the API's tests import its modules bare** (`scripts/check_test_imports.py`, step `check_test_imports`
+  in `scripts/validate.sh`): a test under `lambda/api/test` that imports an API module through `api.` or patches one
+  by an `api.` string (`api.projects` beside `projects` is a second module object with its own globals: a reader
+  test's `api.metrics_handler` rebound the adoption routes' bound reader for every later test in the process), or any
+  test file that imports one both ways, is refused. Three API tests moved to the bare names
+  (`test_workspace_link_seconds.py`, `test_projects_prototype_urls.py`, `test_avatar_failed_flag.py`).
+
+#### Known gaps (the voice persona)
+
+- **The relay's citation call is not given the deployment's inference scope or its custom models** (found by the
+  release review; fixed in the next release): `textAnswer` reads `BEDROCK_INFERENCE_SCOPE` and `CUSTOM_MODELS`, and
+  the relay's runtime sets neither. So a deployment with the `eu` scope (voice in eu-north-1) asks for a `global.`
+  model id, which its `eu.`-only grant refuses: the turn gets no citation, never an error.
+- The persona importer (a persona read from a document or an image) states no gender: an imported persona keeps the
+  voice by a hash of its id and an avatar with no stated gender.
+- A persona's gender is not shown and cannot be corrected in the app or through the API (an edit keeps it); a wrong
+  one is changed by regenerating the persona, or its voice by picking one.
+- The avatar prompt still takes ethnicity hints from the persona's name and location: the same kind of guess from a
+  name this change removes for gender.
+- The citation call is not counted by the voice session's meter: its usage line is the deployment's, not the
+  workspace's, and its cost counts toward neither the session's nor the month's voice cost cap.
+- A stored turn's citations do not record which model picked them or with which instructions.
+- A utility-surface pick that is an imported model's ARN (`-c customModels`) is not read as a citation model (the
+  session input takes model ids only): that deployment's voice turns show no citations.
+- A call the model splits inside a tag's own name (`<cal` then `l name=…>`), or a call written as bare JSON, is not
+  recognised as tool-shaped.
+- An adaptive-thinking utility model that thinks past 8 seconds gives that turn no citation. The persona's goodbye
+  at a wrap-up is a turn like the others: its call is made, and the end waits for it.
+- A persona turn whose spoken end had not come when the session ended (the stream closed first) is saved without
+  citations: its call is never asked.
+- A turn the person spoke over is cited only when its INTERRUPTED end comes before the person's words open a new
+  turn; in the other order it gets no citation.
+- The person can wait up to 8 seconds after End for the session's `ended`, while a citation call still out settles.
+- A `nonbinary` persona speaks with the hash-picked voice, and the prompt tells it that voice's grammatical gender:
+  in French, Spanish and Portuguese it speaks of itself in a gender its generation did not state (the relay does not
+  read the stored gender).
+- The second guard is text only: a tool-shaped string the voice model still writes is spoken before it is dropped
+  from the caption and the transcript; only the first guard (no tool, no review id in the prompt) keeps it out of
+  speech, which only the live pass shows holding. Words the model writes after an opening tool tag that never closes
+  are dropped with it.
+- The import check reads the syntax tree only: an `importlib` call or a patch target built from a computed name is
+  not seen, nor a module imported bare by one test file and through `api.` by another (outside `lambda/api/test` the
+  bare name is not on the path; 9 API modules are reached both ways across the suite today, the persona generator's
+  own handler imports `api.projects`).
+- Whether the persona keeps to the person's language is the voice model's: the prompt asks it, and only the live pass
+  shows it holding.
+
+#### Known gaps (the API's job bundles)
+
+- `api/projects.py:864`'s lazy bare import of `product_context` (in `_product_context_or_placeholder`) would raise in a
+  job Lambda's bundle, where the file sits only under `api/`, and its `except Exception` would turn that into the
+  placeholder "(No product context provided.)": logged, but the prompt goes without the product context and the
+  person is not told. Nothing reaches it from a job today: its callers are the API's three assist routes, where the
+  file sits at the bundle's root.
+
+### Fixed (the run monitor: no stuck note counted from 1970, and a finished agent is never stuck)
+
+- **A progress time of 0 is no time, and a finished agent shows no stuck note** (found on b- on 12-21: a finished
+  agent, hunter-2, showed "no progress for 29964849 minutes" with `last_progress_at` 0). The board keeps a claimed
+  task's progress time at 0 until its first progress report, and three places read that 0 as 1 January 1970:
+  - **When an agent is asked for its state** (`lambda/engineering/runtime/liveness.py`): its "no progress" clock
+    (`stall_clock`) is its last progress report, or before its first its harness's start (as an unclaimed task's claim
+    is already due from it), or its session's start; never epoch 0. A claimed agent that had not yet reported progress
+    was asked at its first working tick and its task re-posted as stalled after the answer window; it is now asked
+    only once its harness has been quiet past the stall time.
+  - **The note and the progress time on the row** (`lambda/engineering/runtime/supervisor.py`): the progress time is
+    none until a report (`progress_at`); the note counts from the same clock (`stuck_why`), only for an agent at work
+    (booting, working, pause_requested) and not suspended on an open wait. (The supervisor observes only sessions at
+    work, so its status rule is a second guard.)
+  - **The run monitor's agent view** (`lambda/engineering/monitor.py`): an agent no longer live shows no stuck note
+    (its row keeps the last note it had: the view hides it), and a progress time of 0 or below is none.
+  - **The page** (Agents → a run → an agent's facts, `EngineeringRunPanels.tsx`): "Last progress" shows "—" for 0 or
+    below; it showed "Jan 1, 1970".
+- **Tests:** `test_stuck_note.py` (the progress time and the stall clock; a claimed agent with no progress yet is not
+  asked before its harness has been quiet past the stall time; the note for every status at work, never for one
+  that is not or is suspended; through the supervisor itself, an agent whose lease never reports progress is asked
+  from its harness's start, its row's progress time none and its note counted from that start),
+  `test_stuck_note_view.py`, `EngineeringRunPanels.progress.test.tsx` (red before the fix on "Jan 1, 1970"). Eleven
+  breaks, each red at an assertion of its own test.
+
+Tenets touched: 4, 6 (the rule is the server's, in the supervisor and the run monitor's view, so every client of the
+view gets it; the monitor says what is true of a run, and an agent is no longer re-posted as stalled for a clock read
+from 1970). D1, D4, D5 and 7 untouched: no stored row rewritten, no customer data, no new resource.
+
+#### Known gaps (the run monitor)
+
+- A finished agent's row keeps the last note it had (from any time); only the view hides it.
+- An agent re-posted for a stall no longer shows how long it was quiet in its view: the run thread's "stopped
+  answering" and the re-post reason `stalled` stay.
+- A `waiting` agent (held without a session on an open wait) still shows the note its row had when it was held,
+  frozen: the view's rule is the live statuses, as the monitor's existing view test pins.
+- Before an agent claims its task, its row's "Last progress" is its harness's start (the stand-in the supervisor
+  already used for an unclaimed task), not a report.
+- The e2e layer: none for this (the run monitor's agent facts on the mock); the next live pass on b- shows it.
+
+### Fixed (the feature gate reads a Python unpack line as code)
+
+- **A break's `**{…}` or `*args` line is code, not a comment** (`scripts/feature_gate/verdict.py`, found while
+  recording 7.627.00): a line starting with `*` counted as a block comment's inner line, so a break that changed only a
+  Python dict or argument unpack was refused as "changes no code line (comments only)". A line counts as such a comment
+  now only when its `*` is alone, followed by a space, or closes the comment (`*/`). Tests: `test_verdict.py`
+  (`test_a_python_star_unpack_line_is_code_not_a_comment`, red before the fix; a block comment's star lines still
+  refused).
+
+Tenets touched by 7.627.00: tenet 2 (a persona says when its avatar could not be made, and how to make one), tenet 1
+(an app keeps to its schedule when its collection is cut short).
+
 ## [7.626.00] - 2026-12-21
 
 The importers run within their time: an app store collection stops before its part's time limit without moving its

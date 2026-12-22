@@ -4,10 +4,13 @@
  * kept in this browser (localStorage, `voc-document-view`) and the same on every document page. Only an explicit
  * switch (the toolbar's button, the View menu's entry, its shortcut) stores a choice.
  *
- * Without a stored choice the panel is closed (its toolbar button counts the open threads), Contents is shown and the
- * text takes the full width (off, it keeps a comfortable line length). Version 1 is the first stored shape: before
- * 7.46.00 the switches lived only as long as the page, so there is no earlier record to migrate, and everyone starts
- * on these defaults. A record that is not one (tampered, from a later shape) costs only its own fields.
+ * Without a stored choice the page is the document alone, at the full width, with no side section (7.627.00, the
+ * owner's default): the panel is closed (its toolbar button counts the open threads), Contents is hidden (its toolbar
+ * button and View's entry show it) and the text takes the full width (off, it keeps a comfortable line length). A
+ * record stored before 7.627.00 keeps what it holds, Contents shown included: a stored choice wins (a record holds
+ * all three switches, so it cannot say which one was chosen). Version 1 is the first stored shape: before 7.46.00 the
+ * switches lived only as long as the page, so there is no earlier record to migrate. A record that is not one
+ * (tampered, from a later shape) costs only its own fields.
  *
  * `revealComments` opens the panel for what needs it: a comment started on a selection (the format bar's Comment,
  * Ctrl/⌘+Alt+M), a click on a commented passage, a link to a thread, a persona review that filed comments. It opens
@@ -34,7 +37,7 @@ interface DocumentViewState extends StoredView {
   readonly choose: (which: Switch, on: boolean) => void
 }
 
-const VIEW_DEFAULTS: StoredView = { comments: false, outline: true, fullWidth: true }
+const VIEW_DEFAULTS: StoredView = { comments: false, outline: false, fullWidth: true }
 
 /** A stored field, or its default when the record does not hold a usable one. */
 function storedSwitch(persisted: unknown, which: Switch): boolean {

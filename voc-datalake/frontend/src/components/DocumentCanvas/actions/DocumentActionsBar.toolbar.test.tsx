@@ -117,9 +117,9 @@ describe('the toolbar: its items', () => {
   it('names every icon and gives it a tooltip (its description)', () => {
     renderBar()
     for (const button of within(toolbar()).getAllByRole('button')) {
-      const tip = button.querySelector('[role="tooltip"]')
-      expect(tip, button.textContent).not.toBeNull()
-      expect(button.getAttribute('aria-describedby')).toBe(tip?.id)
+      // (7.627.00) Its tooltip is the element it is described by, beside it and never inside it (its visible content).
+      const tip = document.getElementById(button.getAttribute('aria-describedby') ?? '')
+      expect([tip?.getAttribute('role'), tip !== null && button.contains(tip)], button.textContent).toStrictEqual(['tooltip', false])
       expect(button).toHaveAccessibleName()
     }
     expect(tool(enDocuments.page.contents)).toHaveAccessibleDescription(tools.contentsHint)

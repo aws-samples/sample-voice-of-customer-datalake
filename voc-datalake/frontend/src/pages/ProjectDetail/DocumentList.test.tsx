@@ -1,11 +1,12 @@
 /**
  * The Documents tab's list in its four sections (docs/prototype-builder.md "Part 4"): the order and counts, newest
- * first within a section, folding, each section's New (and none for a viewer), the Prototypes New disabled with its
- * reason, the keyboard, and below 1280 px the row of section buttons that leaves one section in the strip.
+ * first within a section, folding, each section's New, the one menu in every section (and none for a viewer), the
+ * Prototypes New disabled with its reason, the keyboard, and below 1280 px the row of section buttons that leaves one section in the strip.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { FilePlus2 } from 'lucide-react'
 import DocumentList, { type SectionNewAction } from './DocumentList'
 import { makeDocument } from './project-detail-fixtures'
 import { at, defined } from '@test/defined'
@@ -30,7 +31,10 @@ const DOCUMENTS: ProjectDocument[] = [
 ]
 
 function editorActions(overrides: Partial<Record<DocumentSectionId, Partial<SectionNewAction>>> = {}) {
-  const action = (section: DocumentSectionId): SectionNewAction => ({ onClick: vi.fn(), ...overrides[section] })
+  const action = (section: DocumentSectionId): SectionNewAction => ({
+    choices: [{ id: 'start', label: 'Start', description: `Starts a ${section}`, icon: FilePlus2, onSelect: vi.fn() }],
+    ...overrides[section],
+  })
   return { prd: action('prd'), prfaq: action('prfaq'), prototypes: action('prototypes'), documents: action('documents') }
 }
 
@@ -121,15 +125,16 @@ describe('DocumentList sections', () => {
 })
 
 describe('DocumentList New per section', () => {
-  it('gives an editor each section\'s New, which opens that section\'s flow', async () => {
+  it('gives an editor each section\'s New, a menu whose choice opens that section\'s flow (7.627.00)', async () => {
     const user = userEvent.setup()
     const actions = editorActions()
     renderList({ newActions: actions })
     for (const name of ['New PRD', 'New PR/FAQ', 'New prototype', 'New Document']) {
       await user.click(screen.getByRole('button', { name }))
+      await user.click(within(screen.getByRole('menu', { name })).getByRole('menuitem', { name: 'Start' }))
     }
-    expect([actions.prd, actions.prfaq, actions.prototypes, actions.documents].map((a) => vi.mocked(a.onClick).mock.calls.length))
-      .toStrictEqual([1, 1, 1, 1])
+    expect([actions.prd, actions.prfaq, actions.prototypes, actions.documents]
+      .map((a) => vi.mocked(at(a.choices, 0).onSelect).mock.calls.length)).toStrictEqual([1, 1, 1, 1])
   })
 
   it('gives a viewer no New at all', () => {

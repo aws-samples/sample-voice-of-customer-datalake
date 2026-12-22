@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheDocument::test_its_row_holds_only_fields_the_export_classifies
-digest: c2c38a900d11d01e6c9502ff90830446f5f22ef428ac9418cafea40ede5f0fb4
+digest: 194b170f43f0e5f99b786705da4d9a0af94055d1f32fb896c3739b45e8d8bcfb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 diff --git a/voc-datalake/lambda/jobs/workspace_export/project_fields.py b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 --- a/voc-datalake/lambda/jobs/workspace_export/project_fields.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/project_fields.py
-@@ -143,7 +143,7 @@
+@@ -145,7 +145,7 @@
      # A persona's evidence refreshes (7.64.00, shared/persona_grounding.py): who refreshed, when, why, the review ids.
      'evidence_updates', 'evidence_refreshed_at', 'feedback_ids', 'sub',
      # A saved focus group (7.64.00, shared/focus_group_documents.py): synthetic, never evidence.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/workspace_export/project_fields.py b/voc-d
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py F              [100%]
-voc-datalake/lambda/shared/test/test_voice_transcripts.py:97: in test_its_row_holds_only_fields_the_export_classifies
+voc-datalake/lambda/shared/test/test_voice_transcripts.py:104: in test_its_row_holds_only_fields_the_export_classifies
 E   AssertionError: assert ['synthetic'] == []
 E     
 E     Left contains one more item: 'synthetic'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheDocument::test_its_row_holds_only_fields_the_export_classifies
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_fields.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.619.00's (voc-mp-d's last hand-over of the series, 12-20 11:09) at d127bfa7c with 7.619.00's tree.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -63,7 +63,10 @@
       "newBlank": "Vierge",
       "newBlankHint": "Un {{type}} vide avec son plan : vous le nommez et l’écrivez sur la page.",
       "newWizard": "Avec l’assistant",
-      "newWizardHint": "Choisissez d’abord les éléments probants et répondez aux questions guidées."
+      "newWizardHint": "Choisissez d’abord les éléments probants et répondez aux questions guidées.",
+      "newBuild": "Créer un prototype",
+      "newBuildHint": "Choisissez sa source, puis il est créé en arrière-plan.",
+      "newBlankDocumentHint": "Un document vide : vous le nommez et le rédigez sur la page."
     },
     "noDocuments": "Aucun document",
     "ordinal": "{{ordinal}} sur {{total, number}}",
@@ -187,6 +190,16 @@
         },
         "incorporationResultNoVersion": "Appliqué : {{marked}}, {{replied}}."
       },
+      "menu": "Prototype",
+      "actionsLabel": "Actions du prototype",
+      "menubarLabel": "Menus du prototype",
+      "toolbarLabel": "Outils du prototype",
+      "assistantHint": "Ouvre l'assistant pour proposer un brouillon de ce prototype.",
+      "openNewTabHint": "Ouvre le prototype seul, dans un nouvel onglet.",
+      "downloadHtmlHint": "Enregistre le prototype dans un seul fichier HTML.",
+      "pinsHint": "Ce que les testeurs ont épinglé sur cette version, à côté de l'aperçu.",
+      "walkthroughHint": "Modifier les étapes de la visite guidée, à côté de l'aperçu.",
+      "showWalkthroughHint": "Lance la visite guidée dans l'aperçu depuis sa première étape.",
       "assistant": {
         "button": "Modifier avec l’assistant",
         "prompt": "Modifie ce prototype : "
@@ -421,7 +434,7 @@
     "occupationPlaceholder": "Chef de produit",
     "voice": "Voix quand vous parlez à ce persona",
     "voiceDefault": "Par défaut (choisie pour ce persona)",
-    "voiceHelp": "Jamais choisie d’après le nom ou le profil du persona. Tiffany et Matthew parlent toutes les langues prises en charge ; les autres voix, la leur seulement.",
+    "voiceHelp": "La voix par défaut suit le genre avec lequel le persona a été généré, jamais un genre deviné d’après son nom. Tiffany et Matthew parlent toutes les langues prises en charge ; les autres voix parlent la leur.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "féminine",
     "voiceMasculine": "masculine",
@@ -466,6 +479,8 @@
     "regenerateAvatarConfirmMessage": "L'IA dessine une nouvelle image pour ce persona et remplace l'actuelle. Cela prend quelques secondes.",
     "regeneratingAvatar": "Génération d’un nouvel avatar…",
     "regenerateAvatarFailed": "L’avatar n’a pas pu être régénéré. Réessayez.",
+    "avatarNotMade": "L’avatar n’a pas pu être créé.",
+    "avatarNotMadeRetry": "Régénérer",
     "notesCount_many": "{{count, number}} notes",
     "promote": {
       "button": "Promouvoir dans l'entreprise",

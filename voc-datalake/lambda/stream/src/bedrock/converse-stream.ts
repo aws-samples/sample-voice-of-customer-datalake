@@ -196,10 +196,12 @@ async function* meteredEvents(stream: AsyncIterable<ConverseStreamOutput>, model
   }
 }
 
-/** One Converse call on the stream's client, its usage logged as the cost rollup reads it (lib/usage-meter.ts). */
-export async function meteredConverse(command: ConverseCommand, requestTimeoutMs?: number): Promise<ConverseCommandOutput> {
+/** One Converse call on the stream's client, its usage logged as the cost rollup reads it (lib/usage-meter.ts);
+ *  `abortSignal` cancels it (the voice relay's bounded citation call, 7.627.00). */
+export async function meteredConverse(command: ConverseCommand, requestTimeoutMs?: number,
+  abortSignal?: AbortSignal): Promise<ConverseCommandOutput> {
   const attribution = currentAttribution();
-  const output = await getBedrockClient(requestTimeoutMs).send(command);
+  const output = await getBedrockClient(requestTimeoutMs).send(command, abortSignal ? { abortSignal } : {});
   logBedrockUsage(command.input.modelId ?? '', 'Converse', output.usage, attribution);
   return output;
 }

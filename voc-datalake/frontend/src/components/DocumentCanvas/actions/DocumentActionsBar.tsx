@@ -34,7 +34,7 @@ import { historyOffered, shareOffered } from './documentOffers'
 import DocumentToolbar from './DocumentToolbar'
 import CanvasMenu from './CanvasMenu'
 import { editEntries, formatEntries, insertEntries, viewEntries, type CanvasViewControls } from './canvasMenus'
-import { onMenuBarKeyDown } from './menuBar'
+import { MENUBAR_CLASS, onMenuBarKeyDown } from './menuBar'
 import { saveIgnoringFailure } from '../../UnsavedChangesGuard/useSnapshotGuard'
 import { formatRelativeDate } from '../../../utils/dateUtils'
 import type { DocumentDialog, DocumentMenuProps } from './DocumentMenu'
@@ -123,7 +123,7 @@ function MenuBar({ menu, focus, view, editing, review, onOpenDialog }: Readonly<
   const fullScreen = { on: focus.active, toggle: focus.toggle }
   return (
     <div role="group" aria-label={t('documents:menubar.label')} data-testid="document-menubar" onKeyDown={onMenuBarKeyDown}
-      className="flex flex-wrap items-center gap-0.5">
+      className={MENUBAR_CLASS}>
       <DocumentMenu {...menu} onOpenDialog={onOpenDialog} />
       {editing ? (
         <>

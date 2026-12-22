@@ -81,6 +81,17 @@ function reviewActions({ review = {}, rewrite = {} }: {
 const menuButton = (name: string) => screen.getByRole('button', { name })
 const menuBar = () => screen.getByRole('group', { name: bar.label })
 
+/** The nearest ancestor of `element` that carries one of `positioned` (its classes, as Tailwind writes them). */
+function positionedAncestor(element: HTMLElement, positioned: readonly string[]): HTMLElement | null {
+  const parent = element.parentElement
+  if (parent === null || positioned.some((name) => parent.classList.contains(name))) return parent
+  return positionedAncestor(parent, positioned)
+}
+
+/** A popup hung under the start of its positioned ancestor, at every width. */
+const popupHangs = (popup: HTMLElement) => ['absolute', 'top-full', 'left-0'].every((name) => popup.classList.contains(name))
+  && [...popup.classList].every((name) => !/^(sm|md|lg|xl):(top|left|right|bottom)-/u.test(name))
+
 async function choose(user: ReturnType<typeof userEvent.setup>, menu: string, item: string) {
   await user.click(menuButton(menu))
   await user.click(within(screen.getByRole('menu', { name: menu })).getByRole('menuitem', { name: item }))
@@ -188,6 +199,28 @@ describe('DocumentActionsBar: the menu bar', () => {
     expect(screen.getByRole('menuitem', { name: enDocuments.editor.blocks.paragraph })).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(menuButton(bar.format)).toHaveFocus()
+  })
+
+  // jsdom lays nothing out, so this pins what places a popup: its positioned ancestor (`top-full left-0` hang from it)
+  // at a phone's width (Tailwind's unprefixed classes) and from `sm` up. The bar wraps to two rows on a phone, and a
+  // menu hung from its own button there covered the buttons of the second row (axe's target-size at 390 and 360);
+  // e2e/tests/document-canvas-a11y.spec.ts measures both widths in a browser.
+  it('opens every menu under the whole bar on a phone, and under its own button from sm up', async () => {
+    const { user } = renderBar({ review: reviewActions() })
+    const triggers = within(menuBar()).getAllByRole('button')
+    expect(triggers).toHaveLength(6)
+    const placed = []
+    for (const trigger of triggers) {
+      await user.click(trigger)
+      const popup = screen.getByRole('menu')
+      placed.push({
+        menu: trigger.textContent, hangs: popupHangs(popup),
+        phone: positionedAncestor(popup, ['relative']) === menuBar(),
+        wide: positionedAncestor(popup, ['relative', 'sm:relative']) === trigger.parentElement,
+      })
+      await user.keyboard('{Escape}')
+    }
+    expect(placed).toStrictEqual(triggers.map((trigger) => ({ menu: trigger.textContent, hangs: true, phone: true, wide: true })))
   })
 
   it('renames from Document → Rename while the title is the document\'s own', async () => {

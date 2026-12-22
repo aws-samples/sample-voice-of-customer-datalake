@@ -37,7 +37,9 @@ export const canvasOf = (page: Page, title: string): Locator => page.getByRole('
 
 export const actionsBar = (page: Page): Locator => page.getByRole('group', { name: 'Document actions', exact: true })
 
-export const saveStatus = (page: Page): Locator => actionsBar(page).getByRole('status')
+/** The bar's save status (`canvas-save-status`). Not the bar's `status` role: since 7.46.00 its toolbar holds a second,
+ *  the screen reader's note of a running review, and two matches failed every check on it (7.627.00). */
+export const saveStatus = (page: Page): Locator => actionsBar(page).getByTestId('canvas-save-status')
 
 export const barButton = (page: Page, name: string): Locator => actionsBar(page).getByRole('button', { name, exact: true })
 
@@ -92,6 +94,25 @@ export async function openDocument(page: Page, projectId: string, title: string)
   return canvas
 }
 
+/** The page's stored view (usePageView.ts, `voc-document-view`): a person who chose to see Contents (and, `comments`,
+ *  the comments panel). A spec that reads the outline or the panel starts as one (7.627.00: without a stored choice the
+ *  page has no side section); it is set again at each of the page's loads, before the app reads it. */
+export async function asOneWhoChoseContents(page: Page, { comments = false }: { comments?: boolean } = {}): Promise<void> {
+  await storedView(page, { comments, outline: true })
+}
+
+/** A person who chose to see the comments panel (the rail): a spec that reads its threads starts as one (it starts
+ *  closed since 7.46.00, which left those specs stale until 7.627.00). */
+export async function asOneWhoChoseComments(page: Page): Promise<void> {
+  await storedView(page, { comments: true, outline: false })
+}
+
+async function storedView(page: Page, view: { comments: boolean; outline: boolean }): Promise<void> {
+  await page.addInitScript((chosen) => {
+    localStorage.setItem('voc-document-view', JSON.stringify({ state: { ...chosen, fullWidth: true }, version: 1 }))
+  }, view)
+}
+
 /** Creates a document through the API (`POST /projects/{id}/documents`) and returns its id. */
 export async function createDocument(projectId: string, fields: { title: string; content: string; document_type?: 'prfaq' | 'prd' }): Promise<string> {
   const created = await apiCall('admin', 'POST', `/projects/${encodeURIComponent(projectId)}/documents`, fields)
@@ -134,7 +155,25 @@ export async function caretAtEnd(canvas: Locator): Promise<void> {
  * Selects the first occurrence of `text` inside the canvas, as a reader's drag would (a DOM range; the editor follows
  * the document's selection). The text must sit inside one text node (one run of the same marks).
  */
-export async function selectInCanvas(canvas: Locator, text: string): Promise<void> {
+/**
+ * `text` selected in the canvas with the format bar shown for it. The bar loads after the text (as the block grip
+ * does) and, a bubble menu, asks whether to show only when the editor's selection changes: a selection made before it
+ * is there is collapsed and made again, until it shows (at most 10 s) (7.627.00: one selection alone failed the
+ * comments case now and then, and the same range set again changes nothing the editor sees).
+ */
+export async function selectForFormatBar(page: Page, canvas: Locator, text: string): Promise<void> {
+  await expect(async () => {
+    await canvas.evaluate(() => {
+      const selection = window.getSelection()
+      if (selection !== null && selection.rangeCount > 0) selection.collapseToStart()
+    })
+    await page.waitForTimeout(50)
+    await selectInCanvas(canvas, text)
+    await expect(formatBar(page)).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
+}
+
+async function selectInCanvas(canvas: Locator, text: string): Promise<void> {
   await canvas.focus()
   await canvas.evaluate((root, needle) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -166,9 +205,14 @@ export const blockTexts = (canvas: Locator): Promise<string[]> =>
  * hover the block (its grip appears), press on the grip, move in steps, release over the end of the target's text.
  */
 export async function dragBlock(page: Page, from: Locator, to: Locator): Promise<void> {
-  await from.hover()
   const grip = blockGrip(page)
-  await expect(grip).toBeVisible()
+  // The grip loads after the text (BlockHandle.tsx): a hover before it is there is moved again, as a person would,
+  // until it shows (at most 10 s) (7.627.00: one hover alone failed the case now and then).
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await from.hover()
+    await expect(grip).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
   const start = await grip.boundingBox()
   if (start === null) throw new Error('the grip has no box')
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
@@ -179,14 +223,41 @@ export async function dragBlock(page: Page, from: Locator, to: Locator): Promise
   await page.mouse.up()
 }
 
-/** projectDetail.json canvas.revise: "Revise from comments" and what it answers. */
+/** projectDetail.json canvas.revise and documents.json toolbar.aiRewrite: the toolbar's "Rewrite from comments" (it
+ *  was the rail's "Revise from comments" before 7.46.00) and what it answers. */
 export const REVISE_TEXT = {
-  button: 'Revise from comments',
+  button: 'Rewrite from comments',
   noThreads: 'Reply to a comment or resolve it first.',
   proposal: 'Suggested changes',
   recommendations: 'Recommendations from the comments',
   reviewAgain: 'Ask personas to review again',
 } as const
+
+/**
+ * Personas offered a review again after a revision is saved (since 7.46.00 the toolbar's Persona review says so in its
+ * tooltip, its description, not a button of the rail's; on a narrow page Persona review is in More tools).
+ */
+export async function expectReviewAgainOffered(page: Page): Promise<void> {
+  const personaReview = barButton(page, 'Persona review')
+  if (await personaReview.isVisible()) {
+    await expect(personaReview).toHaveAccessibleDescription(REVISE_TEXT.reviewAgain)
+    return
+  }
+  await barButton(page, 'More tools').click()
+  await expect(page.getByRole('menuitem', { name: 'Persona review', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+}
+
+/**
+ * The page's Rewrite from comments (since 7.46.00 the toolbar's, not the rail's): its button, or on a narrow page,
+ * where it overflows, its entry in the toolbar's More tools menu (opened). Unavailable, its description says why.
+ */
+export async function rewriteFromComments(page: Page): Promise<Locator> {
+  const button = barButton(page, REVISE_TEXT.button)
+  if (await button.isVisible()) return button
+  await barButton(page, 'More tools').click()
+  return page.getByRole('menuitem', { name: REVISE_TEXT.button, exact: true })
+}
 
 /** `Addressed in v<n>` (canvas.revise.addressedIn), a thread's badge. */
 export const addressedIn = (version: number): string => `Addressed in v${version}`

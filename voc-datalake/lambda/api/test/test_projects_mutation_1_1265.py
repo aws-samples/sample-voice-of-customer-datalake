@@ -179,7 +179,7 @@ class TestNamedConstants:
         ('FEEDBACK_LIMIT_AUTOFILL', 20),
         ('FEEDBACK_LIMIT_BRIEF', 40),
         ('FEEDBACK_LIMIT_RESEARCH_SUGGEST', 40),
-        ('PERSONA_PROMPT_VERSION', '2.3.0'),
+        ('PERSONA_PROMPT_VERSION', '2.4.0'),
         ('PERSONA_SURFACE', 'documents'),
         ('MAX_PROJECT_PURPOSE_CHARS', 2000),
         ('MAX_CHAT_CONTEXT_SELECTED_DOCUMENTS', 20),

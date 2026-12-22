@@ -58,7 +58,10 @@
       "newBlank": "白紙",
       "newBlankHint": "アウトラインだけの空の{{type}}。ページ上で名前を付けて書きます。",
       "newWizard": "ウィザードで作成",
-      "newWizardHint": "先にエビデンスを選び、ガイド付きの質問に答えます。"
+      "newWizardHint": "先にエビデンスを選び、ガイド付きの質問に答えます。",
+      "newBuild": "プロトタイプを作成",
+      "newBuildHint": "作成の元になるものを選ぶと、バックグラウンドで作成されます。",
+      "newBlankDocumentHint": "空のドキュメント: 名前を付けて、ページ上で書きます。"
     },
     "noDocuments": "ドキュメントなし",
     "ordinal": "{{total, number}} 件中 {{ordinal}} 件目",
@@ -177,6 +180,16 @@
         },
         "incorporationResultNoVersion": "適用しました：{{marked}}、{{replied}}。"
       },
+      "menu": "プロトタイプ",
+      "actionsLabel": "プロトタイプの操作",
+      "menubarLabel": "プロトタイプのメニュー",
+      "toolbarLabel": "プロトタイプのツール",
+      "assistantHint": "アシスタントを開き、このプロトタイプの下書きを提案させます。",
+      "openNewTabHint": "プロトタイプを単独で新しいタブに開きます。",
+      "downloadHtmlHint": "プロトタイプを 1 つの HTML ファイルとして保存します。",
+      "pinsHint": "このバージョンにテスターが付けたピンを、プレビューの横に表示します。",
+      "walkthroughHint": "ウォークスルーの手順をプレビューの横で編集します。",
+      "showWalkthroughHint": "プレビューでウォークスルーを最初の手順から再生します。",
       "assistant": {
         "button": "アシスタントで編集",
         "prompt": "このプロトタイプを変更してください："
@@ -405,7 +418,7 @@
     "occupationPlaceholder": "プロダクトマネージャー",
     "voice": "このペルソナと話すときの声",
     "voiceDefault": "既定 (このペルソナ用に選択)",
-    "voiceHelp": "ペルソナの名前や背景から選ばれることはありません。Tiffany と Matthew は対応するすべての言語を話し、ほかの声はそれぞれの言語のみを話します。",
+    "voiceHelp": "既定の声は、ペルソナの生成時に設定された性別に従います。名前から推測された性別には従いません。Tiffany と Matthew は対応するすべての言語を話し、ほかの声はそれぞれの言語を話します。",
     "voiceOption": "{{name}} ({{gender}}、{{speaks}})",
     "voiceFeminine": "女性",
     "voiceMasculine": "男性",
@@ -450,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI がこのペルソナの新しい画像を描き、現在の画像と置き換えます。数秒かかります。",
     "regeneratingAvatar": "新しいアバターを生成しています…",
     "regenerateAvatarFailed": "アバターを再生成できませんでした。もう一度お試しください。",
+    "avatarNotMade": "アバターを作成できませんでした。",
+    "avatarNotMadeRetry": "再生成",
     "promote": {
       "button": "会社に昇格",
       "done": "会社のペルソナライブラリにコピーしました。",

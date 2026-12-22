@@ -54,8 +54,8 @@ import { test } from '../lib/test'
 import { expectNoSidewaysScrolling } from '../lib/a11y'
 import { apiCall, listOf, stringField } from '../lib/api'
 import {
-  CANVAS_TEXT, DOCUMENT_MENU, DOCUMENT_PUT, REVISE_TEXT, actionsBar, addComment, addressedIn, barButton, revisePanel, canvasOf, caretAtEnd, clickSave, createDocument, documentRow, fileMenu, fileMenuItem,
-  blockTexts, dragBlock, formatBar, openDocument, replaceCanvasText, saveStatus, savedAt, selectInCanvas, storedDocument,
+  CANVAS_TEXT, DOCUMENT_MENU, DOCUMENT_PUT, REVISE_TEXT, actionsBar, addComment, expectReviewAgainOffered, rewriteFromComments, addressedIn, barButton, revisePanel, canvasOf, caretAtEnd, clickSave, createDocument, documentRow, fileMenu, fileMenuItem,
+  asOneWhoChoseComments, asOneWhoChoseContents, blockTexts, dragBlock, formatBar, openDocument, replaceCanvasText, saveStatus, savedAt, selectForFormatBar, storedDocument,
 } from '../lib/canvas'
 import { dialogNamed } from '../lib/dialogs'
 import { MOCK, RUN_PREFIX, SCREENS_DIR } from '../lib/env'
@@ -245,8 +245,7 @@ test.describe('document canvas', () => {
       await page.keyboard.type('Call the carrier about webhooks')
       await expect(canvas.getByRole('checkbox')).toHaveCount(1)
 
-      await selectInCanvas(canvas, 'honest delivery dates')
-      await expect(formatBar(page)).toBeVisible()
+      await selectForFormatBar(page, canvas, 'honest delivery dates')
       await formatBar(page).getByRole('button', { name: 'Bold', exact: true }).click()
       await expect(canvas.locator('strong', { hasText: 'honest delivery dates' })).toBeVisible()
       await expect(formatBar(page).getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -365,6 +364,7 @@ test.describe('document canvas', () => {
   test('comments: comment on a passage from the format bar, reply, resolve, show resolved', async ({ page }) => {
     const title = titled('comments')
     await createDocument(PROJECT, { title, content: PRFAQ_BODY, document_type: 'prfaq' })
+    await asOneWhoChoseComments(page)
     await assertStep(page, 'admin', 'canvas-comments', async () => {
       const canvas = await openDocument(page, PROJECT, title)
       const tabs = page.getByRole('tablist', { name: 'Comments and evidence', exact: true })
@@ -372,8 +372,7 @@ test.describe('document canvas', () => {
       await expect(margin(page).getByText('0 open comments')).toBeVisible()
 
       const passage = 'an honest delivery date before they pay'
-      await selectInCanvas(canvas, passage)
-      await expect(formatBar(page)).toBeVisible()
+      await selectForFormatBar(page, canvas, passage)
       await formatBar(page).getByRole('button', { name: 'Comment', exact: true }).click()
       const composer = margin(page).getByRole('textbox', { name: 'Add a comment', exact: true })
       await expect(composer).toBeFocused()
@@ -473,9 +472,39 @@ test.describe('document canvas', () => {
     })
   })
 
+  test('first open: the document alone at the full width, no side section (7.627.00)', async ({ page }) => {
+    const title = titled('first open')
+    await createDocument(PROJECT, { title, content: PRFAQ_BODY, document_type: 'prfaq' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await assertStep(page, 'admin', 'canvas-first-open', async () => {
+      await openDocument(page, PROJECT, title)
+      await expect(page.getByRole('navigation', { name: 'Contents', exact: true }), 'no outline').toHaveCount(0)
+      await expect(barButton(page, 'Contents')).toHaveAttribute('aria-pressed', 'false')
+      await expect(actionsBar(page).getByRole('button', { name: /^Comments\b/ })).toHaveAttribute('aria-pressed', 'false')
+      await expect(barButton(page, 'Full width')).toHaveAttribute('aria-pressed', 'true')
+    })
+  })
+
+  test('a chosen Contents is kept: shown again after a reload (7.627.00)', async ({ page }) => {
+    const title = titled('contents kept')
+    await createDocument(PROJECT, { title, content: BODY })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await assertStep(page, 'admin', 'canvas-contents-kept', async () => {
+      await openDocument(page, PROJECT, title)
+      const contents = page.getByRole('navigation', { name: 'Contents', exact: true })
+      await expect(contents).toHaveCount(0)
+      await barButton(page, 'Contents').click()
+      await expect(contents.getByRole('link')).toHaveText(['Delivery plan', 'Background', 'Risks'])
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(contents.getByRole('link')).toHaveText(['Delivery plan', 'Background', 'Risks'])
+      await expect(barButton(page, 'Contents')).toHaveAttribute('aria-pressed', 'true')
+    })
+  })
+
   test('outline: a Contents link puts the caret in its heading', async ({ page }) => {
     const title = titled('outline')
     await createDocument(PROJECT, { title, content: BODY })
+    await asOneWhoChoseContents(page)
     await assertStep(page, 'admin', 'canvas-outline', async () => {
       const canvas = await openDocument(page, PROJECT, title)
       const contents = page.getByRole('navigation', { name: 'Contents', exact: true })
@@ -496,6 +525,7 @@ test.describe('document canvas', () => {
     const doc = listOf(project.body, 'documents').find((d) => d['document_type'] === 'research' || d['document_type'] === 'custom')
     const title = stringField(doc, 'title') ?? ''
     test.skip(title === '', `${VIEWER_PROJECT} has no research or custom document`)
+    await asOneWhoChoseContents(page)
     await assertStep(page, 'admin', 'canvas-viewer', async () => {
       const canvas = await openDocument(page, VIEWER_PROJECT, title)
       await expect(canvas).toHaveAttribute('contenteditable', 'false')
@@ -577,6 +607,7 @@ test.describe('document canvas', () => {
       const title = titled(`focus ${width}`)
       await createDocument(PROJECT, { title, content: PRFAQ_BODY, document_type: 'prfaq' })
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 })
+      await asOneWhoChoseComments(page)   // (the rail is read in full screen)
       await assertStep(page, 'admin', `canvas-focus-${width}`, async (r) => {
         const canvas = await openDocument(page, PROJECT, title)
         const toggle = barButton(page, 'Full screen')
@@ -624,7 +655,9 @@ test.describe('document canvas', () => {
     })
   }
 
-  test('focus view adds no history entry: after a save in it, Back goes to the page before, never the older version', async ({ page }) => {
+  // (7.627.00) The design since 7.46.00 (useFocusView.ts): entering and leaving full screen are history entries, and an
+  // entry left on a version the page has moved past opens on the latest with that version read-only.
+  test('full screen is a history entry: after a save in it, Back leaves it onto the version saved over, read-only', async ({ page }) => {
     const title = titled('focus back')
     const firstId = await createDocument(PROJECT, { title, content: PRFAQ_BODY, document_type: 'prfaq' })
     await assertStep(page, 'admin', 'canvas-focus-back', async () => {
@@ -643,10 +676,15 @@ test.describe('document canvas', () => {
       await expect(saveStatus(page)).toHaveText(savedAt(2))
       await expect(page, 'the saved version selected').not.toHaveURL(openedFirst)
 
+      // Back leaves full screen, onto the version the save moved past: read-only, never an editable older page.
       await page.goBack({ waitUntil: 'domcontentloaded' })
-      await expect(page, 'Back left the document page').not.toHaveURL(/\/documents\/[^/?]+/)
-      await expect(page).not.toHaveURL(new RegExp(escapeRegExp(firstId)))
-      await expect(page).toHaveURL(new RegExp(`/projects/${escapeRegExp(PROJECT)}`))
+      await expect(page, 'Back left full screen').not.toHaveURL(/\/focus(\?|$)/)
+      await expect(page, 'the version saved over, by its number').toHaveURL(/\/documents\/[^/?]+\/v\/1(\?|$)/)
+      await expect(page).not.toHaveURL(new RegExp(`/documents/${escapeRegExp(firstId)}(/|\\?|$)`))
+      await expect(page.getByRole('textbox', { name: title, exact: true })).toHaveAttribute('contenteditable', 'false')
+      // Back again: the documents list, the page before the document's.
+      await page.goBack({ waitUntil: 'domcontentloaded' })
+      await expect(page).toHaveURL(new RegExp(`/projects/${escapeRegExp(PROJECT)}/documents(\\?|$)`))
     })
   })
 
@@ -726,6 +764,7 @@ test.describe('document canvas', () => {
     const posted = await apiCall('admin', 'POST', `/projects/${PROJECT}/documents/${encodeURIComponent(documentId)}/comments`,
       { text: comment, anchor: { exact: quote, prefix: '', suffix: '', heading: 'Press Release' } })
     expect(posted.status, 'POST comment').toBeLessThan(300)
+    await asOneWhoChoseComments(page)
     await assertStep(page, 'admin', 'canvas-menu-export', async (r) => {
       const canvas = await openDocument(page, PROJECT, title)
       await expect(margin(page).getByRole('article').filter({ hasText: comment })).toBeVisible()
@@ -778,6 +817,8 @@ test.describe('document canvas', () => {
       const title = titled(`width ${width}`)
       await createDocument(PROJECT, { title, content: PRFAQ_BODY, document_type: 'prfaq' })
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 })
+      // (the comments panel's tabs are read below: one who chose it too, as the panel starts closed)
+      await asOneWhoChoseContents(page, { comments: true })
       await assertStep(page, 'admin', `canvas-width-${width}`, async () => {
         const canvas = await openDocument(page, PROJECT, title)
         await expect(page.getByRole('tablist', { name: 'Comments and evidence', exact: true })).toBeVisible()
@@ -895,16 +936,19 @@ test.describe('document canvas: revise from comments', () => {
       test.skip(REVISE_OUTCOME !== 'proposal', 'the mock serves another outcome')
       const { title, onceThread, contactsThread } = await revisable(`proposal ${width}`)
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 })
+      await asOneWhoChoseComments(page)
       await assertStep(page, 'admin', `canvas-revise-proposal-${width}`, async () => {
         const canvas = await openDocument(page, PROJECT, title)
-        const revise = margin(page).getByRole('button', { name: REVISE_TEXT.button, exact: true })
-        await expect(revise, 'no thread answered yet').toBeDisabled()
-        await expect(margin(page).getByText(REVISE_TEXT.noThreads)).toBeVisible()
+        const unanswered = await rewriteFromComments(page)
+        await expect(unanswered, 'no thread answered yet').toBeDisabled()
+        await expect(unanswered).toHaveAccessibleDescription(REVISE_TEXT.noThreads)
+        await page.keyboard.press('Escape')   // (a narrow page's More tools menu)
 
         // Answer both threads: a reply, and a resolve.
         await replyTo(page, onceThread, `${RUN_PREFIX} agreed: once a day per parcel`)
         await threadCard(page, contactsThread).getByRole('button', { name: 'Resolve', exact: true }).click()
         await expect(threadCard(page, contactsThread)).toHaveCount(0)
+        const revise = await rewriteFromComments(page)
         await expect(revise).toBeEnabled()
 
         await revise.click()
@@ -950,7 +994,7 @@ test.describe('document canvas: revise from comments', () => {
         await expect(saveStatus(page)).toHaveText(savedAt(2))
         await expect(review.getByRole('status')).toHaveText('Saved: 1 comment is marked as addressed in v2.')
         await expect(threadCard(page, onceThread).getByText(addressedIn(2), { exact: true })).toBeVisible()
-        await expect(margin(page).getByRole('button', { name: REVISE_TEXT.reviewAgain, exact: true })).toBeVisible()
+        await expectReviewAgainOffered(page)
         await margin(page).getByRole('checkbox', { name: 'Addressed', exact: true }).check()
         await expect(threadCard(page, onceThread)).toBeVisible()
         await expect(margin(page).getByRole('article')).toHaveCount(1)

@@ -38,7 +38,10 @@ the product team about its own product, and the transcript becomes one of the ta
   those are English, German, Spanish, French and Portuguese. In Japanese, Korean, Polish or Chinese the app says the
   voice does not speak your language; the persona may still answer, in English or with weaker recognition.
 - **Voices:** each persona has one voice, by default `tiffany` or `matthew` (the two that speak every supported
-  language), picked from a hash of the persona's id, never from its name, picture or anything that could stereotype.
+  language): since 7.627.00 it follows the gender the persona was generated with (`female` tiffany, `male`
+  matthew; the persona plan states it with the name, the persona keeps it, and the avatar shows it), else
+  (`nonbinary`, or a persona generated before) it is picked from a hash of the persona's id; never one guessed from
+  its name or picture.
   Change it on the persona's edit form (any of Nova Sonic's 16 voices, or Default). The prompt tells the model the
   voice's grammatical gender, so French, Spanish and Portuguese agree with it.
 
@@ -86,8 +89,11 @@ documents; a session row and its counters stay as they are (a few hundred bytes 
   out $0.002651 (the AWS Price List, read 2026-11-21). The microphone streams for the whole session (about 20 speech
   tokens a second), and the persona's speech is about 25 a second, so a conversation minute costs about 1 to 3 cents,
   typically 1.5 to 2. The consent dialog shows 2 cents a minute; the session's own cost is metered from the model's
-  usage events, not from the clock. 300 minutes a month cost about $9 at most, and never more than the month's cost
-  cap of $15 (the table above), whatever a session does.
+  usage events, not from the clock. 300 minutes a month cost about $9 at most, and the model's speech never more
+  than the month's cost cap of $15 (the table above), whatever a session does.
+- The persona's citations (7.627.00): one short text call per persona turn on the utility surface's model (Sonnet
+  5.5 by default), about 2,000 to 3,000 input tokens, a few dozen output and up to 2,048 of thinking. Neither the
+  session's nor the month's voice cost cap counts it: it is billed and logged as the deployment's text calls are.
 - AgentCore Runtime bills each session per second while it lives (CPU is not billed while it waits on I/O): at most
   about $0.001 a minute, so at most about $0.30 for 300 minutes. Nothing runs between sessions.
 - The summary is one model call over the transcript: under a cent.
@@ -127,8 +133,14 @@ browser ──HTTPS──▶ projects API (/projects/{proxy+})  ── checks, e
    mode; its WebSocket server on `/ws` is the `ws` package) accepts the first connection for its session: it moves the row `minted → live` with a condition (the URL is
    single use), reads the evidence (which must name this session and the signed project), and opens Nova Sonic's
    bidirectional stream: the persona's prompt (its identity, a short spoken style, the voice's gender, the person's
-   language, the evidence as data) and one tool, `cite`, which the persona calls silently to name the reviews it
-   draws on. Barge-in is Nova Sonic's `contentEnd` with `stopReason: INTERRUPTED`; the relay tells the browser, which
+   language, the evidence as data, each review without its id) and no tool: Nova Sonic speaks what it writes, so the
+   persona restates a review in its own words, in the person's language, and never reads one out (7.627.00). The
+   reviews a turn drew on are picked after it: once the persona's spoken turn ends, or the person speaks over it, one
+   short text-model call (the utility surface's model, which the session's start chose through the model check:
+   `cite_model_id` in the evidence; none passing, no citations) is given the text the turn kept and the pack and
+   answers at most 3 of the pack's ids, within 8 seconds; the turn is never held for it, a call that fails gives no
+   citation, and the session's end waits for a call still out before its last part. Text that looks like a tool call
+   (`<call …>`, `<tool_use>`) is dropped from the turn's joined text before any caption or transcript sees it. Barge-in is Nova Sonic's `contentEnd` with `stopReason: INTERRUPTED`; the relay tells the browser, which
    drops what it has queued.
 4. **Audio:** the browser sends 16 kHz PCM16 frames of 64 ms from an AudioWorklet; the relay forwards them as the
    model's audio input and sends the persona's 24 kHz PCM16 straight back. Neither side writes audio anywhere.
@@ -302,7 +314,10 @@ person acting for themselves, consent, the budget and the limits. The relay then
 **The relay's role** (`lib/stacks/voice-relay.ts`, pinned statement by statement in `lib/stacks/voice-relay.test.ts`):
 
 - `bedrock:InvokeModel` on the one Nova Sonic model ARN in the deployment's Region (the action that authorizes
-  `InvokeModelWithBidirectionalStream`; there is no other): no other model, profile or `InvokeModelWithResponseStream`;
+  `InvokeModelWithBidirectionalStream`; there is no other);
+- (7.627.00) `bedrock:InvokeModel` on the Claude allowlist's profiles and models and the deployment's own
+  `-c customModels`, through the app's one shared model grant (`grantClaudeModels`, invoke only): a persona turn's
+  citation call. No `InvokeModelWithResponseStream`, no wildcard;
 - `dynamodb:UpdateItem` on voc-projects held by `dynamodb:LeadingKeys` to `VOICE#*` and by `dynamodb:Attributes` to the
   session row's status and meter; on voc-aggregates to `VOICEUSE#*` and the month's and live set's attributes; no
   read, put, query, scan or delete, and never a `PROJECT#` row;
@@ -317,7 +332,9 @@ person acting for themselves, consent, the budget and the limits. The relay then
 
 A compromised relay could therefore misstate its own session's meter or transcript (a transcript is the persona's and
 the person's words, treated as data: redacted, bounded, its citations kept to the pack, quotes checked word for word)
-and read other sessions' evidence (review quotes the person who started each one could already see), and nothing else.
+and read other sessions' evidence (review quotes the person who started each one could already see), and, since
+7.627.00, spend on the allowlisted text models and the deployment's own (outside the voice cost caps), and nothing
+else.
 
 **The container** listens on `0.0.0.0:8080` (AgentCore's proxy reaches it over the microVM's interface): in PUBLIC
 mode it is reachable only through AgentCore's endpoint, never directly. It answers AgentCore's HTTP contract:
@@ -336,11 +353,12 @@ public widget, which keeps `microphone=()`) and add `wss://bedrock-agentcore.<re
 Without the flag both are exactly as before. The capture worklet is a same-origin file (`script-src 'self'`).
 
 **Model safety.** Nova Sonic supports neither Guardrails nor abuse detection. Safety rests on the persona's prompt
-(evidence as data, a short spoken style), the evidence-only `cite` tool, the transcript's PII redaction and the
-synthetic labels. Every generated audio carries the model's inaudible watermark.
+(evidence as data, a short spoken style, no tool and no review id), the after-turn citations from the pack only,
+the transcript's PII redaction and the synthetic labels. Every generated audio carries the model's inaudible watermark.
 
 **Abuse and spend** are bounded by the limits above: the month's minutes and its cost cap (checked at the start and
-every minute, with a hard stop), each session's cost cap (checked at every usage event), the microphone held to 1.5
+every minute, with a hard stop), each session's cost cap (checked at every usage event; both count Nova Sonic's
+usage, not the after-turn citation calls, which are billed as the utility surface's text calls), the microphone held to 1.5
 times real time (so a browser that sends faster than it speaks can neither grow the model stream's queue nor its
 cost), the per-person day and minute, the concurrent streams, and the 15-minute session. A session whose project is
 deleted while it runs ends (`error`) at its next write: the relay's updates of its row hold only while the row exists,

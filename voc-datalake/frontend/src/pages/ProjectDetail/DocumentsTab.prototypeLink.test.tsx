@@ -68,6 +68,8 @@ const renderTab = (selectedDoc: ProjectDocument) => render(tabFor(selectedDoc))
 
 const frameSrc = () => screen.getByTitle('My Prototype').getAttribute('src')
 const linkHref = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href')
+/** The ids an element is described by, in order. */
+const describedBy = (element: HTMLElement): string[] => (element.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
 
 describe('prototype link lifetime', () => {
   it('states when the current link stops working', () => {
@@ -93,15 +95,19 @@ describe('prototype link lifetime', () => {
     renderTab(prototypeDoc(signedUrl(Date.now() + HOUR_MS, 'sig-1')))
     const noteId = screen.getByText(/tied to your session/i).closest('span[id]')?.getAttribute('id')
     expect(noteId).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Open in new tab/i })).toHaveAttribute('aria-describedby', noteId)
-    expect(screen.getByRole('link', { name: /Download \.html/i })).toHaveAttribute('aria-describedby', noteId)
+    // (7.627.00: the toolbar's anchors, each described by its tooltip, then the warning)
+    for (const name of [/Open in new tab/i, /Download \.html/i]) {
+      expect(describedBy(screen.getByRole('link', { name }))).toContain(noteId)
+    }
   })
 
   it('does not dangle aria-describedby when there is no readable deadline', () => {
-    // An unsigned URL renders no note, so the anchors must not reference a missing id.
+    // An unsigned URL renders no note, so the anchors must not reference a missing id (their tooltip's is there).
     const doc = prototypeDoc('https://d111.cloudfront.net/prototypes/proj-1/doc-1.html')
     renderTab(doc)
-    expect(screen.getByRole('link', { name: /Open in new tab/i })).not.toHaveAttribute('aria-describedby')
+    const ids = describedBy(screen.getByRole('link', { name: /Open in new tab/i }))
+    expect(ids.filter((id) => document.getElementById(id) === null)).toStrictEqual([])
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).not.toContainEqual(expect.stringMatching(/tied to your session/i))
   })
 
   it('reports a lapsed link instead of promising a window it cannot honour', () => {

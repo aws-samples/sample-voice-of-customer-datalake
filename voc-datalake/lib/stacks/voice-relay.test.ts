@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { pkSkTable } from '../test-support/api-stack-fixture';
+import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
 import { synthApiTemplate } from '../test-support/api-stack-template';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { fixtureBucket } from '../test-support/fixture-resources';
@@ -26,6 +27,7 @@ import { IamPolicySchema } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 import { attachedStatements } from '../test-support/worker-function';
+import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
 import { VOICE_REGIONS, voiceSettings } from '../utils/voice-personas';
 import { addVoiceRelay } from './voice-relay';
 
@@ -158,6 +160,14 @@ describe('voice personas on: the relay', () => {
     expect(Object.keys(env).sort((a, b) => a.localeCompare(b, 'en'))).toStrictEqual(
       ['AGGREGATES_TABLE', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET', 'VOICE_MODEL_ID', 'VOICE_REGION']);
     expect([env.VOICE_MODEL_ID, env.VOICE_REGION]).toStrictEqual(['amazon.nova-2-5-sonic', 'us-east-1']);
+  });
+
+  it('invokes the Claude allowlist for its citations through the shared model policies, which also hold the deployment\'s own models: invoke only (7.627.00)', () => {
+    const role = String(itemAt(voiceRuntimes(template), 0).Properties.RoleArn['Fn::GetAtt'][0]);
+    const grant = claudeRoleGrantOf('Relay', template.toJSON(), role);
+    expect([missingModelGrants([grant], ALLOWED_MODEL_IDS, 'global'),
+      grant.statements.flatMap((s) => s.resources).filter((arn) => arn.includes('*')),
+      [...new Set(grant.statements.flatMap((s) => s.actions))]]).toStrictEqual([[], [], ['bedrock:InvokeModel']]);
   });
 
   it('holds exactly its seven statements', () => {

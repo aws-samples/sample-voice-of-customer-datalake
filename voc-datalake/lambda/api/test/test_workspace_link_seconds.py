@@ -35,7 +35,9 @@ def test_link_seconds_caps_a_workspaces_object_only(key, seconds, expected):
 
 
 def test_the_links_signed_shorter_already_stay_at_most_the_workspace_link():
-    from api import product_context, s3_import_handler, settings_handler
+    import product_context
+    import s3_import_handler
+    import settings_handler
     from shared import export_jobs, library_objects
 
     assert max(export_jobs.LINK_TTL_SECONDS, library_objects.UPLOAD_SECONDS, library_objects.DOWNLOAD_SECONDS,
@@ -60,14 +62,14 @@ def _signed_for(sign, key: str) -> int:
     """The ``ExpiresIn`` the design system's signer ``sign`` asks of S3 for ``key``."""
     client = MagicMock(name='s3')
     client.generate_presigned_url.return_value = 'https://s3/presigned'
-    with patch('api.settings_handler.get_s3_client', return_value=client):
+    with patch('settings_handler.get_s3_client', return_value=client):
         sign(key)
     return client.generate_presigned_url.call_args.kwargs['ExpiresIn']
 
 
 @pytest.mark.parametrize('which', ['logo', 'asset'])
 def test_the_design_systems_links_last_at_most_the_workspace_link_in_a_workspace(which):
-    from api import settings_handler
+    import settings_handler
 
     def sign(key: str) -> object:
         if which == 'logo':
@@ -79,7 +81,7 @@ def test_the_design_systems_links_last_at_most_the_workspace_link_in_a_workspace
 
 
 def test_the_data_explorers_preview_link_lasts_at_most_the_workspace_link_in_a_workspace():
-    from api import data_explorer_handler
+    import data_explorer_handler
 
     client = MagicMock(name='s3')
     client.head_object.return_value = {'ContentLength': 3, 'ContentType': 'image/png'}

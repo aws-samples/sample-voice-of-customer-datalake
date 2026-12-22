@@ -62,6 +62,8 @@ const personaSchema = baseSchema.extend({
     pain_points: z.record(z.string(), z.unknown()).optional().catch(undefined),
   }),
   evidence: z.array(z.unknown()).max(MAX_EVIDENCE).catch([]),
+  /** The model the turn's citations are picked with (7.627.00): a Bedrock model or inference profile id. */
+  cite_model_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.:_-]{0,199}$/).optional().catch(undefined),
 });
 
 const questionSchema = z.object({
@@ -100,6 +102,8 @@ export interface PersonaSessionInput extends SessionBase {
   kind: 'persona_interview';
   persona: z.infer<typeof personaSchema>['persona'];
   evidence: EvidenceItem[];
+  /** The citation model the session's start chose (undefined: none passed the model check; no citations). */
+  citeModelId: string | undefined;
 }
 
 /** A product interview: the questions in the order they are asked, and the fields the form already holds. */
@@ -145,7 +149,7 @@ function parseKind(raw: unknown): SessionInput | undefined {
   if (!parsed.success) return undefined;
   return {
     ...base(parsed.data), kind: 'persona_interview', persona: parsed.data.persona,
-    evidence: parseEach(evidenceSchema, parsed.data.evidence),
+    evidence: parseEach(evidenceSchema, parsed.data.evidence), citeModelId: parsed.data.cite_model_id,
   };
 }
 

@@ -202,6 +202,18 @@ def test_a_break_that_changes_only_comments_is_refused(minus: str, plus: str):
     assert break_problems(diff) == ['Break: voc-datalake/lambda/api/widget.py changes no code line (comments only)']
 
 
+@pytest.mark.parametrize('plus', ["    **({} if g is None else {'gender': g}),", '    *rest,', '**kwargs'])
+def test_a_python_star_unpack_line_is_code_not_a_comment(plus: str):
+    diff = diff_of('voc-datalake/lambda/api/widget.py', '# x', plus)
+    assert break_problems(diff) == []
+
+
+@pytest.mark.parametrize('plus', [' */', ' *', ' *\tdoc'])
+def test_a_block_comment_star_line_is_still_a_comment(plus: str):
+    diff = diff_of('voc-datalake/lib/stack.ts', ' * old', plus)
+    assert break_problems(diff) == ['Break: voc-datalake/lib/stack.ts changes no code line (comments only)']
+
+
 def test_a_new_product_file_counts_by_its_new_path():
     diff = ('diff --git a/voc-datalake/lambda/api/new.py b/voc-datalake/lambda/api/new.py\n--- /dev/null\n'
             '+++ b/voc-datalake/lambda/api/new.py\n@@ -0,0 +1 @@\n+x = 1\n')

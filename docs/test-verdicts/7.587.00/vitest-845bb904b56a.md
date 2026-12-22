@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/stream/src/voice/voice-session.test.ts::VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered
-digest: b4b7b11f0ca7bcb259866d83f9872c695d1aae6968aa350a406f1ab6fe5f01d3
+digest: b9982ab6489c4e44fa0c1fe8abcc5fbc57217e45d7186b377eb6fcc7f29c1957
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Transcript parts are still written under the deployment's scratch whatever the r
 diff --git a/voc-datalake/lambda/stream/src/voice/voice-session.ts b/voc-datalake/lambda/stream/src/voice/voice-session.ts
 --- a/voc-datalake/lambda/stream/src/voice/voice-session.ts
 +++ b/voc-datalake/lambda/stream/src/voice/voice-session.ts
-@@ -369,7 +369,7 @@
+@@ -384,7 +384,7 @@
      const body = JSON.stringify({ version: 1, session_id: sessionId, part, turns });
      this.writes = this.writes.then(() => this.attempt('transcript_part', async () => {
        // Only after activate answered the prefix (writeParts runs on a live session).
@@ -50,40 +50,38 @@ diff --git a/voc-datalake/lambda/stream/src/voice/voice-session.ts b/voc-datalak
 ## Red
 
 ```
-     × reads its evidence and writes its parts under the scratch prefix activate answered 14ms
+     × reads its evidence and writes its parts under the scratch prefix activate answered 16ms
  Test Files  1 failed (1)
-      Tests  1 failed | 32 skipped (33)
+      Tests  1 failed | 36 skipped (37)
  FAIL  src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered
 AssertionError: expected [ …(2) ] to strictly equal [ …(2) ]
 - Expected
 + Received
 -   "ws/ws_01JCACME0000000000000000A1/scratch/voice/0f8fad5b-d9cb-469f-a165-70867728950e/",
 +   "scratch/voice/0f8fad5b-d9cb-469f-a165-70867728950e/",
- ❯ src/voice/voice-session.test.ts:195:65
+ ❯ src/voice/voice-session.test.ts:259:65
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `voice-session.ts` was copied back and compared byte-identical to the staged file:
+After `voice-session.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered 10ms
+ ✓ src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered 11ms
  Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
-```
-
-```
- ✓ src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered 10ms
- Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
+      Tests  1 passed | 36 skipped (37)
 ```
 
 ```
  ✓ src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered 10ms
  Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
+      Tests  1 passed | 36 skipped (37)
+```
+
+```
+ ✓ src/voice/voice-session.test.ts > VoiceSession conversation > reads its evidence and writes its parts under the scratch prefix activate answered 10ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 36 skipped (37)
 ```
 
 ## Reasons
@@ -95,3 +93,4 @@ After `voice-session.ts` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the break (transcript parts are still written under the deployment's scratch whatever the row names), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

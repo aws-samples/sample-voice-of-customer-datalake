@@ -150,14 +150,15 @@ function CardTitleField({ title, onSave, onEnd }: Readonly<{
 function CardDetails({ document, ordinal }: Readonly<{ document: ProjectDocument; ordinal: DocumentOrdinal | undefined }>) {
   const { t, i18n } = useTranslation('projectDetail')
   return (
-    // Clear of the "⋯" in the corner.
-    <div className="flex items-center gap-2 mb-1 pr-6">
+    // Clear of the "⋯" in the corner. (7.627.00) The row wraps, so a long type ("Persona interview") with its ordinal
+    // never pushes the date past the card's edge; the date stays whole on its line.
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1 pr-6 min-w-0">
       <DocumentTypeBadge type={document.document_type} />
       {/* Canonical managed-document titles already carry their persisted
           backend version. Only unmanaged types use a contextual ordinal. */}
       <DocumentOrdinalLabel ordinal={ordinal} t={t} />
       {/* The date the section sorts on (last edit), so the list reads in the order of its dates. */}
-      <span className="text-xs text-muted">{formatDate(lastEdit(document), i18n.language, '', 'short')}</span>
+      <span className="text-xs text-muted whitespace-nowrap">{formatDate(lastEdit(document), i18n.language, '', 'short')}</span>
     </div>
   )
 }

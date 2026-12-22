@@ -83,12 +83,19 @@ async function openDocumentsTab(user: User) {
   await user.click(await screen.findByRole('tab', { name: /documents/i }))
 }
 
-/** The page rendered, its Documents tab open and New Document pressed: the new document's title field. */
-async function newDocument(): Promise<{ user: User; title: HTMLElement }> {
+/** The page rendered, its Documents tab open and New Document's Blank chosen (7.627.00: New is a menu). */
+async function chooseBlankDocument(): Promise<User> {
   const user = userEvent.setup()
   renderPage()
   await openDocumentsTab(user)
   await user.click(screen.getByRole('button', { name: 'New Document' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Blank' }))
+  return user
+}
+
+/** New Document's Blank chosen: the new document's title field. */
+async function newDocument(): Promise<{ user: User; title: HTMLElement }> {
+  const user = await chooseBlankDocument()
   return { user, title: await screen.findByRole('textbox', { name: 'Document title' }) }
 }
 
@@ -128,10 +135,7 @@ describe('ProjectDetail: New document, blank and named in place', () => {
 
   it('says under the Documents section when the blank document could not be created, and opens nothing', async () => {
     api.createDocument.mockRejectedValue(new Error('offline'))
-    const user = userEvent.setup()
-    renderPage()
-    await openDocumentsTab(user)
-    await user.click(screen.getByRole('button', { name: 'New Document' }))
+    await chooseBlankDocument()
     expect(await screen.findByText('The document could not be created. Try again.')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Document title' })).not.toBeInTheDocument()
   })
@@ -229,6 +233,7 @@ describe('ProjectDetail: one blank at a time', () => {
     expect(await screen.findByRole('region', { name: 'New PRD' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'New Document' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Blank' }))
 
     expect(await screen.findByRole('textbox', { name: 'Untitled document' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'New PRD' })).not.toBeInTheDocument()

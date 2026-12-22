@@ -58,7 +58,10 @@
       "newBlank": "空白",
       "newBlankHint": "只有大纲的空白 {{type}}：在页面上为它命名并撰写。",
       "newWizard": "使用向导",
-      "newWizardHint": "先选择证据，再回答引导问题。"
+      "newWizardHint": "先选择证据，再回答引导问题。",
+      "newBuild": "构建原型",
+      "newBuildHint": "选择构建依据，然后它会在后台构建。",
+      "newBlankDocumentHint": "空白文档：命名后在页面上撰写。"
     },
     "noDocuments": "无文档",
     "ordinal": "第 {{ordinal}} 个，共 {{total, number}} 个",
@@ -177,6 +180,16 @@
         },
         "incorporationResultNoVersion": "已应用：{{marked}}，{{replied}}。"
       },
+      "menu": "原型",
+      "actionsLabel": "原型操作",
+      "menubarLabel": "原型菜单",
+      "toolbarLabel": "原型工具",
+      "assistantHint": "打开助手，为此原型提出草稿。",
+      "openNewTabHint": "在新标签页中单独打开原型。",
+      "downloadHtmlHint": "将原型保存为一个 HTML 文件。",
+      "pinsHint": "测试者在此版本上标记的内容，显示在预览旁。",
+      "walkthroughHint": "在预览旁编辑演示的步骤。",
+      "showWalkthroughHint": "在预览中从第一步播放演示。",
       "assistant": {
         "button": "使用助手编辑",
         "prompt": "修改此原型："
@@ -405,7 +418,7 @@
     "occupationPlaceholder": "产品经理",
     "voice": "与此画像对话时使用的声音",
     "voiceDefault": "默认（为此画像选择）",
-    "voiceHelp": "绝不根据画像的姓名或背景选择。Tiffany 和 Matthew 会说所有支持的语言；其他声音只说各自的语言。",
+    "voiceHelp": "默认声音遵循生成画像时设定的性别，绝不根据名字推测。Tiffany 和 Matthew 会说所有支持的语言；其他声音说各自的语言。",
     "voiceOption": "{{name}}（{{gender}}，{{speaks}}）",
     "voiceFeminine": "女声",
     "voiceMasculine": "男声",
@@ -450,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI 将为此用户画像绘制新图片并替换当前图片。需要几秒钟。",
     "regeneratingAvatar": "正在生成新头像…",
     "regenerateAvatarFailed": "无法重新生成头像，请重试。",
+    "avatarNotMade": "无法生成头像。",
+    "avatarNotMadeRetry": "重新生成",
     "promote": {
       "button": "提升到公司",
       "done": "已复制到公司用户画像库。",

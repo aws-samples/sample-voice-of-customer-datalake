@@ -58,7 +58,10 @@
       "newBlank": "Blank",
       "newBlankHint": "An empty {{type}} from its outline: you name it and write it on the page.",
       "newWizard": "With the wizard",
-      "newWizardHint": "Choose the evidence and answer the guided questions first."
+      "newWizardHint": "Choose the evidence and answer the guided questions first.",
+      "newBuild": "Build a prototype",
+      "newBuildHint": "Choose what it is built from, then it is built in the background.",
+      "newBlankDocumentHint": "An empty document: you name it and write it on the page."
     },
     "noDocuments": "No documents",
     "ordinal": "{{ordinal}} of {{total, number}}",
@@ -177,6 +180,16 @@
         },
         "incorporationResultNoVersion": "Applied: {{marked}}, {{replied}}."
       },
+      "menu": "Prototype",
+      "actionsLabel": "Prototype actions",
+      "menubarLabel": "Prototype menus",
+      "toolbarLabel": "Prototype tools",
+      "assistantHint": "Opens the assistant to propose a draft of this prototype.",
+      "openNewTabHint": "Opens the prototype on its own, in a new tab.",
+      "downloadHtmlHint": "Saves the prototype as one HTML file.",
+      "pinsHint": "What testers pinned on this version, beside the preview.",
+      "walkthroughHint": "Edit the walkthrough's steps, beside the preview.",
+      "showWalkthroughHint": "Plays the walkthrough in the preview from its first step.",
       "assistant": {
         "button": "Edit with the assistant",
         "prompt": "Change this prototype: "
@@ -405,7 +418,7 @@
     "occupationPlaceholder": "Product Manager",
     "voice": "Voice when you talk to this persona",
     "voiceDefault": "Default (chosen for this persona)",
-    "voiceHelp": "Never chosen from the persona's name or background. Tiffany and Matthew speak every supported language; the other voices speak their own.",
+    "voiceHelp": "The default follows the gender the persona was generated with, never one guessed from its name. Tiffany and Matthew speak every supported language; the other voices speak their own.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "feminine",
     "voiceMasculine": "masculine",
@@ -450,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI draws a new picture for this persona and replaces the current one. It takes a few seconds.",
     "regeneratingAvatar": "Generating a new avatar…",
     "regenerateAvatarFailed": "The avatar couldn't be regenerated. Try again.",
+    "avatarNotMade": "The avatar couldn't be made.",
+    "avatarNotMadeRetry": "Regenerate",
     "promote": {
       "button": "Promote to company",
       "done": "Copied to the company persona library.",

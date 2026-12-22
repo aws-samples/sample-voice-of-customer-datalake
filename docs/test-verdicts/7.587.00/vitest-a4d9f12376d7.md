@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/voice-relay.test.ts::voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag
-digest: 9864d10b352f41aff2b3c11e7af9fb33b448cbbd8f1f8567aadd9264c7f21496
+digest: 4de918f62bf01bdbf032b5839a4241331c0472d66f8fd19b29d1e12ed4ca433c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ab80989d4d0395ad4675c7ef541dc4a7164ec3b7
-tree: 739adfa8932896736a58025e101c269a2d8b668b
+sha: 30e8fe5f733fa6d349793a5936af605babfc3928
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The write grant no longer limits the request's tag keys to voc-scratch.
 diff --git a/voc-datalake/lib/stacks/voice-relay.ts b/voc-datalake/lib/stacks/voice-relay.ts
 --- a/voc-datalake/lib/stacks/voice-relay.ts
 +++ b/voc-datalake/lib/stacks/voice-relay.ts
-@@ -175,7 +175,7 @@
+@@ -182,7 +182,7 @@
        sid: 'WriteTheTranscript', actions: ['s3:PutObject', 's3:PutObjectTagging'], resources: transcript,
        conditions: {
          StringEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE },
@@ -50,11 +50,11 @@ diff --git a/voc-datalake/lib/stacks/voice-relay.ts b/voc-datalake/lib/stacks/vo
 ## Red
 
 ```
- ❯ lib/stacks/voice-relay.test.ts (22 tests | 1 failed | 21 skipped) 349ms
-   ❯ voice personas on: the relay (9)
-     × writes a transcript part only with the voice scratch tag, and no other tag 4ms
+ ❯ lib/stacks/voice-relay.test.ts (23 tests | 1 failed | 22 skipped) 662ms
+   ❯ voice personas on: the relay (10)
+     × writes a transcript part only with the voice scratch tag, and no other tag 5ms
  Test Files  1 failed (1)
-      Tests  1 failed | 21 skipped (22)
+      Tests  1 failed | 22 skipped (23)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag
@@ -66,7 +66,7 @@ AssertionError: expected { StringEquals: { …(1) } } to strictly equal { String
 -       "voc-scratch",
 -     ],
 -   },
- ❯ lib/stacks/voice-relay.test.ts:208:30
+ ❯ lib/stacks/voice-relay.test.ts:218:30
 ```
 
 The failure is the test's own expectation, shown above.
@@ -76,21 +76,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 1ms
+ ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 1ms
+ ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 1ms
+ ✓ lib/stacks/voice-relay.test.ts > voice personas on: the relay > writes a transcript part only with the voice scratch tag, and no other tag 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ## Reasons
@@ -102,4 +102,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 - **Fails on the break.** With the break (the write grant no longer limits the request's tag keys to voc-scratch), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval2/1 on tree 739adfa8 at ab80989d4d0395ad4675c7ef541dc4a7164ec3b7 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-eval's 23:01 split of 7.613.00's records at ab80989d4 (the CDK synth support moved).
+- **Judged again** by voc-eval2/1 on tree fd23de09 at 30e8fe5f733fa6d349793a5936af605babfc3928 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

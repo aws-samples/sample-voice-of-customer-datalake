@@ -20,7 +20,7 @@ import { useId, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMenuButton } from '../../ProfileMenu/useMenuButton'
 import { overflowEntry, toolbarItems } from './toolbarItems'
-import { ToolbarButton, ToolbarMenu, ToolbarTip } from './toolbarControls'
+import { TIP_ANCHOR_CLASS, ToolbarButton, ToolbarMenu, ToolbarTip } from './toolbarControls'
 import { useRovingToolbar } from './useRovingToolbar'
 import VersionPicker from './VersionPicker'
 import type { RefObject } from 'react'
@@ -72,12 +72,14 @@ function ShareButton({ active, rove, onOpen }: Readonly<{ active: boolean; rove:
   const { t } = useTranslation('projectDetail')
   const tipId = useId()
   return (
-    <button type="button" {...rove} aria-haspopup="dialog" aria-label={t('documents:toolbar.share')} aria-describedby={tipId} onClick={onOpen}
-      className="group relative btn btn-primary btn-sm focus-ring" data-testid="toolbar-share">
-      <Share2 size={14} aria-hidden="true" />
-      {t('documents:toolbar.share')}
+    <span className={TIP_ANCHOR_CLASS}>
+      <button type="button" {...rove} aria-haspopup="dialog" aria-label={t('documents:toolbar.share')} aria-describedby={tipId} onClick={onOpen}
+        className="btn btn-primary btn-sm focus-ring" data-testid="toolbar-share">
+        <Share2 size={14} aria-hidden="true" />
+        {t('documents:toolbar.share')}
+      </button>
       <ToolbarTip id={tipId}>{active ? t('components:reviewShare.openActive') : t('components:reviewShare.open')}</ToolbarTip>
-    </button>
+    </span>
   )
 }
 

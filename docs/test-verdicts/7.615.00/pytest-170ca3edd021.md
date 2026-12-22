@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_workspace_link_seconds.py::test_link_seconds_caps_a_workspaces_object_only[workspace-capped]
-digest: 87350f19c9ee7cff4b027d5b16d7039035f3de25eea5893792e08f4f8785ab66
+digest: 2c98bf2d5e76357023f3472847b3a896a7c27f0b09863c838ad654af214f5965
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/api/test/test_workspace_link_seconds.py:34: in test_link_sec
 E   AssertionError: assert 3600 == 900
 E    +  where 3600 = link_seconds('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/app/photo.png', 3600)
 FAILED voc-datalake/lambda/api/test/test_workspace_link_seconds.py::test_link_seconds_caps_a_workspaces_object_only[workspace-capped]
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -66,13 +66,13 @@ After `scoped_keys.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
@@ -90,3 +90,4 @@ voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.615.00's (voc-mp-d's 250992f78, pre-judged GO) at 2038bc33e with 7.615.00 in the tree. The break is one this test's commit was pre-judged on.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

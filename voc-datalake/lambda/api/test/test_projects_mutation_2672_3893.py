@@ -525,7 +525,8 @@ class TestRegeneratePersonaAvatar:
         generate.assert_called_once_with(persona, project_id='p1', workspace=None)
         assert _only_kwargs(table.update_item) == {
             'Key': PERSONA_KEY,
-            'UpdateExpression': 'SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',
+            'UpdateExpression': ('SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now '
+                                 'REMOVE avatar_failed'),
             'ConditionExpression': EXISTS,
             'ExpressionAttributeValues': {
                 ':url': 's3://b/avatars/per_1/abc.png', ':prompt': 'portrait', ':now': NOW,

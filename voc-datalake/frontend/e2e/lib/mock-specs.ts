@@ -141,4 +141,13 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.622.00: Remix Documents says the merge it runs, its persona step and summary; the research wizard's persona step
   // as the control (the mock project's personas and documents; reads only).
   'merge-wizard-states',
+  // 7.627.00: a persona whose avatar couldn't be made says so, Regenerate for an editor, none for a viewer (the
+  // mock project's persona, its avatar regenerated; mock only).
+  'persona-avatar-not-made',
+  // 7.627.00 (the owner's item 7): a persona interview card's header row inside the card at the list's narrowest
+  // width and on a phone (the project read given two interviews; mock only).
+  'document-card-row',
+  // 7.627.00 (the owner's item 6): every section's New the same menu, whole and above the sidebar at 1280 and 1920
+  // (the mock project's documents tab; reads only).
+  'section-new-menu',
 ]

@@ -1,12 +1,12 @@
 ---
 item: 7.626.00
 test: voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_with_time_left_it_is_unchanged[none]
-digest: 7c1f12f37b6e934ee86d98e8548ade77992300d1ab34be98cccc98987129a041
+digest: 060308c1758ff7548ae41dd23b1e99575e4246f600cef56e67e8ed871810ff74
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d
-sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
-tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
+sha: 30e8fe5f733fa6d349793a5936af605babfc3928
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     At index 0 diff: <class '_shared.app_reviews_utils.StoppedForTime'> != <class 'list'>
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_with_time_left_it_is_unchanged[none]
-============================== 1 failed in 3.58s ===============================
+============================== 1 failed in 1.09s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_with_time_left_it_is_unchanged[none]
-============================== 1 passed in 3.43s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 3.18s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ## Reasons
@@ -81,4 +81,4 @@ PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fd23de09 at 30e8fe5f733fa6d349793a5936af605babfc3928 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.619.00
 test: voc-datalake/frontend/e2e/tests/prototype-frame-height.spec.ts::a prototype's live preview is brought into view when it is to be used (7.619.00) > at 1440 × 772 Add a step brings the frame into view, where the element is picked
-digest: 826b4654357f14df9ec657c66fd8608f8cb827fdf98e334b9fbaaca0c55d1034
+digest: 670aa3a662ffeb72036f344c54cb59b8d819a3c46d79342f33f9979c976c1817
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: 30e8fe5f733fa6d349793a5936af605babfc3928
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ Add a step (an element to pick in the frame) no longer tells the page, so the fr
   1) [admin] › tests/prototype-frame-height.spec.ts:121:3 › a prototype's live preview is brought into view when it is to be used (7.619.00) › at 1440 × 772 Add a step brings the frame into view, where the element is picked 
     Error: expect(received).toBeGreaterThanOrEqual(expected)
     Expected: >= 600
-    Received:    331.265625
+    Received:    335.265625
     - Timeout 5000ms exceeded while waiting on the predicate
       94 |   expect((await shownIn(page)).shown).toBeLessThan(600)   // (not vacuous: the frame starts low on the page)
     > 96 |   await expect.poll(async () => (await shownIn(page)).shown, { timeout: 5_000 }).toBeGreaterThanOrEqual(600)
@@ -65,17 +65,17 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 [1/1] [admin] › tests/prototype-frame-height.spec.ts:121:3 › a prototype's live preview is brought into view when it is to be used (7.619.00) › at 1440 × 772 Add a step brings the frame into view, where the element is picked
-  1 passed (5.4s)
-```
-
-```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:121:3 › a prototype's live preview is brought into view when it is to be used (7.619.00) › at 1440 × 772 Add a step brings the frame into view, where the element is picked
-  1 passed (5.4s)
+  1 passed (5.3s)
 ```
 
 ```
 [1/1] [admin] › tests/prototype-frame-height.spec.ts:121:3 › a prototype's live preview is brought into view when it is to be used (7.619.00) › at 1440 × 772 Add a step brings the frame into view, where the element is picked
   1 passed (5.2s)
+```
+
+```
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:121:3 › a prototype's live preview is brought into view when it is to be used (7.619.00) › at 1440 × 772 Add a step brings the frame into view, where the element is picked
+  1 passed (5.1s)
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a playwright test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree fd23de09 at 30e8fe5f733fa6d349793a5936af605babfc3928 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

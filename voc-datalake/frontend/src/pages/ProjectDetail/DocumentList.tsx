@@ -17,7 +17,7 @@
  * series').
  */
 import clsx from 'clsx'
-import { ChevronRight, Loader2, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isVersionManagedDocument, ordinalByType, type DocumentOrdinal } from '../../api/documentLineage'
@@ -29,16 +29,14 @@ import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { ProjectDocument } from '../../api/types'
 
-/** A section's New: what it opens, and whether (and why) it cannot be used now. */
+/** A section's New (7.627.00: the same menu in every section): its ways to start, and whether (and why) not now. */
 export interface SectionNewAction {
-  /** What New does; ignored when it is a menu (`choices`). */
-  readonly onClick: () => void
-  /** New is a menu of these (the PRD / PR/FAQ: Blank, With the wizard) instead of one action. */
-  readonly choices?: readonly SectionNewChoice[]
-  /** Its action is on its way (a blank document being created): disabled, with a spinner. */
+  /** The menu's choices (PRD / PR/FAQ: Blank, With the wizard; Prototypes: the build; Documents: Blank). */
+  readonly choices: readonly SectionNewChoice[]
+  /** Its action is on its way (a blank document being created, a build starting): disabled, with a spinner. */
   readonly busy?: boolean
   readonly disabled?: boolean
-  /** Why it is disabled, said under the section's heading (and as the button's description). */
+  /** Why a choice cannot be used now, said under the section's heading (and as New's description). */
   readonly reason?: string
   /** A line under the section about the action's last use (a build that failed to start, or began). */
   readonly status?: ReactNode
@@ -183,7 +181,7 @@ function SectionHeader({ listId, texts, count, expanded, onToggle, newAction }: 
   newAction?: SectionNewAction
 }>) {
   const reasonId = `${listId}-reason`
-  const reason = newAction?.disabled === true ? newAction.reason : undefined
+  const reason = newAction?.reason
   return (
     <>
       <div className="flex items-center gap-2">
@@ -205,22 +203,11 @@ function SectionHeader({ listId, texts, count, expanded, onToggle, newAction }: 
   )
 }
 
-/** A section's New: one button, or the menu of its ways to start (`choices`). */
+/** A section's New: the menu of its ways to start (the same in every section). */
 function SectionNewButton({ action, label, describedBy }: Readonly<{
   action: SectionNewAction; label: string; describedBy: string | undefined
 }>) {
-  const { t } = useTranslation('projectDetail')
-  const disabled = action.disabled === true || action.busy === true
-  if (action.choices !== undefined) {
-    return <SectionNewMenu label={label} choices={action.choices} disabled={disabled} describedBy={describedBy} />
-  }
-  return (
-    <button type="button" onClick={action.onClick} disabled={disabled} aria-label={label} aria-describedby={describedBy}
-      aria-busy={action.busy === true ? true : undefined} className="btn btn-secondary btn-sm ml-auto flex-shrink-0">
-      {action.busy === true ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Plus size={14} aria-hidden />}
-      {t('documents.sections.new')}
-    </button>
-  )
+  return <SectionNewMenu label={label} choices={action.choices} disabled={action.disabled} busy={action.busy} describedBy={describedBy} />
 }
 
 /**

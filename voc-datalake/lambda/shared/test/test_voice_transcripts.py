@@ -87,7 +87,14 @@ class TestTheDocument:
         assert document['derivation'] == {
             'kind': 'persona_interview', 'persona_ids': ['persona_1'], 'voice_session': SID, 'seconds': 95,
             'model_id': 'amazon.nova-2-5-sonic', 'voice_id': 'tiffany', 'feedback_count': 1}
-        assert document['title'] == 'Interview with Maria (2026-11-21)'
+        assert document['title'] == 'Interview with Maria'
+
+    def test_its_title_names_the_persona_and_no_date_the_card_shows_it(self, stores):
+        """(7.627.00, the owner's item 7) The session's start date is not in the title: the document card's row shows
+        the date, and a dated title repeated it."""
+        document = _document(stores, _finalize(stores)['document_id'])
+        assert document['title'] == 'Interview with Maria'
+        assert '2026' not in document['title']
 
     def test_its_row_holds_only_fields_the_export_classifies(self, stores):
         # 7.619.00: the document is built in a helper handed to create_counted_project_child by name, which the static

@@ -15,9 +15,10 @@ import { groupsInOrder, useAge } from './engineeringRunText'
 import { useModelUseText } from './modelUseText'
 import type { EngineeringAgent, EngineeringTask } from '../../api/engineeringRunsApi'
 
-/** An epoch-seconds time as an age from `now` (ms), in the reader's words. */
+/** An epoch-seconds time as an age from `now` (ms), in the reader's words; '—' for none or 0 (a lease that never
+ *  reported progress is no time). */
 const sinceEpoch = (seconds: number | null, language: string, now: number) =>
-  formatRelativeDate(seconds === null ? null : new Date(seconds * 1000).toISOString(), language, now, '—')
+  formatRelativeDate(seconds === null || seconds <= 0 ? null : new Date(seconds * 1000).toISOString(), language, now, '—')
 
 /** An agent's session as the supervisor keeps it: its step, MicroVM, heartbeat, last progress, start and use. */
 export function AgentFacts({ agent, now }: Readonly<{ agent: EngineeringAgent; now: number }>) {

@@ -1,6 +1,7 @@
 /**
- * The page's view switches as the person's stored preferences: without a stored choice the comments panel is closed,
- * Contents shown and the full width on; a stored choice is kept (version 1, the first stored shape: nothing earlier to
+ * The page's view switches as the person's stored preferences: without a stored choice the page has no side section
+ * (7.627.00): the comments panel closed, Contents hidden and the full width on; a stored choice is kept, Contents shown
+ * included (version 1, the first stored shape: nothing earlier to
  * migrate); a record that is not one costs only its own fields; only an explicit switch stores a choice, while
  * `revealComments` opens the panel for this visit only (the next page shows the stored choice); a document without
  * comments has no panel switch.
@@ -22,7 +23,7 @@ function switches(view: ReturnType<typeof usePageView>) {
 async function loadFrom(record: unknown) {
   const { persist } = useDocumentViewStore
   const options = persist.getOptions()
-  useDocumentViewStore.setState({ comments: false, outline: true, fullWidth: true })
+  useDocumentViewStore.setState(useDocumentViewStore.getInitialState())
   persist.setOptions({
     storage: {
       getItem: () => (record === null ? null : { state: record, version: 1 }),
@@ -34,30 +35,33 @@ async function loadFrom(record: unknown) {
   persist.setOptions(options)
 }
 
+// (the store's own initial state: its defaults, so a case reads the hook's defaults, not a copy of them)
 beforeEach(() => {
-  useDocumentViewStore.setState({ comments: false, outline: true, fullWidth: true })
+  useDocumentViewStore.setState(useDocumentViewStore.getInitialState())
 })
 
 describe('usePageView', () => {
-  it('starts with the comments panel closed, Contents shown and the full width on', async () => {
+  it('starts with no side section: the comments panel closed, Contents hidden and the full width on', async () => {
     await loadFrom(null)
     const { result } = renderHook(() => usePageView(true))
-    expect(switches(result.current)).toStrictEqual({ comments: false, outline: true, fullWidth: true })
+    expect(switches(result.current)).toStrictEqual({ comments: false, outline: false, fullWidth: true })
   })
 
+  // (7.627.00) Contents shown, which is no longer the default: a record stored before keeps it.
   it('keeps a stored choice, and stores the next one under its own name, version 1', async () => {
-    await loadFrom({ comments: true, outline: false, fullWidth: false })
+    await loadFrom({ comments: true, outline: true, fullWidth: false })
     const { result } = renderHook(() => usePageView(true))
-    expect(switches(result.current)).toStrictEqual({ comments: true, outline: false, fullWidth: false })
+    expect(switches(result.current)).toStrictEqual({ comments: true, outline: true, fullWidth: false })
     act(() => { result.current.fullWidth.toggle() })
     expect(result.current.fullWidth.on).toBe(true)
     expect(useDocumentViewStore.persist.getOptions()).toMatchObject({ name: STORE, version: 1 })
   })
 
   it('reads a record that is not one field by field: what it holds wrong is the default', async () => {
-    await loadFrom({ comments: 'yes', outline: false })
+    // (its usable outline kept beside the comments it holds wrong)
+    await loadFrom({ comments: 'yes', outline: true })
     const { result } = renderHook(() => usePageView(true))
-    expect(switches(result.current)).toStrictEqual({ comments: false, outline: false, fullWidth: true })
+    expect(switches(result.current)).toStrictEqual({ comments: false, outline: true, fullWidth: true })
   })
 
   /** What this browser was asked to keep of the view (its last write), or null: nothing written. */
@@ -81,13 +85,13 @@ describe('usePageView', () => {
     vi.mocked(localStorage.setItem).mockClear()
     const { result } = renderHook(() => usePageView(true))
     act(() => { result.current.comments?.toggle() })
-    expect([result.current.comments?.on, written()]).toStrictEqual([true, { comments: true, outline: true, fullWidth: true }])
+    expect([result.current.comments?.on, written()]).toStrictEqual([true, { comments: true, outline: false, fullWidth: true }])
     act(() => { result.current.comments?.toggle() })
     act(() => { result.current.revealComments() })
     act(() => { result.current.comments?.toggle() })
-    expect([result.current.comments?.on, written()]).toStrictEqual([false, { comments: false, outline: true, fullWidth: true }])
+    expect([result.current.comments?.on, written()]).toStrictEqual([false, { comments: false, outline: false, fullWidth: true }])
     act(() => { result.current.outline.toggle() })
-    expect(written()).toStrictEqual({ comments: false, outline: false, fullWidth: true })
+    expect(written()).toStrictEqual({ comments: false, outline: true, fullWidth: true })
   })
 
   it('has no panel switch for a document without comments', () => {

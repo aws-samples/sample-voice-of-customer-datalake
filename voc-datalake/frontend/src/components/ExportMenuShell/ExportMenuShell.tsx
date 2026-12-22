@@ -21,7 +21,7 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { useCopiedFlag } from '../../hooks/useCopiedFlag'
 import { useMenuButton } from '../ProfileMenu/useMenuButton'
-import { MENUBAR_POPUP_CLASS, MENUBAR_TRIGGER_CLASS } from '../DocumentCanvas/actions/menuBar'
+import { MENUBAR_MENU_CLASS, MENUBAR_POPUP_CLASS, MENUBAR_TRIGGER_CLASS } from '../DocumentCanvas/actions/menuBar'
 
 /** The user-facing labels of the shell's own items, already translated by the caller. */
 interface ExportMenuLabels {
@@ -125,7 +125,7 @@ export default function ExportMenuShell({
   }
 
   return (
-    <div className="relative">
+    <div className={menuBar ? MENUBAR_MENU_CLASS : 'relative'}>
       <button
         ref={buttonRef}
         id={triggerId}

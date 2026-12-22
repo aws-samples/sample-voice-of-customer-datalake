@@ -53,7 +53,18 @@ const ReadyMessageSchema = z.object({
   review: z.boolean().catch(false),
 })
 
-const WidgetMessageSchema = z.union([SubmitMessageSchema, ReadyMessageSchema, CardMessageSchema])
+/** The tallest page height the frame is sized to (7.627.00), in CSS pixels: past it the frame scrolls inside. */
+export const MAX_PROTOTYPE_HEIGHT = 20_000
+
+// (7.627.00) The page's own height, which the viewer shows the frame at (its designed length): a whole number of
+// pixels; one past the cap is the cap (a page that long scrolls inside its frame).
+const SizeMessageSchema = z.object({
+  source: z.literal('voc-pin-widget'),
+  type: z.literal('size'),
+  height: z.number().int().positive().transform((height) => Math.min(height, MAX_PROTOTYPE_HEIGHT)),
+})
+
+const WidgetMessageSchema = z.union([SubmitMessageSchema, ReadyMessageSchema, CardMessageSchema, SizeMessageSchema])
 
 type WidgetMessage = z.infer<typeof WidgetMessageSchema>
 

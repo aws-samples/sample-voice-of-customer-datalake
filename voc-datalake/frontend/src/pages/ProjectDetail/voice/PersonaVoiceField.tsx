@@ -1,8 +1,8 @@
 /**
- * @fileoverview The persona's voice in its edit dialog (7.69.00, with `features.voice`): Default (the deterministic
- * pick of the two voices that speak every supported language, lambda/shared/voice_sessions.py) or one of the model's
- * 16 voices. Never chosen from the persona's name or background; the choice is saved as the persona's `voice_id`
- * (`null` goes back to the default).
+ * @fileoverview The persona's voice in its edit dialog (7.69.00, with `features.voice`): Default (of the two voices
+ * that speak every supported language, the one the gender the persona was generated with takes, else a deterministic
+ * pick: lambda/shared/voice_sessions.py `persona_voice`, 7.627.00) or one of the model's 16 voices. Never one guessed
+ * from the persona's name; the choice is saved as the persona's `voice_id` (`null` goes back to the default).
  *
  * @module pages/ProjectDetail/voice/PersonaVoiceField
  */

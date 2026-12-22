@@ -70,6 +70,9 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/prototype-frame-height.spec.ts': 'dev mock only (it builds a prototype through the mock\'s job)',
   'tests/workflow-plan-check.spec.ts': 'dev mock only (it reads the mock\'s seeded Feature builder workflow)',
   'tests/merge-wizard-states.spec.ts': 'dev mock only (it reads the mock project\'s personas and documents)',
+  'tests/persona-avatar-not-made.spec.ts': 'dev mock only (it regenerates an avatar on the mock project)',
+  'tests/document-card-row.spec.ts': 'dev mock only (it gives the mock project\'s read two persona interviews)',
+  'tests/section-new-menu.spec.ts': 'dev mock only (it reads the mock project\'s documents tab)',
   'tests/cleanup.spec.ts': 'the shared teardown, run by every group',
 }
 

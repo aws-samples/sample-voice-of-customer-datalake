@@ -30,7 +30,10 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { expectInsideWindow, expectNoSeriousAxe, expectNoSidewaysScrolling } from '../lib/a11y'
 import { apiCall, listOf, stringField } from '../lib/api'
-import { CANVAS_TEXT, DOCUMENT_MENU, addComment, barButton, canvasOf, createDocument, fileMenu, fileMenuItem, revealDocumentRow, saveStatus, storedDocument } from '../lib/canvas'
+import {
+  CANVAS_TEXT, DOCUMENT_MENU, addComment, asOneWhoChoseComments, barButton, canvasOf, createDocument, fileMenu, fileMenuItem,
+  revealDocumentRow, rewriteFromComments, saveStatus, storedDocument,
+} from '../lib/canvas'
 import { dialogNamed } from '../lib/dialogs'
 import { MOCK, RUN_PREFIX } from '../lib/env'
 import { pinTheme, roleOf, site, type Theme } from '../lib/fixtures'
@@ -90,8 +93,10 @@ async function expectStateClean(page: Page, label: string): Promise<void> {
 
 test.describe('document canvas: accessibility and widths', () => {
   test.skip(!MOCK, 'dev mock only, as document-canvas.spec.ts: the viewer needs the mock read-only project')
-  test.beforeEach(({}, testInfo) => {
+  test.beforeEach(async ({ page }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'the mock has one user, an admin')
+    // (7.627.00) The rail starts closed since 7.46.00: every case here reads it, so it starts as one who chose it.
+    await asOneWhoChoseComments(page)
   })
   test.beforeAll(async () => {
     if (!MOCK) return
@@ -132,10 +137,10 @@ test.describe('document canvas: accessibility and widths', () => {
         await expect(replyBox(page)).toBeFocused()
         await expectStateClean(page, 'a reply box')
 
-        await page.getByTestId('canvas-focus-button').click()
+        await barButton(page, 'Full screen').click()
         await expect(page.getByTestId('document-detail-pane')).toHaveAttribute('data-focus-view', '')
         await expect.poll(async () => (await saveStatus(page).boundingBox())?.y ?? -1, { message: 'the header on screen' }).toBeGreaterThanOrEqual(0)
-        expect((await page.getByTestId('canvas-focus-button').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
+        expect((await barButton(page, 'Full screen').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
         await expectStateClean(page, 'Full screen')
       })
     }
@@ -153,13 +158,13 @@ test.describe('document canvas: accessibility and widths', () => {
       return most
     })
     expect(scrolled, 'the app\'s scroll area scrolled down to the page').toBeGreaterThan(0)
-    await page.getByTestId('canvas-focus-button').click()
+    await barButton(page, 'Full screen').click()
     await expect(page.getByTestId('document-detail-pane')).toHaveAttribute('data-focus-view', '')
     await expect(canvasOf(page, LONG_NOTE)).toBeFocused()
     await expect.poll(async () => (await saveStatus(page).boundingBox())?.y ?? -1, { message: 'the header on screen' }).toBeGreaterThanOrEqual(0)
     await expect(saveStatus(page)).toBeInViewport()
-    expect((await page.getByTestId('canvas-focus-button').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
-    await expect(page.getByTestId('canvas-focus-button')).toBeInViewport()
+    expect((await barButton(page, 'Full screen').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
+    await expect(barButton(page, 'Full screen')).toBeInViewport()
   })
 
   // A phone's browser (touch, its user agent): there the editor's own focus calls the text's focus() without
@@ -183,12 +188,12 @@ test.describe('document canvas: accessibility and widths', () => {
         const own = text.focus.bind(text)
         text.focus = (options?: FocusOptions) => { calls.push(options?.preventScroll === true); own(options) }
       })
-      await page.getByTestId('canvas-focus-button').click()
+      await barButton(page, 'Full screen').click()
       await expect(page.getByTestId('document-detail-pane')).toHaveAttribute('data-focus-view', '')
       await expect(canvas).toBeFocused()
       expect(await page.evaluate(() => Reflect.get(window, '__canvasFocusCalls')), 'the text\'s focus calls ask not to scroll').toStrictEqual([true])
       await expect.poll(async () => (await saveStatus(page).boundingBox())?.y ?? -1, { message: 'the header on screen' }).toBeGreaterThanOrEqual(0)
-      expect((await page.getByTestId('canvas-focus-button').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
+      expect((await barButton(page, 'Full screen').boundingBox())?.y ?? -1, 'Full screen (the way out) on screen').toBeGreaterThanOrEqual(0)
     })
   })
 
@@ -217,7 +222,8 @@ test.describe('document canvas: accessibility and widths', () => {
     expect((await posted).status()).toBeLessThan(300)
     await expect(thread.getByText('North and East first.', { exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Revise from comments', exact: true }).click()
+    // (since 7.46.00 the toolbar's Rewrite from comments; at 360 in its More tools menu)
+    await (await rewriteFromComments(page)).click()
     const outcome = page.getByRole('region', { name: /Suggested changes|Recommendations from the comments|Revised from/ })
     await expect(outcome).toBeVisible({ timeout: 15_000 })
     const [heading, close] = await Promise.all([outcome.getByRole('heading').first().boundingBox(), outcome.getByRole('button', { name: 'Close', exact: true }).boundingBox()])
@@ -250,6 +256,48 @@ test.describe('document canvas: accessibility and widths', () => {
         await expect(banner).toHaveCount(0)
       })
     }
+  }
+
+  // (7.627.00) The bar wraps to two rows on a phone: a menu hung from its own button there covered the second row's
+  // buttons. Each opens under the whole bar on a phone, and under its own button (4 px below) on a desktop.
+  for (const width of [1440, 390] as const) {
+    test(`${width}: every menu of the bar opens below the whole bar, never over its buttons`, async ({ page }) => {
+      await atWidth(page, width, 'light')
+      // The PR/FAQ: its Review menu makes six, two rows on a phone.
+      await openPage(page, PRFAQ)
+      const bar = page.getByTestId('document-menubar')
+      const triggers = bar.locator('[data-menubar-trigger]')
+      const placed: Array<{ menu: string; underBar: boolean; below: number | null }> = []
+      const barHeight = (await bar.boundingBox())?.height ?? 0
+      const buttonHeight = (await triggers.first().boundingBox())?.height ?? 0
+      // What the phone case proves needs a bar of two rows (one row holds every menu on a desktop).
+      expect(barHeight > buttonHeight * 1.5, `the bar's rows at ${String(width)}`).toBe(width < 768)
+      for (const trigger of await triggers.all()) {
+        await trigger.click()
+        const popup = page.getByRole('menu')
+        await expect(popup).toBeVisible()
+        // In one frame, once its entrance has run (the page may still scroll to the menu's first item between calls).
+        const { barBottom, buttonBottom, top } = await popup.evaluate(async (menu) => {
+          await Promise.all(menu.getAnimations().map(async (animation) => animation.finished))
+          const button = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+          const row = menu.closest('[data-testid="document-menubar"]')
+          return {
+            barBottom: row?.getBoundingClientRect().bottom ?? 0, buttonBottom: button?.getBoundingClientRect().bottom ?? 0,
+            top: menu.getBoundingClientRect().top,
+          }
+        })
+        placed.push({
+          menu: (await trigger.textContent()) ?? '', underBar: top >= barBottom - 0.5,
+          // How far below its button (mt-1: 4 px); on a phone, the rows between them.
+          below: width < 768 ? null : Math.round(top - buttonBottom),
+        })
+        await page.keyboard.press('Escape')
+        await expect(popup).toHaveCount(0)
+      }
+      expect(placed.length, 'the bar\'s menus').toBeGreaterThanOrEqual(5)
+      // On a desktop the bar is one row, so under its button (unchanged) is under the bar too.
+      expect(placed).toStrictEqual(placed.map(({ menu }) => ({ menu, underBar: true, below: width < 768 ? null : 4 })))
+    })
   }
 
   for (const width of [1440, 390] as const) {

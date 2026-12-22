@@ -98,7 +98,10 @@
       "newBlank": "Pusty",
       "newBlankHint": "Pusty {{type}} z konspektem: nadajesz mu nazwę i piszesz go na stronie.",
       "newWizard": "Z kreatorem",
-      "newWizardHint": "Najpierw wybierz dowody i odpowiedz na pytania kreatora."
+      "newWizardHint": "Najpierw wybierz dowody i odpowiedz na pytania kreatora.",
+      "newBuild": "Utwórz prototyp",
+      "newBuildHint": "Wybierz, na podstawie czego ma powstać; potem powstaje w tle.",
+      "newBlankDocumentHint": "Pusty dokument: nadajesz mu nazwę i piszesz go na stronie."
     },
     "noDocuments": "Brak dokumentów",
     "ordinal": "{{ordinal}} z {{total, number}}",
@@ -204,6 +207,16 @@
         },
         "incorporationResultNoVersion": "Zastosowano: {{marked}}, {{replied}}."
       },
+      "menu": "Prototyp",
+      "actionsLabel": "Działania prototypu",
+      "menubarLabel": "Menu prototypu",
+      "toolbarLabel": "Narzędzia prototypu",
+      "assistantHint": "Otwiera asystenta, by zaproponował wersję roboczą tego prototypu.",
+      "openNewTabHint": "Otwiera sam prototyp w nowej karcie.",
+      "downloadHtmlHint": "Zapisuje prototyp jako jeden plik HTML.",
+      "pinsHint": "To, co testerzy przypięli w tej wersji, obok podglądu.",
+      "walkthroughHint": "Edytuj kroki przewodnika obok podglądu.",
+      "showWalkthroughHint": "Odtwarza przewodnik w podglądzie od pierwszego kroku.",
       "assistant": {
         "button": "Edytuj z asystentem",
         "prompt": "Zmień ten prototyp: "
@@ -441,7 +454,7 @@
     "occupationPlaceholder": "Menedżer produktu",
     "voice": "Głos podczas rozmowy z tą personą",
     "voiceDefault": "Domyślny (wybrany dla tej persony)",
-    "voiceHelp": "Nigdy nie jest wybierany na podstawie imienia ani pochodzenia persony. Tiffany i Matthew mówią we wszystkich obsługiwanych językach, pozostałe głosy tylko we własnym.",
+    "voiceHelp": "Domyślny głos odpowiada płci, z jaką persona została wygenerowana, nigdy płci odgadniętej z jej imienia. Tiffany i Matthew mówią we wszystkich obsługiwanych językach; pozostałe głosy we własnym.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "żeński",
     "voiceMasculine": "męski",
@@ -492,6 +505,8 @@
     "regenerateAvatarConfirmMessage": "AI narysuje nowy obraz dla tej persony i zastąpi nim obecny. Zajmie to kilka sekund.",
     "regeneratingAvatar": "Generowanie nowego awatara…",
     "regenerateAvatarFailed": "Nie udało się ponownie wygenerować awatara. Spróbuj ponownie.",
+    "avatarNotMade": "Nie udało się utworzyć awatara.",
+    "avatarNotMadeRetry": "Wygeneruj ponownie",
     "notesCount_few": "{{count, number}} notatki",
     "notesCount_many": "{{count, number}} notatek",
     "promote": {

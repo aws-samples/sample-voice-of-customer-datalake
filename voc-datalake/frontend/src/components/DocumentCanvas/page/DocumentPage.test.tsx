@@ -4,7 +4,7 @@
  * the action bar's seam and what sits around the canvas. The editor, the review view, the save hook, the bar and the
  * assistant's pending edit are other tracks' and mocked.
  */
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
@@ -16,6 +16,7 @@ import { makeProject } from '../../../pages/ProjectDetail/project-detail-fixture
 import { VIEWER_ACCESS } from '../../../pages/ProjectDetail/projectAccess-fixtures'
 import DocumentPage from './DocumentPage'
 import { useFocusViewActive } from './focusView'
+import { useDocumentViewStore } from './usePageView'
 import { selectedRange } from '@test/selectText'
 import type { ReactNode } from 'react'
 import type { ProjectDocument } from '../../../api/types'
@@ -424,6 +425,10 @@ function ShellProbe() {
 }
 
 describe('DocumentPage: the outline', () => {
+  // As one who chose Contents (7.627.00: without a stored choice the page has no outline), and back after.
+  beforeEach(() => { useDocumentViewStore.setState({ outline: true }) })
+  afterEach(() => { useDocumentViewStore.setState(useDocumentViewStore.getInitialState()) })
+
   it('lists the headings the canvas reports and scrolls the canvas to one', async () => {
     const user = userEvent.setup()
     outline.push({ id: 'goals', level: 2, text: 'Goals' }, { id: 'risks', level: 2, text: 'Risks' })

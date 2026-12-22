@@ -11,15 +11,17 @@
  *   the persona's turn cut short and tells the browser to stop playback and drop its queue;
  * - the end of the persona's spoken turn (its AUDIO block's END_TURN) is the turn boundary a rollover and a wrap-up
  *   wait for;
- * - `cite`: the pack's ids only, recorded on the turn and shown as citations; the tool is always answered at once
- *   (asynchronous tools: the model keeps talking).
+ * - citations (7.627.00): the voice model has no tool (a tool use is answered "unknown tool"); when the persona's
+ *   spoken turn ends, or the person speaks over it, the session's citer (turn-citations.ts) is asked about the text
+ *   that turn kept, never waited for: the pack's ids it answers land on that turn and are shown as citations; the
+ *   transcript holds the turn back from a part until the call settles.
  */
 import { z } from 'zod';
 
-import { CITE_TOOL } from './prompt.js';
 import type { RelayMessage } from './protocol.js';
 import type { SonicOutput } from './sonic-events.js';
 import type { Transcript } from './transcript.js';
+import type { TurnCiter } from './turn-citations.js';
 
 export interface ConversationSink {
   send(message: RelayMessage): void;
@@ -35,7 +37,6 @@ interface Block {
   stage: 'speculative' | 'final';
 }
 
-const citeInput = z.object({ feedback_ids: z.array(z.string()).catch([]) });
 const interruptedMarker = z.object({ interrupted: z.literal(true) });
 
 function jsonOf(text: string): unknown {
@@ -55,7 +56,9 @@ export class Conversation {
   private readonly blocks = new Map<string, Block>();
   private readonly interrupted = new Set<string>();
 
-  constructor(private readonly transcript: Transcript, private readonly sink: ConversationSink) {}
+  /** `citer`: the session's citation call (none: the product interviewer, or no citation model passed the check). */
+  constructor(private readonly transcript: Transcript, private readonly sink: ConversationSink,
+    private readonly citer?: TurnCiter) {}
 
   handle(output: SonicOutput): void {
     switch (output.kind) {
@@ -72,7 +75,7 @@ export class Conversation {
         this.contentEnd(output.contentId, output.stopReason);
         break;
       case 'toolUse':
-        this.toolUse(output.toolName, output.toolUseId, output.content);
+        this.sink.toolResult(output.toolUseId, { ok: false, error: 'unknown tool' });
         break;
       case 'completionStart':
       case 'usage':
@@ -107,32 +110,47 @@ export class Conversation {
   }
 
   private contentEnd(contentId: string, stopReason: string): void {
-    if (stopReason === 'INTERRUPTED') {
-      this.interrupt(contentId);
-      return;
-    }
     const block = this.blocks.get(contentId);
     this.blocks.delete(contentId);
+    if (stopReason === 'INTERRUPTED') {
+      this.interruptedEnd(contentId, block);
+      return;
+    }
     if (stopReason !== 'END_TURN' || block === undefined) return;
     const turn = this.transcript.lastTurn();
     if (block.role === 'ASSISTANT' && block.type === 'AUDIO') {
-      if (turn !== undefined) this.sink.send({ type: 'turn_end', role: 'assistant', turn });
+      if (turn !== undefined) {
+        this.sink.send({ type: 'turn_end', role: 'assistant', turn });
+        this.citeAfter(turn);
+      }
       this.sink.assistantTurnEnded();
     } else if (block.role === 'USER' && turn !== undefined) {
       this.sink.send({ type: 'turn_end', role: 'user', turn });
     }
   }
 
-  private toolUse(toolName: string, toolUseId: string, content: string): void {
-    if (toolName !== CITE_TOOL) {
-      this.sink.toolResult(toolUseId, { ok: false, error: 'unknown tool' });
-      return;
-    }
-    const ids = citeInput.safeParse(jsonOf(content));
-    const cited = this.transcript.cite(ids.success ? ids.data.feedback_ids : []);
-    this.sink.toolResult(toolUseId, { ok: true });
-    if (cited !== undefined && cited.cited.length > 0) {
-      this.sink.send({ type: 'citation', turn: cited.turn, feedback_ids: cited.cited });
+  /** A block the person spoke over: barge-in, and a persona's spoken turn still cited on the text it kept. */
+  private interruptedEnd(contentId: string, block: Block | undefined): void {
+    this.interrupt(contentId);
+    const turn = this.transcript.lastTurn();
+    if (block?.role === 'ASSISTANT' && block.type === 'AUDIO' && turn !== undefined) this.citeAfter(turn);
+  }
+
+  /** The persona turn `turn` ended: its citations, asked for and never waited on. */
+  private citeAfter(turn: number): void {
+    const text = this.transcript.turnText(turn);
+    if (this.citer === undefined || text === '') return;
+    this.transcript.expectCitation(turn);
+    void this.cite(this.citer, turn, text);
+  }
+
+  /** The citer's answer for `turn` onto it and to the browser; the turn settled whatever it answered. */
+  private async cite(citer: TurnCiter, turn: number, text: string): Promise<void> {
+    try {
+      const cited = this.transcript.citeTurn(turn, await citer(text));
+      if (cited.length > 0) this.sink.send({ type: 'citation', turn, feedback_ids: cited });
+    } finally {
+      this.transcript.settle(turn);
     }
   }
 }

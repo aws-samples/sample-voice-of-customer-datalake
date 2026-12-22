@@ -1,12 +1,12 @@
 ---
 item: 7.626.00
 test: voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_out_of_time_between_paging_rounds_it_keeps_what_it_got
-digest: 7c1f12f37b6e934ee86d98e8548ade77992300d1ab34be98cccc98987129a041
+digest: 060308c1758ff7548ae41dd23b1e99575e4246f600cef56e67e8ed871810ff74
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d
-sha: 70aceb5cd9e9613eff1765b11ce6f6ffed48688f
-tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
+sha: 30e8fe5f733fa6d349793a5936af605babfc3928
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ _________ test_out_of_time_between_paging_rounds_it_keeps_what_it_got __________
 E   AssertionError: assert False
 E    +  where False = isinstance([{'reviewId': 'r0', 'content': 'review 0', 'at': datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), 'c...ime.datetime(2025, 12, 31, 23, 55, tzinfo=datetime.timezone.utc), 'composite_id': 'android_com.acme.app_r5', ...}, ...], StoppedForTime)
 FAILED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_out_of_time_between_paging_rounds_it_keeps_what_it_got
-============================== 1 failed in 2.62s ===============================
+============================== 1 failed in 1.09s ===============================
 ```
 
 ## Green
@@ -58,15 +58,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_collection_deadline.py::test_out_of_time_between_paging_rounds_it_keeps_what_it_got
-============================== 1 passed in 4.94s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 2.76s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 3.46s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/plugins/app_reviews_android/ingestor/test_android_
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Refitted** by voc-eval2/1 at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f: the Break above is the earlier one's rule on the code as 7.626.00's reserve fix left it (the same rule, on the time check as the reserve fix left it, which is now told the reviews held (Android's paging rounds never ask the part's time)); the earlier diff no longer placed.
-- **Judged again** by voc-eval2/1 on tree 69bf83bb at 70aceb5cd9e9613eff1765b11ce6f6ffed48688f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fd23de09 at 30e8fe5f733fa6d349793a5936af605babfc3928 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

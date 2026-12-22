@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from typing import TYPE_CHECKING, Final, NamedTuple
 from urllib.parse import urlsplit
 
@@ -128,6 +129,19 @@ IMAGE_CLIENT_POOL_CONNECTIONS = 16
 IMAGE_CLIENT_MAX_ATTEMPTS = 3
 IMAGE_CLIENT_READ_TIMEOUT = 120
 IMAGE_CLIENT_CONNECT_TIMEOUT = 10
+
+# The image model's own errors worth another try (7.627.00): its 424 when it failed on the request
+# (ModelErrorException), a model not ready or timed out, a 5xx, and throttling past the client's own retries.
+# botocore's `standard` mode retries throttling and connection errors, never these model answers, so one bad answer
+# left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff between.
+TRANSIENT_IMAGE_ERRORS: Final = frozenset({
+    'ModelErrorException', 'ModelNotReadyException', 'ModelTimeoutException', 'ServiceUnavailableException',
+    'InternalServerException', 'ThrottlingException',
+})
+IMAGE_MODEL_TRIES: Final = 3
+IMAGE_MODEL_BACKOFF_SECONDS: Final = (2.0, 4.0)
+#: The wait between tries (``time.sleep``; bound here for the tests).
+_sleep = time.sleep
 
 
 def get_image_model_client(region: str) -> BedrockRuntimeClient:
@@ -393,8 +407,10 @@ def generate_avatar_prompt_with_llm(persona_data: dict) -> str:
     """
     # Lazy, like shared.aws below: keeps this module's import graph narrow.
     from shared.converse import converse, with_thinking_headroom
+    from shared.persona_gender import avatar_gender
 
     name = persona_data.get('name', 'Unknown')
+    gender = avatar_gender(persona_data.get('gender'))
     tagline = persona_data.get('tagline', '')
     identity = persona_data.get('identity', {})
     bio = identity.get('bio', '')
@@ -410,6 +426,7 @@ def generate_avatar_prompt_with_llm(persona_data: dict) -> str:
     user_msg = format_prompt(
         user_template,
         name=name,
+        gender=gender,
         tagline=tagline,
         age_range=age_range,
         occupation=occupation,
@@ -516,7 +533,7 @@ def generate_persona_avatar(
     # never read as "the image model is not enabled".
     stage = 'invoke'
     try:
-        result = _invoke_image_model(image_model, avatar_prompt, persona_id)
+        result = _invoke_with_retries(image_model, avatar_prompt, persona_id)
         images = result.get('images') or []
         if not images:
             return _no_image(result, image_model, persona_id, avatar_prompt)
@@ -571,6 +588,23 @@ def _invoke_image_model(image_model: dict, avatar_prompt: str, persona_id: str) 
     )
     result = json.loads(response['body'].read())
     return result if isinstance(result, dict) else {}
+
+
+def _invoke_with_retries(image_model: dict, avatar_prompt: str, persona_id: str) -> dict:
+    """``_invoke_image_model``, tried again on a transient error (``TRANSIENT_IMAGE_ERRORS``) after its backoff, at most
+    ``IMAGE_MODEL_TRIES`` times in all; the last error, or any other, is raised as it came."""
+    for attempt in range(IMAGE_MODEL_TRIES):
+        try:
+            return _invoke_image_model(image_model, avatar_prompt, persona_id)
+        except ClientError as error:
+            code = error.response.get('Error', {}).get('Code')
+            if code not in TRANSIENT_IMAGE_ERRORS or attempt == IMAGE_MODEL_TRIES - 1:
+                raise
+            wait = IMAGE_MODEL_BACKOFF_SECONDS[attempt]
+            logger.warning(f"[PERSONA_AVATAR] {code} from the image model on try {attempt + 1} of "
+                           f"{IMAGE_MODEL_TRIES}; trying again in {wait:g} s")
+            _sleep(wait)
+    raise AssertionError('unreachable: the last try returns or raises')
 
 
 def _no_image(result: dict, image_model: dict, persona_id: str, avatar_prompt: str) -> dict:

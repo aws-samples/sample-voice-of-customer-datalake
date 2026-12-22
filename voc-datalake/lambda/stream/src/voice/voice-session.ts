@@ -1,8 +1,8 @@
 /**
  * One spoken interview with a persona, or (7.104.00) with the product interviewer about the team's own product: the
  * browser's WebSocket on one side, Nova Sonic on the other (docs/voice-personas.md → The relay). One per AgentCore
- * session (one microVM per session id). The session's kind picks the prompt and the tools (prompt.ts
- * `sessionSetup`: the persona with its `cite`, the interviewer with none); everything below is the same for both.
+ * session (one microVM per session id). The session's kind picks the prompt (prompt.ts `sessionSetup`; neither has a
+ * tool) and whether its turns are cited (the persona's, turn-citations.ts); everything below is the same for both.
  *
  * - Start: the session row goes `minted` → `live` once (store.ts `activate`: the presigned URL is single use and
  *   taken until the row's `connect_by`, its minute and 10 s for the clocks), then the projects API's input is read and
@@ -43,6 +43,7 @@ import { parseSessionInput, SCOPE_ID, SESSION_ID, type SessionInput } from './se
 import { audioEvent, openingEvents, textBlock, toolResultEvents, type HistoryEntry, type SonicOutput } from './sonic-events.js';
 import { SessionGoneError, type VoiceStore } from './store.js';
 import { Transcript } from './transcript.js';
+import { turnCiter, type CitationModel, type Deadline, type TurnCiter } from './turn-citations.js';
 
 export interface Clock {
   now(): number;
@@ -63,6 +64,10 @@ export interface SessionDeps {
   transport: SonicTransport;
   clock: Clock;
   meter: () => Meter;
+  /** The text model a persona turn's citations are asked of (7.627.00). */
+  citations: CitationModel;
+  /** The citation calls' deadline (turn-citations.ts `defaultDeadline` when none). */
+  citationDeadline?: Deadline;
 }
 
 const MINUTE_MS = 60_000;
@@ -102,6 +107,8 @@ export class VoiceSession {
   /** The session's scratch prefix, as activate's update answered it from the row. */
   private prefix: string | undefined;
   private startedAt = 0;
+  /** When the end began (its time stops there). */
+  private endedAt: number | undefined;
   private reported = { seconds: 0, cost: 0 };
   private meterWrites: Promise<void> = Promise.resolve();
   private minutesLeft = 0;
@@ -210,7 +217,14 @@ export class VoiceSession {
       audio: (pcm) => { this.channel.audio(pcm); },
       toolResult: (toolUseId, result) => { this.toolResult(toolUseId, result); },
       assistantTurnEnded: () => { this.assistantTurnEnded(); },
-    });
+    }, this.citerFor(input));
+  }
+
+  /** A persona session's citer, when its start chose a citation model; none otherwise (no citations). */
+  private citerFor(input: SessionInput): TurnCiter | undefined {
+    if (input.kind !== 'persona_interview' || input.citeModelId === undefined) return undefined;
+    return turnCiter(this.deps.citations, input.citeModelId, input.evidence,
+      { sessionId: this.ids.sessionId, ...(this.deps.citationDeadline ? { deadline: this.deps.citationDeadline } : {}) });
   }
 
   private timer(ms: number, run: () => void): void {
@@ -326,7 +340,8 @@ export class VoiceSession {
   }
 
   private elapsedSeconds(): number {
-    return this.startedAt === 0 ? 0 : Math.floor((this.deps.clock.now() - this.startedAt) / 1000);
+    const now = this.endedAt ?? this.deps.clock.now();
+    return this.startedAt === 0 ? 0 : Math.floor((now - this.startedAt) / 1000);
   }
 
   /** The meter's next write, after the one before it (a minute's tick and the end never add the same delta twice). */
@@ -398,15 +413,19 @@ export class VoiceSession {
 
   private async finish(reason: VoiceEndReason, code: number): Promise<void> {
     await this.startup;
+    // (the session's time stops here: the wait for its last citations below is not the person's)
+    this.endedAt = this.deps.clock.now();
     for (const cancel of this.timers) cancel();
     this.timers.clear();
     this.stream?.close();
     const { sessionId } = this.ids;
     if (this.activated) {
+      // (the last turn's citations: each call still out is bounded, turn-citations.ts)
+      await this.transcript?.settled();
       this.writeParts(true);
       await this.writes;
       await this.recordMeter('usage');
-      await this.attempt('ended', () => this.deps.store.markEnded(sessionId, reason, new Date(this.deps.clock.now())));
+      await this.attempt('ended', () => this.deps.store.markEnded(sessionId, reason, new Date(this.endedAt ?? 0)));
       await this.attempt('live', () => this.deps.store.leaveLive(sessionId));
     }
     logEvent('session_ended', {

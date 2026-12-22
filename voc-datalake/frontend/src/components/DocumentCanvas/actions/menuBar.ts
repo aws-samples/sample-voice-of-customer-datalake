@@ -15,7 +15,17 @@ import type { KeyboardEvent } from 'react'
 export const MENUBAR_TRIGGER_CLASS = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[0.8125rem] font-medium '
   + 'text-text hover:bg-bg-hover aria-expanded:bg-bg-hover focus-ring'
 
-/** A menu of the bar: under its button, aligned to its start. */
+/**
+ * The bar's row, the positioned box its menus hang from on a phone. There the row wraps to two lines, and a menu hung
+ * from its own button on the first covered the buttons of the second; so below `sm` every menu opens under the whole
+ * bar, at its start.
+ */
+export const MENUBAR_CLASS = 'relative flex flex-wrap items-center gap-0.5'
+
+/** The box around one menu's button and its popup: the popup's anchor from `sm` up (MENUBAR_CLASS's on a phone). */
+export const MENUBAR_MENU_CLASS = 'sm:relative'
+
+/** A menu of the bar: under its button, aligned to its start (under the whole bar on a phone: MENUBAR_CLASS). */
 export const MENUBAR_POPUP_CLASS = 'menu absolute left-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)]'
 
 /** The attribute naming a menu button of the bar. */

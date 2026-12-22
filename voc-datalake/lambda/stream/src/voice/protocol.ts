@@ -32,7 +32,8 @@ export const VOICE_CLOSE = { normal: 1000, policy: 1008, tooBig: 1009, error: 10
 /**
  * Nova 2 / 2.5 Sonic's 16 voices (the model cards, read 2026-11-21): only `tiffany` and `matthew` speak every
  * supported language (polyglot), the others their own locale. `gender` is what the persona's prompt states, so the
- * languages with grammatical gender agree with the voice; it is never inferred from a persona's name.
+ * languages with grammatical gender agree with the voice. A persona's default voice follows the gender it was
+ * generated with (7.627.00, voice_sessions.py `persona_voice`), never one guessed from its name.
  */
 export const VOICE_IDS = [
   'tiffany', 'matthew', 'amy', 'olivia', 'kiara', 'arjun', 'ambre', 'florian', 'beatrice', 'lorenzo', 'tina', 'lennart',

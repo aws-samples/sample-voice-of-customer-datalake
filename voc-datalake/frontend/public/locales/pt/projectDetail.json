@@ -63,7 +63,10 @@
       "newBlank": "Em branco",
       "newBlankHint": "Um {{type}} vazio com a sua estrutura: você dá o nome e escreve na página.",
       "newWizard": "Com o assistente",
-      "newWizardHint": "Escolha primeiro as evidências e responda às perguntas guiadas."
+      "newWizardHint": "Escolha primeiro as evidências e responda às perguntas guiadas.",
+      "newBuild": "Criar um protótipo",
+      "newBuildHint": "Escolha a partir de que é criado; depois é criado em segundo plano.",
+      "newBlankDocumentHint": "Um documento vazio: você dá o nome e o escreve na página."
     },
     "noDocuments": "Nenhum documento",
     "ordinal": "{{ordinal}} de {{total, number}}",
@@ -187,6 +190,16 @@
         },
         "incorporationResultNoVersion": "Aplicado: {{marked}}, {{replied}}."
       },
+      "menu": "Protótipo",
+      "actionsLabel": "Ações do protótipo",
+      "menubarLabel": "Menus do protótipo",
+      "toolbarLabel": "Ferramentas do protótipo",
+      "assistantHint": "Abre o assistente para propor um rascunho deste protótipo.",
+      "openNewTabHint": "Abre o protótipo sozinho, em uma nova aba.",
+      "downloadHtmlHint": "Salva o protótipo como um arquivo HTML.",
+      "pinsHint": "O que os testadores marcaram nesta versão, ao lado da prévia.",
+      "walkthroughHint": "Edite os passos do tour guiado, ao lado da prévia.",
+      "showWalkthroughHint": "Reproduz o tour guiado na prévia a partir do primeiro passo.",
       "assistant": {
         "button": "Editar com o assistente",
         "prompt": "Altere este protótipo: "
@@ -421,7 +434,7 @@
     "occupationPlaceholder": "Gerente de produto",
     "voice": "Voz ao falar com esta persona",
     "voiceDefault": "Padrão (escolhida para esta persona)",
-    "voiceHelp": "Nunca escolhida pelo nome ou pela origem da persona. Tiffany e Matthew falam todos os idiomas suportados; as outras vozes, só o próprio.",
+    "voiceHelp": "A voz padrão segue o gênero com que a persona foi gerada, nunca um deduzido do nome dela. Tiffany e Matthew falam todos os idiomas compatíveis; as outras vozes falam o próprio.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "feminina",
     "voiceMasculine": "masculina",
@@ -466,6 +479,8 @@
     "regenerateAvatarConfirmMessage": "A IA desenha uma nova imagem para esta persona e substitui a atual. Leva alguns segundos.",
     "regeneratingAvatar": "Gerando um novo avatar…",
     "regenerateAvatarFailed": "Não foi possível gerar o avatar novamente. Tente de novo.",
+    "avatarNotMade": "Não foi possível criar o avatar.",
+    "avatarNotMadeRetry": "Gerar novamente",
     "notesCount_many": "{{count, number}} notas",
     "promote": {
       "button": "Promover para a empresa",

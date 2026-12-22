@@ -1,7 +1,7 @@
 /**
- * @fileoverview The prototype page's "Feedback" button and the dialog it opens:
- * the feedback view of the whole series (project editors only, the route is
- * EDIT: the page renders this only for them). Nothing is fetched until it opens.
+ * @fileoverview The prototype page's "Feedback" dialog: the feedback view of the whole series (project editors only,
+ * the route is EDIT: the page renders this only for them). Opened by its owner (7.627.00: the prototype's actions bar,
+ * its Review menu and toolbar's Feedback); nothing is fetched until it opens.
  *
  * **Incorporate** (docs/prototype-builder.md Part 3) starts a draft of the series from the
  * selected items' pin ids, never their text (the server reads the pins and writes the
@@ -9,10 +9,10 @@
  * draft banner shows the draft, with its per-item outcomes, when it is ready.
  * @module components/PrototypeFeedback/PrototypeFeedbackDialog
  */
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { MessagesSquare, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { projectsApi } from '../../api/projectsApi'
 import { projectJobsKey } from '../../api/projectQueryKeys'
 import { refusalReason } from '../../lib/errors'
@@ -23,30 +23,29 @@ import { Tooltip } from '../Tooltip/Tooltip'
 interface PrototypeFeedbackDialogProps {
   readonly projectId: string
   readonly documentId: string
+  readonly open: boolean
+  /** Closed: by its own close, Escape, or an incorporate that started. */
+  readonly onClose: () => void
 }
 
-export default function PrototypeFeedbackDialog({ projectId, documentId }: PrototypeFeedbackDialogProps) {
+export default function PrototypeFeedbackDialog({ projectId, documentId, open, onClose }: PrototypeFeedbackDialogProps) {
   const { t, i18n } = useTranslation('components')
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
   const headingId = useId()
   const incorporate = useMutation({
     mutationFn: (pinIds: string[]) =>
       projectsApi.startPrototypeDraft(projectId, documentId, { pin_ids: pinIds }, i18n.language === '' ? 'en' : i18n.language),
     onSuccess: () => {
-      setOpen(false)
+      onClose()
       void queryClient.invalidateQueries({ queryKey: projectJobsKey(projectId) })
     },
   })
   const close = () => {
-    setOpen(false)
+    onClose()
     incorporate.reset()
   }
   return (
     <>
-      <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <MessagesSquare size={12} aria-hidden /> {t('prototypeFeedback.open')}
-      </button>
       {open ? (
         <ModalShell isOpen onClose={close} ariaLabelledBy={headingId} dismissable={!incorporate.isPending}
           panelClassName="max-w-3xl max-h-[90vh]">

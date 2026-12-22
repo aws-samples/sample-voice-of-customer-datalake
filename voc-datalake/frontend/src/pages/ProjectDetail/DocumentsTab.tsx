@@ -13,7 +13,7 @@
  */
 
 import clsx from 'clsx'
-import { ClipboardList, FilePlus2, FileText, Loader2 } from 'lucide-react'
+import { ClipboardList, FilePlus2, FileText, Loader2, Wand2 } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import DocumentList, { type SectionNewAction } from './DocumentList'
@@ -158,7 +158,6 @@ function writeChoices(type: GatedDocType, blank: BlankDocumentControls, onWriteD
   t: TFunction<'projectDetail'>): SectionNewAction {
   const name = type === 'prd' ? t('documents.sections.prd') : t('documents.sections.prfaq')
   return {
-    onClick: () => onWriteDocument(type),
     choices: [
       { id: 'blank', label: t('documents.sections.newBlank'), description: t('documents.sections.newBlankHint', { type: name }),
         icon: FilePlus2, onSelect: () => blank.startManaged(type) },
@@ -169,9 +168,10 @@ function writeChoices(type: GatedDocType, blank: BlankDocumentControls, onWriteD
 }
 
 /**
- * Each section's New for an editor: PRD and PR/FAQ a menu (Blank, With the wizard), Prototypes the build dialog
- * (disabled with its reason while the project has no PRD or PR/FAQ, or while a build is starting), Documents a blank
- * document at once (busy while it is created; a failure said under it).
+ * Each section's New for an editor, the same menu in every section (7.627.00): PRD and PR/FAQ Blank or With the wizard;
+ * Prototypes the build, which opens its dialog (unavailable with its reason while the project has no PRD or PR/FAQ;
+ * New waits while a build is starting); Documents Blank, a blank document at once (New busy while it is created; a
+ * failure said under it).
  */
 function sectionNewActions({ build, needsDocs, blank, onWriteDocument, t }: {
   readonly build: PrototypeBuildControl
@@ -185,13 +185,22 @@ function sectionNewActions({ build, needsDocs, blank, onWriteDocument, t }: {
     prd: writeChoices('prd', blank, onWriteDocument, t),
     prfaq: writeChoices('prfaq', blank, onWriteDocument, t),
     prototypes: {
-      onClick: build.onClick,
-      disabled: needsDocs || build.busy,
-      // The reason the button is disabled for: a build that is starting is not missing a PRD.
+      choices: [{
+        id: 'build', label: t('documents.sections.newBuild'), icon: Wand2, onSelect: build.onClick, disabled: needsDocs,
+        // (unavailable: why, in its own words; the line under the section's heading says it too)
+        description: needsDocs ? t('documents.prototype.needsDocs') : t('documents.sections.newBuildHint'),
+      }],
+      busy: build.busy,
+      // The reason the build is unavailable for: a build that is starting is not missing a PRD.
       reason: needsDocs ? t('documents.prototype.needsDocs') : undefined,
       status: <PrototypeBuildStatus build={build} />,
     },
-    documents: { onClick: blank.startCustom, busy: blank.creatingCustom, status: <BlankCreateStatus failed={blank.customFailed} /> },
+    documents: {
+      choices: [{ id: 'blank', label: t('documents.sections.newBlank'), description: t('documents.sections.newBlankDocumentHint'),
+        icon: FilePlus2, onSelect: blank.startCustom }],
+      busy: blank.creatingCustom,
+      status: <BlankCreateStatus failed={blank.customFailed} />,
+    },
   }
 }
 

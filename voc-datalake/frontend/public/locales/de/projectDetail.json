@@ -58,7 +58,10 @@
       "newBlank": "Leer",
       "newBlankHint": "Ein leeres {{type}} mit seiner Gliederung: Sie benennen und schreiben es auf der Seite.",
       "newWizard": "Mit dem Assistenten",
-      "newWizardHint": "Wählen Sie zuerst die Belege und beantworten Sie die geführten Fragen."
+      "newWizardHint": "Wählen Sie zuerst die Belege und beantworten Sie die geführten Fragen.",
+      "newBuild": "Prototyp erstellen",
+      "newBuildHint": "Wählen Sie die Grundlage aus; der Prototyp wird dann im Hintergrund erstellt.",
+      "newBlankDocumentHint": "Ein leeres Dokument: Sie benennen es und schreiben es auf der Seite."
     },
     "noDocuments": "Keine Dokumente",
     "ordinal": "{{ordinal}} von {{total, number}}",
@@ -177,6 +180,16 @@
         },
         "incorporationResultNoVersion": "Übernommen: {{marked}}, {{replied}}."
       },
+      "menu": "Prototyp",
+      "actionsLabel": "Prototyp-Aktionen",
+      "menubarLabel": "Prototyp-Menüs",
+      "toolbarLabel": "Prototyp-Werkzeuge",
+      "assistantHint": "Öffnet den Assistenten, um einen Entwurf dieses Prototyps vorzuschlagen.",
+      "openNewTabHint": "Öffnet den Prototyp für sich in einem neuen Tab.",
+      "downloadHtmlHint": "Speichert den Prototyp als eine HTML-Datei.",
+      "pinsHint": "Was Tester in dieser Version markiert haben, neben der Vorschau.",
+      "walkthroughHint": "Die Schritte der Einführung bearbeiten, neben der Vorschau.",
+      "showWalkthroughHint": "Spielt die Einführung in der Vorschau ab dem ersten Schritt ab.",
       "assistant": {
         "button": "Mit dem Assistenten bearbeiten",
         "prompt": "Ändere diesen Prototyp: "
@@ -405,7 +418,7 @@
     "occupationPlaceholder": "Produktmanagerin",
     "voice": "Stimme, wenn Sie mit dieser Persona sprechen",
     "voiceDefault": "Standard (für diese Persona gewählt)",
-    "voiceHelp": "Nie nach Name oder Hintergrund der Persona gewählt. Tiffany und Matthew sprechen jede unterstützte Sprache, die anderen Stimmen ihre eigene.",
+    "voiceHelp": "Die Standardstimme folgt dem Geschlecht, mit dem die Persona erstellt wurde, nie einem aus ihrem Namen geratenen. Tiffany und Matthew sprechen alle unterstützten Sprachen; die anderen Stimmen ihre eigene.",
     "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
     "voiceFeminine": "weiblich",
     "voiceMasculine": "männlich",
@@ -450,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "Die KI zeichnet ein neues Bild für diese Persona und ersetzt das aktuelle. Das dauert einige Sekunden.",
     "regeneratingAvatar": "Neuer Avatar wird generiert…",
     "regenerateAvatarFailed": "Der Avatar konnte nicht neu generiert werden. Versuchen Sie es erneut.",
+    "avatarNotMade": "Der Avatar konnte nicht erstellt werden.",
+    "avatarNotMadeRetry": "Neu generieren",
     "promote": {
       "button": "Ins Unternehmen übernehmen",
       "done": "In die Persona-Bibliothek des Unternehmens kopiert.",

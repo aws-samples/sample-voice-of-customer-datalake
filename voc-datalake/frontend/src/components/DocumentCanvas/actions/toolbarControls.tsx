@@ -6,6 +6,7 @@
  *   hover and on keyboard focus), its name also beside the icon when it is one of the AI flows (`text`); a toggle says
  *   whether it is on with `aria-pressed`; a count shows as a badge (the count is in the name, so it is announced). A
  *   disabled item stays focusable (`aria-disabled`, APG) and says why in its tooltip.
+ * - `ToolbarLink` (7.627.00): an anchor drawn as a button of the row (a prototype's Open in new tab, Download .html);
  * - `ToolbarMenu`: a menu button of the row (the version picker, "⋯"), its entries drawn as the menu bar's
  *   (CanvasMenuEntries).
  *
@@ -31,7 +32,13 @@ const BUTTON_CLASS = 'group relative inline-flex h-8 items-center justify-center
 /** The tooltip under an item, at its end (the row sits at the end of the page's header): on hover and on focus. */
 const TIP_CLASS = 'pointer-events-none absolute right-0 top-full z-40 mt-1.5 hidden w-max max-w-64 rounded-md bg-text-strong '
   + 'px-2 py-1 text-left text-xs font-normal leading-snug text-card shadow-md whitespace-normal '
-  + 'group-hover:block group-focus-visible:block'
+  + 'group-hover/tip:block group-has-[:focus-visible]/tip:block'
+
+/**
+ * (7.627.00) What holds an item and its tooltip side by side: the tip is never inside the item, so a shown tip is never
+ * part of the item's visible content, which its name must hold (axe's label-content-name-mismatch on a hovered item).
+ */
+export const TIP_ANCHOR_CLASS = 'group/tip relative inline-flex'
 
 export function ToolbarTip({ id, children }: Readonly<{ id: string; children: ReactNode }>) {
   return <span id={id} role="tooltip" className={TIP_CLASS}>{children}</span>
@@ -73,14 +80,39 @@ export function ToolbarButton({
   const tipId = useId()
   const inert = disabled || busy
   return (
-    // Not `disabled`: a disabled item could not take the row's roving focus (APG: it stays focusable, its tooltip says why).
-    <button ref={buttonRef} type="button" {...rove} className={toolbarButtonClass(text)} aria-label={label}
-      aria-describedby={tipId} aria-pressed={pressed} aria-disabled={inert ? true : undefined}
-      aria-haspopup={opensDialog ? 'dialog' : undefined} aria-keyshortcuts={keyShortcuts}
-      onClick={inert ? undefined : onClick}>
-      <ButtonFace label={label} icon={icon} busy={busy} text={text} badge={badge} />
+    <span className={TIP_ANCHOR_CLASS}>
+      {/* Not `disabled`: a disabled item could not take the row's roving focus (APG: it stays focusable, its tooltip says why). */}
+      <button ref={buttonRef} type="button" {...rove} className={toolbarButtonClass(text)} aria-label={label}
+        aria-describedby={tipId} aria-pressed={pressed} aria-disabled={inert ? true : undefined}
+        aria-haspopup={opensDialog ? 'dialog' : undefined} aria-keyshortcuts={keyShortcuts}
+        onClick={inert ? undefined : onClick}>
+        <ButtonFace label={label} icon={icon} busy={busy} text={text} badge={badge} />
+      </button>
       <ToolbarTip id={tipId}>{hint}</ToolbarTip>
-    </button>
+    </span>
+  )
+}
+
+/**
+ * (7.627.00) An item of the row that is an anchor, drawn as its buttons are: a prototype's Open in new tab (`target`
+ * a new tab) or Download .html (`download`, the file's name). It stays an anchor (components/PrototypeLinkActions):
+ * the browser navigates or downloads as it is activated, with no click handler between.
+ */
+export function ToolbarLink({ rove, label, hint, icon, href, download, describedBy }: Readonly<{
+  rove: RovingItem; label: string; hint: string; icon: ToolbarControl['icon']; href: string; download?: string
+  /** What else describes it (the signed link's lifetime note), after its tooltip. */
+  describedBy?: string
+}>) {
+  const tipId = useId()
+  return (
+    <span className={TIP_ANCHOR_CLASS}>
+      <a {...rove} href={href} download={download} target={download === undefined ? '_blank' : undefined}
+        rel="noopener noreferrer" className={toolbarButtonClass(false)} aria-label={label}
+        aria-describedby={describedBy === undefined ? tipId : `${tipId} ${describedBy}`}>
+        <ButtonFace label={label} icon={icon} busy={false} text={false} />
+      </a>
+      <ToolbarTip id={tipId}>{hint}</ToolbarTip>
+    </span>
   )
 }
 
@@ -105,14 +137,14 @@ export function ToolbarMenu({ menu, rove, label, hint, face, wide = false, entri
   const menuId = useId()
   const tipId = useId()
   return (
-    <div className="relative">
+    <div className="group/tip relative">
       <button ref={buttonRef} type="button" {...rove} className={toolbarButtonClass(wide)} aria-label={label}
         aria-describedby={open ? undefined : tipId} aria-haspopup="menu" aria-expanded={open}
         aria-controls={open ? menuId : undefined} onClick={toggle} onKeyDown={onButtonKeyDown}>
         {face}
-        {/* A tooltip over an open menu would cover its first entries. */}
-        {open ? null : <ToolbarTip id={tipId}>{hint}</ToolbarTip>}
       </button>
+      {/* A tooltip over an open menu would cover its first entries. */}
+      {open ? null : <ToolbarTip id={tipId}>{hint}</ToolbarTip>}
       {open ? (
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} aria-orientation="vertical" onKeyDown={onMenuKeyDown}
           className="menu absolute right-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)]">

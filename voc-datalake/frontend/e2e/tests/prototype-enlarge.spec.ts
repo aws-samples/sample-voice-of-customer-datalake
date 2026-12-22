@@ -186,7 +186,7 @@ test.describe('prototype overlay and pins', () => {
     const toggle = page.getByRole('button', { name: 'Tester pins' })
     test.skip(!MOCK && !(await toggle.isVisible()), 'pins are reviewed by editors only')
     await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')   // (7.627.00: the toolbar's, a panel's switch)
     const panel = page.getByRole('complementary', { name: 'Tester pins' })
     await expect(panel.getByRole('heading', { name: /^Tester pins \(\d+\)$/ })).toBeVisible()
     await expect(panel.locator('[data-testid^="pin-"]').first().or(panel.getByText(/No pins yet/))).toBeVisible()

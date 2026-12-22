@@ -113,9 +113,9 @@ test.describe('a prototype\'s live preview is brought into view when it is to be
     await frameAt(page, 1440, LAPTOP_HEIGHT)
     const pins = page.getByRole('button', { name: 'Tester pins', exact: true })
     // (a frame that opens the pins by itself has them open already: closed first, so the case opens them)
-    if ((await pins.getAttribute('aria-expanded')) === 'true') await pins.click()
+    if ((await pins.getAttribute('aria-pressed')) === 'true') await pins.click()
     await expectBroughtIntoView(page, () => pins.click())
-    await expect(pins).toHaveAttribute('aria-expanded', 'true')
+    await expect(pins).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('at 1440 × 772 Add a step brings the frame into view, where the element is picked', async ({ page }, testInfo) => {
@@ -126,6 +126,79 @@ test.describe('a prototype\'s live preview is brought into view when it is to be
     await expect(add).toBeEnabled()
     await expectBroughtIntoView(page, () => add.click())
   })
+})
+
+/** The served page's own length by design (7.627.00): taller than any window here. */
+const DESIGNED = 2200
+
+/** Inside the served prototype's frame: its page's height and the frame's window height. */
+async function insideFrame(page: Page): Promise<{ page: number, window: number }> {
+  const frame = page.frames().find((candidate) => candidate.url().includes('/e2e-prototype.html'))
+  if (frame === undefined) throw new Error('no served prototype frame')
+  return frame.evaluate(() => ({ page: document.documentElement.scrollHeight, window: window.innerHeight }))
+}
+
+test.describe('a prototype\'s live preview at its designed length (7.627.00, the owner\'s item 3a)', () => {
+  test.skip(!MOCK, 'builds a prototype: mock only')
+
+  for (const [width, height] of [[1440, LAPTOP_HEIGHT], [1024, LAPTOP_HEIGHT], [390, 844]] as const) {
+    test(`at ${String(width)} the frame is as tall as its page: the page scrolls, never the frame`, async ({ page }, testInfo) => {
+      test.skip(roleOf(testInfo) !== 'admin', 'the build runs as the admin editor')
+      await serveMockPrototypeUrl(page, { designedHeight: DESIGNED })
+      await frameAt(page, width, height)
+      const frame = page.locator('iframe')
+      await expect.poll(async () => (await frame.boundingBox())?.height ?? 0, { timeout: 10_000 }).toBeGreaterThan(DESIGNED)
+      const inside = await insideFrame(page)
+      expect(inside.page - inside.window, 'nothing of the page is hidden in the frame').toBeLessThanOrEqual(1)
+      // The viewer's page scrolls to the frame's end, and there the frame itself shows (no box above clips it).
+      const end = await frame.evaluate((element) => {
+        element.scrollIntoView({ block: 'end' })
+        const box = element.getBoundingClientRect()
+        const at = document.elementFromPoint(box.left + box.width / 2, box.bottom - 4)
+        return { inWindow: box.bottom <= window.innerHeight + 1, frameShows: at === element }
+      })
+      expect(end, 'the frame\'s end reached by the page\'s scroll').toStrictEqual({ inWindow: true, frameShows: true })
+    })
+  }
+})
+
+/** What an editor's toolbar holds (7.627.00, item 3b): every action the row of links and buttons had. */
+const EDITOR_TOOLS = ['Edit with the assistant', 'Feedback', 'Revise with feedback', 'Tester pins', 'Walkthrough', 'Open in new tab', 'Download .html']
+
+test.describe('a prototype\'s actions as the document editor has its own (7.627.00, the owner\'s item 3b)', () => {
+  test.skip(!MOCK, 'builds a prototype: mock only')
+
+  for (const [width, height] of [[1440, LAPTOP_HEIGHT], [1024, LAPTOP_HEIGHT], [390, 844]] as const) {
+    test(`at ${String(width)} a menu bar and a toolbar hold every action, all in the window`, async ({ page }, testInfo) => {
+      test.skip(roleOf(testInfo) !== 'admin', 'the build runs as the admin editor')
+      await serveMockPrototypeUrl(page)   // (a URL-served prototype: its links and Tester pins, as deployed)
+      await frameAt(page, width, height)
+      const toolbar = page.getByRole('toolbar', { name: 'Prototype tools', exact: true })
+      await expect(toolbar.locator('[data-toolbar-item]')).toHaveCount(EDITOR_TOOLS.length)
+      const shown = await toolbar.locator('[data-toolbar-item]').evaluateAll((items) => items.map((item) => {
+        const box = item.getBoundingClientRect()
+        return { name: item.getAttribute('aria-label'), inside: box.left >= 0 && box.right <= window.innerWidth && box.width > 0 }
+      }))
+      expect(shown).toStrictEqual(EDITOR_TOOLS.map((name) => ({ name, inside: true })))
+      // From the keyboard the focused item's tooltip shows, beside it (never inside it: its visible content is its name).
+      await toolbar.locator('[data-toolbar-item]').first().focus()
+      await page.keyboard.press('ArrowRight')
+      const focused = toolbar.locator('[data-toolbar-item]').nth(1)
+      await expect(focused).toBeFocused()
+      const tipId = ((await focused.getAttribute('aria-describedby')) ?? '').split(' ')[0] ?? ''
+      await expect(page.locator(`[id="${tipId}"]`)).toBeVisible()
+      expect(await focused.evaluate((item, id) => item.querySelector(`[id="${id}"]`) === null, tipId), 'the tip beside, not inside').toBe(true)
+      await page.getByRole('button', { name: 'Review', exact: true }).click()
+      await expect(page.getByRole('menu', { name: 'Review', exact: true }).getByRole('menuitem').or(
+        page.getByRole('menu', { name: 'Review', exact: true }).getByRole('menuitemcheckbox'))).toHaveText([
+        /^Edit with the assistant/, /^Feedback/, /^Revise with feedback/, /^Tester pins/, /^Walkthrough/])
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Prototype', exact: true }).click()
+      await expect(page.getByRole('menu', { name: 'Prototype', exact: true }).getByRole('menuitem')).toHaveText([/^Open in new tab/, /^Download \.html/])
+      await page.keyboard.press('Escape')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll').toBe(true)
+    })
+  }
 })
 
 test.describe('a prototype\'s live preview is tall enough to use', () => {

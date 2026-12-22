@@ -17,7 +17,10 @@ const MOCK_PROTOTYPE_PATH = '/e2e-prototype.html'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 /** The real pin widget, injected the way shared/prototype_pins.py inject_pin_widget does at build time. */
 const PIN_WIDGET = fs.readFileSync(path.resolve(HERE, '../../../lambda/shared/static/prototype-pin-widget.js'), 'utf8')
-const MOCK_PROTOTYPE_HTML = '<!doctype html><html><body><h1>e2e prototype</h1><button id="cta">Start</button>' +
+/** The served page; `designedHeight`: a page that long by its own design (7.627.00), no section sized from the frame. */
+const mockPrototypeHtml = (designedHeight?: number): string =>
+  '<!doctype html><html><body style="margin:0"><h1>e2e prototype</h1><button id="cta">Start</button>' +
+  (designedHeight === undefined ? '' : `<div id="designed" style="height:${String(designedHeight)}px">The rest of the page</div>`) +
   `<script>\n${PIN_WIDGET}\nwindow.VoCPinWidget && window.VoCPinWidget.init({"formId": "pf_0123456789abcdef"});\n</script></body></html>`
 
 export const documentsOf = (body: unknown): Array<Record<string, unknown>> => listOf(body, 'documents')
@@ -35,7 +38,7 @@ function withPrototypeUrl(body: unknown): unknown {
  * `GET /projects/{id}` (project page) and Prioritization's batched
  * `GET /projects?ids=` (`{details: [{project, documents}]}`).
  */
-export async function serveMockPrototypeUrl(page: Page): Promise<void> {
+export async function serveMockPrototypeUrl(page: Page, { designedHeight }: { designedHeight?: number } = {}): Promise<void> {
   const api = new URL(apiUrl())
   const isProjectRead = (url: URL) => url.origin === api.origin &&
     (url.pathname === `/projects/${MOCK_PROJECT}` || (url.pathname === '/projects' && url.searchParams.has('ids')))
@@ -47,5 +50,5 @@ export async function serveMockPrototypeUrl(page: Page): Promise<void> {
     const json = !isRecord(body) || details === undefined ? withPrototypeUrl(body) : { ...body, details: details.map(withPrototypeUrl) }
     await route.fulfill({ response, json })
   })
-  await page.route(`${siteUrl()}${MOCK_PROTOTYPE_PATH}*`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: MOCK_PROTOTYPE_HTML }))
+  await page.route(`${siteUrl()}${MOCK_PROTOTYPE_PATH}*`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: mockPrototypeHtml(designedHeight) }))
 }

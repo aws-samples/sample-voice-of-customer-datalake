@@ -554,6 +554,8 @@ class WebScraperIngestor(BaseIngestor):
             logger.info(f"Running scraper: {scraper_name}")
             urls = self._get_urls_to_scrape(config)
             start, had_cursor = self._resume_at(scraper_id, urls)
+            if self.execution_id:
+                start = 0  # (a manual Run now reads from page 1; its pass ends or stores a place as any other)
             if start:
                 logger.info(f"Scraper {scraper_name} resumes at page {start + 1} of {len(urls)}")
             read = yield from self._scrape_urls(config, scraper_id, urls, start)

@@ -128,6 +128,7 @@ from shared.model_config import surface_context_window_tokens
 from shared.participants_lists import delete_project_links
 from shared.persona_context import personas_prompt_context
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
+from shared.persona_gender import persona_gender
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
 from shared.project_access import Caller
 from shared.project_delete_record import (
@@ -352,7 +353,7 @@ AVATAR_MAX_CONCURRENCY = MAX_PERSONAS_PER_GENERATION
 # Must equal persona-generation.json's "version"; a lockstep test pins the pair, since this
 # is a literal in the house style of processor/handler.py's PROMPT_VERSION rather than a
 # value read back out of the file.
-PERSONA_PROMPT_VERSION = '2.3.0'
+PERSONA_PROMPT_VERSION = '2.4.0'
 
 # The AI surface (shared/model_config.py) persona generation's chain runs on. The
 # provenance stamp (`llm_metadata.model`) does NOT re-resolve it: it is the model the
@@ -2297,12 +2298,13 @@ def _run_persona_step(step: dict, user: str | None = None) -> ConverseResult:
 
 @dataclass(frozen=True)
 class _PlannedPersona:
-    """One persona the plan step assigned: who it is and which evidence it covers."""
+    """One persona the plan step assigned: who it is, the gender it was planned with, and which evidence it covers."""
 
     name: str
     archetype: str
     segment: str
     evidence: str
+    gender: str | None = None
 
 
 def _plan_text(value: object) -> str:
@@ -2327,6 +2329,7 @@ def _plan_entries(text: str, persona_count: int) -> list[_PlannedPersona]:
         entries.append(_PlannedPersona(
             name=name, archetype=_plan_text(raw.get('archetype')),
             segment=_plan_text(raw.get('segment')), evidence=_plan_text(raw.get('evidence')),
+            gender=persona_gender(raw.get('gender')),
         ))
     return entries[:persona_count]
 
@@ -2389,6 +2392,7 @@ def _assignment_section(entry: _PlannedPersona, planned: list[_PlannedPersona]) 
     assigned = neutralise_tags(json.dumps({
         'name': entry.name, 'archetype': entry.archetype,
         'segment': entry.segment, 'evidence': entry.evidence,
+        **({} if entry.gender is None else {'gender': entry.gender}),
     }, ensure_ascii=False))
     section = (
         '\n\n## YOUR PERSONA (from the plan)\n'
@@ -2461,7 +2465,7 @@ def _write_one_persona(
     """Write one planned persona; retried once, never raises (runs on a worker thread).
 
     The stored name is the PLANNED name, so the set stays distinct even when a
-    model drifts from its assignment. Metrics are not touched here: the caller
+    model drifts from its assignment; so is the planned gender, when the plan gave one. Metrics are not touched here: the caller
     counts outcomes on the main thread.
     """
     user = synthesis_step.get('user', '').replace('{previous}', analysis_text)
@@ -2477,7 +2481,8 @@ def _write_one_persona(
         parsed = _parse_single_persona(result.text)
         if parsed is not None:
             persona, tier = parsed
-            return _PersonaWrite(entry, {**persona, 'name': entry.name}, result, tier)
+            planned_as = {'name': entry.name, **({} if entry.gender is None else {'gender': entry.gender})}
+            return _PersonaWrite(entry, {**persona, **planned_as}, result, tier)
         logger.warning(f"[PERSONA] Output for '{entry.name}' did not parse (attempt {attempt})")
         outcome = _PersonaWrite(entry, failure='parse')
     return outcome
@@ -2832,6 +2837,8 @@ def _build_persona_items(
             **persona_keys(project_id, persona_id, now, workspace=workspace),
             'persona_id': persona_id,
             'name': fix_persona_name(persona.get('name', f'Persona {i+1}')),
+            # The gender the generator stated with the name (7.627.00): its avatar and its default voice follow it.
+            **({} if (gender := persona_gender(persona.get('gender'))) is None else {'gender': gender}),
             'tagline': persona.get('tagline', ''),
             'confidence': persona.get('confidence', 'medium'),
             'feedback_count': persona.get('feedback_count', len(feedback_items) // persona_count),
@@ -2915,6 +2922,11 @@ def _record_avatar(item: dict, avatar_result: dict) -> None:
     """
     item['avatar_url'] = avatar_result.get('avatar_url')
     item['avatar_prompt'] = avatar_result.get('avatar_prompt')
+    failure = avatar_result.get('failure')
+    if not item['avatar_url'] and (failure or {}).get('reason') != 'disabled':
+        # (7.627.00: the persona says its avatar could not be made and offers Regenerate; avatars switched off is a
+        # setting, not a failure)
+        item['avatar_failed'] = True
     if item['avatar_url']:
         metrics.add_metric(name='AvatarGenerationSucceeded', unit='Count', value=1)
         logger.info(
@@ -4158,7 +4170,8 @@ def regenerate_persona_avatar(project_id: str, persona_id: str, *, workspace: Wo
     now = now_iso()
     projects_table.update_item(
         Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
-        UpdateExpression='SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',
+        # (an avatar made: the persona no longer says it could not be)
+        UpdateExpression='SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now REMOVE avatar_failed',
         ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
         ExpressionAttributeValues={
             ':url': avatar_result['avatar_url'],

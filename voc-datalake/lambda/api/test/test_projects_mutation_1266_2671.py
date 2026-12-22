@@ -790,7 +790,8 @@ class TestEveryMissingAvatarIsCountedOnceAndNamed:
     def test_a_generator_that_returned_no_url_is_a_counted_failure(self, log, metrics):
         item = {'persona_id': 'persona_2', 'avatar_url': 'stale', 'avatar_prompt': 'stale'}
         projects._record_avatar(item, {'avatar_prompt': 'drafted anyway'})
-        assert item == {'persona_id': 'persona_2', 'avatar_url': None, 'avatar_prompt': 'drafted anyway'}
+        assert item == {'persona_id': 'persona_2', 'avatar_url': None, 'avatar_prompt': 'drafted anyway',
+                        'avatar_failed': True}
         metrics.add_metric.assert_called_once_with(name='AvatarGenerationFailed', unit='Count', value=1)
         log.warning.assert_called_once_with(
             '[PERSONA] No avatar for persona_2 (saving persona without one): '

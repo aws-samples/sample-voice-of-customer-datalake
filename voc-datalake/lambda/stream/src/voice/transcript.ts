@@ -8,9 +8,11 @@
  *   (7.71.02: a turn's last sentences may never get their FINAL text before the turn closes or the session ends, as on
  *   the b- deployment), else its SPECULATIVE text alone. A turn the person spoke over (`interrupted`) keeps only what
  *   was said: its FINAL segments (its SPECULATIVE ones only when none came). The FINAL caption carries that text.
- * - Citations: the ids the persona's `cite` named, kept only when the evidence pack holds them (the focus groups'
- *   rule: an answer can only cite a review the pack held). A `[fb:<id>]` the model writes in its text anyway is moved
- *   to the turn's citations the same way and removed from the text (`keepCitations`), so no id is read aloud or shown.
+ * - Citations: the ids a turn's citation call answered (turn-citations.ts), kept only when the evidence pack holds
+ *   them (the focus groups' rule: an answer can only cite a review the pack held). A `[fb:<id>]` the model writes in
+ *   its text anyway is moved to the turn's citations the same way and removed from the text (`keepCitations`), so no
+ *   id is read aloud or shown. Text shaped like a tool call is dropped from the turn's joined text (tool-shaped.ts),
+ *   so one split across two text events goes too.
  *   What a caption or a citation says stays within the wire schema's bounds (protocol.ts `MAX_CAPTION_CHARS`, the
  *   ellipsis of a clipped one included, and `MAX_CITED_IDS` at a time).
  * - A rollover (`keepPartial`): the old stream's FINAL text of the turn just spoken never arrives, so the persona's
@@ -23,6 +25,7 @@ import { citedIds, keepCitations } from '../assistant/runtime/focus-group-prompt
 import { clip } from '../assistant/tools/format.js';
 import { MAX_CAPTION_CHARS, MAX_CITED_IDS } from './protocol.js';
 import type { HistoryEntry } from './sonic-events.js';
+import { withoutToolShaped } from './tool-shaped.js';
 
 type Role = 'user' | 'assistant';
 
@@ -47,7 +50,7 @@ interface Turn {
 
 /** A session's turns at most (a 15-minute interview has far fewer); later ones are captioned, not kept. */
 const MAX_TURNS = 400;
-/** The cited ids one turn keeps at most (several `cite` calls in one answer). */
+/** The cited ids one turn keeps at most (its citation calls' and any `[fb:<id>]` markers' together). */
 const MAX_TURN_CITATIONS = 20;
 /** Nova Sonic's chat history: at most 200 KB in all and 50 KB per text block (S-15 findings, section 2). */
 const MAX_HISTORY_BYTES = 200 * 1024;
@@ -55,7 +58,7 @@ const MAX_HISTORY_ENTRY_BYTES = 50 * 1024;
 
 /** The turn's words as one caption: clipped so that, with its ellipsis, it is at most `MAX_CAPTION_CHARS`. */
 function joined(words: readonly string[]): string {
-  return clip(words.join(' ').replaceAll(/\s+/gu, ' ').trim(), MAX_CAPTION_CHARS - 1);
+  return clip(withoutToolShaped(words.join(' ')).replaceAll(/\s+/gu, ' ').trim(), MAX_CAPTION_CHARS - 1);
 }
 
 /** The turn's words as said (see the module docstring): its FINAL segments and, unless the person spoke over it, the
@@ -72,6 +75,10 @@ function textOf(turn: Turn): string {
 export class Transcript {
   private readonly turns: Turn[] = [];
   private taken = 0;
+  /** The turns whose citation calls are out, each with how many: held back from a part until they settle. */
+  private readonly pending = new Map<number, number>();
+  /** What `settled()` waits on: resolved once no call is out. */
+  private waiters: (() => void)[] = [];
 
   constructor(private readonly packIds: ReadonlySet<string>, private readonly now: () => string) {}
 
@@ -106,19 +113,50 @@ export class Transcript {
     return { turn: turn.turn, text: stage === 'final' ? textOf(turn) : joined(turn.speculative), cited };
   }
 
-  /** A `cite` call's ids: the pack's ones, on the persona's current turn (a new one when it cites before speaking). */
-  cite(ids: readonly string[]): { turn: number; cited: string[] } | undefined {
-    const turn = this.turnFor('assistant');
-    if (turn === undefined) return undefined;
-    return { turn: turn.turn, cited: this.addCitations(turn, ids) };
-  }
-
   /** The ids of `ids` the pack holds and the turn did not cite yet, now cited (at most one citation message's). */
   private addCitations(turn: Turn, ids: readonly string[]): string[] {
     const added = [...new Set(ids)].filter((id) => this.packIds.has(id) && !turn.feedbackIds.includes(id))
       .slice(0, Math.min(MAX_CITED_IDS, MAX_TURN_CITATIONS - turn.feedbackIds.length));
     turn.feedbackIds = [...turn.feedbackIds, ...added];
     return added;
+  }
+
+  /** The persona turn `turn`'s text as said ('' for another side's turn or none). */
+  turnText(turn: number): string {
+    const found = this.turns[turn - 1];
+    return found?.role === 'assistant' ? textOf(found) : '';
+  }
+
+  /** A citation call is out for the persona turn `turn`: a part holds it back, and every later turn, until it
+   *  settles. */
+  expectCitation(turn: number): void {
+    this.pending.set(turn, (this.pending.get(turn) ?? 0) + 1);
+  }
+
+  /** The ids a citation call answered for the persona turn `turn`: the pack's ones it did not cite yet, now cited. */
+  citeTurn(turn: number, ids: readonly string[]): string[] {
+    const found = this.turns[turn - 1];
+    return found?.role === 'assistant' ? this.addCitations(found, ids) : [];
+  }
+
+  /** One citation call for `turn` is over (answered, empty or failed). */
+  settle(turn: number): void {
+    const left = (this.pending.get(turn) ?? 0) - 1;
+    if (left > 0) {
+      this.pending.set(turn, left);
+      return;
+    }
+    this.pending.delete(turn);
+    if (this.pending.size > 0) return;
+    const waiting = this.waiters;
+    this.waiters = [];
+    for (const resolve of waiting) resolve();
+  }
+
+  /** Resolved once no citation call is out (each is bounded: turn-citations.ts). */
+  settled(): Promise<void> {
+    if (this.pending.size === 0) return Promise.resolve();
+    return new Promise((resolve) => { this.waiters.push(resolve); });
   }
 
   /** The number of the latest turn, if any. */
@@ -143,7 +181,10 @@ export class Transcript {
 
   /** The turns settled since the last call (every one when `all`), each taken once, as a part stores them. */
   take(all: boolean): TranscriptTurn[] {
-    const until = all ? this.turns.length : Math.max(this.taken, this.turns.length - 1);
+    const open = Math.max(this.taken, this.turns.length - 1);
+    const held = Math.min(open, ...[...this.pending.keys()].map((turn) => turn - 1)
+      .filter((index) => index >= this.taken));
+    const until = all ? this.turns.length : held;
     const settled = this.turns.slice(this.taken, until);
     this.taken = until;
     return settled.map((turn) => ({

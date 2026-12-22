@@ -354,6 +354,19 @@ describe('the bedrock_usage line (lib/usage-meter.ts: the cost rollup counts the
     expect(await usageLinesOf(() => drainStream(converseStream({ messages: HI, systemPrompt: 'test' })))).toStrictEqual([]);
   });
 
+  it('a metered Converse call hands its abort signal to the client, and none when it has none', async () => {
+    attributeFrom({});
+    const answer = { output: { message: { role: 'assistant', content: [] } } };
+    mockSend.mockResolvedValueOnce(answer).mockResolvedValueOnce(answer);
+    const signal = new AbortController().signal;
+    const command = { input: { modelId: 'global.anthropic.claude-haiku-5-5' } } as never;
+    await usageLinesOf(async () => {
+      await meteredConverse(command, undefined, signal);
+      await meteredConverse(command);
+    });
+    expect(mockSend.mock.calls.slice(-2).map((call) => call[1])).toStrictEqual([{ abortSignal: signal }, {}]);
+  });
+
   it('a metered Converse call answers as sent and logs its usage', async () => {
     attributeFrom({});
     const output = { usage: { inputTokens: 3, outputTokens: 1 }, output: { message: { role: 'assistant', content: [] } } };

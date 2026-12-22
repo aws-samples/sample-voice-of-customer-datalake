@@ -1,12 +1,12 @@
 ---
 item: 7.588.00
 test: voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheSession::test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
-digest: c2c38a900d11d01e6c9502ff90830446f5f22ef428ac9418cafea40ede5f0fb4
+digest: 194b170f43f0e5f99b786705da4d9a0af94055d1f32fb896c3739b45e8d8bcfb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-lead/author
-sha: d127bfa7c
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/shared/voice_transcripts.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py F              [100%]
-voc-datalake/lambda/shared/test/test_voice_transcripts.py:192: in test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
+voc-datalake/lambda/shared/test/test_voice_transcripts.py:199: in test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
 E   AssertionError: the passing fault ended the interview: EvidenceGone("The voice session's evidence is gone: its transcript is not filed")
 E   assert False
 E    +  where False = isinstance(EvidenceGone("The voice session's evidence is gone: its transcript is not filed"), <class 'botocore.exceptions.ClientError'>)
 E    +    where EvidenceGone("The voice session's evidence is gone: its transcript is not filed") = <ExceptionInfo EvidenceGone("The voice session's evidence is gone: its transcript is not filed") tblen=4>.value
 E    +    and   <class 'botocore.exceptions.ClientError'> = type(ClientError('An error occurred (SlowDown) when calling the GetObject operation: Please reduce your request rate.'))
 FAILED voc-datalake/lambda/shared/test/test_voice_transcripts.py::TestTheSession::test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry
-========================= 1 failed, 1 warning in 0.63s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `voice_transcripts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_voice_transcripts.py .              [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.588.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patch on bee37161e (450c7aa6; as 7.608.00), on this same break or its refit.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.616.00 (at e25cf6149, tree c3c8540f): train 7.616.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.619.00 (at d127bfa7c, tree b604a50a): train 7.619.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -30,6 +30,16 @@ describe('parseSessionInput', () => {
     expect(input?.language).toBe('en');
   });
 
+  it('reads the citation model a persona\'s start chose, and reads an ARN, a malformed id or none as none (7.627.00)', () => {
+    const model = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
+    const read = (cite: unknown) => {
+      const input = parseSessionInput(sessionInput({ cite_model_id: cite }), SESSION_ID, PROJECT_ID);
+      return input?.kind === 'persona_interview' ? [input.citeModelId] : ['refused'];
+    };
+    expect([read(model), read('arn:aws:bedrock:us-west-2:111111111111:imported-model/abc'), read(' spaced'), read(7),
+      read(undefined)]).toStrictEqual([[model], [undefined], [undefined], [undefined], [undefined]]);
+  });
+
   it('reads a persona input that names its kind as one that does not (written before 7.104.00)', () => {
     const named = parseSessionInput(sessionInput({ kind: 'persona_interview' }), SESSION_ID, PROJECT_ID);
     expect(named).toStrictEqual(parseSessionInput(sessionInput(), SESSION_ID, PROJECT_ID));

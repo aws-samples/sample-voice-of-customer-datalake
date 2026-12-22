@@ -73,7 +73,7 @@ from engineering.runtime.caps import DEFAULT_KIRO_CREDIT_PRICE, KIRO_CREDIT_PRIC
 from engineering.runtime.interface import MICRO_CREDITS, MICRO_PER_CREDIT, RuntimeRefused
 from engineering.runtime.run_signals import ENDED_AT_A_PERSON, MOVED_ON, TRIES_AGAIN
 from engineering.runtime.runs import ENDED
-from engineering.runtime.sessions import AgentSession
+from engineering.runtime.sessions import LIVE_STATUSES, AgentSession
 from engineering.workspace.layout import ID
 from shared.dynamo_paging import iter_query
 from shared.flow_expand import recorded_expansion
@@ -119,6 +119,12 @@ def _whole(value: Any) -> int | None:
     return int(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+def _moment(value: Any) -> int | None:
+    """An epoch time, None for none or 0 (a lease that never reported progress is no time)."""
+    whole = _whole(value)
+    return whole if whole is not None and whole > 0 else None
+
+
 def _agent_view(session: AgentSession) -> dict[str, Any]:
     inspect = session.inspect
     tools = inspect.get('recent_tools')
@@ -127,7 +133,9 @@ def _agent_view(session: AgentSession) -> dict[str, Any]:
         'status': session.status, 'continuation': session.continuation, 'started_at': session.started_at,
         'step': _line(inspect.get('step')), 'microvm_state': _line(inspect.get('microvm_state')),
         'microvm_age': _whole(inspect.get('microvm_age')), 'heartbeat_age': _whole(inspect.get('heartbeat_age')),
-        'last_progress_at': _whole(inspect.get('last_progress_at')), 'stuck_why': _line(inspect.get('stuck_why')),
+        'last_progress_at': _moment(inspect.get('last_progress_at')),
+        # (an agent no longer live is never stuck: its row keeps the last note it had, never shown)
+        'stuck_why': _line(inspect.get('stuck_why')) if session.status in LIVE_STATUSES else None,
         'recent_tools': [str(tool)[:MAX_LINE] for tool in tools] if isinstance(tools, list) else [],
         'microvm_seconds': session.microvm_seconds,
         'tokens': [_token_row(model, int(counts.get('in', 0)), int(counts.get('out', 0)), counts.get(MICRO_CREDITS))

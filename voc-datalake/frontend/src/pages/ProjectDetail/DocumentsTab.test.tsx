@@ -46,12 +46,13 @@ describe('DocumentsTab', () => {
     expect(screen.getAllByText('No documents')).toHaveLength(4)
   })
 
-  it('creates a blank document at once when New Document is clicked (no dialog)', async () => {
+  it('creates a blank document at once when New Document\'s Blank is chosen (no dialog)', async () => {
     const user = userEvent.setup()
     const blank = blankStubs()
     renderWithRouter(<DocumentsTab {...defaultProps} blank={blank} />)
 
     await user.click(screen.getByRole('button', { name: /New Document/i }))
+    await user.click(screen.getByRole('menuitem', { name: 'Blank' }))
     expect([blank.startCustom.mock.calls.length, screen.queryByRole('dialog')]).toStrictEqual([1, null])
   })
 

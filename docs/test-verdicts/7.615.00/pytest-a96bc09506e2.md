@@ -1,12 +1,12 @@
 ---
 item: 7.615.00
 test: voc-datalake/lambda/api/test/test_workspace_link_seconds.py::test_the_data_explorers_preview_link_lasts_at_most_the_workspace_link_in_a_workspace
-digest: 87350f19c9ee7cff4b027d5b16d7039035f3de25eea5893792e08f4f8785ab66
+digest: 2c98bf2d5e76357023f3472847b3a896a7c27f0b09863c838ad654af214f5965
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 2038bc33e
-tree: 94c6cc19314370b60df82b6a76c1bcea497c79db
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/data_explorer_handler.py b/voc-datalake/lam
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py F            [100%]
-voc-datalake/lambda/api/test/test_workspace_link_seconds.py:91: in test_the_data_explorers_preview_link_lasts_at_most_the_workspace_link_in_a_workspace
+voc-datalake/lambda/api/test/test_workspace_link_seconds.py:93: in test_the_data_explorers_preview_link_lasts_at_most_the_workspace_link_in_a_workspace
 E   assert [3600, 3600] == [900, 3600]
 E     
 E     At index 0 diff: 3600 != 900
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_workspace_link_seconds.py::test_the_data_explorers_preview_link_lasts_at_most_the_workspace_link_in_a_workspace
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `data_explorer_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_workspace_link_seconds.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.615.00's (voc-mp-d's 250992f78, pre-judged GO) at 2038bc33e with 7.615.00 in the tree. The break is one this test's commit was pre-judged on.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

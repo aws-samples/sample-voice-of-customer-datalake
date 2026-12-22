@@ -2,24 +2,31 @@ import { describe, expect, it } from 'vitest';
 
 import { Meter, pricesFor } from './meter.js';
 import { GOODBYE_TURN } from './prompt.js';
+import type { Deadline } from './turn-citations.js';
 import { VoiceSession } from './voice-session.js';
 import {
-  FakeChannel, FakeStore, FakeTransport, ManualClock, PROJECT_ID, SESSION_ID, productInput, sessionInput, settle,
+  FakeChannel, FakeCitations, FakeStore, FakeTransport, ManualClock, PROJECT_ID, SESSION_ID, productInput, sessionInput,
+  settle,
 } from './voice-fixtures.js';
 
 const MINUTE = 60_000;
+/** The citation model a session's start chose (voice_sessions.py), as its input names it. */
+const CITE_MODEL = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
 /** One microphone frame: 64 ms of PCM16 at 16 kHz. */
 const FRAME = Buffer.alloc(2048, 1);
 
-function harness(input: Record<string, unknown> = sessionInput(), ids = { sessionId: SESSION_ID, scope: PROJECT_ID }) {
+function harness(input: Record<string, unknown> = sessionInput(), ids = { sessionId: SESSION_ID, scope: PROJECT_ID },
+  citationDeadline?: Deadline) {
   const clock = new ManualClock();
   const store = new FakeStore();
   store.input = input;
   const transport = new FakeTransport();
   const channel = new FakeChannel();
   const prices = pricesFor('amazon.nova-2-5-sonic', 'us-west-2');
-  const session = new VoiceSession({ store, transport, clock, meter: () => new Meter(prices) }, ids, channel);
-  return { clock, store, transport, channel, session };
+  const citations = new FakeCitations();
+  const deps = { store, transport, clock, meter: () => new Meter(prices), citations, ...(citationDeadline ? { citationDeadline } : {}) };
+  const session = new VoiceSession(deps, ids, channel);
+  return { clock, store, transport, channel, session, citations };
 }
 
 async function started(input?: Record<string, unknown>) {
@@ -69,10 +76,10 @@ describe('VoiceSession start', () => {
     expect(run.transport.stream(0).bodies('textInput')[0]?.content).toContain('You are "Maria"');
   });
 
-  it('opens a persona\'s stream with its cite tool and a product interview\'s with none (7.104.00)', async () => {
+  it('opens a persona\'s stream and a product interview\'s with no tool (7.104.00, 7.627.00)', async () => {
     const tools = (run: Run): unknown => Object(run.transport.stream(0).bodies('promptStart')[0]).toolConfiguration;
     const persona = await started();
-    expect(Object(tools(persona)).tools).toMatchObject([{ toolSpec: { name: 'cite' } }]);
+    expect(tools(persona)).toBeUndefined();
     const interview = await started(productInput());
     expect(tools(interview)).toBeUndefined();
     expect(interview.transport.stream(0).bodies('textInput')[0]?.content).toContain('You are an AI interviewer.');
@@ -165,12 +172,69 @@ describe('VoiceSession conversation', () => {
     expect(run.channel.audioFrames).toHaveLength(1);
   });
 
-  it('answers cite at once and shows only the ids its evidence pack holds', async () => {
-    const run = await started();
-    run.transport.stream(0).emit('toolUse', { toolName: 'cite', toolUseId: 'tool-1', content: '{"feedback_ids":["fb1","elsewhere"]}' });
+  it('asks the citation model its start chose after a persona turn, and shows only the pack\'s ids (7.627.00)', async () => {
+    const run = harness(sessionInput({ cite_model_id: CITE_MODEL }));
+    run.citations.replies = ['["fb1","elsewhere"]'];
+    void run.session.start();
     await settle();
-    expect(run.channel.of('citation')).toStrictEqual([{ type: 'citation', turn: 1, feedback_ids: ['fb1'] }]);
-    expect(run.transport.stream(0).bodies('toolResult').map((body) => body.content)).toStrictEqual(['{"ok":true}']);
+    await personaSays(run, 'My delivery took nine days.');
+    expect([run.channel.of('citation'), run.citations.asked.map((call) => call.modelId)]).toStrictEqual([
+      [{ type: 'citation', turn: 1, feedback_ids: ['fb1'] }], [CITE_MODEL]]);
+  });
+
+  it('asks nothing when its start chose no citation model (none passed the check)', async () => {
+    const run = await started();
+    await personaSays(run, 'Support was kind.');
+    expect([run.channel.of('citation'), run.citations.asked]).toStrictEqual([[], []]);
+  });
+
+  it('keeps a persona turn\'s citations in its stored part (7.627.00)', async () => {
+    const run = harness(sessionInput({ cite_model_id: CITE_MODEL }));
+    run.citations.replies = ['["fb2"]'];
+    void run.session.start();
+    await settle();
+    await personSays(run, 'Tell me about support.');
+    await personaSays(run, 'Support was kind.');
+    await personSays(run, 'And delivery?');
+    const stored = [...run.store.parts.values()].flatMap((part) => Object(part).turns as Array<Record<string, unknown>>);
+    expect(stored.find((turn) => turn.role === 'assistant')?.feedback_ids).toStrictEqual(['fb2']);
+  });
+
+  it('waits at its end for a citation call still out, and keeps its answer in the last part (7.627.00)', async () => {
+    const run = harness(sessionInput({ cite_model_id: CITE_MODEL }));
+    run.citations.replies = ['["fb2"]'];
+    run.citations.later = true;
+    void run.session.start();
+    await settle();
+    await personSays(run, 'Tell me about support.');
+    await personaSays(run, 'Support was kind.');
+    run.clock.advance(4000);
+    const ending = run.session.end('ended_by_person');
+    await settle();
+    const beforeTheAnswer = run.channel.of('ended').length;
+    run.clock.advance(6000);
+    run.citations.release();
+    await ending;
+    const stored = [...run.store.parts.values()].flatMap((part) => Object(part).turns as Array<Record<string, unknown>>);
+    expect([beforeTheAnswer, stored.find((turn) => turn.role === 'assistant')?.feedback_ids,
+      run.store.usage.at(-1)?.seconds]).toStrictEqual([0, ['fb2'], 4]);
+  });
+
+  it('still ends when the citation model never answers: its deadline settles the call, the turn uncited', async () => {
+    const deadline = new AbortController();
+    const run = harness(sessionInput({ cite_model_id: CITE_MODEL }), undefined, () => deadline.signal);
+    run.citations.hang = true;
+    void run.session.start();
+    await settle();
+    await personSays(run, 'Tell me about support.');
+    await personaSays(run, 'Support was kind.');
+    const ending = run.session.end('ended_by_person');
+    await settle();
+    deadline.abort();
+    await ending;
+    const stored = [...run.store.parts.values()].flatMap((part) => Object(part).turns as Array<Record<string, unknown>>);
+    expect([run.channel.of('ended').length, stored.find((turn) => turn.role === 'assistant')?.feedback_ids])
+      .toStrictEqual([1, []]);
   });
 
   it('writes each settled turn once, as the next write-once part', async () => {

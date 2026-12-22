@@ -76,6 +76,8 @@ export interface ProjectPersona {
   confidence?: 'high' | 'medium' | 'low'
   feedback_count?: number
   avatar_url?: string
+  /** Its avatar could not be made (7.627.00): the detail says so and offers Regenerate. */
+  avatar_failed?: boolean
   avatar_prompt?: string
   // Section 1: Identity & Demographics
   identity?: {

@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lambda/stream/src/voice/voice-session.test.ts::VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left
-digest: b4b7b11f0ca7bcb259866d83f9872c695d1aae6968aa350a406f1ab6fe5f01d3
+digest: b9982ab6489c4e44fa0c1fe8abcc5fbc57217e45d7186b377eb6fcc7f29c1957
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The session loads its input by session id, as before the move, not by the prefix
 diff --git a/voc-datalake/lambda/stream/src/voice/voice-session.ts b/voc-datalake/lambda/stream/src/voice/voice-session.ts
 --- a/voc-datalake/lambda/stream/src/voice/voice-session.ts
 +++ b/voc-datalake/lambda/stream/src/voice/voice-session.ts
-@@ -184,7 +184,7 @@
+@@ -191,7 +191,7 @@
        if (this.prefix === undefined) return refused;
        this.activated = true;
        this.startedAt = this.deps.clock.now();
@@ -52,38 +52,36 @@ diff --git a/voc-datalake/lambda/stream/src/voice/voice-session.ts b/voc-datalak
 ```
      × activates once, opens one stream and says ready with the voice, the limit and the minutes left 12ms
  Test Files  1 failed (1)
-      Tests  1 failed | 32 skipped (33)
+      Tests  1 failed | 36 skipped (37)
  FAIL  src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left
 AssertionError: expected [ …(2) ] to strictly equal [ …(2) ]
 - Expected
 + Received
 -   "loadInput:scratch/voice/0f8fad5b-d9cb-469f-a165-70867728950e/",
 +   "loadInput:0f8fad5b-d9cb-469f-a165-70867728950e",
- ❯ src/voice/voice-session.test.ts:61:41
+ ❯ src/voice/voice-session.test.ts:68:41
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `voice-session.ts` was copied back and compared byte-identical to the staged file:
+After `voice-session.ts` was copied back and compared byte-identical, three runs:
 
 ```
- ✓ src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left 8ms
+ ✓ src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left 9ms
  Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
-```
-
-```
- ✓ src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
+      Tests  1 passed | 36 skipped (37)
 ```
 
 ```
  ✓ src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left 8ms
  Test Files  1 passed (1)
-      Tests  1 passed | 32 skipped (33)
+      Tests  1 passed | 36 skipped (37)
+```
+
+```
+ ✓ src/voice/voice-session.test.ts > VoiceSession start > activates once, opens one stream and says ready with the voice, the limit and the minutes left 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 36 skipped (37)
 ```
 
 ## Reasons
@@ -95,3 +93,4 @@ After `voice-session.ts` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the break (the session loads its input by session id, as before the move, not by the prefix activate answered), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

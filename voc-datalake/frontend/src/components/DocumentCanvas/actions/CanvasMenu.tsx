@@ -2,8 +2,9 @@
  * @fileoverview One menu of the document page's menu bar (Edit, Format, Insert, Review, View; menuBar.ts): a WAI-ARIA
  * menu button over a list of entries — actions (`menuitem`, with their keyboard shortcut shown and in
  * `aria-keyshortcuts`; a running one shows a spinner; a note under its name, its description, says why it is inert,
- * that it runs or what it will do), toggles (`menuitemcheckbox`), choices of one (`menuitemradio`: the toolbar's
- * versions) and separators. The entries are read when the menu renders open, so what can run (Undo with nothing to
+ * that it runs or what it will do), links (7.627.00: an anchor that is a `menuitem`, which navigates or downloads the
+ * instant it is activated: a prototype's Open in new tab and Download .html), toggles (`menuitemcheckbox`), choices of
+ * one (`menuitemradio`: the toolbar's versions) and separators. The entries are read when the menu renders open, so what can run (Undo with nothing to
  * undo) is the text's state at that moment. A disabled entry stays in the menu's roving focus (APG) and does nothing. Choosing an
  * entry closes the menu and puts focus back on its button, then runs it (an editor command takes the focus back to the
  * text; a toggle leaves it on the button). The page's toolbar (DocumentToolbar) draws its menus with the same entries
@@ -15,7 +16,7 @@ import clsx from 'clsx'
 import { Check, Loader2 } from 'lucide-react'
 import { useId } from 'react'
 import { useMenuButton } from '../../ProfileMenu/useMenuButton'
-import { MENUBAR_POPUP_CLASS, MENUBAR_TRIGGER_CLASS } from './menuBar'
+import { MENUBAR_MENU_CLASS, MENUBAR_POPUP_CLASS, MENUBAR_TRIGGER_CLASS } from './menuBar'
 import { shortcutKeys, shortcutText, type Shortcut } from './menuShortcuts'
 import type { LucideIcon } from 'lucide-react'
 
@@ -44,6 +45,18 @@ interface MenuToggle extends EntryBase {
   readonly onToggle: () => void
 }
 
+/** An anchor (components/PrototypeLinkActions: it must stay one): a new tab on `href`, or `download` of it. */
+interface MenuLink extends EntryBase {
+  readonly kind: 'link'
+  readonly icon: LucideIcon
+  readonly href: string
+  /** The file's name: the link downloads `href` instead of opening it. */
+  readonly download?: string
+  /** What else describes it (the signed link's lifetime note), beside its own note. */
+  readonly describedBy?: string
+  readonly note?: string
+}
+
 /** One of a set, the checked one the set's current choice: `detail` (its date) and `badge` ("Latest") beside it. */
 interface MenuRadio extends EntryBase {
   readonly kind: 'radio'
@@ -53,7 +66,7 @@ interface MenuRadio extends EntryBase {
   readonly onSelect: () => void
 }
 
-export type CanvasMenuEntry = MenuAction | MenuToggle | MenuRadio | { readonly kind: 'separator'; readonly id: string }
+export type CanvasMenuEntry = MenuAction | MenuLink | MenuToggle | MenuRadio | { readonly kind: 'separator'; readonly id: string }
 
 interface CanvasMenuProps {
   readonly label: string
@@ -105,7 +118,33 @@ export function CanvasMenuItem({ entry, choose }: Readonly<{ entry: CanvasMenuEn
       </button>
     )
   }
+  if (entry.kind === 'link') return <LinkItem entry={entry} choose={choose} />
   return <ActionItem entry={entry} keys={keys} choose={choose} />
+}
+
+/**
+ * A link entry: the browser follows it (or downloads it) as it is activated, nothing standing between; the menu closes
+ * on the next task, once it has (an anchor taken out of the page before that is not followed).
+ */
+/** A link's run: nothing more (the browser followed it). */
+const followed = (): void => { /* the browser followed the link */ }
+
+function LinkItem({ entry, choose }: Readonly<{ entry: MenuLink; choose: (run: () => void) => void }>) {
+  const noteId = useId()
+  const Icon = entry.icon
+  const describedBy = [entry.note === undefined ? null : noteId, entry.describedBy ?? null].filter(Boolean).join(' ')
+  return (
+    <a role="menuitem" href={entry.href} download={entry.download}
+      target={entry.download === undefined ? '_blank' : undefined} rel="noopener noreferrer"
+      aria-describedby={describedBy === '' ? undefined : describedBy} className={ITEM_CLASS}
+      onClick={() => { window.setTimeout(() => { choose(followed) }, 0) }}>
+      <Icon size={16} className="flex-shrink-0" aria-hidden="true" />
+      <span className="flex min-w-0 flex-col text-left">
+        <span className="truncate">{entry.label}</span>
+        {entry.note === undefined ? null : <span id={noteId} aria-hidden="true" className="text-xs text-muted">{entry.note}</span>}
+      </span>
+    </a>
+  )
 }
 
 function ActionItem({ entry, keys, choose }: Readonly<{
@@ -146,7 +185,7 @@ export default function CanvasMenu({ label, entries }: CanvasMenuProps) {
   const menuId = useId()
   const triggerId = useId()
   return (
-    <div className="relative">
+    <div className={MENUBAR_MENU_CLASS}>
       <button ref={buttonRef} id={triggerId} type="button" className={MENUBAR_TRIGGER_CLASS}
         data-menubar-trigger="" aria-haspopup="menu" aria-expanded={open}
         aria-controls={open ? menuId : undefined} onClick={toggle} onKeyDown={onButtonKeyDown}>

@@ -30,6 +30,8 @@ interface PinBridgeOptions {
   readonly onReady?: (review: boolean) => void
   /** A pin was stored. */
   readonly onSubmitted?: () => void
+  /** (7.627.00) The page's own height, as the widget measured it (untrusted: the frame's height only, capped). */
+  readonly onSize?: (height: number) => void
   /**
    * A walkthrough message (its ready one included, once its port is adopted), with the port to answer on.
    * Untrusted: UI and the viewer's flag only.
@@ -135,6 +137,14 @@ export function usePinBridge(frameRef: RefObject<HTMLIFrameElement | null>, opti
         optionsRef.current.onReady?.(message.review)
         return
       }
+      if (message.type === 'size') {
+        optionsRef.current.onSize?.(message.height)
+        return
+      }
+      onPinMessage(message)
+    }
+    /** A pin or the validation card: forwarded on the port the widget handed over. */
+    const onPinMessage = (message: Exclude<ReturnType<typeof parseWidgetMessage>, null | { type: 'ready' | 'size' }>) => {
       // The port at submit time: a reload in between hands over a new widget, which
       // never asked and must not be told.
       const port = portRef.current

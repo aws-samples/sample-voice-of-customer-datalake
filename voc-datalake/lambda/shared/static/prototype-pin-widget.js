@@ -33,6 +33,7 @@
  *   widget → host  {source:'voc-pin-widget', type:'submit', formId, requestId, body}
  *                  {source:'voc-pin-widget', type:'ready', formId, review}
  *                  {source:'voc-pin-widget', type:'escape'}
+ *                  {source:'voc-pin-widget', type:'size', height}   (7.627.00: the page's height, framed only)
  *                  {source:'voc-pin-widget', type:'card' | 'answer', formId, requestId, body}
  *   host → widget  {source:'voc-pin-host', type:'result', requestId, ok}
  *                  {source:'voc-pin-host', type:'card', requestId, ok, card}
@@ -427,6 +428,42 @@
     }
   }
 
+  // (7.627.00) The page's own height, told to the viewer, which shows the whole page at its designed length (the
+  // viewer's page scrolls, never the frame). A height that grew exactly as much as the frame did is the page following
+  // the frame (a 100vh section), not its design: it is not told, so the two never grow each other. At most
+  // MAX_SIZE_REPORTS a page load.
+  var MAX_SIZE_REPORTS = 50;
+  var size = { sent: null, inner: null, reports: 0 };
+
+  function pageHeight() {
+    var root = document.documentElement;
+    return Math.ceil(Math.max(root ? root.scrollHeight : 0, document.body ? document.body.scrollHeight : 0));
+  }
+
+  function reportSize() {
+    if (size.reports >= MAX_SIZE_REPORTS) return;
+    var height = pageHeight();
+    var inner = window.innerHeight;
+    if (!(height > 0) || height === size.sent) return;
+    var followsFrame = size.sent !== null && inner !== size.inner &&
+      Math.abs((height - size.sent) - (inner - size.inner)) <= 1;
+    size.sent = height;
+    size.inner = inner;
+    if (followsFrame) return;
+    size.reports += 1;
+    window.parent.postMessage({ source: 'voc-pin-widget', type: 'size', height: height }, window.location.origin);
+  }
+
+  function watchSize() {
+    size.inner = window.innerHeight;
+    reportSize();
+    window.addEventListener('load', reportSize);
+    window.addEventListener('resize', reportSize);
+    if (typeof window.ResizeObserver === 'function' && document.documentElement) {
+      new window.ResizeObserver(reportSize).observe(document.documentElement);
+    }
+  }
+
   // A host that still posts on the window (same origin only).
   function onMessage(e) {
     if (e.origin !== window.location.origin || e.source !== window.parent) return;
@@ -630,6 +667,7 @@
         var review = /(?:^|[?&#])review=1(?:&|$)/.test(window.location.search + '&' + window.location.hash);
         window.parent.postMessage({ source: 'voc-pin-widget', type: 'ready', formId: formId, review: review },
           window.location.origin, hostChannel());
+        watchSize();
       }
       askCard();
     };

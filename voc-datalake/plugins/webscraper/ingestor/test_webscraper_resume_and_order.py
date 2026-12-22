@@ -27,8 +27,9 @@ class Runs:
         self.rows: dict[str, dict] = {}
         self.logged: list[str] = []
 
-    def run(self, seconds: float = 300, *, execution_id: str | None = 'run-1', target: str | None = None) -> list[str]:
-        """One run's items (their urls), its rows in ``rows`` and its watermarks in ``store``."""
+    def run(self, seconds: float = 300, *, execution_id: str | None = None, target: str | None = None) -> list[str]:
+        """One run's items (their urls), its rows in ``rows`` and its watermarks in ``store``: a scheduled run with
+        every scraper due (``_should_run_scraper``), else a manual one (*execution_id*)."""
         from webscraper.ingestor import handler
 
         clock = Clock(20.0)
@@ -49,6 +50,7 @@ class Runs:
 
         with patch.object(handler, 'time', clock), patch.object(handler, '_clock', clock.monotonic), \
                 patch.object(ingestor, '_scrape_page', page), patch.object(ingestor, '_update_run_status', row), \
+                patch.object(ingestor, '_should_run_scraper', lambda _config: True), \
                 patch.object(ingestor, 'get_watermark', lambda key, default=None: self.store.get(key, default)), \
                 patch.object(ingestor, 'set_watermark', self.store.__setitem__), \
                 patch.object(handler.logger, 'info', lambda message, *_a, **_k: self.logged.append(message)):
@@ -106,6 +108,20 @@ class TestThePlace:
         runs.store[CURSOR] = stored
         assert (pages_of(runs.run()), runs.store[CURSOR]) == ([0, 1, 2], '')
 
+    def test_a_manual_run_now_starts_at_page_1_and_its_pass_ends_the_place(self):
+        # (voc-lead's review of 7.626.00: Run now resumed at the saved place; a manual run reads from the top)
+        runs = Runs([scraper('a', 20)])
+        runs.run()  # (a scheduled run: its place stored at page 12)
+        manual = runs.run(seconds=900, execution_id='run-1')
+        assert (pages_of(manual), runs.store[CURSOR], 'resumed_at_page' in runs.rows['a']) == (
+            list(range(20)), '', False)
+
+    def test_a_manual_run_now_the_time_cuts_stores_its_own_place(self):
+        runs = Runs([scraper('a', 40)])
+        runs.run()
+        runs.run(execution_id='run-1')
+        assert json.loads(runs.store[CURSOR])['index'] == 11
+
     def test_a_scraper_with_no_place_writes_none(self):
         runs = Runs([scraper('a', 3)])
         runs.run()
@@ -133,4 +149,4 @@ class TestTheOrder:
         # (voc-lead's pin: a scraper never run does not go before, nor into, a manual run of another)
         runs = Runs([scraper('hour', 1), scraper('never', 1)])
         runs.store['scraper_hour_last_run'] = '2026-12-21T16:00:00+00:00'
-        assert [url.split('/')[3] for url in runs.run(target='hour')] == ['hour']
+        assert [url.split('/')[3] for url in runs.run(execution_id='run-1', target='hour')] == ['hour']

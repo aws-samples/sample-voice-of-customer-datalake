@@ -5,7 +5,9 @@ import { Meter, pricesFor } from './meter.js';
 import { relayHost, startRelay, systemClock } from './relay-host.js';
 import { createRelayServer, SCOPE_HEADER, SESSION_HEADER } from './server.js';
 import { closedAfterEach, connect, httpJson, listening, until, whenListening, type Client } from './ws-fixtures.js';
-import { FakeStore, FakeTransport, ManualClock, PROJECT_ID, SESSION_ID, sessionInput } from './voice-fixtures.js';
+import {
+  FakeCitations, FakeStore, FakeTransport, ManualClock, PROJECT_ID, SESSION_ID, sessionInput,
+} from './voice-fixtures.js';
 
 const { servers, clients } = closedAfterEach();
 /** An end's settle on the wire (wire-end.ts), short for a spec: a tenth of a second. */
@@ -17,7 +19,8 @@ async function relay(store = new FakeStore()) {
   const transport = new FakeTransport();
   const prices = pricesFor('amazon.nova-2-5-sonic', 'us-west-2');
   const clock = new ManualClock();
-  const host = relayHost({ store, transport, clock, meter: () => new Meter(prices) }, { settleMs: SETTLE_MS, clock: systemClock });
+  const host = relayHost({ store, transport, clock, meter: () => new Meter(prices), citations: new FakeCitations() },
+    { settleMs: SETTLE_MS, clock: systemClock });
   const server = await listening(createRelayServer(host, () => clock.now()));
   servers.push(server);
   return { store, transport, host, server };

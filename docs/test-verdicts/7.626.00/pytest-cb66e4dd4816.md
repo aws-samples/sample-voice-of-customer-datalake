@@ -1,12 +1,12 @@
 ---
 item: 7.626.00
 test: voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py::TestTheTimeToCollect::test_without_a_budget_there_is_always_time
-digest: 74fe29d4e0886fc29c2ad213c21e7ba6d976af293112820a3922e2ef5525761b
+digest: d1ab7094958f8bfe24e71e81fa8438a3387ed048e0c61734851c7b2956452fce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 70aceb5cd
-tree: 69bf83bb54e30fe296468f5ef8c8620fbc6330ae
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/plugins/_shared/app_reviews_parts.py b/voc-datalake/pl
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py F [100%]
-voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py:130: in test_without_a_budget_there_is_always_time
+voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py:136: in test_without_a_budget_there_is_always_time
 E   AssertionError: assert False is True
 E    +  where False = has_time_to_collect()
-E    +    where has_time_to_collect = <_shared.app_reviews_parts.RunBudget object at 0xe645adf78590>.has_time_to_collect
-E    +      where <_shared.app_reviews_parts.RunBudget object at 0xe645adf78590> = <class '_shared.app_reviews_parts.RunBudget'>(None)
+E    +    where has_time_to_collect = <_shared.app_reviews_parts.RunBudget object at 0xf16e8c2e8ad0>.has_time_to_collect
+E    +      where <_shared.app_reviews_parts.RunBudget object at 0xf16e8c2e8ad0> = <class '_shared.app_reviews_parts.RunBudget'>(None)
 E    +        where <class '_shared.app_reviews_parts.RunBudget'> = parts.RunBudget
 FAILED voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py::TestTheTimeToCollect::test_without_a_budget_there_is_always_time
-========================= 1 failed, 1 warning in 0.15s =========================
+========================= 1 failed, 1 warning in 0.12s =========================
 ```
 
 ## Green
@@ -94,3 +94,4 @@ voc-datalake/plugins/_shared/test/test_app_reviews_collection_stopped.py . [100%
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.626.00's (voc-mp-d's app reviews deadline, cap nit and webscraper place; voc-lead 12-21 17:34) at 70aceb5cd with 7.626.00's working tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 70aceb5cd, tree 69bf83bb): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

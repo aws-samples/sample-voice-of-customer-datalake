@@ -8,6 +8,7 @@ import { SessionGoneError } from './store.js';
 import type { RelayMessage, VoiceEndReason } from './protocol.js';
 import type { MonthTotals, SessionUsage, VoiceStore } from './store.js';
 import type { ClientChannel, Clock } from './voice-session.js';
+import type { CitationModel } from './turn-citations.js';
 
 export const SESSION_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 export const PROJECT_ID = 'proj_1';
@@ -255,4 +256,35 @@ export function productInput(overrides: Record<string, unknown> = {}): Record<st
     known: { one_liner: 'Track every parcel in one place.' },
     ...overrides,
   };
+}
+
+/** A call that never answers. */
+function neverAnswered(): Promise<string> {
+  return new Promise<string>(() => {
+    // (neither resolved nor rejected)
+  });
+}
+
+/** The citation model in a test (7.627.00): each call answers the next queued reply ('[]' when none is queued), only
+ *  once `release` is called when `later` is set, or never when `hang` is set (a timeout); what it was asked is kept. */
+export class FakeCitations implements CitationModel {
+  readonly asked: Array<{ modelId: string; system: string; user: string; signal: AbortSignal }> = [];
+  replies: string[] = [];
+  hang = false;
+  later = false;
+  private readonly held: Array<() => void> = [];
+
+  ask(modelId: string, system: string, user: string, signal: AbortSignal): Promise<string> {
+    this.asked.push({ modelId, system, user, signal });
+    // (a call that never answers: the citer's timeout settles it)
+    if (this.hang) return neverAnswered();
+    const reply = this.replies.shift() ?? '[]';
+    if (!this.later) return Promise.resolve(reply);
+    return new Promise<string>((resolve) => { this.held.push(() => { resolve(reply); }); });
+  }
+
+  /** Every call held by `later` answers now. */
+  release(): void {
+    for (const answer of this.held.splice(0)) answer();
+  }
 }

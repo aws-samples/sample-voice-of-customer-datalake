@@ -129,6 +129,8 @@ const ProjectPersonaSchema = z.looseObject({
   feedback_count: optionalNonnegativeInteger,
   avatar_url: optionalString,
   avatar_prompt: optionalString,
+  // (7.627.00) its avatar could not be made: the detail says so and offers Regenerate
+  avatar_failed: z.boolean().optional().catch(undefined),
   identity: personaIdentitySchema,
   goals_motivations: personaGoalsSchema,
   pain_points: personaPainPointsSchema,

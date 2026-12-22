@@ -280,3 +280,35 @@ describe('pin messages', () => {
     expect(hideMessage()).toStrictEqual({ source: 'voc-pin-host', type: 'hide' })
   })
 })
+
+describe('the prototype at its designed length (7.627.00, the owner\'s item 3a)', () => {
+  const box = () => screen.getByTestId('prototype-frame-box')
+  const sizeMessage = (height: number) => ({ source: 'voc-pin-widget', type: 'size', height })
+
+  it('keeps the row\'s own height while the page has told none (an older version)', () => {
+    renderReview(false)
+    readyWidget()
+    expect([box().style.height, box().parentElement?.className.includes('lg:h-[min(')]).toStrictEqual(['', true])
+  })
+
+  it('shows the frame at the height the page told, the row following it (the page scrolls, never the frame)', () => {
+    renderReview(false)
+    readyWidget()
+    fromFrame(sizeMessage(2400))
+    expect(box().style.height).toBe('2400px')
+    expect(box().parentElement?.className).not.toContain('lg:h-[min(')
+    expect(box().parentElement?.parentElement?.className).not.toContain('overflow-hidden')
+  })
+
+  it('takes a later height, caps one past 20,000 px and ignores what another window says', () => {
+    renderReview(false)
+    readyWidget()
+    fromFrame(sizeMessage(1800))
+    fromFrame(sizeMessage(99_999))
+    expect(box().style.height).toBe('20000px')
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: sizeMessage(300), origin: 'null', source: window }))
+    })
+    expect(box().style.height).toBe('20000px')
+  })
+})

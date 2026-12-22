@@ -31,7 +31,7 @@ describe('Transcript turns', () => {
     const talk = transcript();
     const said = talk.assistantText('Late again [fb:fb1] and [fb:elsewhere].', 'final');
     expect(said).toStrictEqual({ turn: 1, text: 'Late again and.', cited: ['fb1'] });
-    expect(talk.cite(['fb1', 'fb2', 'fb3'])).toStrictEqual({ turn: 1, cited: ['fb2'] });
+    expect(talk.citeTurn(1, ['fb1', 'fb2', 'fb3'])).toStrictEqual(['fb2']);
     expect(talk.take(true)[0]?.feedback_ids).toStrictEqual(['fb1', 'fb2']);
   });
 
@@ -41,18 +41,62 @@ describe('Transcript turns', () => {
     const markers = ids.map((id) => `[fb:${id}]`).join(' ');
     const said = talk.assistantText(`${'a'.repeat(5000)} ${markers}`, 'final');
     expect([said?.text.length, said?.text.endsWith('…'), said?.cited.length]).toStrictEqual([MAX_CAPTION_CHARS, true, MAX_CITED_IDS]);
-    expect(talk.cite(ids)?.cited).toStrictEqual(['fb10', 'fb11', 'fb12', 'fb13']);
+    expect(talk.citeTurn(1, ids)).toStrictEqual(['fb10', 'fb11', 'fb12', 'fb13']);
   });
 
-  it('opens the persona\'s turn when it cites before it speaks', () => {
+  it('gives a persona turn\'s text by its number, and cites nothing on the person\'s turn (7.627.00)', () => {
     const talk = transcript();
     talk.userText('Why?');
-    expect(talk.cite(['fb2'])).toStrictEqual({ turn: 2, cited: ['fb2'] });
-    expect(talk.assistantText('Because.', 'final')?.turn).toBe(2);
+    talk.assistantText('Because it was late.', 'final');
+    expect([talk.turnText(2), talk.turnText(1), talk.turnText(9), talk.citeTurn(1, ['fb1'])]).toStrictEqual([
+      'Because it was late.', '', '', []]);
+  });
+
+  it('never keeps a tool-shaped string in a turn\'s text (7.627.00)', () => {
+    const talk = transcript();
+    talk.assistantText('Slow. <tool_use>{"name":"cite"}</tool_use> Very slow. <invoke name="cite"', 'final');
+    expect(talk.take(true)[0]?.text).toBe('Slow. Very slow.');
   });
 });
 
 describe('Transcript parts', () => {
+  it('holds a persona turn whose citation is out back from a part until it settles; the end takes it anyway', () => {
+    const talk = transcript();
+    talk.userText('Why?');
+    talk.assistantText('Because.', 'final');
+    talk.expectCitation(2);
+    talk.userText('And then?');
+    const held = talk.take(false).map((turn) => turn.text);
+    talk.citeTurn(2, ['fb1']);
+    talk.settle(2);
+    const released = talk.take(false).map((turn) => [turn.text, turn.feedback_ids]);
+    talk.expectCitation(4);
+    talk.assistantText('Then nothing.', 'final');
+    expect([held, released, talk.take(true).map((turn) => turn.text)]).toStrictEqual([
+      ['Why?'], [['Because.', ['fb1']]], ['And then?', 'Then nothing.']]);
+  });
+
+  it('holds a turn with two calls out until both settle, and is settled only then', async () => {
+    const talk = transcript();
+    talk.userText('Why?');
+    talk.assistantText('Because.', 'final');
+    talk.expectCitation(2);
+    talk.expectCitation(2);
+    talk.userText('And then?');
+    const done: string[] = [];
+    const settled = (async () => {
+      await talk.settled();
+      done.push('settled');
+    })();
+    talk.settle(2);
+    await Promise.resolve();
+    const heldAfterOne = [talk.take(false).map((turn) => turn.text), [...done]];
+    talk.settle(2);
+    await settled;
+    expect([heldAfterOne, talk.take(false).map((turn) => turn.text), done]).toStrictEqual([
+      [['Why?'], []], ['Because.'], ['settled']]);
+  });
+
   it('hands each settled turn over once (every turn but the latest), and the rest at the end', () => {
     const talk = transcript();
     talk.userText('One');

@@ -18,7 +18,10 @@
  *
  * The execution role (exact; lib/stacks/voice-relay.test.ts pins every statement and the negative pins):
  * - `bedrock:InvokeModel` on the one Nova Sonic model ARN in the deployment's Region (the action that authorizes
- *   `InvokeModelWithBidirectionalStream`; there is no other): no stream invoke, no profile, no other model;
+ *   `InvokeModelWithBidirectionalStream`; there is no other): no stream invoke, no profile;
+ * - (7.627.00) invoke on the Claude allowlist and the deployment's own `-c customModels`, through the app's one
+ *   shared model grant (lib/utils/claude-model-grant.ts `grantClaudeModels`, 'invoke'): the persona turn's citations, one short Converse call after the turn with the
+ *   model the session's start chose through the model check (the utility surface's, voice_sessions.py `cite_model`);
  * - `dynamodb:UpdateItem` on voc-projects, held by `dynamodb:LeadingKeys` to `VOICE#*` (a session's own partition,
  *   never a project's) and by `dynamodb:Attributes` to the session row's status and meter: no read, put or delete;
  * - `dynamodb:UpdateItem` on voc-aggregates, held to `VOICEUSE#*` (the month's minutes and the live set);
@@ -44,6 +47,7 @@ import * as s3assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
 
 import { agentCoreTrust, grantRuntimeLogs } from '../utils/agentcore-trust';
+import { grantClaudeModels } from '../utils/claude-model-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { agentCoreName, DeploymentNaming } from '../utils/naming';
 import { VOICE_SCRATCH_PREFIX, type VoiceSettings, voiceModelArn, voiceSettings } from '../utils/voice-personas';
@@ -155,12 +159,15 @@ class VoiceRelay extends Construct {
     const stack = cdk.Stack.of(this);
     const role = new iam.Role(this, 'Role', {
       assumedBy: agentCoreTrust(stack),
-      description: 'Voice personas relay: one Nova Sonic model, its session rows, its scratch files and its logs',
+      description: 'Voice personas relay: one Nova Sonic model, the citation models, its session rows, its scratch '
+        + 'files and its logs',
     });
     role.addToPolicy(new iam.PolicyStatement({
       sid: 'SpeakWithNovaSonic', actions: ['bedrock:InvokeModel'],
       resources: [voiceModelArn(stack, props.settings.modelId)],
     }));
+    // A persona turn's citations (7.627.00): the utility surface's model, from the allowlist or the deployment's own.
+    grantClaudeModels(role, 'invoke');
     role.addToPolicy(keyScopedUpdate('TheSessionRow', props.projectsTable, 'VOICE#*', VOICE_SESSION_ATTRIBUTES));
     role.addToPolicy(keyScopedUpdate('TheVoiceUsage', props.aggregatesTable, 'VOICEUSE#*', VOICE_USAGE_ATTRIBUTES));
     // A session's scratch is the deployment's `scratch/voice/<session>/` or a workspace's

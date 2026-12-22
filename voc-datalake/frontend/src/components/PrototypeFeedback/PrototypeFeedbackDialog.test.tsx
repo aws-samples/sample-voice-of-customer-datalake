@@ -1,9 +1,11 @@
 /**
- * The prototype page's Feedback entry: nothing is read until it opens; it opens a
+ * The prototype page's Feedback dialog: nothing is read until it opens; it is a
  * named dialog with the feedback view, and Escape or Close closes it with focus back
- * on the button. The page offers it to editors only (PrototypeView's own spec).
+ * on what opened it. Its owner opens it (7.627.00: the actions bar's Feedback; here a
+ * harness button); the page offers it to editors only (PrototypeView's own spec).
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestQueryClient, renderWithQueryClient } from '../../test/query-client'
 import { parsedJson } from '@test/jsonText'
@@ -19,9 +21,20 @@ beforeEach(() => {
   mocks.fetchApi.mockReset().mockResolvedValue(FEEDBACK_ANSWER)
 })
 
+/** The dialog with what opens it, as the prototype's actions bar does. */
+function Opener() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => { setOpen(true) }}>Feedback</button>
+      <PrototypeFeedbackDialog projectId="proj_1" documentId="doc_v3" open={open} onClose={() => { setOpen(false) }} />
+    </>
+  )
+}
+
 describe('PrototypeFeedbackDialog', () => {
   it('reads nothing until opened, then shows the feedback in a named dialog', async () => {
-    renderWithQueryClient(<PrototypeFeedbackDialog projectId="proj_1" documentId="doc_v3" />)
+    renderWithQueryClient(<Opener />)
     expect(mocks.fetchApi).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Feedback' }))
     const dialog = await screen.findByRole('dialog', { name: 'Prototype feedback' })
@@ -31,7 +44,7 @@ describe('PrototypeFeedbackDialog', () => {
   })
 
   it('closes on Escape and on Close, returning focus to the button', async () => {
-    renderWithQueryClient(<PrototypeFeedbackDialog projectId="proj_1" documentId="doc_v3" />)
+    renderWithQueryClient(<Opener />)
     const open = screen.getByRole('button', { name: 'Feedback' })
     open.focus()
     fireEvent.click(open)
@@ -49,7 +62,7 @@ describe('PrototypeFeedbackDialog', () => {
     async function selectAndIncorporate() {
       const client = createTestQueryClient()
       const invalidate = vi.spyOn(client, 'invalidateQueries')
-      renderWithQueryClient(<PrototypeFeedbackDialog projectId="proj_1" documentId="doc_v3" />, client)
+      renderWithQueryClient(<Opener />, client)
       fireEvent.click(screen.getByRole('button', { name: 'Feedback' }))
       fireEvent.click(await screen.findByRole('checkbox', { name: /The total is hidden on phones/ }))
       fireEvent.click(screen.getByRole('button', { name: 'Incorporate' }))

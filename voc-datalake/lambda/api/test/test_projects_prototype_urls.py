@@ -28,7 +28,7 @@ def prototypes_cdn_configured(request):
 class TestWithSignedPrototypeUrl:
     @pytest.mark.usefixtures("prototypes_cdn_configured")
     def test_overwrites_a_stale_unsigned_url(self):
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         item = _with_signed_prototype_url(
             {
@@ -47,7 +47,7 @@ class TestWithSignedPrototypeUrl:
     def test_mints_a_url_for_a_row_that_never_had_one(self):
         """New prototypes persist no prototype_url at all — the URL is derived
         from the ids."""
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         item = _with_signed_prototype_url(
             {'document_type': 'prototype', 'document_id': 'prototype_7'},
@@ -63,7 +63,7 @@ class TestWithSignedPrototypeUrl:
         prototype_url as "fall back to legacy inline content", which degrades
         cleanly; leaving the old value would emit a dead, unauthenticated link.
         """
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         with patch.dict('os.environ', {'PROTOTYPES_CDN_URL': ''}):
             item = _with_signed_prototype_url(
@@ -88,7 +88,7 @@ class TestWithSignedPrototypeUrl:
         render for a broken iframe. `prototype_format` is 'html' for these too,
         so it cannot be the discriminator — presence of `content` is.
         """
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         item = _with_signed_prototype_url(
             {
@@ -105,7 +105,7 @@ class TestWithSignedPrototypeUrl:
 
     @pytest.mark.usefixtures("prototypes_cdn_configured")
     def test_still_mints_for_an_s3_backed_prototype_with_no_content(self):
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         item = _with_signed_prototype_url(
             {'document_type': 'prototype', 'document_id': 'prototype_9', 'prototype_format': 'html'},
@@ -116,7 +116,7 @@ class TestWithSignedPrototypeUrl:
 
     @pytest.mark.usefixtures("prototypes_cdn_configured")
     def test_leaves_non_prototype_documents_untouched(self):
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         prd = {'document_type': 'prd', 'document_id': 'prd_1', 'content': 'body'}
 
@@ -124,7 +124,7 @@ class TestWithSignedPrototypeUrl:
 
     @pytest.mark.usefixtures("prototypes_cdn_configured")
     def test_leaves_a_prototype_without_a_document_id_untouched(self):
-        from api.projects import _with_signed_prototype_url
+        from projects import _with_signed_prototype_url
 
         item = _with_signed_prototype_url({'document_type': 'prototype'}, 'proj_1', None)
 

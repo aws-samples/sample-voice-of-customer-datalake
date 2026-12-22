@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import {
   Pencil, Trash2, Loader2, NotebookPen, RefreshCw,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import PersonaExportMenu from '../../components/PersonaExportMenu/PersonaExportMenu'
@@ -152,7 +152,9 @@ export default function PersonaDetailView({
             ) : null}
           </div>
         </div>
-        <AvatarRegenerationStatus isPending={avatar.isPending} failed={avatar.failed} />
+        <AvatarRegenerationStatus isPending={avatar.isPending} failed={avatar.failed}
+          notMade={persona.avatar_failed === true && !shown.avatar_url}
+          retry={canEdit ? <RegenerateAvatarButton avatar={avatar} label={t('personas.avatarNotMadeRetry')} /> : null} />
         {canPromote ? <PromoteStatus promote={promote} /> : null}
         <GeneratedPersonaFeedback persona={persona} scope={scope} />
       </div>
@@ -192,23 +194,34 @@ function GeneratedPersonaFeedback({ persona, scope }: Readonly<{ persona: Projec
   return <MicroFeedback action="personas" instance={persona.persona_id} className="mt-3" />
 }
 
-/** A new avatar is an AI image generation, so it is asked first — never one click. */
-function RegenerateAvatarButton({ avatar }: Readonly<{ avatar: Pick<ReturnType<typeof useRegenerateAvatar>, 'regenerate' | 'isPending'> }>) {
+/** A new avatar is an AI image generation, so it is asked first — never one click. With a `label`, a text button (the
+ *  "couldn't be made" note's Regenerate), else the header's icon. */
+function RegenerateAvatarButton({ avatar, label }: Readonly<{
+  avatar: Pick<ReturnType<typeof useRegenerateAvatar>, 'regenerate' | 'isPending'>
+  label?: string
+}>) {
   const { t } = useTranslation('projectDetail')
   const [confirming, setConfirming] = useState(false)
   return (
     <>
-      <Tooltip kind="label" content={t('personas.regenerateAvatar')}>
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          disabled={avatar.isPending}
-          className="icon-btn p-2"
-          aria-label={t('personas.regenerateAvatar')}
-        >
-          {avatar.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />}
+      {label === undefined ? (
+        <Tooltip kind="label" content={t('personas.regenerateAvatar')}>
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            disabled={avatar.isPending}
+            className="icon-btn p-2"
+            aria-label={t('personas.regenerateAvatar')}
+          >
+            {avatar.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />}
+          </button>
+        </Tooltip>
+      ) : (
+        <button type="button" onClick={() => setConfirming(true)} disabled={avatar.isPending}
+          className="link ml-1 font-medium">
+          {label}
         </button>
-      </Tooltip>
+      )}
       <ConfirmModal
         isOpen={confirming}
         variant="info"
@@ -222,14 +235,23 @@ function RegenerateAvatarButton({ avatar }: Readonly<{ avatar: Pick<ReturnType<t
   )
 }
 
-/** Progress while the image model runs (~5 s), and the failure, announced politely. */
-function AvatarRegenerationStatus({ isPending, failed }: Readonly<{ isPending: boolean; failed: boolean }>) {
+/** Progress while the image model runs (~5 s), and the failure, announced politely; and an avatar its generation could
+ *  not make (`notMade`, 7.627.00), said with its Regenerate (`retry`, an editor's). */
+function AvatarRegenerationStatus({ isPending, failed, notMade = false, retry = null }: Readonly<{
+  isPending: boolean
+  failed: boolean
+  notMade?: boolean
+  retry?: ReactNode
+}>) {
   const { t } = useTranslation('projectDetail')
   if (isPending) {
     return <p role="status" className="mt-3 text-[12px] text-muted">{t('personas.regeneratingAvatar')}</p>
   }
   if (failed) {
     return <p role="alert" className="mt-3 text-[12px] text-danger">{t('personas.regenerateAvatarFailed')}</p>
+  }
+  if (notMade) {
+    return <p role="status" className="mt-3 text-[12px] text-muted">{t('personas.avatarNotMade')}{retry}</p>
   }
   return null
 }

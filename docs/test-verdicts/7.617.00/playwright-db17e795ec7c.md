@@ -1,12 +1,12 @@
 ---
 item: 7.617.00
 test: voc-datalake/frontend/e2e/tests/prototype-frame-height.spec.ts::a prototype's live preview is tall enough to use > at 390 the frame keeps at least half the window's height
-digest: 826b4654357f14df9ec657c66fd8608f8cb827fdf98e334b9fbaaca0c55d1034
+digest: 670aa3a662ffeb72036f344c54cb59b8d819a3c46d79342f33f9979c976c1817
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: d127bfa7cfe6f8d85747997b9885d2978e8e367a
-tree: b604a50a75e1d099a2d48661a789a48b64819aa7
+sha: 30e8fe5f733fa6d349793a5936af605babfc3928
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ Below lg the frame loses its half-the-window minimum. In the scratch tree:
 ```diff
 --- a/voc-datalake/frontend/src/components/PrototypePins/PrototypePinsReview.tsx
 +++ b/voc-datalake/frontend/src/components/PrototypePins/PrototypePinsReview.tsx
-@@ -39,1 +39,1 @@
+@@ -42,1 +42,1 @@
 -const FRAME_CLASS = 'w-full h-full min-h-[50vh] lg:min-h-0 border-0 rounded-lg'
 +const FRAME_CLASS = 'w-full h-full min-h-0 border-0 rounded-lg'
 ```
@@ -43,14 +43,14 @@ Below lg the frame loses its half-the-window minimum. In the scratch tree:
 ## Red
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
-  1) [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height 
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
+  1) [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height 
     Error: expect(received).toBeGreaterThanOrEqual(expected)
     Expected: >= 421
     Received:    150
-    > 153 |     expect(shown.frame).toBeGreaterThanOrEqual(shown.window / 2 - 1)
+    > 226 |     expect(shown.frame).toBeGreaterThanOrEqual(shown.window / 2 - 1)
   1 failed
-    [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height 
+    [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height 
 ```
 
 The failure is the test's own expectation, shown above.
@@ -60,18 +60,18 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone (each on a fresh mock):
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
-  1 passed (8.9s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
+  1 passed (9.2s)
 ```
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
-  1 passed (8.3s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
+  1 passed (7.7s)
 ```
 
 ```
-[1/1] [admin] › tests/prototype-frame-height.spec.ts:150:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
-  1 passed (8.6s)
+[1/1] [admin] › tests/prototype-frame-height.spec.ts:223:3 › a prototype's live preview is tall enough to use › at 390 the frame keeps at least half the window's height
+  1 passed (8.0s)
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a playwright test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree b604a50a at d127bfa7cfe6f8d85747997b9885d2978e8e367a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fd23de09 at 30e8fe5f733fa6d349793a5936af605babfc3928 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

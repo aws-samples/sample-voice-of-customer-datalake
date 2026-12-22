@@ -25,6 +25,7 @@ import { Meter, pricesFor } from './meter.js';
 import { MAX_VOICE_FRAME_BYTES, VOICE_CLOSE, type RelayMessage, type VoiceEndReason } from './protocol.js';
 import { createRelayServer, type RelayHost } from './server.js';
 import { awsStoreDeps, createVoiceStore } from './store.js';
+import { bedrockCitationModel } from './turn-citations.js';
 import { VoiceSession, type ClientChannel, type Clock, type SessionDeps } from './voice-session.js';
 import { END_SETTLE_MS, endConnection } from './wire-end.js';
 
@@ -115,7 +116,10 @@ export function startRelay(env: Readonly<Record<string, string | undefined>>): S
     projectsTable: value('PROJECTS_TABLE'), aggregatesTable: value('AGGREGATES_TABLE'), bucket: value('RAW_DATA_BUCKET'), region,
   }, awsStoreDeps(region));
   const prices = pricesFor(modelId, region);
-  const host = relayHost({ store, transport: bedrockTransport(modelId, region), clock: systemClock, meter: () => new Meter(prices) });
+  const host = relayHost({
+    store, transport: bedrockTransport(modelId, region), clock: systemClock, meter: () => new Meter(prices),
+    citations: bedrockCitationModel,
+  });
   const server = createRelayServer(host, () => systemClock.now());
   server.listen(Number(env.PORT ?? DEFAULT_PORT), '0.0.0.0');
   return server;

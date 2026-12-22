@@ -68,7 +68,7 @@ from engineering.runtime.interface import (
     SessionsFull,
 )
 from engineering.runtime.launcher import RENEW_MARGIN_SECONDS, Launcher
-from engineering.runtime.liveness import ended, judge
+from engineering.runtime.liveness import ended, judge, stall_clock
 from engineering.runtime.ports import Board, Bus, Lease, RunControl
 from engineering.runtime.run_signals import AGENT_SIGNALS, RESTART_STARTS
 from engineering.runtime.sessions import (
@@ -212,6 +212,21 @@ class SessionBusy(RuntimeRefused):
 #: (7.71.03: a task at a person ends its session ``needs_human``, no longer ``failed``: a person's stop never reads as a
 #: failure in the run's health.)
 ENDED_AS: Final[dict[str, Status]] = {'done': 'done', 'failed': 'failed', 'needs_human': 'needs_human'}
+
+
+def progress_at(lease: Lease | None) -> int | None:
+    """When the lease's holder last reported progress; None with no lease, or none reported (0 is no time)."""
+    return int(lease.last_progress_at) if lease is not None and lease.last_progress_at > 0 else None
+
+
+def stuck_why(session: AgentSession, since: int | None, now: int) -> str:
+    """Why an agent at work that was asked for its state looks stuck, counted from ``since`` (its stall clock:
+    ``liveness.stall_clock``); '' otherwise: an agent no longer at work (WITH_SESSION) or suspended on an open wait is
+    never stuck, nor one with no clock (no lease). The supervisor observes only sessions at work, so the status rule
+    is a second guard; the run monitor's view holds the same rule for a row's stored note."""
+    if session.status not in WITH_SESSION or session.suspended or session.asked_at is None or since is None:
+        return ''
+    return f'no progress for {(now - since) // 60} minutes'
 
 @dataclass
 class Supervisor:
@@ -662,7 +677,7 @@ class Supervisor:
         """The live cost counters and the run monitor's inspection data, on the session row."""
         status = (None if session.suspended or session.status != 'working'
                   else self._vm_call(lambda: self.runtime.status(session.vm)))
-        last_progress = int(lease.last_progress_at) if lease is not None else None
+        last_progress = progress_at(lease)
         inspect = {
             **session.inspect,
             'step': status.step if status else session.inspect.get('step', ''),
@@ -671,8 +686,7 @@ class Supervisor:
             'heartbeat_age': None if lease is None else int(now - lease.renewed_at),
             'microvm_state': 'suspended (open wait)' if session.suspended else 'running',
             'microvm_age': now - session.started_at,
-            'stuck_why': (f'no progress for {(now - last_progress) // 60} minutes'
-                          if session.asked_at is not None and last_progress is not None else ''),
+            'stuck_why': stuck_why(session, None if lease is None else stall_clock(session, lease), now),
             **fallback_seen(session, status),
         }
         return self._save(replace(session, inspect=inspect,

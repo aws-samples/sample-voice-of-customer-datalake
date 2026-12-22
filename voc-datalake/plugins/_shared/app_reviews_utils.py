@@ -52,6 +52,25 @@ def _count_collection_stopped(platform_label: str, app_name: str) -> None:
         logger.exception(f"AppReviewsCollectionStopped not emitted ({platform_label} {app_name})")
 
 
+def _end_cut_short(stopped: StoppedForTime, yielded: int, *, platform_label: str, app_name: str, set_watermark_fn,
+                   on_warning: Callable[[str], None], next_part: int | None) -> bool:
+    """The end of a collection its part's time cut short (``process_app_reviews``): counted and named; handed to the
+    next part with no watermark written (True) when it may be (*next_part*), else its ``last_run`` written, keeping it
+    to its frequency, and its newest date kept back (False)."""
+    _count_collection_stopped(platform_label, app_name)
+    cut = f"{app_name}: collection stopped before the time limit after {stopped.started} of {stopped.total} storefronts"
+    if next_part is not None:
+        # (handed on: no last_run either, so the next part finds it due, and runs it first)
+        logger.warning(f"{platform_label} {cut}; {yielded} reviews sent, continued in part {next_part}")
+        on_warning(f"{cut}; continued in part {next_part}")
+        return True
+    # (its part's first app: its last run keeps it to its frequency, its newest date stays back)
+    set_watermark_fn(f"{app_name}_last_run", now_iso())
+    logger.warning(f"{platform_label} {cut}; {yielded} reviews sent, its newest date kept back")
+    on_warning(f"{cut}; read again from its newest on its next due run")
+    return False
+
+
 class AppConfigLike(Protocol):
     """The fields every platform's app config dataclass shares."""
 
@@ -141,9 +160,10 @@ def process_app_reviews(
     format_fn,
     execution_id: str | None = None,
     on_warning: Callable[[str], None] = _ignore_warning,
-) -> Generator[dict, None, None]:
+    next_part: int | None = None,
+) -> Generator[dict, None, bool]:
     """
-    Shared review processing pipeline for a single app.
+    Shared review processing pipeline for a single app; returns whether the app was handed to the next part.
 
     Handles frequency throttling, watermark loading, review collection,
     filtering, yielding, watermark updates, and metrics emission.
@@ -152,9 +172,13 @@ def process_app_reviews(
     matching the webscraper pattern. ``on_warning`` receives the short run-row
     text of a collection failure or an app that stopped returning reviews.
 
-    A collection the part's time cut short (``StoppedForTime``) is sent, but moves
-    none of the app's watermarks and skips its drop check (7.626.00); the row says
-    so and ``AppReviewsCollectionStopped`` counts it.
+    A collection the part's time cut short (``StoppedForTime``) is sent, skips its
+    drop check and keeps ``last_published_at`` back, so its next run reads again from
+    its newest (7.626.00); the row says so and ``AppReviewsCollectionStopped`` counts
+    it. Since 7.627.00, when the app may be handed on (*next_part*: it was not its
+    part's first app), it writes no watermark at all and returns True, so the next
+    part, which finds it due, runs it first; otherwise (its part's first) it writes
+    its ``last_run``, keeping to its frequency.
     """
     # Manual run (has execution_id): always run, skip frequency check
     # Scheduled run (no execution_id): check frequency, skip if manual-only (0)
@@ -163,13 +187,13 @@ def process_app_reviews(
             logger.info(
                 f"Skipping {platform_label} {app_name} - manual-only frequency"
             )
-            return
+            return False
         if not is_due_for_run(get_watermark_fn, app_name, frequency_minutes):
             logger.info(
                 f"Skipping {platform_label} {app_name} - not due yet "
                 f"(frequency: {frequency_minutes}m)"
             )
-            return
+            return False
 
     logger.info(f"Collecting {platform_label} reviews for {app_name}")
 
@@ -192,7 +216,7 @@ def process_app_reviews(
             name=f"{platform_label}_{app_name}_Errors", unit="Count", value=1
         )
         on_warning(f"{app_name}: collection failed ({type(e).__name__})")
-        return
+        return False
 
     stopped = reviews if isinstance(reviews, StoppedForTime) else None
     if stopped is None:
@@ -216,13 +240,9 @@ def process_app_reviews(
             newest_date = review_dt
 
     if stopped is not None:
-        # (cut short: its newest date would pass the reviews it never read, and its last run would keep it waiting)
-        logger.warning(f"{platform_label} {app_name}: collection stopped before the time limit after "
-                       f"{stopped.started} of {stopped.total} storefronts; {yielded} reviews sent, no watermark moved")
-        on_warning(f"{app_name}: collection stopped before the time limit after {stopped.started} of "
-                   f"{stopped.total} storefronts; read again on its next run")
-        _count_collection_stopped(platform_label, app_name)
-        return
+        # (cut short: its newest date would pass the reviews it never read)
+        return _end_cut_short(stopped, yielded, platform_label=platform_label, app_name=app_name,
+                              set_watermark_fn=set_watermark_fn, on_warning=on_warning, next_part=next_part)
 
     # Update watermarks
     # Every dated review yielded is newer than the watermark, so any newest date advances it.
@@ -240,6 +260,7 @@ def process_app_reviews(
         f"{platform_label} {app_name}: yielded {yielded} new reviews "
         f"(from {len(reviews)} candidates)"
     )
+    return False
 
 
 def process_enabled_apps[AppT: AppConfigLike](
@@ -275,8 +296,10 @@ def process_enabled_apps[AppT: AppConfigLike](
             logger.info(f"{platform_label}: time budget reached after {index} apps; "
                         f"{len(enabled) - index} continue in part {ingestor.carried.part + 1}")
             return
+        # (an app cut short may be handed to the next part unless it is the part's first: at most once a run)
+        next_part = ingestor.carried.part + 1 if ingestor.budget.limited and ingestor.budget.apps_started else None
         with ingestor.budget.timing_app():
-            yield from process_app_reviews(
+            handed = yield from process_app_reviews(
                 app_config=app,
                 app_name=app.name,
                 platform_label=platform_label,
@@ -288,7 +311,13 @@ def process_enabled_apps[AppT: AppConfigLike](
                 format_fn=format_fn,
                 execution_id=ingestor.execution_id,
                 on_warning=ingestor.record_run_warning,
+                next_part=next_part,
             )
+        if handed:
+            ingestor.pending_apps = enabled[index:]
+            logger.info(f"{platform_label}: {app.name} cut short after {index} apps; it and "
+                        f"{len(enabled) - index - 1} more continue in part {next_part}")
+            return
 
 
 class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):

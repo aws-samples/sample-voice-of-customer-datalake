@@ -1,12 +1,12 @@
 ---
 item: 7.626.00
 test: voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_a_manual_run_of_one_scraper_runs_it_alone
-digest: e1c6750e0ce37dcea538de494a569762d1a1799bfab7bed5287981e7cd531edc
+digest: 8913e1223b2231dfcab83241cb815c964baf2e5985ab259b1df87c8e895b6e47
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 4adc07031
-tree: 63fc24b3ccda345f543cbdb534ab3fe29ec0c7f4
+sha: 30e8fe5f7
+tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-0 made 1 (line 476).
+A manual run of one scraper runs every scraper, not the one it names.
 
 ```diff
 diff --git a/voc-datalake/plugins/webscraper/ingestor/handler.py b/voc-datalake/plugins/webscraper/ingestor/handler.py
 --- a/voc-datalake/plugins/webscraper/ingestor/handler.py
 +++ b/voc-datalake/plugins/webscraper/ingestor/handler.py
-@@ -473,7 +473,7 @@
-         pass the run's time stopped) while that url is still at that place in *urls*, else its first page; and
-         whether a cursor is stored at all. A scraper of one page has no later page to resume at: nothing is read."""
-         if len(urls) < 2:
--            return 0, False
-+            return 1, False
-         stored = self.get_watermark(f'scraper_{scraper_id}_resume')
-         if not stored:
-             return 0, False
+@@ -120,7 +120,7 @@
+         try:
+             configs = json.loads(configs_json) if configs_json else []
+             if self.target_scraper_id:
+-                return [c for c in configs if c.get('id') == self.target_scraper_id]
++                return configs
+             return [c for c in configs if c.get('enabled', True)]
+         except json.JSONDecodeError:
+             logger.exception("Invalid webscraper_configs JSON")
 ```
 
 ## Red
@@ -52,13 +52,14 @@ diff --git a/voc-datalake/plugins/webscraper/ingestor/handler.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py F [100%]
-voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py:136: in test_a_manual_run_of_one_scraper_runs_it_alone
-E   AssertionError: assert [] == ['hour']
+voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py:152: in test_a_manual_run_of_one_scraper_runs_it_alone
+E   AssertionError: assert ['never', 'hour'] == ['hour']
 E     
-E     Right contains one more item: 'hour'
+E     At index 0 diff: 'never' != 'hour'
+E     Left contains one more item: 'hour'
 E     Use -v to get more diff
 FAILED voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py::TestTheOrder::test_a_manual_run_of_one_scraper_runs_it_alone
-========================= 1 failed, 1 warning in 0.32s =========================
+========================= 1 failed, 1 warning in 0.28s =========================
 ```
 
 ## Green
@@ -68,19 +69,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ## Reasons
@@ -93,3 +94,4 @@ voc-datalake/plugins/webscraper/ingestor/test_webscraper_resume_and_order.py . [
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.626.00's (voc-mp-d's app reviews deadline, cap nit and webscraper place; voc-lead 12-21 17:34) at 70aceb5cd with 7.626.00's working tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.626.00 (at 4adc07031, tree 63fc24b3): train 7.626.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- Recorded again by voc-eval/248 at 30e8fe5f7 for 7.627.00 (items 2 and 4 moved this test's file; its verdict's break, a one-page scraper resumed at page 2, no longer reaches it since a manual run now starts at page 1): a break of its own rule, the run of the scraper it names alone.
