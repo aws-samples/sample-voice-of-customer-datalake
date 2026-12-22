@@ -1,12 +1,12 @@
 ---
 item: 7.627.00
 test: voc-datalake/lambda/api/test/test_avatar_failed_flag.py::test_a_persona_left_without_its_avatar_is_marked[error]
-digest: 114127d28a88fc65e031fa89215855513c7de409ce4c511e58a4e82dd6478397
+digest: 42d3ba5e5e146fdbb4d9876f2cb6a4075f222e8e4c798ff95599a68b33290901
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d
-sha: 30e8fe5f7
-tree: fd23de09fae26c5de7f37d2dd441d35c627b713e
+sha: 3b39a4b4d
+tree: c1c861af27da2cf37a4eabade4265546e1938c0c
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_failed_flag.py F                [100%]
-voc-datalake/lambda/api/test/test_avatar_failed_flag.py:22: in test_a_persona_left_without_its_avatar_is_marked
+voc-datalake/lambda/api/test/test_avatar_failed_flag.py:30: in test_a_persona_left_without_its_avatar_is_marked
 E   AssertionError: assert None is True
-E    +  where None = <built-in method get of dict object at 0xef0f0e5a7c80>('avatar_failed')
-E    +    where <built-in method get of dict object at 0xef0f0e5a7c80> = {'persona_id': 'p1', 'avatar_url': None, 'avatar_prompt': 'p'}.get
+E    +  where None = <built-in method get of dict object at 0xef97193d3ac0>('avatar_failed')
+E    +    where <built-in method get of dict object at 0xef97193d3ac0> = {'persona_id': 'p1', 'avatar_url': None, 'avatar_prompt': 'p'}.get
 FAILED voc-datalake/lambda/api/test/test_avatar_failed_flag.py::test_a_persona_left_without_its_avatar_is_marked[error]
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_failed_flag.py .                [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_failed_flag.py .                [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_failed_flag.py .                [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_avatar_failed_flag.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Recorded by voc-eval/248 as 7.627.00's (voc-mp-d's avatars part B, the note; voc-lead 12-21 21:34) at 30e8fe5f7 with 7.627.00's working tree.
 - **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 30e8fe5f7, tree fd23de09): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 7.627.00 (at 3b39a4b4d, tree c1c861af): train 7.627.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -49,7 +49,6 @@ voc-datalake/frontend/src/pages/Prioritization/ScoringMetricEditor.tsx 57.14   #
 voc-datalake/frontend/src/pages/Prioritization/previewMarkdown.ts 50.00   # 2/4
 voc-datalake/frontend/src/pages/ProblemAnalysis/problemAnalysisPdfGenerator.tsx 50.00   # 1/2
 voc-datalake/frontend/src/pages/ProblemAnalysis/problemGrouping.ts 57.14   # 4/7
-voc-datalake/frontend/src/pages/ProjectDetail/DocumentPrototypeView.tsx 64.40   # 38/59
 voc-datalake/frontend/src/pages/ProjectDetail/ProjectDetail.tsx 58.33   # 42/72
 voc-datalake/frontend/src/pages/ProjectDetail/ResearchNotes.tsx 52.00   # 13/25
 voc-datalake/frontend/src/pages/ProjectDetail/Wizards.tsx 60.00   # 30/50

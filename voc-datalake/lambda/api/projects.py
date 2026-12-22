@@ -2984,6 +2984,7 @@ def _attach_avatars(
                     lambda pid=persona_id, data=persona: _avatar_for(project_id, pid, data, workspace=workspace),
                 )] = item
             except RuntimeError as e:
+                item['avatar_failed'] = True
                 _count_avatar_failure(item['persona_id'], f'could not start a worker: {e}')
 
         for future, item in futures.items():
@@ -2993,6 +2994,7 @@ def _attach_avatars(
                 # Unexpected (the generator handles its known failures itself):
                 # keep the traceback, and still save the persona without an avatar.
                 logger.exception(f"[PERSONA] Avatar worker for {item['persona_id']} raised")
+                item['avatar_failed'] = True
                 _count_avatar_failure(item['persona_id'], str(e))
 
 

@@ -37,9 +37,10 @@ the page alone; and 7.626.00's app store gaps closed.
 
 - **A persona's avatar retries a model's passing error** (`ModelErrorException` and the other transient errors, with
   backoff and a bound), and one that still could not be made says so: "The avatar couldn't be made.", with Regenerate
-  for an editor. Avatars switched off show no such note. Known gap (found by the release review; fixed in the next
-  release): an avatar whose worker could not start, or whose worker raised, is counted as failed but its persona is
-  not marked, so it shows its initial with no note.
+  for an editor. Avatars switched off show no such note. An avatar whose worker could not start, or whose worker
+  raised, marks its persona too (7.627.00 (2), found by the release review: it was counted as failed but showed its
+  initial with no note). Tests: `test_avatar_failed_flag.py` (both cases, red before the fix; a regenerate that makes
+  the avatar removes the stored mark, on moto's DynamoDB).
 - **The document editor opens as the page alone, at the full width,** with Contents and Comments closed. A view chosen
   before stays as chosen: someone who switched any view before 7.627.00 keeps Contents until they close it.
 
@@ -109,10 +110,6 @@ the page alone; and 7.626.00's app store gaps closed.
 
 #### Known gaps (the voice persona)
 
-- **The relay's citation call is not given the deployment's inference scope or its custom models** (found by the
-  release review; fixed in the next release): `textAnswer` reads `BEDROCK_INFERENCE_SCOPE` and `CUSTOM_MODELS`, and
-  the relay's runtime sets neither. So a deployment with the `eu` scope (voice in eu-north-1) asks for a `global.`
-  model id, which its `eu.`-only grant refuses: the turn gets no citation, never an error.
 - The persona importer (a persona read from a document or an image) states no gender: an imported persona keeps the
   voice by a hash of its id and an avatar with no stated gender.
 - A persona's gender is not shown and cannot be corrected in the app or through the API (an edit keeps it); a wrong
@@ -204,8 +201,49 @@ from 1970). D1, D4, D5 and 7 untouched: no stored row rewritten, no customer dat
   (`test_a_python_star_unpack_line_is_code_not_a_comment`, red before the fix; a block comment's star lines still
   refused).
 
-Tenets touched by 7.627.00: tenet 2 (a persona says when its avatar could not be made, and how to make one), tenet 1
-(an app keeps to its schedule when its collection is cut short).
+### Fixed (7.627.00 (2): the voice relay's citation call reads the deployment's model settings)
+
+- **The relay's environment carries the deployment's model settings** (`lib/stacks/voice-relay.ts`
+  `citationModelSettings`), as the app's aspects give the Lambdas (the scope's to every one, `CUSTOM_MODELS` to those
+  whose role holds the custom-model grant, as the relay's does); the relay is an AgentCore runtime, which they never
+  reach. Under the EU scope: the scope's environment (`BEDROCK_INFERENCE_SCOPE=eu`, with `AVATARS_ENABLED=false`,
+  which the relay does not read). The defect it fixes: an EU deployment's citation call (the relay in eu-north-1) put
+  the canonical `global.` id on the wire, which its `eu.`-only grant refuses, so its persona turns were never cited.
+  With `-c customModels`: `CUSTOM_MODELS`, so the relay reads the registry as the Lambdas do (today it changes no call:
+  the citation call's 120 tokens are under any custom model's output cap). A global deployment with no models of its
+  own: unchanged (none set).
+- **`cite_model_id` (the session input) is not scoped by the projects API, and should not be**: `voice_sessions.py`
+  `cite_model` writes the model check's pick (`model_config.fallback_chain`): an allowlisted Claude model as its
+  canonical `global.` id, which the relay maps to the scope's profile at call time (`bedrock/answer-text.ts`
+  `invocationModelId`, as every Lambda's call; under the EU scope pinned by `answer-text.test.ts`), or a deployment's
+  own model as registered, sent as it is.
+- **Tests:** `lib/stacks/voice-relay-settings.test.ts`: in eu-north-1 with the EU scope and one custom model, the
+  relay's environment holds the scope's two values and the registry, and its role is granted the model; in a global
+  deployment with none, none of them; in a global deployment with a model of its own, the registry and no scope, its
+  role granted the model. Red on 3b39a4b4d's relay at its own assertions (`expected [ undefined, undefined, [], true ]
+  to strictly equal [ 'eu', 'false', … ]`; `expected [ [], 'undefined', true ] to strictly equal [ [], 'string',
+  true ]`); eight breaks, each red at them. `voice-relay.test.ts`'s pinned five keys unchanged.
+
+Tenets touched: 2 (an EU deployment's persona turns cite their reviews again), 6 (the relay's call keeps to the
+deployment's own Region profiles and grants); 7 untouched (no new resource), D1-D8 untouched.
+
+#### Known gaps (the voice relay)
+
+- An imported model's ARN picked for the utility surface is still not read as a citation model (the session input
+  takes model ids only), as in 7.627.00.
+- No test runs the relay's built bundle with these values set (the synth pins the environment; `answer-text.test.ts`
+  pins the call under the scope).
+
+Tenets touched by 7.627.00: tenet 1 (an app keeps to its schedule when its collection is cut short), tenet 2 (a
+persona says when its avatar could not be made, and how to make one; it speaks the person's language and cites what a
+turn drew on, an EU deployment's turns included), tenet 4 (the run monitor's stuck note is the server's rule, for every
+client), tenet 6 (the relay keeps to the deployment's own Region profiles; no agent re-posted for a clock read from
+1970).
+
+#### Known gaps (the release review of 7.627.00 (2), for 7.628.00)
+
+- An avatar call throttled by Bedrock is retried by the image client (3 attempts) and by the avatar's own retry (3
+  more), so one avatar can make up to 9 calls: bounded, but more than it needs.
 
 ## [7.626.00] - 2026-12-21
 

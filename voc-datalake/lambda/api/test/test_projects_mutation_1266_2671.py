@@ -836,7 +836,8 @@ class TestAttachingAvatarsConcurrently:
         items = _persona_items(1)
         with patch.object(projects, '_avatar_for', side_effect=RuntimeError('image model down')):
             projects._attach_avatars('proj-1', items, MagicMock(), workspace=None)
-        assert items[0][2] == {'persona_id': 'persona_0', 'avatar_url': None, 'avatar_prompt': None}
+        assert items[0][2] == {'persona_id': 'persona_0', 'avatar_url': None, 'avatar_prompt': None,
+                               'avatar_failed': True}
         log.exception.assert_called_once_with('[PERSONA] Avatar worker for persona_0 raised')
         metrics.add_metric.assert_called_once_with(name='AvatarGenerationFailed', unit='Count', value=1)
         log.warning.assert_called_once_with(

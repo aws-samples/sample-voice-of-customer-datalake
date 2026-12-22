@@ -48,6 +48,8 @@ import { Construct } from 'constructs';
 
 import { agentCoreTrust, grantRuntimeLogs } from '../utils/agentcore-trust';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { CUSTOM_MODELS_ENV, customModelsEnvValue, stackCustomModels } from '../utils/custom-models';
+import { inferenceScopeEnv, inferenceScopeOf } from '../utils/inference-scope';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { agentCoreName, DeploymentNaming } from '../utils/naming';
 import { VOICE_SCRATCH_PREFIX, type VoiceSettings, voiceModelArn, voiceSettings } from '../utils/voice-personas';
@@ -146,6 +148,7 @@ class VoiceRelay extends Construct {
         PROJECTS_TABLE: props.projectsTable.tableName,
         AGGREGATES_TABLE: props.aggregatesTable.tableName,
         RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
+        ...citationModelSettings(this),
       },
       platformVersion: 'V2',
     });
@@ -196,6 +199,22 @@ class VoiceRelay extends Construct {
     }]);
     return role;
   }
+}
+
+/**
+ * The deployment's model settings the citation call reads (lambda/stream/src/bedrock/answer-text.ts: its model id
+ * under the inference scope, a custom model's limits), as the app's aspects give the Lambdas (inference-scope.ts to
+ * every one, custom-models.ts to those whose role holds the custom-model grant, as the relay's does), which never
+ * reach the relay, an AgentCore runtime: the EU scope's environment (`BEDROCK_INFERENCE_SCOPE`, with
+ * `AVATARS_ENABLED`, which the relay does not read), and `CUSTOM_MODELS` when the deployment lists its own models;
+ * none of them otherwise.
+ */
+function citationModelSettings(scope: Construct): Record<string, string> {
+  const models = stackCustomModels(scope);
+  return {
+    ...inferenceScopeEnv(inferenceScopeOf(scope)),
+    ...(models.length === 0 ? {} : { [CUSTOM_MODELS_ENV]: customModelsEnvValue(models) }),
+  };
 }
 
 /**
