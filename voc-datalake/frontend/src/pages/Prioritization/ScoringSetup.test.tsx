@@ -32,7 +32,8 @@ beforeAll(async () => {
   await Promise.all([import('./ScoringSetupDialog'), import('./ScoringSetupView')])
 })
 
-const p = (key: string, options?: Record<string, unknown>) => i18n.t(`prioritization:${key}`, options)
+const p = (key: string, options?: Record<string, unknown>) =>
+  options === undefined ? i18n.t(`prioritization:${key}`) : i18n.t(`prioritization:${key}`, options)
 /** A metric card's heading: its position and its name. */
 const numbered = (n: number, name: string) => new RegExp(`^${String(n)}\\.\\s*${name}$`)
 const STORED: PrioritizationConfig = { axes: DEFAULT_AXES, configVersion: 3, updatedAt: '2026-10-20T10:00:00Z', updatedBy: 'Ana' }

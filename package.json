@@ -72,7 +72,7 @@
     "node": ">=26.13.0"
   },
   "devDependencies": {
-    "jscpd": "5.4.4",
+    "jscpd": "5.4.3",
     "pyright": "1.1.414"
   }
 }
