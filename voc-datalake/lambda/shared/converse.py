@@ -820,6 +820,15 @@ def _no_expected_error(_error: ClientError) -> bool:
     return False
 
 
+class RetryLabels(TypedDict, total=False):
+    """The options of :func:`bedrock_call_with_retry` that do not change its result type (its
+    implementation holds the defaults), so its two overloads differ only in what does."""
+
+    step_name: str
+    call_label: str
+    is_expected_error: Callable[[ClientError], bool]
+
+
 # The result type is whatever the wrapped Bedrock call returns, so the helper
 # does not flatten it to `object`: callers read the response directly
 # (`.get('output')`, `['body'].read()`). The overloads encode the total contract
@@ -827,23 +836,15 @@ def _no_expected_error(_error: ClientError) -> bool:
 # type says so and callers carry no dead None guards.
 @overload  # pragma: no mutate  typing-only stub: the runtime always calls the implementation below
 def bedrock_call_with_retry[CallResult](
-    call: Callable[[], CallResult],
-    max_retries: int = ...,
-    raise_on_throttle: Literal[True] = ...,
-    step_name: str = ...,
-    call_label: str = ...,
-    is_expected_error: Callable[[ClientError], bool] = ...,
+    call: Callable[[], CallResult], max_retries: int = ..., raise_on_throttle: Literal[True] = ...,
+    **labels: Unpack[RetryLabels],
 ) -> CallResult: ...
 
 
 @overload  # pragma: no mutate  typing-only stub: the runtime always calls the implementation below
 def bedrock_call_with_retry[CallResult](
-    call: Callable[[], CallResult],
-    max_retries: int = ...,
-    raise_on_throttle: bool = ...,
-    step_name: str = ...,
-    call_label: str = ...,
-    is_expected_error: Callable[[ClientError], bool] = ...,
+    call: Callable[[], CallResult], max_retries: int = ..., *, raise_on_throttle: bool,
+    **labels: Unpack[RetryLabels],
 ) -> CallResult | None: ...
 
 
