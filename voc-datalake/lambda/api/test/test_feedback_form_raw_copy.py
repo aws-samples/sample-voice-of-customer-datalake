@@ -92,6 +92,12 @@ def test_text_and_dimensions_are_kept_as_validated_not_as_sent(
     assert obj['ContentLength'] < 2_000
 
 
+def _the_kept_submission(raw_s3) -> dict:
+    """The submission of the one raw copy in the bucket."""
+    [key] = _objects(raw_s3)
+    return json.loads(raw_s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())['submission']
+
+
 def test_email_and_name_are_kept_only_when_the_form_collects_them(
     raw_s3, feedback_form_handler, api_gateway_event, lambda_context,
 ):
@@ -99,8 +105,7 @@ def test_email_and_name_are_kept_only_when_the_form_collects_them(
     _submit(feedback_form_handler, api_gateway_event, lambda_context, MagicMock(),
             body={**BODY, 'name': 'Ann'}, form=form)
 
-    [key] = _objects(raw_s3)
-    submission = json.loads(raw_s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())['submission']
+    submission = _the_kept_submission(raw_s3)
     assert 'email' not in submission
     assert 'name' not in submission
     assert submission['text'] == BODY['text']
@@ -146,15 +151,14 @@ def test_a_v2_response_is_kept_as_checked_and_a_v1_bodys_response_field_never(
     form = {'Item': {'form_id': 'deadbeef', 'enabled': True, 'question': 'How was it?', 'rating_enabled': False}}
     body = {'answers': {'q_text': ' Slow '}, 'page_url': 'https://shop/x'}
     _submit(feedback_form_handler, api_gateway_event, lambda_context, MagicMock(), body=body, form=form)
-    [key] = _objects(raw_s3)
-    submission = json.loads(raw_s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())['submission']
+    submission = _the_kept_submission(raw_s3)
     assert submission == {
         'text': 'How was it?\nSlow', 'page_url': 'https://shop/x',
         'response': {'form_revision': 1, 'language': 'en', 'answers': {'q_text': 'Slow'}, 'hidden': {},
                      'ending_id': 'end_thanks', 'path': ['q_text']},
     }
-    raw_s3.delete_object(Bucket=BUCKET, Key=key)
+    for key in _objects(raw_s3):
+        raw_s3.delete_object(Bucket=BUCKET, Key=key)
     _submit(feedback_form_handler, api_gateway_event, lambda_context, MagicMock(),
             body={**BODY, 'response': {'answers': 'x' * 1000}})
-    [key] = _objects(raw_s3)
-    assert 'response' not in json.loads(raw_s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())['submission']
+    assert 'response' not in _the_kept_submission(raw_s3)

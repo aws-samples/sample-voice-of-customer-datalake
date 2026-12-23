@@ -15,7 +15,7 @@ from typing import Any
 from unittest.mock import patch
 
 import agents_handler
-from shared import agent_seed, workflow_schema
+from shared import agent_seed, agents_store, workflow_schema
 from shared.test.agents_fixtures import AgentsEnv, agent_body, agents_env
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
@@ -61,6 +61,22 @@ def create(lambda_context: Any, **overrides: Any) -> dict:
     if status != 201:
         raise AssertionError(f'POST /agents answered {status}: {body}')
     return body['agent']
+
+
+def start_run(lambda_context: Any) -> tuple[str, str]:
+    """``(agent_id, run_id)`` of a new agent's run, both started through the routes as the admin."""
+    agent_id = create(lambda_context)['agent_id']
+    status, body = call(lambda_context, 'POST', f'/agents/{agent_id}/run')
+    if status != 202:
+        raise AssertionError(f'POST /agents/{agent_id}/run answered {status}: {body}')
+    return agent_id, body['run']['run_id']
+
+
+def create_without_workflow(env: AgentsEnv, lambda_context: Any) -> dict:
+    """An agent created through the route whose workflow's CURRENT row has since been deleted."""
+    agent = create(lambda_context)
+    env.agents.delete_item(Key=agents_store.workflow_current_key(agent['workflow_id']))
+    return agent
 
 
 def create_workflow(lambda_context: Any, name: str = 'Research flow') -> dict:

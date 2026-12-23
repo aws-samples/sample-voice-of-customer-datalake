@@ -1453,10 +1453,8 @@ class TestTheUnionParser:
         ninth vacuity.
 
         `/[/`]/` is legal, so a body scanned to the first `/` stopped at the class's own
-        slash and left the backtick after it live, opening a phantom template frame. As in
-        the two cases above the live union carries the extra member deliberately: this must
-        read `onepager` rather than merely disagree with the decoy, or it would pass on a
-        parser that read nothing at all.
+        slash and left the backtick after it live, opening a phantom template frame. The
+        live union carries `onepager` for the reason the regex case above gives.
         """
         source = _bracketed_decoy("const backtickMatcher = /[/`]/\n", "const secondMatcher = /[/`]/\n")
         assert _doc_type_union(source) == frozenset({'prd', 'prfaq', 'onepager'})
@@ -1843,10 +1841,8 @@ class TestThePinMatcher:
 
         Several comments in `types.ts` and `projectsApi.ts` discuss the mechanism by
         name — this file's own docstrings do too — so a substring test over the
-        preceding line is satisfied by explanatory text. Measured before this existed:
-        with such a line above each control, both real directives could be deleted and
-        `extends true` dropped from a verdict helper, disabling both pins and all four
-        controls, with `tsc` at exit 0 and every test here green.
+        preceding line is satisfied by explanatory text. What that cost, measured
+        before this existed, is in `_carries_expect_error`'s docstring.
         """
         prose = f'// the control below relies on {EXPECT_ERROR_DIRECTIVE} to assert it\n'
         assert not _carries_expect_error(self.PIN, f'{prose}{self.PIN}\n')

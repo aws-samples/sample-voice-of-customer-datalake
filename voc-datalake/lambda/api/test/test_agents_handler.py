@@ -2,7 +2,7 @@
 import json
 
 import pytest
-from agents_handler_fixtures import USER
+from agents_handler_fixtures import USER, start_run
 from agents_handler_fixtures import api as _api
 from agents_handler_fixtures import call as _call
 from agents_handler_fixtures import create as _create
@@ -99,8 +99,7 @@ class TestRuns:
 
     def test_runs_events_and_cancel(self, lambda_context):
         with _api() as env:
-            agent_id = _create(lambda_context)['agent_id']
-            run_id = _call(lambda_context, 'POST', f'/agents/{agent_id}/run')[1]['run']['run_id']
+            agent_id, run_id = start_run(lambda_context)
             status, body = _call(lambda_context, 'GET', f'/agents/{agent_id}/runs')
             assert status == 200
             assert [r['run_id'] for r in body['items']] == [run_id]
@@ -121,8 +120,7 @@ class TestRuns:
         # E2E s2 F3: the start succeeded but recording execution_arn failed; cancel skipped
         # stop_execution and the "cancelled" run kept executing nodes (SUCCEEDED, not ABORTED).
         with _api() as env:
-            agent_id = _create(lambda_context)['agent_id']
-            run_id = _call(lambda_context, 'POST', f'/agents/{agent_id}/run')[1]['run']['run_id']
+            agent_id, run_id = start_run(lambda_context)
             env.agents.update_item(Key=store.run_key(agent_id, run_id), UpdateExpression='REMOVE execution_arn')
             status, body = _call(lambda_context, 'POST', f'/agents/{agent_id}/runs/{run_id}/cancel')
             assert status == 200
@@ -133,8 +131,7 @@ class TestRuns:
 
     def test_runs_of_a_hidden_agent_are_404(self, lambda_context):
         with _api() as env:
-            agent_id = _create(lambda_context)['agent_id']
-            run_id = _call(lambda_context, 'POST', f'/agents/{agent_id}/run')[1]['run']['run_id']
+            agent_id, run_id = start_run(lambda_context)
             _restrict(env, 'user-sub', ['billing'])
             assert _call(lambda_context, 'GET', f'/agents/{agent_id}/runs/{run_id}', claims=USER)[0] == 404
 

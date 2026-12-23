@@ -24,8 +24,6 @@ pins the category move against moto. A mutation run found what neither can see:
 from __future__ import annotations
 
 import json
-import os
-import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -38,7 +36,7 @@ from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import ClientError, EndpointConnectionError
 from category_access_fixtures import CATEGORIES_CONFIG
 from handler_events_fixtures import call_route, table_behind
-from module_reload_fixtures import reload_cycle
+from module_reload_fixtures import assert_reload_puts_lambda_root_first, reload_cycle
 from moto import mock_aws
 from moto_helpers import CATEGORY_EDIT_ADMIN_CLAIMS as ADMIN_CLAIMS
 from moto_helpers import CATEGORY_EDIT_ITEM as ITEM
@@ -112,12 +110,7 @@ class TestTheColdStartModuleState:
         assert module.AVAILABLE_BUCKETS['raw-data']['name'] == 'b-1'
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
-        lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(h.__file__)))
-        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
-        reload_with_env(RAW_DATA_BUCKET=BUCKET)
-        assert sys.path[:2] == [lambda_root, marker]
-        assert os.path.isdir(os.path.join(lambda_root, 'shared'))
+        assert_reload_puts_lambda_root_first(h, lambda: reload_with_env(RAW_DATA_BUCKET=BUCKET))
 
 
 # ============================================
@@ -626,6 +619,12 @@ def _assigned(kwargs: dict) -> dict:
     return {names[alias]: values[placeholder] for alias, placeholder in (clause.split(' = ') for clause in sets)}
 
 
+# The three change-stamp assignments every edit appends (updated_at, updated_by, change_reason).
+EDIT_STAMP_SETS = ', '.join(f'#edit{i} = :edit{i}' for i in range(3))
+# The condition of an edit to a record that carries no change stamp yet: it exists, and none landed since the read.
+UNSTAMPED_RECORD = Attr('pk').exists() & Attr('updated_at').not_exists()
+
+
 def _stamp(at: str, kind: str = 'admin', sub: str | None = None) -> dict:
     """The change stamp a Data Explorer edit writes (``shared.feedback_category``); provenance is left alone."""
     actor = {'sub': sub or ADMIN_SUB, 'kind': kind}
@@ -665,10 +664,9 @@ class TestTheFeedbackWrite:
         mock_table.query.assert_not_called()
         kwargs = mock_table.update_item.call_args.kwargs
         assert kwargs['Key'] == {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1'}
-        assert kwargs['UpdateExpression'] == 'SET #fld0 = :fld0, ' + ', '.join(
-            f'#edit{i} = :edit{i}' for i in range(3))
+        assert kwargs['UpdateExpression'] == 'SET #fld0 = :fld0, ' + EDIT_STAMP_SETS
         # It exists, and it still is what was read (no change stamp yet, so none may have landed since).
-        assert kwargs['ConditionExpression'] == Attr('pk').exists() & Attr('updated_at').not_exists()
+        assert kwargs['ConditionExpression'] == UNSTAMPED_RECORD
         assert _assigned(kwargs) == {'original_text': 'edited', **_stamp(ISO)}
         # Once the update landed, the record as it was is kept, with the admin as the actor.
         (stored, edit, update), _ = keep.call_args
@@ -1011,8 +1009,7 @@ class TestUpdateKwargs:
         with frozen_clock(h) as dt:
             dt.now.return_value.isoformat.return_value = ISO
             kwargs = h._update_kwargs({}, {'pk': 'p', 'sk': 's'}, edits, change, self.EDIT)
-        stamp = ', '.join(f'#edit{i} = :edit{i}' for i in range(3))
-        assert kwargs['UpdateExpression'] == f'SET #fld0 = :fld0, #cat_c = :cat_c, {stamp} REMOVE #rm0, #cat_s'
+        assert kwargs['UpdateExpression'] == f'SET #fld0 = :fld0, #cat_c = :cat_c, {EDIT_STAMP_SETS} REMOVE #rm0, #cat_s'
         assert kwargs['ConditionExpression'] == (
             Attr('pk').exists() & Attr('category').eq('delivery') & Attr('updated_at').not_exists())
         assert kwargs['ExpressionAttributeNames']['#rm0'] == 'persona_name'
@@ -1022,8 +1019,8 @@ class TestUpdateKwargs:
         with frozen_clock(h) as dt:
             dt.now.return_value.isoformat.return_value = ISO
             kwargs = h._update_kwargs({}, {'pk': 'p', 'sk': 's'}, h.FieldEdits(), None, self.EDIT)
-        assert kwargs['UpdateExpression'] == 'SET ' + ', '.join(f'#edit{i} = :edit{i}' for i in range(3))
-        assert kwargs['ConditionExpression'] == Attr('pk').exists() & Attr('updated_at').not_exists()
+        assert kwargs['UpdateExpression'] == 'SET ' + EDIT_STAMP_SETS
+        assert kwargs['ConditionExpression'] == UNSTAMPED_RECORD
         assert _assigned(kwargs) == _stamp(ISO, sub='sub-admin')
 
 

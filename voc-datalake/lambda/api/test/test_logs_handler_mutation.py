@@ -25,8 +25,6 @@ carries PII. A mutation run found what none of them can see:
 """
 from __future__ import annotations
 
-import os
-import sys
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -38,7 +36,7 @@ from boto3.dynamodb.conditions import Key
 from dynamodb_query_fixtures import partition_of
 from handler_events_fixtures import call_route, clear_validation_logs
 from logs_fixtures import LIST_ROUTES
-from module_reload_fixtures import reload_cycle
+from module_reload_fixtures import assert_reload_puts_lambda_root_first, reload_cycle
 
 import logs_handler as h
 from shared.exceptions import ConfigurationError
@@ -110,12 +108,7 @@ class TestTheColdStartModuleState:
         yield from reload_cycle(monkeypatch, h)
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
-        lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(h.__file__)))
-        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
-        reload_with_env(AGGREGATES_TABLE='test-aggregates')
-        assert sys.path[:2] == [lambda_root, marker]
-        assert os.path.isdir(os.path.join(lambda_root, 'shared'))
+        assert_reload_puts_lambda_root_first(h, lambda: reload_with_env(AGGREGATES_TABLE='test-aggregates'))
 
 
 class TestEveryEntryPointIsInstrumented:
