@@ -1,13 +1,13 @@
 requests>=2.34.2
 # Exact pin: Powertools changed CORS behaviour within a minor (3.38.0 started answering Vary: Origin); an open range let CI and local disagree.
-aws-lambda-powertools[tracer]==3.41.0
+aws-lambda-powertools[tracer]==3.42.1
 beautifulsoup4>=4.15.0
 # lxml (the email intake's HTML parser) is NOT here: lambda/layers/email-intake-deps. bs4 imports it only
 # when installed (guarded), and the webscraper plugin asks for 'html.parser'.
 # Exact pin: an open range let CI resolve a newer LoggerProtocol than local (pyright drift).
 tenacity==9.2.1
 app-store-web-scraper>=0.2.0
-google-play-scraper>=1.2.7
+google-play-scraper>=1.4.0
 # CDP websocket for the web_reviews plugin's managed browser (Apache-2.0). Exact pin.
 websocket-client==1.9.2
 # Ingest message schemas (shared/ingest_schemas.py, reached from _shared/base_ingestor via the
