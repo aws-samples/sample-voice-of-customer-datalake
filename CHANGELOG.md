@@ -52,8 +52,10 @@ credit for the 7.09.01 fix.
 - **GitHub Actions:** `actions/setup-node` 7.2.0 and `zizmor` 1.33.1 (version and digest in `quality-gates.yml`,
   and the local pin in `scripts/actions-lint.sh`).
 - **Not upgraded:** TypeScript stays at 6.0.3. TypeScript 7 drops the compiler API that `typescript-eslint` uses,
-  and `typescript-eslint` 8.77 supports only `<6.1`. `jscpd` stays at 5.4.3: 5.4.4 reports 227 clones that 5.4.3
-  does not on the same tree, and the duplication gate's threshold is 0. `.github/dependabot.yml` skips 5.4.4.
+  and `typescript-eslint` 8.77 supports only `<6.1`.
+- **Duplication gate:** `jscpd` 5.4.4 fixes an off-by-one in `--min-lines`. Before it, a clone of exactly 5 lines
+  (the gate's `minLines`) was never reported. The 227 such clones it found are removed (shared helpers and test
+  fixtures), so the gate stays at threshold 0.
 
 ### Security
 
