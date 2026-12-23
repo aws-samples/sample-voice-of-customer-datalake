@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { stubElementScrollIntoView } from '../../../test/stubScrollTo'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
+import type { DraftHarnessOptions } from '../test/draftHarness'
 import { useDraft } from '../builder/formDraftContext'
 import type { ChoiceQuestion, FormV2, Question } from '../model/formsV2'
 import QuestionEditor from './QuestionEditor'
@@ -28,6 +30,30 @@ const twoTexts = (): FormV2 => sampleForm({ questions: [open('q_first', 'What br
 
 const firstOf = (form: FormV2 | undefined): Question | undefined => form?.questions[0]
 
+/** The editor of the question at `at` in a draft of `form`, its Advanced section opened. */
+async function openAdvanced(at = 0, form: FormV2 = sampleForm(), options: DraftHarnessOptions = {}) {
+  const user = userEvent.setup()
+  const harness = renderWithDraft(<EditorAt at={at} />, form, options)
+  await user.click(screen.getByRole('button', { name: 'Advanced' }))
+  return { user, harness }
+}
+
+/** Empty the Question id field and type `id` into it (not yet applied). */
+async function retypeId(user: UserEvent, id: string): Promise<void> {
+  const field = screen.getByRole('textbox', { name: 'Question id' })
+  await user.clear(field)
+  await user.type(field, id)
+}
+
+/** The editor of the second question of `form`, with `item` of its ⋯ menu picked. */
+async function pickForSecond(item: string, form: FormV2 = twoTexts(), options: DraftHarnessOptions = {}) {
+  const user = userEvent.setup()
+  const harness = renderWithDraft(<EditorAt at={1} />, form, options)
+  await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+  await user.click(screen.getByRole('menuitem', { name: item }))
+  return { user, harness }
+}
+
 describe('QuestionEditor: the common fields', () => {
   it('writes the question, its description and Required', async () => {
     const user = userEvent.setup()
@@ -42,18 +68,14 @@ describe('QuestionEditor: the common fields', () => {
   })
 
   it("writes the button label under Advanced, Show codes being a choice's only", async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={0} />)
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    const { user, harness } = await openAdvanced()
     await user.type(screen.getByRole('textbox', { name: 'Button label' }), 'Go on')
     expect(firstOf(harness.probe.current?.form)?.button_label).toStrictEqual({ en: 'Go on' })
     expect(screen.queryByRole('switch', { name: /^Show codes/ })).not.toBeInTheDocument()
   })
 
   it("shows a choice's codes when Show codes is on", async () => {
-    const user = userEvent.setup()
-    renderWithDraft(<EditorAt at={0} />, sampleForm({ questions: [picked] }))
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    const { user } = await openAdvanced(0, sampleForm({ questions: [picked] }))
     await user.click(screen.getByRole('switch', { name: /^Show codes/ }))
     expect(screen.getByRole('textbox', { name: 'Code of option 2' })).toHaveValue('site')
   })
@@ -82,29 +104,21 @@ describe('QuestionEditor: Edit in Logic', () => {
 
 describe('QuestionEditor: the question id', () => {
   it('renames the question when the field is left, and moves the address to the new id', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={0} />)
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
-    const field = screen.getByRole('textbox', { name: 'Question id' })
-    await user.clear(field)
-    await user.type(field, 'q_topic')
+    const { user, harness } = await openAdvanced()
+    await retypeId(user, 'q_topic')
     await user.tab()
     expect(firstOf(harness.probe.current?.form)?.id).toBe('q_topic')
     expect(harness.go).toHaveBeenCalledWith('questions', ['q_topic'], { replace: true })
   })
 
   it('applies a typed id on Enter', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={0} />)
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    const { user, harness } = await openAdvanced()
     await user.type(screen.getByRole('textbox', { name: 'Question id' }), '_2{Enter}')
     expect(firstOf(harness.probe.current?.form)?.id).toBe('q_feedback_2')
   })
 
   it('says what is wrong with a typed id, and keeps the old one when the field is left', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={0} />)
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    const { user, harness } = await openAdvanced()
     const field = screen.getByRole('textbox', { name: 'Question id' })
     await user.type(field, '-X')
     expect(screen.getByRole('alert')).toHaveTextContent('A question id starts with q_ and uses lower-case letters, digits and _.')
@@ -114,29 +128,19 @@ describe('QuestionEditor: the question id', () => {
   })
 
   it("refuses another question's id", async () => {
-    const user = userEvent.setup()
-    renderWithDraft(<EditorAt at={1} />, twoTexts())
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
-    const field = screen.getByRole('textbox', { name: 'Question id' })
-    await user.clear(field)
-    await user.type(field, 'q_first')
+    const { user } = await openAdvanced(1, twoTexts())
+    await retypeId(user, 'q_first')
     expect(screen.getByRole('alert')).toHaveTextContent('Another question has the id q_first.')
   })
 
   it("refuses a removed question's id: ids are never reused", async () => {
-    const user = userEvent.setup()
-    renderWithDraft(<EditorAt at={0} />, sampleForm(), { meta: { retired_ids: ['q_old'] } })
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
-    const field = screen.getByRole('textbox', { name: 'Question id' })
-    await user.clear(field)
-    await user.type(field, 'q_old')
+    const { user } = await openAdvanced(0, sampleForm(), { meta: { retired_ids: ['q_old'] } })
+    await retypeId(user, 'q_old')
     expect(screen.getByRole('alert')).toHaveTextContent('The id q_old belonged to a question removed earlier, and ids are never reused. Choose another.')
   })
 
   it('shows the id read-only, with the reason, once the form has responses', async () => {
-    const user = userEvent.setup()
-    renderWithDraft(<EditorAt at={0} />, sampleForm(), { meta: { has_responses: true, response_count: 2 } })
-    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    await openAdvanced(0, sampleForm(), { meta: { has_responses: true, response_count: 2 } })
     expect(screen.queryByRole('textbox', { name: 'Question id' })).not.toBeInTheDocument()
     expect(screen.getByText('q_feedback')).toBeInTheDocument()
     expect(screen.getByText("Answers are stored under this id, so it can't change once there are responses.")).toBeInTheDocument()
@@ -169,29 +173,20 @@ describe('QuestionEditor: the header', () => {
   })
 
   it('moves the last question up from its menu', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={1} />, twoTexts())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    const { harness } = await pickForSecond('Move up')
     expect(harness.probe.current?.form.questions.map((q) => q.id)).toStrictEqual(['q_second', 'q_first'])
   })
 
   it('deletes a question nothing points to at once', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={1} />, twoTexts())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const { harness } = await pickForSecond('Delete…')
     expect(harness.probe.current?.form.questions.map((q) => q.id)).toStrictEqual(['q_first'])
     expect(harness.go).toHaveBeenCalledWith('questions', ['q_first'], { replace: true })
   })
 
   it('asks before deleting a question with answers and a rule pointing to it', async () => {
-    const user = userEvent.setup()
     const form = twoTexts()
     const first = { ...open('q_first', 'What brought you here?'), logic: [{ when: { op: 'submitted' as const }, then: { jump_to: 'q_second' } }] }
-    const harness = renderWithDraft(<EditorAt at={1} />, { ...form, questions: [first, ...form.questions.slice(1)] }, { meta: { has_responses: true, response_count: 4 } })
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const { user, harness } = await pickForSecond('Delete…', { ...form, questions: [first, ...form.questions.slice(1)] }, { meta: { has_responses: true, response_count: 4 } })
     expect(screen.getByRole('dialog')).toHaveTextContent(
       '1 rule goes to this question. It will be removed, and those respondents will go to the next question. Its answers stay in Results under “Removed questions”.')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
@@ -199,10 +194,7 @@ describe('QuestionEditor: the header', () => {
   })
 
   it('keeps the question when the delete is cancelled', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<EditorAt at={1} />, twoTexts(), { meta: { has_responses: true, response_count: 4 } })
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const { user, harness } = await pickForSecond('Delete…', twoTexts(), { meta: { has_responses: true, response_count: 4 } })
     expect(screen.getByRole('dialog')).toHaveTextContent('Its answers stay in Results under “Removed questions”.')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

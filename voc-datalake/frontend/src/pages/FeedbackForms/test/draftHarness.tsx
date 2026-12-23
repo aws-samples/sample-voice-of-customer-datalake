@@ -94,3 +94,15 @@ export async function renameDraft(harness: Pick<DraftHarness, 'probe'>): Promise
   await waitFor(() => { expect(harness.probe.current).not.toBeNull() })
   harness.probe.current?.update((form) => ({ ...form, name: 'Renamed' }))
 }
+
+/** Wait until `saveForm` (a spy) saved the renamed stored form over the revision and save count it was read at. */
+export async function expectRenamedSaved(saveForm: unknown): Promise<void> {
+  await waitFor(() => {
+    expect(saveForm).toHaveBeenCalledWith(STORED_META.form_id, expect.objectContaining({ name: 'Renamed' }), STORED_META.revision, null, STORED_META.write_count)
+  })
+}
+
+/** Wait until `saveForm` (a spy) saved the just-created form `f_new` Live over its first revision. */
+export async function expectNewFormPublished(saveForm: unknown): Promise<void> {
+  await waitFor(() => { expect(saveForm).toHaveBeenCalledWith('f_new', expect.objectContaining({ enabled: true }), 1, null, 0) })
+}

@@ -4,19 +4,14 @@ import userEvent from '@testing-library/user-event'
 import type { ChoiceQuestion, FormV2, Question } from '../model/formsV2'
 import { formDiff } from '../model/formDiff'
 import { sampleForm } from '../test/draftHarness'
+import { WHY_CHOICE, contactQuestion } from '../test/questionFixtures'
 import FormChangeRow from './FormChangeRow'
 import type { ChangeRowProps } from './FormChangeRow'
 
-const reason: ChoiceQuestion = {
-  id: 'q_reason', type: 'single_select', headline: { en: 'Why?' }, required: true,
-  options: [{ code: 'price', label: { en: 'Price' } }], other: { enabled: false }, none: { enabled: false }, shuffle: 'none', display: 'list',
-}
+const reason = WHY_CHOICE
 const toBugs = { when: { op: 'equals', value: 'bugs' }, then: { jump_to: 'end_thanks' } } as const
 const more: Question = { id: 'q_more', type: 'statement', headline: { en: 'Read more' }, required: false, cta: { label: { en: 'Our plans' }, url: 'https://example.com/a' } }
-const contact: Question = {
-  id: 'q_contact', type: 'contact_info', headline: { en: 'Where can we reach you?' }, required: false,
-  fields: { name: { show: true, required: false }, email: { show: true, required: true }, phone: { show: false, required: false }, company: { show: false, required: false } },
-}
+const contact = contactQuestion(false)
 
 const withQuestions = (...questions: Question[]): FormV2 => sampleForm({ questions: [...sampleForm().questions, ...questions] })
 

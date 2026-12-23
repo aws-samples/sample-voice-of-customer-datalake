@@ -5,10 +5,10 @@
  * link, Duplicate as an unsaved copy, QR, Delete). It stays render-safe on sparse and v1 records (issue #171).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderWithQueryClient } from '@test/query-client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const mockGetFeedbackFormStats = vi.fn<(...args: unknown[]) => unknown>()
@@ -47,15 +47,12 @@ function Where() {
 }
 
 function renderCard(form: FeedbackForm, handlers: { onToggle?: () => void; onDelete?: () => void; apiEndpoint?: string; statsRefreshing?: boolean } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/feedback-forms']}>
-        <FormCard form={form} onToggle={handlers.onToggle ?? vi.fn()} onDelete={handlers.onDelete ?? vi.fn()}
-          apiEndpoint={handlers.apiEndpoint ?? 'https://api.example.com'} statsRefreshing={handlers.statsRefreshing ?? false} />
-        <Where />
-      </MemoryRouter>
-    </QueryClientProvider>,
+  return renderWithQueryClient(
+    <MemoryRouter initialEntries={['/feedback-forms']}>
+      <FormCard form={form} onToggle={handlers.onToggle ?? vi.fn()} onDelete={handlers.onDelete ?? vi.fn()}
+        apiEndpoint={handlers.apiEndpoint ?? 'https://api.example.com'} statsRefreshing={handlers.statsRefreshing ?? false} />
+      <Where />
+    </MemoryRouter>,
   )
 }
 

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
 import type { DraftHarnessOptions } from '../test/draftHarness'
+import { contactQuestion } from '../test/questionFixtures'
 import type { Ending, FormV2, Question } from '../model/formsV2'
 import QuestionList from './QuestionList'
 import StatusLineProvider from './statusLine'
@@ -24,6 +25,14 @@ function renderList(form: FormV2, options: DraftHarnessOptions = {}) {
 }
 
 const ids = (form: FormV2 | undefined) => form?.questions.map((q) => q.id)
+
+/** The list of `threeQuestions()`, the middle card's ⋯ menu open. */
+async function openMiddleMenu(options: DraftHarnessOptions = {}) {
+  const user = userEvent.setup()
+  const harness = renderList(threeQuestions(), options)
+  await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+  return { user, ...harness }
+}
 
 describe('QuestionList', () => {
   it('adds a question of the picked type at the end and selects it', async () => {
@@ -95,9 +104,7 @@ describe('QuestionList', () => {
   })
 
   it('adds a question below a card from its ⋯ menu (no hover needed), under the last card too', async () => {
-    const user = userEvent.setup()
-    const { probe } = renderList(threeQuestions())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    const { user, probe } = await openMiddleMenu()
     await user.click(screen.getByRole('menuitem', { name: 'Add question below' }))
     expect(screen.getByRole('menuitem', { name: /^Single choice/ })).toHaveFocus()
     await user.click(screen.getByRole('menuitem', { name: /^NPS/ }))
@@ -115,20 +122,14 @@ describe('QuestionList', () => {
 
   it('offers Contact info once per form', async () => {
     const user = userEvent.setup()
-    const contact: Question = {
-      id: 'q_contact', type: 'contact_info', headline: { en: 'Where can we reach you?' }, required: true,
-      fields: { name: { show: true, required: false }, email: { show: true, required: true }, phone: { show: false, required: false }, company: { show: false, required: false } },
-    }
-    renderList(sampleForm({ questions: [text('q_feedback', 'Tell us'), contact] }))
+    renderList(sampleForm({ questions: [text('q_feedback', 'Tell us'), contactQuestion(true)] }))
     await user.click(screen.getByRole('button', { name: 'Add question' }))
     expect(screen.getByRole('menuitem', { name: /^Contact info/ })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('menuitem', { name: /^Contact info/ })).toHaveTextContent('Already in this form')
   })
 
   it('moves a question down from its menu, and says so', async () => {
-    const user = userEvent.setup()
-    const { probe } = renderList(threeQuestions())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    const { user, probe } = await openMiddleMenu()
     await user.click(screen.getByRole('menuitem', { name: 'Move down' }))
     expect(ids(probe.current?.form)).toStrictEqual(['q_reason', 'q_price', 'q_middle'])
     expect(screen.getByRole('status')).toHaveTextContent('Moved “Anything else?” to position 3 of 3.')
@@ -155,9 +156,7 @@ describe('QuestionList', () => {
   })
 
   it('deletes a question nothing points to at once, with Undo', async () => {
-    const user = userEvent.setup()
-    const { probe } = renderList(threeQuestions())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    const { user, probe } = await openMiddleMenu()
     await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(ids(probe.current?.form)).toStrictEqual(['q_reason', 'q_price'])
     await user.click(screen.getByRole('button', { name: 'Undo' }))
@@ -200,9 +199,7 @@ describe('QuestionList: more of the list', () => {
   })
 
   it("says a text question's type can't change", async () => {
-    const user = userEvent.setup()
-    renderList(threeQuestions())
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    await openMiddleMenu()
     expect(screen.getByRole('menuitem', { name: /^Change type…/ })).toHaveTextContent('To change its type, add a new question of that type and delete this one.')
   })
 
@@ -250,9 +247,7 @@ describe('QuestionList: more of the list', () => {
   })
 
   it('asks before deleting a question that may have answers', async () => {
-    const user = userEvent.setup()
-    renderList(threeQuestions(), { meta: { has_responses: true, response_count: 5 } })
-    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    const { user } = await openMiddleMenu({ meta: { has_responses: true, response_count: 5 } })
     await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Its answers stay in Results under “Removed questions”.')
   })

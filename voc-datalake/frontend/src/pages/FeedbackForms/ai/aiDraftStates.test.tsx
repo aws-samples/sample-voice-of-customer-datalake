@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { FormsApiError, feedbackFormsV2Api } from '../../../api/feedbackFormsV2Api'
 import { renderPicker } from '../test/pickerHarness'
 import { sampleForm } from '../test/draftHarness'
-import { stoppableDraft } from '../test/stoppableDraft'
+import { stoppableDraft, stopDrafting } from '../test/stoppableDraft'
 
 vi.mock('../preview/PreviewFrame', () => import('../test/previewFrameStub'))
 
@@ -97,9 +97,7 @@ describe('drafting a form from a description', () => {
     const runs = within(screen.getByRole('group', { name: 'Runs' })).getAllByRole('button').map((choice) => choice.getAttribute('aria-disabled'))
     expect([screen.getAllByText('Drafting your form… This usually takes 10 to 30 seconds.').length, runs])
       .toStrictEqual([1, ['true', 'true', 'true']])
-    await user.click(screen.getByRole('button', { name: 'Stop' }))
-    await user.click(screen.getByRole('button', { name: 'Stop drafting' }))
-    expect(signals.map((signal) => signal.aborted)).toStrictEqual([true])
+    await stopDrafting(user, signals)
     expect(screen.queryByText('Drafting your form… This usually takes 10 to 30 seconds.')).not.toBeInTheDocument()
   })
 })

@@ -4,15 +4,12 @@ import userEvent from '@testing-library/user-event'
 import type { DraftAnswer, DraftRequest } from '../../../api/feedbackFormsV2Api'
 import type { FormV2, Question } from '../model/formsV2'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
-import { stoppableDraft } from '../test/stoppableDraft'
+import { stoppableDraft, stopDrafting } from '../test/stoppableDraft'
 import ImproveSheet from './ImproveSheet'
 
 const draftForm = vi.hoisted(() => vi.fn<(request: DraftRequest, signal?: AbortSignal) => Promise<DraftAnswer>>())
 
-vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../api/feedbackFormsV2Api')>()
-  return { ...actual, feedbackFormsV2Api: { ...actual.feedbackFormsV2Api, draftForm } }
-})
+vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => (await import('../test/formsApiMock')).formsApiWith(importOriginal, { draftForm }))
 
 const reason: Question = {
   id: 'q_reason', type: 'single_select', headline: { en: 'Why are you cancelling?' }, required: true,
@@ -54,9 +51,7 @@ describe('ImproveSheet', () => {
     await user.type(screen.getByRole('textbox', { name: 'Instruction' }), 'Add a price follow-up')
     await user.click(screen.getByRole('button', { name: 'Draft changes' }))
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Stop' }))
-    await user.click(screen.getByRole('button', { name: 'Stop drafting' }))
-    expect(signals.map((signal) => signal.aborted)).toStrictEqual([true])
+    await stopDrafting(user, signals)
     expect(screen.queryByRole('list', { name: 'Changes from the AI' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
   })

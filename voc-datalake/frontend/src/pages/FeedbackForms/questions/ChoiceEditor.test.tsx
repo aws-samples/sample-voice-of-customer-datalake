@@ -39,6 +39,13 @@ const reasonOf = (form: FormV2 | undefined): ChoiceQuestion | undefined => {
   return question !== undefined && isChoice(question) ? question : undefined
 }
 
+/** The editor of a single choice with the options price ("It's too expensive") and slow. */
+function renderPriceAndSlow() {
+  const user = userEvent.setup()
+  const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+  return { user, harness }
+}
+
 const codesOf = (form: FormV2 | undefined): string[] | undefined => reasonOf(form)?.options.map((o) => o.code)
 
 /** The option rows of the Labels view. */
@@ -60,8 +67,7 @@ function gripOf(row: HTMLElement): Element {
 
 describe('ChoiceEditor: the options', () => {
   it('adds an option under the one where Enter is pressed, and focuses it', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('textbox', { name: 'Option 1' }))
     await user.keyboard('{Enter}')
     expect(reasonOf(harness.probe.current?.form)?.options.map((o) => o.code)).toStrictEqual(['price', 'option', 'slow'])
@@ -150,8 +156,7 @@ describe('ChoiceEditor: the choice settings', () => {
 
 describe('ChoiceEditor: routing', () => {
   it("writes an option's Go to as an `equals` rule on a single choice", async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('button', { name: 'Routing' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Go to after “It\'s too expensive”' }), 'Ending: Thank you!')
     expect(reasonOf(harness.probe.current?.form)?.logic).toStrictEqual([{ when: { op: 'equals', value: 'price' }, then: { jump_to: 'end_thanks' } }])
@@ -187,16 +192,14 @@ describe('ChoiceEditor: moving, duplicating and deleting an option', () => {
   })
 
   it('moves the last option up from its menu', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('button', { name: 'More actions for option 2' }))
     await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['slow', 'price'])
   })
 
   it('moves the focused option with Alt+Shift+ArrowUp, and keeps it focused', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('textbox', { name: 'Option 2' }))
     await user.keyboard('{Alt>}{Shift>}{ArrowUp}{/Shift}{/Alt}')
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['slow', 'price'])
@@ -212,15 +215,14 @@ describe('ChoiceEditor: moving, duplicating and deleting an option', () => {
   })
 
   it('leaves the options in place when a row is dropped on itself', () => {
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { harness } = renderPriceAndSlow()
     fireEvent.dragStart(gripOf(optionRow(1)))
     fireEvent.drop(optionRow(1))
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['price', 'slow'])
   })
 
   it('duplicates an option right after it, with a code of its own', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('button', { name: 'More actions for option 1' }))
     await user.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['price', 'it_s_too_expensive', 'slow'])
@@ -228,8 +230,7 @@ describe('ChoiceEditor: moving, duplicating and deleting an option', () => {
   })
 
   it('deletes an option from its menu, but never the last one', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('button', { name: 'More actions for option 2' }))
     await user.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['price'])
@@ -282,8 +283,7 @@ describe('ChoiceEditor: lines pasted into an option', () => {
   }
 
   it('offers to make the lines options after the one pasted into', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await user.click(screen.getByRole('textbox', { name: 'Option 1' }))
     await user.paste('Rude staff\n\nLong wait')
     expect(screen.getByText('Paste 2 lines as 2 options?')).toBeInTheDocument()
@@ -322,8 +322,7 @@ describe('ChoiceEditor: Paste list', () => {
   }
 
   it('replaces every option with the list, and closes', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price', 'slow'])))
+    const { user, harness } = renderPriceAndSlow()
     await openPasted(user, "Low\nIt's too expensive")
     await user.click(screen.getByRole('button', { name: 'Replace all…' }))
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['low', 'it_s_too_expensive'])
