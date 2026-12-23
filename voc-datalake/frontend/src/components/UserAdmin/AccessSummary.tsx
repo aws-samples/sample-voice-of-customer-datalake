@@ -9,8 +9,8 @@ import { useTranslation } from 'react-i18next'
 import { Eye } from 'lucide-react'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
 import type { UserCategoryGrant } from '../../api/categoryAccessApi'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /** "all" / "only A, B" / "none" for a list rule. */
 function listValue(t: Translate, all: boolean, names: readonly string[]): string {

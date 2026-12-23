@@ -27,6 +27,7 @@ import type { TypePickerHandle } from './TypePicker'
 import { useListActions } from './useListActions'
 import type { PendingDelete } from './useListActions'
 import { requestFocus } from './focusRequest'
+import type { Translate } from '@/i18n/translate'
 
 export type CardRef = { readonly kind: 'question' | 'ending' | 'welcome'; readonly id: string }
 
@@ -36,7 +37,7 @@ interface DragState {
   readonly over: number | null
 }
 
-function deleteMessage(t: (key: string, options?: Record<string, unknown>) => string, pending: PendingDelete): string {
+function deleteMessage(t: Translate, pending: PendingDelete): string {
   if (pending.kind === 'ending') return t('endings.deleteRules', { count: pending.rules })
   const parts = [pending.rules > 0 ? t('questionList.deleteRules', { count: pending.rules }) : null, pending.answers ? t('questionList.deleteAnswers') : null]
   return parts.filter((part) => part !== null).join(' ')

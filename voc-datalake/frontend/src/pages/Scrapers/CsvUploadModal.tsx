@@ -44,6 +44,7 @@ import { useRadarBrandLabel } from './useRadarBrands'
 import type { CsvPickError, CsvSelection } from './useCsvSelection'
 import type { Dimension } from '../../api/dimensionsSchema'
 import type { CsvColumnTarget } from '../../api/types'
+import type { Translate } from '@/i18n/translate'
 
 const TEMPLATE = 'id,text,rating,date,author,channel,tags\n' +
   '1,"Great app, fast and reliable",5,2026-01-15,Alice,app_review,"vip"\n' +
@@ -315,7 +316,7 @@ function DropZone({
   readonly file: File | null
   readonly onPick: (f: File | null) => void
   readonly fileInputRef: React.RefObject<HTMLInputElement | null>
-  readonly t: (k: string, opts?: Record<string, unknown>) => string
+  readonly t: Translate
 }) {
   const { i18n } = useTranslation()
   return (

@@ -13,6 +13,7 @@ import type { z } from 'zod'
 import type { ClientToolName, PageContext } from '@stream/assistant/contract'
 import type { ToolOutcome } from './toolOutcome'
 import type { ShownRecord } from './approvals/shown'
+import type { Translate } from '@/i18n/translate'
 
 /** A tool call the model made, with its arguments already JSON-parsed. */
 export interface AssistantToolCall {
@@ -64,7 +65,7 @@ export interface WriteToolDefinition<A = unknown> {
   risk: 'write' | 'destructive'
   adminOnly?: boolean
   /** Translated one-line title for the approval card. */
-  title: (args: A, t: (key: string, options?: Record<string, unknown>) => string) => string
+  title: (args: A, t: Translate) => string
   /** Optional rich preview (e.g. a document diff). */
   Preview?: ComponentType<{ args: A; page: PageContext }>
   /** Execute through the existing REST client; resolves to the executed summary. */

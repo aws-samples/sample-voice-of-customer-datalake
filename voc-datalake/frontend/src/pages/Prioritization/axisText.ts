@@ -11,6 +11,7 @@
  */
 import type { BuiltinAxisId, ScoringAxis } from '../../api/prioritizationAxes'
 import { isBuiltinAxisId, weightShares } from '../../api/prioritizationAxes'
+import type { Translate } from '@/i18n/translate'
 
 type QualifiedKey = `prioritization:${string}`
 
@@ -67,7 +68,6 @@ const BUILTIN_TEXT: Record<BuiltinAxisId, BuiltinText> = {
   },
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /**
  * "Impact 40 %, Time to market 30 % and Effort 20 % (lower is better)" — each ACTIVE

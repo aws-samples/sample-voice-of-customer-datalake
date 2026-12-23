@@ -1,6 +1,6 @@
 import type { DocumentOrdinal } from '../../api/documentLineage'
+import type { Translate } from '@/i18n/translate'
 
-type TFunc = (key: string, opts?: Record<string, unknown>) => string
 
 /**
  * "2 of 3" for a document whose type has more than one.
@@ -16,7 +16,7 @@ export function DocumentOrdinalLabel({
   ordinal, t,
 }: {
   readonly ordinal: DocumentOrdinal | undefined
-  readonly t: TFunc
+  readonly t: Translate
 }) {
   if (ordinal === undefined || ordinal.total < 2) return null
 

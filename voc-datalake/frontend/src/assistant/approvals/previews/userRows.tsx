@@ -14,8 +14,8 @@ import type { UserRecord } from '../userSchemas'
 import type { CategoryScope, SourceGrant } from '../../../api/categoryAccessApi'
 import type { FieldRow } from './FieldDiff'
 import { Lines, Muted } from './ScraperValues'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const K = 'assistantTools:preview.users'
 

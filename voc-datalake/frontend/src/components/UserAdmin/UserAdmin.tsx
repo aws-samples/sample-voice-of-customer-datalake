@@ -36,6 +36,7 @@ import {
 import type { ActionType } from './UserAdminComponents'
 import type { CognitoUser } from '../../api/types'
 import { usersKey } from '../../api/queryKeys'
+import type { Translate } from '@/i18n/translate'
 
 type UserGroup = 'admins' | 'users'
 
@@ -52,7 +53,7 @@ function getConfirmTitle(actionType: ActionType, t: (key: string) => string): st
   return t('userAdmin.resetPassword')
 }
 
-function getConfirmMessage(action: ConfirmActionState, t: (key: string, opts?: Record<string, string>) => string): string {
+function getConfirmMessage(action: ConfirmActionState, t: Translate): string {
   const email = action.user.email
   if (action.type === 'delete') return t('userAdmin.confirmDelete', { email })
   if (action.type === 'disable') return t('userAdmin.confirmDisable', { email })

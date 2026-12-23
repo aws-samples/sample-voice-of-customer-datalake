@@ -23,8 +23,8 @@ import type { RunRadarScanArgs, SaveRadarBrandsArgs } from '../radarSchemas'
 import type { RadarBrandEntry } from '../../../api/radarSchema'
 import type { RadarLanguage } from '../../../api/radarNewsFields'
 import type { FieldRow } from './FieldDiff'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const K = 'preview.radar'
 
