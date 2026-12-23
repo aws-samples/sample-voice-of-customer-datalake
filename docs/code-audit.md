@@ -334,8 +334,9 @@ local names renamed: `def _now(): stamp = datetime.now(UTC); return stamp.isofor
 but two table getters reading different env vars do not. A group is reported only when one copy could serve every
 site (`py_bundles`, from the synthesized app: one copy's file ships in every bundle of the others, or every copy
 ships `lambda/shared`). Its own allowlist is
-`allowlists/clones_struct_functions.json` (same entry shape); the entries left are per-module seams the tests
-patch (table getters, cached Cognito clients) and the `lambda_handler` entry points.
+`allowlists/clones_struct_functions.json` (same entry shape); the entries left are the `lambda_handler` entry points,
+the assist poll routes (each registered where it is served) and the trimmed-string reader of two layers that must not
+share code. The table getters share `shared/tables.py` and the plugin secret wrapper `plugin_secrets.py` (7.09.04).
 
 ### `py_shared_constants.py`: one constant value in several modules that ship together
 

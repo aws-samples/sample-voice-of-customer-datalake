@@ -108,9 +108,9 @@ Frontend design system:
 
 Frontend components ported from KiroCrew (each says so in its header):
 [kirodotdev/KiroCrew](https://github.com/kirodotdev/KiroCrew) - Apache-2.0, Copyright Amazon.com, Inc. or its affiliates (its NOTICE: "This product includes software developed at Amazon.com, Inc."): `website/src/components/SideSheet.tsx` (the side sheet at the inline end: voc-datalake/frontend/src/components/SideSheet/SideSheet.tsx on ModalShell, 7.05.00).
-[@fontsource/space-grotesk@5.3.0](https://github.com/fontsource/font-files) - OFL-1.1
-[@fontsource/jetbrains-mono@5.3.0](https://github.com/fontsource/font-files) - OFL-1.1
-[@fontsource-variable/inter@5.3.0](https://github.com/fontsource/font-files) - OFL-1.1 (the Quick theme's face)
+[@fontsource/space-grotesk@5.3.1](https://github.com/fontsource/font-files) - OFL-1.1
+[@fontsource/jetbrains-mono@5.3.1](https://github.com/fontsource/font-files) - OFL-1.1
+[@fontsource-variable/inter@5.3.2](https://github.com/fontsource/font-files) - OFL-1.1 (the Quick theme's face)
 Quick theme: the palette, component look (src/styles/theme-palettes.css) and four-point spark mark (src/components/ThemeMark/QuickMark.tsx, public/favicons/quick.svg) are inspired by Quick
 
 [pypdf@7.4.2](https://github.com/py-pdf/pypdf) - BSD-3-Clause (the Documents Library's reader of a PDF's text layer: voc-datalake/lambda/layers/signing-deps, the projects API's own layer, used by lambda/shared/library_extract.py on its assist twin). Its licence, word for word:
