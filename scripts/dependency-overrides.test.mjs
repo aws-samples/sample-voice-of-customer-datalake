@@ -1,14 +1,15 @@
 /**
- * Pins what the npm `overrides` for minimatch (GHSA-g3hv-75wg-m249) and quick-temp's rimraf
- * promise, read from the committed lockfiles (CHANGELOG 6.05.00):
+ * Pins what the npm `overrides` for minimatch (GHSA-g3hv-75wg-m249) promise, read from the committed
+ * lockfiles (CHANGELOG 6.05.00):
  *
  * - no installed minimatch in any committed lockfile is in the vulnerable range (>= 7.0.0, < 11.0.1),
  *   except the one copy bundled inside aws-cdk-lib, which npm cannot override;
  * - every glob that resolves to minimatch 11 is glob 14 or newer (glob 10 on minimatch 11 silently
- *   matches nothing);
- * - quick-temp is still the release whose `rimraf.sync` call the rimraf 6 override was checked against;
- * - broccoli-plugin gets rimraf 6 too (rimraf 3 pulls glob 7, GHSA-c6wh-w8c3-cv3g), and i18next-parser
- *   resolves the app's i18next 26 instead of its own 24 (GHSA-6jcc-5g8w-32mx; CHANGELOG 7.05.03).
+ *   matches nothing).
+ *
+ * The frontend's quick-temp / broccoli-plugin rimraf 6 overrides and its i18next-parser → app i18next
+ * override were dropped with i18next-parser (replaced by i18next-cli): the frontend must install none of
+ * those packages again, and i18next-cli must resolve the app's own i18next (GHSA-6jcc-5g8w-32mx).
  *
  * A failure here means an install changed what the overrides cover: re-audit before relaxing the test.
  */
@@ -30,10 +31,11 @@ const LOCKFILES = [
 ];
 /** The one minimatch install npm cannot override (aws-cdk-lib bundles it; alert #226). */
 const BUNDLED_EXCEPTION = 'node_modules/aws-cdk-lib/node_modules/minimatch';
-/** quick-temp releases whose rimraf use (`rimraf.sync(path)`) works on rimraf 6. */
-const AUDITED_QUICK_TEMP = new Set(['0.1.9']);
-/** broccoli-plugin releases whose rimraf use (`rimraf.sync(path)` in dist/read_compat.js) works on rimraf 6. */
-const AUDITED_BROCCOLI_PLUGIN = new Set(['4.0.7']);
+/**
+ * Packages the frontend once installed through i18next-parser, whose overrides (rimraf 6 for
+ * quick-temp and broccoli-plugin, the app i18next for i18next-parser) were removed with it.
+ */
+const DROPPED_FRONTEND_OVERRIDES = ['i18next-parser', 'quick-temp', 'broccoli-plugin'];
 
 /** @param {string} file @returns {Record<string, {version?: string, inBundle?: boolean}>} */
 function packagesOf(file) {
@@ -108,36 +110,19 @@ for (const file of LOCKFILES) {
   });
 }
 
-/**
- * Every install of `name` in the frontend lockfile is an audited release and resolves rimraf 6
- * (its `rimraf.sync(path)` call was checked against rimraf 6).
- * @param {string} name @param {Set<string>} audited
- */
-function assertAuditedOnRimraf6(name, audited) {
+test('voc-datalake/frontend: none of the packages whose overrides were dropped is installed again', () => {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  const installs = installsOf(packages, name);
-  assert.ok(installs.length > 0, `${name} is no longer installed: re-audit and drop its override`);
-  for (const [path, entry] of installs) {
-    assert.ok(audited.has(entry.version), `${path}@${entry.version} is not an audited ${name} release`);
-    const rimraf = resolveFrom(packages, path, 'rimraf');
-    assert.ok(rimraf, `${path} resolves no rimraf`);
-    assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
-  }
-}
-
-test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6', () => {
-  assertAuditedOnRimraf6('quick-temp', AUDITED_QUICK_TEMP);
+  const reinstalled = DROPPED_FRONTEND_OVERRIDES.flatMap((name) =>
+    installsOf(packages, name).map(([path, entry]) => `${path}@${entry.version}`),
+  );
+  assert.deepEqual(reinstalled, [], 'installed again: re-audit and restore its override in frontend/package.json');
 });
 
-test('voc-datalake/frontend: broccoli-plugin is the audited release and gets rimraf 6', () => {
-  assertAuditedOnRimraf6('broccoli-plugin', AUDITED_BROCCOLI_PLUGIN);
-});
-
-test('voc-datalake/frontend: i18next-parser resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
+test('voc-datalake/frontend: i18next-cli resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  const parsers = installsOf(packages, 'i18next-parser');
-  assert.ok(parsers.length > 0, 'i18next-parser is no longer installed: re-audit and drop its override');
-  for (const [path] of parsers) {
+  const clis = installsOf(packages, 'i18next-cli');
+  assert.ok(clis.length > 0, 'i18next-cli is no longer installed: update this guard to the extractor in use');
+  for (const [path] of clis) {
     const i18next = resolveFrom(packages, path, 'i18next');
     assert.equal(i18next, 'node_modules/i18next', `${path} resolves its own ${i18next}`);
     assert.ok(compareVersions(packages[i18next].version, '26.3.4') >= 0, `${i18next}@${packages[i18next].version}`);

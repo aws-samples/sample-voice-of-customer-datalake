@@ -193,7 +193,7 @@ const TRACKED_DIRECTORIES = [
 const NESTED_ALLOWED_EXTENSIONS: Partial<Record<string, readonly string[]>> = {
   // One SVG tab icon per colour theme (theme/themeCatalog.ts `themeFavicon`).
   favicons: ['.svg'],
-  // i18next-parser writes one JSON namespace per language and nothing else.
+  // The extractor (i18next-cli) writes one JSON namespace per language and nothing else.
   locales: ['.json'],
 }
 

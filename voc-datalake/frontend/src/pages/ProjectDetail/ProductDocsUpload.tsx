@@ -90,7 +90,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024
  * zone, picker, paste target or Delete — each of those would only 403.
  */
 export function DocsUpload({ projectId, canEdit }: { readonly projectId: string; readonly canEdit: boolean }) {
-  // Owns its namespace so i18next-parser attributes product.upload.* keys to
+  // Owns its namespace so the extractor (i18next-cli) attributes product.upload.* keys to
   // projectDetail.json (a passed-in `t` prop gets attributed to `common`).
   const { t, i18n } = useTranslation('projectDetail')
   const [docs, setDocs] = useState<ProductDoc[]>([])

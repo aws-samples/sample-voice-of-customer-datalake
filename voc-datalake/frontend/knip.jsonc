@@ -50,9 +50,5 @@
     // resetSessionExpiryForTests: the test seam over module-private redirect state (3 specs);
     // production resets it with a full document load.
     "src/services/sessionExpiry.ts": ["exports"]
-  },
-  "ignoreDependencies": [
-    // Not imported: the i18n:extract script runs it through npx, configured by i18next-parser.config.js.
-    "i18next-parser"
-  ]
+  }
 }
