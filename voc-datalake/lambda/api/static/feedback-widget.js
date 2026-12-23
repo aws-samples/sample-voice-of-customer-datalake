@@ -2188,6 +2188,15 @@
     entry.mark.style.display = checked ? '' : 'none';
   };
 
+  /** Paint one option row from the answer state: its input's checked state, the row style (plus `extraCss`)
+   * and its drawn box when it has one. */
+  Widget.prototype.paintRow = function(s, entry, multi, chip, extraCss) {
+    var picked = this.isPicked(s, entry.row, multi);
+    entry.input.checked = picked;
+    entry.label.style.cssText = this.rowCss(picked, chip) + extraCss;
+    if (entry.box) this.paintBox(entry, picked);
+  };
+
   /** The text box under Other, shown while Other is picked: its wrapper is what `hidden` toggles (an inline
    * `display` on the box itself would win over the attribute). */
   Widget.prototype.otherBox = function(ctx) {
@@ -2213,15 +2222,31 @@
     return wrap;
   };
 
-  /** A choice row's label and its `choiceEntry` (a `type` checkbox or radio; `chip`: no drawn box): the input's value
-   * is the option's code, or `#other` / `#none`. */
-  Widget.prototype.optionRow = function(ctx, row, i, type, chip) {
+  /** The change of a choice row's `input` to `on`: record the pick (the input reverts when it is refused, e.g. over
+   * the maximum), then `repaint` the list and refresh Next. */
+  Widget.prototype.pickFromInput = function(q, row, input, on, repaint) {
+    this.clearError();
+    if (!this.pick(q, row, on)) input.checked = false;
+    repaint();
+    this.refreshNext();
+  };
+
+  /** A choice row: its `choiceEntry` (a `type` checkbox or radio; `chip`: no drawn box) inside its label with the
+   * option's words, with `row` and `label` set on the entry and `entry.paint()` painting it with `paint`. The input's
+   * value is the option's code, or `#other` / `#none`. */
+  Widget.prototype.optionRow = function(ctx, row, i, type, chip, paint) {
     var label = el('label', '');
     label.className = 'voc-opt';
     var entry = this.choiceEntry(type, chip);
     entry.input.value = row.kind === 'option' ? row.code : '#' + row.kind;
     entry.input.id = this.id('q' + ctx.index + '-' + i);
-    return { label: label, entry: entry };
+    label.appendChild(entry.input);
+    if (entry.box) label.appendChild(entry.box);
+    label.appendChild(this.setText(el('span', 'flex:1 1 auto;' + this.ink()), row.i18n, row.label));
+    entry.row = row;
+    entry.label = label;
+    entry.paint = function() { paint(entry); };
+    return entry;
   };
 
   Widget.prototype.buildChoiceList = function(ctx, rows, multi, chips) {
@@ -2235,37 +2260,21 @@
     var otherBox = enabled(q, 'other') ? this.otherBox(ctx) : null;
     var inputs = [];
     var paint = function(entry) {
-      var picked = self.isPicked(s, entry.row, multi);
-      entry.input.checked = picked;
-      entry.label.style.cssText = self.rowCss(picked, chips) + (chips && entry.focused ? self.ringCss() : '');
-      if (entry.box) self.paintBox(entry, picked);
+      self.paintRow(s, entry, multi, chips, chips && entry.focused ? self.ringCss() : '');
     };
     var repaint = function() {
       inputs.forEach(paint);
       if (otherBox) otherBox.hidden = !s.other;
     };
     rows.forEach(function(row, i) {
-      var parts = self.optionRow(ctx, row, i, multi ? 'checkbox' : 'radio', chips);
-      var label = parts.label, entry = parts.entry, input = entry.input;
+      var entry = self.optionRow(ctx, row, i, multi ? 'checkbox' : 'radio', chips, paint), input = entry.input;
       input.name = self.id('q' + ctx.index);
       input.onchange = function() {
-        var on = multi ? input.checked : true;
-        self.clearError();
-        if (!self.pick(q, row, on)) input.checked = false;
-        repaint();
-        self.refreshNext();
+        self.pickFromInput(q, row, input, multi ? input.checked : true, repaint);
         if (row.kind === 'other' && s.other && otherBox) otherBox.input.focus();
         if (!multi && row.kind !== 'other') self.autoAdvance(ctx.index);
       };
-      label.appendChild(input);
-      if (entry.box) label.appendChild(entry.box);
-      var words = el('span', 'flex:1 1 auto;' + self.ink());
-      self.setText(words, row.i18n, row.label);
-      label.appendChild(words);
-      group.appendChild(label);
-      entry.row = row;
-      entry.label = label;
-      entry.paint = function() { paint(entry); };
+      group.appendChild(entry.label);
       inputs.push(entry);
       if (row.kind === 'other' && otherBox && !chips) group.appendChild(otherBox);
     });
@@ -2351,12 +2360,8 @@
     panel.appendChild(list);
     panel.appendChild(empty);
     var otherBox = enabled(q, 'other') ? this.otherBox(ctx) : null;
-    var entries = [];
     var paint = function(entry) {
-      var picked = self.isPicked(s, entry.row, true);
-      entry.input.checked = picked;
-      entry.label.style.cssText = self.rowCss(picked, false) + (entry.filtered ? 'display:none;' : '');
-      self.paintBox(entry, picked);
+      self.paintRow(s, entry, true, false, entry.filtered ? 'display:none;' : '');
     };
     var repaint = function() {
       entries.forEach(paint);
@@ -2364,24 +2369,12 @@
       toggleWords.textContent = count ? fill(self.words.selected, { n: count }) : self.words.choose;
       if (otherBox) otherBox.hidden = !s.other;
     };
-    rows.forEach(function(row, i) {
-      var parts = self.optionRow(ctx, row, i, 'checkbox', false);
-      var label = parts.label, entry = parts.entry, input = entry.input;
-      input.onchange = function() {
-        self.clearError();
-        if (!self.pick(q, row, input.checked)) input.checked = false;
-        repaint();
-        self.refreshNext();
-      };
-      label.appendChild(input);
-      label.appendChild(entry.box);
-      label.appendChild(self.setText(el('span', 'flex:1 1 auto;' + self.ink()), row.i18n, row.label));
-      list.appendChild(label);
-      entry.row = row;
-      entry.label = label;
+    var entries = rows.map(function(row, i) {
+      var entry = self.optionRow(ctx, row, i, 'checkbox', false, paint), input = entry.input;
+      input.onchange = function() { self.pickFromInput(q, row, input, input.checked, repaint); };
+      list.appendChild(entry.label);
       entry.filtered = false;
-      entry.paint = function() { paint(entry); };
-      entries.push(entry);
+      return entry;
     });
     if (search) {
       search.oninput = function() {
