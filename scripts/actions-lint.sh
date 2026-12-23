@@ -32,7 +32,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 ACTIONLINT_VERSION=1.7.12
-ZIZMOR_VERSION=1.31.1
+ZIZMOR_VERSION=1.33.1
 ACTIONLINT="${ACTIONLINT:-actionlint}"
 ZIZMOR="${ZIZMOR:-zizmor}"
 
