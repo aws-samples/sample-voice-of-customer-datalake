@@ -345,6 +345,13 @@ class TestUploadUrl:
 # DELETE /s3-import/file/<key>
 # ============================================
 
+
+def _delete_staged_file(api_gateway_event, lambda_context, key: str) -> tuple[int, dict]:
+    """`DELETE /s3-import/file/{key}` with ``key`` URL-encoded as the SPA sends it."""
+    encoded = urllib.parse.quote(key, safe='')
+    return _route(api_gateway_event, lambda_context, 'DELETE', f'/s3-import/file/{encoded}',
+                  path_params={'key': encoded})
+
 class TestDeleteFile:
     def test_deletes_the_url_decoded_key(self, s3, api_gateway_event, lambda_context):
         status, body = _route(api_gateway_event, lambda_context, 'DELETE', '/s3-import/file/web%2Fmy%20data.json',
@@ -362,9 +369,7 @@ class TestDeleteFile:
         'web/a.csv', 'web/a.json', 'web/a.jsonl', 'my-src_2/Data v1.csv',
     ])
     def test_a_staged_file_under_a_source_folder_is_deletable(self, s3, api_gateway_event, lambda_context, key):
-        encoded = urllib.parse.quote(key, safe='')
-        status, body = _route(api_gateway_event, lambda_context, 'DELETE', f'/s3-import/file/{encoded}',
-                              path_params={'key': encoded})
+        status, body = _delete_staged_file(api_gateway_event, lambda_context, key)
         assert (status, body) == (200, {'success': True, 'deleted_key': key})
         s3.delete_object.assert_called_once_with(Bucket=BUCKET, Key=key)
 
@@ -387,8 +392,6 @@ class TestDeleteFile:
     ])
     def test_a_key_outside_the_import_layout_is_refused_before_any_s3_call(self, s3, api_gateway_event,
                                                                          lambda_context, key):
-        encoded = urllib.parse.quote(key, safe='')
-        status, body = _route(api_gateway_event, lambda_context, 'DELETE', f'/s3-import/file/{encoded}',
-                              path_params={'key': encoded})
+        status, body = _delete_staged_file(api_gateway_event, lambda_context, key)
         assert (status, body) == (400, {'success': False, 'error': h.INVALID_KEY})
         assert s3.delete_object.call_count == 0

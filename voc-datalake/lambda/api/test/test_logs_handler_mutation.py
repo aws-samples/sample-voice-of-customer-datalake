@@ -300,6 +300,13 @@ class TestTheUnfilteredListingFansOutOverEverySource:
 # The scraper route
 # ============================================
 
+
+def _scraper_s1_logs(table, items: list[dict], api_gateway_event, lambda_context) -> dict:
+    """`GET /logs/scraper/s-1` over a table whose run query answers ``items``."""
+    table.query.return_value = {'Items': items}
+    _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+    return body
+
 class TestTheScraperListing:
     def test_it_is_one_query_on_the_run_partition_newest_first_with_the_default_limit(
         self, table, api_gateway_event, lambda_context
@@ -321,31 +328,27 @@ class TestTheScraperListing:
     def test_the_window_is_closed_at_the_cutoff(
         self, started_at, kept, table, api_gateway_event, lambda_context
     ):
-        table.query.return_value = {'Items': [{'sk': 'RUN#1', 'started_at': started_at}]}
-        _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+        body = _scraper_s1_logs(table, [{'sk': 'RUN#1', 'started_at': started_at}], api_gateway_event, lambda_context)
         assert body['count'] == (1 if kept else 0)
 
     @pytest.mark.usefixtures('frozen_clock')
     def test_an_old_run_is_skipped_not_the_end_of_the_scan(self, table, api_gateway_event, lambda_context):
-        table.query.return_value = {'Items': [
+        body = _scraper_s1_logs(table, [
             {'sk': 'RUN#old', 'started_at': '2026-01-01T00:00:00+00:00'},
             {'sk': 'RUN#new', 'started_at': '2026-03-09T00:00:00+00:00'},
-        ]}
-        _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+        ], api_gateway_event, lambda_context)
         assert [log['run_id'] for log in body['logs']] == ['RUN#new']
 
     @pytest.mark.parametrize('started_at', [None, 123, ''])
     def test_a_run_without_a_readable_start_is_kept(self, started_at, table, api_gateway_event, lambda_context):
-        table.query.return_value = {'Items': [{'sk': 'RUN#1', 'started_at': started_at}]}
-        _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+        body = _scraper_s1_logs(table, [{'sk': 'RUN#1', 'started_at': started_at}], api_gateway_event, lambda_context)
         assert body['count'] == 1
         assert body['logs'][0]['started_at'] == started_at
 
     def test_a_row_with_no_optional_fields_answers_the_documented_defaults_by_name(
         self, table, api_gateway_event, lambda_context
     ):
-        table.query.return_value = {'Items': [{'pk': 'SCRAPER_RUN#s-1'}]}
-        _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+        body = _scraper_s1_logs(table, [{'pk': 'SCRAPER_RUN#s-1'}], api_gateway_event, lambda_context)
         assert body['logs'] == [{
             'run_id': '', 'status': None, 'started_at': '', 'completed_at': None,
             'pages_scraped': 0, 'items_found': 0, 'errors': [],
@@ -355,12 +358,11 @@ class TestTheScraperListing:
     def test_every_stored_field_is_copied_under_its_own_name(
         self, table, api_gateway_event, lambda_context
     ):
-        table.query.return_value = {'Items': [{
+        body = _scraper_s1_logs(table, [{
             'pk': 'SCRAPER_RUN#s-1', 'sk': 'RUN#2026-03-09', 'status': 'completed_with_errors',
             'started_at': '2026-03-09T00:00:00+00:00', 'completed_at': '2026-03-09T00:05:00+00:00',
             'pages_scraped': 3, 'items_found': 12, 'errors': ['No scraper configuration found'],
-        }]}
-        _, body = _get(api_gateway_event, lambda_context, '/logs/scraper/s-1', {'scraper_id': 's-1'})
+        }], api_gateway_event, lambda_context)
         assert body['logs'] == [{
             'run_id': 'RUN#2026-03-09', 'status': 'completed_with_errors',
             'started_at': '2026-03-09T00:00:00+00:00', 'completed_at': '2026-03-09T00:05:00+00:00',
