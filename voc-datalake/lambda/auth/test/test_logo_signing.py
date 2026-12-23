@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
@@ -33,7 +33,7 @@ def rsa_key():
 
 
 @contextmanager
-def _signing_secret(monkeypatch, private_key) -> Iterator[None]:
+def _signing_secret(monkeypatch, private_key) -> Generator[None]:
     """``private_key`` as the signing secret in (moto) Secrets Manager, the two env vars the trigger gets
     set, and the module's caches empty."""
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
