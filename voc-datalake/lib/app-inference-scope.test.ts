@@ -10,12 +10,13 @@ import { z } from 'zod';
 
 import { claudeRoleGrants, e2eProfileModels, IamPolicyResourceSchema, missingModelGrants } from './test-support/bedrock-grants';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
+import { LambdaEnvironmentSchema } from './test-support/template-resources';
 
 const FunctionSchema = z.object({
   Type: z.literal('AWS::Lambda::Function'),
   Properties: z.object({
     Role: z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) }).optional(),
-    Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+    Environment: LambdaEnvironmentSchema.optional(),
   }),
 });
 const TemplateSchema = z.object({ Resources: z.record(z.string(), z.unknown()) });

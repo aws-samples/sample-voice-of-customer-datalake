@@ -38,3 +38,15 @@ export function expectSelfInvokeOnly(statements: readonly NormalizedStatement[],
   expect(resource).toContain(`:function:${functionPrefix}`);
   expect(resource).not.toContain('function/');
 }
+
+/** Whether the statement's resource names any of the tables (by a fragment of their logical id). */
+export function reachesTable(statement: NormalizedStatement, tableFragments: readonly string[]): boolean {
+  return tableFragments.some((table) => statement.resource.includes(table));
+}
+
+/** The worker's EventBridge rules: every `AWS::Events::Rule` whose logical id starts with `logicalIdPrefix`. */
+export function scheduleRules(template: Template, logicalIdPrefix: string): unknown[] {
+  return Object.entries(template.findResources('AWS::Events::Rule'))
+    .filter(([logicalId]) => logicalId.startsWith(logicalIdPrefix))
+    .map(([, rule]) => rule);
+}

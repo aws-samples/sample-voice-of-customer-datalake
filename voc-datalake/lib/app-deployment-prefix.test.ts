@@ -342,21 +342,19 @@ function isApiScopedName(inventoryEntry: string): boolean {
  * cosmetic — `/aws/...` is a namespace CloudWatch understands, and the api-stack
  * log groups are `/aws/lambda/${uniqueName(base)}`, so front-prefixing would
  * give two shapes for the same kind of resource in one deployment.
+ *
+ * Written as one regex replace on the first `voc`-stemmed segment rather than DeploymentNaming.prefixed()'s
+ * segment walk, so this independent oracle (the test must not import the rule it pins) is a second algorithm,
+ * not a copy of the first.
+ * A name with no `voc` segment prefixes its last segment, so a path stays a path: unreachable for the
+ * names the app generates (every one is `voc`-stemmed); lib/utils/naming.test.ts pins the rule itself.
  */
-// jscpd:ignore-start — restates DeploymentNaming.prefixed() on purpose: the test must not import the rule it pins
 function insertPrefix(inventoryEntry: string): string {
-  const marker = ' = ';
-  const at = inventoryEntry.indexOf(marker);
-  const head = inventoryEntry.slice(0, at + marker.length);
-  const name = inventoryEntry.slice(at + marker.length);
-  const segments = name.split('/');
-  const found = segments.findIndex((segment) => segment.startsWith('voc'));
-  // No `voc` segment: the last one takes the prefix, so a path stays a path.
-  // Unreachable for the names the app generates — every one is `voc`-stemmed —
-  // and kept in step with DeploymentNaming.prefixed() rather than diverging in a
-  // branch nothing exercises. lib/utils/naming.test.ts pins the rule itself.
-  const target = found === -1 ? segments.length - 1 : found;
-  segments[target] = `${PREFIX}-${segments[target]}`;
-  return `${head}${segments.join('/')}`;
+  const [head, ...rest] = inventoryEntry.split(' = ');
+  const name = rest.join(' = ');
+  const lastSegment = name.lastIndexOf('/') + 1;
+  const prefixed = /(?:^|\/)voc/.test(name)
+    ? name.replace(/(^|\/)(?=voc)/, `$1${PREFIX}-`)
+    : `${name.slice(0, lastSegment)}${PREFIX}-${name.slice(lastSegment)}`;
+  return `${head ?? ''} = ${prefixed}`;
 }
-// jscpd:ignore-end of the accepted pair

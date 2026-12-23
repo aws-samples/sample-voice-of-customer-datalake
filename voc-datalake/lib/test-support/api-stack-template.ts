@@ -23,7 +23,8 @@ import { apiStackDependencyProps, indexedTableFactory } from './api-stack-fixtur
 import { applyAppAspects } from '../utils/app-aspects';
 import { byCodeUnit } from '../utils/compare';
 import { itemAt } from './guards';
-import { isAuditRowGuardStatement } from './iam-statements';
+import { LambdaEnvironmentSchema } from './template-resources';
+import { IamStatementSchema, isAuditRowGuardStatement } from './iam-statements';
 
 /** The only routes that may be served without credentials.
  *
@@ -209,6 +210,11 @@ const GetAttSchema = z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) 
 const ResourceIdSchema = z.union([RefSchema, GetAttSchema]);
 type ResourceId = z.infer<typeof ResourceIdSchema>;
 
+/** A method integration's responses and their header mappings (`IntegrationResponses`). */
+export const IntegrationResponsesSchema = z.array(z.object({
+  ResponseParameters: z.record(z.string(), z.string()).optional(),
+})).optional();
+
 const ApiResourceSchema = z.object({ PathPart: z.string(), ParentId: ResourceIdSchema });
 const MethodSchema = z.object({
   HttpMethod: z.string(),
@@ -218,9 +224,7 @@ const MethodSchema = z.object({
   Integration: z.object({
     Uri: z.unknown().optional(),
     Type: z.string().optional(),
-    IntegrationResponses: z.array(z.object({
-      ResponseParameters: z.record(z.string(), z.string()).optional(),
-    })).optional(),
+    IntegrationResponses: IntegrationResponsesSchema,
   }).optional(),
 });
 
@@ -485,14 +489,12 @@ export function resolveMethod(methods: ApiMethod[], verb: string, path: string):
 export const LambdaEnvSchema = z.object({
   Properties: z.object({
     Handler: z.string().optional(),
-    Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+    Environment: LambdaEnvironmentSchema.optional(),
   }),
 });
 
 const ServiceEnvSchema = z.object({
-  Properties: z.object({
-    Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }),
-  }),
+  Properties: z.object({ Environment: LambdaEnvironmentSchema }),
 });
 
 /** Environment variables of the one API Lambda whose POWERTOOLS_SERVICE_NAME is
@@ -507,14 +509,7 @@ export function serviceEnvironment(template: Template, serviceName: string): Rec
 
 const PolicyStatementsSchema = z.object({
   Properties: z.object({
-    PolicyDocument: z.object({
-      Statement: z.array(z.object({
-        Sid: z.string().optional(),
-        Action: z.union([z.string(), z.array(z.string())]),
-        Resource: z.unknown(),
-        Condition: z.unknown().optional(),
-      })),
-    }),
+    PolicyDocument: z.object({ Statement: z.array(IamStatementSchema) }),
   }),
 });
 

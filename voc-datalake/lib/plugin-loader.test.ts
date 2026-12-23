@@ -73,6 +73,14 @@ function mockSinglePlugin(folder: string, manifest: Record<string, unknown>): vo
   mockFs.readFileSync.mockReturnValue(JSON.stringify(manifest));
 }
 
+/** The plugins directory exists, and a manifest.json exists exactly where `hasManifest(path)` says so. */
+function mockManifestPaths(hasManifest: (path: string) => boolean): void {
+  mockFs.existsSync.mockImplementation((p: fs.PathLike) => {
+    const pathStr = String(p);
+    return pathStr.endsWith('plugins') || (pathStr.endsWith('manifest.json') && hasManifest(pathStr));
+  });
+}
+
 /** A fresh import of the loader (the module is reset after each case), run on the mocked tree. */
 async function loadTestPlugins(): Promise<ReturnType<typeof import('./plugin-loader').loadPlugins>> {
   const { loadPlugins } = await import('./plugin-loader');
@@ -108,12 +116,7 @@ describe('Plugin Loader', () => {
     });
 
     it('loads valid plugin manifests from directory', async () => {
-      mockFs.existsSync.mockImplementation((p: fs.PathLike) => {
-        const pathStr = String(p);
-        if (pathStr.endsWith('plugins')) return true;
-        if (pathStr.endsWith('manifest.json')) return true;
-        return false;
-      });
+      mockManifestPaths(() => true);
 
       mockReaddir.mockReturnValue(mockDirents('webscraper'));
 
@@ -148,12 +151,7 @@ describe('Plugin Loader', () => {
     });
 
     it('skips directories without manifest.json', async () => {
-      mockFs.existsSync.mockImplementation((p: fs.PathLike) => {
-        const pathStr = String(p);
-        if (pathStr.endsWith('plugins')) return true;
-        if (pathStr.includes('valid_plugin') && pathStr.endsWith('manifest.json')) return true;
-        return false;
-      });
+      mockManifestPaths((path) => path.includes('valid_plugin'));
 
       mockReaddir.mockReturnValue(mockDirents('valid_plugin', 'no_manifest'));
       mockFs.readFileSync.mockReturnValue(JSON.stringify(minimalManifest('valid_plugin', 'Valid Plugin', '✓')));

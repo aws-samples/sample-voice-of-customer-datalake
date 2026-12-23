@@ -31,7 +31,8 @@ const RULE = 'AwsSolutions-IAM5';
 const RESOURCE_STAR_FINDING = 'Resource::*';
 const REASON_PREFIX = 'Resource::* holds only reviewed actions that cannot be scoped (lib/utils/resource-star-actions.ts): ';
 
-const StatementSchema = z.object({
+/** One identity-policy statement, every key the IAM5 check reads (the template gates read it too). */
+export const PolicyStatementSchema = z.object({
   Effect: z.string().optional(),
   Action: z.union([z.string(), z.array(z.string())]).optional(),
   NotAction: z.unknown().optional(),
@@ -39,11 +40,11 @@ const StatementSchema = z.object({
   NotResource: z.unknown().optional(),
   Condition: z.unknown().optional(),
 });
-const DocumentSchema = z.object({ Statement: z.array(StatementSchema).optional() });
+const DocumentSchema = z.object({ Statement: z.array(PolicyStatementSchema).optional() });
 
 const isStar = (resource: unknown) => resource === '*' || (Array.isArray(resource) && resource.includes('*'));
 
-type Statement = z.infer<typeof StatementSchema>;
+type Statement = z.infer<typeof PolicyStatementSchema>;
 
 /** One statement's `"*"` actions ([] when it grants none), or null when it must surface as a finding. */
 function statementStarActions(statement: Statement): string[] | null {

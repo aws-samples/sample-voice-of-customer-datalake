@@ -19,7 +19,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { synthCoreTemplate } from '../test-support/core-stack-fixture';
+import { EncryptedTableShape, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { itemAt } from '../test-support/guards';
 import { byCodeUnit } from '../utils/compare';
@@ -71,9 +71,7 @@ const TableSchema = z.object({
   Properties: z.object({
     KeySchema: z.array(z.object({ AttributeName: z.string(), KeyType: z.string() })),
     AttributeDefinitions: z.array(z.object({ AttributeName: z.string(), AttributeType: z.string() })),
-    BillingMode: z.string(),
-    PointInTimeRecoverySpecification: z.object({ PointInTimeRecoveryEnabled: z.boolean() }),
-    SSESpecification: z.object({ SSEEnabled: z.boolean(), SSEType: z.string(), KMSMasterKeyId: z.unknown() }),
+    ...EncryptedTableShape,
     DeletionProtectionEnabled: z.boolean().optional(),
     TimeToLiveSpecification: z.object({ AttributeName: z.string(), Enabled: z.boolean() }).optional(),
     GlobalSecondaryIndexes: z.array(z.object({
