@@ -149,11 +149,10 @@ describe('isWebSearchAvailable', () => {
     vi.stubEnv('VITE_COGNITO_USER_POOL_ID', 'us-east-1_pool')
     vi.stubEnv('VITE_COGNITO_CLIENT_ID', 'client123')
     vi.stubEnv('VITE_ENABLE_WEB_SEARCH', 'true')
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('config.json unavailable')))
+    noConfigJson()
+    await loadFreshConfig()
 
-    const { loadRuntimeConfig, isWebSearchAvailable } = await import('./runtimeConfig')
-    await loadRuntimeConfig()
-
+    const { isWebSearchAvailable } = await import('./runtimeConfig')
     expect(isWebSearchAvailable()).toBe(true)
   })
 
@@ -162,11 +161,10 @@ describe('isWebSearchAvailable', () => {
     // mock-only dev) rebuilt the config without the features block, so the
     // escape hatch never worked in the very environment it exists for.
     vi.stubEnv('VITE_ENABLE_WEB_SEARCH', 'true')
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('config.json unavailable')))
+    noConfigJson()
+    const config = await loadFreshConfig()
 
-    const { loadRuntimeConfig, isWebSearchAvailable } = await import('./runtimeConfig')
-    const config = await loadRuntimeConfig()
-
+    const { isWebSearchAvailable } = await import('./runtimeConfig')
     expect(config.apiEndpoint).toBe('http://localhost:3001')
     expect(isWebSearchAvailable()).toBe(true)
   })

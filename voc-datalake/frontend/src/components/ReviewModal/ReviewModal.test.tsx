@@ -160,6 +160,13 @@ describe('ReviewModal — stacking', () => {
 })
 
 describe('ReviewModal — the Radar variant', () => {
+  /** Open the Acme review and wait for its text: the dialog it is shown in. */
+  const loadedRadarDialog = async () => {
+    renderAt('/radar?review=acme-r01&reviewBrand=acme')
+    const dialog = await screen.findByRole('dialog', { name: 'Radar review details' })
+    await within(dialog).findByText('Waited a week for support.')
+    return dialog
+  }
   it('reads the single-review route and titles it "<brand> review" with the Radar badge', async () => {
     renderAt('/radar?review=acme-r01&reviewBrand=acme')
     const dialog = await screen.findByRole('dialog', { name: 'Radar review details' })
@@ -178,9 +185,7 @@ describe('ReviewModal — the Radar variant', () => {
   })
 
   it('hides edits, similar items, tag chips and the full-page link', async () => {
-    renderAt('/radar?review=acme-r01&reviewBrand=acme')
-    const dialog = await screen.findByRole('dialog', { name: 'Radar review details' })
-    await within(dialog).findByText('Waited a week for support.')
+    const dialog = await loadedRadarDialog()
     expect(within(dialog).queryByText('Similar Feedback')).not.toBeInTheDocument()
     expect(within(dialog).queryByText('Tags & Filters')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('link', { name: 'Open full page' })).not.toBeInTheDocument()
@@ -222,9 +227,7 @@ describe('ReviewModal — the Radar variant', () => {
   })
 
   it('hides the rating row when the review has no rating', async () => {
-    renderAt('/radar?review=acme-r01&reviewBrand=acme')
-    const dialog = await screen.findByRole('dialog', { name: 'Radar review details' })
-    await within(dialog).findByText('Waited a week for support.')
+    const dialog = await loadedRadarDialog()
     expect(within(dialog).queryByText('Rating:')).not.toBeInTheDocument()
   })
 

@@ -73,6 +73,19 @@ function renderInDataRouter(props: Parameters<typeof Editor>[0]) {
 const dialog = () => screen.getByRole('dialog', { name: 'Unsaved changes' })
 const queryDialog = () => screen.queryByRole('dialog', { name: 'Unsaved changes' })
 
+/** Type `text` into the editor's Name field, then follow the link named `link`. */
+async function typeAndFollow(user: GuardUserSession, text: string, link = 'Elsewhere') {
+  await user.type(screen.getByLabelText('Name'), text)
+  await user.click(screen.getByRole('link', { name: link }))
+}
+
+/** Mount the editor, make it dirty with `text` and try to leave for `/elsewhere`. */
+async function renderDirtyAndLeave(props: Parameters<typeof Editor>[0], text = 'draft') {
+  const rendered = renderInDataRouter(props)
+  await typeAndFollow(rendered.user, text)
+  return rendered
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -86,9 +99,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
   })
 
   it('opens one named dialog with Save, Discard and Cancel when a dirty editor navigates', async () => {
-    const { user } = renderInDataRouter({ onSave: vi.fn() })
-    await user.type(screen.getByLabelText('Name'), 'x')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    await renderDirtyAndLeave({ onSave: vi.fn() }, 'x')
     expect(dialog()).toBeInTheDocument()
     for (const name of ['Save', 'Discard', 'Cancel']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     // Focus starts on the safe choice.
@@ -98,9 +109,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
 
   it('Cancel stays on the page with the edits intact', async () => {
     const onSave = vi.fn()
-    const { user } = renderInDataRouter({ onSave })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    const { user } = await renderDirtyAndLeave({ onSave })
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(queryDialog()).not.toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent('/editor')
@@ -109,9 +118,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
   })
 
   it('Escape is Cancel', async () => {
-    const { user } = renderInDataRouter({ onSave: vi.fn() })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    const { user } = await renderDirtyAndLeave({ onSave: vi.fn() })
     await user.keyboard('{Escape}')
     expect(queryDialog()).not.toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('draft')
@@ -120,9 +127,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
   it('Discard throws the edits away and navigates without saving', async () => {
     const onSave = vi.fn()
     const onDiscard = vi.fn()
-    const { user } = renderInDataRouter({ onSave, onDiscard })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    const { user } = await renderDirtyAndLeave({ onSave, onDiscard })
     await user.click(screen.getByRole('button', { name: 'Discard' }))
     expect(await screen.findByText('Elsewhere page')).toBeInTheDocument()
     expect(onDiscard).toHaveBeenCalledTimes(1)
@@ -131,9 +136,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
 
   it('Save runs the editor save and navigates once it succeeds', async () => {
     const onSave = vi.fn().mockResolvedValue(true)
-    const { user } = renderInDataRouter({ onSave })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    const { user } = await renderDirtyAndLeave({ onSave })
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Elsewhere page')).toBeInTheDocument()
     expect(onSave).toHaveBeenCalledWith('draft')
@@ -144,9 +147,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
     ['rejects', () => Promise.reject(new Error('500'))],
   ])('Save that %s stays put, says so, and keeps the dialog open', async (_label, impl) => {
     const onSave = vi.fn(impl)
-    const { user } = renderInDataRouter({ onSave })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    const { user } = await renderDirtyAndLeave({ onSave })
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(/could not save/i)
     expect(screen.queryByText('Elsewhere page')).not.toBeInTheDocument()
@@ -156,17 +157,14 @@ describe('useUnsavedChangesGuard — route changes', () => {
   })
 
   it('disables Save when the draft cannot be saved, leaving Discard and Cancel', async () => {
-    const { user } = renderInDataRouter({ onSave: vi.fn(), options: { canSave: false } })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    await renderDirtyAndLeave({ onSave: vi.fn(), options: { canSave: false } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
   })
 
   it('blocks a query-only change (?tab=) by default', async () => {
     const { user } = renderInDataRouter({ onSave: vi.fn() })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Tab B' }))
+    await typeAndFollow(user, 'draft', 'Tab B')
     expect(dialog()).toBeInTheDocument()
   })
 
@@ -175,8 +173,7 @@ describe('useUnsavedChangesGuard — route changes', () => {
       onSave: vi.fn(),
       options: { shouldBlock: (current, next) => current.pathname !== next.pathname },
     })
-    await user.type(screen.getByLabelText('Name'), 'draft')
-    await user.click(screen.getByRole('link', { name: 'Tab B' }))
+    await typeAndFollow(user, 'draft', 'Tab B')
     expect(queryDialog()).not.toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent('/editor?tab=b')
     await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
@@ -195,8 +192,7 @@ describe('useUnsavedChangesGuard — two editors on one page', () => {
   // below a dirty one used to take it, so leaving with unsaved edits went through unasked.
   it('a clean editor mounted after a dirty one does not take its route guard', async () => {
     const { router, user } = renderEditorRoute(<><Editor onSave={vi.fn()} /><CleanEditor /></>)
-    await user.type(screen.getByLabelText('Name'), 'x')
-    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+    await typeAndFollow(user, 'x')
     expect(dialog()).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/editor')
     expect(screen.queryByText('Elsewhere page')).not.toBeInTheDocument()
