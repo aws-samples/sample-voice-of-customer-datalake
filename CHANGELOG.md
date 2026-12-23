@@ -71,12 +71,18 @@ credit for the 7.09.01 fix.
   memory use from crafted CMap entries) and adds the later limits on `/ToUnicode` CMaps, ASCII85, embedded files,
   indexed colour tables and named destinations. It is still pinned exactly.
 - The frontend's dev tree has no npm audit finding left. Removing `i18next-parser` removes `cheerio` and with it
-  `domutils`, `css-what`, `css-select`, `htmlparser2` and `parse5` (alerts #234, #238, #241, #242, and the newer `parse5` and `domutils` advisories `npm audit` reported). The three npm `overrides` that existed only for that parser (`i18next-parser` → app `i18next`, and
-  `quick-temp` / `broccoli-plugin` → rimraf 6) are gone. `scripts/dependency-overrides.test.mjs` now fails if any
-  of those packages is installed again, and checks that `i18next-cli` uses the app's `i18next`.
+  `domutils`, `css-what`, `css-select`, `htmlparser2` and `parse5` (alerts #234, #238, #241, #242, and the newer
+  `parse5` and `domutils` advisories `npm audit` reported). The three npm `overrides` that existed only for that
+  parser (`i18next-parser` → app `i18next`, and `quick-temp` / `broccoli-plugin` → rimraf 6) are gone.
+  `scripts/dependency-overrides.test.mjs` now fails if any of those packages is installed again, and checks that
+  `i18next-cli` uses the app's `i18next`.
 - `aws-cdk-lib` 2.279.0 bundles `minimatch` 11.0.12, which closes alert #232 (GHSA-3924-r96c-gp9w, low).
 
 ### Upgrade notes
+
+- The operator scripts read stack outputs through one helper (`voc-datalake/scripts/operator_common.py`). The
+  retention scripts (`scripts/retention/*`) and the MCP-token backfill now stop with "has no … output" when the output
+  exists but is empty, as the memory backfill already did; before, they went on with an empty value.
 
 - Run `npm ci` in each package directory. In `voc-datalake/`, refresh the venv with
   `pip install -r requirements-dev.txt` plus the four `lambda/layers/*/requirements.txt`. The layers' new pins are

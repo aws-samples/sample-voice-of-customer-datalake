@@ -26,8 +26,7 @@ export default {
     removeUnusedKeys: false,
     // Code comments name example keys (`'common:breadcrumbs.x'`); the previous extractor never read them.
     extractFromComments: false,
-    // English gets the key (or the default the code passes) as its value,
-    // every other locale an empty string to translate.
-    defaultValue: (key, _namespace, language, value) => (language === 'en' ? value || key : ''),
+    // English gets the key as its value (as i18next-parser did), every other locale an empty string to translate.
+    defaultValue: (key, _namespace, language) => (language === 'en' ? key : ''),
   },
 }
