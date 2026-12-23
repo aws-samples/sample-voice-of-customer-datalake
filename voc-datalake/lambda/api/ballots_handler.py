@@ -140,7 +140,7 @@ from shared.prioritization_keys import (
 from shared.project_writes import is_project_tombstone
 from shared.request_body import json_object_body, validated_text
 from shared.row_ids import is_clampable_number, validated_row_id
-from shared.tables import get_aggregates_table, get_projects_table
+from shared.tables import configured_table, get_aggregates_table, get_projects_table
 from shared.voting_session_close import (  # the session keys, declared once for both bundles
     SESSION_SK_PREFIX,
     STATUS_CLOSED,
@@ -402,10 +402,7 @@ def _refusal(reason: str, message: str | None = None) -> Response:
 
 
 def _table():
-    table = get_aggregates_table()
-    if not table:
-        raise ConfigurationError('Aggregates table not configured')
-    return table
+    return configured_table(get_aggregates_table(), 'Aggregates')
 
 
 def _now() -> datetime:

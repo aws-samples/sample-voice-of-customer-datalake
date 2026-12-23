@@ -144,7 +144,7 @@ class TestLambdaHandlerSecretCache:
     @patch("_shared.base_ingestor.get_dynamodb_resource")
     @patch("_shared.base_ingestor.get_s3_client", new=MagicMock())
     @patch("_shared.base_ingestor.get_sqs_client", new=MagicMock())
-    @patch("_shared.base_ingestor.get_secret")
+    @patch("_shared.plugin_secrets.get_secret")
     @patch("_shared.base_ingestor.clear_secret_cache")
     def test_manual_construction_clears_cache_before_config_read(
         self, mock_clear, mock_get_secret, mock_dynamo

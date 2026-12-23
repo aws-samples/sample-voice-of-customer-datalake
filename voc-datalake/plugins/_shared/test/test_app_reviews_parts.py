@@ -159,7 +159,7 @@ def _invocation(
     """One Lambda invocation's patches; yields the `start_next_part` mock."""
     with (
         offline_ingestor_construction(),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(frequency_minutes="60")),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(frequency_minutes="60")),
         patch("_shared.base_ingestor.emit_audit_event"),
         patch.object(parts, "start_next_part", side_effect=start_part or runtime.queued.append) as start,
         patch.object(_Ingestor, "fake_runtime", runtime, create=True),

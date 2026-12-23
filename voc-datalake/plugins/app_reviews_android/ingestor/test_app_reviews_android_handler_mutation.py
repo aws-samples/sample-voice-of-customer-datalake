@@ -67,7 +67,7 @@ def android() -> ModuleType:
 def _build(android: ModuleType, secret: dict[str, str] | None = None, execution_id: str | None = None):
     with (
         offline_ingestor_construction(),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**(secret or {}))),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**(secret or {}))),
     ):
         return android.AndroidAppReviewsIngestor(execution_id=execution_id)
 

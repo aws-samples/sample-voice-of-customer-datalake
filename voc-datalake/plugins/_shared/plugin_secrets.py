@@ -71,11 +71,53 @@ from collections.abc import Mapping
 # test without importing a base class first.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from shared.aws import clear_secret_cache, get_secret
 from shared.exceptions import ConfigurationError, SecretUnreadableError
 from shared.logging import logger
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, is_valid_plugin_identifier
 
-__all__ = ["filter_plugin_secrets"]
+__all__ = ["load_plugin_secrets"]
+
+# The shared API-credentials secret every plugin Lambda (ingestor and webhook) reads.
+SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
+
+
+def load_plugin_secrets(plugin_id: object) -> dict:
+    """Read the shared secret and return *plugin_id*'s keys, prefix stripped.
+
+    The one read-and-evict wrapper both base classes call from ``_load_secrets``
+    (``BaseIngestor`` and ``BaseWebhook``), so the webhook path cannot keep
+    failing open after the ingestor path was fixed (issue #251). A webhook is the
+    more exposed of the two: its Lambda is reachable from the internet with no
+    Cognito authorizer in front of it.
+
+    An absent SECRETS_ARN stays a warning rather than a raise: that is the
+    env-var-not-wired case, not a namespace mismatch, and no secret is read at
+    all, so there is nothing to over-share. It is also what a plugin invoked
+    outside the CDK-built environment (a local smoke run) hits.
+
+    Raises whatever ``filter_plugin_secrets`` raises.
+    """
+    if not SECRETS_ARN:
+        logger.warning("SECRETS_ARN not configured")
+        return {}
+
+    all_secrets = get_secret(SECRETS_ARN)
+    if not all_secrets:
+        # `get_secret` is lru_cached and swallows EVERY exception into `{}`,
+        # so a throttle or timeout memoizes an empty payload under the ARN.
+        # filter_plugin_secrets refuses to run on it (correctly), but without
+        # this eviction the refusal is permanent: every later invocation in
+        # the warm container re-reads the cached `{}` and raises again with no
+        # further API call. Only a manual "Run now" clears the cache, so a
+        # SCHEDULED plugin would stay wedged for the container's lifetime
+        # after a single transient blip, and a webhook, which has no manual run
+        # at all, until the container recycles while the provider's retries
+        # expire. Evicting here costs one extra read on the next invocation and
+        # makes the failure retry-safe.
+        clear_secret_cache()
+
+    return filter_plugin_secrets(plugin_id, all_secrets)
 
 
 def plugin_secret_prefix(plugin_id: str) -> str:
@@ -104,8 +146,8 @@ def filter_plugin_secrets(plugin_id: object, all_secrets: object) -> dict:
 
     The empty-payload branch is RETRY-SAFE, but only because the caller makes it
     so: `shared.aws.get_secret` is `lru_cache`d and swallows a failed read into
-    `{}`, so both `_load_secrets` callers evict that entry before delegating here
-    (see `BaseIngestor._load_secrets`). Without the eviction, one transient
+    `{}`, so `load_plugin_secrets` evicts that entry before delegating here.
+    Without the eviction, one transient
     Secrets Manager blip would wedge every later invocation in the warm container
     against a cached `{}`, with no further API call.
 

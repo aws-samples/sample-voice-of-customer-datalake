@@ -457,7 +457,9 @@ whole secret, so the namespace is the boundary between plugins:
 - CDK stores each manifest key as `<id>_<key>`. Declare keys by their **bare** name; a key written
   pre-prefixed in the manifest is stored twice-prefixed and never found.
 - `filter_plugin_secrets()` (`_shared/plugin_secrets.py`) returns only the keys that start with
-  `<id>_`, with the prefix removed. Both base classes call it from `__init__`.
+  `<id>_`, with the prefix removed. Both base classes reach it from `__init__` through
+  `_load_secrets()`, which calls the one shared reader `load_plugin_secrets()` in the same module
+  (it reads `SECRETS_ARN` and evicts a cached failed read before filtering).
 - It **fails closed**. A missing or malformed plugin identity, a secret that is not a JSON object,
   or no key under the prefix raises `ConfigurationError`. The error names the plugin and the
   expected prefix, never a value or another plugin's keys. The log line starts with

@@ -153,7 +153,7 @@ from shared.project_writes import (
 )
 from shared.request_body import json_body_value, json_object_body
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN, is_clampable_number, validated_row_id
-from shared.tables import get_aggregates_table, get_jobs_table, get_projects_table
+from shared.tables import configured_table, get_aggregates_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.voting_session_close import close_project_sessions, close_row_sessions
 from shared.warm_init import warm_at_init
@@ -4488,11 +4488,8 @@ def api_patch_prioritization_scores():
 # ============================================
 
 
-def _prioritization_table():
-    table = get_aggregates_table()
-    if not table:
-        raise ConfigurationError('Aggregates table not configured')
-    return table
+def _required_aggregates_table():
+    return configured_table(get_aggregates_table(), 'Aggregates')
 
 
 def _config_payload(config: dict) -> dict:
@@ -4517,7 +4514,7 @@ def api_get_prioritization_config():
     """The workspace's scoring setup (any signed-in user): `{axes, config_version,
     updated_at, updated_by}`; the four built-ins at version 0 when none is stored."""
     try:
-        config = axes_mod.read_config(_prioritization_table())
+        config = axes_mod.read_config(_required_aggregates_table())
     except ApiError:
         raise
     except Exception as e:
@@ -4542,7 +4539,7 @@ def api_put_prioritization_config():
     require_admin(event)
     body = json_object_body(app)
     base_version = axes_mod.validated_base_version(body.get('base_version'))
-    table = _prioritization_table()
+    table = _required_aggregates_table()
     try:
         current = axes_mod.read_config(table, consistent=True)
     except Exception as e:
@@ -4807,13 +4804,6 @@ def _pin_form_for(project_id: str, document_id: str) -> str:
     return prototype_pins.pin_form_id(document_id)
 
 
-def _pins_table():
-    table = get_aggregates_table()
-    if not table:
-        raise ConfigurationError('Aggregates table not configured')
-    return table
-
-
 def _pin_actor() -> tuple[str, str]:
     """(stable actor id, display name) for the calling user or agent."""
     caller = _request_caller()
@@ -4832,7 +4822,7 @@ def _pin_status_change(form_id: str, pin_id: str, status: str, only_from: tuple[
                        extra: dict | None = None) -> dict:
     actor, _ = _pin_actor()
     try:
-        return prototype_pins.set_status(_pins_table(), form_id, _checked_pin_id(pin_id), status,
+        return prototype_pins.set_status(_required_aggregates_table(), form_id, _checked_pin_id(pin_id), status,
                                          actor=actor, only_from=only_from, extra=extra)
     except ClientError as e:
         if is_conditional_check_failure(e):
@@ -4848,7 +4838,7 @@ def list_prototype_pins(project_id: str, document_id: str):
     status = (app.current_event.query_string_parameters or {}).get('status') or None
     if status is not None and status not in prototype_pins.STATUSES:
         raise ValidationError('status must be open, addressed or resolved')
-    pins = prototype_pins.list_pins(_pins_table(), form_id, status)
+    pins = prototype_pins.list_pins(_required_aggregates_table(), form_id, status)
     return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins}
 
 
@@ -4860,7 +4850,7 @@ def reply_to_prototype_pin(project_id: str, document_id: str, pin_id: str):
     actor, name = _pin_actor()
     reply = {'by': actor, 'name': name[:120], 'text': text, 'at': now_iso()}
     try:
-        pin = prototype_pins.append_reply(_pins_table(), form_id, _checked_pin_id(pin_id), reply)
+        pin = prototype_pins.append_reply(_required_aggregates_table(), form_id, _checked_pin_id(pin_id), reply)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConflictError('The pin does not exist or its thread is full') from e

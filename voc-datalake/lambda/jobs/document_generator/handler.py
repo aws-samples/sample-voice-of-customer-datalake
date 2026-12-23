@@ -112,6 +112,7 @@ from shared.prototype_pins import (
     strip_pin_widget,
 )
 from shared.prototypes import prototype_s3_key
+from shared.tables import optional_aggregates_table
 from shared.timestamps import now_iso
 
 # Environment
@@ -367,8 +368,7 @@ NO_PRODUCT_CONTEXT = "(No product context provided.)"
 
 def _aggregates_table():
     """The aggregates table (company context + design system live there), or None."""
-    table_name = os.environ.get('AGGREGATES_TABLE', '')
-    return get_dynamodb_resource().Table(table_name) if table_name else None
+    return optional_aggregates_table(get_dynamodb_resource)
 
 
 def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str) -> str:

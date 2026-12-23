@@ -462,7 +462,7 @@ APPS = (("A", True), ("B", False), ("C", True))
 def _constructed(**secret: str) -> Generator[None]:
     with (
         offline_ingestor_construction(),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**secret)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**secret)),
     ):
         yield
 

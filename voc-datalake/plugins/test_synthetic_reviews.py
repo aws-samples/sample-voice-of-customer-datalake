@@ -24,7 +24,7 @@ def _make_ingestor(secrets: dict):
     with patch('_shared.base_ingestor.get_dynamodb_resource') as mock_dynamo, \
             patch('_shared.base_ingestor.get_s3_client'), \
             patch('_shared.base_ingestor.get_sqs_client'), \
-            patch('_shared.base_ingestor.get_secret', return_value=scoped_secret(**secrets)):
+            patch('_shared.plugin_secrets.get_secret', return_value=scoped_secret(**secrets)):
         mock_dynamo.return_value.Table.return_value = MagicMock()
         from synthetic_reviews.ingestor.handler import SyntheticReviewsIngestor
         yield SyntheticReviewsIngestor()

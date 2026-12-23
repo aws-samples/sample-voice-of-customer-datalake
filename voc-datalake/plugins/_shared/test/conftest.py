@@ -25,7 +25,7 @@ def ingestor_aws():
         patch('_shared.base_ingestor.get_s3_client') as get_s3,
         patch('_shared.base_ingestor.get_sqs_client') as get_sqs,
         patch(
-            '_shared.base_ingestor.get_secret', return_value=scoped_secret()
+            '_shared.plugin_secrets.get_secret', return_value=scoped_secret()
         ) as get_secret,
     ):
         get_dynamo.return_value.Table.return_value = table
@@ -48,7 +48,7 @@ def webhook_aws():
         patch('_shared.base_webhook.get_sqs_client') as get_sqs,
         patch('_shared.base_webhook.get_s3_client'),
         patch(
-            '_shared.base_webhook.get_secret', return_value=scoped_secret()
+            '_shared.plugin_secrets.get_secret', return_value=scoped_secret()
         ) as get_secret,
     ):
         yield SimpleNamespace(sqs=get_sqs.return_value, get_secret=get_secret)

@@ -54,7 +54,7 @@ def offline_ingestor_construction() -> Generator[None]:
         patch("_shared.base_ingestor.get_dynamodb_resource") as mock_dynamo,
         patch("_shared.base_ingestor.get_s3_client"),
         patch("_shared.base_ingestor.get_sqs_client"),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret()),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret()),
     ):
         mock_dynamo.return_value.Table.return_value = MagicMock()
         yield

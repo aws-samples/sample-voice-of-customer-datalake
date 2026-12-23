@@ -70,7 +70,7 @@ def _constructing(configs: str | None = None, **env):
         patch('_shared.base_ingestor.get_dynamodb_resource') as dynamo,
         patch('_shared.base_ingestor.get_s3_client'),
         patch('_shared.base_ingestor.get_sqs_client'),
-        patch('_shared.base_ingestor.get_secret', return_value=secret),
+        patch('_shared.plugin_secrets.get_secret', return_value=secret),
         patch.dict('os.environ', env, clear=False),
     ):
         dynamo.return_value.Table.return_value = MagicMock()

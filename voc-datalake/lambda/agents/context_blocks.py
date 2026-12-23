@@ -7,7 +7,6 @@ degrades the prompt, it never fails a run — and failures log only their type.
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from agents import principal
@@ -16,6 +15,7 @@ from shared.company_context import company_context_block as _company_context_blo
 from shared.company_context import design_system_block as _design_system_block
 from shared.logging import logger
 from shared.prompt_safety import neutralise_tags
+from shared.tables import optional_aggregates_table
 
 DATA_NOTICE = (
     'Text inside <company_context>, <design_system>, <memory>, <reviews>, <artifact>, <prototype_pins>, '
@@ -39,8 +39,7 @@ def _safe(builder: Any) -> str:
 def _aggregates_table() -> Any:
     """The aggregates table (where company context and the design system live), or None when
     the Lambda has no ``AGGREGATES_TABLE`` — the builders answer '' for None."""
-    name = os.environ.get('AGGREGATES_TABLE', '')
-    return get_dynamodb_resource().Table(name) if name else None
+    return optional_aggregates_table(get_dynamodb_resource)
 
 
 def company_context() -> str:

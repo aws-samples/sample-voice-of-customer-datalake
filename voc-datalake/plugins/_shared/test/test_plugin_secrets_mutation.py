@@ -22,6 +22,7 @@ mutation run found what that leaves unseen:
 import importlib.util
 import os
 import sys
+from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -115,7 +116,10 @@ class TestEveryRefusalNamesItsCause:
 
 
 class TestImportPutsThePluginsDirectoryFirst:
-    def test_the_plugins_directory_is_inserted_at_index_zero(self):
+    @staticmethod
+    def _load_fresh(*, front: str | None = None) -> tuple[ModuleType, list[str]]:
+        """Execute the module again, with *front* (if any) first on `sys.path`; answer the module and
+        the `sys.path` its import left behind. `sys.path` is restored either way."""
         spec = importlib.util.spec_from_file_location(
             '_plugin_secrets_import_probe', plugin_secrets.__file__,
         )
@@ -123,9 +127,26 @@ class TestImportPutsThePluginsDirectoryFirst:
         assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         saved = list(sys.path)
-        sys.path.insert(0, 'sentinel-entry')
+        if front is not None:
+            sys.path.insert(0, front)
         try:
             spec.loader.exec_module(module)
-            assert sys.path[:2] == [PLUGINS_DIR, 'sentinel-entry']
+            return module, list(sys.path)
         finally:
             sys.path[:] = saved
+
+    def test_the_plugins_directory_is_inserted_at_index_zero(self):
+        _, path_after = self._load_fresh(front='sentinel-entry')
+        assert path_after[:2] == [PLUGINS_DIR, 'sentinel-entry']
+
+    def test_the_secret_arn_is_read_from_its_own_variable(self):
+        """The ARN both base classes read the secret from (moved here from each of them)."""
+        with patch.dict(os.environ, {'SECRETS_ARN': 'arn:from-env'}):
+            module, _ = self._load_fresh()
+        assert module.SECRETS_ARN == 'arn:from-env'
+
+    def test_the_secret_arn_defaults_to_the_empty_string(self):
+        with patch.dict(os.environ):
+            os.environ.pop('SECRETS_ARN', None)
+            module, _ = self._load_fresh()
+        assert module.SECRETS_ARN == ''
