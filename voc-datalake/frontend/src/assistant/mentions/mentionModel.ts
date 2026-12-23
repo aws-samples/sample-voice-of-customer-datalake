@@ -10,6 +10,7 @@
  */
 import { MENTION_ALL_PERSONAS, MENTION_LIMITS } from '@stream/assistant/contract'
 import type { Mentions } from '@stream/assistant/contract'
+import { documentLabel } from '@stream/assistant/document-label'
 
 export type MentionKind = 'persona' | 'document'
 
@@ -85,13 +86,6 @@ export function findTrigger(text: string, caret: number,
   const atBoundary = start === 0 || /\s/.test(before.charAt(start - 1))
   if (kind === undefined || !atBoundary || /\s/.test(query) || query.length > MAX_QUERY_CHARS) return null
   return { kind, start, query }
-}
-
-/** "Title (v2)": the version is added when the stored title does not carry it already. */
-export function documentLabel({ title, version }: Pick<DocumentSource, 'title' | 'version'>): string {
-  const trimmed = title.trim()
-  const versioned = version !== undefined && !new RegExp(String.raw`\(v${String(version)}\)$`).test(trimmed)
-  return versioned ? `${trimmed} (v${String(version)})` : trimmed
 }
 
 function matches(label: string, query: string): boolean {

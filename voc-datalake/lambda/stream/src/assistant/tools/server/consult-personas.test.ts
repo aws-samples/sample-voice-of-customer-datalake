@@ -6,7 +6,7 @@ import { nth } from '../../../lib/nth-fixtures.js';
 import { buildCatalogue } from '../catalogue.js';
 import type { ToolDeps } from '../deps.js';
 import { converseAnswer, fakeContext, fakeDeps } from '../test-fixtures.js';
-import { documentLabel, normalizeLanguage } from './persona-consult.js';
+import { normalizeLanguage } from './persona-consult.js';
 
 const CONTEXT_ROUTE = 'POST /projects/proj_1/chat-context';
 
@@ -162,16 +162,5 @@ describe('consult_personas', () => {
 describe('normalizeLanguage', () => {
   it.each([['pt-BR', 'pt'], ['KO', 'ko'], ['xx', undefined], [undefined, undefined]])('%s → %s', (input, expected) => {
     expect(normalizeLanguage(input)).toBe(expected);
-  });
-});
-
-describe('documentLabel', () => {
-  it.each([
-    [{ title: 'Plan', version: 3 }, 'Plan (v3)'],
-    [{ title: 'Plan (v3)', version: 3 }, 'Plan (v3)'],
-    [{ title: '  ', version: undefined }, 'Untitled'],
-    [{ title: 'Notes', version: undefined }, 'Notes'],
-  ])('%o → %s', (document, expected) => {
-    expect(documentLabel(document)).toBe(expected);
   });
 });

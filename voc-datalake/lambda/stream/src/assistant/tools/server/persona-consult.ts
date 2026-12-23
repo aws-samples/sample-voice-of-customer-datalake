@@ -15,6 +15,7 @@ import { invocationModelId, usesAdaptiveThinking } from '../../../bedrock/model-
 import { isSupportedLanguage, type SupportedLanguage } from '../../../context/language.js';
 import { buildSinglePersonaPrompt } from '../../../context/persona-prompt.js';
 import { MENTION_LIMITS } from '../../contract.js';
+import { documentLabel } from '../../document-label.js';
 import type { AssistantRunContext } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { clip } from '../format.js';
@@ -48,14 +49,6 @@ export interface PersonaResponse {
 export function normalizeLanguage(value: string | undefined): SupportedLanguage | undefined {
   const base = value?.split('-')[0]?.toLowerCase();
   return isSupportedLanguage(base) ? base : undefined;
-}
-
-/** "Title (v2)": the stored title, with the version added when the title does not carry it yet. */
-export function documentLabel(document: Pick<ChatContextDocument, 'title' | 'version'>): string {
-  const title = (document.title ?? '').trim() || 'Untitled';
-  if (document.version === undefined) return title;
-  const suffix = `(v${String(document.version)})`;
-  return title.endsWith(suffix) ? title : `${title} ${suffix}`;
 }
 
 /** What every persona of one consultation reads besides its own profile. */

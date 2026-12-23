@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  LARGE_ITEM_TOKENS, LIBRARY_TRIGGERS, approximateTokens, atLimit, documentLabel, documentMentionOptions,
+  LARGE_ITEM_TOKENS, LIBRARY_TRIGGERS, approximateTokens, atLimit, documentMentionOptions,
   documentsFull, findTrigger, insertToken, libraryFull, libraryMentionOptions, libraryStart, mentionsForSend,
   personaMentionOptions, tokenOf,
 } from './mentionModel'
@@ -111,16 +111,6 @@ describe('library items', () => {
   it('are the only # off a project page: @ is not a trigger there', () => {
     expect({ hash: findTrigger('see #q3', 7, LIBRARY_TRIGGERS)?.kind, at: findTrigger('ask @Dea', 8, LIBRARY_TRIGGERS) })
       .toStrictEqual({ hash: 'document', at: null })
-  })
-})
-
-describe('documentLabel', () => {
-  it.each([
-    [{ title: 'Plan', version: 3 }, 'Plan (v3)'],
-    [{ title: 'Plan (v3)', version: 3 }, 'Plan (v3)'],
-    [{ title: 'Notes' }, 'Notes'],
-  ])('%o → %s', (document, expected) => {
-    expect(documentLabel(document)).toBe(expected)
   })
 })
 

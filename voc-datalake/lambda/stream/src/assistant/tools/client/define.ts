@@ -19,6 +19,7 @@ import type { AssistantRunContext, ClientToolDefinition, ClientToolValidation } 
 import { isRecord } from '../../../lib/is-record.js';
 import { clip } from '../format.js';
 import { describeIssues, idSchema, toolSpec, type JsonSchemaProperties } from '../spec.js';
+import { MAX_JOB_SOURCES, MAX_SOURCE_ID_CHARS } from './project-job-schemas.js';
 
 const APPROVAL_NOTE = ' Requires the user\u2019s approval: the user sees exactly these arguments in an approval '
   + 'card and nothing changes unless they approve. Never say the change was made unless the tool result has '
@@ -113,10 +114,7 @@ export function presentParts(parts: readonly (string | false)[]): string {
 
 export const idListSchema = (max: number) => z.array(idSchema).max(max);
 
-/** Feedback sources a job reads (`source_platform` values; see docs/assistant-plan-mode.md → "Scoping a job"). */
-const MAX_JOB_SOURCES = 20;
-const MAX_SOURCE_ID_CHARS = 256;
-export const sourceListSchema = z.array(z.string().trim().min(1).max(MAX_SOURCE_ID_CHARS)).max(MAX_JOB_SOURCES);
+/** The model-facing shape of `sourceListSchema` (project-job-schemas.ts). */
 export const SOURCES_PROPERTY: JsonSchemaProperties[string] = {
   type: 'array', items: { type: 'string', maxLength: MAX_SOURCE_ID_CHARS }, maxItems: MAX_JOB_SOURCES,
   description: 'Only feedback from these sources (source_platform values: an app connector imports as '
