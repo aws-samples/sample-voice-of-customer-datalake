@@ -272,15 +272,21 @@ class TestListUsers:
             {'fallback_owner': True, 'memory_reviewer': False},
             {'fallback_owner': False, 'memory_reviewer': False}]
 
+    @staticmethod
+    def _list_user_a(cognito, api_gateway_event, lambda_context, *, flags: dict, ai_modes: dict):
+        """`GET /users` listing user `a`, with the flag and way-of-working reads patched as given."""
+        cognito.list_users.side_effect = [{'Users': [_listed_user('a')]}]
+        cognito.list_groups.side_effect = [{'Groups': []}]
+        with patch.object(users_handler.user_flags, 'flags_for_subs', **flags), \
+                patch.object(users_handler.ai_mode, 'ai_modes_for_subs', **ai_modes):
+            return _call(api_gateway_event, lambda_context, 'GET', '/users')
+
     @pytest.mark.parametrize('error', [_client_error(), BotoCoreError()])
     @pytest.mark.usefixtures('aggregates')
     def test_unreadable_flags_degrade_with_a_warning(
             self, cognito, log, error, api_gateway_event, lambda_context):
-        cognito.list_users.side_effect = [{'Users': [_listed_user('a')]}]
-        cognito.list_groups.side_effect = [{'Groups': []}]
-        with patch.object(users_handler.user_flags, 'flags_for_subs', side_effect=error), \
-                patch.object(users_handler.ai_mode, 'ai_modes_for_subs', return_value={}):
-            status, body = _call(api_gateway_event, lambda_context, 'GET', '/users')
+        status, body = self._list_user_a(cognito, api_gateway_event, lambda_context,
+                                         flags={'side_effect': error}, ai_modes={'return_value': {}})
 
         assert status == 200
         assert body['users'][0]['flags'] == {'fallback_owner': False, 'memory_reviewer': False}
@@ -290,11 +296,8 @@ class TestListUsers:
     @pytest.mark.usefixtures('aggregates')
     def test_unreadable_ways_of_working_list_everyone_ai_driven_with_a_warning(
             self, cognito, log, error, api_gateway_event, lambda_context):
-        cognito.list_users.side_effect = [{'Users': [_listed_user('a')]}]
-        cognito.list_groups.side_effect = [{'Groups': []}]
-        with patch.object(users_handler.user_flags, 'flags_for_subs', return_value={}), \
-                patch.object(users_handler.ai_mode, 'ai_modes_for_subs', side_effect=error):
-            status, body = _call(api_gateway_event, lambda_context, 'GET', '/users')
+        status, body = self._list_user_a(cognito, api_gateway_event, lambda_context,
+                                         flags={'return_value': {}}, ai_modes={'side_effect': error})
 
         assert status == 200
         assert body['users'][0]['ai_mode'] == {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False}

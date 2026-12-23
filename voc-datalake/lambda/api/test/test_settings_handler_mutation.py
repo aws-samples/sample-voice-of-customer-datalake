@@ -1206,6 +1206,17 @@ LOGO_KEY = 'company-context/design/logo_0123456789ab.png'
 PENDING_KEY = 'company-context/design/logo_abcdef012345.webp'
 
 
+def _assert_the_view_reads_references(route, table, secrets, include_archived: bool, *args, **kwargs) -> None:
+    """``route(*args, **kwargs)`` answers 200 with the design-system view, read with ``include_archived``."""
+    secrets.get_secret_value.return_value = {'SecretString': '{}'}
+    with patch.object(settings_handler.company_context, 'get_design_system',
+                      return_value={'tokens': {}}) as get_design_system:
+        response, payload = route(*args, **kwargs)
+    assert response['statusCode'] == 200
+    get_design_system.assert_called_once_with(table, include_archived=include_archived)
+    assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
+
+
 class TestTheDesignView:
     @pytest.mark.parametrize(('query', 'claims', 'include_archived'), [
         ({'include_archived': 'true'}, None, True),
@@ -1217,13 +1228,8 @@ class TestTheDesignView:
     @pytest.mark.usefixtures('s3')
     def test_archived_references_are_included_only_for_an_admin_asking_true(
             self, route, table, secrets, query, claims, include_archived):
-        secrets.get_secret_value.return_value = {'SecretString': '{}'}
-        with patch.object(settings_handler.company_context, 'get_design_system',
-                          return_value={'tokens': {}}) as get_design_system:
-            response, payload = route('GET', '/settings/design-system', query_params=query, claims=claims)
-        assert response['statusCode'] == 200
-        get_design_system.assert_called_once_with(table, include_archived=include_archived)
-        assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
+        _assert_the_view_reads_references(route, table, secrets, include_archived,
+                                          'GET', '/settings/design-system', query_params=query, claims=claims)
 
     def test_the_view_carries_the_signed_logo_url(self, route, table, s3, secrets):
         secrets.get_secret_value.return_value = {'SecretString': '{}'}
@@ -1357,14 +1363,8 @@ class TestTheDesignSystemWrite:
         assert item['updated_by_username'] is None
 
     def test_the_view_after_a_save_never_includes_archived_references(self, route, table, s3, secrets):
-        secrets.get_secret_value.return_value = {'SecretString': '{}'}
-        with patch.object(settings_handler.company_context, 'get_design_system',
-                          return_value={'tokens': {}}) as get_design_system:
-            response, payload = route('PUT', '/settings/design-system',
-                                      {'tokens': {'colors': [], 'typography': []}, 'guidelines': ''})
-        assert response['statusCode'] == 200
-        get_design_system.assert_called_once_with(table, include_archived=False)
-        assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
+        _assert_the_view_reads_references(route, table, secrets, False, 'PUT', '/settings/design-system',
+                                          {'tokens': {'colors': [], 'typography': []}, 'guidelines': ''})
         s3.head_object.assert_not_called()
 
 
