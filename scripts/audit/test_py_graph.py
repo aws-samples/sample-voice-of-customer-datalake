@@ -44,3 +44,30 @@ def test_a_lazy_import_one_bundle_reaches_is_not_followed_by_the_next(tmp_path: 
     assert ('shared.signing', 'sign') in first.alive
     assert 'shared.signing' not in second.loaded
     assert (second.loaded, second.alive) == (alone.loaded, alone.alive)
+
+
+OVERLOADED = '''
+from typing import TypedDict, Unpack, overload
+
+class Labels(TypedDict, total=False):
+    step: str
+
+class Unused(TypedDict, total=False):
+    step: str
+
+@overload
+def call(flag: bool, **labels: Unpack[Labels]) -> int: ...
+
+def call(flag, step='x'):
+    return 1
+'''
+
+
+def test_an_overload_stubs_annotations_keep_what_they_name_alive(tmp_path: Path) -> None:
+    (tmp_path / 'typed.py').write_text(OVERLOADED, encoding='utf-8')
+    (tmp_path / 'handler.py').write_text('from typed import call\n\ndef lambda_handler(event, context):\n    return call(True)\n',
+                                         encoding='utf-8')
+    reach = Graph({'typed': tmp_path / 'typed.py', 'handler': tmp_path / 'handler.py'}, ParseCache()).run(
+        [('handler', 'lambda_handler')])
+    assert ('typed', 'Labels') in reach.alive
+    assert ('typed', 'Unused') not in reach.alive
