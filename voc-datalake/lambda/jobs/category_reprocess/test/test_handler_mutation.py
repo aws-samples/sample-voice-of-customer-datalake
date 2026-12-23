@@ -777,6 +777,13 @@ class TestSparseJobRowsFallBack:
         scan.assert_called_once_with(tables['feedback'], None, ReprocessSlice(), (None, None))
 
 
+def _job_over_items_a_and_b(tables, start_job) -> dict:
+    """A started job over two stored items, `a` and `b`."""
+    for suffix in ('a', 'b'):
+        tables['feedback'].put_item(Item=_item(sk=f'FEEDBACK#{suffix}', feedback_id=suffix))
+    return start_job()
+
+
 @pytest.mark.usefixtures('converse_mock', 'invoke_mock')
 class TestCompletionCeilingAndCancellationAreObservable:
     def test_completion_emits_its_metric_once(self, tables, start_job, worker_context):
@@ -790,9 +797,7 @@ class TestCompletionCeilingAndCancellationAreObservable:
         logger_mock.error.assert_not_called()
 
     def test_the_ceiling_is_logged_and_counted(self, tables, start_job, worker_context):
-        for suffix in ('a', 'b'):
-            tables['feedback'].put_item(Item=_item(sk=f'FEEDBACK#{suffix}', feedback_id=suffix))
-        job = start_job()
+        job = _job_over_items_a_and_b(tables, start_job)
         with patch.object(jobs, 'MAX_REPROCESS_ITEMS', 1), patch.object(handler, 'metrics') as metrics_mock, \
                 patch.object(handler, 'logger') as logger_mock:
             result = run_job({'job_id': job['sk']}, worker_context)
@@ -816,9 +821,7 @@ class TestCompletionCeilingAndCancellationAreObservable:
         assert ('stopped_at_ceiling' in result) is (items > ceiling)
 
     def test_a_lost_page_checkpoint_is_logged_with_the_job_id(self, tables, start_job, worker_context, invoke_mock):
-        for suffix in ('a', 'b'):
-            tables['feedback'].put_item(Item=_item(sk=f'FEEDBACK#{suffix}', feedback_id=suffix))
-        job = start_job()
+        job = _job_over_items_a_and_b(tables, start_job)
         with patch.object(handler, 'PAGE_SIZE', 1), patch.object(jobs, 'checkpoint', return_value=None), \
                 patch.object(handler, 'logger') as logger_mock:
             assert run_job({'job_id': job['sk']}, worker_context) == {'status': 'cancelled'}

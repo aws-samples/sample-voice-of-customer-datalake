@@ -19,10 +19,6 @@ def _kept_version(aws, source: str, feedback_id: str, name: str = '20260101T0000
     return key
 
 
-def _job(aws, field: str, value: str, source: str | None = None) -> dict:
-    return queue_erasure_job(aws, JOB_ID, field, value, source, legal_basis=BASIS)
-
-
 def _versions(aws) -> set[str]:
     page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix='silver/')
     return {entry['Key'] for entry in [*page.get('Versions', []), *page.get('DeleteMarkers', [])]}
@@ -36,7 +32,7 @@ def test_an_erased_item_takes_every_kept_version_with_it(aws, worker_context):
     _kept_version(aws, 'web', 'f1', '20260102T000000000000Z-1a1b1c1d')
     other = _kept_version(aws, 'web', 'f2')
 
-    handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
+    handler.handle_event(queue_erasure_job(aws, JOB_ID, 'author', 'Jane', legal_basis=BASIS), worker_context)
 
     assert _versions(aws) == {other}
 
@@ -58,7 +54,7 @@ def test_a_whole_source_erasure_sweeps_silver_of_that_source_only(aws, worker_co
     orphan = _kept_version(aws, 'web', 'gone-already')
     kept_elsewhere = _kept_version(aws, 'web_shop', 'f9')
 
-    handler.handle_event(_job(aws, 'source', 'web', source='web'), worker_context)
+    handler.handle_event(queue_erasure_job(aws, JOB_ID, 'source', 'web', 'web', legal_basis=BASIS), worker_context)
 
     assert orphan not in _versions(aws)
     assert _versions(aws) == {kept_elsewhere}

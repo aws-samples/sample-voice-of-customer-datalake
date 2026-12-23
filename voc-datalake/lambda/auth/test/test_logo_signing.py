@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -30,16 +32,24 @@ def rsa_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-@pytest.fixture
-def signing(monkeypatch, rsa_key):
-    """A signing secret in (moto) Secrets Manager and the two env vars the trigger gets."""
+@contextmanager
+def _signing_secret(monkeypatch, private_key) -> Iterator[None]:
+    """``private_key`` as the signing secret in (moto) Secrets Manager, the two env vars the trigger gets
+    set, and the module's caches empty."""
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
     monkeypatch.setattr(logo_signing, '_secrets', None)
     with mock_aws():
         arn = boto3.client('secretsmanager', region_name='us-east-1').create_secret(
-            Name='cdn-signing', SecretString=json.dumps({'privateKeyPem': _pem(rsa_key)}))['ARN']
+            Name='cdn-signing', SecretString=json.dumps({'privateKeyPem': _pem(private_key)}))['ARN']
         monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', arn)
         monkeypatch.setenv('CDN_SIGNING_KEY_PAIR_ID', 'K2EXAMPLE')
+        yield
+
+
+@pytest.fixture
+def signing(monkeypatch, rsa_key):
+    """A signing secret in (moto) Secrets Manager and the two env vars the trigger gets."""
+    with _signing_secret(monkeypatch, rsa_key):
         yield rsa_key
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
     monkeypatch.setattr(logo_signing, '_secrets', None)
@@ -121,15 +131,7 @@ def test_fails_closed_when_the_secret_cannot_be_read(monkeypatch):
 
 
 def test_fails_closed_for_a_key_that_is_not_rsa(monkeypatch):
-    monkeypatch.setattr(logo_signing, '_signer_cache', [])
-    monkeypatch.setattr(logo_signing, '_secrets', None)
-    with mock_aws():
-        arn = boto3.client('secretsmanager', region_name='us-east-1').create_secret(
-            Name='cdn-signing',
-            SecretString=json.dumps({'privateKeyPem': _pem(ec.generate_private_key(ec.SECP256R1()))}),
-        )['ARN']
-        monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', arn)
-        monkeypatch.setenv('CDN_SIGNING_KEY_PAIR_ID', 'K2EXAMPLE')
+    with _signing_secret(monkeypatch, ec.generate_private_key(ec.SECP256R1())):
         assert logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW) is None
 
 

@@ -30,6 +30,7 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.batch import batch_lambda_handler
 from shared.converse import BedrockThrottlingError
 from shared.idempotency import ThreadSafeDynamoDBPersistenceLayer, get_idempotency_config
+from shared.test.moto_tables import create_idempotency_table
 
 # Fake latencies, scaled down ~10x from production (Comprehend detect ≈ sentiment
 # ≈ 0.1 s, Translate skipped for English, the model ≈ 2.2 s).
@@ -225,11 +226,7 @@ class TestPartialBatchSemanticsUnderConcurrency:
 def idempotency_store():
     """The processor's real idempotency path over a moto table."""
     with mock_aws():
-        boto3.client('dynamodb').create_table(
-            TableName='idem', BillingMode='PAY_PER_REQUEST',
-            KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
-            AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}],
-        )
+        create_idempotency_table('idem', boto3.client('dynamodb'))
         layer = ThreadSafeDynamoDBPersistenceLayer(table_name='idem')
         config = get_idempotency_config(expires_after_seconds=3600, use_local_cache=True, local_cache_max_items=256)
         with patch('processor.handler.persistence_layer', layer), \

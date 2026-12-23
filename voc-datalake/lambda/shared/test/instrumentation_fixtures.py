@@ -8,9 +8,12 @@ its routes.
 """
 from __future__ import annotations
 
+import importlib
 import os
 from collections.abc import Callable
 from types import ModuleType
+from typing import Any
+from unittest.mock import patch
 
 TRACER_SOURCE = os.path.join('tracing', 'tracer.py')
 
@@ -35,6 +38,23 @@ def assert_handler_wrapped(module: ModuleType) -> None:
     wrapped = vars(module.lambda_handler).get('__wrapped__')
     if wrapped is None or wrapped.__qualname__ != 'lambda_handler':
         raise AssertionError(f'{module.__name__}.lambda_handler is not wrapped by its decorator')
+
+
+def assert_reload_registers_the_handler_with_the_tracer(handler: ModuleType, tracer: Any) -> None:
+    """Re-importing ``handler`` hands ``lambda_handler`` to ``tracer.capture_lambda_handler`` exactly once,
+    and the tracer's result sits directly under the logger (outermost) on the exported handler.
+    ``handler`` is re-imported once more afterwards, unpatched."""
+    try:
+        with patch.object(tracer, 'capture_lambda_handler', side_effect=lambda f: f) as capture:
+            importlib.reload(handler)
+        (wrapped,), _ = capture.call_args
+        if capture.call_count != 1 or wrapped.__name__ != 'lambda_handler':
+            raise AssertionError(f'capture_lambda_handler got {capture.call_args_list}')
+        # The tracer sits between the logger (outermost) and the metrics flush.
+        if vars(handler.lambda_handler)['__wrapped__'] is not wrapped:
+            raise AssertionError('the tracer is not directly under the logger')
+    finally:
+        importlib.reload(handler)
 
 
 

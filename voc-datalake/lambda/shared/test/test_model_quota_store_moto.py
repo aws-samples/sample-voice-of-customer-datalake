@@ -12,7 +12,6 @@ from decimal import Decimal
 from typing import Any
 from unittest.mock import MagicMock
 
-import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
@@ -21,6 +20,7 @@ from shared import model_capacity, model_quota_store
 from shared.aws import is_action_event
 from shared.model_config import ALLOWED_MODELS
 from shared.test.model_capacity_fixtures import GLOBAL
+from shared.test.moto_tables import create_pk_sk_table
 
 # How long the slow stand-in's every call takes. The `timing` tests prove no call was made by answering in
 # less than one call; 1 s keeps that margin on a shared, loaded CI runner (0.25 s measured 0.33 s there).
@@ -73,12 +73,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     # inline, whatever another test left in the env.
     monkeypatch.delenv('ASSIST_WORKER_FUNCTION', raising=False)
     with mock_aws():
-        resource = boto3.resource('dynamodb', region_name='us-east-1')
-        created = resource.create_table(
-            TableName='aggregates', BillingMode='PAY_PER_REQUEST',
-            KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-            AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'}, {'AttributeName': 'sk', 'AttributeType': 'S'}],
-        )
+        created = create_pk_sk_table('aggregates')
         monkeypatch.setattr(model_quota_store, '_table', lambda: created)
         model_capacity.clear_quota_cache()
         yield created

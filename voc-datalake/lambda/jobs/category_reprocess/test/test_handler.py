@@ -1,5 +1,7 @@
 """Tests for the category reprocess worker (jobs/category_reprocess/handler.py)."""
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -11,6 +13,20 @@ from jobs.category_reprocess.handler import (
 )
 from shared import reprocess_jobs as jobs
 from shared.converse import BedrockThrottlingError
+
+
+@contextmanager
+def german_review_nlp(sentiment_scores: dict) -> Iterator[tuple[MagicMock, MagicMock]]:
+    """Comprehend reading every review as negative German (with ``sentiment_scores``) and Translate
+    answering 'Parcel was late'; yields ``(comprehend, translate)``."""
+    comprehend = MagicMock()
+    comprehend.detect_dominant_language.return_value = {'Languages': [{'LanguageCode': 'de'}]}
+    comprehend.detect_sentiment.return_value = {'Sentiment': 'NEGATIVE', 'SentimentScore': sentiment_scores}
+    translate = MagicMock()
+    translate.translate_text.return_value = {'TranslatedText': 'Parcel was late'}
+    with patch('jobs.category_reprocess.handler._comprehend_client', return_value=comprehend), \
+         patch('jobs.category_reprocess.handler._translate_client', return_value=translate):
+        yield comprehend, translate
 
 
 def feedback_item(feedback_id: str, **overrides) -> dict:
@@ -135,6 +151,13 @@ class TestProcessedMode:
         _assert_untouched_and_counted_failed(tables, job['sk'])
 
 
+def _assert_the_worker_did_nothing(tables, job, worker_context, converse_mock) -> None:
+    """The run answers `not_active`, calls no model, and item `a` keeps its category."""
+    assert run_job({'job_id': job['sk']}, worker_context)['status'] == 'not_active'
+    converse_mock.assert_not_called()
+    assert _all_items(tables['feedback'])['a']['category'] == 'billing'
+
+
 @pytest.mark.usefixtures('converse_mock')
 class TestHandOverAndCancel:
     def test_hands_over_with_cursor_when_time_runs_low(self, tables, start_job, worker_context, invoke_mock):
@@ -190,18 +213,14 @@ class TestHandOverAndCancel:
         tables['feedback'].put_item(Item=feedback_item('a'))
         job = start_job()
         jobs.cancel_job(tables['aggregates'], job['sk'])
-        assert run_job({'job_id': job['sk']}, worker_context)['status'] == 'not_active'
-        converse_mock.assert_not_called()
-        assert _all_items(tables['feedback'])['a']['category'] == 'billing'
+        _assert_the_worker_did_nothing(tables, job, worker_context, converse_mock)
 
     def test_duplicate_delivery_does_no_work(self, tables, start_job, worker_context, converse_mock):
         tables['feedback'].put_item(Item=feedback_item('a'))
         job = start_job()
         # The first delivery claims the job and stops mid-run (simulated by a claim).
         assert jobs.claim_job(tables['aggregates'], job['sk'], 'owner') is not None
-        assert run_job({'job_id': job['sk']}, worker_context)['status'] == 'not_active'
-        converse_mock.assert_not_called()
-        assert _all_items(tables['feedback'])['a']['category'] == 'billing'
+        _assert_the_worker_did_nothing(tables, job, worker_context, converse_mock)
 
     def test_superseded_worker_exits_at_its_checkpoint(self, tables, start_job, worker_context, invoke_mock):
         for index in range(2):
@@ -255,16 +274,8 @@ class TestHandOverAndCancel:
 class TestRawMode:
     @pytest.fixture
     def aws_nlp(self):
-        comprehend = MagicMock()
-        comprehend.detect_dominant_language.return_value = {'Languages': [{'LanguageCode': 'de'}]}
-        comprehend.detect_sentiment.return_value = {
-            'Sentiment': 'NEGATIVE', 'SentimentScore': {'Positive': 0.1, 'Negative': 0.8},
-        }
-        translate = MagicMock()
-        translate.translate_text.return_value = {'TranslatedText': 'Parcel was late'}
-        with patch('jobs.category_reprocess.handler._comprehend_client', return_value=comprehend), \
-             patch('jobs.category_reprocess.handler._translate_client', return_value=translate):
-            yield comprehend, translate
+        with german_review_nlp({'Positive': 0.1, 'Negative': 0.8}) as clients:
+            yield clients
 
     def test_full_enrichment_updates_in_place(self, tables, start_job, worker_context, aws_nlp):
         _, translate = aws_nlp

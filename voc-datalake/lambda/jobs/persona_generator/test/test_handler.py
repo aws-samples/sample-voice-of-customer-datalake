@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from api.test.persona_fakes import FakePersonaModel
+from shared.test.emf_fixtures import emf_metric_names
 
 
 class TestPersonaGeneratorHandler:
@@ -79,23 +80,6 @@ class TestAvatarMetricsActuallyReachCloudWatch:
         yield
         metrics.clear_metrics()
 
-    @staticmethod
-    def _flushed_metric_names(captured_stdout: str) -> set[str]:
-        """Metric names in the EMF documents the handler printed."""
-        import json
-
-        names = set()
-        for line in captured_stdout.splitlines():
-            if not line.startswith('{'):
-                continue
-            try:
-                doc = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            for family in doc.get('_aws', {}).get('CloudWatchMetrics', []):
-                names.update(m['Name'] for m in family.get('Metrics', []))
-        return names
-
     @pytest.mark.usefixtures("mock_jobs_table")
     def test_a_metric_added_during_the_job_is_flushed_as_emf(
         self, mock_generate_personas, persona_generation_event,
@@ -112,7 +96,7 @@ class TestAvatarMetricsActuallyReachCloudWatch:
 
         lambda_handler(persona_generation_event, lambda_context)
 
-        names = self._flushed_metric_names(capsys.readouterr().out)
+        names = emf_metric_names(capsys.readouterr().out)
         assert 'AvatarGenerationFailed' in names, (
             'the avatar counter never reached the EMF output — nothing flushed the '
             f'metrics store on this handler (saw: {sorted(names)})'
@@ -131,7 +115,7 @@ class TestAvatarMetricsActuallyReachCloudWatch:
 
         lambda_handler(persona_generation_event, lambda_context)
 
-        assert 'AvatarGenerationFailed' not in self._flushed_metric_names(
+        assert 'AvatarGenerationFailed' not in emf_metric_names(
             capsys.readouterr().out
         )
 

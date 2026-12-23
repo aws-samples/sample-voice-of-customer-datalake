@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, tzinfo
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-import boto3
 import pytest
 
 from briefing import handler, providers, radar_cards, writer
@@ -16,6 +15,7 @@ from shared import briefing_store as store
 from shared.brief_cards import BriefContext
 from shared.briefing_requests import build_message
 from shared.category_access import UNRESTRICTED, CategoryScope
+from shared.test.moto_tables import create_pk_sk_table
 
 SHIPPING_ONLY = CategoryScope(all=False, categories=frozenset({'shipping'}))
 NO_RIVAL_SOURCE = CategoryScope(all=True, source_deny=frozenset({'radar_rival'}))
@@ -29,13 +29,7 @@ def _day(days_ago: int) -> str:
 
 @pytest.fixture
 def radar(world):
-    resource = boto3.resource('dynamodb', region_name='us-east-1')
-    table = resource.create_table(
-        TableName='test-radar', BillingMode='PAY_PER_REQUEST',
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                              {'AttributeName': 'sk', 'AttributeType': 'S'}],
-    )
+    table = create_pk_sk_table('test-radar')
     world.tables.aggregates.put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': PROFILES})
     return table
 
@@ -105,11 +99,16 @@ class TestReleases:
         assert radar_cards.radar_cards(_ctx(world, radar, NO_RIVAL_SOURCE)) == []
 
 
+def _negative_share_rise_on_billing(radar) -> None:
+    """No negative reviews in the week before last, half negative this week, one billing complaint."""
+    _reviews(radar, range(7, 14), total=2, negative=0)
+    _reviews(radar, range(7), total=2, negative=1)
+    _complaint(radar, 'r1', 'billing')
+
+
 class TestComplaints:
     def test_a_clear_rise_in_negative_share_names_the_counts_and_top_theme(self, world, radar):
-        _reviews(radar, range(7, 14), total=2, negative=0)
-        _reviews(radar, range(7), total=2, negative=1)
-        _complaint(radar, 'r1', 'billing')
+        _negative_share_rise_on_billing(radar)
         [card] = radar_cards.complaint_cards(_ctx(world, radar))
         assert (card.severity, card.facts['negative_pct'], card.facts['previous_negative_pct']) == ('warn', 50, 0)
         assert (card.facts['reviews'], card.facts['negative'], card.facts['top_complaint']['category']) == (
@@ -122,9 +121,7 @@ class TestComplaints:
         assert radar_cards.complaint_cards(_ctx(world, radar)) == []
 
     def test_a_hidden_category_is_never_the_top_theme(self, world, radar):
-        _reviews(radar, range(7, 14), total=2, negative=0)
-        _reviews(radar, range(7), total=2, negative=1)
-        _complaint(radar, 'r1', 'billing')
+        _negative_share_rise_on_billing(radar)
         [card] = radar_cards.complaint_cards(_ctx(world, radar, SHIPPING_ONLY))
         assert 'billing' not in str(card.to_item())
 

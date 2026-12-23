@@ -240,17 +240,20 @@ class TestNeedsExtractionEdges:
 # ============================================
 
 class TestSendBatchReportsExactlyWhatSqsAccepted:
-    def _sqs(self, response: dict) -> MagicMock:
+    @staticmethod
+    def _send(monkeypatch, response: dict, messages: list[dict]) -> tuple[set[int], MagicMock, MagicMock]:
+        """``_send_batch(messages)`` against an SQS answering ``response``: (accepted, sqs, logger.warning)."""
         sqs = MagicMock()
         sqs.send_message_batch.return_value = response
-        return sqs
-
-    def test_entries_are_indexed_and_all_accepted_without_failures(self, monkeypatch):
-        sqs = self._sqs({'Successful': []})
         monkeypatch.setattr(scanner, 'get_sqs_client', lambda: sqs)
         monkeypatch.setattr(scanner, 'MEMORY_QUEUE_URL', 'https://sqs.test/q')
         with patch.object(logger, 'warning') as warning:
-            accepted = scanner._send_batch([{'kind': 'session', 'session_id': 'a'}, {'kind': 'session', 'session_id': 'b'}])
+            accepted = scanner._send_batch(messages)
+        return accepted, sqs, warning
+
+    def test_entries_are_indexed_and_all_accepted_without_failures(self, monkeypatch):
+        accepted, sqs, warning = self._send(monkeypatch, {'Successful': []},
+                                            [{'kind': 'session', 'session_id': 'a'}, {'kind': 'session', 'session_id': 'b'}])
         assert accepted == {0, 1}
         sqs.send_message_batch.assert_called_once_with(QueueUrl='https://sqs.test/q', Entries=[
             {'Id': '0', 'MessageBody': '{"kind": "session", "session_id": "a"}'},
@@ -259,11 +262,9 @@ class TestSendBatchReportsExactlyWhatSqsAccepted:
         warning.assert_not_called()
 
     def test_failed_ids_are_removed_and_counted_in_the_warning(self, monkeypatch):
-        sqs = self._sqs({'Failed': [{'Id': '1', 'Code': 'x'}, {'Code': 'no-id'}, {'Id': ''}, {'Id': 'abc'}]})
-        monkeypatch.setattr(scanner, 'get_sqs_client', lambda: sqs)
-        monkeypatch.setattr(scanner, 'MEMORY_QUEUE_URL', 'https://sqs.test/q')
-        with patch.object(logger, 'warning') as warning:
-            accepted = scanner._send_batch([{'n': 0}, {'n': 1}, {'n': 2}])
+        accepted, _, warning = self._send(
+            monkeypatch, {'Failed': [{'Id': '1', 'Code': 'x'}, {'Code': 'no-id'}, {'Id': ''}, {'Id': 'abc'}]},
+            [{'n': 0}, {'n': 1}, {'n': 2}])
         assert accepted == {0, 2}
         warning.assert_called_once_with('Some memory messages were not accepted by SQS', extra={'failed': 1})
 

@@ -6,6 +6,7 @@ import pytest
 from moto import mock_aws
 
 from processor import handler
+from processor.test.process_fixtures import stubbed_enrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.radar_routing import BrandLabels, RadarBrandListUnavailableError, UnknownRadarBrandError
 from shared.radar_store import counter_pk, is_stored, radar_day
@@ -40,11 +41,7 @@ def radar_table():
              patch.object(handler, 'radar_table', table), \
              patch.object(handler, 'persistence_layer', None), \
              patch.object(handler, 'feedback_table') as feedback, \
-             patch.object(handler, 'detect_language', return_value='en'), \
-             patch.object(handler, 'translate_text', side_effect=lambda text, *_: text), \
-             patch.object(handler, 'get_comprehend_sentiment', return_value={'label': 'neutral', 'score': 0.0}), \
-             patch.object(handler, 'invoke_bedrock_llm', return_value=llm) as model, \
-             patch.object(handler, 'get_categories_config', return_value=[{'name': 'billing'}]):
+             stubbed_enrichment(llm, [{'name': 'billing'}]) as model:
             yield table, feedback, model
 
 
