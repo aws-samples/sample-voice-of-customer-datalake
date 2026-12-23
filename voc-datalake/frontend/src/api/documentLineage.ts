@@ -177,7 +177,7 @@ function findRecord(
 ): Record<string, unknown> | null {
   for (const candidate of documents) {
     const record = asRecord(candidate)
-    if (record !== null && record.document_id === documentId) return record
+    if (record?.document_id === documentId) return record
   }
   return null
 }
