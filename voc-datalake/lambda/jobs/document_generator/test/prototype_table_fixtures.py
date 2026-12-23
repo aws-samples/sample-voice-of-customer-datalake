@@ -53,7 +53,13 @@ def wire_projects_table(mock_dynamodb, *, prd_pages=(), prfaq_pages=(), document
                 if document_id:
                     by_sk[f'{prefix}{document_id}'] = item
     by_sk.update(documents or {})
+    table.get_item.side_effect = keyed_get_item(by_sk, project_name)
+    return table
 
+
+def keyed_get_item(by_sk: dict, project_name: str = 'My Project'):
+    """A projects-table `get_item` double: the project META (named ``project_name``) and the item
+    ``by_sk`` holds under each `sk`; any other key reads as absent."""
     def get_item(Key=None, **_kwargs):
         sk = (Key or {}).get('sk', '')
         if sk == 'META':
@@ -61,8 +67,7 @@ def wire_projects_table(mock_dynamodb, *, prd_pages=(), prfaq_pages=(), document
         item = by_sk.get(sk)
         return {'Item': item} if item else {}
 
-    table.get_item.side_effect = get_item
-    return table
+    return get_item
 
 
 def run_prototype_build(sample_job_event, lambda_context, **config):
