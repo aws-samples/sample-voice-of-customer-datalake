@@ -3,25 +3,24 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from agents import state_machine
 from agents.graph import WorkflowGraph
+from agents.test.conftest import next_ids
 from shared.workflow_schema import default_template as default_workflow
-
-
-def _next_ids(graph: WorkflowGraph, node_id: str, outcome: str | None) -> list[str]:
-    return [n.id for n in graph.next_nodes(node_id, outcome)]
 
 
 class TestDefaultTemplate:
     def test_parses_and_walks(self):
         graph = WorkflowGraph(default_workflow())
 
-        assert _next_ids(graph, 'start', None) == ['aggregate']
-        assert _next_ids(graph, 'prfaq_review', 'agreed') == ['prototype']
-        assert _next_ids(graph, 'prfaq_review', 'not_agreed') == ['prfaq_revise']
-        assert _next_ids(graph, 'prfaq_revise', None) == ['prfaq_review']
-        assert _next_ids(graph, 'final_review', 'pass') == ['handoff']
-        assert _next_ids(graph, 'final_review', 'fail') == ['needs_human']
+        assert next_ids(graph, 'start', None) == ['aggregate']
+        assert next_ids(graph, 'prfaq_review', 'agreed') == ['prototype']
+        assert next_ids(graph, 'prfaq_review', 'not_agreed') == ['prfaq_revise']
+        assert next_ids(graph, 'prfaq_revise', None) == ['prfaq_review']
+        assert next_ids(graph, 'final_review', 'pass') == ['handoff']
+        assert next_ids(graph, 'final_review', 'fail') == ['needs_human']
 
     def test_the_project_step_fans_out_and_the_prfaq_joins(self):
         graph = WorkflowGraph(default_workflow())
@@ -79,19 +78,18 @@ class TestCustomStepArrowsReadAsPlain:
     pass/fail (E2E s2 F4: the editor pre-labelled the first one `pass`); the walker reads
     them as the plain arrows the runtime always took, so such a run never fails on them."""
 
-    def test_a_lone_pass_arrow_is_the_next_step(self):
-        graph = WorkflowGraph(_custom_step_flow([{'id': 'e3', 'source': 'custom', 'target': 'end', 'label': 'pass'}]))
-        assert _next_ids(graph, 'custom', None) == ['end']
-        assert [(e.target, e.label) for e in graph.edges if e.source == 'custom'] == [('end', None)]
-
-    def test_the_dead_fail_arrow_is_dropped_not_revived(self):
-        graph = WorkflowGraph(_custom_step_flow([
-            {'id': 'e3', 'source': 'custom', 'target': 'end', 'label': 'pass'},
-            {'id': 'e4', 'source': 'custom', 'target': 'human', 'label': 'fail'},
-        ]))
-        # Before: no outcome took `pass` only. Turning `fail` into a plain arrow would
-        # have fanned out to `human` as well.
-        assert _next_ids(graph, 'custom', None) == ['end']
+    # The dead fail arrow is dropped, not revived. Before: no outcome took `pass` only.
+    # Turning `fail` into a plain arrow would have fanned out to `human` as well.
+    @pytest.mark.parametrize('custom_edges', [
+        pytest.param([{'id': 'e3', 'source': 'custom', 'target': 'end', 'label': 'pass'}],
+                     id='a lone pass arrow is the next step'),
+        pytest.param([{'id': 'e3', 'source': 'custom', 'target': 'end', 'label': 'pass'},
+                      {'id': 'e4', 'source': 'custom', 'target': 'human', 'label': 'fail'}],
+                     id='the dead fail arrow is dropped not revived'),
+    ])
+    def test_the_pass_arrow_is_the_plain_next_step(self, custom_edges):
+        graph = WorkflowGraph(_custom_step_flow(custom_edges))
+        assert next_ids(graph, 'custom', None) == ['end']
         assert [(e.target, e.label) for e in graph.edges if e.source == 'custom'] == [('end', None)]
 
     def test_an_unlabelled_arrow_stays_the_default_and_shadows_pass(self):
@@ -99,11 +97,11 @@ class TestCustomStepArrowsReadAsPlain:
             {'id': 'e3', 'source': 'custom', 'target': 'human'},
             {'id': 'e4', 'source': 'custom', 'target': 'end', 'label': 'pass'},
         ]))
-        assert _next_ids(graph, 'custom', None) == ['human']
+        assert next_ids(graph, 'custom', None) == ['human']
 
     def test_a_final_review_keeps_its_verdict_arrows(self):
         graph = WorkflowGraph(default_workflow())
-        assert _next_ids(graph, 'final_review', 'fail') == ['needs_human']
+        assert next_ids(graph, 'final_review', 'fail') == ['needs_human']
 
 
 def test_unknown_roles_fall_back_and_unknown_labels_are_defaults():
@@ -113,7 +111,7 @@ def test_unknown_roles_fall_back_and_unknown_labels_are_defaults():
     graph = WorkflowGraph(definition)
 
     assert graph.node('aggregate').role == 'worker'
-    assert _next_ids(graph, 'start', 'whatever') == ['aggregate']
+    assert next_ids(graph, 'start', 'whatever') == ['aggregate']
 
 
 class TestStateMachine:

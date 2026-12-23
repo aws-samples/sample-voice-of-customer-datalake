@@ -4,19 +4,11 @@ No earlier test imported the node at all, so a mutation run found its whole
 contribution unobserved: both `'prd'` literals could be replaced (by `'XXprdXX'`,
 which `start_document` refuses, or by `None`) and every test stayed green. The
 node is two one-line delegations to the shared document writer, so what it owns
-is exactly the document type it passes. Pinned here, as literals:
-
-* `start` POSTs `/projects/{id}/document` once with `doc_type: 'prd'` (and the
-  rest of the body the shared writer builds) and answers the pending result
-  whose summary is `Writing of the PRD started`;
-* `finish` answers the done result whose summary is `PRD written`, whose
-  artifacts claim `document_type: 'prd'`, and whose updates file the document
-  under `documents.prd` next to the documents already on the run;
-* without a project both the refusal message and the absence of any POST.
-
-The run context, the recording `projects` fake and the POST body the shared
-writer builds come from `document_node_fixtures` (the PR/FAQ suite drives the
-same writer through the same context).
+is exactly the document type it passes. Pinned here, as literals, the same
+contract `test_write_prfaq_mutation.py` pins for the PR/FAQ (its docstring lists
+it): the `doc_type: 'prd'` POST and `Writing of the PRD started`, the
+`PRD written` result filed under `documents.prd`, and the refusal without a
+project. Both suites share the `document_node_fixtures` context and fake.
 """
 from __future__ import annotations
 

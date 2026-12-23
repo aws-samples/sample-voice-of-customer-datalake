@@ -484,6 +484,16 @@ def _store_mocks() -> Generator[StoreMocks]:
             p.stop()
 
 
+def _heal_active_lock() -> bool:
+    """``_heal_lock`` for the agent whose lock names RUN_ID."""
+    return hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW)
+
+
+def _assert_failed_as_stale(m: StoreMocks) -> None:
+    m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
+                                         error='No progress for 24 hours')
+
+
 class TestHealLock:
     def test_no_lock(self):
         with _store_mocks() as m:
@@ -494,7 +504,7 @@ class TestHealLock:
     def test_a_lock_on_a_gone_or_finished_run_is_cleared(self, run):
         with _store_mocks() as m:
             m.get_run.return_value = run
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is False
+            assert _heal_active_lock() is False
         m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID)
         m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID)
 
@@ -504,16 +514,15 @@ class TestHealLock:
         run = {'status': status} if age is None else {'status': status, 'started_at': _iso(NOW - age)}
         with _store_mocks() as m:
             m.get_run.return_value = run
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
+            assert _heal_active_lock() is True
         assert (m.clear_lock.call_count, m.finish_run.call_count) == (0, 0)
 
     def test_a_run_older_than_24_hours_is_failed_as_stale(self):
         with _store_mocks() as m:
             m.get_run.return_value = {'status': 'running',
                                       'started_at': _iso(NOW - timedelta(hours=24, seconds=1))}
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
-        m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
-                                             error='No progress for 24 hours')
+            assert _heal_active_lock() is True
+        _assert_failed_as_stale(m)
         m.logger.warning.assert_called_once_with('Stale agent run failed',
                                                  extra={'agent_id': AGENT_ID, 'run_id': RUN_ID})
 
@@ -522,13 +531,12 @@ class TestHealLock:
         with _store_mocks() as m:
             m.get_run.return_value = {'status': 'queued', 'started_at': old,
                                       'resumed_at': _iso(NOW - timedelta(hours=1))}
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
+            assert _heal_active_lock() is True
             assert m.finish_run.call_count == 0
             m.get_run.return_value = {'status': 'running', 'started_at': old,
                                       'resumed_at': _iso(NOW - timedelta(hours=24, seconds=1))}
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
-        m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
-                                             error='No progress for 24 hours')
+            assert _heal_active_lock() is True
+        _assert_failed_as_stale(m)
 
 
 SCHEDULED = {'kind': 'schedule', 'every': '12h'}

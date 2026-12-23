@@ -5,7 +5,6 @@ import threading
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
@@ -23,22 +22,13 @@ from shared.data_version import (
     read_versions,
 )
 from shared.earliest_date import EARLIEST_DATE_KEY
-
-
-def _table(name: str):
-    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName=name,
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                              {'AttributeName': 'sk', 'AttributeType': 'S'}],
-        BillingMode='PAY_PER_REQUEST',
-    )
+from shared.test.moto_tables import create_pk_sk_table
 
 
 @pytest.fixture
 def tables():
     with mock_aws():
-        yield _table('aggregates'), _table('radar')
+        yield create_pk_sk_table('aggregates'), create_pk_sk_table('radar')
 
 
 class TestBumps:

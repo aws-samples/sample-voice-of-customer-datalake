@@ -18,81 +18,29 @@ import boto3
 from moto import mock_aws
 
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
+from shared.test.moto_tables import create_pk_sk_table, gsi
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
-    from mypy_boto3_dynamodb.type_defs import (
-        AttributeDefinitionTypeDef,
-        GlobalSecondaryIndexTypeDef,
-        KeySchemaElementTypeDef,
-    )
-
-
-def _key_schema(hash_key: str, range_key: str) -> list[KeySchemaElementTypeDef]:
-    return [
-        {'AttributeName': hash_key, 'KeyType': 'HASH'},
-        {'AttributeName': range_key, 'KeyType': 'RANGE'},
-    ]
 
 
 def pk_sk_table(name: str, *, gsi1_index: str | None = None) -> Table:
     """A pay-per-request table keyed on (pk, sk), optionally with a gsi1pk/gsi1sk index."""
-    attributes = ['pk', 'sk'] + (['gsi1pk', 'gsi1sk'] if gsi1_index else [])
-    attribute_definitions: list[AttributeDefinitionTypeDef] = [
-        {'AttributeName': a, 'AttributeType': 'S'} for a in attributes
-    ]
-    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
     if not gsi1_index:
-        return dynamodb.create_table(
-            TableName=name,
-            KeySchema=_key_schema('pk', 'sk'),
-            AttributeDefinitions=attribute_definitions,
-            BillingMode='PAY_PER_REQUEST',
-        )
-    gsi: GlobalSecondaryIndexTypeDef = {
-        'IndexName': gsi1_index,
-        'KeySchema': _key_schema('gsi1pk', 'gsi1sk'),
-        'Projection': {'ProjectionType': 'ALL'},
-    }
-    return dynamodb.create_table(
-        TableName=name,
-        KeySchema=_key_schema('pk', 'sk'),
-        AttributeDefinitions=attribute_definitions,
-        BillingMode='PAY_PER_REQUEST',
-        GlobalSecondaryIndexes=[gsi],
-    )
+        return create_pk_sk_table(name)
+    return create_pk_sk_table(name, index=gsi(gsi1_index, 'gsi1pk', 'gsi1sk'), index_attributes=('gsi1pk', 'gsi1sk'))
 
 
 def conversations_table(name: str) -> Table:
     """A (pk, sk) voc-conversations table with the real ``kind`` / ``updated_at`` index (core-stack.ts)."""
-    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName=name,
-        KeySchema=_key_schema('pk', 'sk'),
-        AttributeDefinitions=[{'AttributeName': a, 'AttributeType': 'S'} for a in ('pk', 'sk', 'kind', 'updated_at')],
-        BillingMode='PAY_PER_REQUEST',
-        GlobalSecondaryIndexes=[{
-            'IndexName': CONVERSATIONS_BY_KIND_INDEX,
-            'KeySchema': _key_schema('kind', 'updated_at'),
-            'Projection': {'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']},
-        }],
-    )
+    index = gsi(CONVERSATIONS_BY_KIND_INDEX, 'kind', 'updated_at',
+                projection={'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']})
+    return create_pk_sk_table(name, index=index, index_attributes=('kind', 'updated_at'))
 
 
 def feedback_by_id_table(name: str = 'feedback') -> Table:
     """A (pk, sk) feedback table with the real ``gsi4-by-feedback-id`` index."""
-    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName=name,
-        KeySchema=_key_schema('pk', 'sk'),
-        AttributeDefinitions=[
-            {'AttributeName': a, 'AttributeType': 'S'} for a in ('pk', 'sk', 'feedback_id')
-        ],
-        BillingMode='PAY_PER_REQUEST',
-        GlobalSecondaryIndexes=[{
-            'IndexName': 'gsi4-by-feedback-id',
-            'KeySchema': [{'AttributeName': 'feedback_id', 'KeyType': 'HASH'}],
-            'Projection': {'ProjectionType': 'ALL'},
-        }],
-    )
+    return create_pk_sk_table(name, index=gsi('gsi4-by-feedback-id', 'feedback_id'), index_attributes=('feedback_id',))
 
 
 # The admin caller and the seeded feedback row the category-edit suites share.

@@ -35,6 +35,7 @@ from agents.graph import (
     WorkflowError,
     WorkflowGraph,
 )
+from agents.test.conftest import next_ids
 from shared import workflow_schema
 
 START = {'id': 's', 'type': 'start'}
@@ -62,10 +63,6 @@ def _loop(node_ids: Any, until: Any = 'review_pass', max_rounds: Any = 2) -> dic
 
 def _filler(count: int) -> list[dict[str, Any]]:
     return [_node(f'n{i}', 'handoff') for i in range(count)]
-
-
-def _ids(graph: WorkflowGraph, node_id: str, outcome: str | None) -> list[str]:
-    return [n.id for n in graph.next_nodes(node_id, outcome)]
 
 
 class TestEveryRefusalNamesItsCause:
@@ -131,7 +128,7 @@ class TestTheAcceptedSideOfEveryBound:
         long_id = 'x' * 65
         graph = WorkflowGraph(_definition(_node(long_id, 'handoff'), edges=[_edge('s', long_id[:64])]))
         assert set(graph.nodes) == {'s', 'e', 'x' * 64}
-        assert _ids(graph, 's', None) == ['x' * 64]
+        assert next_ids(graph, 's', None) == ['x' * 64]
 
     def test_title_and_instructions_are_stripped_and_cut(self):
         node = WorkflowGraph(_definition(
@@ -188,9 +185,9 @@ class TestVocabularyTables:
     def test_every_edge_label_routes_its_outcome(self, label: str):
         graph = WorkflowGraph(_definition(_node('n', 'handoff'), edges=[_edge('s', 'e', label), _edge('s', 'n')]))
         assert graph.edges[0] == Edge(source='s', target='e', label=label)
-        assert _ids(graph, 's', label) == ['e']
-        assert _ids(graph, 's', None) == ['n']
-        assert _ids(graph, 's', 'XX' + label + 'XX') == ['n']
+        assert next_ids(graph, 's', label) == ['e']
+        assert next_ids(graph, 's', None) == ['n']
+        assert next_ids(graph, 's', 'XX' + label + 'XX') == ['n']
 
     @pytest.mark.parametrize('until', workflow_schema.LOOP_UNTIL)
     def test_every_loop_kind_is_declared(self, until: str):
@@ -209,9 +206,9 @@ class TestWalking:
         graph = WorkflowGraph(_definition(_node('a', 'handoff'), _node('b', 'handoff'), edges=[
             _edge('s', 'b'), _edge('s', 'a'), _edge('s', 'b'), _edge('s', 'e', 'pass'),
         ]))
-        assert _ids(graph, 's', None) == ['b', 'a']
-        assert _ids(graph, 's', 'pass') == ['e']
-        assert _ids(graph, 'e', None) == []
+        assert next_ids(graph, 's', None) == ['b', 'a']
+        assert next_ids(graph, 's', 'pass') == ['e']
+        assert next_ids(graph, 'e', None) == []
 
     def test_forward_predecessors_skip_only_loop_mates(self):
         graph = WorkflowGraph(_definition(_node('r', 'final_review'), _node('x', 'revise_document'), edges=[
