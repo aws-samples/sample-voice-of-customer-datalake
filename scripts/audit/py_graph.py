@@ -58,6 +58,11 @@ def decorator_name(node: ast.expr) -> str | None:
     return node.id if isinstance(node, ast.Name) else None
 
 
+def _is_overload(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """``@overload`` / ``@typing.overload``: a typing-only stub the next def of the same name implements."""
+    return any(decorator_name(d) == 'overload' for d in node.decorator_list)
+
+
 def base_name(node: ast.expr) -> str | None:
     if isinstance(node, ast.Subscript):
         node = node.value
@@ -79,6 +84,9 @@ class ModuleInfo:
     is_package: bool
     tree: ast.Module = field(init=False)
     defs: dict[str, ast.AST] = field(default_factory=dict)
+    # `@overload` stubs, by the name of the function they describe: `defs` keeps the implementation (the last def),
+    # and the stubs' annotations are references too (a TypedDict only an overload's `**kwargs: Unpack[...]` names).
+    overloads: dict[str, list[ast.AST]] = field(default_factory=dict)
     imports: dict[str, Binding] = field(default_factory=dict)
     dotted: set[str] = field(default_factory=set)        # plain `import a.b.c`
     roots: list[ast.AST] = field(default_factory=list)   # executed at import
@@ -92,6 +100,9 @@ class ModuleInfo:
 
     def _top(self, st: ast.stmt) -> None:
         if isinstance(st, ast.FunctionDef | ast.AsyncFunctionDef):
+            earlier = self.defs.get(st.name)
+            if isinstance(earlier, ast.FunctionDef | ast.AsyncFunctionDef) and _is_overload(earlier):
+                self.overloads.setdefault(st.name, []).append(earlier)
             self.defs[st.name] = st
             self.roots += [*st.decorator_list, *st.args.defaults, *(d for d in st.args.kw_defaults if d)]
         elif isinstance(st, ast.ClassDef):
@@ -276,6 +287,7 @@ class Graph:
                 self.reach.alive.add(key)
                 self.reach.why.setdefault(key, self.current)
                 self.work.append((info, info.defs[qualname]))
+                self.work.extend((info, stub) for stub in info.overloads.get(qualname, ()))
                 if '.' in qualname:
                     self.mark(info, qualname.split('.', maxsplit=1)[0], depth + 1)
             return
