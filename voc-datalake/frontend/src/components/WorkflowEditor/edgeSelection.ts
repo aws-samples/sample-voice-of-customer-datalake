@@ -15,7 +15,7 @@ export const NO_EDGES: ReadonlySet<string> = new Set()
  * The selection after `changes`: `select` adds or drops an id, `remove` drops it.
  * Returns `previous` itself when nothing changed, so React state stays referentially stable.
  */
-export function applyEdgeSelection(previous: ReadonlySet<string>, changes: readonly EdgeChange[]): ReadonlySet<string> {
+export function applyEdgeSelection(previous: ReadonlySet<string>, changes: Iterable<EdgeChange>): ReadonlySet<string> {
   const next = new Set(previous)
   for (const change of changes) {
     if (change.type === 'select' && change.selected) next.add(change.id)

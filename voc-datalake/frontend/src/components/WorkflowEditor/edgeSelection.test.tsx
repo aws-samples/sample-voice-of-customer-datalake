@@ -13,13 +13,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { applyEdgeSelection, NO_EDGES } from './edgeSelection'
 import { WORKFLOW_SCHEMA_VERSION } from '@stream/assistant/tools/agent-limits'
-import type { Edge, EdgeChange, OnSelectionChangeParams } from '@xyflow/react'
+import { EdgeChangeset, NodeChangeset } from '@xyflow/react'
+import type { Edge, EdgeChange, Node, OnSelectionChangeParams } from '@xyflow/react'
 import type { CanvasSelection } from './selection'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 
 interface ProbeProps {
+  nodes: Node[]
   edges: Edge[]
-  onEdgesChange: (changes: EdgeChange[]) => void
+  onNodesChange: (changes: NodeChangeset) => void
+  onEdgesChange: (changes: EdgeChangeset) => void
   onSelectionChange: (params: OnSelectionChangeParams) => void
 }
 const probe: { last: ProbeProps | null } = { last: null }
@@ -39,6 +42,9 @@ function lastProps(): ProbeProps {
   if (probe.last === null) throw new Error('ReactFlow was not rendered')
   return probe.last
 }
+
+/** What React Flow 13 hands `onEdgesChange`: one changeset per batch, not an array. */
+const edgeChanges = (...changes: EdgeChange[]): EdgeChangeset => new EdgeChangeset(changes)
 
 const edgeById = (id: string): Edge | undefined => lastProps().edges.find((e) => e.id === id)
 
@@ -76,20 +82,20 @@ describe('WorkflowCanvas — arrow selection', () => {
     const onChange = vi.fn()
     render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
     expect(edgeById('e1')?.selected).toBe(false)
-    act(() => lastProps().onEdgesChange([{ type: 'select', id: 'e1', selected: true }]))
+    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
     // The controlled edge now carries `selected`, which is what React Flow's selection
     // handler, the side panel (via onSelectionChange) and the Delete key all read.
     expect(edgeById('e1')?.selected).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
-    act(() => lastProps().onEdgesChange([{ type: 'select', id: 'e1', selected: false }]))
+    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: false })))
     expect(edgeById('e1')?.selected).toBe(false)
   })
 
   it('applies a Delete of the selected arrow to the definition', () => {
     const onChange = vi.fn()
     render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
-    act(() => lastProps().onEdgesChange([{ type: 'select', id: 'e1', selected: true }]))
-    act(() => lastProps().onEdgesChange([{ type: 'remove', id: 'e1' }]))
+    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
+    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'remove', id: 'e1' })))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ edges: [] }))
   })
 
@@ -104,7 +110,29 @@ describe('WorkflowCanvas — arrow selection', () => {
 
   it('never selects an arrow on the read-only run graph', () => {
     render(<WorkflowCanvas definition={DEFINITION} readOnly />)
-    act(() => lastProps().onEdgesChange([{ type: 'select', id: 'e1', selected: true }]))
+    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
     expect(edgeById('e1')?.selected).toBe(false)
+  })
+})
+
+describe('WorkflowCanvas — node changesets', () => {
+  it('applies a select to its own nodes and a drag END to the definition', () => {
+    const onChange = vi.fn<(definition: WorkflowDefinition) => void>()
+    render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'select', id: 'end', selected: true }])))
+    expect(lastProps().nodes.find((n) => n.id === 'end')?.selected).toBe(true)
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: { x: 40, y: 260 }, dragging: true }])))
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: { x: 40, y: 260 }, dragging: false }])))
+    const moved = onChange.mock.lastCall?.[0].nodes.find((n) => n.id === 'end')
+    expect(moved?.position).toStrictEqual({ x: 40, y: 260 })
+  })
+
+  it('applies a removed step to the definition', () => {
+    const onChange = vi.fn()
+    render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'remove', id: 'end' }])))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ edges: [], nodes: [DEFINITION.nodes[0]] }))
   })
 })

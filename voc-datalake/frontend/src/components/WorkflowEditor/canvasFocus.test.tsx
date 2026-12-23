@@ -39,6 +39,10 @@ describe('FIT_VIEW_OPTIONS', () => {
     expect(FIT_VIEW_OPTIONS.maxZoom).toBe(1)
   })
 
+  it('pads the fit by a percentage (React Flow 13 reads a bare number as pixels)', () => {
+    expect(FIT_VIEW_OPTIONS.padding).toBe('6.5%')
+  })
+
   it('treats a fit on the floor as "the graph does not fit"', () => {
     expect(fitHitFloor(FIT_VIEW_OPTIONS.minZoom)).toBe(true)
     expect(fitHitFloor(0.9)).toBe(false)

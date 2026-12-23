@@ -17,8 +17,12 @@ import type { WorkflowDefinition } from '../../api/workflowsApi'
 import type { StepState } from './runState'
 import { noCleanup } from '../../hooks/noCleanup'
 
-/** The canvas's fit: never below a readable zoom, never above 1:1. */
-export const FIT_VIEW_OPTIONS = { padding: 0.15, minZoom: 0.6, maxZoom: 1 } as const
+/**
+ * The canvas's fit: never below a readable zoom, never above 1:1. React Flow 13
+ * reads a bare number as pixels, so the padding is a percentage: 6.5% is the
+ * legacy `0.15` (p / (2 · (1 + p))).
+ */
+export const FIT_VIEW_OPTIONS = { padding: '6.5%', minZoom: 0.6, maxZoom: 1 } as const
 
 /** A fit at (or within rounding of) the floor did not show the whole graph. */
 const ZOOM_EPSILON = 0.01

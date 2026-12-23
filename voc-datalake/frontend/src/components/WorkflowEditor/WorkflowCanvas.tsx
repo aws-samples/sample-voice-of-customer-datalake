@@ -16,7 +16,7 @@
 import '@xyflow/react/dist/style.css'
 import './workflowCanvas.css'
 import { useCallback, useMemo, useState } from 'react'
-import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react'
+import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { useTranslation } from 'react-i18next'
 import { LoopFrameNode, StepNode } from './CanvasNodes'
 import { FIT_VIEW_OPTIONS, focusStepId, startStepId, useFocusStep } from './canvasFocus'
@@ -24,7 +24,7 @@ import { NO_EDGES, applyEdgeSelection } from './edgeSelection'
 import { PALETTE_MIME, addNode, connect, loopBounds, moveNodes, parseNodeType, removeEdges, removeNodes } from './model'
 import type { DragEvent } from 'react'
 import type { TFunction } from 'i18next'
-import type { Connection, Edge, EdgeChange, NodeChange, NodeTypes, OnSelectionChangeParams } from '@xyflow/react'
+import type { Connection, Edge, EdgeChangeset, NodeChangeset, NodeTypes, OnSelectionChangeParams } from '@xyflow/react'
 import type { WorkflowDefinition, WorkflowEdge, WorkflowLoop } from '../../api/workflowsApi'
 import type { LoopFrameFlowNode, StepFlowNode } from './CanvasNodes'
 import type { CanvasSelection } from './selection'
@@ -191,8 +191,8 @@ function CanvasInner({
     if (!readOnly && onChange !== undefined && next !== definition) onChange(next)
   }, [definition, onChange, readOnly])
 
-  const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
-    setNodes((current) => applyNodeChanges(changes, current))
+  const onNodesChange = useCallback((changes: NodeChangeset<FlowNode>) => {
+    setNodes((current) => changes.applyTo(current))
     if (readOnly) return
     const moves = new Map<string, { x: number; y: number }>()
     const removed = new Set<string>()
@@ -205,10 +205,10 @@ function CanvasInner({
     emit(removeNodes(moveNodes(definition, moves), removed))
   }, [definition, emit, readOnly])
 
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+  const onEdgesChange = useCallback((changes: EdgeChangeset) => {
     if (readOnly) return
     setSelectedEdges((previous) => applyEdgeSelection(previous, changes))
-    const removed = new Set(changes.flatMap((c) => (c.type === 'remove' ? [c.id] : [])))
+    const removed = new Set(changes.getByType('remove').map((c) => c.id))
     emit(removeEdges(definition, removed))
   }, [definition, emit, readOnly])
 
@@ -263,6 +263,8 @@ function CanvasInner({
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         // A selected loop frame must stay BEHIND its steps (elevation would cover them).
         elevateNodesOnSelect={false}
+        // Arrows stay under the steps when selected, as before v13 made elevation the default.
+        elevateEdgesOnSelect={false}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={0.2}
