@@ -54,7 +54,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "eslint-plugin-sonarjs": "4.2.3",
-    "eslint-plugin-unicorn": "79.0.0",
+    "eslint-plugin-unicorn": "81.0.2",
     "knip": "6.57.0",
     "ts-node": "^10.9.2",
     "typescript": "6.0.3",

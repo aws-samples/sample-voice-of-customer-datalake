@@ -69,7 +69,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "eslint-plugin-unicorn": "79.0.0",
+    "eslint-plugin-unicorn": "81.0.2",
     "globals": "^17.15.1",
     "i18next-parser": "^9.4.0",
     "jsdom": "^30.1.3",
