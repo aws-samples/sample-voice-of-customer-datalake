@@ -4,6 +4,7 @@ Provides centralized table access with connection reuse.
 """
 
 import os
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
@@ -60,3 +61,13 @@ def configured_table(table: Any, name: str) -> Any:
     if table is None:
         raise ConfigurationError(f'{name} table not configured')
     return table
+
+
+def optional_aggregates_table(open_resource: Callable[[], Any]) -> Any:
+    """The table ``AGGREGATES_TABLE`` names, opened on ``open_resource()``, or None when it is unset or empty.
+
+    Read on every call and never cached (unlike ``get_aggregates_table``), and ``open_resource`` is not called
+    without a name. Callers pass their own ``get_dynamodb_resource`` so it stays their module's seam.
+    """
+    name = os.environ.get('AGGREGATES_TABLE', '')
+    return open_resource().Table(name) if name else None

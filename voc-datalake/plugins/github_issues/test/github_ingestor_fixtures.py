@@ -68,7 +68,7 @@ def ingestor_with(
         patch("_shared.base_ingestor.get_dynamodb_resource") as dynamo,
         patch("_shared.base_ingestor.get_s3_client") as s3,
         patch("_shared.base_ingestor.get_sqs_client", return_value=sqs),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**values)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**values)),
         patch("_shared.github_api._http_get", github),
     ):
         dynamo.return_value.Table.return_value = watermarks

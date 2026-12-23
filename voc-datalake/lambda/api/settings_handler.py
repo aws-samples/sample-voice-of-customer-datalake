@@ -126,6 +126,7 @@ from shared.source_profiles import (
     profile_for,
     validate_source_profiles,
 )
+from shared.tables import configured_table
 from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
 
@@ -181,9 +182,7 @@ app.include_router(forms_v2_draft_routes.app)
 
 def _configured_table():
     """The aggregates table, or a ConfigurationError when the Lambda has none."""
-    if not aggregates_table:
-        raise ConfigurationError('Aggregates table not configured')
-    return aggregates_table
+    return configured_table(aggregates_table, 'Aggregates')
 
 
 @app.get("/settings/model")

@@ -63,7 +63,7 @@ BALANCED = "a realistic balanced mix (roughly 55% positive, 25% neutral, 20% neg
 def build(**secrets: str) -> handler.SyntheticReviewsIngestor:
     """Construct the ingestor offline, its secret holding exactly *secrets*."""
     with offline_ingestor_construction(), patch(
-        "_shared.base_ingestor.get_secret", return_value=scoped_secret(**secrets),
+        "_shared.plugin_secrets.get_secret", return_value=scoped_secret(**secrets),
     ):
         return handler.SyntheticReviewsIngestor()
 

@@ -33,7 +33,7 @@ from unittest.mock import call, patch
 
 import pytest
 
-from _shared import base_webhook
+from _shared import base_webhook, plugin_secrets
 from _shared.base_webhook import BaseWebhook
 from _shared.test.fresh_import import assert_loading_puts_root_first, load_fresh
 from _shared.test.scoped_secret import FILLER_KEY
@@ -45,7 +45,7 @@ PLUGINS_ROOT = str(MODULE_PATH.parents[1])
 PLATFORM = 'test_source'
 BRAND = 'TestBrand'
 CLIENT_IP = '198.51.100.7'
-ENV_SETTINGS = ('PROCESSING_QUEUE_URL', 'SECRETS_ARN', 'BRAND_NAME', 'SOURCE_PLATFORM', 'RAW_DATA_BUCKET')
+ENV_SETTINGS = ('PROCESSING_QUEUE_URL', 'BRAND_NAME', 'SOURCE_PLATFORM', 'RAW_DATA_BUCKET')
 
 
 def _load_fresh_module():
@@ -147,18 +147,20 @@ class TestTheClassShape:
 
 
 class TestTheSecretRead:
+    """`_load_secrets` reads through `_shared.plugin_secrets`, the one wrapper both base classes share."""
+
     def test_reads_the_configured_arn_and_keeps_only_this_plugins_keys(self, webhook_aws):
-        with patch('_shared.base_webhook.clear_secret_cache') as clear:
+        with patch('_shared.plugin_secrets.clear_secret_cache') as clear:
             webhook = webhook_parsing()
 
-        webhook_aws.get_secret.assert_called_once_with(base_webhook.SECRETS_ARN)
+        webhook_aws.get_secret.assert_called_once_with(plugin_secrets.SECRETS_ARN)
         assert webhook.secrets == {FILLER_KEY: 'filler'}
         clear.assert_not_called()
 
     def test_an_unset_secrets_arn_warns_and_reads_nothing(self, webhook_aws):
         with (
-            patch('_shared.base_webhook.SECRETS_ARN', ''),
-            patch('_shared.base_webhook.logger') as logger,
+            patch('_shared.plugin_secrets.SECRETS_ARN', ''),
+            patch('_shared.plugin_secrets.logger') as logger,
         ):
             webhook = webhook_parsing()
 
@@ -169,7 +171,7 @@ class TestTheSecretRead:
     def test_an_empty_payload_evicts_the_cache_once_then_refuses(self, webhook_aws):
         webhook_aws.get_secret.return_value = {}
         with (
-            patch('_shared.base_webhook.clear_secret_cache') as clear,
+            patch('_shared.plugin_secrets.clear_secret_cache') as clear,
             pytest.raises(SecretUnreadableError, match=f"'{PLATFORM}'"),
         ):
             webhook_parsing()
@@ -177,7 +179,7 @@ class TestTheSecretRead:
         clear.assert_called_once_with()
 
     def test_the_filter_is_given_this_plugins_identity(self, webhook_aws):
-        with patch('_shared.base_webhook.filter_plugin_secrets', return_value={'k': 'v'}) as flt:
+        with patch('_shared.plugin_secrets.filter_plugin_secrets', return_value={'k': 'v'}) as flt:
             webhook = webhook_parsing()
 
         flt.assert_called_once_with(PLATFORM, webhook_aws.get_secret.return_value)

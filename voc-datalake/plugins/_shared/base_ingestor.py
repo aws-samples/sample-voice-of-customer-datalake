@@ -19,7 +19,6 @@ from shared.aws import (
     clear_secret_cache,
     get_dynamodb_resource,
     get_s3_client,
-    get_secret,
     get_sqs_client,
 )
 from shared.exceptions import ConfigurationError, SecretUnreadableError
@@ -29,7 +28,7 @@ from shared.timestamps import now_iso
 from .audit import emit_audit_event
 from .circuit_breaker import CircuitBreaker
 from .normalized_item import normalized_item_fields
-from .plugin_secrets import filter_plugin_secrets
+from .plugin_secrets import load_plugin_secrets
 from .raw_archive import archive_raw_item
 from .raw_source import pop_raw_source
 from .source_policy_gate import policy_messages
@@ -42,7 +41,6 @@ __all__ = ["BaseIngestor", "logger", "metrics", "tracer"]
 WATERMARKS_TABLE = os.environ.get("WATERMARKS_TABLE", "")
 PROCESSING_QUEUE_URL = os.environ.get("PROCESSING_QUEUE_URL", "")
 RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
-SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
@@ -185,40 +183,18 @@ class BaseIngestor(ABC):
                 logger.warning(f"Failed to record construction failure with the circuit breaker: {reporting_error}")
 
     def _load_secrets(self) -> dict:
+        """This plugin's API credentials from the shared Secrets Manager secret.
+
+        Keys are stored namespaced as ``<plugin_id>_<key>``. ``load_plugin_secrets``
+        (``_shared/plugin_secrets.py``, shared with ``BaseWebhook``) reads the secret,
+        evicts a cached failed read, and returns only this plugin's namespace with
+        the prefix stripped, RAISING rather than widening when the namespace matches
+        nothing (issue #251 — the old ``filtered if filtered else all_secrets``
+        turned a typo'd plugin id into cross-plugin credential access). An absent
+        SECRETS_ARN is a warning and ``{}``. A plugin that needs no configuration
+        overrides this method to return ``{}``.
         """
-        Load this plugin's API credentials from the shared Secrets Manager secret.
-
-        Keys are stored namespaced as ``<plugin_id>_<key>``; ``filter_plugin_secrets``
-        returns only this plugin's namespace with the prefix stripped, and RAISES
-        rather than widening when the namespace matches nothing (issue #251 — the
-        old ``filtered if filtered else all_secrets`` turned a typo'd plugin id
-        into cross-plugin credential access). See ``_shared/plugin_secrets.py`` for
-        why the "keys with no known prefix are shared/legacy" branch, and the
-        plugin-id list it needed, are gone.
-
-        An absent SECRETS_ARN stays a warning rather than a raise: that is the
-        env-var-not-wired case, not a namespace mismatch, and no secret is read at
-        all — so there is nothing to over-share. It is also what a plugin invoked
-        outside the CDK-built environment (a local smoke run) hits.
-        """
-        if not SECRETS_ARN:
-            logger.warning("SECRETS_ARN not configured")
-            return {}
-
-        all_secrets = get_secret(SECRETS_ARN)
-        if not all_secrets:
-            # `get_secret` is lru_cached and swallows EVERY exception into `{}`,
-            # so a throttle or timeout memoizes an empty payload under the ARN.
-            # filter_plugin_secrets refuses to run on it (correctly), but without
-            # this eviction the refusal is permanent: every later invocation in
-            # the warm container re-reads the cached `{}` and raises again with no
-            # further API call. Only a manual "Run now" clears the cache, so a
-            # SCHEDULED plugin would stay wedged for the container's lifetime
-            # after a single transient blip. Evicting here costs one extra read on
-            # the next invocation and makes the failure retry-safe.
-            clear_secret_cache()
-
-        return filter_plugin_secrets(self.source_platform, all_secrets)
+        return load_plugin_secrets(self.source_platform)
 
     def get_watermark(self, key: str, default: str | None = None) -> str | None:
         """Get watermark for a specific source/key from DynamoDB.

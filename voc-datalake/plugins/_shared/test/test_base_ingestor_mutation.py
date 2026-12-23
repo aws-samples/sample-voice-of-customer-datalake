@@ -49,7 +49,6 @@ ENV_SETTINGS = (
     'WATERMARKS_TABLE',
     'PROCESSING_QUEUE_URL',
     'RAW_DATA_BUCKET',
-    'SECRETS_ARN',
     'BRAND_NAME',
     'SOURCE_PLATFORM',
     'AGGREGATES_TABLE',
@@ -151,6 +150,7 @@ class TestTheConstructionFailureReport:
         run_env.aws.get_secret.return_value = payload
         with (
             patch('_shared.base_ingestor.clear_secret_cache'),
+            patch('_shared.plugin_secrets.clear_secret_cache'),
             patch.object(base_ingestor.CircuitBreaker, 'record_failure') as record_failure,
             pytest.raises(ConfigurationError) as excinfo,
         ):
@@ -196,13 +196,16 @@ class TestTheConstructionFailureReport:
 
 
 class TestSecretsAndWatermarks:
-    def test_an_unset_secrets_arn_warns_and_reads_nothing(self, ingestor_aws, ingestor_logger):
-        with patch('_shared.base_ingestor.SECRETS_ARN', ''):
+    def test_an_unset_secrets_arn_warns_and_reads_nothing(self, ingestor_aws):
+        with (
+            patch('_shared.plugin_secrets.SECRETS_ARN', ''),
+            patch('_shared.plugin_secrets.logger') as secrets_logger,
+        ):
             ingestor = ingestor_yielding()
 
         assert ingestor.secrets == {}
         ingestor_aws.get_secret.assert_not_called()
-        ingestor_logger.warning.assert_called_once_with('SECRETS_ARN not configured')
+        secrets_logger.warning.assert_called_once_with('SECRETS_ARN not configured')
 
     def test_a_failed_watermark_read_returns_the_default_and_warns(self, ingestor_aws, ingestor_logger):
         ingestor_aws.table.get_item.side_effect = CLIENT_ERROR

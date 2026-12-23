@@ -57,7 +57,7 @@ def isolated(**secrets: str) -> Generator[MagicMock]:
     """No AWS: the secret is *secrets*, SQS and S3 are mocks; yields the audit emitter."""
     with (
         patch("_shared.base_webhook.get_sqs_client"),
-        patch("_shared.base_webhook.get_secret", return_value=scoped_secret(**secrets)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**secrets)),
         patch("_shared.base_webhook.get_s3_client"),
         patch(f"{H}.emit_audit_event") as audit,
     ):

@@ -26,7 +26,7 @@ def github_webhook(**secrets):
     values = {"webhook_secret": SECRET, "repos": REPO, **secrets}
     with (
         patch("_shared.base_webhook.get_sqs_client", return_value=sqs),
-        patch("_shared.base_webhook.get_secret", return_value=scoped_secret(**values)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**values)),
         patch("_shared.base_webhook.get_s3_client") as s3,
         patch("github_issues.webhook.handler.emit_audit_event") as audit,
     ):

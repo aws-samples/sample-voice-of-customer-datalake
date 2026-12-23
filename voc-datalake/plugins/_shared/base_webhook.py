@@ -11,13 +11,13 @@ from typing import Any
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.aws import clear_secret_cache, get_s3_client, get_secret, get_sqs_client
+from shared.aws import get_s3_client, get_sqs_client
 from shared.logging import logger, metrics, tracer
 from shared.source_profiles import SourceProfilesUnavailable
 
 from .audit import emit_audit_event
 from .normalized_item import normalized_item_fields
-from .plugin_secrets import filter_plugin_secrets
+from .plugin_secrets import load_plugin_secrets
 from .raw_archive import WEBHOOK, archive_raw_item
 from .raw_source import pop_raw_source
 from .source_policy_gate import policy_messages
@@ -27,7 +27,6 @@ __all__ = ["BaseWebhook", "logger", "metrics", "tracer"]
 
 # Configuration from environment
 PROCESSING_QUEUE_URL = os.environ.get("PROCESSING_QUEUE_URL", "")
-SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 # The raw archive (``raw/<plugin>/…``, ``_shared/raw_archive.py``): every webhook archives what it receives.
@@ -45,13 +44,11 @@ class BaseWebhook(ABC):
         self._s3 = get_s3_client()
 
     def _load_secrets(self) -> dict:
-        """Load this plugin's secrets from the shared secret, prefix stripped.
+        """This plugin's secrets from the shared secret, prefix stripped.
 
-        Same choke point as ``BaseIngestor._load_secrets`` — one implementation in
-        ``_shared/plugin_secrets.py`` — so the webhook path cannot keep failing
-        open after the ingestor path was fixed (issue #251). A webhook is the more
-        exposed of the two: its Lambda is reachable from the internet with no
-        Cognito authorizer in front of it.
+        Same choke point as ``BaseIngestor._load_secrets``: ``load_plugin_secrets``
+        in ``_shared/plugin_secrets.py`` reads, evicts a cached failed read and
+        filters (issue #251).
 
         The identity comes from ``SOURCE_PLATFORM``, which ``createWebhookLambda``
         sets (it once set only a ``PLUGIN_ID`` nothing read, so this read saw ``''``
@@ -59,21 +56,7 @@ class BaseWebhook(ABC):
         rather than the missing variable). Pinned by
         'SOURCE_PLATFORM' in ``lib/stacks/api-stack-webhook-env.test.ts``.
         """
-        if not SECRETS_ARN:
-            logger.warning("SECRETS_ARN not configured")
-            return {}
-
-        all_secrets = get_secret(SECRETS_ARN)
-        if not all_secrets:
-            # Evict the memoized empty payload before refusing on it — see the
-            # same branch in `BaseIngestor._load_secrets` for why `get_secret`
-            # caching a failed read would otherwise wedge the warm container. A
-            # webhook has no manual "Run now" to clear the cache at all, so
-            # without this the only recovery is a container recycle while the
-            # provider's retries expire.
-            clear_secret_cache()
-
-        return filter_plugin_secrets(self.source_platform, all_secrets)
+        return load_plugin_secrets(self.source_platform)
 
     @abstractmethod
     def parse_webhook_payload(self, body: dict, headers: dict) -> list[dict]:

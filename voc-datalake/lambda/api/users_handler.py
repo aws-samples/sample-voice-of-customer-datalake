@@ -34,7 +34,6 @@ from shared.concurrency import concurrently, ordered_map
 from shared.data_version import bump_config_version
 from shared.exceptions import (
     ApiError,
-    ConfigurationError,
     ConflictError,
     NotFoundError,
     ServiceError,
@@ -44,6 +43,7 @@ from shared.logging import logger, tracer
 from shared.project_access import ADMIN_GROUP
 from shared.request_body import json_body_value, json_object_body
 from shared.source_profiles import load_source_profiles
+from shared.tables import configured_table
 from shared.timestamps import now_iso
 
 # AWS Clients
@@ -503,9 +503,7 @@ def _user_sub(username: str) -> str:
 
 
 def _access_table():
-    if not aggregates_table:
-        raise ConfigurationError('Aggregates table not configured')
-    return aggregates_table
+    return configured_table(aggregates_table, 'Aggregates')
 
 
 def _categories_config() -> list[dict]:

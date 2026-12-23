@@ -82,7 +82,7 @@ def _ingestor(handler, secret: dict | None = None, *, execution_id=None) -> Gene
     session = MagicMock(name="session")
     with (
         offline_ingestor_construction(),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**(secret or {}))),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**(secret or {}))),
         patch.object(handler, "create_session", return_value=session) as create_session,
     ):
         ingestor = handler.IOSAppReviewsIngestor(execution_id=execution_id)
@@ -433,7 +433,7 @@ class TestLambdaHandler:
         with (
             offline_ingestor_construction(),
             patch("_shared.base_ingestor.get_sqs_client") as get_sqs,
-            patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**ONE_APP)),
+            patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**ONE_APP)),
             patch.object(handler, "create_session", return_value=session),
             patch.object(handler, "fetch_reviews_for_country") as fetch,
             patch.object(handler.random, "shuffle"),

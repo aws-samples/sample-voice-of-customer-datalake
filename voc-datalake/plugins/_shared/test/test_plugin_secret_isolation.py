@@ -43,14 +43,15 @@ REVERT MAP — each assertion below names the mutation it catches:
       The failure here is a mis-prefixed plugin; answering it with a list of the
       other plugins' key names turns a misconfiguration into reconnaissance.
 
-  test_both_base_classes_delegate_to_the_one_helper
-    — re-inlines the filter into either base class. The webhook copy is how the
-      two drifted in the first place: it never had even the (broken) known-prefix
-      list that the ingestor copy carried.
+  test_both_base_classes_delegate_to_the_one_helper /
+  test_the_shared_wrapper_delegates_the_filter
+    — re-inlines the read or the filter into either base class. The webhook copy
+      is how the two drifted in the first place: it never had even the (broken)
+      known-prefix list that the ingestor copy carried.
 
   test_a_transient_read_failure_is_retried_on_the_next_invocation
-    — drops the `clear_secret_cache()` in either `_load_secrets` empty-payload
-      branch. `get_secret` is lru_cached and swallows every exception into `{}`,
+    — drops the `clear_secret_cache()` in `load_plugin_secrets`' empty-payload
+      branch (the one wrapper both base classes call). `get_secret` is lru_cached and swallows every exception into `{}`,
       so without the eviction ONE transient Secrets Manager blip caches that `{}`
       and every later invocation in the warm container raises off the cache with
       no further API call. Only a manual "Run now" clears it, so a SCHEDULED
@@ -167,7 +168,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import shared.aws as shared_aws
-from _shared import base_ingestor, base_webhook
+from _shared import base_ingestor, base_webhook, plugin_secrets
 from _shared.plugin_secrets import filter_plugin_secrets, plugin_secret_prefix
 from shared.exceptions import ConfigurationError, SecretUnreadableError
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, is_valid_plugin_identifier
@@ -456,7 +457,7 @@ class TestBothBaseClassesFailClosed:
     @patch('_shared.base_ingestor.get_dynamodb_resource')
     @patch('_shared.base_ingestor.get_s3_client')
     @patch('_shared.base_ingestor.get_sqs_client')
-    @patch('_shared.base_ingestor.get_secret')
+    @patch('_shared.plugin_secrets.get_secret')
     # `_report_construction_failure` runs on the refusal cases below, and
     # `CircuitBreaker` resolves DynamoDB through `_shared.circuit_breaker`'s OWN
     # `get_dynamodb_resource` import — patching `base_ingestor`'s does not reach it,
@@ -470,7 +471,7 @@ class TestBothBaseClassesFailClosed:
 
     @staticmethod
     @patch('_shared.base_webhook.get_sqs_client')
-    @patch('_shared.base_webhook.get_secret')
+    @patch('_shared.plugin_secrets.get_secret')
     def _webhook_with(payload, mock_get_secret, _mock_sqs):
         mock_get_secret.return_value = payload
         return _make_webhook()
@@ -509,69 +510,96 @@ class TestBothBaseClassesFailClosed:
         """The one case that is NOT a namespace miss: no ARN means no secret was
         read at all, so there is nothing to over-share. Kept a warning so a local
         or partially-wired invocation is not turned into a hard failure by this
-        change."""
-        with patch('_shared.base_ingestor.SECRETS_ARN', ''):
+        change. Both base classes read the ARN through `_shared.plugin_secrets`, so
+        patching it there covers each."""
+        with patch('_shared.plugin_secrets.SECRETS_ARN', ''):
             assert self._ingestor_with({'unused': 'never-read'}).secrets == {}
-        with patch('_shared.base_webhook.SECRETS_ARN', ''):
             assert self._webhook_with({'unused': 'never-read'}).secrets == {}
 
 
 class TestOneImplementationOfTheBoundary:
-    """Neither base class may carry its own copy of the filter.
+    """Neither base class may carry its own copy of the read or the filter.
 
     The ingestor and webhook copies had already drifted — only one of them ever
     had the (broken) known-prefix list — so "both call the same function" is the
-    property worth pinning, not the behaviour of each copy.
+    property worth pinning, not the behaviour of each copy. Since the read-and-evict
+    wrapper moved into `_shared/plugin_secrets.py` too, each base class's
+    `_load_secrets` is one call to `load_plugin_secrets`, and that wrapper is the
+    one place that calls `filter_plugin_secrets`.
     """
 
     @staticmethod
-    def _load_secrets_body(module):
-        """The `_load_secrets` function body, parsed. Scoped to one function
-        deliberately: a regex over the module would match the prefix arithmetic
-        that legitimately lives in `secrets.py`-style helpers elsewhere."""
-        cls = base_ingestor.BaseIngestor if module is base_ingestor else base_webhook.BaseWebhook
-        source = textwrap.dedent(inspect.getsource(cls._load_secrets))
-        return ast.parse(source).body[0]
+    def _function_body(function):
+        """*function*'s definition, parsed. Scoped to one function deliberately: a
+        regex over the module would match the prefix arithmetic that legitimately
+        lives in `filter_plugin_secrets`."""
+        return ast.parse(textwrap.dedent(inspect.getsource(function))).body[0]
 
-    @pytest.mark.parametrize('module', [base_ingestor, base_webhook],
-                             ids=['ingestor', 'webhook'])
-    def test_both_base_classes_delegate_to_the_one_helper(self, module):
-        tree = self._load_secrets_body(module)
-        called = {
+    @staticmethod
+    def _called_names(tree) -> set[str]:
+        return {
             node.func.id
             for node in ast.walk(tree)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
         }
-        assert 'filter_plugin_secrets' in called, (
-            f'{module.__name__}._load_secrets must delegate to the shared helper'
-        )
 
-    @pytest.mark.parametrize('module', [base_ingestor, base_webhook],
-                             ids=['ingestor', 'webhook'])
-    def test_neither_base_class_re_implements_the_prefix_scan(self, module):
-        tree = self._load_secrets_body(module)
-        attribute_calls = {
+    @staticmethod
+    def _attribute_calls(tree) -> set[str]:
+        return {
             node.func.attr
             for node in ast.walk(tree)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
         }
-        assert 'startswith' not in attribute_calls, (
-            f'{module.__name__}._load_secrets appears to filter by prefix itself; '
-            'the scan belongs in _shared/plugin_secrets.py alone'
+
+    @pytest.mark.parametrize('cls', [base_ingestor.BaseIngestor, base_webhook.BaseWebhook],
+                             ids=['ingestor', 'webhook'])
+    def test_both_base_classes_delegate_to_the_one_helper(self, cls):
+        tree = self._function_body(cls._load_secrets)
+        assert self._called_names(tree) == {'load_plugin_secrets'}, (
+            f'{cls.__name__}._load_secrets must delegate to plugin_secrets.load_plugin_secrets '
+            'and do nothing else (no own read, eviction or filter)'
         )
 
-    def test_the_findability_control_the_parser_reads_a_real_body(self):
-        """Non-vacuity: if `_load_secrets` were renamed or the parse returned an
-        empty tree, both assertions above would fail rather than pass silently —
-        but this makes the failure say so. It also pins that the two bodies are
-        actually distinct functions, not one inherited from the other."""
-        for module in (base_ingestor, base_webhook):
-            tree = self._load_secrets_body(module)
+    def test_the_shared_wrapper_delegates_the_filter(self):
+        tree = self._function_body(plugin_secrets.load_plugin_secrets)
+        assert {'get_secret', 'clear_secret_cache', 'filter_plugin_secrets'} <= self._called_names(tree)
+
+    @pytest.mark.parametrize(
+        'function',
+        [base_ingestor.BaseIngestor._load_secrets, base_webhook.BaseWebhook._load_secrets,
+         plugin_secrets.load_plugin_secrets],
+        ids=['ingestor', 'webhook', 'wrapper'],
+    )
+    def test_nothing_but_the_filter_implements_the_prefix_scan(self, function):
+        assert 'startswith' not in self._attribute_calls(self._function_body(function)), (
+            f'{function.__qualname__} appears to filter by prefix itself; '
+            'the scan belongs in plugin_secrets.filter_plugin_secrets alone'
+        )
+
+    def test_the_findability_control_the_parser_reads_real_bodies(self):
+        """Non-vacuity: if a function were renamed or the parse returned an empty
+        tree, the assertions above would fail rather than pass silently — but this
+        makes the failure say so. The scan check is also shown to be able to fire:
+        the filter itself does call `startswith`."""
+        for function in (base_ingestor.BaseIngestor._load_secrets, base_webhook.BaseWebhook._load_secrets):
+            tree = self._function_body(function)
             assert isinstance(tree, ast.FunctionDef)
             assert tree.name == '_load_secrets'
-            assert len(tree.body) > 1, 'expected a real body, not a stub'
+        wrapper = self._function_body(plugin_secrets.load_plugin_secrets)
+        assert isinstance(wrapper, ast.FunctionDef)
+        assert wrapper.name == 'load_plugin_secrets'
+        assert len(wrapper.body) > 1, 'expected a real body, not a stub'
+        assert 'startswith' in self._attribute_calls(self._function_body(filter_plugin_secrets))
         assert (base_ingestor.BaseIngestor._load_secrets
                 is not base_webhook.BaseWebhook._load_secrets)
+
+    @pytest.mark.parametrize('module', [base_ingestor, base_webhook], ids=['ingestor', 'webhook'])
+    def test_neither_base_module_keeps_its_own_secret_reader(self, module):
+        """The patch seam is `_shared.plugin_secrets` alone: a base module that
+        imported `get_secret` or read `SECRETS_ARN` again would be a second read
+        path the secret tests no longer reach."""
+        assert not hasattr(module, 'get_secret')
+        assert not hasattr(module, 'SECRETS_ARN')
 
 
 class TestTheOnlyOptOutIsOverridingLoadSecrets:
@@ -616,7 +644,7 @@ class TestTheOnlyOptOutIsOverridingLoadSecrets:
     @patch('_shared.base_ingestor.get_dynamodb_resource')
     @patch('_shared.base_ingestor.get_s3_client', new=MagicMock())
     @patch('_shared.base_ingestor.get_sqs_client', new=MagicMock())
-    @patch('_shared.base_ingestor.get_secret')
+    @patch('_shared.plugin_secrets.get_secret')
     @patch.object(base_ingestor.CircuitBreaker, 'record_failure', new=MagicMock())
     def test_a_plugin_that_never_reads_the_attribute_still_fails_closed(
         self, mock_get_secret, mock_dynamo
@@ -641,7 +669,7 @@ class TestTheOnlyOptOutIsOverridingLoadSecrets:
     @patch('_shared.base_ingestor.get_dynamodb_resource')
     @patch('_shared.base_ingestor.get_s3_client', new=MagicMock())
     @patch('_shared.base_ingestor.get_sqs_client', new=MagicMock())
-    @patch('_shared.base_ingestor.get_secret')
+    @patch('_shared.plugin_secrets.get_secret')
     def test_the_control_overriding_load_secrets_does_opt_out(
         self, mock_get_secret, mock_dynamo
     ):
@@ -757,8 +785,9 @@ def _manual_run_construction_doubles(payload):
             patch('_shared.base_ingestor.get_dynamodb_resource') as mock_dynamo, \
             patch('_shared.base_ingestor.get_s3_client'), \
             patch('_shared.base_ingestor.get_sqs_client'), \
-            patch('_shared.base_ingestor.get_secret', return_value=payload), \
+            patch('_shared.plugin_secrets.get_secret', return_value=payload), \
             patch('_shared.base_ingestor.clear_secret_cache'), \
+            patch('_shared.plugin_secrets.clear_secret_cache'), \
             patch('_shared.base_ingestor.emit_audit_event') as emit:
         mock_dynamo.return_value.Table.return_value = table
         yield table, emit
@@ -934,7 +963,7 @@ class TestAConstructionFailureIsReported:
                 patch('_shared.base_ingestor.get_dynamodb_resource') as mock_dynamo, \
                 patch('_shared.base_ingestor.get_s3_client'), \
                 patch('_shared.base_ingestor.get_sqs_client'), \
-                patch('_shared.base_ingestor.get_secret', return_value=FOREIGN_ONLY_SECRET), \
+                patch('_shared.plugin_secrets.get_secret', return_value=FOREIGN_ONLY_SECRET), \
                 patch.object(base_ingestor.CircuitBreaker, 'record_failure',
                              side_effect=Exception('table gone')), \
                 patch('_shared.base_ingestor.emit_audit_event',

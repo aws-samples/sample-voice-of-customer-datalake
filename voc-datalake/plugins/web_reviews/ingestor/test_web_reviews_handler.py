@@ -62,7 +62,7 @@ def ingestor(configs: list[dict], pages: dict[str, PageSnapshot] | None = None, 
 
     secret = scoped_secret(configs=json.dumps(configs))
     with offline_ingestor_construction(), \
-            patch('_shared.base_ingestor.get_secret', return_value=secret), \
+            patch('_shared.plugin_secrets.get_secret', return_value=secret), \
             patch('shared.web_review_targets.validate_url', return_value=(True, '')), \
             patch.object(handler, 'browser_session', return_value=session or MagicMock()), \
             patch.object(handler, 'BrowserTab', return_value=FakeTab(pages or {URL: page()})):

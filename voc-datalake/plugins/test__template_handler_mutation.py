@@ -47,7 +47,7 @@ def built_offline(
         patch("_shared.base_ingestor.get_dynamodb_resource"),
         patch("_shared.base_ingestor.get_s3_client"),
         patch("_shared.base_ingestor.get_sqs_client"),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**secrets)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**secrets)),
         patch("_shared.base_ingestor.clear_secret_cache") as clear_cache,
     ):
         yield handler.MySourceIngestor(execution_id=execution_id), clear_cache
