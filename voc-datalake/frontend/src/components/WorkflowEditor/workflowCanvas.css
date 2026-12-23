@@ -41,6 +41,12 @@
   font-family: inherit;
 }
 
+/* React Flow 13 sets `color-scheme: light dark` (the OS setting) on its root;
+   the canvas follows the app's theme like the rest of the page instead. */
+.voc-workflow .react-flow {
+  color-scheme: inherit;
+}
+
 /* Step nodes render their own card; the library's node chrome stays out of the way. */
 .voc-workflow .react-flow__node-step,
 .voc-workflow .react-flow__node-loopFrame {
