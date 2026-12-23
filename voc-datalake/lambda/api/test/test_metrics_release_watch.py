@@ -1,13 +1,11 @@
 """GET /metrics/release-watch: scoped before/after per release (shared/release_watch.py)."""
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
-from category_access_fixtures import RESTRICTED_CLAIMS, aggregates_with, restricted_to
-from handler_events_fixtures import call_route
+from category_access_fixtures import RESTRICTED_CLAIMS, get_metrics_route, restricted_to
 
-from metrics_handler import lambda_handler
 from shared.api import clear_categories_cache
 
 PATH = '/metrics/release-watch'
@@ -48,11 +46,8 @@ def _feedback_table(items):
 
 
 def _call(api_gateway_event, lambda_context, query, *, items=(), claims=None, aggregates=None):
-    with patch('metrics_handler.feedback_table', _feedback_table(list(items))), \
-            patch('metrics_handler.aggregates_table', aggregates or aggregates_with()):
-        kwargs = {'claims': claims} if claims else {}
-        return call_route(lambda_handler, api_gateway_event, lambda_context,
-                          method='GET', path=PATH, query_params=query, **kwargs)
+    return get_metrics_route(api_gateway_event, lambda_context, PATH, query,
+                             feedback_table=_feedback_table(list(items)), aggregates=aggregates, claims=claims)
 
 
 def _body(result) -> dict:

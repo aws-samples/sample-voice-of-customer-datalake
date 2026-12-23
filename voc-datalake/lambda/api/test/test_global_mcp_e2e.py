@@ -264,29 +264,30 @@ class TestAgentRuns:
         assert not is_error, started
         return started['run']['run_id']
 
+    @staticmethod
+    def _read_as_alice(world, **arguments):
+        """``get_agent_run`` for the world's agent (plus ``arguments``) under alice's read token."""
+        client = _connected(world, world.mint('alice', scope='read'))
+        return tool_payload(client.call('get_agent_run', {'agent_id': world.agent_id, **arguments}))
+
     def test_a_read_token_reads_the_run_by_id(self, world):
         run_id = self._started_run(world)
-        client = _connected(world, world.mint('alice', scope='read'))
 
-        is_error, body = tool_payload(client.call('get_agent_run', {'agent_id': world.agent_id, 'run_id': run_id}))
+        is_error, body = self._read_as_alice(world, run_id=run_id)
 
         assert not is_error, body
         assert (body['run']['run_id'], body['run']['agent_id']) == (run_id, world.agent_id)
 
     def test_without_a_run_id_it_lists_the_newest_runs(self, world):
         run_id = self._started_run(world)
-        client = _connected(world, world.mint('alice', scope='read'))
 
-        is_error, body = tool_payload(client.call('get_agent_run', {'agent_id': world.agent_id}))
+        is_error, body = self._read_as_alice(world)
 
         assert not is_error, body
         assert [run['run_id'] for run in body['items']] == [run_id]
 
     def test_an_unknown_run_is_a_tool_error_the_model_can_act_on(self, world):
-        client = _connected(world, world.mint('alice', scope='read'))
-
-        is_error, message = tool_payload(client.call('get_agent_run', {'agent_id': world.agent_id,
-                                                                       'run_id': 'run_missing'}))
+        is_error, message = self._read_as_alice(world, run_id='run_missing')
 
         assert is_error
         assert 'HTTP 404' in message

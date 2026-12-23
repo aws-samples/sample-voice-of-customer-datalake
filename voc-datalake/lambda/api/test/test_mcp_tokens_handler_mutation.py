@@ -166,6 +166,13 @@ class TestAnUnconfiguredTableIsA500NamingIt:
 
 
 # ── Reading my rows ─────────────────────────────────────────────────────────
+def _rows_minted_by_me(table: MagicMock, *, index_complete: bool) -> list[dict]:
+    """``_rows_minted_by('me')`` against ``table``, with the index-backfill marker as given."""
+    with patch.object(h, 'get_projects_table', return_value=table), \
+            patch.dict(h._index_state, {'complete': index_complete}):
+        return h._rows_minted_by('me')
+
+
 class TestRowsMintedBy:
     """The indexed read: pointer Query (creator prefix) → consistent BatchGetItem."""
 
@@ -180,9 +187,7 @@ class TestRowsMintedBy:
 
     def test_queries_only_the_callers_creator_prefix_consistently(self):
         table = self._table([{'Items': [{'token_id': 'tok_a'}]}], [{'token_id': 'tok_a', 'created_by': 'me'}])
-        with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': False}):
-            assert h._rows_minted_by('me') == [{'token_id': 'tok_a', 'created_by': 'me'}]
+        assert _rows_minted_by_me(table, index_complete=False) == [{'token_id': 'tok_a', 'created_by': 'me'}]
         kwargs = table.query.call_args_list[0].kwargs
         assert set(kwargs) == {'KeyConditionExpression', 'ProjectionExpression', 'ConsistentRead'}
         assert kwargs['ConsistentRead'] is True
@@ -200,9 +205,7 @@ class TestRowsMintedBy:
             {'Items': [{'token_id': 'tok_c'}]},
         ]
         table = self._table(pages, [])
-        with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': False}):
-            h._rows_minted_by('me')
+        _rows_minted_by_me(table, index_complete=False)
         starts = [call.kwargs.get('ExclusiveStartKey') for call in table.query.call_args_list]
         assert starts == [None, {'pk': 'MCPGTOKEN', 'sk': 'x'}, {'pk': 'MCPGTOKEN', 'sk': 'y'}]
         request = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['projects']
@@ -211,18 +214,14 @@ class TestRowsMintedBy:
 
     def test_no_pointers_costs_no_batch_read(self):
         table = self._table([{}], [])
-        with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': True}):
-            assert h._rows_minted_by('me') == []
+        assert _rows_minted_by_me(table, index_complete=True) == []
         table.meta.client.batch_get_item.assert_not_called()
         table.get_item.assert_not_called()  # a warm container remembers the marker
 
     def test_a_row_whose_minter_is_not_the_caller_is_dropped(self):
         table = self._table([{'Items': [{'token_id': 'tok_a'}, {'token_id': 'bad/id'}]}],
                             [{'token_id': 'tok_a', 'created_by': 'someone-else'}])
-        with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': True}):
-            assert h._rows_minted_by('me') == []
+        assert _rows_minted_by_me(table, index_complete=True) == []
         keys = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['projects']['Keys']
         assert keys == [{'pk': 'MCPGTOKEN', 'sk': 'TOKEN#tok_a'}]  # a malformed pointer id is never read
 
@@ -396,20 +395,24 @@ class TestThePinMustNameAProjectTheMinterCanView:
             read_meta.assert_called_once_with(table, ALPHA)
 
 
+def _mint_as_alice(world) -> tuple[int, dict]:
+    """``POST /connect/tokens`` of a read token as alice."""
+    return world.tokens_api('alice', 'POST', '/connect/tokens', {'name': 'x', 'scope': 'read'})
+
+
 class TestTheActiveTokenCap:
     def test_the_409_names_the_cap(self, world):
         with patch.object(gt, 'MAX_ACTIVE_TOKENS_PER_USER', 2):
             world.mint('alice', scope='read')
             world.mint('alice', scope='read')
-            status, body = world.tokens_api('alice', 'POST', '/connect/tokens', {'name': 'x', 'scope': 'read'})
+            status, body = _mint_as_alice(world)
         assert status == 409
         assert body == {'success': False, 'error': 'You already have 2 active MCP tokens; revoke one first'}
 
     def test_exactly_one_below_the_cap_still_mints(self, world):
         with patch.object(gt, 'MAX_ACTIVE_TOKENS_PER_USER', 2):
             world.mint('alice', scope='read')
-            status, _ = world.tokens_api('alice', 'POST', '/connect/tokens', {'name': 'x', 'scope': 'read'})
-        assert status == 200
+            assert _mint_as_alice(world)[0] == 200
 
     def test_revoked_and_expired_tokens_do_not_count(self, world):
         with patch.object(gt, 'MAX_ACTIVE_TOKENS_PER_USER', 2):
@@ -422,14 +425,12 @@ class TestTheActiveTokenCap:
                 ExpressionAttributeValues={':past': (datetime.now(UTC) - timedelta(seconds=1)).isoformat()},
             )
             world.mint('alice', scope='read')
-            status, _ = world.tokens_api('alice', 'POST', '/connect/tokens', {'name': 'x', 'scope': 'read'})
-        assert status == 200
+            assert _mint_as_alice(world)[0] == 200
 
     def test_the_cap_is_per_minter(self, world):
         with patch.object(gt, 'MAX_ACTIVE_TOKENS_PER_USER', 1):
             world.mint('bob', scope='read')
-            status, _ = world.tokens_api('alice', 'POST', '/connect/tokens', {'name': 'x', 'scope': 'read'})
-        assert status == 200
+            assert _mint_as_alice(world)[0] == 200
 
 
 class TestWhatAMintWrites:
@@ -539,6 +540,12 @@ class TestList:
 
 
 # ── Revoke ──────────────────────────────────────────────────────────────────
+def _revoke_at_t0(table: MagicMock, lambda_context: Any) -> tuple[int, dict]:
+    """``DELETE`` of the token against ``table``, with the clock at T0."""
+    with patch.object(h, '_now', return_value=T0):
+        return _mock_table_call('DELETE', TOKEN_PATH, table, lambda_context)
+
+
 class TestRevoke:
     def test_the_first_revoke_stamps_now_and_logs(self, world):
         minted = world.mint('alice', scope='read')
@@ -572,8 +579,7 @@ class TestRevoke:
         table.update_item.return_value = {
             'Attributes': _stored_row(revoked_at=T0.isoformat(), last_used_at='2026-02-02T00:00:00+00:00'),
         }
-        with patch.object(h, '_now', return_value=T0):
-            status, body = _mock_table_call('DELETE', TOKEN_PATH, table, lambda_context)
+        status, body = _revoke_at_t0(table, lambda_context)
         assert status == 200
         assert body['token']['last_used_at'] == '2026-02-02T00:00:00+00:00'
         assert body['token']['revoked_at'] == T0.isoformat()
@@ -590,8 +596,7 @@ class TestRevoke:
         table = MagicMock()
         table.get_item.return_value = {'Item': _stored_row()}
         table.update_item.return_value = {}
-        with patch.object(h, '_now', return_value=T0):
-            status, body = _mock_table_call('DELETE', TOKEN_PATH, table, lambda_context)
+        status, body = _revoke_at_t0(table, lambda_context)
         assert status == 200
         assert body['token']['revoked_at'] == T0.isoformat()
         assert body['token']['status'] == 'revoked'

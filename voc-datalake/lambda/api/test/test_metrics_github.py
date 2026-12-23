@@ -3,7 +3,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import pytest
-from category_access_fixtures import RESTRICTED_CLAIMS, aggregates_with, restricted_to
+from category_access_fixtures import RESTRICTED_CLAIMS, aggregates_with, get_metrics_route, restricted_to
 from feedback_page_fixtures import serve_page_by_key
 from handler_events_fixtures import call_route
 
@@ -56,11 +56,8 @@ def _feedback_table(items):
 
 
 def _call(api_gateway_event, lambda_context, path, *, items=ITEMS, aggregates=None, claims=None, query=None):
-    with patch('metrics_handler.feedback_table', _feedback_table(items)), \
-            patch('metrics_handler.aggregates_table', aggregates or aggregates_with()):
-        kwargs = {'claims': claims} if claims else {}
-        return call_route(lambda_handler, api_gateway_event, lambda_context,
-                          method='GET', path=path, query_params=query or {'days': '1'}, **kwargs)
+    return get_metrics_route(api_gateway_event, lambda_context, path, query or {'days': '1'},
+                             feedback_table=_feedback_table(items), aggregates=aggregates, claims=claims)
 
 
 class TestBreakdown:

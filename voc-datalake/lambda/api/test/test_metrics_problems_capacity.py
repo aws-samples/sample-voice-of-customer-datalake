@@ -33,7 +33,7 @@ from unittest.mock import patch
 import pytest
 from handler_events_fixtures import call_route
 from moto import mock_aws
-from moto_helpers import pk_sk_table
+from moto_helpers import aggregates_with_categories
 
 from metrics_handler import lambda_handler
 from shared.api import clear_categories_cache
@@ -205,9 +205,7 @@ def capacity_world(day: list[dict[str, Any]], aggregates_name: str) -> Generator
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
         clear_categories_cache()
-        aggregates = pk_sk_table(aggregates_name)
-        aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
-                                  'categories': [{'name': name} for name in CATEGORIES]})
+        aggregates = aggregates_with_categories(aggregates_name, list(CATEGORIES))
         aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': _day(HISTORY_DAYS)})
         index = _FakeDateIndex(day)
         stack.enter_context(patch('metrics_handler.feedback_table', index))
