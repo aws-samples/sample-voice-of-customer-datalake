@@ -76,6 +76,9 @@ function stubs(answer: unknown): string {
     "Object.defineProperty(navigator, 'language', { configurable: true, get: function () { var d = document.body.dataset; return 'browserLanguage' in d ? d.browserLanguage : 'en-GB'; } });",
     "Object.defineProperty(navigator, 'languages', { configurable: true, get: function () { var d = document.body.dataset; if ('browserLanguages' in d) return d.browserLanguages ? d.browserLanguages.split(',') : []; return 'browserLanguage' in d ? [d.browserLanguage] : ['en-GB']; } });",
     "Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: function (url, data) { var d = document.body.dataset; if (d.beacon === 'refuse') return false; var sent = JSON.parse(d.sentBeacons || '[]'); sent.push({ url: String(url), body: JSON.parse(String(data)) }); d.sentBeacons = JSON.stringify(sent); return true; } });",
+    // The widget adopts a constructed sheet where the engine has them (jsdom 31+): keep the text it was given on the
+    // sheet (`__vocCss`), as `widgetCss` reads it; the CSSOM's own serialization reformats every rule.
+    "if (window.CSSStyleSheet && !CSSStyleSheet.prototype.__vocCssKept) { var keepReplaceSync = CSSStyleSheet.prototype.replaceSync; CSSStyleSheet.prototype.replaceSync = function (text) { this.__vocCss = String(text); return keepReplaceSync.call(this, text); }; CSSStyleSheet.prototype.__vocCssKept = true; }",
     // The listeners live on <body> (`__vocMedia`), so `setDeviceDark` can fire them from the test's realm.
     "window.matchMedia = function (query) { var matches = function () { var m = document.body.dataset.media || ''; return (query.indexOf('reduce') >= 0 && m.indexOf('reduce') >= 0) || (query.indexOf('pointer: fine') >= 0 && m.indexOf('fine') >= 0) || (query.indexOf('prefers-color-scheme: dark') >= 0 && m.indexOf('dark') >= 0); }; var listeners = document.body.__vocMedia || (document.body.__vocMedia = []); var add = function (type, fn) { listeners.push({ query: query, fn: fn }); }; var remove = function (type, fn) { for (var i = listeners.length - 1; i >= 0; i--) if (listeners[i].fn === fn) listeners.splice(i, 1); }; return { get matches() { return matches(); }, media: query, addEventListener: add, removeEventListener: remove, addListener: function (fn) { add('change', fn); }, removeListener: function (fn) { remove('change', fn); } }; };",
     'window.fetch = function (url, init) {',
@@ -144,6 +147,20 @@ export function widgetRoot(container: HTMLElement): HTMLElement {
 /** The element with the focus inside the widget (null when the focus is elsewhere). */
 export function focused(container: HTMLElement): Element | null {
   return container.shadowRoot?.activeElement ?? null
+}
+
+/**
+ * The stylesheet text the widget shipped in its shadow root: what it gave its adopted sheet (kept by the stub as
+ * `__vocCss`) where the engine has constructed sheets, else its `<style>` element's text.
+ */
+export function widgetCss(container: HTMLElement): string {
+  const shadow = container.shadowRoot
+  if (shadow === null) return ''
+  const adopted = shadow.adoptedStyleSheets.flatMap((sheet): string[] => {
+    const text: unknown = Reflect.get(sheet, '__vocCss')
+    return typeof text === 'string' ? [text] : []
+  })
+  return adopted.length > 0 ? adopted.join('\n') : shadow.querySelector('style')?.textContent ?? ''
 }
 
 /** A listener the widget added on the matchMedia stub (`__vocMedia` on <body>). */

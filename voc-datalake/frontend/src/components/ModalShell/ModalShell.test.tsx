@@ -429,8 +429,9 @@ interface Gate { readonly generation: number; readonly gate: EventListener }
 
 /**
  * Make `document.open()` on every frame document erase that document's event
- * listeners, as the HTML standard's document open steps require and jsdom does not
- * (#386). A stand-in for a compliant engine, while the restore function is uncalled.
+ * listeners, as the HTML standard's document open steps require and jsdom before 31 did
+ * not (#386). A stand-in for a compliant engine, while the restore function is uncalled,
+ * so the tests below do not depend on the jsdom version doing it.
  *
  * Each listener is registered through a GATE stamped with the document's generation,
  * and `open()` bumps the generation, so every gate registered before it goes inert —
@@ -1226,7 +1227,7 @@ describe('ModalShell with a nested frame', () => {
   /**
    * The framed shell after its prototype rewrote itself through
    * `document.open()`/`write()`/`close()`, under a double that erases listeners on
-   * `open()` as a compliant browser does (#386) — jsdom keeps them, which hid the bug.
+   * `open()` as a compliant browser does (#386) — jsdom before 31 kept them, which hid the bug.
    *
    * The rewrite fires nothing this shell's re-scan triggers act on (measured in jsdom:
    * no `load` on the frame element after `close()`, and the old body is detached rather
@@ -1238,16 +1239,16 @@ describe('ModalShell with a nested frame', () => {
     const restore = eraseListenersOnOpen()
     try {
       const shell = renderFramedShell()
+      const oldBody = shell.doc.body
       shell.doc.open()
       shell.doc.close()
-      // The tree `write('<body>…</body>')` would parse, built through the DOM because
-      // `write` is deprecated: after an empty open/close the document has no root at
-      // all, and what matters here is only that its body is a NEW object.
-      const root = shell.doc.createElement('html')
-      const body = shell.doc.createElement('body')
+      // The tree `write('<button>…')` would parse, filled in through the DOM because
+      // `write` is deprecated. An empty open/close leaves the parser's own
+      // html/head/body, as a browser does (jsdom 31+); what matters here is only that
+      // its body is a NEW object.
+      const body = shell.doc.body
+      if (body === oldBody) throw new Error('expected document.open() to replace the frame body')
       body.innerHTML = '<button id="r1">r one</button><button id="r2">r two</button>'
-      root.append(body)
-      shell.doc.append(root)
       const enter = () => {
         shell.frame.focus()
         shell.pressInPage('Tab')

@@ -267,6 +267,8 @@ describe('CategoryDistribution "Other" row', () => {
 
   it('is painted in the neutral step', () => {
     render(<CategoryDistribution {...defaultProps} categoryData={withOther} totalIssues={100} />)
-    expect(screen.getAllByTestId('category-bar').at(-1)).toHaveStyle({ backgroundColor: 'var(--chart-6)' })
+    // The inline value, like the ramp cases above: jsdom 31 substitutes custom properties in computed styles, and
+    // the theme's --chart-* tokens are not loaded here, so a computed read would be the unset (transparent) colour.
+    expect(screen.getAllByTestId('category-bar').at(-1)?.style.backgroundColor).toBe('var(--chart-6)')
   })
 })

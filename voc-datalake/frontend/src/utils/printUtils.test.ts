@@ -38,9 +38,23 @@ function requireFrameWindow(): Window {
   return frameWindow
 }
 
+/**
+ * The `load` events this spec dispatches itself. jsdom 31 also fires a `load` for the
+ * frame's initial about:blank synchronously during insertion, which the HTML standard
+ * skips for a frame with `srcdoc` (its one load is about:srcdoc's); `dropEngineLoad`
+ * stops those so each test decides when the frame has loaded, as a browser would.
+ */
+const specLoads = new WeakSet<Event>()
+
+function dropEngineLoad(event: Event) {
+  if (event.target instanceof HTMLIFrameElement && !specLoads.has(event)) event.stopImmediatePropagation()
+}
+
 /** Fires the frame's load event, as the browser does once about:srcdoc is parsed. */
 function loadFrame() {
-  requireFrame().dispatchEvent(new Event('load'))
+  const event = new Event('load')
+  specLoads.add(event)
+  requireFrame().dispatchEvent(event)
 }
 
 /** The stubbed `print` of the attached frame (installed by `openTestFrame`). */
@@ -51,9 +65,12 @@ function spyOnFramePrint() {
 describe('printUtils', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    // Capture on the document runs before the frame's own listener (the event's target).
+    document.addEventListener('load', dropEngineLoad, true)
   })
 
   afterEach(() => {
+    document.removeEventListener('load', dropEngineLoad, true)
     for (const frame of document.body.querySelectorAll('iframe')) frame.remove()
     vi.useRealTimers()
     vi.restoreAllMocks()
@@ -199,10 +216,9 @@ describe('printUtils', () => {
     it('removes the frame without printing when the window is gone by load time', () => {
       const onClose = vi.fn()
       openTestFrame('Test Title', onClose)
-      const frame = requireFrame()
       vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(null)
 
-      frame.dispatchEvent(new Event('load'))
+      loadFrame()
 
       expect(printFrame()).toBeNull()
       expect(onClose).toHaveBeenCalledTimes(1)
