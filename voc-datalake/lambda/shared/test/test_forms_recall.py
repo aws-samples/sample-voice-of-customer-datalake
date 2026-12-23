@@ -13,18 +13,17 @@ import pytest
 from shared import forms_recall as recall
 from shared import forms_v2 as fv2
 from shared.exceptions import ConflictError
+from shared.test.form_fixtures import form_definition, question
 
 CASES = json.loads((Path(__file__).resolve().parents[3] / 'schemas' / 'form-recall-cases.json').read_text('utf-8'))
 
 
-def _q(qid: str, kind: str, headline: str, **extra: Any) -> dict[str, Any]:
-    return {'id': qid, 'type': kind, 'headline': {'en': headline}, 'required': False, **extra}
+_q = question
 
 
 def _form(*questions: dict[str, Any], **extra: Any) -> dict[str, Any]:
-    return {'language': 'en', 'languages': ['en', 'pl'], 'welcome': {'enabled': False},
-            'questions': list(questions) or [_q('q_a', 'nps', 'How likely?')],
-            'hidden_fields': [{'id': 'event'}], 'endings': [{'id': 'end_a', 'title': {'en': 'Thanks'}}], **extra}
+    return form_definition(questions, _q('q_a', 'nps', 'How likely?'), 'end_a',
+                           **{'languages': ['en', 'pl'], 'hidden_fields': [{'id': 'event'}], **extra})
 
 
 PICK = _q('q_pick', 'single_select', 'Pick', options=[{'code': 'a', 'label': {'en': 'A'}}])
