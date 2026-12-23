@@ -88,7 +88,7 @@ function useCommands(selection: string | null, previewWindow: PreviewWindowApi |
   // (a selection made in the editor moves the preview to that card: a new command per selection)
   const followed = useMemo<PreviewCommand | null>(
     () => (selection === null ? null : { kind: 'goTo', target: selection, nonce: 0 }), [selection])
-  const command = manual !== null && manual.selection === selection ? manual.command : followed
+  const command = manual?.selection === selection ? manual.command : followed
   const send = (next: (n: number) => PreviewCommand) => {
     const made = next((manual?.command.nonce ?? 0) + 1)
     setManual({ command: made, selection })

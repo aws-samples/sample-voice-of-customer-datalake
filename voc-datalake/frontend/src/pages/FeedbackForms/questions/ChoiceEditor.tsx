@@ -154,7 +154,7 @@ export default function ChoiceEditor({ question, index, showCodes, onEditLogic }
                     if (drag !== null && drag.from !== at) edits.move(drag.from, at)
                     setDrag(null)
                   },
-                  over: drag !== null && drag.over === at && drag.from !== at,
+                  over: drag?.over === at && drag.from !== at,
                 }} />
             ))}
           </ol>

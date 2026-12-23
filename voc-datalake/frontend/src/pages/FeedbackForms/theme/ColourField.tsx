@@ -34,7 +34,7 @@ export default function ColourField({ label, hint, value, onChange, describedBy 
   const id = useId()
   // What is typed, for the colour it was typed over: a new colour from elsewhere replaces it.
   const [typed, setTyped] = useState<{ readonly text: string; readonly over: string } | null>(null)
-  const text = typed !== null && typed.over === value ? typed.text : value
+  const text = typed?.over === value ? typed.text : value
   const valid = isEditorHex(text) || text === value
   const type = (event: ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value
