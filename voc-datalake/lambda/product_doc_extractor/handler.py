@@ -1029,11 +1029,13 @@ def _memory_mb(context: object) -> int | None:
 
 
 def _invocation_cost_fields(memory: int | None, cpu_ms: float, wall_ms: float) -> dict[str, float | int]:
-    fields = {'cpu_ms': round(cpu_ms, 1), 'wall_ms': round(wall_ms, 1)}
-    if memory is not None:
-        fields['function_memory_size'] = memory
-        if wall_ms > 0:
-            fields['cpu_pct_of_allocation'] = round(cpu_ms / (wall_ms * memory / _MB_PER_VCPU) * 100, 1)
+    fields: dict[str, float | int] = {'cpu_ms': round(cpu_ms, 1), 'wall_ms': round(wall_ms, 1)}
+    if memory is None:
+        return fields
+    fields['function_memory_size'] = memory
+    if wall_ms > 0:
+        allocated_cpu_ms = wall_ms * memory / _MB_PER_VCPU
+        fields['cpu_pct_of_allocation'] = round(cpu_ms / allocated_cpu_ms * 100, 1)
     return fields
 
 

@@ -67,7 +67,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import assist_jobs, config_write_guard
 from shared.api import api_handler, create_api_resolver, get_caller_subject, require_admin
 from shared.app_connector_listing import connectors_in_secret
-from shared.aws import get_secrets_client, put_secret_json
+from shared.aws import get_secrets_client, put_secret_json, read_secret_json
 from shared.exceptions import ApiError, ConfigurationError, ServiceError, ValidationError
 from shared.http_utils import MAX_PAGE_BYTES
 from shared.ids import timestamped_id
@@ -205,8 +205,7 @@ def _webscraper_configs_in_secret() -> tuple[dict, list]:
     The read half of every scraper route's read-modify-write; the write half is
     `put_secret_json` on the same `secrets` dict.
     """
-    response = secretsmanager.get_secret_value(SecretId=SECRETS_ARN)
-    secrets = json.loads(response.get('SecretString', '{}'))
+    secrets = read_secret_json(secretsmanager, SECRETS_ARN)
     configs = json.loads(secrets.get('webscraper_configs', '[]'))
     return secrets, configs
 

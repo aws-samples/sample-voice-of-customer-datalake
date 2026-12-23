@@ -114,7 +114,6 @@ from shared.api import (
     require_admin,
     validate_bool,
     validate_date_basis,
-    validate_days,
     validate_int,
 )
 from shared.aws import get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
@@ -791,10 +790,7 @@ def api_run_research(project_id: str):
     research_config = {
         'question': body.get('question', 'What are the main customer pain points?'),
         'title': body.get('title', ''),
-        'sources': body.get('sources', []),
-        'categories': body.get('categories', []),
-        'sentiments': body.get('sentiments', []),
-        'days': validate_days(body.get('days'), default=30),
+        **feedback_filters_from_body(body),
         'date_basis': validate_date_basis(body.get('date_basis')),
         'selected_persona_ids': body.get('selected_persona_ids', []),
         'selected_document_ids': body.get('selected_document_ids', []),

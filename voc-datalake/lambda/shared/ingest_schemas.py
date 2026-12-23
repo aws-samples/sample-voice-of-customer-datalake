@@ -23,6 +23,7 @@ producer's shape is pinned by a test in ``plugins/_shared/test/test_schemas.py``
 
 import re
 import unicodedata
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -169,6 +170,27 @@ def _primitive_value_error(key: str, value: object) -> str | None:
     return f"metadata value for '{key}' must be primitive (string, number, boolean, null)"
 
 
+def _bounded_map(field: str, v: dict | None, max_key_chars: int,
+                 value_too_long: Callable[[object], bool]) -> dict | None:
+    """``v`` unchanged when every key is 1-``max_key_chars`` characters and no value is too long."""
+    if v is None:
+        return v
+    for key, value in v.items():
+        if not key or len(key) > max_key_chars:
+            raise ValueError(f"{field} keys must be 1-{max_key_chars} characters")
+        if value_too_long(value):
+            raise ValueError(f"{field} value for '{key[:20]}' exceeds max length")
+    return v
+
+
+def _form_answer_too_long(value: object) -> bool:
+    """A form answer (a text, a list of choices, or a per-field dict of either) holding an over-long text."""
+    parts = value.values() if isinstance(value, dict) else [value]
+    texts = [text for part in parts
+             for text in (part if isinstance(part, list) else part.values() if isinstance(part, dict) else [part])]
+    return any(isinstance(text, str) and len(text) > MAX_FORM_ANSWER_CHARS for text in texts)
+
+
 class MessageMetadata(BaseModel):
     """
     Flat metadata with primitive values only.
@@ -235,17 +257,7 @@ class MessageMetadata(BaseModel):
 
     @field_validator("form_answers")
     def bound_form_answers(cls, v: dict | None) -> dict | None:
-        if v is None:
-            return v
-        for key, value in v.items():
-            if not key or len(key) > MAX_FORM_ID_CHARS:
-                raise ValueError(f"form_answers keys must be 1-{MAX_FORM_ID_CHARS} characters")
-            parts = value.values() if isinstance(value, dict) else [value]
-            texts = [text for part in parts
-                     for text in (part if isinstance(part, list) else part.values() if isinstance(part, dict) else [part])]
-            if any(isinstance(text, str) and len(text) > MAX_FORM_ANSWER_CHARS for text in texts):
-                raise ValueError(f"form_answers value for '{key[:20]}' exceeds max length")
-        return v
+        return _bounded_map("form_answers", v, MAX_FORM_ID_CHARS, _form_answer_too_long)
 
     @field_validator("form_hidden")
     def bound_form_hidden(cls, v: dict | None) -> dict | None:
@@ -262,14 +274,8 @@ class MessageMetadata(BaseModel):
 
     @field_validator("custom_fields")
     def bound_custom_fields(cls, v: dict | None) -> dict | None:
-        if v is None:
-            return v
-        for key, value in v.items():
-            if not key or len(key) > MAX_CUSTOM_FIELD_KEY_LENGTH:
-                raise ValueError(f"custom_fields keys must be 1-{MAX_CUSTOM_FIELD_KEY_LENGTH} characters")
-            if isinstance(value, str) and len(value) > MAX_METADATA_VALUE_LENGTH:
-                raise ValueError(f"custom_fields value for '{key[:20]}' exceeds max length")
-        return v
+        return _bounded_map("custom_fields", v, MAX_CUSTOM_FIELD_KEY_LENGTH,
+                            lambda value: isinstance(value, str) and len(value) > MAX_METADATA_VALUE_LENGTH)
 
 
 # ============================================
