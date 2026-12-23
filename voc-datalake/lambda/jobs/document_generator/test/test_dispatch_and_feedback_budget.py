@@ -38,6 +38,13 @@ def _sample(reviews: list[dict]) -> tuple[handler.FeedbackSample, MagicMock]:
         return handler._feedback_context(MagicMock(), {}), fetch
 
 
+def _sample_within_600_chars(reviews: list[dict]) -> handler.FeedbackSample:
+    """``_feedback_context`` over ``reviews`` with a 600-character feedback budget."""
+    with patch.object(handler, 'feedback_char_budget', return_value=600), \
+            patch.object(handler, 'query_feedback_by_date', return_value=reviews):
+        return handler._feedback_context(MagicMock(), {})
+
+
 def _save_with_scratch(read) -> tuple[MagicMock, MagicMock]:
     """Run the Step Functions save step over ``read`` (the scratch reader).
 
@@ -112,9 +119,7 @@ class TestFeedbackBudget:
 
     def test_the_character_budget_trims_on_a_record_boundary_and_says_so(self):
         reviews = _reviews(10)
-        with patch.object(handler, 'feedback_char_budget', return_value=600), \
-                patch.object(handler, 'query_feedback_by_date', return_value=reviews):
-            sample = handler._feedback_context(MagicMock(), {})
+        sample = _sample_within_600_chars(reviews)
         assert 0 < sample.items_used < 10
         assert sample.truncated is True
 
@@ -199,9 +204,7 @@ class TestFeedbackCorpusIsRecorded:
 
     def test_the_sample_carries_the_ids_of_the_records_that_reached_the_prompt(self):
         reviews = _identified_reviews(10)
-        with patch.object(handler, 'feedback_char_budget', return_value=600), \
-                patch.object(handler, 'query_feedback_by_date', return_value=reviews):
-            sample = handler._feedback_context(MagicMock(), {})
+        sample = _sample_within_600_chars(reviews)
         text_of = {review['feedback_id']: review['original_text'] for review in reviews}
         stored = set(sample.input_ids)
         # Judged against the prompt itself, not the helper's own "first N" rule: every stored id's review

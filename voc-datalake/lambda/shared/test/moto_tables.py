@@ -47,6 +47,17 @@ def create_aggregates_table_with_metric_index(table_name: str, resource=None):
                               index_attributes=('metric_type',))
 
 
+def create_idempotency_table(table_name: str, client=None) -> None:
+    """The Powertools idempotency table (``id`` HASH only), created through ``client``."""
+    if client is None:
+        client = boto3.client('dynamodb', region_name='us-east-1')
+    client.create_table(
+        TableName=table_name, BillingMode='PAY_PER_REQUEST',
+        KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
+        AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}],
+    )
+
+
 def create_projects_table_with_meta(table_name: str, project_id: str = 'p1'):
     """A projects table holding one project's META row (no documents yet) —
     the starting state of the document-version allocation tests."""

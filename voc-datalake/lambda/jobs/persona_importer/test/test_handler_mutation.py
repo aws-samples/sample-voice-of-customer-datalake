@@ -47,6 +47,7 @@ from shared.exceptions import ServiceError
 from shared.logging import logger, metrics, tracer
 from shared.prompts import PERSONA_IMPORT_PROMPTS, load_prompt_file
 from shared.test.emf_fixtures import cold_start_metric_names
+from shared.test.instrumentation_fixtures import assert_reload_registers_the_handler_with_the_tracer
 
 PROJECT_ID = 'proj_20250101120000'
 FIXED_NOW = datetime(2025, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -470,16 +471,7 @@ class TestLambdaHandlerIsWrapped:
     def test_the_handler_is_registered_with_the_tracer(self):
         from jobs.persona_importer import handler
 
-        try:
-            with patch.object(tracer, 'capture_lambda_handler', side_effect=lambda f: f) as capture:
-                importlib.reload(handler)
-            (wrapped,), _ = capture.call_args
-            assert capture.call_count == 1
-            assert wrapped.__name__ == 'lambda_handler'
-            # The tracer sits between the logger (outermost) and the metrics flush.
-            assert vars(handler.lambda_handler)['__wrapped__'] is wrapped
-        finally:
-            importlib.reload(handler)
+        assert_reload_registers_the_handler_with_the_tracer(handler, tracer)
 
 
 class TestTheSourceCarriesNoDeadDefaults:

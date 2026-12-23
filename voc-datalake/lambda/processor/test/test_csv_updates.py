@@ -16,6 +16,7 @@ from moto import mock_aws
 
 from processor import handler
 from processor.test.test_source_update_aggregates import _aggregate as aggregate_modify
+from processor.test.test_source_update_aggregates import assert_moved_from_positive_quality_to_negative_performance
 from processor.test.test_source_updates import CATEGORIES, insights
 from shared.csv_datasets import csv_row_id_v2
 from shared.feedback_keys import feedback_item_key
@@ -242,8 +243,4 @@ def test_the_corrections_modify_moves_the_aggregates_without_double_counting():
         (after,) = items(feedback)
         _, counts = aggregate_modify(before, after)
 
-    assert counts['METRIC#daily_total'] == Decimal(1)
-    assert counts['METRIC#daily_category#product_quality'] == Decimal(0)
-    assert counts['METRIC#daily_category#performance'] == Decimal(1)
-    assert counts['METRIC#daily_sentiment#positive'] == Decimal(0)
-    assert counts['METRIC#daily_sentiment#negative'] == Decimal(1)
+    assert_moved_from_positive_quality_to_negative_performance(counts)

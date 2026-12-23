@@ -14,6 +14,7 @@ import pytest
 from moto import mock_aws
 
 from shared import aws, concurrency, dynamodb_fast_items
+from shared.test.moto_tables import create_pk_sk_table
 
 
 @pytest.fixture
@@ -28,11 +29,7 @@ def fresh_resource(monkeypatch):
 @pytest.mark.usefixtures('fresh_resource')
 def test_query_items_are_decoded_by_the_fast_path_with_native_values():
     resource = aws.get_dynamodb_resource()
-    table = resource.create_table(
-        TableName='t', BillingMode='PAY_PER_REQUEST',
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'}, {'AttributeName': 'sk', 'AttributeType': 'S'}],
-    )
+    table = create_pk_sk_table('t', resource)
     table.put_item(Item={'pk': 'P', 'sk': '1', 'n': Decimal('1.5'), 'tags': {'a', 'b'}, 'm': {'x': [True, None]}})
 
     with patch.object(dynamodb_fast_items, 'decode_item', wraps=dynamodb_fast_items.decode_item) as decode:

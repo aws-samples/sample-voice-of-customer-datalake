@@ -272,17 +272,21 @@ class TestExtractHtml:
 PRD_1 = {'document_id': 'prd_1', 'content': 'PRD body', 'created_at': '2026-01-01'}
 
 
-def _revision_base_get_item(prototype_item: dict):
-    """A `get_item` double for a revision build whose base prototype is *prototype_item*.
+def _revision_base_get_item(prototype_item: dict, prototype_id: str | None = None):
+    """A `get_item` double for a revision build whose base prototype is *prototype_item*
+    (at any prototype key, or only at ``PROTOTYPE#{prototype_id}`` when one is given).
 
     Also answers the project META read and the keyed PRD read: the newest-of-type
     read ranks over a projection, then fetches the winner by key.
     """
+    def is_base(sk: str) -> bool:
+        return sk == f'PROTOTYPE#{prototype_id}' if prototype_id else sk.startswith('PROTOTYPE#')
+
     def get_item(Key=None, **_kwargs):
         sk = (Key or {}).get('sk', '')
         if sk == 'META':
             return {'Item': {'name': 'My Project'}}
-        if sk.startswith('PROTOTYPE#'):
+        if is_base(sk):
             return {'Item': prototype_item}
         if sk == 'PRD#prd_1':
             return {'Item': PRD_1}
@@ -779,29 +783,11 @@ class TestPrototypeVersionReplayAndStorage:
             ],
         }
 
-        def get_item(Key=None, **_kwargs):
-            sk = (Key or {}).get('sk', '')
-            if sk == 'META':
-                return {'Item': {'name': 'My Project'}}
-            if sk == 'PROTOTYPE#prototype_s3_only':
-                return {
-                    'Item': {
-                        'document_id': 'prototype_s3_only',
-                        'prototype_format': 'html',
-                        'prototype_etag': '"base-etag"',
-                    },
-                }
-            if sk == 'PRD#prd_1':
-                return {
-                    'Item': {
-                        'document_id': 'prd_1',
-                        'content': 'PRD body',
-                        'created_at': '2026-01-01',
-                    },
-                }
-            return {}
-
-        mock_dynamodb['table'].get_item.side_effect = get_item
+        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item({
+            'document_id': 'prototype_s3_only',
+            'prototype_format': 'html',
+            'prototype_etag': '"base-etag"',
+        }, prototype_id='prototype_s3_only')
         body = MagicMock()
         body.read.return_value = prior.encode('utf-8')
         mock_s3.get_object.return_value = {'Body': body}

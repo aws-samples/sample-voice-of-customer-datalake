@@ -33,7 +33,6 @@ which printed the same ``50`` for a limit off by one KiB.
 """
 
 import hashlib
-import importlib
 import io
 import json
 from types import SimpleNamespace
@@ -60,6 +59,7 @@ from s3_import.ingestor.handler import (
     metrics,
     tracer,
 )
+from shared.test.instrumentation_fixtures import assert_reload_registers_the_handler_with_the_tracer
 
 SOURCE = "S3 - surveys"
 
@@ -468,13 +468,4 @@ class TestLambdaHandlerIsWrapped:
         assert [b["ItemsImported"] for b in blobs if "ItemsImported" in b] == [[2.0]]
 
     def test_the_handler_is_registered_with_the_tracer(self):
-        try:
-            with patch.object(tracer, "capture_lambda_handler", side_effect=lambda f: f) as capture:
-                importlib.reload(handler)
-            (wrapped,), _ = capture.call_args
-            assert capture.call_count == 1
-            assert wrapped.__name__ == "lambda_handler"
-            # The tracer sits between the logger (outermost) and the metrics flush.
-            assert vars(handler.lambda_handler)["__wrapped__"] is wrapped
-        finally:
-            importlib.reload(handler)
+        assert_reload_registers_the_handler_with_the_tracer(handler, tracer)

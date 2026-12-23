@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.category_reprocess import handler
-from jobs.category_reprocess.test.test_handler import feedback_item
+from jobs.category_reprocess.test.test_handler import feedback_item, german_review_nlp
 from shared import reprocess_jobs as jobs
 from shared.converse import BedrockThrottlingError
 from shared.reprocess_slices import ReprocessSlice
@@ -257,13 +257,7 @@ class TestRawMode:
 
     @pytest.fixture(autouse=True)
     def nlp(self):
-        comprehend = MagicMock()
-        comprehend.detect_dominant_language.return_value = {'Languages': [{'LanguageCode': 'de'}]}
-        comprehend.detect_sentiment.return_value = {'Sentiment': 'NEGATIVE', 'SentimentScore': {}}
-        translate = MagicMock()
-        translate.translate_text.return_value = {'TranslatedText': 'Parcel was late'}
-        with patch.object(handler, '_comprehend_client', return_value=comprehend), \
-                patch.object(handler, '_translate_client', return_value=translate), \
+        with german_review_nlp({}), \
                 patch('shared.categorization.converse', MagicMock(return_value=json.dumps(self.INSIGHTS))):
             yield
 

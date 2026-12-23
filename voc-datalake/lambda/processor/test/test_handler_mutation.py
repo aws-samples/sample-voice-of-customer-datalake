@@ -46,6 +46,7 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.converse import BedrockThrottlingError
 from shared.feedback_types import feedback_type_dimension
 from shared.silver_provenance import PIPELINE_VERSION
+from shared.test.moto_tables import create_idempotency_table
 
 FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 FIXED_ISO = '2026-01-02T03:04:05+00:00'
@@ -990,11 +991,7 @@ class TestProcessFeedbackIdempotentWrapper:
     def test_the_second_call_with_the_same_key_is_answered_from_the_store(self, process):
         with mock_aws():
             client = boto3.client('dynamodb', region_name='us-east-1')
-            client.create_table(
-                TableName='idem', BillingMode='PAY_PER_REQUEST',
-                KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
-                AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}],
-            )
+            create_idempotency_table('idem', client)
             store = DynamoDBPersistenceLayer(table_name='idem', boto3_client=client)
             kwargs = {'raw_record': {'id': 'abc'}, 'idempotency_key': 'webscraper:abc',
                       'persistence_store': store, 'config': IdempotencyConfig(use_local_cache=False)}

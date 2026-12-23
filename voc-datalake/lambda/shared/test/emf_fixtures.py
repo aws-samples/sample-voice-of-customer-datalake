@@ -18,7 +18,10 @@ def emf_metric_names(stdout: str) -> set[str]:
     for line in stdout.splitlines():
         if not line.startswith('{'):
             continue
-        doc = json.loads(line)
+        try:
+            doc = json.loads(line)
+        except json.JSONDecodeError:
+            continue
         for family in doc.get('_aws', {}).get('CloudWatchMetrics', []):
             names.update(m['Name'] for m in family.get('Metrics', []))
     return names

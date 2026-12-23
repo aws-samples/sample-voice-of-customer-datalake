@@ -42,16 +42,22 @@ def _refresh(answers: list[dict], **change) -> tuple[dict, dict, tuple[dict, dic
         return before, after, _aggregate(before, after)
 
 
+def assert_moved_from_positive_quality_to_negative_performance(counts: dict) -> None:
+    """One item moved from a positive `product_quality` review to a negative `performance` one: the day
+    still counts it once (moved, not double-counted), under its new category and sentiment only."""
+    assert counts['METRIC#daily_total'] == Decimal(1)
+    assert counts['METRIC#daily_category#product_quality'] == Decimal(0)
+    assert counts['METRIC#daily_category#performance'] == Decimal(1)
+    assert counts['METRIC#daily_sentiment#positive'] == Decimal(0)
+    assert counts['METRIC#daily_sentiment#negative'] == Decimal(1)
+
+
 def test_a_re_enriched_issue_moves_its_category_sentiment_and_urgency_counters():
     answers = [insights('product_quality', 0.6, 'low', 'positive'), insights('performance', -0.9, 'high')]
     _, after, (_, counts) = _refresh(answers, text='Chat freezes #7\n\nIt also takes 30 seconds to load.')
 
     assert after['category'] == 'performance'
-    assert counts['METRIC#daily_total'] == Decimal(1)  # moved, not double-counted
-    assert counts['METRIC#daily_category#product_quality'] == Decimal(0)
-    assert counts['METRIC#daily_category#performance'] == Decimal(1)
-    assert counts['METRIC#daily_sentiment#positive'] == Decimal(0)
-    assert counts['METRIC#daily_sentiment#negative'] == Decimal(1)
+    assert_moved_from_positive_quality_to_negative_performance(counts)
     assert counts['METRIC#urgent'] == Decimal(1)  # low → high: the urgent counter gains the item
     assert counts['METRIC#category_sentiment#product_quality#positive'] == Decimal(0)
     assert counts['METRIC#category_sentiment#performance#negative'] == Decimal(1)
