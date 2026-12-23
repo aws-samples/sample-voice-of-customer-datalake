@@ -10,7 +10,7 @@
 import { z } from 'zod'
 import { parseEach } from './lenientFields'
 import { copiedFromSchema } from './personaCopiedFrom'
-import { normalizePersona } from './projectDetailSchema'
+import { normalizePersona, personaHeadlineFields } from './projectDetailSchema'
 import type { ProjectPersona } from './projectTypes'
 
 /** = the copy route's 1–20 bound (brief: `persona_ids`, 1–20 unique non-empty strings). */
@@ -37,9 +37,7 @@ export function normalizeCompanyPersonas(raw: unknown): { personas: ProjectPerso
 }
 
 const personaSummarySchema = z.object({
-  persona_id: z.string().min(1),
-  name: z.string().catch(''),
-  tagline: z.string().catch(''),
+  ...personaHeadlineFields,
   avatar_url: z.string().nullable().catch(null),
   copied_from: copiedFromSchema,
 })

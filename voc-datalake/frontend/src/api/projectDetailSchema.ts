@@ -118,10 +118,15 @@ const optionalResearchNotesSchema = z
     return parsed.success ? [parsed.data] : []
   }))
 
-const ProjectPersonaSchema = z.looseObject({
+/** A persona's id, name and tagline: the fields every persona shape (full row, library summary) carries. */
+export const personaHeadlineFields = {
   persona_id: z.string().min(1),
   name: z.string().catch(''),
   tagline: z.string().catch(''),
+}
+
+const ProjectPersonaSchema = z.looseObject({
+  ...personaHeadlineFields,
   created_at: z.string().catch(''),
   confidence: z.enum(['high', 'medium', 'low']).optional().catch(undefined),
   feedback_count: optionalNonnegativeInteger,

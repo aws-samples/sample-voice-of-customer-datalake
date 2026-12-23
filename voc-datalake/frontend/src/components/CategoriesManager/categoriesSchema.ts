@@ -76,11 +76,13 @@ const usableStoredId = (id: string | undefined): id is string => id !== undefine
 
 // Loose objects: legacy fields (display_name, color, ...) survive the edit
 // round-trip — the save flow PUTs the whole list back.
-const rawSubcategorySchema = z.looseObject({
+const namedEntryFields = {
   id: z.string().optional().catch(undefined),
   name: z.string().catch(''),
   description: z.string().optional().catch(undefined),
-})
+}
+
+const rawSubcategorySchema = z.looseObject(namedEntryFields)
 
 /**
  * Product owners (`UserRefSchema`). An entry without a usable `sub` is dropped: it
@@ -94,9 +96,7 @@ const ownersSchema = z.array(z.unknown()).optional().catch(undefined).transform(
 )
 
 const rawCategorySchema = z.looseObject({
-  id: z.string().optional().catch(undefined),
-  name: z.string().catch(''),
-  description: z.string().optional().catch(undefined),
+  ...namedEntryFields,
   product: z.string().optional().catch(undefined),
   owners: ownersSchema,
   subcategories: z.array(z.unknown()).catch(() => []),
