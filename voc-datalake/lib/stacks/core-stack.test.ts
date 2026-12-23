@@ -1222,7 +1222,8 @@ describe('VocCoreStack product doc extractor', () => {
   it('exists as an ARM Python function with a 120s timeout', () => {
     const fn = extractorFunction();
 
-    expect(fn.Handler).toBe('handler.lambda_handler');
+    // Path-style: the self-contained bundle holds product_doc_extractor/ beside the stdlib-only shared modules.
+    expect(fn.Handler).toBe('product_doc_extractor/handler.lambda_handler');
     expect(fn.Architectures).toStrictEqual(['arm64']);
     // Must stay well under product_context.py's EXTRACTION_STALL_SECONDS (300),
     // which fails any record not extracted inside that window — a longer timeout
@@ -1255,10 +1256,10 @@ describe('VocCoreStack product doc extractor', () => {
       .toBeLessThan(fn.Timeout - BEDROCK_FAILURE_RECORDING_RESERVE_SECONDS);
   });
 
-  it('ships without a bundled layer, so CoreStack stays container-free', () => {
-    // CoreStack deliberately needs no Docker/finch: its signing-key custom
-    // resource is written in Node for exactly this reason. A Layers entry here
-    // would mean a pip-installed layer and container bundling in this stack.
+  it('ships without a layer: its bundle is the handler and stdlib-only shared modules', () => {
+    // No pip dependency reaches this function (PRODUCT_DOC_EXTRACTOR_FILES, pinned by
+    // lambda/product_doc_extractor/test/test_bundle.py). A Layers entry here would mean
+    // a pip-installed layer built for this stack.
     const functions = Object.entries(synthCoreTemplate().findResources('AWS::Lambda::Function'))
       .filter(([logicalId]) => logicalId.startsWith('ProductDocExtractorLambda'));
 
@@ -1352,8 +1353,7 @@ describe('VocCoreStack product doc extractor', () => {
   });
   it('injects the structured-logging variables under their non-powertools names', () => {
     // The handler emits JSON from a stdlib Formatter subclass because it cannot
-    // import powertools (that would need a layer, and building one would force
-    // container bundling into this stack). So the names are SERVICE_NAME and
+    // import powertools (that would need a layer). So the names are SERVICE_NAME and
     // LOG_LEVEL rather than POWERTOOLS_SERVICE_NAME: a POWERTOOLS_* variable on
     // a function with no powertools would promise a library that is absent.
     // The emitted FIELD is still `service`, so an operator's query is unchanged.

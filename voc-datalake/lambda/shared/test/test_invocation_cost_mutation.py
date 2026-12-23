@@ -15,19 +15,20 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from shared import invocation_cost
-from shared.invocation_cost import invocation_cost_fields, log_invocation_cost, memory_mb
+from shared import invocation_cost, invocation_cost_line
+from shared.invocation_cost import log_invocation_cost
+from shared.invocation_cost_line import invocation_cost_fields, memory_mb
 
 
 class TestTheLineIsNamedForTheQuery:
     def test_the_message_and_the_marker_are_the_literals_queries_and_checks_rely_on(self):
-        assert invocation_cost.COST_LINE == 'invocation_cost'
+        assert invocation_cost_line.COST_LINE == 'invocation_cost'
         assert invocation_cost.MEASURED_ATTR == '__measures_invocation_cost__'
 
 
 class TestFieldsAreExact:
     def test_one_vcpu_is_1769_mb(self):
-        assert invocation_cost.MB_PER_VCPU == 1769
+        assert invocation_cost_line.MB_PER_VCPU == 1769
         assert invocation_cost_fields(1769, 1000.0, 1000.0)['cpu_pct_of_allocation'] == 100.0
 
     def test_every_figure_is_rounded_to_one_decimal(self):

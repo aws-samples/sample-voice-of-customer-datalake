@@ -17,13 +17,8 @@ import pytest
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType
 
 from shared.batch import batch_lambda_handler
-from shared.invocation_cost import (
-    COST_LINE,
-    MEASURED_ATTR,
-    invocation_cost_fields,
-    measure_invocation_cost,
-    memory_mb,
-)
+from shared.invocation_cost import MEASURED_ATTR, measure_invocation_cost
+from shared.invocation_cost_line import COST_LINE, invocation_cost_fields, memory_mb
 
 VOC_DATALAKE = Path(__file__).resolve().parents[3]
 
