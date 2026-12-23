@@ -21,10 +21,8 @@
  * reads), every delegate request it made, and its answer.
  */
 import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
-import { buildCatalogue } from '../assistant/tools/catalogue.js';
-import { AssistantToolError } from '../assistant/tools/errors.js';
 import type { ApiCall } from '../assistant/tools/internal-api.js';
-import { fakeDeps } from '../assistant/tools/test-fixtures.js';
+import { answerFromRoutes, planStepDeps } from './deps-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
 import type { PendingWrite, PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
@@ -121,20 +119,16 @@ export interface RecordedRun {
 
 function stubDeps(spec: RunSpec, requests: ApiCall[]): PlanStepDeps {
   const queue = [...(spec.answers ?? [])];
-  return {
+  return planStepDeps({
     invoke: (call) => {
       requests.push(call);
-      const answer = spec.routes?.[`${call.method} ${call.path}`];
-      return answer === undefined ? Promise.reject(new AssistantToolError('not_found', 'Not found.')) : Promise.resolve(answer);
+      return answerFromRoutes(spec.routes, call);
     },
-    catalogue: buildCatalogue(fakeDeps()),
     converse: () => {
       const next = queue.shift();
       return next === undefined ? Promise.reject(new FixtureError('no model answer scripted')) : Promise.resolve(next);
     },
-    resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
-    lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
-  };
+  });
 }
 
 function approvedPending(runs: readonly RecordedRun[], index: number | undefined): Pick<PendingWrite, 'tool' | 'args' | 'fingerprint'> | undefined {

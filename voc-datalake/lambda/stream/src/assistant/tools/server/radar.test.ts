@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
+import { expectRefusedBeforeInvoke, fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
 
 const BRANDS = { brands: [{ key: 'acme', label: 'Acme', total: 3 }], last_scan: null };
 
@@ -39,9 +39,7 @@ describe('get_radar', () => {
     [{ brand: 'acme', view: 'reviews', sentiment: 'angry' }],
     [{ brand: 'acme', view: 'reviews', day: '18/10/2026' }],
   ])('refuses %j before any invoke', async (input) => {
-    const deps = fakeDeps({});
-    await expect(serverTool(deps, 'get_radar').execute(input, fakeContext())).rejects.toMatchObject({ code: 'invalid_input' });
-    expect(deps.calls).toStrictEqual([]);
+    await expectRefusedBeforeInvoke((deps) => serverTool(deps, 'get_radar'), input);
   });
 
   it('lists the brand list (view brands) through the proxy resource', async () => {

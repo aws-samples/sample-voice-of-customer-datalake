@@ -67,6 +67,15 @@ async function listUsers(deps: ToolDeps, ctx: AssistantRunContext): Promise<List
 }
 
 const unknownUser = (username: string) => `no user has username "${username}". Read list_users first.`;
+
+/** A precheck on one EXISTING user: `check` runs on the listed user, an unknown username is refused. */
+async function checkExistingUser(
+  deps: ToolDeps, ctx: AssistantRunContext, username: string,
+  check: (user: ListedUser) => string | undefined | Promise<string | undefined>,
+): Promise<string | undefined> {
+  const user = (await listUsers(deps, ctx)).find((listed) => listed.username === username);
+  return user === undefined ? unknownUser(username) : check(user);
+}
 const sameEmail = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const isWildcard = (values: readonly string[]) => values.length === 1 && values[0] === ACCESS_WILDCARD;
 
@@ -207,12 +216,10 @@ function updateUser(deps: ToolDeps): ClientToolDefinition {
     },
     required: ['username', 'updates'],
     schema: updateUserArgsSchema,
-    precheck: async (args, ctx) => {
-      const user = (await listUsers(deps, ctx)).find((listed) => listed.username === args.username);
-      if (user === undefined) return unknownUser(args.username);
+    precheck: (args, ctx) => checkExistingUser(deps, ctx, args.username, (user) => {
       const touchesAccount = args.updates.role !== undefined || args.updates.enabled !== undefined;
       return touchesAccount && isCaller(user, ctx) ? SELF_GUARD : undefined;
-    },
+    }),
     summarize: (args) => `Update user ${args.username}: ${Object.keys(args.updates).join(', ')}.`,
   });
 }
@@ -243,14 +250,12 @@ function setUserAccess(deps: ToolDeps): ClientToolDefinition {
     },
     required: ['username', 'categories'],
     schema: setUserAccessArgsSchema,
-    precheck: async (args, ctx) => {
-      const user = (await listUsers(deps, ctx)).find((listed) => listed.username === args.username);
-      if (user === undefined) return unknownUser(args.username);
+    precheck: (args, ctx) => checkExistingUser(deps, ctx, args.username, async (user) => {
       if (user.groups.includes(ADMIN_GROUP)) {
         return `${user.email || user.username} is an administrator; administrators always see every category, so access rules do not apply to them.`;
       }
       return (await unknownGrants(deps, ctx, args.categories, CATEGORY_GRANTS)) ?? unknownSources(deps, ctx, args.sources);
-    },
+    }),
     summarize: (args) => `Set access for user ${args.username}: ${countOf(args.categories, 'category', 'categories')}${sourcesPart(args.sources)}.`,
   });
 }

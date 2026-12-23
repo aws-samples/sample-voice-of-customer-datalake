@@ -8,6 +8,7 @@ import { buildPageContextBlock } from './page-context.js';
 import type { ConverseStreamOutput } from '@aws-sdk/client-bedrock-runtime';
 import {
   createProject,
+  errorToolResult,
   finished,
   harness,
   lastUserContent,
@@ -115,9 +116,7 @@ describe('client tools → interrupt', () => {
     const events = await run(runBody(), h);
 
     expect(h.calls).toHaveLength(2);
-    expect(lastUserContent(nth(h.calls, 1))).toStrictEqual([{
-      toolResult: { toolUseId: 'tu_c', content: [{ text: 'Error: invalid arguments — name is required' }], status: 'error' },
-    }]);
+    expect(lastUserContent(nth(h.calls, 1))).toStrictEqual(errorToolResult('tu_c', 'Error: invalid arguments — name is required'));
     expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
   });
 

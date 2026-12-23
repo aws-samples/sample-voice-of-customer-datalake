@@ -7,6 +7,7 @@ import { AssistantToolError } from '../assistant/tools/errors.js';
 import type { ApiCall } from '../assistant/tools/internal-api.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
+import { FIXTURE_MODEL_ID, answerFromRoutes, planStepDeps } from './deps-fixtures.js';
 import { MAX_FREE_FIELD_CHARS, cleanFreeText } from './free-fields.js';
 import { matchesDefinition } from './matching.js';
 import { runPlanStep } from './run-step.js';
@@ -33,22 +34,17 @@ function harness(routes: Record<string, unknown> = {}, answers: ConverseCommandO
   return {
     calls,
     commands,
-    deps: {
+    deps: planStepDeps({
       invoke: (call, claims) => {
         calls.push({ call, claims: { ...claims } });
-        const answer = routes[`${call.method} ${call.path}`];
-        if (answer instanceof Error) return Promise.reject(answer);
-        return answer === undefined ? Promise.reject(new AssistantToolError('not_found', 'Not found.')) : Promise.resolve(answer);
+        return answerFromRoutes(routes, call);
       },
-      catalogue: buildCatalogue(fakeDeps()),
       converse: (command) => {
         commands.push(command);
         const next = queue.shift();
         return next === undefined ? Promise.reject(new Error('no answer queued')) : Promise.resolve(next);
       },
-      resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
-      lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
-    },
+    }),
   };
 }
 
@@ -295,6 +291,6 @@ describe('think steps', () => {
     expect(e2e.commands[0]?.input.modelId).toBe('global.anthropic.claude-haiku-5-5');
     const regular = harness({}, [text('Done.')]);
     await runPlanStep(event(think), regular.deps);
-    expect(regular.commands[0]?.input.modelId).toBe('global.anthropic.claude-sonnet-5-5');
+    expect(regular.commands[0]?.input.modelId).toBe(FIXTURE_MODEL_ID);
   });
 });

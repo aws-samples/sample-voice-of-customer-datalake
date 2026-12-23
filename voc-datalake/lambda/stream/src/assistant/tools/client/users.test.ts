@@ -8,12 +8,11 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_SERVER_TOOLS } from '../../contract.js';
 import { buildCatalogue } from '../catalogue.js';
 import { selectToolset } from '../registry.js';
-import { clientToolLookup, fakeContext, fakeDeps } from '../test-fixtures.js';
+import { argsValidFor, clientToolLookup, fakeContext, fakeDeps, runPrecheck, settingsAdmin } from '../test-fixtures.js';
 import type { AssistantRunContext } from '../../types.js';
 import { CATEGORY_NAME_PATTERN, SOURCE_ID_PATTERN, USER_LIMITS } from './user-schemas.js';
 
-const ADMIN_CLAIMS = { sub: 'admin-sub', 'cognito:groups': 'admins', 'cognito:username': 'admin-1' };
-const admin = fakeContext('settings', {}, { isAdmin: true, claims: ADMIN_CLAIMS });
+const admin = settingsAdmin();
 const user = fakeContext('settings');
 
 const UUID = '5f1c2a6e-0000-4000-8000-000000000001';
@@ -46,16 +45,13 @@ const settingsRead = (route: string) => ({
 });
 
 const tool = clientToolLookup();
-const valid = (name: string, args: Record<string, unknown>) => tool(name).validate(args, admin).ok;
+const valid = argsValidFor(admin);
 const summary = (name: string, args: Record<string, unknown>) => tool(name).summarize(args);
 const many = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
 /** Run `name`'s precheck over `routes` as `ctx`; the refusal and the reads it made. */
-async function precheck(name: string, args: Record<string, unknown>, ctx: AssistantRunContext = admin, routes: Record<string, unknown> = ROUTES) {
-  const deps = fakeDeps(routes);
-  const refusal = await clientToolLookup(deps)(name).precheck?.(args, ctx);
-  return { refusal, calls: deps.calls };
-}
+const precheck = (name: string, args: Record<string, unknown>, ctx: AssistantRunContext = admin, routes: Record<string, unknown> = ROUTES) =>
+  runPrecheck(name, args, ctx, routes);
 
 describe('create_user argument bounds', () => {
   it.each<[string, Record<string, unknown>, boolean]>([

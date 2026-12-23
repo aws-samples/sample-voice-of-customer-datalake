@@ -13,7 +13,7 @@ import { selectToolset } from '../tools/registry.js';
 import { fakeDeps } from '../tools/test-fixtures.js';
 import { nth } from '../../lib/nth-fixtures.js';
 import { runBody, type ScriptedTurn } from './__fixtures__/fakes.js';
-import { finished, harness, lastUserContent, offeredTools, run, silenceConsole, type Harness } from './__fixtures__/harness.js';
+import { errorToolResult, finished, harness, lastUserContent, offeredTools, run, silenceConsole, type Harness } from './__fixtures__/harness.js';
 
 const VIEWER_ACCESS = { role: 'viewer', can_view: true, can_edit: false, can_manage: false };
 const OWNER_ACCESS = { role: 'owner', can_view: true, can_edit: true, can_manage: true };
@@ -78,9 +78,7 @@ describe('runAssistant — view-only project page', () => {
     const events = await run(projectPageBody('proj_1'), h);
 
     expect(h.calls).toHaveLength(2);
-    expect(lastUserContent(nth(h.calls, 1))).toStrictEqual([{
-      toolResult: { toolUseId: 'tu_w', content: [{ text: 'Error: unknown tool "update_document".' }], status: 'error' },
-    }]);
+    expect(lastUserContent(nth(h.calls, 1))).toStrictEqual(errorToolResult('tu_w', 'Error: unknown tool "update_document".'));
     expect(events.filter((e) => e.type === EventType.TOOL_CALL_RESULT).map((e) => e.toolCallId)).toStrictEqual(['tu_w']);
     expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
   });

@@ -3,6 +3,7 @@
  */
 import type { BaseEvent } from '@ag-ui/core';
 import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import { expect } from 'vitest';
 import type { PageContext, PageKind } from '../contract.js';
 import type { AssistantRunContext, ClientToolDefinition, ServerToolDefinition } from '../types.js';
 import { buildCatalogue } from './catalogue.js';
@@ -106,6 +107,34 @@ export function clientToolLookup(deps: ToolDeps = fakeDeps()): (name: string) =>
     if (!found) throw new TypeError(`no client tool ${name}`);
     return found;
   };
+}
+
+/** The administrator the settings-pack write specs act as, on the settings page. */
+const SETTINGS_ADMIN_CLAIMS = { sub: 'admin-sub', 'cognito:groups': 'admins', 'cognito:username': 'admin-1' };
+export const settingsAdmin = (): FakeContext => fakeContext('settings', {}, { isAdmin: true, claims: SETTINGS_ADMIN_CLAIMS });
+
+/** Whether a client tool's arguments validate for `ctx`, over the default fake catalogue. */
+export function argsValidFor(ctx: AssistantRunContext): (name: string, args: Record<string, unknown>) => boolean {
+  const tool = clientToolLookup();
+  return (name, args) => tool(name).validate(args, ctx).ok;
+}
+
+/** Run a client tool's precheck over `routes` as `ctx`: the refusal and the reads it made. */
+export async function runPrecheck(
+  name: string, args: Record<string, unknown>, ctx: AssistantRunContext, routes: Record<string, unknown>,
+): Promise<{ refusal: string | undefined; calls: RecordedCall[] }> {
+  const deps = fakeDeps(routes);
+  const refusal = await clientToolLookup(deps)(name).precheck?.(args, ctx);
+  return { refusal, calls: deps.calls };
+}
+
+/** `input` is refused as invalid input (with `error`'s fields, when given) before the tool makes any call. */
+export async function expectRefusedBeforeInvoke(
+  toolOf: (deps: FakeDeps) => ServerToolDefinition, input: unknown, error: Record<string, unknown> = {},
+): Promise<void> {
+  const deps = fakeDeps();
+  await expect(toolOf(deps).execute(input, fakeContext())).rejects.toMatchObject({ code: 'invalid_input', ...error });
+  expect(deps.calls).toStrictEqual([]);
 }
 
 /** A non-streaming Converse answer with this text (consult_personas, the persona round); optional thinking first. */
