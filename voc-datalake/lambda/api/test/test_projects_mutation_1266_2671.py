@@ -1090,6 +1090,20 @@ SCOPE = {'all': False, 'categories': ['billing']}
 
 class _Assist:
     @staticmethod
+    def assert_default_empty_prompt(stubs: dict[str, MagicMock], *, ask: str, system_prompt: str) -> None:
+        """No body: the project's filters, no language line, and the prompt of an empty sample, byte for byte."""
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
+        stubs['stats'].assert_not_called()
+        stubs['language'].assert_called_once_with(None)
+        assert stubs['converse'].call_args.kwargs['system_prompt'] == system_prompt
+        assert stubs['converse'].call_args.kwargs['prompt'] == (
+            "PRODUCT CONTEXT:\nA mobile app.\n\n"
+            "FEEDBACK STATISTICS:\n(no feedback yet)\n\n"
+            "CUSTOMER FEEDBACK SAMPLE (0 reviews):\n(none)\n\n"
+            + ask
+        )
+
+    @staticmethod
     def assert_korean_week_prompt(stubs: dict[str, MagicMock], *, ask: str, system_prompt: str, step_name: str) -> None:
         """A 7-day Korean request: the sample is fetched for the week, counted, and the prompt is built
         byte for byte (product context, statistics, one-review sample, then the assist's own ask)."""
@@ -1273,16 +1287,7 @@ class TestSuggestDocumentBrief(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'doc_type': 'memo', 'filters': None}])
     def test_a_prd_and_the_projects_filters_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_document_brief', body, raw='{}', items=[])
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
-        stubs['stats'].assert_not_called()
-        stubs['language'].assert_called_once_with(None)
-        assert stubs['converse'].call_args.kwargs['system_prompt'] == _brief_system('PRD')
-        assert stubs['converse'].call_args.kwargs['prompt'] == (
-            "PRODUCT CONTEXT:\nA mobile app.\n\n"
-            "FEEDBACK STATISTICS:\n(no feedback yet)\n\n"
-            "CUSTOMER FEEDBACK SAMPLE (0 reviews):\n(none)\n\n"
-            "Propose one feature worth writing a PRD for."
-        )
+        self.assert_default_empty_prompt(stubs, ask="Propose one feature worth writing a PRD for.", system_prompt=_brief_system('PRD'))
 
     @pytest.mark.parametrize('raw', ['nope', '{}', '{"title": null, "feature_idea": null}'])
     def test_nothing_usable_is_two_empty_strings(self, raw):
@@ -1331,16 +1336,7 @@ class TestSuggestResearchQuestions(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'filters': None}])
     def test_the_projects_filters_and_no_language_line_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_research_questions', body, raw='{}', items=[])
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
-        stubs['stats'].assert_not_called()
-        stubs['language'].assert_called_once_with(None)
-        assert stubs['converse'].call_args.kwargs['system_prompt'] == RESEARCH_SYSTEM
-        assert stubs['converse'].call_args.kwargs['prompt'] == (
-            "PRODUCT CONTEXT:\nA mobile app.\n\n"
-            "FEEDBACK STATISTICS:\n(no feedback yet)\n\n"
-            "CUSTOMER FEEDBACK SAMPLE (0 reviews):\n(none)\n\n"
-            "Based on the above, propose 3 research questions worth running on this feedback."
-        )
+        self.assert_default_empty_prompt(stubs, ask="Based on the above, propose 3 research questions worth running on this feedback.", system_prompt=RESEARCH_SYSTEM)
 
     def test_entries_are_cleaned_in_order_and_capped_at_three(self):
         raw = json.dumps({'suggestions': [

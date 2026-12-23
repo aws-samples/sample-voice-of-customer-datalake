@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import ExitStack
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
@@ -22,20 +21,17 @@ from moto_helpers import pk_sk_table
 from metrics_handler import lambda_handler
 from shared.api import clear_categories_cache
 from shared.earliest_date import EARLIEST_DATE_KEY
+from shared.test.clock import days_ago_utc
 
 HISTORY_DAYS = 10
 
 
-def _day(offset: int) -> str:
-    return (datetime.now(UTC) - timedelta(days=offset)).strftime('%Y-%m-%d')
-
-
 def _review(fid: str, n: int, *, imported: int, written: int, kind: str | None = None) -> dict[str, Any]:
-    day = _day(imported)
+    day = days_ago_utc(imported)
     row: dict[str, Any] = {
         'pk': 'SOURCE#web', 'sk': f'FEEDBACK#{fid}', 'feedback_id': fid,
         'gsi1pk': f'DATE#{day}', 'gsi1sk': f'{day}T00:00:{n:02d}.000000', 'date': day,
-        'source_platform': 'web', 'source_created_at': f'{_day(written)}T09:00:00Z',
+        'source_platform': 'web', 'source_created_at': f'{days_ago_utc(written)}T09:00:00Z',
         'sentiment_label': 'negative', 'sentiment_score': Decimal('-0.4'), 'urgency': 'low',
         'category': 'delivery', 'subcategory': 'shipping', 'problem_summary': f'Problem {fid}',
     }
@@ -65,7 +61,7 @@ def world() -> Iterator[Any]:
         feedback = pk_sk_table('window-feedback', gsi1_index='gsi1-by-date')
         aggregates = pk_sk_table('window-aggregates')
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': [{'name': 'delivery'}]})
-        aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': _day(HISTORY_DAYS)})
+        aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': days_ago_utc(HISTORY_DAYS)})
         with feedback.batch_writer() as writer:
             for row in REVIEWS:
                 writer.put_item(Item=row)
@@ -125,7 +121,7 @@ def test_an_empty_history_answers_an_empty_tree(api_gateway_event, lambda_contex
         clear_categories_cache()
         feedback = pk_sk_table('empty-feedback', gsi1_index='gsi1-by-date')
         aggregates = pk_sk_table('empty-aggregates')
-        aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': _day(0)})
+        aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': days_ago_utc(0)})
         stack.enter_context(patch('metrics_handler.feedback_table', feedback))
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))
         body = _problems(api_gateway_event, lambda_context, days='0')

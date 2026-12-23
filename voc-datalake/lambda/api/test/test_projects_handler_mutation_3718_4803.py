@@ -330,22 +330,20 @@ class TestEveryPinRefusalNamesItsCause:
 
         assert (status, answer['error']) == (404, 'Prototype not found')
 
+    @staticmethod
+    def _get_pins(api_gateway_event, lambda_context) -> tuple[int, str]:
+        response, answer = call_route(lambda_handler, api_gateway_event, lambda_context, method='GET', path=PINS)
+        return response['statusCode'], answer['error']
+
     def test_no_projects_table(self, api_gateway_event, lambda_context):
         with patch('projects_handler._project_access_for'), \
                 patch('projects_handler.get_projects_table', return_value=None):
-            response, answer = call_route(lambda_handler, api_gateway_event, lambda_context,
-                                          method='GET', path=PINS)
-
-        assert (response['statusCode'], answer['error']) == (500, 'Projects table not configured')
+            assert self._get_pins(api_gateway_event, lambda_context) == (500, 'Projects table not configured')
 
     def test_no_aggregates_table(self, api_gateway_event, lambda_context):
         with patch('projects_handler.get_projects_table', return_value=_pins_projects_table()), \
                 patch('projects_handler.get_aggregates_table', return_value=None):
-            response, answer = call_route(lambda_handler, api_gateway_event, lambda_context,
-                                          method='GET', path=PINS)
-
-        assert (response['statusCode'], answer['error']) == (
-            500, 'Aggregates table not configured')
+            assert self._get_pins(api_gateway_event, lambda_context) == (500, 'Aggregates table not configured')
 
     def test_an_unknown_status_filter(self, api_gateway_event, lambda_context):
         status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS,

@@ -12,7 +12,7 @@ Code writes "now" stamps through ``shared.timestamps.now_iso``, which reads ITS
 import importlib
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import ModuleType
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -23,6 +23,11 @@ from shared import timestamps
 def today_utc() -> str:
     """Today's ``YYYY-MM-DD`` in UTC, read at the call."""
     return datetime.now(UTC).strftime('%Y-%m-%d')
+
+
+def days_ago_utc(offset: int) -> str:
+    """The ``YYYY-MM-DD`` (UTC) ``offset`` days before today, read at the call."""
+    return (datetime.now(UTC) - timedelta(days=offset)).strftime('%Y-%m-%d')
 
 
 @contextmanager

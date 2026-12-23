@@ -403,11 +403,16 @@ def _get_scores(table, api_gateway_event, lambda_context, subject='reviewer-1', 
         return _call(table, event, lambda_context)
 
 
+def _alices_aggregate(table, api_gateway_event, lambda_context, row_id='row-1'):
+    """`row_id`'s aggregate as alice reads it from `table`."""
+    _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
+    return body['aggregates'][row_id]
+
+
 def _seeded_aggregate(api_gateway_event, lambda_context, by_reviewer, row_id='row-1'):
     """`row_id`'s aggregate as alice reads it, after `_seeded_ballots(by_reviewer)`."""
     table = _seeded_ballots(api_gateway_event, lambda_context, by_reviewer)
-    _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
-    return body['aggregates'][row_id]
+    return _alices_aggregate(table, api_gateway_event, lambda_context, row_id)
 
 
 def _aggregates_beside_a_notes_only_ballot(api_gateway_event, lambda_context):
@@ -1347,10 +1352,9 @@ class TestLegacyScoresReadThroughAndMigrateOnWrite:
         table = self._with_legacy({'row-1': ALL_ONES})
 
         _patch_scores(table, api_gateway_event, lambda_context, {'row-1': AXES}, subject='alice')
-        _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
+        aggregate = _alices_aggregate(table, api_gateway_event, lambda_context)
 
-        assert body['aggregates']['row-1']['reviewer_count'] == 1
-        assert body['aggregates']['row-1']['impact'] == 4
+        assert (aggregate['reviewer_count'], aggregate['impact']) == (1, 4)
 
     def test_a_second_reviewer_saving_the_same_document_still_succeeds(
         self, api_gateway_event, lambda_context
@@ -1765,16 +1769,13 @@ class TestAnAxisLessBallotIsNotAVote:
     ):
         """Each extra note-only reviewer used to pull the mean further down: two
         took it to 1.67."""
-        table = _seeded_ballots(api_gateway_event, lambda_context, {
+        aggregate = _seeded_aggregate(api_gateway_event, lambda_context, {
             'alice': {'row-1': ALL_FIVES},
             'bob': {'row-1': {'notes': 'agree'}},
             'carol': {'row-1': {'notes': 'same'}},
         })
 
-        _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
-
-        assert body['aggregates']['row-1']['reviewer_count'] == 1
-        assert body['aggregates']['row-1']['impact'] == 5
+        assert (aggregate['reviewer_count'], aggregate['impact']) == (1, 5)
 
     def test_a_document_only_commented_on_has_no_aggregate_row(
         self, api_gateway_event, lambda_context
