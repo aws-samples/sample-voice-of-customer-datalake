@@ -58,6 +58,11 @@ describe('options', () => {
     expect(documentMentionOptions(DOCUMENTS, '', []).map((o) => o.label)).toStrictEqual(['Delivery updates (v2)', 'Interview notes', 'Delivery updates (v1)'])
   })
 
+  it('names a document with a blank title Untitled, as the persona round does, not an empty label', () => {
+    const blank: DocumentSource = { document_id: 'blank', document_type: 'custom', title: '  ', created_at: '2026-05-01T00:00:00Z' }
+    expect(documentMentionOptions([blank], '', []).map((o) => o.label)).toStrictEqual(['Untitled'])
+  })
+
   it('stops offering once a message has reached a limit', () => {
     const all = pick(personaMentionOptions(PERSONAS, 'all', [], 'Every persona')[0])
     const docs = documentMentionOptions(DOCUMENTS, '', []).map(pick)
