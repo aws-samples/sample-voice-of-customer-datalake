@@ -414,10 +414,14 @@ async function roundOne(box) {
   return readFileSync(join(box.dir, 'comment.md'), 'utf8')
 }
 
+/** The author pushes a flag commit with the `round` comment and `others` in the conversation. */
+function pushFlagAfter(box, round, others = []) {
+  push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round), ...others] })
+}
+
 /** Round 1 (T1 open), then the author pushes a flag commit with the round-1 comment and `others` in the conversation. */
 async function pushedAfterRoundOne(box, others = []) {
-  const round1 = await roundOne(box)
-  push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1), ...others] })
+  pushFlagAfter(box, await roundOne(box), others)
 }
 
 test('a blocker closes as ANSWERED only by naming a person who commented, inline review comments included, bots not', async () => {
@@ -471,7 +475,7 @@ test('a pass that failed or was cut short resumes from where IT stopped, not fro
     assert.equal(reviewed1.tenets, '', 'the tenets review did not finish: no resume point')
     assert.match(reviewed1.commit, /^[0-9a-f]{40}$/)
 
-    push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1)] })
+    pushFlagAfter(box, round1)
     // Round 2: the code review's answer is cut short this time.
     const fake = fakeBedrock([reply(PASS('tenets')), reply('NIT -- flag.ts:1 -- n\n', 'max_tokens'), reply('', 'max_tokens')])
     await main(box.args, {}, { call: fake.call })
@@ -494,7 +498,7 @@ test('a comment from before ledgers existed counts as a round, and both passes r
   try {
     // The round-1 comment without its ledger line: what the reviewer posted before this change.
     const round1 = (await roundOne(box)).split('\n').filter((line, i) => i !== 1).join('\n')
-    push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1)] })
+    pushFlagAfter(box, round1)
     const fake = fakeBedrock([reply(PASS('tenets')), reply(PASS('commit'))])
     await main(box.args, {}, { call: fake.call })
     for (const request of fake.requests) assert.match(request.messages[0].content[0].text, /<changes-since-last-review from="[0-9a-f]{12}">/)
@@ -535,7 +539,7 @@ test('an answer with no verdict line does not move its resume point, and the pas
     assert.match(reviewed1.tenets, /^[0-9a-f]{40}$/)
     assert.equal(reviewed1.commit, '', 'no verdict line: the code review did not finish')
     // Round 2: a small push. Tenets reviews it incrementally, so its context diff being over the cap is not a gap.
-    push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1)] })
+    pushFlagAfter(box, round1)
     await main(box.args, {}, { call: fakeBedrock([reply(PASS('tenets')), reply(PASS('commit'))]).call })
     const round2 = readFileSync(join(box.dir, 'comment.md'), 'utf8')
     assert.match(round2, /this review is partial/, 'the code pass reviewed the whole (cut) diff again')
@@ -557,7 +561,7 @@ test('a cut diff is disclosed and still moves the resume point, so a large pull 
     const head = spawnSync('git', ['rev-parse', 'refs/pr/head'], { cwd: box.repo, encoding: 'utf8' }).stdout.trim()
     assert.deepEqual(reviewed2, { tenets: head, commit: head }, 'the next round reviews only what comes after')
     // Round 3, a small push: both passes review it in full; the whole diff is over the cap but only context.
-    push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round2)] })
+    pushFlagAfter(box, round2)
     await main(box.args, {}, { call: fakeBedrock([reply(PASS('tenets')), reply(PASS('commit'))]).call })
     assert.doesNotMatch(readFileSync(join(box.dir, 'comment.md'), 'utf8'), /this review is partial/)
   } finally {
