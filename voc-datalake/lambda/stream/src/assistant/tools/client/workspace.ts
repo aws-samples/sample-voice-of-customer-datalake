@@ -7,10 +7,9 @@ import type { ClientToolDefinition } from '../../types.js';
 import { idProperty, idSchema } from '../spec.js';
 import { feedbackFormUpdatesSchema } from './allowlists.js';
 import { defineClientTool, q, stringProperty } from './define.js';
+import { MAX_BRAND_LIST_ITEMS, brandSettingsShape } from './brand-schemas.js';
 
-const MAX_BRAND_LIST_ITEMS = 50;
-/** Item limits match the SPA's approval boundary (narrower of the two sides). */
-const brandList = (itemMax: number) => z.array(z.string().trim().min(1).max(itemMax)).max(MAX_BRAND_LIST_ITEMS);
+/** Item limits match the SPA's approval boundary (narrower of the two sides; brand-schemas.ts). */
 const brandListProperty = (description: string, itemMax: number) => ({
   type: 'array', items: { type: 'string', maxLength: itemMax }, maxItems: MAX_BRAND_LIST_ITEMS, description,
 });
@@ -114,12 +113,7 @@ const saveBrandSettings = defineClientTool({
     urls_to_track: brandListProperty('URLs to track.', 200),
   },
   required: [],
-  schema: z.object({
-    brand_name: z.string().trim().min(1).max(200).optional(),
-    brand_handles: brandList(100).optional(),
-    hashtags: brandList(100).optional(),
-    urls_to_track: brandList(200).optional(),
-  }).strict().refine((args) => Object.keys(args).length > 0, 'change at least one field'),
+  schema: z.object(brandSettingsShape).strict().refine((args) => Object.keys(args).length > 0, 'change at least one field'),
   summarize: (args) => `Save brand settings: ${Object.keys(args).join(', ')}.`,
 });
 

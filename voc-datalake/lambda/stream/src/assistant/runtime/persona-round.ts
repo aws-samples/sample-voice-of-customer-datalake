@@ -21,7 +21,8 @@ import type { ToolDeps } from '../tools/deps.js';
 import { AssistantToolError } from '../tools/errors.js';
 import { clip } from '../tools/format.js';
 import { loadChatContext, type ChatContext, type ChatContextDocument, type ChatContextPersona } from '../tools/server/chat-context.js';
-import { briefingFor, consultPersonas, documentLabel, type PersonaResponse } from '../tools/server/persona-consult.js';
+import { briefingFor, consultPersonas, type PersonaResponse } from '../tools/server/persona-consult.js';
+import { documentLabel } from '../document-label.js';
 import { emitToolCall, events } from './emitter.js';
 import { buildMentionsBlock, type MentionsOutcome } from './mentions-block.js';
 

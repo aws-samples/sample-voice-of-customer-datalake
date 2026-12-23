@@ -9,7 +9,9 @@
  * `updates` objects are narrowed to the stream Lambda's allowlists: the persona,
  * product-context and feedback-form shapes and the label schemas are imported from
  * `@stream/assistant/tools/client/allowlists` (which documents each source of truth);
- * this file adds its own "at least one field" message to them.
+ * this file adds its own "at least one field" message to them. The job source list, the
+ * `generate_personas` options and the brand settings fields come from `project-job-schemas` and
+ * `brand-schemas` there in the same way; this file adds `project_id` with its own id schema.
  *
  * @module assistant/approvals/schemas
  */
@@ -17,6 +19,8 @@ import { z } from 'zod'
 import { nonEmpty } from '@stream/assistant/tools/client/text-schemas'
 import { MAX_ID_LENGTH } from '@stream/assistant/contract'
 import { feedbackFormUpdatesShape, personaUpdatesShape, productContextUpdatesShape } from '@stream/assistant/tools/client/allowlists'
+import { brandSettingsShape } from '@stream/assistant/tools/client/brand-schemas'
+import { generatePersonasShape, sourceListSchema } from '@stream/assistant/tools/client/project-job-schemas'
 
 /**
  * A server-minted identifier used as a URL path segment. The charset excludes
@@ -120,9 +124,6 @@ export const startResearchArgs = z.strictObject({
   use_web_search: z.boolean().optional(),
 })
 
-/** Feedback sources a job reads (`source_platform` values), as the stream's `sourceListSchema`. */
-const sourceList = z.array(z.string().trim().min(1).max(256)).max(20)
-
 export const generateDocumentArgs = z.strictObject({
   project_id: idSchema,
   doc_type: z.enum(['prd', 'prfaq']),
@@ -130,17 +131,10 @@ export const generateDocumentArgs = z.strictObject({
   feature_idea: nonEmpty(4000),
   persona_ids: idList.optional(),
   document_ids: idList.optional(),
-  sources: sourceList.optional(),
+  sources: sourceListSchema.optional(),
 })
 
-export const generatePersonasArgs = z.strictObject({
-  project_id: idSchema,
-  persona_count: z.number().int().min(1).max(8),
-  custom_instructions: z.string().max(2000).optional(),
-  sources: sourceList.optional(),
-  /** Absent or true adds next to the project's personas; false replaces them (#353). */
-  keep_existing_personas: z.boolean().optional(),
-})
+export const generatePersonasArgs = z.strictObject({ project_id: idSchema, ...generatePersonasShape })
 
 export const mergeDocumentsArgs = z.strictObject({
   project_id: idSchema,
@@ -162,14 +156,7 @@ export const updateFeedbackFormArgs = z.strictObject({
 
 export const runScraperArgs = z.strictObject({ scraper_id: idSchema })
 
-const brandList = (itemMax: number) => z.array(z.string().trim().min(1).max(itemMax)).max(50)
-
-export const saveBrandSettingsArgs = z.strictObject({
-  brand_name: nonEmpty(200).optional(),
-  brand_handles: brandList(100).optional(),
-  hashtags: brandList(100).optional(),
-  urls_to_track: brandList(200).optional(),
-}).refine(hasAnyKey, AT_LEAST_ONE)
+export const saveBrandSettingsArgs = z.strictObject(brandSettingsShape).refine(hasAnyKey, AT_LEAST_ONE)
 
 export type CreateProjectArgs = z.infer<typeof createProjectArgs>
 export type SetProblemResolvedArgs = z.infer<typeof setProblemResolvedArgs>

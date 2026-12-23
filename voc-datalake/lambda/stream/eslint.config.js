@@ -32,6 +32,7 @@ const PENDING_SUPPRESSION = {}
 // those import: the `browser-safe` block below lints them. Add a file here when the SPA starts importing it.
 export const BROWSER_SAFE_FILES = [
   'src/assistant/contract.ts',
+  'src/assistant/document-label.ts',
   'src/assistant/plan/canonical.ts',
   'src/assistant/plan/graph.ts',
   'src/assistant/plan/placeholders.ts',
@@ -41,8 +42,10 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/session/persona-result.ts',
   'src/assistant/tools/agent-limits.ts',
   'src/assistant/tools/client/allowlists.ts',
+  'src/assistant/tools/client/brand-schemas.ts',
   'src/assistant/tools/client/company-schemas.ts',
   'src/assistant/tools/client/memory-schemas.ts',
+  'src/assistant/tools/client/project-job-schemas.ts',
   'src/assistant/tools/client/radar-schemas.ts',
   'src/assistant/tools/client/review-import-schemas.ts',
   'src/assistant/tools/client/scraper-schemas.ts',

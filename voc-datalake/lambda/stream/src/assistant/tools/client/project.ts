@@ -11,7 +11,8 @@ import type { ToolDeps } from '../deps.js';
 import { loadChatContext, type ChatContextDocument } from '../server/chat-context.js';
 import { idProperty, idSchema } from '../spec.js';
 import { personaUpdatesSchema, productContextUpdatesSchema } from './allowlists.js';
-import { SOURCES_PROPERTY, defineClientTool, idListProperty, idListSchema, presentParts, q, sourceListSchema, stringProperty } from './define.js';
+import { SOURCES_PROPERTY, defineClientTool, idListProperty, idListSchema, presentParts, q, stringProperty } from './define.js';
+import { generatePersonasShape, sourceListSchema } from './project-job-schemas.js';
 
 const PROJECT_ID = idProperty('Project id (defaults to the project on screen).');
 const MAX_CONTENT_CHARS = 200_000;
@@ -248,13 +249,7 @@ const generatePersonas = defineClientTool({
   },
   required: ['project_id', 'persona_count'],
   projectScoped: true,
-  schema: z.object({
-    project_id: idSchema,
-    persona_count: z.number().int().min(1).max(8),
-    custom_instructions: z.string().max(2000).optional(),
-    sources: sourceListSchema.optional(),
-    keep_existing_personas: z.boolean().optional(),
-  }).strict(),
+  schema: z.object({ project_id: idSchema, ...generatePersonasShape }).strict(),
   summarize: (args) => `Generate ${args.persona_count} persona${args.persona_count === 1 ? '' : 's'} in project ${args.project_id}`
     + `${args.keep_existing_personas === false ? ', replacing the existing personas' : ''}.`,
 });
