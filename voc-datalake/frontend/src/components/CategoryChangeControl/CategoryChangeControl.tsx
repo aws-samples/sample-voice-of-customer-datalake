@@ -13,7 +13,7 @@ import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Check, Loader2, Tags, UserPen } from 'lucide-react'
+import { Loader2, Tags, UserPen } from 'lucide-react'
 import {
   categoryChangeErrorKey, invalidateAfterCategoryChange, setFeedbackCategory,
 } from '../../api/feedbackCategoryApi'
@@ -23,7 +23,7 @@ import { formatDate } from '../../utils/dateUtils'
 import type { FeedbackCategoryChange } from '../../api/feedbackCategoryApi'
 import type { FeedbackItem } from '../../api/types'
 import type { Category } from '../CategoriesManager/CategoriesManager'
-import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
+import InlineEditActions from '../InlineEditor/InlineEditActions'
 import InlineEditor from '../InlineEditor/InlineEditor'
 
 /** `category_source` of a hand-set category. */
@@ -165,23 +165,15 @@ function ChangeForm({ feedback, onClose }: Readonly<{ feedback: FeedbackItem; on
         </LabeledSelect>
         <SubcategorySelect choice={choice} subcategories={subcategories} categories={categories} onChange={pickSubcategory} />
       </div>
-      {change.isError && (
-        <p role="alert" className="text-xs text-danger flex items-center gap-1">
-          <AlertCircle size={12} aria-hidden="true" /> {t(categoryChangeErrorKey(change.error))}
-        </p>
-      )}
-      <StickyActionBar variant="inline" className="flex justify-end gap-2 py-2">
-        <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">{t('categoryChange.cancel')}</button>
-        <button
-          type="button"
-          onClick={save}
-          disabled={choice.category === '' || unchanged || change.isPending}
-          className="btn btn-primary btn-sm"
-        >
-          {change.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
-          {t('categoryChange.save')}
-        </button>
-      </StickyActionBar>
+      <InlineEditActions
+        error={change.isError ? t(categoryChangeErrorKey(change.error)) : null}
+        cancelLabel={t('categoryChange.cancel')}
+        saveLabel={t('categoryChange.save')}
+        onCancel={onClose}
+        onSave={save}
+        saveDisabled={choice.category === '' || unchanged || change.isPending}
+        pending={change.isPending}
+      />
     </div>
   )
 }

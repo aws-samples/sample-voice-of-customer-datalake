@@ -106,10 +106,15 @@ export function randomBoardPassword(): string {
     .join('')
 }
 
+/** The ID and access tokens every completed sign-in or refresh answer carries. */
+const sessionTokenFields = {
+  IdToken: z.string().min(1),
+  AccessToken: z.string().min(1),
+}
+
 const authResultSchema = z.object({
   AuthenticationResult: z.object({
-    IdToken: z.string().min(1),
-    AccessToken: z.string().min(1),
+    ...sessionTokenFields,
     RefreshToken: z.string().min(1),
   }),
 })
@@ -135,8 +140,7 @@ export function tokensOf(body: unknown): AuthTokens | null {
 /** A REFRESH_TOKEN_AUTH answer: new ID and access tokens, and a new refresh token only when the pool rotates them. */
 const refreshResultSchema = z.object({
   AuthenticationResult: z.object({
-    IdToken: z.string().min(1),
-    AccessToken: z.string().min(1),
+    ...sessionTokenFields,
     RefreshToken: z.string().min(1).optional().catch(undefined),
   }),
 })

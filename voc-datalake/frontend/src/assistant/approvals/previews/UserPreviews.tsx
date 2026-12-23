@@ -22,6 +22,7 @@ import { ShownContext, recordAccessBase, recordUserBase } from '../shown'
 import { accessFingerprint, proposedAccess, updatedUserRecord, userFingerprint } from '../userSchemas'
 import { CardNote, FieldDiff, FieldTable, NothingSavedNote } from './FieldDiff'
 import { accessRows, identityRows, userRows } from './userRows'
+import type { FieldRow } from './FieldDiff'
 import type { ShownRecord } from '../shown'
 import type { CreateUserArgs, SetUserAccessArgs, UpdateUserArgs } from '../userSchemas'
 
@@ -58,33 +59,48 @@ function NotFound({ username }: Readonly<{ username: string }>) {
   return <p role="alert" className="text-[12px] text-danger">{t('preview.users.notFound', { username })}</p>
 }
 
-export function UpdateUserPreview({ args }: Readonly<{ args: UpdateUserArgs }>) {
+/**
+ * The before → after diff against a fresh read: a loading line while it is in
+ * flight, the not-found alert when the read failed or found nothing.
+ */
+function BaseDiff<T>({ query, username, rows }: Readonly<{
+  query: Readonly<{ data: T | undefined; isLoading: boolean; isError: boolean }>
+  username: string
+  rows: (base: T) => Readonly<{ before: readonly FieldRow[]; after: readonly FieldRow[] }>
+}>) {
   const { t } = useTranslation('assistantTools')
-  const { data, isLoading, isError } = useShownBase(
-    ['assistant', 'user-preview', args.username], () => fetchUser(args.username), userFingerprint, recordUserBase,
-  )
-  if (isLoading) return <p className="text-[12px] text-muted">{t('preview.loading')}</p>
-  if (isError || data === undefined) return <NotFound username={args.username} />
+  if (query.isLoading) return <p className="text-[12px] text-muted">{t('preview.loading')}</p>
+  if (query.isError || query.data === undefined) return <NotFound username={username} />
+  const { before, after } = rows(query.data)
   return (
     <div className="space-y-2">
-      <FieldDiff beforeRows={userRows(data, t)} afterRows={userRows(updatedUserRecord(data, args.updates), t)} />
+      <FieldDiff beforeRows={before} afterRows={after} />
       <NothingSavedNote />
     </div>
   )
 }
 
+export function UpdateUserPreview({ args }: Readonly<{ args: UpdateUserArgs }>) {
+  const { t } = useTranslation('assistantTools')
+  const query = useShownBase(
+    ['assistant', 'user-preview', args.username], () => fetchUser(args.username), userFingerprint, recordUserBase,
+  )
+  return (
+    <BaseDiff query={query} username={args.username} rows={(data) => ({
+      before: userRows(data, t), after: userRows(updatedUserRecord(data, args.updates), t),
+    })} />
+  )
+}
+
 export function UserAccessPreview({ args }: Readonly<{ args: SetUserAccessArgs }>) {
   const { t } = useTranslation('assistantTools')
-  const { data, isLoading, isError } = useShownBase(
+  const query = useShownBase(
     ['assistant', 'user-access-preview', args.username], () => categoryAccessApi.getUserGrant(args.username), accessFingerprint, recordAccessBase,
   )
-  if (isLoading) return <p className="text-[12px] text-muted">{t('preview.loading')}</p>
-  if (isError || data === undefined) return <NotFound username={args.username} />
   const { grant, sourceGrant } = proposedAccess(args)
   return (
-    <div className="space-y-2">
-      <FieldDiff beforeRows={accessRows(data, data.sourceGrant, t)} afterRows={accessRows(grant, sourceGrant ?? data.sourceGrant, t)} />
-      <NothingSavedNote />
-    </div>
+    <BaseDiff query={query} username={args.username} rows={(data) => ({
+      before: accessRows(data, data.sourceGrant, t), after: accessRows(grant, sourceGrant ?? data.sourceGrant, t),
+    })} />
   )
 }

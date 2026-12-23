@@ -14,12 +14,12 @@ import { useState } from 'react'
 import InlineEditor from '../InlineEditor/InlineEditor'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Check, Layers, Loader2 } from 'lucide-react'
+import { Layers, Loader2 } from 'lucide-react'
 import { dimensionsApi, dimensionsEditErrorKey, invalidateAfterDimensionsChange } from '../../api/dimensionsApi'
 import { useDimensionsConfig } from '../../hooks/useDimensions'
 import DimensionValuesFields from '../DimensionFields/DimensionValuesFields'
 import TagsField from '../DimensionFields/TagsField'
-import StickyActionBar from '../StickyActionBar/StickyActionBar'
+import InlineEditActions from '../InlineEditor/InlineEditActions'
 import type { FeedbackDimensionsChange } from '../../api/dimensionsApi'
 import { dimensionsChange } from './feedbackDimensions'
 import type { EditableFeedback } from './feedbackDimensions'
@@ -51,23 +51,15 @@ function EditFields({ feedback, dimensions, onClose }: Readonly<{ feedback: Edit
     <div className="flex flex-col gap-2 rounded-md border border-border bg-bg-accent p-2 sm:p-3 w-full">
       <DimensionValuesFields dimensions={dimensions} value={values} onChange={setValues} emptyLabel={t('none')} selectClassName="select select-sm w-full" />
       <TagsField tags={tags} onChange={setTags} onValidityChange={setTagsValid} />
-      {save.isError && (
-        <p role="alert" className="text-xs text-danger flex items-center gap-1">
-          <AlertCircle size={12} aria-hidden="true" /> {tAll(dimensionsEditErrorKey(save.error))}
-        </p>
-      )}
-      <StickyActionBar variant="inline" className="flex justify-end gap-2 py-2">
-        <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">{t('cancel')}</button>
-        <button
-          type="button"
-          onClick={() => { if (change !== null) save.mutate(change) }}
-          disabled={change === null || !tagsValid || save.isPending}
-          className="btn btn-primary btn-sm"
-        >
-          {save.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
-          {t('save')}
-        </button>
-      </StickyActionBar>
+      <InlineEditActions
+        error={save.isError ? tAll(dimensionsEditErrorKey(save.error)) : null}
+        cancelLabel={t('cancel')}
+        saveLabel={t('save')}
+        onCancel={onClose}
+        onSave={() => { if (change !== null) save.mutate(change) }}
+        saveDisabled={change === null || !tagsValid || save.isPending}
+        pending={save.isPending}
+      />
     </div>
   )
 }
