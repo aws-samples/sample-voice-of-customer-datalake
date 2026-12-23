@@ -41,6 +41,7 @@ the point is to exercise `audit()`'s decisions, including report shapes a health
 run never produces (a module absent entirely, a `<skipped>` child, a malformed
 file), which a real run cannot be made to emit on demand.
 """
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -441,18 +442,21 @@ def _independently_discovered_first_party_mcp_tests(
     """
     if root is None:
         root = Path(__file__).resolve().parents[3]
-    # jscpd:ignore-start — independent oracle of scripts/mcp_gate.py's scanner:
-    # sharing it would let one regression satisfy both sides (see docstring)
-    layers = (root / 'lambda' / 'layers').resolve()
-    return tuple(
-        sorted(
-            resolved
-            for path in root.glob('lambda/**/test_mcp_*.py')
-            if path.is_file()
-            and not (resolved := path.resolve()).is_relative_to(layers)
-        )
-    )
-    # jscpd:ignore-end of the accepted pair
+    # A different algorithm from the gate's glob on purpose (a directory walk with a name filter),
+    # so a regression in either cannot be copied into the other.
+    lambda_dir = root / 'lambda'
+    layers = (lambda_dir / 'layers').resolve()
+    found: list[Path] = []
+    for directory, subdirectories, names in os.walk(lambda_dir):
+        if Path(directory) == lambda_dir:   # the layer sources (and their builds) hold no first-party test
+            subdirectories[:] = [name for name in subdirectories if (lambda_dir / name).resolve() != layers]
+        for name in names:
+            if not (name.startswith('test_mcp_') and name.endswith('.py')):
+                continue
+            path = Path(directory, name)
+            if path.is_file() and not path.resolve().is_relative_to(layers):
+                found.append(path.resolve())
+    return tuple(sorted(found))
 
 
 def _gated_paths() -> list[Path]:
