@@ -303,7 +303,7 @@ for (const lang of LANGUAGES) {
     }
 
     // Also fix empty _many/_one/_other plural forms in target that don't exist in English.
-    // These are added by i18next-parser for languages with those plural rules.
+    // These are added by the extractor (i18next-cli, npm run i18n:extract) for languages with those plural rules.
     // Use the _other form (or base form) as source text.
     const PLURAL_SUFFIXES = ['_zero', '_one', '_two', '_few', '_many', '_other']
     const targetEntries = flattenEntries(targetData)
