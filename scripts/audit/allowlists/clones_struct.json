@@ -3,14 +3,6 @@
   "entries": [
     {
       "files": [
-        "voc-datalake/lambda/product_doc_extractor/handler.py",
-        "voc-datalake/lambda/shared/invocation_cost.py",
-        "voc-datalake/lambda/shared/aws.py"
-      ],
-      "reason": "product_doc_extractor is stdlib + boto3 only by design (no powertools, cannot import shared; its module docstring) and keeps marked copies of is_conditional_check_failure and the invocation-cost helpers"
-    },
-    {
-      "files": [
         "voc-datalake/scripts/mcp_tokens/backfill_creator_index.py",
         "voc-datalake/scripts/memory/backfill_categories.py",
         "voc-datalake/scripts/retention/retention_common.py"

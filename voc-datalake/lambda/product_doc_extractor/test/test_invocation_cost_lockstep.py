@@ -1,10 +1,10 @@
-"""The extractor's stdlib `invocation_cost` line must match `shared/invocation_cost.py`.
+"""The extractor's `invocation_cost` line is the one every function writes.
 
-The extractor cannot import `shared/` at runtime (module docstring), so it re-states
-the two pure helpers. One Logs Insights query reads every function's line
-(scripts/capacity/capacity-query.sh), so a drift in a field name or in the formula
-would silently drop this function from the CPU rule. A TEST can import shared/ —
-the pattern test_status_lockstep.py and test_default_model_lockstep.py use.
+The extractor writes the line with its own stdlib logger (no powertools, module docstring), but its
+fields come from `shared/invocation_cost_line.py`, the module `shared/invocation_cost.py` uses, which
+ships in the extractor's self-contained bundle (test_bundle.py). One Logs Insights query reads every
+function's line (scripts/capacity/capacity-query.sh), so a second copy of the formula could silently
+drop this function from the CPU rule.
 """
 import io
 import json
@@ -14,27 +14,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from product_doc_extractor import handler as extractor
-from shared import invocation_cost
+from shared import invocation_cost, invocation_cost_line
 
 
-def test_the_constants_match():
-    assert extractor._COST_LINE == invocation_cost.COST_LINE
-    assert extractor._MB_PER_VCPU == invocation_cost.MB_PER_VCPU
-
-
-@pytest.mark.parametrize('raw', ['1024', 512, '', None, '0', 'x', '-3'])
-def test_memory_parsing_matches(raw):
-    context = MagicMock()
-    context.memory_limit_in_mb = raw
-    assert extractor._memory_mb(context) == invocation_cost.memory_mb(context)
-
-
-@pytest.mark.parametrize(('memory', 'cpu_ms', 'wall_ms'), [
-    (512, 12.34, 56.78), (1769, 100.0, 100.0), (128, 0.0, 0.0), (None, 3.0, 9.0), (256, 7.0, 0.0),
-])
-def test_fields_match(memory, cpu_ms, wall_ms):
-    assert extractor._invocation_cost_fields(memory, cpu_ms, wall_ms) == \
-        invocation_cost.invocation_cost_fields(memory, cpu_ms, wall_ms)
+def test_the_line_is_written_by_the_shared_writer():
+    assert extractor.write_invocation_cost is invocation_cost_line.write_invocation_cost \
+        is invocation_cost.write_invocation_cost
 
 
 def test_the_handler_writes_one_json_cost_line_without_the_event():

@@ -9,7 +9,6 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
-import * as path from 'path';
 import { Construct } from 'constructs';
 import { grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
@@ -19,6 +18,7 @@ import { VocStack, VocStackProps } from '../utils/voc-stack';
 import { isDevDeployment } from '../utils/context';
 import { createCoreAuth } from './core-auth';
 import { createBoardAuth } from './core-board-auth';
+import { selfContainedTriggerCode } from '../utils/self-contained-trigger';
 import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
@@ -28,6 +28,19 @@ import { dataProtectionOf, type DataProtection } from '../utils/data-protection'
 import { grantReadAndWrites } from '../utils/table-write-grants';
 import { ALARM_NAME_PREFIX, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, createAlarmTopic, createApiAsyncFailureQueue } from './dlq-alarms';
 import { allowEventBridgeToScheduleDlq } from './ingestion-schedule-dlq';
+
+/**
+ * What the product-doc extractor's bundle ships, relative to `lambda/` — and nothing else: its handler and the
+ * standard-library-only shared modules it imports. No `shared/__init__.py`: the bundle holds two modules, not the
+ * shared package, so `shared` is a namespace package there and nothing else of it is importable (the code
+ * audits read a shipped `shared/__init__.py` as "the whole package ships"). lambda/product_doc_extractor/test/
+ * test_bundle.py imports the handler with ONLY these files on sys.path to keep it that way.
+ */
+const PRODUCT_DOC_EXTRACTOR_FILES = [
+  'product_doc_extractor/handler.py',
+  'shared/dynamodb_errors.py',
+  'shared/invocation_cost_line.py',
+] as const;
 
 /**
  * Days KMS waits before deleting the data key once the stack is deleted (KMS
@@ -404,15 +417,11 @@ export class VocCoreStack extends VocStack {
       functionName: this.uniqueName('voc-product-doc-extractor'),
       runtime: lambda.Runtime.PYTHON_3_15,
       architecture: lambda.Architecture.ARM_64,
-      handler: 'handler.lambda_handler',
-      // NO `bundling` block, mirroring CdnSigningKeysLambda: the handler is
-      // stdlib + boto3 only, so there is nothing to pip-install and CoreStack
-      // stays container-free. Depending on lambda/shared/ would need a
-      // LayerVersion, and building that layer would drag Docker/finch bundling
-      // into this stack — see the handler's module docstring.
-      code: lambda.Code.fromAsset(path.join(__dirname, '../../lambda/product_doc_extractor'), {
-        exclude: ['test', '__pycache__'],
-      }),
+      // Path-style (the runtime turns `/` into `.`): `product_doc_extractor.handler` beside `shared/`.
+      handler: 'product_doc_extractor/handler.lambda_handler',
+      // Self-contained, like the Cognito triggers: the handler and the stdlib-only shared modules it
+      // imports, and no layer (stdlib + the runtime's boto3; see the handler's module docstring).
+      code: selfContainedTriggerCode(PRODUCT_DOC_EXTRACTOR_FILES),
       // Must stay well under product_context.py's EXTRACTION_STALL_SECONDS (300),
       // which fails a record that never got extracted: a healthy extraction has
       // to finish inside that window or the API marks it failed on read.

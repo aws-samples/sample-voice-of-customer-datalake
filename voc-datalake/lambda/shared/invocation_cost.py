@@ -32,41 +32,17 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from shared.invocation_cost_line import write_invocation_cost
 from shared.logging import logger, metrics, tracer
 from shared.model_profile import profile_from_job_event, with_model_profile
-
-#: The message of the line; Logs Insights filters on `message = "invocation_cost"`.
-COST_LINE = 'invocation_cost'
-
-#: Lambda allocates CPU in proportion to memory: one full vCPU at 1,769 MB.
-MB_PER_VCPU = 1769
 
 #: Set on every wrapper so a static or runtime check can prove a handler is measured.
 MEASURED_ATTR = '__measures_invocation_cost__'
 
 
-def memory_mb(context: Any) -> int | None:
-    """The function's configured memory in MB (the context reports it as a string), or None."""
-    raw = str(getattr(context, 'memory_limit_in_mb', 0))
-    value = int(raw) if raw.isdigit() else 0
-    return value or None
-
-
-def invocation_cost_fields(memory: int | None, cpu_ms: float, wall_ms: float) -> dict[str, float]:
-    """The line's fields for one invocation (pure, so the stdlib mirror can be pinned to it)."""
-    fields = {'cpu_ms': round(cpu_ms, 1), 'wall_ms': round(wall_ms, 1)}
-    if memory is not None:
-        fields['function_memory_size'] = memory
-        if wall_ms > 0:
-            fields['cpu_pct_of_allocation'] = round(cpu_ms / (wall_ms * memory / MB_PER_VCPU) * 100, 1)
-    return fields
-
-
 def log_invocation_cost(context: Any, cpu_start: float, wall_start: float) -> None:
     """Emit the line for an invocation that started at (`cpu_start`, `wall_start`)."""
-    cpu_ms = (time.process_time() - cpu_start) * 1000
-    wall_ms = (time.perf_counter() - wall_start) * 1000
-    logger.info(COST_LINE, extra=invocation_cost_fields(memory_mb(context), cpu_ms, wall_ms))
+    write_invocation_cost(logger, context, cpu_start, wall_start)
 
 
 def measure_invocation_cost[R](func: Callable[[Any, Any], R]) -> Callable[[Any, Any], R]:

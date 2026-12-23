@@ -57,8 +57,8 @@ installed, so every function logs one structured line per invocation:
 Numbers only, never a payload. Python: `lambda/shared/invocation_cost.py` (`@measure_invocation_cost`,
 applied by `api_handler`, `instrumented_handler` (the shared entry stack of the worker and job
 handlers), `batch_lambda_handler` and the agent `step_lambda_handler`; a test fails on any
-`lambda_handler` that does not log it). The product-doc extractor, which cannot import `shared/`, carries a
-lockstep-tested stdlib copy. TypeScript `voc-chat-stream`: `lambda/stream/src/lib/invocation-cost.ts`
+`lambda_handler` that does not log it). The fields and the writer live in the stdlib-only
+`lambda/shared/invocation_cost_line.py`, which the self-contained product-doc extractor bundle ships too. TypeScript `voc-chat-stream`: `lambda/stream/src/lib/invocation-cost.ts`
 (`process.cpuUsage()`), same fields.
 
 ## Run the check (read-only)

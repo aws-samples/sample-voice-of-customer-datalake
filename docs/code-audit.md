@@ -282,8 +282,7 @@ allowlist is not judged stale); `--include-tests` adds tests. Read `[3] near-fun
 similarity >= 0.89` as three functions of ~58 nodes whose least similar pair shares 89 % of its shape; look at what
 differs (a limit, a message, a key) and decide: one helper, or a deliberate copy.
 
-**False-positive classes.** Copies that must stay separate (`product_doc_extractor` is stdlib + boto3 only;
-`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA ↔ stream mirrors still pinned by
+**False-positive classes.** Copies that must stay separate (`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA ↔ stream mirrors still pinned by
 `*.lockstep.test.ts`, where the SPA does not yet import the stream module through `@stream`); request validators with per-route limits and wording; small React components sharing
 Tailwind vocabulary; CDK builders repeating one construct per Lambda (the 20 KB IAM split). Tiny decorator-registered
 functions (such as the `shared/api.py` exception handlers) sit under the size floor and in one file: they show
@@ -334,7 +333,7 @@ whole functions, from 8 nodes (`--min-nodes` overrides), with literals and attri
 local names renamed: `def _now(): stamp = datetime.now(UTC); return stamp.isoformat()` matches its renamed copy,
 but two table getters reading different env vars do not. A group is reported only when one copy could serve every
 site (`py_bundles`, from the synthesized app: one copy's file ships in every bundle of the others, or every copy
-ships `lambda/shared`), so `product_doc_extractor`'s deliberate stdlib copies never show. Its own allowlist is
+ships `lambda/shared`). Its own allowlist is
 `allowlists/clones_struct_functions.json` (same entry shape); the entries left are per-module seams the tests
 patch (table getters, cached Cognito clients) and the `lambda_handler` entry points.
 

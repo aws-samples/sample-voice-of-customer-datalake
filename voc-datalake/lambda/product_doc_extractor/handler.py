@@ -18,25 +18,23 @@ WHAT IT DOES
     the prototype builder can rebuild it WITHOUT the image (see
     IMAGE_EXTRACTION_PROMPT).
 
-WHY NO aws_lambda_powertools, AND NO `lambda/shared/` IMPORTS
+WHY NO aws_lambda_powertools, AND ONLY STDLIB-ONLY `lambda/shared/` MODULES
     `shared/model_config.py` imports `shared/logging.py`, which imports
-    aws-lambda-powertools. Depending on `shared/` would therefore force this
-    function onto a LayerVersion, and building that layer means container bundling
-    inside VocCoreStack — a property that stack deliberately protects (its
-    signing-key custom resource is written in Node precisely so CoreStack never
-    needs Docker). Stdlib + boto3 only, like the two Python handlers CoreStack
-    already ships (`lambda/custom_resources/admin_bootstrap.py`, `model_pin.py`).
+    aws-lambda-powertools. Depending on it would force this function onto a
+    LayerVersion. So the bundle is self-contained (no layer): this file plus the
+    standard-library-only shared modules it imports, `shared/dynamodb_errors.py`
+    and `shared/invocation_cost_line.py` (lib/stacks/core-stack.ts
+    PRODUCT_DOC_EXTRACTOR_FILES; test/test_bundle.py imports the handler with
+    only those files on the path), the way CoreStack's Cognito triggers ship.
 
-    The cost of that isolation is this file re-implements four small things that
-    exist in `shared/`: model resolution (see _resolve_model_id, which mirrors
-    `shared/model_config.py::get_active_model_id` exactly), the reserved-word
-    aliasing in the status writes (pattern from `shared/jobs.py`), structured
-    JSON logging with per-record context (see JsonFormatter — powertools' output
-    shape and `append_keys` behaviour, in a stdlib Formatter subclass, on a named
-    logger that does not propagate, which is the shape powertools' own Logger
-    takes), and the conditional-check-failure predicate (see
-    _is_conditional_check_failure, which mirrors
-    `shared/aws.py::is_conditional_check_failure`). All four are pinned by tests.
+    The cost of the isolation is this file re-implements three small things that
+    exist in powertools-dependent `shared/` modules: model resolution (see
+    _resolve_model_id, which mirrors `shared/model_config.py::get_active_model_id`
+    exactly), the reserved-word aliasing in the status writes (pattern from
+    `shared/jobs.py`), and structured JSON logging with per-record context (see
+    JsonFormatter — powertools' output shape and `append_keys` behaviour, in a
+    stdlib Formatter subclass, on a named logger that does not propagate, which is
+    the shape powertools' own Logger takes). All three are pinned by tests.
 
     WHAT THE ISOLATION DOES NOT COST is structured logs. Emitting plain text
     because powertools is unavailable would be a non-sequitur: the JSON shape is
@@ -61,6 +59,9 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 import boto3
+
+from shared.dynamodb_errors import is_conditional_check_failure
+from shared.invocation_cost_line import write_invocation_cost
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime.literals import ImageFormatType
@@ -294,8 +295,7 @@ MAX_DESCRIPTION_TOKENS = 4096
 # This Lambda's Bedrock budget. Same invariant as shared/aws.py's — the two numbers
 # multiply and the product must stay under this function's own timeout — but sized
 # against 120 s rather than the 15-minute jobs, and duplicated rather than imported
-# because this handler is stdlib+boto3 only (see the module docstring), like
-# _is_conditional_check_failure below. The reasoning lives there.
+# because this handler is stdlib+boto3 only (see the module docstring).
 #
 # botocore's DEFAULTS break that invariant here: 60 s with the default retry budget
 # outlasts 120 s, so the final attempt is always killed in flight. 80 s x 1 leaves
@@ -605,28 +605,6 @@ def _get_doc(project_id: str, doc_id: str) -> dict | None:
         return None
 
 
-# jscpd:ignore-start — deliberate copy of shared/aws.py::is_conditional_check_failure:
-# this Lambda is stdlib+boto3 only and cannot import shared/ (module docstring)
-def _is_conditional_check_failure(error: Exception) -> bool:
-    """True for DynamoDB's ConditionalCheckFailedException, however it arrives.
-
-    The error CODE in the response is the dependable signal — boto3's resource
-    layer raises a dynamically-built ClientError subclass, so its type name is a
-    botocore implementation detail. The type name is checked as well because a
-    test double raises the named exception with no response payload.
-
-    A copy of `shared/aws.py::is_conditional_check_failure`, which is where every
-    other handler gets this predicate. This file cannot import `shared/` — see
-    the module docstring — so the duplication is the price of that isolation and
-    not a preference. Change both, or neither.
-    """
-    response = getattr(error, 'response', None)
-    code = (response.get('Error') or {}).get('Code') if isinstance(response, dict) else None
-    return (code == 'ConditionalCheckFailedException'
-            or type(error).__name__ == 'ConditionalCheckFailedException')
-# jscpd:ignore-end of the accepted pair
-
-
 def _log_refused_write(project_id: str, doc_id: str, values: dict) -> None:
     """Say WHICH of the three causes refused the write. They mean different things.
 
@@ -716,7 +694,7 @@ def _update_doc(project_id: str, doc_id: str, values: dict) -> None:
             },
         )
     except Exception as e:  # noqa: BLE001 - a bookkeeping write must not fail the batch
-        if _is_conditional_check_failure(e):
+        if is_conditional_check_failure(e):
             _log_refused_write(project_id, doc_id, values)
         else:
             logger.warning(f'Could not update product doc {doc_id}: {e}')
@@ -1012,35 +990,13 @@ def _process_records(records: list) -> dict:
     return {'processed': len(records)}
 
 
-# ── CPU measurement (stdlib mirror of shared/invocation_cost.py) ─────────────
+# ── CPU measurement ───────────────────────────────────────────────────────────
 # Every Lambda logs one `invocation_cost` line so the sizing policy's CPU rule
-# (docs/lambda-sizing.md) is measurable from Logs Insights. This function cannot
-# import shared/ (module docstring), so the two helpers below re-state
-# `shared.invocation_cost.memory_mb` / `invocation_cost_fields`;
-# test/test_invocation_cost_lockstep.py pins them to the originals.
-_COST_LINE = 'invocation_cost'
-_MB_PER_VCPU = 1769
-
-
-def _memory_mb(context: object) -> int | None:
-    raw = str(getattr(context, 'memory_limit_in_mb', 0))
-    value = int(raw) if raw.isdigit() else 0
-    return value or None
-
-
-def _invocation_cost_fields(memory: int | None, cpu_ms: float, wall_ms: float) -> dict[str, float | int]:
-    fields: dict[str, float | int] = {'cpu_ms': round(cpu_ms, 1), 'wall_ms': round(wall_ms, 1)}
-    if memory is None:
-        return fields
-    fields['function_memory_size'] = memory
-    if wall_ms > 0:
-        allocated_cpu_ms = wall_ms * memory / _MB_PER_VCPU
-        fields['cpu_pct_of_allocation'] = round(cpu_ms / allocated_cpu_ms * 100, 1)
-    return fields
+# (docs/lambda-sizing.md) is measurable from Logs Insights. The fields come from
+# shared/invocation_cost_line.py (stdlib only, shipped in this bundle); the
+# line is written with this module's own stdlib logger.
 
 
 def _log_invocation_cost(context: object, cpu_start: float, wall_start: float) -> None:
     """Numbers only — never the event or a document."""
-    cpu_ms = (time.process_time() - cpu_start) * 1000
-    wall_ms = (time.perf_counter() - wall_start) * 1000
-    logger.info(_COST_LINE, extra=_invocation_cost_fields(_memory_mb(context), cpu_ms, wall_ms))
+    write_invocation_cost(logger, context, cpu_start, wall_start)

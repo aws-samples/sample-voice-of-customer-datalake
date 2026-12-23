@@ -279,47 +279,13 @@ class TestIsConditionalCheckFailure:
             assert is_conditional_check_failure(error) is False, response
 
 
-class TestTheExtractorsCopyStaysInStep:
-    """`product_doc_extractor/handler.py` keeps its OWN copy of the predicate.
+class TestThereIsOnePredicate:
+    """`shared/dynamodb_errors.py` holds the one predicate (stdlib only, so the self-contained
+    product-doc extractor bundle ships it too); `shared.aws` and the extractor both use it."""
 
-    Not by preference: that Lambda is stdlib+boto3 only so CoreStack never needs
-    container bundling, so it cannot import `shared/`. The duplication is therefore
-    load-bearing and permanent, which makes it exactly the kind of thing that drifts
-    — whoever finds a third arrival path for this exception fixes one copy. This pins
-    the two bodies against each other rather than trusting the comment that says to
-    change both.
-    """
+    def test_shared_aws_and_the_extractor_use_the_same_function(self):
+        from product_doc_extractor import handler as extractor
+        from shared import aws, dynamodb_errors
 
-    @staticmethod
-    def _function_body(source: str, name: str) -> str:
-        import ast
-        tree = ast.parse(source)
-        functions = [node for node in ast.walk(tree)
-                     if isinstance(node, ast.FunctionDef) and node.name == name]
-        assert len(functions) == 1, f'expected one {name}; found {len(functions)}'
-        # Docstrings differ deliberately (each points at the other), so only the
-        # executable statements are compared.
-        body = [node for node in functions[0].body
-                if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))]
-        return '\n'.join(ast.unparse(node) for node in body)
-
-    def test_the_two_copies_have_identical_logic(self):
-        from pathlib import Path
-
-        # lambda/shared/test/ -> voc-datalake/lambda/
-        lambda_root = Path(__file__).resolve().parents[2]
-        shared = self._function_body(
-            (lambda_root / 'shared' / 'aws.py').read_text(encoding='utf-8'),
-            'is_conditional_check_failure',
-        )
-        extractor = self._function_body(
-            (lambda_root / 'product_doc_extractor' / 'handler.py').read_text(encoding='utf-8'),
-            '_is_conditional_check_failure',
-        )
-
-        assert shared == extractor, (
-            'shared/aws.py::is_conditional_check_failure and '
-            'product_doc_extractor/handler.py::_is_conditional_check_failure have '
-            'drifted. The extractor cannot import shared/ (see its module '
-            'docstring), so the copy is permanent — change both, or neither.'
-        )
+        assert aws.is_conditional_check_failure is dynamodb_errors.is_conditional_check_failure
+        assert extractor.is_conditional_check_failure is dynamodb_errors.is_conditional_check_failure
