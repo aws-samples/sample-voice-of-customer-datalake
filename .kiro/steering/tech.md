@@ -3,7 +3,7 @@
 ## Infrastructure (AWS CDK)
 
 - **Language**: TypeScript
-- **CDK Version**: 2.278.0 (exact) per `voc-datalake/package.json` (the `aws-cdk` CLI is pinned exactly too, as a devDependency; assembly schema 54+)
+- **CDK Version**: 2.279.0 (exact) per `voc-datalake/package.json` (the `aws-cdk` CLI is pinned exactly too, as a devDependency; assembly schema 54+)
 - **Runtime**: Node.js 26.13+ (root `package.json` `engines`; CI and the Node Lambdas run 26, `Runtime.NODEJS_26_X`)
 - **Entry Point**: `bin/voc-datalake.ts`
 

@@ -113,7 +113,7 @@ Frontend components ported from KiroCrew (each says so in its header):
 [@fontsource-variable/inter@5.3.0](https://github.com/fontsource/font-files) - OFL-1.1 (the Quick theme's face)
 Quick theme: the palette, component look (src/styles/theme-palettes.css) and four-point spark mark (src/components/ThemeMark/QuickMark.tsx, public/favicons/quick.svg) are inspired by Quick
 
-[pypdf@7.1.1](https://github.com/py-pdf/pypdf) - BSD-3-Clause (the Documents Library's reader of a PDF's text layer: voc-datalake/lambda/layers/signing-deps, the projects API's own layer, used by lambda/shared/library_extract.py on its assist twin). Its licence, word for word:
+[pypdf@7.4.2](https://github.com/py-pdf/pypdf) - BSD-3-Clause (the Documents Library's reader of a PDF's text layer: voc-datalake/lambda/layers/signing-deps, the projects API's own layer, used by lambda/shared/library_extract.py on its assist twin). Its licence, word for word:
 
 ```
 Copyright (c) 2006-2008, Mathieu Fenniak
