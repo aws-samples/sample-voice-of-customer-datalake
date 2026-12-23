@@ -534,6 +534,14 @@ function expectTruncationStatedOnce(formatted: string): void {
   expect(formatted.match(/INCOMPLETE RESULTS/g)).toHaveLength(1);
 }
 
+/** An aggregate search over one 7-day page of `rows` claims the COMPLETE set, with no incompleteness warning. */
+async function expectCompleteAggregate(rows: Record<string, unknown>[]): Promise<Awaited<ReturnType<typeof runSearch>>> {
+  const result = await runSearch(createMockDocClient([rows]), { mode: 'aggregate' }, { days: 7 });
+  expect(warnsIncomplete(result.formatted)).toBe(false);
+  expect(result.formatted).toContain('COMPLETE set');
+  return result;
+}
+
 describe('truncation is reported (mirrors metrics_handler._scan_recent_items is_partial)', () => {
   freezeClock();
 
@@ -723,10 +731,7 @@ describe('truncation is reported (mirrors metrics_handler._scan_recent_items is_
       UNPARSEABLE_ROW,
     ];
 
-    const result = await runSearch(createMockDocClient([rows]), { mode: 'aggregate' }, { days: 7 });
-
-    expect(warnsIncomplete(result.formatted)).toBe(false);
-    expect(result.formatted).toContain('COMPLETE set');
+    await expectCompleteAggregate(rows);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('dropped 1 unparseable row(s)'));
     warn.mockRestore();
   });
@@ -803,11 +808,7 @@ describe('truncation is reported (mirrors metrics_handler._scan_recent_items is_
   });
 
   it('aggregate mode still claims completeness when the whole window was read', async () => {
-    const items = rowsWithIds(5, 'a');
-    const result = await runSearch(createMockDocClient([items]), { mode: 'aggregate' }, { days: 7 });
-
-    expect(warnsIncomplete(result.formatted)).toBe(false);
-    expect(result.formatted).toContain('COMPLETE set');
+    const result = await expectCompleteAggregate(rowsWithIds(5, 'a'));
     expect(result.formatted).not.toContain('PARTIAL');
   });
 

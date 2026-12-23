@@ -128,6 +128,13 @@ describe('a usable secret signs the URL', () => {
 });
 
 describe('every refusal returns undefined and names its cause once', () => {
+  /** A fresh module signs nothing and logs exactly `warning`. */
+  async function expectRefusedWith(warning: string): Promise<void> {
+    const { signCloudFrontUrl } = await freshModule();
+    await expect(signCloudFrontUrl(URL_TO_SIGN)).resolves.toBeUndefined();
+    expect(warn.mock.calls).toStrictEqual([[warning]]);
+  }
+
   it.each([
     ['no SecretString', {}, 'cloudfront-signing: signing secret has no SecretString; avatars will be omitted'],
     ['a JSON null', { SecretString: 'null' }, NO_KEY_WARNING],
@@ -136,10 +143,7 @@ describe('every refusal returns undefined and names its cause once', () => {
     ['only the public half', secretHolding({ publicKeyPem: 'pub' }), NO_KEY_WARNING],
   ])('a secret with %s', async (_label, secret, warning) => {
     hooks.send.mockResolvedValue(secret);
-    const { signCloudFrontUrl } = await freshModule();
-
-    await expect(signCloudFrontUrl(URL_TO_SIGN)).resolves.toBeUndefined();
-    expect(warn.mock.calls).toStrictEqual([[warning]]);
+    await expectRefusedWith(warning);
   });
 
   it.each([
@@ -147,30 +151,19 @@ describe('every refusal returns undefined and names its cause once', () => {
     ['anything else, as unknown', 'boom', 'unknown'],
   ])('a failed secret read reports %s', async (_label, failure, shown) => {
     hooks.send.mockRejectedValue(failure);
-    const { signCloudFrontUrl } = await freshModule();
-
-    await expect(signCloudFrontUrl(URL_TO_SIGN)).resolves.toBeUndefined();
-    expect(warn.mock.calls).toStrictEqual([[
-      `cloudfront-signing: could not read the signing secret (${shown}); avatars will be omitted`,
-    ]]);
+    await expectRefusedWith(`cloudfront-signing: could not read the signing secret (${shown}); avatars will be omitted`);
   });
 
   it('a malformed key fails the signature, named by the error', async () => {
     // Passes the loader's 'PRIVATE KEY' check but is no PEM block, so createSign throws.
     hooks.send.mockResolvedValue(secretHolding({ privateKeyPem: 'PRIVATE KEY without PEM armour' }));
-    const { signCloudFrontUrl } = await freshModule();
-
-    await expect(signCloudFrontUrl(URL_TO_SIGN)).resolves.toBeUndefined();
-    expect(warn.mock.calls).toStrictEqual([['cloudfront-signing: signing failed (Error); avatar will be omitted']]);
+    await expectRefusedWith('cloudfront-signing: signing failed (Error); avatar will be omitted');
   });
 
   it('a signer throwing a non-Error is reported as unknown', async () => {
     hooks.failSign.on = true;
     hooks.send.mockResolvedValue(secretHolding({ privateKeyPem: PEM }));
-    const { signCloudFrontUrl } = await freshModule();
-
-    await expect(signCloudFrontUrl(URL_TO_SIGN)).resolves.toBeUndefined();
-    expect(warn.mock.calls).toStrictEqual([['cloudfront-signing: signing failed (unknown); avatar will be omitted']]);
+    await expectRefusedWith('cloudfront-signing: signing failed (unknown); avatar will be omitted');
   });
 
   // Never a bare URL: /avatars/* requires a signature, and emitting the unsigned

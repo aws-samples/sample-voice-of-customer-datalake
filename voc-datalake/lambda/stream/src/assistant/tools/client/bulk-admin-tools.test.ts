@@ -10,25 +10,22 @@ import { z } from 'zod';
 import { ADMIN_ONLY_CLIENT_TOOLS } from '../../contract.js';
 import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { buildWriteRequest } from '../../plan/write-requests.js';
-import { clientToolLookup, fakeContext, fakeDeps } from '../test-fixtures.js';
+import { argsValidFor, clientToolLookup, fakeContext, runPrecheck, settingsAdmin } from '../test-fixtures.js';
 import { REVIEW_IMPORT_LIMITS } from './review-import-schemas.js';
 import { SCHEDULED_SOURCE_IDS } from './scraper-schemas.js';
 import { USER_LIMITS } from './user-schemas.js';
 
-const admin = fakeContext('settings', {}, { isAdmin: true, claims: { sub: 'admin-sub', 'cognito:groups': 'admins', 'cognito:username': 'admin-1' } });
+const admin = settingsAdmin();
 const member = fakeContext('scrapers');
 const tool = clientToolLookup();
-const valid = (name: string, args: Record<string, unknown>) => tool(name).validate(args, admin).ok;
+const valid = argsValidFor(admin);
 
 const ROUTES = {
   'GET /users': { success: true, users: [{ username: 'u-jane', email: 'Jane@Example.com', groups: ['users'] }] },
   'GET /settings/sources': { sources: [{ id: 'webscraper' }, { id: 'survey_q3' }] },
 };
 
-async function precheck(name: string, args: Record<string, unknown>) {
-  const deps = fakeDeps(ROUTES);
-  return { refusal: await clientToolLookup(deps)(name).precheck?.(args, admin), calls: deps.calls };
-}
+const precheck = (name: string, args: Record<string, unknown>) => runPrecheck(name, args, admin, ROUTES);
 
 /** Plugin manifests (vitest resolves the glob at build time); `_template` is not a plugin. */
 const MANIFESTS = import.meta.glob<string>('../../../../../../plugins/*/manifest.json', { eager: true, query: '?raw', import: 'default' });

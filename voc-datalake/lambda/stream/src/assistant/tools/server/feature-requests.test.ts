@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
+import { expectRefusedBeforeInvoke, fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
 
 const SLIM = {
   request_id: 'fr_1', board_id: 'brd_sales', title: 'Seat map in the app', description: 'Pick a seat before check-in',
@@ -63,9 +63,7 @@ describe('search_feature_requests', () => {
     [{ category: Array.from({ length: 21 }, (_, i) => `c${i}`) }],
     [{ extra: true }],
   ])('refuses %j before any invoke', async (input) => {
-    const deps = fakeDeps({});
-    await expect(serverTool(deps, 'search_feature_requests').execute(input, fakeContext())).rejects.toMatchObject({ code: 'invalid_input' });
-    expect(deps.calls).toStrictEqual([]);
+    await expectRefusedBeforeInvoke((deps) => serverTool(deps, 'search_feature_requests'), input);
   });
 
   it('tells the model these are board requests, not reviews, cited as [FR:<id>]', () => {

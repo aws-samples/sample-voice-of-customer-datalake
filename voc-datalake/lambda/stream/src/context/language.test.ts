@@ -18,29 +18,12 @@ import { describe, it, expect } from 'vitest';
 import { getLanguageInstruction, isSupportedLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from './language.js';
 
 /**
- * Expected English names, keyed so that TypeScript requires an entry for every
- * non-English locale: adding a locale to SUPPORTED_LANGUAGES without naming it
- * here is a compile error, not a silently skipped case.
+ * Expected English names from an independent oracle: ICU's own language names (Node's full ICU), not
+ * LANGUAGE_NAMES, so the check does not test the table against itself. ICU agrees with our name for every
+ * supported code today; a future code whose ICU name differs from the one we use needs its own literal here.
  */
-// jscpd:ignore-start — the literal English names ARE the assertion; importing LANGUAGE_NAMES would test it against itself
-const EXPECTED_NAMES: Record<Exclude<SupportedLanguage, 'en'>, string> = {
-  ar: 'Arabic',
-  de: 'German',
-  es: 'Spanish',
-  fr: 'French',
-  hi: 'Hindi',
-  it: 'Italian',
-  ja: 'Japanese',
-  ko: 'Korean',
-  nl: 'Dutch',
-  pl: 'Polish',
-  pt: 'Portuguese',
-  ru: 'Russian',
-  sv: 'Swedish',
-  tr: 'Turkish',
-  zh: 'Chinese',
-};
-// jscpd:ignore-end of the accepted pair
+const ICU_NAMES = new Intl.DisplayNames(['en'], { type: 'language' });
+const expectedName = (lang: SupportedLanguage): string => ICU_NAMES.of(lang) ?? lang;
 
 const NON_ENGLISH = SUPPORTED_LANGUAGES.filter((lang) => lang !== 'en');
 
@@ -60,13 +43,18 @@ describe('getLanguageInstruction', () => {
     },
   );
 
+  it('has an ICU name for every supported non-English locale (else the name check below is a no-op)', () => {
+    // A code ICU cannot name comes back as itself.
+    expect(NON_ENGLISH.filter((lang) => expectedName(lang) === lang)).toStrictEqual([]);
+  });
+
   it('returns an instruction naming the language for every supported non-English locale', () => {
     expect(NON_ENGLISH).toHaveLength(SUPPORTED_LANGUAGES.length - 1);
     for (const lang of NON_ENGLISH) {
       const instruction = getLanguageInstruction(lang);
       expect(instruction).toContain('MUST respond entirely in');
       expect(instruction).toContain(lang);
-      expect(instruction).toContain(EXPECTED_NAMES[lang]);
+      expect(instruction).toContain(expectedName(lang));
     }
   });
 });

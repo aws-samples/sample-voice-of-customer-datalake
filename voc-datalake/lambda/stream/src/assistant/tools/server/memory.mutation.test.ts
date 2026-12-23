@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ServerToolDefinition } from '../../types.js';
-import { fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
+import { expectRefusedBeforeInvoke, fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
 import { createMemoryServerTools } from './memory.js';
 
 const NEXT_PROMPT = 'Ask the user: "<supporters> people said <statement> — is it now <their statement>? '
@@ -164,9 +164,7 @@ describe('search_memory refuses bad input before any call', () => {
     ['conflicts without a statement', { mode: 'conflicts' }, 'Invalid arguments — query: mode "conflicts" needs the new statement in query'],
     ['an unknown key', { mode: 'search', extra: 1 }, 'Invalid arguments — Unrecognized key: "extra"'],
   ])('%s', async (_label, input, message) => {
-    const deps = fakeDeps();
-    await expect(tools(deps).search.execute(input, fakeContext())).rejects.toMatchObject({ code: 'invalid_input', message });
-    expect(deps.calls).toStrictEqual([]);
+    await expectRefusedBeforeInvoke((deps) => tools(deps).search, input, { message });
   });
 
   it.each([
@@ -177,9 +175,7 @@ describe('search_memory refuses bad input before any call', () => {
     ['a blank query', { query: '   ' }],
     ['a 501-character query', { query: 'x'.repeat(501) }],
   ])('%s', async (_label, input) => {
-    const deps = fakeDeps();
-    await expect(tools(deps).search.execute(input, fakeContext())).rejects.toMatchObject({ code: 'invalid_input' });
-    expect(deps.calls).toStrictEqual([]);
+    await expectRefusedBeforeInvoke((deps) => tools(deps).search, input);
   });
 
   it('accepts a 500-character query', async () => {
