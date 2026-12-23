@@ -55,7 +55,15 @@ credit for the 7.09.01 fix.
   and `typescript-eslint` 8.77 supports only `<6.1`.
 - **Duplication gate:** `jscpd` 5.4.4 fixes an off-by-one in `--min-lines`. Before it, a clone of exactly 5 lines
   (the gate's `minLines`) was never reported. The 227 such clones it found are removed (shared helpers and test
-  fixtures), so the gate stays at threshold 0.
+  fixtures), so the gate stays at threshold 0. The five inline `jscpd:ignore` regions are gone too, each with a proper
+  fix rather than an exemption.
+
+### Fixed
+
+- **Assistant `#` mentions:** a project document with a blank title showed an empty label (its token was a bare `#`);
+  it is now listed as `Untitled`, as the persona round already names it. The SPA uses the stream Lambda's
+  `documentLabel` instead of its own copy, and the generate-personas and brand-settings argument schemas are likewise
+  one definition in the stream, imported by the SPA through `@stream`.
 
 ### Security
 
