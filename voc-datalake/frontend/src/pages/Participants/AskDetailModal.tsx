@@ -3,17 +3,15 @@
  * erased person shows as such — the row keeps only the id).
  * @module pages/Participants/AskDetailModal
  */
-import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import ModalShell from '../../components/ModalShell/ModalShell'
-import DialogClose from '../../components/DialogClose/DialogClose'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { AskDetail, AskRecipient } from '../../api/participantsSchema'
 import { formatDateTime } from '../../utils/dateUtils'
 import AskCounts from './AskCounts'
 import { AskStatusBadge, RecipientStatusBadge } from './ParticipantBadges'
+import DetailModalFrame from './DetailModalFrame'
 
 /** While an ask is still going out its counts move: poll until it settles. */
 const SENDING_POLL_MS = 5000
@@ -54,7 +52,6 @@ function AskBody({ detail }: Readonly<{ detail: AskDetail }>) {
 
 export default function AskDetailModal({ askId, onClose }: Readonly<{ askId: string; onClose: () => void }>) {
   const { t } = useTranslation('participants')
-  const titleId = useId()
   const detail = useQuery({
     queryKey: participantsKeys.ask(askId),
     queryFn: () => participantsApi.getAsk(askId),
@@ -66,19 +63,11 @@ export default function AskDetailModal({ askId, onClose }: Readonly<{ askId: str
   const ask = detail.data?.ask
 
   return (
-    <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="w-full max-w-2xl max-h-[90vh]">
-      <div className="dialog-header justify-between">
-        <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="dialog-title break-words">{ask?.subject ?? t('asks.detailTitle')}</h2>
-          {ask === undefined ? null : <AskStatusBadge status={ask.status} />}
-        </div>
-        <DialogClose onClick={onClose} />
-      </div>
-      <div className="dialog-body space-y-4 overflow-y-auto">
-        {detail.isPending ? <p role="status" className="text-sm text-muted">{t('loading')}</p> : null}
-        {detail.isError ? <LoadFailed onRetry={() => void detail.refetch()} retrying={detail.isFetching} /> : null}
-        {detail.data === undefined ? null : <AskBody detail={detail.data} />}
-      </div>
-    </ModalShell>
+    <DetailModalFrame title={ask?.subject ?? t('asks.detailTitle')} onClose={onClose} bodyClassName="space-y-4"
+      meta={ask === undefined ? null : <AskStatusBadge status={ask.status} />}>
+      {detail.isPending ? <p role="status" className="text-sm text-muted">{t('loading')}</p> : null}
+      {detail.isError ? <LoadFailed onRetry={() => void detail.refetch()} retrying={detail.isFetching} /> : null}
+      {detail.data === undefined ? null : <AskBody detail={detail.data} />}
+    </DetailModalFrame>
   )
 }

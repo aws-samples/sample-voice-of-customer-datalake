@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OAUTH_GRANTS_KEY, oauthApi } from '../../api/oauthApi'
 import type { OAuthGrant } from '../../api/oauthSchema'
-import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import { RevokeConfirm } from './RevokeConfirm'
 import { formatDateTime } from '../../utils/dateUtils'
 
 function GrantRow({ grant, onRevoke }: Readonly<{ grant: OAuthGrant; onRevoke: (grant: OAuthGrant) => void }>) {
@@ -60,16 +60,9 @@ export function GrantList() {
       {grants.data && grants.data.length > 0 && (
         <ul>{grants.data.map((grant) => <GrantRow key={grant.grant_id} grant={grant} onRevoke={setPending} />)}</ul>
       )}
-      <ConfirmModal
-        isOpen={pending !== null}
-        title={t('connect.oauth.revokeTitle')}
+      <RevokeConfirm pending={pending} title={t('connect.oauth.revokeTitle')}
         message={t('connect.oauth.revokeBody', { name: pending?.client_name ?? '' })}
-        confirmLabel={t('connect.revoke')}
-        variant="danger"
-        isLoading={revoke.isPending}
-        onConfirm={() => { if (pending) revoke.mutate(pending.grant_id) }}
-        onCancel={() => setPending(null)}
-      />
+        isLoading={revoke.isPending} onConfirm={(grant) => revoke.mutate(grant.grant_id)} onCancel={() => setPending(null)} />
     </section>
   )
 }

@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Loader2, Mail, Save } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import Switch from '../../components/Switch/Switch'
 import { MAX_SENDER_NAME_CHARS, participantsApi, participantsKeys } from '../../api/participantsApi'
@@ -20,6 +20,7 @@ import { MAX_DAILY_SEND_CAP } from '../../api/participantsSchema'
 import type { SettingsView } from '../../api/participantsSchema'
 import { useIsAdmin } from '../../store/authStore'
 import { participantErrorMessage } from '../Participants/participantErrors'
+import SaveButton from '../Participants/SaveButton'
 import { canonicalSearch } from './adminTabs'
 import { SettingsLoading, SettingsNotice } from './SettingsNotice'
 import { useSaveEngagementSettings } from './useSaveEngagementSettings'
@@ -110,10 +111,7 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
       </div>
       {canSave ? (
         <StickyActionBar variant="inline" className="flex flex-wrap items-center gap-3 py-2">
-          <button type="submit" disabled={!ready} className="btn btn-primary btn-sm">
-            {save.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />}
-            {t('actions.save')}
-          </button>
+          <SaveButton pending={save.isPending} disabled={!ready} className="btn btn-primary btn-sm" />
           {save.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(save.error, t)}</p> : null}
           {saved ? <p role="status" className="text-sm text-ok">{t('settings.saved')}</p> : null}
         </StickyActionBar>

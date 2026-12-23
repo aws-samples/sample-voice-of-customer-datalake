@@ -73,11 +73,14 @@ export function IdentityHeader({ user }: Readonly<{ user: AccountUser }>) {
   )
 }
 
-function ProfileRow({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+/** One label / value pair of a `<dl>`; `valueClassName` replaces the value's default classes. */
+export function ProfileRow({ label, valueClassName = 'text-text-strong mt-0.5 [overflow-wrap:anywhere]', children }: Readonly<{
+  label: string; valueClassName?: string; children: ReactNode
+}>) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-text-strong mt-0.5 [overflow-wrap:anywhere]">{children}</dd>
+      <dd className={valueClassName}>{children}</dd>
     </div>
   )
 }

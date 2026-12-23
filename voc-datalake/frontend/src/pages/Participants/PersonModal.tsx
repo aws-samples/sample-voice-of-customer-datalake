@@ -4,12 +4,10 @@
  * ConfirmModal that says what is deleted.
  * @module pages/Participants/PersonModal
  */
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Save, Trash2 } from 'lucide-react'
-import ModalShell from '../../components/ModalShell/ModalShell'
-import DialogClose from '../../components/DialogClose/DialogClose'
+import { Trash2 } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import LegalBasisField from '../../components/LegalBasisField/LegalBasisField'
@@ -22,6 +20,8 @@ import { KindBadge, PersonStatusBadge, RecipientStatusBadge } from './Participan
 import { participantErrorMessage } from './participantErrors'
 import { displayName } from './personLabel'
 import { parseTags } from './participantInput'
+import DetailModalFrame from './DetailModalFrame'
+import SaveButton from './SaveButton'
 
 function TextField({ label, value, onChange, multiline = false }: Readonly<{
   label: string; value: string; onChange: (v: string) => void; multiline?: boolean
@@ -61,10 +61,7 @@ function EditForm({ person }: Readonly<{ person: Person }>) {
       <TextField label={t('person.notes')} value={notes} onChange={setNotes} multiline />
       {save.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(save.error, t)}</p> : null}
       {save.isSuccess ? <p role="status" className="text-sm text-ok">{t('person.saved')}</p> : null}
-      <button type="submit" disabled={save.isPending} className="btn btn-primary btn-sm">
-        {save.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />}
-        {t('actions.save')}
-      </button>
+      <SaveButton pending={save.isPending} disabled={save.isPending} className="btn btn-primary btn-sm" />
     </form>
   )
 }
@@ -140,35 +137,26 @@ function ErasePerson({ person, onErased }: Readonly<{ person: Person; onErased: 
 
 export default function PersonModal({ personId, onClose }: Readonly<{ personId: string; onClose: () => void }>) {
   const { t } = useTranslation('participants')
-  const titleId = useId()
   const isAdmin = useIsAdmin()
   const detail = useQuery({ queryKey: participantsKeys.person(personId), queryFn: () => participantsApi.getPerson(personId) })
   const person = detail.data?.person
 
   return (
-    <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="w-full max-w-2xl max-h-[90vh]">
-      <div className="dialog-header justify-between">
-        <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="dialog-title break-words">{person === undefined ? t('person.heading') : displayName(person)}</h2>
-          {person === undefined ? null : (
-            <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span className="break-all">{person.email}</span> <PersonStatusBadge status={person.status} />
-            </p>
-          )}
-        </div>
-        <DialogClose onClick={onClose} />
-      </div>
-      <div className="dialog-body space-y-5 overflow-y-auto">
-        {detail.isPending ? <p role="status" className="text-sm text-muted">{t('loading')}</p> : null}
-        {detail.isError ? <LoadFailed onRetry={() => void detail.refetch()} retrying={detail.isFetching} /> : null}
-        {detail.data === undefined ? null : (
-          <>
-            <EditForm key={detail.data.person.updated_at} person={detail.data.person} />
-            <PersonHistory detail={detail.data} />
-            {isAdmin ? <ErasePerson person={detail.data.person} onErased={onClose} /> : null}
-          </>
-        )}
-      </div>
-    </ModalShell>
+    <DetailModalFrame title={person === undefined ? t('person.heading') : displayName(person)} onClose={onClose}
+      bodyClassName="space-y-5" meta={person === undefined ? null : (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span className="break-all">{person.email}</span> <PersonStatusBadge status={person.status} />
+        </p>
+      )}>
+      {detail.isPending ? <p role="status" className="text-sm text-muted">{t('loading')}</p> : null}
+      {detail.isError ? <LoadFailed onRetry={() => void detail.refetch()} retrying={detail.isFetching} /> : null}
+      {detail.data === undefined ? null : (
+        <>
+          <EditForm key={detail.data.person.updated_at} person={detail.data.person} />
+          <PersonHistory detail={detail.data} />
+          {isAdmin ? <ErasePerson person={detail.data.person} onErased={onClose} /> : null}
+        </>
+      )}
+    </DetailModalFrame>
   )
 }

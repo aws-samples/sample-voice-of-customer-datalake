@@ -60,21 +60,19 @@ export function useAgentMutations(agentId: string) {
       void queryClient.invalidateQueries({ queryKey: agentsKeys.detail(agentId) })
     },
   })
-  const cancelRun = useMutation({
-    mutationFn: (runId: string) => agentsApi.cancelRun(agentId, runId),
-    onSuccess: (run) => {
-      queryClient.setQueryData(agentsKeys.run(agentId, run.run_id), run)
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.runs(agentId) })
-    },
-  })
+  /** A run changed: store it and refresh the run list. */
+  const settleRun = (run: AgentRun) => {
+    queryClient.setQueryData(agentsKeys.run(agentId, run.run_id), run)
+    void queryClient.invalidateQueries({ queryKey: agentsKeys.runs(agentId) })
+  }
+  const cancelRun = useMutation({ mutationFn: (runId: string) => agentsApi.cancelRun(agentId, runId), onSuccess: settleRun })
   // A decision re-queues the same run (accept / another_round) or closes it (stop):
   // the run, the run list, the agent's stats and the list's "needs a decision" all move.
   const decideRun = useMutation({
     mutationFn: ({ runId, decision, note }: Readonly<{ runId: string; decision: RunDecisionKind; note?: string }>) =>
       agentsApi.decideRun(agentId, runId, decision, note),
     onSuccess: (run) => {
-      queryClient.setQueryData(agentsKeys.run(agentId, run.run_id), run)
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.runs(agentId) })
+      settleRun(run)
       void queryClient.invalidateQueries({ queryKey: agentsKeys.detail(agentId) })
       void queryClient.invalidateQueries({ queryKey: agentsKeys.list() })
     },

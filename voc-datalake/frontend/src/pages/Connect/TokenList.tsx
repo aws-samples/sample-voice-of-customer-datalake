@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clsx } from 'clsx'
 import { connectApi, CONNECT_TOKENS_KEY } from '../../api/connectApi'
-import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import { RevokeConfirm } from './RevokeConfirm'
 import { formatDateTime } from '../../utils/dateUtils'
 import type { AuditOutcome, ConnectToken, TokenStatus } from '../../api/connectSchema'
 
@@ -164,16 +164,9 @@ export function TokenList({ tokens, projectNames }: Readonly<{
         ? <p className="text-sm text-muted">{t('connect.tokensEmpty')}</p>
         : <TokenGroups tokens={tokens} projectNames={projectNames} onRevoke={setPending} />}
       {revoke.isError && <p role="alert" className="text-sm text-danger">{t('connect.revokeFailed')}</p>}
-      <ConfirmModal
-        isOpen={pending !== null}
-        title={t('connect.revokeTitle')}
+      <RevokeConfirm pending={pending} title={t('connect.revokeTitle')}
         message={t('connect.revokeBody', { name: pending?.name ?? '' })}
-        confirmLabel={t('connect.revoke')}
-        variant="danger"
-        isLoading={revoke.isPending}
-        onConfirm={() => { if (pending) revoke.mutate(pending.token_id) }}
-        onCancel={() => setPending(null)}
-      />
+        isLoading={revoke.isPending} onConfirm={(token) => revoke.mutate(token.token_id)} onCancel={() => setPending(null)} />
     </section>
   )
 }

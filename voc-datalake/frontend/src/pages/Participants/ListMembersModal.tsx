@@ -5,12 +5,10 @@
  *
  * @module pages/Participants/ListMembersModal
  */
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Sparkles, UserMinus } from 'lucide-react'
-import ModalShell from '../../components/ModalShell/ModalShell'
-import DialogClose from '../../components/DialogClose/DialogClose'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { openAssistant } from '../../assistant/store/openAssistant'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
@@ -22,6 +20,7 @@ import { participantErrorMessage } from './participantErrors'
 import AddResultNotice from './AddResultNotice'
 import { displayName } from './personLabel'
 import PersonRow from './PersonRow'
+import DetailModalFrame from './DetailModalFrame'
 
 function MemberRow({ person, onRemove, removing }: Readonly<{ person: Person; onRemove: () => void; removing: boolean }>) {
   const { t } = useTranslation('participants')
@@ -70,7 +69,6 @@ function MemberCount({ list }: Readonly<{ list: ParticipantList }>) {
 
 export default function ListMembersModal({ list, onClose }: Readonly<{ list: ParticipantList; onClose: () => void }>) {
   const { t } = useTranslation('participants')
-  const titleId = useId()
   const queryClient = useQueryClient()
   const [result, setResult] = useState<AddMembersResult | null>(null)
   const add = useMutation({
@@ -92,36 +90,29 @@ export default function ListMembersModal({ list, onClose }: Readonly<{ list: Par
   }
 
   return (
-    <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="w-full max-w-2xl max-h-[90vh]">
-      <div className="dialog-header justify-between">
-        <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="dialog-title break-words">{list.name}</h2>
-          <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <KindBadge kind={list.kind} />
-            <MemberCount list={list} />
-          </p>
+    <DetailModalFrame title={list.name} onClose={onClose} bodyClassName="space-y-4" meta={(
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <KindBadge kind={list.kind} />
+        <MemberCount list={list} />
+      </p>
+    )}>
+      {list.description === '' ? null : <p className="text-sm text-text break-words">{list.description}</p>}
+      <section className="space-y-2" aria-label={t('lists.addOne')}>
+        <h3 className="text-sm font-medium text-text">{t('lists.addOne')}</h3>
+        <AddPersonForm onAdd={addOne} isPending={add.isPending} submitLabel={t('lists.addMember')} />
+        {add.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(add.error, t)}</p> : null}
+        {result === null ? null : <AddResultNotice result={result} />}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" onClick={askAssistant} className="btn btn-secondary btn-sm">
+            <Sparkles size={14} aria-hidden /> {t('lists.addManyAssistant')}
+          </button>
+          <span className="text-xs text-muted">{t('lists.addManyHint')}</span>
         </div>
-        <DialogClose onClick={onClose} />
-      </div>
-      <div className="dialog-body space-y-4 overflow-y-auto">
-        {list.description === '' ? null : <p className="text-sm text-text break-words">{list.description}</p>}
-        <section className="space-y-2" aria-label={t('lists.addOne')}>
-          <h3 className="text-sm font-medium text-text">{t('lists.addOne')}</h3>
-          <AddPersonForm onAdd={addOne} isPending={add.isPending} submitLabel={t('lists.addMember')} />
-          {add.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(add.error, t)}</p> : null}
-          {result === null ? null : <AddResultNotice result={result} />}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" onClick={askAssistant} className="btn btn-secondary btn-sm">
-              <Sparkles size={14} aria-hidden /> {t('lists.addManyAssistant')}
-            </button>
-            <span className="text-xs text-muted">{t('lists.addManyHint')}</span>
-          </div>
-        </section>
-        <section className="space-y-2" aria-label={t('lists.members')}>
-          <h3 className="text-sm font-medium text-text">{t('lists.members')}</h3>
-          <MemberList list={list} />
-        </section>
-      </div>
-    </ModalShell>
+      </section>
+      <section className="space-y-2" aria-label={t('lists.members')}>
+        <h3 className="text-sm font-medium text-text">{t('lists.members')}</h3>
+        <MemberList list={list} />
+      </section>
+    </DetailModalFrame>
   )
 }

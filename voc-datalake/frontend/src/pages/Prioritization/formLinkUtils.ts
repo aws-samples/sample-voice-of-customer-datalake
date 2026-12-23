@@ -21,6 +21,7 @@
  */
 
 import { z } from 'zod'
+import { loadedProjectDetails } from './loadedProjectDetails'
 import type {
   Project,
   ProjectDetail,
@@ -101,14 +102,7 @@ export function collectProjectDocumentIds(
   projects: readonly Project[] | undefined,
 ): Map<string, Set<string>> {
   const byProject = new Map<string, Set<string>>()
-  if (!allProjectDetails || !projects) return byProject
-  for (const [index, detail] of allProjectDetails.entries()) {
-    const project = projects.at(index)
-    if (!project) continue
-    // A detail can be absent even when the array is not: a caller mapping
-    // `useQueries().map((q) => q.data)` yields undefined for every entry still
-    // loading, and dereferencing that would throw mid-load.
-    if (!detail) continue
+  for (const { project, detail } of loadedProjectDetails(allProjectDetails, projects)) {
     byProject.set(project.project_id, new Set((detail.documents ?? []).map((doc) => doc.document_id)))
   }
   return byProject
