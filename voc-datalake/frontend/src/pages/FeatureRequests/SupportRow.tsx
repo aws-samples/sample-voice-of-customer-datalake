@@ -13,6 +13,7 @@ import { displayName, draftOfSupport, formatUsd, supportSpecOf, supportValuesOf 
 import { useCurrentBoard } from './boardContext'
 import SupportFields from './SupportFields'
 import WriteError from './WriteError'
+import EditFormActions from './EditFormActions'
 import { useBoardWrite } from './useBoardQueries'
 import { useSupportDraft } from './useSupportDraft'
 import type { BoardViewer, FeatureSupport, SupportInput } from '../../api/featureRequestsApi'
@@ -21,7 +22,6 @@ import { IMPACT_LABELS } from './boardLabels'
 const IMPACT_TINT = { committed: 'badge-ok', at_risk: 'badge-danger', none: 'badge-muted' } as const
 
 function EditSupport({ requestId, support, onDone }: Readonly<{ requestId: string; support: FeatureSupport; onDone: () => void }>) {
-  const { t } = useTranslation('featureRequests')
   const spec = supportSpecOf(useCurrentBoard().fields, 'support')
   const form = useSupportDraft(draftOfSupport(support), spec)
   const save = useBoardWrite(
@@ -34,11 +34,7 @@ function EditSupport({ requestId, support, onDone }: Readonly<{ requestId: strin
       if (form.attempt()) save.mutate({ name: form.draft.name.trim(), fields: supportValuesOf(form.draft, spec) })
     }}>
       <SupportFields draft={form.draft} errors={form.errors} spec={spec} onChange={form.setDraft} />
-      <WriteError error={save.error} />
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onDone}>{t('actions.cancel')}</button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={save.isPending}>{t('actions.save')}</button>
-      </div>
+      <EditFormActions error={save.error} saveDisabled={save.isPending} onCancel={onDone} />
     </form>
   )
 }

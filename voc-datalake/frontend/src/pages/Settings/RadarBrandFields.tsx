@@ -50,24 +50,37 @@ export function LanguageSelect({ language, effective, onChange }: Readonly<{
   )
 }
 
+/** A labelled textarea holding the text as typed, its hint under it and, when the parsed value is wrong, why. */
+function LinesField({ label, initialText, placeholder, className, hint, problem, onText }: Readonly<{
+  label: string; initialText: string; placeholder: string; className: string; hint: string
+  /** The translated problem; null: none. */
+  problem: string | null
+  onText: (text: string) => void
+}>) {
+  const id = useId()
+  const hintId = useId()
+  const [text, setText] = useState(initialText)
+  return (
+    <div>
+      <label htmlFor={id} className={FIELD_LABEL}>{label}</label>
+      <textarea id={id} rows={3} className={className} value={text} placeholder={placeholder}
+        aria-describedby={hintId} aria-invalid={problem !== null}
+        onChange={(e) => { setText(e.target.value); onText(e.target.value) }} />
+      <p id={hintId} className="text-xs text-muted mt-1">{hint}</p>
+      {problem === null ? null : <p role="alert" className="text-xs text-danger mt-1">{problem}</p>}
+    </div>
+  )
+}
+
 /** The feeds as typed; the parsed list reaches the draft, with what is wrong with it said under the box. */
 export function FeedsField({ feeds, onChange }: Readonly<{ feeds: readonly string[]; onChange: (feeds: string[]) => void }>) {
   const { t } = useTranslation('radar')
-  const id = useId()
-  const hintId = useId()
-  const [text, setText] = useState(feeds.join('\n'))
   const problem = feedsProblem(feeds)
   return (
-    <div>
-      <label htmlFor={id} className={FIELD_LABEL}>{t('brands.feedsLabel')}</label>
-      <textarea id={id} rows={3} className="input font-mono text-sm" value={text} placeholder="https://example.com/news/feed"
-        aria-describedby={hintId} aria-invalid={problem !== null}
-        onChange={(e) => { setText(e.target.value); onChange(splitFeeds(e.target.value)) }} />
-      <p id={hintId} className="text-xs text-muted mt-1">{t('brands.feedsHint', { max: MAX_RADAR_FEEDS })}</p>
-      {problem === null ? null : (
-        <p role="alert" className="text-xs text-danger mt-1">{t(FEEDS_PROBLEMS[problem].messageKey, { max: MAX_RADAR_FEEDS })}</p>
-      )}
-    </div>
+    <LinesField label={t('brands.feedsLabel')} initialText={feeds.join('\n')} placeholder="https://example.com/news/feed"
+      className="input font-mono text-sm" hint={t('brands.feedsHint', { max: MAX_RADAR_FEEDS })}
+      problem={problem === null ? null : t(FEEDS_PROBLEMS[problem].messageKey, { max: MAX_RADAR_FEEDS })}
+      onText={(text) => onChange(splitFeeds(text))} />
   )
 }
 
@@ -76,23 +89,14 @@ export function TermsField({ field, terms, onChange }: Readonly<{
   field: TermsFieldName; terms: readonly string[]; onChange: (terms: string[]) => void
 }>) {
   const { t } = useTranslation('radar')
-  const id = useId()
-  const hintId = useId()
-  const [text, setText] = useState(terms.join('\n'))
   const problem = termsProblem(terms)
   const copy = TERMS_TEXT[field]
   const limits = { max: MAX_RADAR_TERMS, chars: MAX_RADAR_TERM_CHARS }
   return (
-    <div>
-      <label htmlFor={id} className={FIELD_LABEL}>{t(copy.labelKey)}</label>
-      <textarea id={id} rows={3} className="input text-sm" value={text} placeholder={copy.placeholder}
-        aria-describedby={hintId} aria-invalid={problem !== null}
-        onChange={(e) => { setText(e.target.value); onChange(splitTerms(e.target.value)) }} />
-      <p id={hintId} className="text-xs text-muted mt-1">{t(copy.hintKey, limits)}</p>
-      {problem === null ? null : (
-        <p role="alert" className="text-xs text-danger mt-1">{t(TERMS_PROBLEMS[problem].messageKey, limits)}</p>
-      )}
-    </div>
+    <LinesField label={t(copy.labelKey)} initialText={terms.join('\n')} placeholder={copy.placeholder}
+      className="input text-sm" hint={t(copy.hintKey, limits)}
+      problem={problem === null ? null : t(TERMS_PROBLEMS[problem].messageKey, limits)}
+      onText={(text) => onChange(splitTerms(text))} />
   )
 }
 

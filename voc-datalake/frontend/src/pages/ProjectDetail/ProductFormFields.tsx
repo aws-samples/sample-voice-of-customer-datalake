@@ -5,7 +5,7 @@
  *
  * @module pages/ProjectDetail/ProductFormFields
  */
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { OptionsSelectField } from '../../components/LabeledField/OptionsSelectField'
 
@@ -49,24 +49,30 @@ function draftControlAttributes(id: string, { value, max, onSave }: DraftFieldPr
   }
 }
 
-export function TextField(props: DraftFieldProps) {
-  const { draft, setDraft } = useSyncedDraft(props.value)
+type DraftControlAttributes = ReturnType<typeof draftControlAttributes>
+
+/** The label, the draft and the save on blur around one control (an input or a textarea). */
+function DraftField({ field, control }: Readonly<{
+  field: DraftFieldProps; control: (attributes: DraftControlAttributes) => ReactNode
+}>) {
+  const { draft, setDraft } = useSyncedDraft(field.value)
   return (
-    <LabeledField label={props.label} hint={props.savingHint}>
-      {(id) => <input type="text" className="input w-full" {...draftControlAttributes(id, props, draft, setDraft)} />}
+    <LabeledField label={field.label} hint={field.savingHint}>
+      {(id) => control(draftControlAttributes(id, field, draft, setDraft))}
     </LabeledField>
   )
 }
 
+export function TextField(props: DraftFieldProps) {
+  return <DraftField field={props} control={(attributes) => <input type="text" className="input w-full" {...attributes} />} />
+}
+
 /** Wraps long text instead of cutting it off, and can be resized vertically. */
 export function TextAreaField(props: DraftFieldProps & { readonly rows: number }) {
-  const { draft, setDraft } = useSyncedDraft(props.value)
   return (
-    <LabeledField label={props.label} hint={props.savingHint}>
-      {(id) => (
-        <textarea rows={props.rows} className="input w-full resize-y" {...draftControlAttributes(id, props, draft, setDraft)} />
-      )}
-    </LabeledField>
+    <DraftField field={props} control={(attributes) => (
+      <textarea rows={props.rows} className="input w-full resize-y" {...attributes} />
+    )} />
   )
 }
 

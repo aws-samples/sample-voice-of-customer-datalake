@@ -21,6 +21,9 @@ import type { BoardDraft } from './boardDraft'
 
 type AudiencePatch = Partial<Pick<BoardDraft, 'mode' | 'domains' | 'emailsText'>>
 
+/** What the audience fields and their mode details take: the draft, whether it is locked, and its patcher. */
+type AudienceFieldsProps = Readonly<{ draft: BoardDraft; disabled: boolean; onChange: (patch: AudiencePatch) => void }>
+
 function CompanyDomainsNote() {
   const { t } = useTranslation('settings')
   const view = useQuery({ queryKey: participantsKeys.settings(), queryFn: participantsApi.getSettings })
@@ -62,9 +65,7 @@ function AnyoneWarning() {
   )
 }
 
-function ModeDetails({ draft, disabled, onChange }: Readonly<{
-  draft: BoardDraft; disabled: boolean; onChange: (patch: AudiencePatch) => void
-}>) {
+function ModeDetails({ draft, disabled, onChange }: AudienceFieldsProps) {
   const { t } = useTranslation('settings')
   if (draft.mode === 'company') return <CompanyDomainsNote />
   if (draft.mode === 'anyone') return <AnyoneWarning />
@@ -77,9 +78,7 @@ function ModeDetails({ draft, disabled, onChange }: Readonly<{
   )
 }
 
-export default function BoardAudienceFields({ draft, disabled, onChange }: Readonly<{
-  draft: BoardDraft; disabled: boolean; onChange: (patch: AudiencePatch) => void
-}>) {
+export default function BoardAudienceFields({ draft, disabled, onChange }: AudienceFieldsProps) {
   const { t } = useTranslation('settings')
   return (
     <fieldset className="space-y-3">

@@ -4,10 +4,11 @@
  * @module pages/ProjectDetail/decisions/DecisionForm
  */
 import { Loader2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorStatus, HTTP_CONFLICT } from '../../../api/apiErrorStatus'
+import { LabeledField } from '../../../components/LabeledField/LabeledField'
 import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar'
 import { VERDICTS } from '../../../api/decisionSchema'
 import type { ProjectDocument } from '../../../api/types'
@@ -27,13 +28,7 @@ interface DecisionFormProps {
 }
 
 function Field({ label, children }: Readonly<{ label: string; children: (id: string) => ReactNode }>) {
-  const id = useId()
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium text-text">{label}</label>
-      {children(id)}
-    </div>
-  )
+  return <LabeledField label={label} labelClassName="text-sm font-medium text-text">{children}</LabeledField>
 }
 
 function VerdictPicker({ value, onChange }: Readonly<{ value: DecisionDraft['verdict']; onChange: (v: DecisionDraft['verdict']) => void }>) {

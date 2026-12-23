@@ -16,7 +16,7 @@ import AddSupportForm from './AddSupportForm'
 import AdminControls from './AdminControls'
 import StatusBadge from './StatusBadge'
 import SupportRow from './SupportRow'
-import WriteError from './WriteError'
+import EditFormActions from './EditFormActions'
 import RequestFieldValues from './RequestFieldValues'
 import EnrichmentChips, { ProblemSummary } from './EnrichmentChips'
 import { RequestTotals } from './RequestTotals'
@@ -59,11 +59,7 @@ function EditRequest({ request, onDone }: Readonly<{ request: FeatureRequest; on
     }}>
       <TextField label={t('form.title')} value={title} maxLength={REQUEST_LIMITS.title} onChange={setTitle} />
       <DescriptionField template={template} rows={5} value={description} onChange={setDescription} />
-      <WriteError error={save.error} />
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onDone}>{t('actions.cancel')}</button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={!ready || save.isPending}>{t('actions.save')}</button>
-      </div>
+      <EditFormActions error={save.error} saveDisabled={!ready || save.isPending} onCancel={onDone} />
     </form>
   )
 }

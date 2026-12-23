@@ -13,7 +13,7 @@ import { KeyRound } from 'lucide-react'
 import { callerAccessKey, categoryAccessApi } from '../../api/categoryAccessApi'
 import type { CallerAccess } from '../../api/categoryAccessApi'
 import { useConfigStore } from '../../store/configStore'
-import { RoleValue, Section } from './ProfileSections'
+import { ProfileRow, RoleValue, Section } from './ProfileSections'
 
 function NameList({ names }: Readonly<{ names: readonly string[] }>) {
   return (
@@ -24,12 +24,7 @@ function NameList({ names }: Readonly<{ names: readonly string[] }>) {
 }
 
 function Row({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-sm text-text-strong mt-0.5">{children}</dd>
-    </div>
-  )
+  return <ProfileRow label={label} valueClassName="text-sm text-text-strong mt-0.5">{children}</ProfileRow>
 }
 
 function CategoriesValue({ access }: Readonly<{ access: CallerAccess }>) {

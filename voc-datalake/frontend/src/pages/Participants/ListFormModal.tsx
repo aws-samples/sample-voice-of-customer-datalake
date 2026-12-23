@@ -5,7 +5,6 @@
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Save } from 'lucide-react'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import DialogClose from '../../components/DialogClose/DialogClose'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
@@ -13,6 +12,7 @@ import { isListKind, LIST_KINDS } from '../../api/participantsSchema'
 import type { ListKind, ParticipantList } from '../../api/participantsSchema'
 import { kindLabel } from './kindLabel'
 import { participantErrorMessage } from './participantErrors'
+import SaveButton from './SaveButton'
 
 const MAX_NAME_CHARS = 120
 
@@ -65,10 +65,7 @@ export default function ListFormModal({ list, onClose }: Readonly<{
         </div>
         <div className="dialog-footer">
           <button type="button" onClick={onClose} disabled={save.isPending} className="btn btn-secondary">{t('actions.cancel')}</button>
-          <button type="submit" disabled={!ready} className="btn btn-primary">
-            {save.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />}
-            {t('actions.save')}
-          </button>
+          <SaveButton pending={save.isPending} disabled={!ready} className="btn btn-primary" />
         </div>
       </form>
     </ModalShell>

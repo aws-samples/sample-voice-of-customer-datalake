@@ -14,6 +14,7 @@ import type {
   PrioritizationRow,
 } from '../../api/projectTypes'
 import { isScorable } from './prioritizationUtils'
+import { loadedProjectDetails } from './loadedProjectDetails'
 import type { PrioritizationRowView } from './prioritizationUtils'
 
 /**
@@ -45,10 +46,8 @@ export function projectsNeedingARow(
   allProjectDetails: readonly ({ documents?: ProjectDocument[] } | undefined)[] | undefined,
   projects: readonly Project[] | undefined,
 ): string[] {
-  if (!allProjectDetails || !projects) return []
-  return allProjectDetails.flatMap((detail, index) => {
-    const project = projects.at(index)
-    if (!project || !detail?.documents) return []
+  return loadedProjectDetails(allProjectDetails, projects).flatMap(({ project, detail }) => {
+    if (!detail.documents) return []
     return detail.documents.some(isScorable) ? [project.project_id] : []
   })
 }
@@ -180,10 +179,7 @@ export function scorableDocumentsByProject(
   projects: readonly Project[] | undefined,
 ): Map<string, ProjectDocument[]> {
   const byProject = new Map<string, ProjectDocument[]>()
-  if (!allProjectDetails || !projects) return byProject
-  for (const [index, detail] of allProjectDetails.entries()) {
-    const project = projects.at(index)
-    if (!project || !detail) continue
+  for (const { project, detail } of loadedProjectDetails(allProjectDetails, projects)) {
     const scorable = (detail.documents ?? []).filter(isScorable)
     if (scorable.length > 0) byProject.set(project.project_id, scorable)
   }
@@ -253,9 +249,7 @@ export function collectRows(
     byId: Map<string, ProjectDocument>
     lineage: ProjectLineageSources
   }>()
-  for (const [index, detail] of allProjectDetails.entries()) {
-    const project = projects.at(index)
-    if (!project || !detail) continue
+  for (const { project, detail } of loadedProjectDetails(allProjectDetails, projects)) {
     const documents = detail.documents ?? []
     byProject.set(project.project_id, {
       name: project.name,
