@@ -32,7 +32,7 @@ from agents.conductor import plan_decide, plan_execution, planning, resume
 from agents.failure_reason import VERIFICATION_FAILURE, document_label, failure_summary
 from agents.fields import dict_field, list_field
 from agents.graph import FAILING_OUTCOMES, Node, WorkflowError, WorkflowGraph
-from agents.runtime import load_graph, resolve_workflow
+from agents.runtime import load_agent_and_run, load_graph, resolve_workflow
 from shared import agent_run_decisions as decisions
 from shared.aws import get_dynamodb_resource
 from shared.invocation_cost import instrumented_handler
@@ -348,12 +348,7 @@ def _advance(agent: dict, run: dict, graph: WorkflowGraph, result: dict) -> dict
 # ---------------------------------------------------------------------------
 
 def _load(event: dict) -> tuple[dict, dict]:
-    agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
-    agent = store.get_agent(agent_id)
-    run = store.get_run(agent_id, run_id)
-    if not agent or not run:
-        raise LookupError('agent or run not found')
-    return agent, run
+    return load_agent_and_run(event, LookupError)
 
 
 def _resume(agent: dict, run: dict, graph: WorkflowGraph, revision: int) -> dict:

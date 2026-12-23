@@ -97,6 +97,15 @@ def validate_request(body: Mapping[str, Any]) -> dict[str, Any]:
 
 # ── The prompt ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _example_open_text(question_id: str, headline: str, *, then_jump_to: str | None = None) -> dict[str, Any]:
+    """An optional long open-text question of the example; ``then_jump_to``: where it goes, answered or skipped."""
+    question: dict[str, Any] = {'id': question_id, 'type': 'open_text', 'headline': {'en': headline},
+                                'required': False, 'long': True, 'input_type': 'text'}
+    if then_jump_to:
+        question['logic'] = [{'when': {'op': op}, 'then': {'jump_to': then_jump_to}} for op in ('submitted', 'skipped')]
+    return question
+
+
 _EXAMPLE: Final = {
     'form': {
         'name': 'App NPS', 'language': 'en', 'languages': ['en'], 'welcome': {'enabled': False},
@@ -106,16 +115,9 @@ _EXAMPLE: Final = {
              'logic': [{'when': {'op': 'lte', 'value': 6}, 'then': {'jump_to': 'q_disappointed'}},
                        {'when': {'op': 'gte', 'value': 9}, 'then': {'jump_to': 'q_love'}},
                        {'when': {'op': 'submitted'}, 'then': {'jump_to': 'q_improve'}}]},
-            {'id': 'q_disappointed', 'type': 'open_text', 'headline': {'en': 'What disappointed you?'},
-             'required': False, 'long': True, 'input_type': 'text',
-             'logic': [{'when': {'op': 'submitted'}, 'then': {'jump_to': 'q_contact_ok'}},
-                       {'when': {'op': 'skipped'}, 'then': {'jump_to': 'q_contact_ok'}}]},
-            {'id': 'q_love', 'type': 'open_text', 'headline': {'en': 'What do you like most?'}, 'required': False,
-             'long': True, 'input_type': 'text',
-             'logic': [{'when': {'op': 'submitted'}, 'then': {'jump_to': 'q_contact_ok'}},
-                       {'when': {'op': 'skipped'}, 'then': {'jump_to': 'q_contact_ok'}}]},
-            {'id': 'q_improve', 'type': 'open_text', 'headline': {'en': 'What would make it a 10?'},
-             'required': False, 'long': True, 'input_type': 'text'},
+            _example_open_text('q_disappointed', 'What disappointed you?', then_jump_to='q_contact_ok'),
+            _example_open_text('q_love', 'What do you like most?', then_jump_to='q_contact_ok'),
+            _example_open_text('q_improve', 'What would make it a 10?'),
             {'id': 'q_contact_ok', 'type': 'single_select', 'headline': {'en': 'May we contact you about it?'},
              'required': True, 'options': [{'code': 'yes', 'label': {'en': 'Yes'}}, {'code': 'no', 'label': {'en': 'No'}}],
              'logic': [{'when': {'op': 'equals', 'value': 'no'}, 'then': {'jump_to': 'end_thanks'}}]},

@@ -16,7 +16,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import config_write_guard
 from shared.api import api_handler, create_api_resolver, is_admin, require_admin
-from shared.aws import get_dynamodb_resource, get_secrets_client, put_secret_json
+from shared.aws import get_dynamodb_resource, get_secrets_client, put_secret_json, read_secret_json
 from shared.enabled_sources import default_source_ids
 from shared.exceptions import (
     ApiError,
@@ -446,8 +446,7 @@ def get_integration_status():
         raise ConfigurationError('Secrets not configured')
 
     try:
-        response = secretsmanager.get_secret_value(SecretId=SECRETS_ARN)
-        secrets = json.loads(response.get('SecretString', '{}'))
+        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
 
         # Report status for every source CDK told us about.  For each one, scan
         # the shared secret for keys named "{source}_*" — a prefix scan rather
@@ -546,8 +545,7 @@ def get_credentials(source: str):
     write_only = write_only_by_source.get(source, frozenset())
 
     try:
-        response = secretsmanager.get_secret_value(SecretId=SECRETS_ARN)
-        secrets = json.loads(response.get('SecretString', '{}'))
+        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
 
         prefix = f"{source}_"
         result = {}
@@ -622,8 +620,7 @@ def update_credentials(source: str):
     _validate_webscraper_configs(source, body)
 
     try:
-        response = secretsmanager.get_secret_value(SecretId=SECRETS_ARN)
-        secrets = json.loads(response.get('SecretString', '{}'))
+        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
 
         prefix = f"{source}_"
         for key, value in body.items():
@@ -690,8 +687,7 @@ def _app_configs_in_secret(source: str) -> tuple[dict, str, list]:
     The read half of every app-config route's read-modify-write; the write half is
     `put_secret_json` on the same `secrets` dict.
     """
-    response = secretsmanager.get_secret_value(SecretId=SECRETS_ARN)
-    secrets = json.loads(response.get('SecretString', '{}'))
+    secrets = read_secret_json(secretsmanager, SECRETS_ARN)
     configs_key = _get_app_configs_key(source)
     configs = json.loads(secrets.get(configs_key, '[]'))
     return secrets, configs_key, configs

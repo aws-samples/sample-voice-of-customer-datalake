@@ -356,6 +356,13 @@ def _tables() -> tuple[Any, Any]:
     return projects, aggregates
 
 
+def _fixture_scope(request: dict[str, str]) -> tuple[Any, Any, dict[str, Any], dict[str, str]]:
+    """The tables, the derived ids and the ownership stamp an existing fixture is checked against."""
+    projects, aggregates = _tables()
+    ids = _ids(request)
+    return projects, aggregates, ids, _ownership(request, ids['fixture_id'])
+
+
 @tracer.capture_method
 def setup_fixture(request: dict[str, str], *, now: datetime | None = None) -> dict[str, Any]:
     projects, aggregates = _tables()
@@ -399,9 +406,7 @@ def _require_owned(item: dict[str, Any] | None, ownership: dict[str, str], label
 
 @tracer.capture_method
 def probe_fixture(request: dict[str, str]) -> dict[str, Any]:
-    projects, aggregates = _tables()
-    ids = _ids(request)
-    ownership = _ownership(request, ids['fixture_id'])
+    projects, aggregates, ids, ownership = _fixture_scope(request)
     project = _require_owned(_get_exact(
         projects, {'pk': f"PROJECT#{ids['project_id']}", 'sk': 'META'},
     ), ownership, 'project')
@@ -431,9 +436,7 @@ def probe_fixture(request: dict[str, str]) -> dict[str, Any]:
 
 @tracer.capture_method
 def teardown_fixture(request: dict[str, str]) -> dict[str, Any]:
-    projects, aggregates = _tables()
-    ids = _ids(request)
-    ownership = _ownership(request, ids['fixture_id'])
+    projects, aggregates, ids, ownership = _fixture_scope(request)
     project_id = ids['project_id']
     document_id = ids['document_ids']['scorable_prd']
     row_id = ids['row_ids']['baseline_row']

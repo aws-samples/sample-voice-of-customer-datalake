@@ -287,14 +287,20 @@ def post_support(request_id: str):
     return created({'support': support_view(support), 'request': _recomputed(scope, request_id, board)})
 
 
-@app.put('/feature-requests/<request_id>/supports/<support_id>')
-@tracer.capture_method
-def put_support_route(request_id: str, support_id: str):
-    """The support's owner or an admin; every field is replaced (the email and reporter flag stay)."""
+def _own_support(request_id: str, support_id: str) -> tuple[BoardScope, dict[str, Any], dict[str, Any]]:
+    """``(scope, board, support)`` for a +1 the caller wrote (or an admin); 404/403 otherwise."""
     scope = scope_from_event(app.current_event.raw_event)
     _, board = _scoped(scope, request_id)
     current = get_support(scope.table, request_id, _support_id(support_id))
     _own_or_admin(scope.viewer, current.get('email'))
+    return scope, board, current
+
+
+@app.put('/feature-requests/<request_id>/supports/<support_id>')
+@tracer.capture_method
+def put_support_route(request_id: str, support_id: str):
+    """The support's owner or an admin; every field is replaced (the email and reporter flag stay)."""
+    scope, board, current = _own_support(request_id, support_id)
     _not_paused(board)
     body = json_object_body(app)
     fields = {**field_values(board, 'support', body), 'name': poster_name(body) or str(current.get('name') or '')}
@@ -309,10 +315,7 @@ def put_support_route(request_id: str, support_id: str):
 @app.delete('/feature-requests/<request_id>/supports/<support_id>')
 @tracer.capture_method
 def delete_support_route(request_id: str, support_id: str):
-    scope = scope_from_event(app.current_event.raw_event)
-    _, board = _scoped(scope, request_id)
-    current = get_support(scope.table, request_id, _support_id(support_id))
-    _own_or_admin(scope.viewer, current.get('email'))
+    scope, board, _ = _own_support(request_id, support_id)
     _unpaused_unless_admin(scope.viewer, board)
     delete_support(scope.table, request_id, support_id)
     record_delete(scope.table, kind='feature_request_support', actor=_delete_actor(scope.viewer),

@@ -185,13 +185,20 @@ def _styles(raw: object, field: str, rules: dict, mode: _Mode) -> dict[str, str]
     return out
 
 
-def _variant(raw: object, field: str, mode: _Mode) -> dict | None:
+def _named_object(raw: object, field: str, max_name_chars: int, mode: _Mode) -> tuple[dict, str] | None:
+    """``(raw, name)`` for an object with a valid ``name``; None (after ``mode.fail``) otherwise."""
     if not isinstance(raw, dict):
         mode.fail(f'{field} must be an object')
         return None
-    name = mode.text(raw.get('name'), f'{field}.name', MAX_VARIANT_NAME_CHARS, required=True)
-    if not name:
+    name = mode.text(raw.get('name'), f'{field}.name', max_name_chars, required=True)
+    return (raw, name) if name else None
+
+
+def _variant(raw: object, field: str, mode: _Mode) -> dict | None:
+    named = _named_object(raw, field, MAX_VARIANT_NAME_CHARS, mode)
+    if named is None:
         return None
+    raw, name = named
     variant: dict[str, Any] = {'name': name, 'styles': _styles(raw.get('styles'), f'{field}.styles', STYLE_RULES, mode)}
     hover = _styles(raw.get('hover'), f'{field}.hover', {k: STYLE_RULES[k] for k in HOVER_KEYS}, mode)
     focus = _styles(raw.get('focus'), f'{field}.focus', FOCUS_RULES, mode)
@@ -242,12 +249,10 @@ def _example_html(raw: object, field: str, mode: _Mode) -> str:
 
 
 def _component(raw: object, field: str, mode: _Mode) -> dict | None:
-    if not isinstance(raw, dict):
-        mode.fail(f'{field} must be an object')
+    named = _named_object(raw, field, MAX_COMPONENT_NAME_CHARS, mode)
+    if named is None:
         return None
-    name = mode.text(raw.get('name'), f'{field}.name', MAX_COMPONENT_NAME_CHARS, required=True)
-    if not name:
-        return None
+    raw, name = named
     description = mode.text(raw.get('description'), f'{field}.description', MAX_COMPONENT_DESCRIPTION_CHARS,
                             required=False, clip=True)
     component: dict[str, Any] = {

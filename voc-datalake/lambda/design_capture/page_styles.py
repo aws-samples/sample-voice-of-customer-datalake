@@ -61,9 +61,14 @@ STYLES_JS: Final = r"""
     out.status = nav && nav.responseStatus ? nav.responseStatus : 0;
     const root = getComputedStyle(document.documentElement);
     let n = 0;
+    // Every readable sheet's rules, read once (a cross-origin sheet throws and is skipped).
+    const ruleLists = [];
     for (const sheet of Array.from(document.styleSheets)) {
       let rules = [];
       try { rules = Array.from(sheet.cssRules || []); } catch (e) { continue; }
+      ruleLists.push(rules);
+    }
+    for (const rules of ruleLists) {
       for (const rule of rules) {
         if (!rule.style || !rule.selectorText || !/(^|,)\s*(:root|html)\b/.test(rule.selectorText)) continue;
         for (const name of Array.from(rule.style)) {
@@ -180,11 +185,7 @@ STYLES_JS: Final = r"""
         if (Object.keys(styles).length) out.rules.push({ selector: cut(sel, 200), state, styles });
       }
     };
-    for (const sheet of Array.from(document.styleSheets)) {
-      let rules = [];
-      try { rules = Array.from(sheet.cssRules || []); } catch (e) { continue; }
-      visit(rules, 0);
-    }
+    for (const rules of ruleLists) visit(rules, 0);
     out.text = cut(document.body ? document.body.innerText : '', L.text);
     out.html = cut(document.documentElement ? document.documentElement.outerHTML : '', L.html);
   } catch (e) {

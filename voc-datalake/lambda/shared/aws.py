@@ -275,6 +275,17 @@ def clear_secret_cache():
 SECRET_STRING_MAX_BYTES = 65536
 
 
+def read_secret_json(client, secret_arn: str) -> dict:
+    """The secret's JSON blob via *client* (``{}`` when it holds no string): the read half of
+    a read-modify-write whose write half is ``put_secret_json`` with the same *client*.
+
+    Unlike ``get_secret`` it is not cached and does not swallow errors, so a writer
+    always starts from the stored value.
+    """
+    response = client.get_secret_value(SecretId=secret_arn)
+    return json.loads(response.get('SecretString', '{}'))
+
+
 def put_secret_json(client, secret_arn: str, secrets: dict) -> None:
     """Serialize *secrets* and write it via *client*, refusing an over-limit payload.
 

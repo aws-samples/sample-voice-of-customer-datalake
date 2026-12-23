@@ -41,13 +41,20 @@ def load_graph(agent: dict, run: dict) -> WorkflowGraph:
     return resolve_workflow(agent, revision)[0]
 
 
-def build_context(event: dict) -> NodeContext:
-    """Agent + running run + node + the conductor's envelope for this step."""
+def load_agent_and_run(event: dict, missing: Callable[[str], Exception]) -> tuple[dict, dict]:
+    """The event's agent and run; raises ``missing('agent or run not found')`` when either is absent."""
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
     agent = store.get_agent(agent_id)
     run = store.get_run(agent_id, run_id)
     if not agent or not run:
-        raise NodeFailure('agent or run not found')
+        raise missing('agent or run not found')
+    return agent, run
+
+
+def build_context(event: dict) -> NodeContext:
+    """Agent + running run + node + the conductor's envelope for this step."""
+    agent, run = load_agent_and_run(event, NodeFailure)
+    run_id = str(event.get('run_id') or '')
     if run.get('status') != store.RUN_RUNNING:
         raise NodeFailure('run is not running')
     node = load_graph(agent, run).node(str(event.get('node_id') or ''))

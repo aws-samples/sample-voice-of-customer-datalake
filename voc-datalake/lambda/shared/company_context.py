@@ -168,6 +168,15 @@ def _scheme_note(url: str) -> str:
 
 # ── Company context ──────────────────────────────────────────────────────────
 
+def _objective_core(obj: dict, field: str) -> dict[str, Any]:
+    """The id, title and description every objective (company or personal) carries."""
+    return {
+        'id': _item_id(obj.get('id'), 'obj'),
+        'title': _text(obj.get('title'), f'{field}.title', MAX_TITLE_CHARS, required=True),
+        'description': _text(obj.get('description'), f'{field}.description', MAX_DESCRIPTION_CHARS),
+    }
+
+
 def _company_objective(raw: object, index: int) -> dict:
     field = f'objectives[{index}]'
     obj = _object(raw, field)
@@ -177,12 +186,7 @@ def _company_objective(raw: object, index: int) -> dict:
     due = _due(obj.get('due'), f'{field}.due')
     if horizon == 'date' and not due:
         raise ValidationError(f'{field}.due is required when horizon is "date"')
-    out = {
-        'id': _item_id(obj.get('id'), 'obj'),
-        'title': _text(obj.get('title'), f'{field}.title', MAX_TITLE_CHARS, required=True),
-        'description': _text(obj.get('description'), f'{field}.description', MAX_DESCRIPTION_CHARS),
-        'horizon': horizon,
-    }
+    out: dict[str, Any] = {**_objective_core(obj, field), 'horizon': horizon}
     if due:
         out['due'] = due
     return out
@@ -222,9 +226,7 @@ def _personal_objective(raw: object, index: int) -> dict:
     field = f'objectives[{index}]'
     obj = _object(raw, field)
     out: dict[str, Any] = {
-        'id': _item_id(obj.get('id'), 'obj'),
-        'title': _text(obj.get('title'), f'{field}.title', MAX_TITLE_CHARS, required=True),
-        'description': _text(obj.get('description'), f'{field}.description', MAX_DESCRIPTION_CHARS),
+        **_objective_core(obj, field),
         'kpis': [
             _kpi(k, f'{field}.kpis[{j}]')
             for j, k in enumerate(_list(obj.get('kpis'), f'{field}.kpis', MAX_KPIS_PER_OBJECTIVE))
