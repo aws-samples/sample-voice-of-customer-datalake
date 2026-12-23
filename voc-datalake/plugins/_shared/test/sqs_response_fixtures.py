@@ -3,6 +3,8 @@
 Shared by the BaseIngestor and BaseWebhook suites, which both exercise
 ``send_to_queue`` against the same response shapes.
 """
+from typing import Any
+from unittest.mock import MagicMock, patch
 
 
 def echo_batch_success(**kwargs) -> dict:
@@ -38,3 +40,16 @@ def permanent_failure_response(
             }
         ],
     }
+
+
+def metrics_after_one_of_two_is_too_large(sender: Any, sqs: MagicMock) -> MagicMock:
+    """``sender.send_to_queue`` of two items where SQS takes the first and refuses the second
+    as too large; the send must raise, and the patched ``_shared.sqs_utils.metrics`` is returned."""
+    sqs.send_message_batch.return_value = permanent_failure_response('1', 'Too large', success_ids=('0',))
+    items = [{'id': '0', 'text': 'ok'}, {'id': '1', 'text': 'x' * 300_000}]
+    with patch('_shared.sqs_utils.metrics') as mock_metrics:
+        try:
+            sender.send_to_queue(items)
+        except RuntimeError:
+            return mock_metrics
+    raise AssertionError('send_to_queue did not raise for the refused item')

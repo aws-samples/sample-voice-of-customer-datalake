@@ -10,6 +10,7 @@ import pytest
 
 from _shared.test.sqs_response_fixtures import (
     echo_batch_success,
+    metrics_after_one_of_two_is_too_large,
     permanent_failure_response,
 )
 from _shared.test.webhook_fixtures import webhook_event, webhook_parsing
@@ -118,14 +119,7 @@ class TestBaseWebhookSendToQueue:
         Reverts-to-catch: emitting len(items) regardless of the response was
         the original bug; this test would then see value=2 instead of value=1.
         """
-        webhook_aws.sqs.send_message_batch.return_value = (
-            permanent_failure_response('1', 'Too large', success_ids=('0',))
-        )
-        webhook = webhook_parsing()
-        items = [{'id': '0', 'text': 'ok'}, {'id': '1', 'text': 'x' * 300_000}]
-
-        with patch('_shared.sqs_utils.metrics') as mock_metrics, pytest.raises(RuntimeError):
-            webhook.send_to_queue(items)
+        mock_metrics = metrics_after_one_of_two_is_too_large(webhook_parsing(), webhook_aws.sqs)
 
         mock_metrics.add_metric.assert_called_once_with(
             name='WebhookItemsIngested', unit='Count', value=1

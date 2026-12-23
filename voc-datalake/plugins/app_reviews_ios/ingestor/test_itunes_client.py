@@ -41,18 +41,22 @@ def _page(entries):
     return {"feed": feed}
 
 
+def _reviews_before_the_end(*answers):
+    """``_reviews`` (limit 500) over a feed answering ``answers``, then the three empty pages that end it."""
+    session = MagicMock()
+    session.get_json.side_effect = [*answers, _page(None), _page(None), _page(None)]
+    return _reviews("1", "kr", session, limit=500)
+
+
 class TestPagination:
     def test_skips_intermittent_empty_page(self):
         """An empty page mid-feed is skipped; later pages still collected."""
-        session = MagicMock()
-        # page1=50, page2=empty(blip), page3=50, page4..=empty end
-        session.get_json.side_effect = [
-            _page([_entry(i) for i in range(50)]),    # p1
-            _page(None),                               # p2 empty (intermittent)
-            _page([_entry(i) for i in range(50, 100)]),# p3
-            _page(None), _page(None), _page(None),     # p4,5,6 → 3 consecutive empty → stop
-        ]
-        result = _reviews("1", "kr", session, limit=500)
+        # page1=50, page2=empty(blip), page3=50, then the 3 consecutive empty pages that end the feed
+        result = _reviews_before_the_end(
+            _page([_entry(i) for i in range(50)]),
+            _page(None),                                # intermittent
+            _page([_entry(i) for i in range(50, 100)]),
+        )
         assert len(result) == 100  # NOT truncated at the empty page2
 
     def test_stops_after_consecutive_empties(self):
@@ -76,26 +80,18 @@ class TestPagination:
 
     def test_transient_http_error_skips_page(self):
         """A page that raises AppStoreError is skipped, not fatal."""
-        session = MagicMock()
-        session.get_json.side_effect = [
+        result = _reviews_before_the_end(
             _page([_entry(i) for i in range(50)]),
             AppStoreError("503"),                       # transient
             _page([_entry(i) for i in range(50, 80)]),
-            _page(None), _page(None), _page(None),
-        ]
-        result = _reviews("1", "kr", session, limit=500)
+        )
         assert len(result) == 80  # both good pages collected despite the error
 
     def test_malformed_entry_skipped(self):
         """A malformed entry is dropped without killing the whole page."""
-        session = MagicMock()
         good = _entry(1)
         bad = {"id": {"label": "2"}}  # missing required fields
-        session.get_json.side_effect = [
-            _page([good, bad]),
-            _page(None), _page(None), _page(None),
-        ]
-        result = _reviews("1", "kr", session, limit=500)
+        result = _reviews_before_the_end(_page([good, bad]))
         assert len(result) == 1
 
 

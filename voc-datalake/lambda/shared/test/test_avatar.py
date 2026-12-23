@@ -217,9 +217,9 @@ class TestImageModelClientIsReused:
     endpoint resolution, repeated for work that always targets the same region.
     """
 
-    def _generate(self, persona_ids, config=None):
-        """Generate avatars for several personas through one patched boto3 and
-        report how many bedrock-runtime clients were constructed."""
+    def _generate(self, persona_ids, config=None, *, parallel=False):
+        """Generate avatars for several personas through one patched boto3 (one thread per persona
+        when ``parallel``) and report how many bedrock-runtime clients were constructed."""
         from shared.avatar import generate_persona_avatar
 
         mock_bedrock = MagicMock()
@@ -227,18 +227,20 @@ class TestImageModelClientIsReused:
 
         client_factory = bedrock_runtime_only(mock_bedrock)
 
+        def generate(persona_id):
+            return generate_persona_avatar({'persona_id': persona_id, 'name': persona_id, 'identity': {}},
+                                           s3_bucket='b')
+
         with patch('shared.avatar.get_avatar_prompt_config', return_value=config or IMAGE_MODEL_TEST_CONFIG), \
              patch('shared.avatar.generate_avatar_prompt_with_llm', return_value='p'), \
              patch('shared.aws.get_s3_client', return_value=MagicMock()), \
              patch('shared.avatar.boto3') as mock_boto3:
             mock_boto3.client.side_effect = client_factory
-            results = [
-                generate_persona_avatar(
-                    {'persona_id': persona_id, 'name': persona_id, 'identity': {}},
-                    s3_bucket='b',
-                )
-                for persona_id in persona_ids
-            ]
+            if parallel:
+                with ThreadPoolExecutor(max_workers=len(persona_ids)) as pool:
+                    results = list(pool.map(generate, persona_ids))
+            else:
+                results = [generate(persona_id) for persona_id in persona_ids]
             bedrock_client_calls = [
                 c for c in mock_boto3.client.call_args_list
                 if c.args and c.args[0] == 'bedrock-runtime'
@@ -279,31 +281,7 @@ class TestImageModelClientIsReused:
         """The persona generator now runs these calls in parallel, so several
         threads reach the cache at once. The lock must keep that to one client
         while every avatar still comes back."""
-        from shared.avatar import generate_persona_avatar
-
-        mock_bedrock = MagicMock()
-        mock_bedrock.invoke_model.return_value = image_model_response()
-
-        client_factory = bedrock_runtime_only(mock_bedrock)
-
-        persona_ids = [f'p{i}' for i in range(6)]
-        with patch('shared.avatar.get_avatar_prompt_config', return_value=IMAGE_MODEL_TEST_CONFIG), \
-             patch('shared.avatar.generate_avatar_prompt_with_llm', return_value='p'), \
-             patch('shared.aws.get_s3_client', return_value=MagicMock()), \
-             patch('shared.avatar.boto3') as mock_boto3:
-            mock_boto3.client.side_effect = client_factory
-            with ThreadPoolExecutor(max_workers=6) as pool:
-                results = list(pool.map(
-                    lambda pid: generate_persona_avatar(
-                        {'persona_id': pid, 'name': pid, 'identity': {}},
-                        s3_bucket='b',
-                    ),
-                    persona_ids,
-                ))
-            bedrock_client_calls = [
-                c for c in mock_boto3.client.call_args_list
-                if c.args and c.args[0] == 'bedrock-runtime'
-            ]
+        results, bedrock_client_calls = self._generate([f'p{i}' for i in range(6)], parallel=True)
 
         assert all(r['avatar_url'] for r in results)
         assert len(bedrock_client_calls) == 1

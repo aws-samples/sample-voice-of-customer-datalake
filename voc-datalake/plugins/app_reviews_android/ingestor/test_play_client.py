@@ -36,6 +36,13 @@ def _fetch(count, sort_by="newest"):
     ).reviews
 
 
+def _fetch_from_endless_full_pages(count):
+    """``_fetch(count)`` from a store that always answers 200 reviews and another token: (reviews, calls)."""
+    calls, fake_reviews = _recording(lambda _page, _kw: (_make_page(200), _tok("more")))
+    with patch.object(play_client, "reviews", side_effect=fake_reviews):
+        return _fetch(count=count), calls
+
+
 def _recording(fake):
     """Wrap a page function so every call's kwargs are recorded."""
     calls = []
@@ -69,27 +76,18 @@ class TestPagination:
 
     def test_asks_only_for_the_remainder_and_stops_at_count(self):
         """The last page request is sized to what is still missing, not 200."""
-        calls, fake_reviews = _recording(lambda _page, _kw: (_make_page(200), _tok("more")))
-
-        with patch.object(play_client, "reviews", side_effect=fake_reviews):
-            result = _fetch(count=300)
+        result, calls = _fetch_from_endless_full_pages(300)
         assert len(result) == 300
         assert [c["count"] for c in calls] == [200, 100]
 
     def test_stops_without_an_extra_call_when_count_is_met_exactly(self):
         """count hit on a page boundary: no third request with count=0."""
-        calls, fake_reviews = _recording(lambda _page, _kw: (_make_page(200), _tok("more")))
-
-        with patch.object(play_client, "reviews", side_effect=fake_reviews):
-            result = _fetch(count=400)
+        result, calls = _fetch_from_endless_full_pages(400)
         assert len(result) == 400
         assert len(calls) == 2
 
     def test_fetches_a_final_page_of_one_when_one_review_is_missing(self):
-        calls, fake_reviews = _recording(lambda _page, _kw: (_make_page(200), _tok("more")))
-
-        with patch.object(play_client, "reviews", side_effect=fake_reviews):
-            result = _fetch(count=201)
+        result, calls = _fetch_from_endless_full_pages(201)
         assert len(result) == 201
         assert [c["count"] for c in calls] == [200, 1]
 

@@ -39,6 +39,13 @@ class TestActorFromEvent:
         assert actor_from_event(_event(sub='agent:a'), admin=True)['kind'] == 'agent'
 
 
+
+def _table_refusing_writes() -> MagicMock:
+    """A table whose every `put_item` is refused with AccessDenied."""
+    table = MagicMock()
+    table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
+    return table
+
 class TestRecordDeleteOnce:
     """A delete that may be retried until it finishes (a feedback form's): one row with a deterministic key."""
 
@@ -54,8 +61,7 @@ class TestRecordDeleteOnce:
         assert [(row['sk'], row['actor']) for row in rows] == [('feedback_form#f1', {'sub': 'u-1', 'kind': 'user'})]
 
     def test_any_other_failure_raises_so_the_delete_does_not_go_ahead(self):
-        table = MagicMock()
-        table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
+        table = _table_refusing_writes()
         with pytest.raises(ClientError, match='AccessDenied'):
             record_delete_once(table, kind='feedback_form', record_id='f1', target={'form_id': 'f1'}, actor=None)
 
@@ -95,8 +101,7 @@ class TestRecordDeleteFirst:
         assert all(str(row['sk']).startswith(f"{row['deleted_at']}#") and 'ttl' not in row for row in rows)
 
     def test_a_failure_raises(self):
-        table = MagicMock()
-        table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
+        table = _table_refusing_writes()
         with pytest.raises(ClientError, match='AccessDenied'):
             record_delete_first(table, kind='k', target={'id': 'x'}, actor=None, count=1)
 

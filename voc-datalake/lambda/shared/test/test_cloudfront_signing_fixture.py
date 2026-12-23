@@ -40,15 +40,19 @@ def _load_fixture() -> dict:
     return json.loads(FIXTURE_PATH.read_text())
 
 
+def _botocore_policy(fx: dict, url_field: str) -> str:
+    """botocore's canned policy for the fixture's ``url_field`` URL, at the fixture's expiry."""
+    expires = dt.datetime.fromtimestamp(fx['expiresEpochSeconds'], tz=dt.UTC)
+    return _signer(fx['keyPairId']).build_policy(fx[url_field], expires)
+
+
 class TestFixtureIsReproducible:
     def test_fixture_exists(self):
         assert FIXTURE_PATH.is_file(), f'missing cross-language fixture at {FIXTURE_PATH}'
 
     def test_canned_policy_matches_botocore(self):
         fx = _load_fixture()
-        expires = dt.datetime.fromtimestamp(fx['expiresEpochSeconds'], tz=dt.UTC)
-
-        expected = _signer(fx['keyPairId']).build_policy(fx['url'], expires)
+        expected = _botocore_policy(fx, 'url')
 
         assert fx['expectedCannedPolicy'] == expected, (
             'The committed fixture no longer matches botocore.build_policy. Either botocore '
@@ -59,9 +63,7 @@ class TestFixtureIsReproducible:
 
     def test_canned_policy_matches_botocore_for_a_url_with_a_query_string(self):
         fx = _load_fixture()
-        expires = dt.datetime.fromtimestamp(fx['expiresEpochSeconds'], tz=dt.UTC)
-
-        expected = _signer(fx['keyPairId']).build_policy(fx['urlWithQuery'], expires)
+        expected = _botocore_policy(fx, 'urlWithQuery')
 
         assert fx['expectedCannedPolicyForUrlWithQuery'] == expected
 

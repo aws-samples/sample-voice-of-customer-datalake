@@ -17,17 +17,16 @@ import pytest
 
 from shared import forms_v2 as fv2
 from shared.exceptions import ValidationError
+from shared.test.form_fixtures import form_definition, question
 from shared.test.repo_paths import repo_root
 
 
 def _q(qid: str = 'q_text', kind: str = 'open_text', **extra: Any) -> dict[str, Any]:
-    return {'id': qid, 'type': kind, 'headline': {'en': f'Question {qid}'}, 'required': False, **extra}
+    return {**question(qid, kind, f'Question {qid}'), **extra}
 
 
 def _form(*questions: dict[str, Any], **extra: Any) -> dict[str, Any]:
-    return {'language': 'en', 'languages': ['en'], 'welcome': {'enabled': False},
-            'questions': list(questions) or [_q()], 'hidden_fields': [],
-            'endings': [{'id': 'end_thanks', 'title': {'en': 'Thanks'}}], **extra}
+    return form_definition(questions, _q(), 'end_thanks', **extra)
 
 
 def _choice(qid: str = 'q_pick', kind: str = 'single_select', **extra: Any) -> dict[str, Any]:
