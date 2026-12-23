@@ -430,8 +430,8 @@ export default function ModalShell({
      * open steps, erases every listener on it and replaces its body — so `listening` is
      * re-asserted rather than trusted (see its contract), the watcher follows a replaced
      * body, and the entry guard re-arms the document on the very Tab that descends into
-     * it. jsdom does NOT erase listeners on `open()`, so the tests stand in a double that
-     * does; read the spec rather than jsdom on this.
+     * it. jsdom before 31 did NOT erase listeners on `open()`, so the tests keep a double
+     * that does; read the spec rather than jsdom on this.
      *
      * What remains: focus ALREADY inside a frame when it rewrites itself (a click put it
      * there) is unheard until the next scan or the next Tab into the frame, since nothing

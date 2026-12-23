@@ -216,11 +216,14 @@ describe('targets and motion', () => {
 
   it('fades a new screen in, and not under prefers-reduced-motion', async () => {
     const moving = await renderWidget(THREE)
-    const fade = screen(moving).style.transition
+    // By longhand: jsdom 31 serializes the shorthand without its initial `ease`, as some engines do.
+    const { transitionProperty, transitionDuration, transitionTimingFunction } = screen(moving).style
+    const fade = [transitionProperty, transitionDuration, transitionTimingFunction]
     document.body.dataset.media = 'reduce'
     const still = await renderWidget(THREE)
 
-    expect([fade, screen(still).style.transition]).toStrictEqual(['opacity 200ms ease', ''])
+    expect(fade).toStrictEqual(['opacity', '200ms', 'ease'])
+    expect(screen(still).style.transition).toBe('')
   })
 
   it('shows the Enter hint only with a fine pointer', async () => {

@@ -9,7 +9,7 @@ import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   choice, choiceWords, clickNext, en, expectHeading, focused, form, handle, heading, nextButton, pickByKey, renderPreview,
-  renderWidget, resetWidgetPage, schemeListenerCount, screen, setDeviceDark, submitted, typeText, widgetRoot,
+  renderWidget, resetWidgetPage, schemeListenerCount, screen, setDeviceDark, submitted, typeText, widgetCss, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import type { Question } from '../../test/feedbackWidgetHarness'
 
@@ -38,9 +38,7 @@ function rootColours(container: HTMLElement): string[] {
 }
 
 /** The widget's stylesheet in its shadow root. */
-function css(container: HTMLElement): string {
-  return container.shadowRoot?.querySelector('style')?.textContent ?? ''
-}
+const css = widgetCss
 
 const VOC_DARK = ['rgb(25, 22, 29)', 'rgb(242, 241, 244)', 'dark']
 const VOC_LIGHT = ['rgb(255, 255, 255)', 'rgb(25, 22, 29)', 'light']

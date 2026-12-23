@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   choice, clickNext, en, form, heading, nextButton, pickByKey, press, pressIn, renderWidget, resetWidgetPage, screen,
-  submissions, widgetRoot,
+  submissions, widgetCss, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import type { Question } from '../../test/feedbackWidgetHarness'
 
@@ -69,7 +69,7 @@ describe('the shadow root', () => {
 
   it('ships its reset inside the shadow root, the page untouched', async () => {
     const container = await renderWidget(form([OPEN]))
-    const css = container.shadowRoot?.querySelector('style')?.textContent ?? ''
+    const css = widgetCss(container)
 
     expect(css).toContain(':host{all:initial;display:block;')
     expect(css).toMatch(/h1,[^{]*h2,[^{]*p,[^{]*legend\{margin:0;color:inherit;font:inherit;letter-spacing:normal;/)
@@ -168,11 +168,18 @@ describe('a hostile page', () => {
     const focusedInside = container.shadowRoot?.activeElement === input
     input.blur()
     const blurred = boxOf(container, 'Apples').style.boxShadow
+    // jsdom 31 matches :focus-visible on every focus; a browser does not after a pointer focus on a checkbox.
+    const realMatches = input.matches.bind(input)
+    Object.defineProperty(input, 'matches', {
+      configurable: true,
+      value: (selector: string) => selector !== ':focus-visible' && realMatches(selector),
+    })
     input.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     input.focus()
 
     expect([focusedInside, blurred, boxOf(container, 'Apples').style.boxShadow]).toStrictEqual([true, '', ''])
-    expect(byKey).toBe('0 0 0 2px #ffffff,0 0 0 4px #8e48ff')
+    // The CSSOM's serialization of '0 0 0 2px #ffffff,0 0 0 4px #8e48ff', as a browser reads it back.
+    expect(byKey).toBe('rgb(255, 255, 255) 0px 0px 0px 2px, rgb(142, 72, 255) 0px 0px 0px 4px')
   })
 })
 
