@@ -26,7 +26,7 @@ from moto import mock_aws
 
 from processor import handler
 from shared.idempotency import get_idempotency_config
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import create_idempotency_table, create_pk_sk_table
 
 IDEMPOTENCY = 'processor-replay-idempotency'
 FEEDBACK = 'processor-replay-feedback'
@@ -47,12 +47,11 @@ FIRST_RUN: dict[str, Any] = {
 def stores() -> Iterator[tuple[Any, Any, Any]]:
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
-        resource.create_table(
-            TableName=IDEMPOTENCY, KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
-            AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}], BillingMode='PAY_PER_REQUEST')
+        create_idempotency_table(IDEMPOTENCY, resource.meta.client)
         feedback = create_pk_sk_table(FEEDBACK, resource)
         # The real store, its local cache off, so the replay is read back from DynamoDB as a cold process reads it.
-        layer = DynamoDBPersistenceLayer(table_name=IDEMPOTENCY)
+        # Its region is the tables' own: another test package's conftest may have moved AWS_DEFAULT_REGION.
+        layer = DynamoDBPersistenceLayer(table_name=IDEMPOTENCY, boto3_session=boto3.session.Session(region_name='us-east-1'))
         config = get_idempotency_config(use_local_cache=False)
         yield layer, config, feedback
 
