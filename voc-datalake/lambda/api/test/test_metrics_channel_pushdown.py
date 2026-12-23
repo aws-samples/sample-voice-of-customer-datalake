@@ -25,7 +25,7 @@ from boto3.dynamodb.conditions import Key
 from category_access_fixtures import RESTRICTED_CLAIMS, RESTRICTED_SUB
 from handler_events_fixtures import call_route
 from moto import mock_aws
-from moto_helpers import pk_sk_table
+from moto_helpers import aggregates_with_categories, pk_sk_table
 
 import metrics_handler
 from metrics_handler import lambda_handler
@@ -92,9 +92,7 @@ def world():
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
         stack.enter_context(patch.object(metrics_handler, 'MAX_FEEDBACK_OFFSET', CAP))
-        aggregates = pk_sk_table('channel-aggregates')
-        aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
-                                  'categories': [{'name': name} for name in CATEGORIES]})
+        aggregates = aggregates_with_categories('channel-aggregates', list(CATEGORIES))
         # A restricted viewer who may see one category (and every non-restricted source).
         aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['ksef']})
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))

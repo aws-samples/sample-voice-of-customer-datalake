@@ -32,6 +32,14 @@ def pk_sk_table(name: str, *, gsi1_index: str | None = None) -> Table:
     return create_pk_sk_table(name, index=gsi(gsi1_index, 'gsi1pk', 'gsi1sk'), index_attributes=('gsi1pk', 'gsi1sk'))
 
 
+def aggregates_with_categories(name: str, categories: list[str]) -> Table:
+    """A (pk, sk) aggregates table whose categories config names ``categories``."""
+    aggregates = pk_sk_table(name)
+    aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
+                              'categories': [{'name': category} for category in categories]})
+    return aggregates
+
+
 def conversations_table(name: str) -> Table:
     """A (pk, sk) voc-conversations table with the real ``kind`` / ``updated_at`` index (core-stack.ts)."""
     index = gsi(CONVERSATIONS_BY_KIND_INDEX, 'kind', 'updated_at',
