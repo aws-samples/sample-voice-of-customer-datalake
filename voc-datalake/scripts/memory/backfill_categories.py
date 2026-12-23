@@ -40,9 +40,11 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-# `lambda/`, so the classifier and the key layout are the ones the API uses.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
+# `scripts/`, for `operator_common`, which puts `lambda/` on the path so the classifier and the key
+# layout are the ones the API uses.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from operator_common import stack_output
 from shared import memory_store as store
 from shared.category_gate import CATEGORIES_PK, CATEGORIES_SK
 from shared.logging import logger
@@ -150,14 +152,6 @@ def run(table: Any, categories: list[dict], *, apply: bool, classify: Classifier
     return report
 
 
-def _stack_output(session: Any, stack: str, key: str) -> str:
-    described = session.client('cloudformation').describe_stacks(StackName=stack)['Stacks'][0]
-    values = {o.get('OutputKey'): o.get('OutputValue') for o in described.get('Outputs', [])}
-    if not values.get(key):
-        raise SystemExit(f'{stack} has no {key} output; pass the table name')
-    return str(values[key])
-
-
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command line (``--dry-run`` is the default; ``--apply`` writes)."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n', 1)[0])
@@ -194,8 +188,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.region:
         os.environ['AWS_DEFAULT_REGION'] = args.region
     session = boto3.session.Session(region_name=args.region)
-    memory_name = args.memory_table or _stack_output(session, args.stack, 'MemoryTableName')
-    aggregates_name = args.aggregates_table or _stack_output(session, args.stack, 'AggregatesTableName')
+    memory_name, aggregates_name = args.memory_table, args.aggregates_table
+    if not (memory_name and aggregates_name):
+        cloudformation = session.client('cloudformation')
+        hint = 'pass the table name'
+        memory_name = memory_name or stack_output(cloudformation, args.stack, 'MemoryTableName', hint)
+        aggregates_name = aggregates_name or stack_output(cloudformation, args.stack, 'AggregatesTableName', hint)
     # The model picker (shared/model_config.py) reads its per-surface choice from here, as the Lambdas do.
     os.environ['AGGREGATES_TABLE'] = aggregates_name
     dynamodb = session.resource('dynamodb')

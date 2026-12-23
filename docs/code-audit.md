@@ -359,7 +359,10 @@ Strings that tie a script, a doc or a config to the code they describe, which no
 `bin` declares it. `describe-stacks` answers an unknown key with nothing, so the script falls back or writes an
 empty value and nothing fails. A read is a jq / JMESPath `OutputKey==…` comparison, Python `.get('OutputKey') == '…'`, or a
 literal argument of a helper that compares `OutputKey` to one of its parameters (`cfn_output "$STACK" ApiEndpoint`,
-`_stack_output(cf, stack, 'FeedbackTableName')`). A template-literal id (`` `InboundEmailDkimRecord${n}` ``)
+`_stack_output(cf, stack, 'FeedbackTableName')`). A Python helper is also followed across files: a call through
+`from <module> import <helper>` or `<module>.<helper>(…)` elsewhere reads its literal key argument, so the operator
+scripts' one shared lookup (`voc-datalake/scripts/operator_common.py` `stack_output`) still has each caller's key checked.
+A template-literal id (`` `InboundEmailDkimRecord${n}` ``)
 declares its prefix; `contains("X")` matches any declared key containing X. There is no reverse pass: most outputs
 are for operators reading the console.
 

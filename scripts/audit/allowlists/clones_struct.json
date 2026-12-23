@@ -4,10 +4,10 @@
     {
       "files": [
         "voc-datalake/scripts/mcp_tokens/backfill_creator_index.py",
-        "voc-datalake/scripts/memory/backfill_categories.py",
-        "voc-datalake/scripts/retention/retention_common.py"
+        "voc-datalake/scripts/memory/backfill_categories.py"
       ],
-      "reason": "operator scripts: (1) the CloudFormation output lookups stay in each script because scripts/audit/stack_outputs.py resolves a helper's OutputKey reads only within the file that defines it, so one imported helper would hide every caller's output key from that gate; (2) parse_args declares each script's own flags (env defaults, table names, --dry-run/--apply wording)"
+      "name": "parse_args",
+      "reason": "operator scripts: parse_args declares each script's own flags (env defaults, table names, --dry-run/--apply wording); the CloudFormation output lookups are one helper since scripts/operator_common.py (scripts/audit/stack_outputs.py follows its callers across files)"
     },
     {
       "files": [

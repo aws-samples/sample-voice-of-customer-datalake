@@ -13,8 +13,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-# `lambda/`, so the scripts can import `shared.*` (and `aggregator.*`) after this module.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
+# `scripts/`, for `operator_common`, which puts `lambda/` on the path, so the scripts can import
+# `shared.*` (and `aggregator.*`) after this module.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from operator_common import stack_output
 
 
 def scan_all(table, **kwargs: Any) -> Iterator[dict]:
@@ -46,14 +49,6 @@ def table_parser(description: str) -> argparse.ArgumentParser:
     return parser
 
 
-def _stack_output(cloudformation, stack: str, key: str) -> str:
-    outputs = cloudformation.describe_stacks(StackName=stack)['Stacks'][0].get('Outputs', [])
-    for output in outputs:
-        if output.get('OutputKey') == key:
-            return output['OutputValue']
-    raise SystemExit(f'{stack} has no {key} output; pass the table names explicitly')
-
-
 def resolve_tables(args: argparse.Namespace):
     """A boto3 session for `--region`, with the two table names filled in on `args`."""
     import boto3  # deferred so the scripts import (and their tests run) without AWS config
@@ -61,6 +56,8 @@ def resolve_tables(args: argparse.Namespace):
     session = boto3.session.Session(region_name=args.region)
     if not (args.feedback_table and args.aggregates_table):
         cloudformation = session.client('cloudformation')
-        args.feedback_table = args.feedback_table or _stack_output(cloudformation, args.stack, 'FeedbackTableName')
-        args.aggregates_table = args.aggregates_table or _stack_output(cloudformation, args.stack, 'AggregatesTableName')
+        hint = 'pass the table names explicitly'
+        args.feedback_table = args.feedback_table or stack_output(cloudformation, args.stack, 'FeedbackTableName', hint)
+        args.aggregates_table = args.aggregates_table or stack_output(
+            cloudformation, args.stack, 'AggregatesTableName', hint)
     return session
