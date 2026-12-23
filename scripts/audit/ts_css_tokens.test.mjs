@@ -28,6 +28,8 @@ const CSS = `
 @keyframes pop { from { opacity: 0 } }
 @keyframes never { from { opacity: 0 } }
 .voc .react-flow__node { --xy-node-color: var(--card); }
+.voc .react-flow { color-scheme: inherit; }
+.voc .react-flowchart { color: red; }
 `
 const SOURCE = `
 export const a = <div className="voc card animate-rise hover:text-chart-1/50 uses-keyframes" />
@@ -50,6 +52,7 @@ test('reports dead properties (fixed point through @theme), keyframes and classe
       'css:@keyframes never': 'unused-keyframes',
       'css:--dead-raw': 'unused-property',
       'css:.scrollbar-hide': 'unused-class',
+      'css:.react-flowchart': 'unused-class', // only the library's own root and its __ names are library classes
     })
     // Live: --color-card (@apply), --color-chart-1 (variant + opacity), --animate-rise/rise, --raw-read (var),
     // --chart-2 (`--chart-${n}` family read), .badge-ok (`badge-${t}`), pop (a rule's animation), the library
