@@ -78,8 +78,8 @@ describe('the signing layer (cryptography)', () => {
   });
 
   it('the split libraries are installed by their own layer and no longer by the shared ones', () => {
-    expect(requirements(SIGNING_LAYER_DIR)).toStrictEqual(['cryptography>=50.0.2', 'pypdf==7.1.1']);
-    expect(requirements(EMAIL_INTAKE_LAYER_DIR)).toStrictEqual(['lxml>=6.1.3']);
+    expect(requirements(SIGNING_LAYER_DIR)).toStrictEqual(['cryptography>=51.0.1', 'pypdf==7.4.2']);
+    expect(requirements(EMAIL_INTAKE_LAYER_DIR)).toStrictEqual(['lxml>=6.2.1']);
     expect(requirements('lambda/layers/processing-deps').join(' ')).not.toContain('cryptography');
     expect(requirements('lambda/layers/ingestion-deps').join(' ')).not.toContain('lxml');
   });
