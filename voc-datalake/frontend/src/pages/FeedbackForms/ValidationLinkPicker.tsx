@@ -20,6 +20,7 @@ import { isScorable, SCORABLE_TYPE_META } from '../Prioritization/prioritization
 import type { ProjectDocument } from '../../api/types'
 import type { Project } from '../../api/projectTypes'
 import type { ReactElement } from 'react'
+import type { Translate } from '@/i18n/translate'
 
 /** The link, as the editor holds it. '' on either field means "not set". */
 export interface ValidationLink {
@@ -116,7 +117,7 @@ function storedOptionLabel(
  */
 function documentOptionLabel(
   doc: ProjectDocument,
-  t: (key: string, options?: Record<string, string>) => string,
+  t: Translate,
 ): string {
   const typeMeta = SCORABLE_TYPE_META[doc.document_type]
   const typeLabel = typeMeta ? t(typeMeta.i18nKey) : doc.document_type

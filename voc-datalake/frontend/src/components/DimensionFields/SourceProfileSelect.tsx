@@ -10,6 +10,7 @@ import { MANUAL_IMPORT_SOURCE } from '../../api/sourceProfilesApi'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
 import { useSourceProfiles } from '../../hooks/useDimensions'
 import { sourceLabel } from '../../utils/displayLabels'
+import type { Translate } from '@/i18n/translate'
 
 interface SourceProfileSelectProps {
   value: string
@@ -18,7 +19,7 @@ interface SourceProfileSelectProps {
 }
 
 /** Where the rows go: a Radar source's to the Radar page, a restricted one's to its readers only. */
-function sourceHint(chosen: SourceProfile | undefined, t: (key: string, options?: Record<string, unknown>) => string): string {
+function sourceHint(chosen: SourceProfile | undefined, t: Translate): string {
   if (chosen?.radar_brand !== undefined) return t('sourceRadarHint', { brand: chosen.radar_brand })
   return chosen?.restricted === true ? t('sourceRestrictedHint') : t('sourceHint')
 }

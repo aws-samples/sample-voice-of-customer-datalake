@@ -11,8 +11,8 @@ import type { CreateAppConnectorArgs } from '../scraperSchemas'
 import type { ScraperConfig } from '../../../api/types'
 import type { FieldRow } from './FieldDiff'
 import { Code, Lines, Muted, UrlLine } from './ScraperValues'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const K = 'assistantTools:preview.scraper'
 

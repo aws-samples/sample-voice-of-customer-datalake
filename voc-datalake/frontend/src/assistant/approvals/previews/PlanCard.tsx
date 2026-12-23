@@ -21,11 +21,11 @@ import { planArgRows } from './planRows'
 import type { PlanStep, VocPlan } from '@stream/assistant/plan/schema'
 import type { StepNumberOf } from './planRows'
 import { IconBadge } from '../../../components/IconBadge/IconBadge'
+import type { Translate } from '@/i18n/translate'
 
 const KIND_ICONS = { write: PenLine, wait: Hourglass, think: Brain } as const
 const NEVER_PREAPPROVABLE: ReadonlySet<string> = new Set(NEVER_PREAPPROVABLE_TOOLS)
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /** The step's own label: the tool's card title for a write, the wait kind, or "Analysis". */
 function stepAction(step: PlanStep, t: Translate): string {

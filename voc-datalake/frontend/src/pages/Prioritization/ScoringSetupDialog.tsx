@@ -26,6 +26,7 @@ import { SCORING_TEMPLATE_IDS, TEMPLATE_TEXT, applyTemplate } from './scoringTem
 import type { ScoringTemplateId, TemplateChange } from './scoringTemplates'
 import { SetupSavedBy } from './ScoringSetupView'
 import type { ReactElement } from 'react'
+import type { Translate } from '@/i18n/translate'
 
 const PROBLEM_TEXT: Record<DraftProblem, { readonly messageKey: `prioritization:${string}` }> = {
   missingName: { messageKey: 'prioritization:setup.problems.missingName' },
@@ -255,7 +256,7 @@ export default function ScoringSetupDialog({ onClose, onSaved }: {
 }
 
 /** "Your metrics become … · Archived (scores kept): … · Nothing is saved until you press Save." */
-function templateMessage(change: TemplateChange, t: (key: string, options?: Record<string, unknown>) => string, language: string): string {
+function templateMessage(change: TemplateChange, t: Translate, language: string): string {
   const parts = [
     t('setup.templateBecomes', { metrics: joinNames(change.metrics, language) }),
     change.archived.length > 0 ? t('setup.templateArchives', { metrics: joinNames(change.archived, language) }) : '',

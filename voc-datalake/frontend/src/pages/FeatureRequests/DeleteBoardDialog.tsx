@@ -16,8 +16,8 @@ import { writeErrorText } from './writeErrorText'
 import type { DeleteProgress } from '../../api/boardDeletion'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import type { FeatureRequestsApi } from '../../api/featureRequestsApi'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 function messageFor(board: FeatureBoard, withRequests: boolean, t: Translate): string {
   if (!withRequests) return t('boards.deleteMessage', { name: board.name })

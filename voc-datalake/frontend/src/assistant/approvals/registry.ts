@@ -56,8 +56,8 @@ import type { ComponentType } from 'react'
 import type { z } from 'zod'
 import type { ClientToolName, PageContext } from '@stream/assistant/contract'
 import type { ResultLink, WriteToolDefinition } from '../types'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 interface ToolSpec<A> {
   name: ClientToolName

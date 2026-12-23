@@ -15,6 +15,7 @@ import FeedbackRecordDetails from './FeedbackRecordDetails'
 import { cleanReviewText } from '../../utils/cleanReviewText'
 import { RowAction } from './RowAction'
 import { IconBadge } from '../../components/IconBadge/IconBadge'
+import type { Translate } from '@/i18n/translate'
 
 interface ProcessedFeedbackViewProps {
   /** Already filtered server-side (source, window and search): rendered as given. */
@@ -31,7 +32,7 @@ interface ProcessedFeedbackViewProps {
  * counting) never reads as a total: "100 shown, more available" while more can be
  * loaded, else "95 shown" (it used to say "95 of 95 or more").
  */
-function showingLabel(t: (key: string, options: Record<string, unknown>) => string, data: ProcessedFeedbackData, hasMore: boolean): string {
+function showingLabel(t: Translate, data: ProcessedFeedbackData, hasMore: boolean): string {
   const shown = data.items.length
   if (!data.isLowerBound) return t('feedback.showingRecords', { filtered: shown, total: Math.max(data.total, shown) })
   return hasMore || data.total > shown

@@ -11,8 +11,8 @@ import { isRecord } from '../../../lib/typeGuards'
 import { FREE_PLACEHOLDER, REFERENCE_RE } from '@stream/assistant/plan/schema'
 import { LiteralValue, PlaceholderValue } from './PlanValues'
 import type { FieldRow } from './FieldDiff'
+import type { Translate } from '@/i18n/translate'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /** `[path, value]` for every leaf; objects flatten to dotted paths, arrays stay one leaf. */
 function leaves(value: Record<string, unknown>, prefix = ''): [string, unknown][] {
