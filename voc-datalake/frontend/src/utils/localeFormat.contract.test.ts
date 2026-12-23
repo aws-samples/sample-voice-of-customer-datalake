@@ -12,9 +12,10 @@
  *   for the time zone is fine);
  * - date-fns `format` outside `utils/dateUtils.ts` (its patterns are English month names).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { allSourceFiles } from '@test/appSources'
 
 const SRC = resolve(__dirname, '..')
 
@@ -30,15 +31,6 @@ const RULES: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
   ['Intl format without a locale', /Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules|ListFormat)\(\s*(?:undefined\b|\)(?!\.resolvedOptions\(\)\.timeZone))/u],
   ['date-fns format outside utils/dateUtils', /import\s*\{[^}]*\bformat\b[^}]*\}\s*from\s*['"]date-fns['"]/u],
 ]
-
-/** Every non-test .ts/.tsx file under src, relative to src. */
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return sourceFiles(path)
-    return /\.tsx?$/u.test(name) && !/\.(?:test|spec)\.tsx?$/u.test(name) ? [relative(SRC, path)] : []
-  })
-}
 
 /** `text` without its block comments (plain scanning: no backtracking regex). */
 function withoutBlockComments(text: string): string {
@@ -69,7 +61,7 @@ function violationsOf(file: string): string[] {
     .map(([name]) => `${file}: ${name}`)
 }
 
-const files = sourceFiles(SRC)
+const files = allSourceFiles()
 
 describe('locale-aware formatting contract', () => {
   it('scans the real source tree (anti-vacuous)', () => {

@@ -5,8 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { createQueryWrapper, createTestQueryClient } from '@test/query-client'
 import type { ProjectMembersResponse } from '../../api/projectTypes'
 import { projectKey, projectsKey } from '../../api/projectQueryKeys'
 
@@ -54,10 +53,9 @@ function membersResponse(overrides: Partial<ProjectMembersResponse> = {}): Proje
 const READ_ONLY_ACCESS = { role: 'editor' as const, can_view: true, can_edit: true, can_manage: false }
 
 function renderModal(props: Partial<React.ComponentProps<typeof ProjectSharingModal>> = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
+  // Seeded cache entries have no observers: keep them (no gcTime 0) so the leave test sees them dropped by the code.
+  const queryClient = createTestQueryClient({ gcTime: Infinity })
+  const wrapper = createQueryWrapper(queryClient)
   const onClose = vi.fn()
   const onLeft = vi.fn()
   render(
@@ -245,6 +243,13 @@ describe('ProjectSharingModal', () => {
       return renderModal()
     }
 
+    /** Press "Leave project" on the caller's own row and confirm it in the dialog. */
+    async function leaveAndConfirm(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(await screen.findByRole('button', { name: 'Leave project' }))
+      const confirm = await screen.findByRole('dialog', { name: 'Leave project?' })
+      await user.click(within(confirm).getByRole('button', { name: 'Leave' }))
+    }
+
     it('renders read-only: the note and the visibility as a badge', async () => {
       renderReadOnly()
 
@@ -298,9 +303,7 @@ describe('ProjectSharingModal', () => {
       const { onClose, onLeft } = renderReadOnly({ members: [VIEWER, SELF_EDITOR] })
 
       await screen.findByText('(you)')
-      await user.click(screen.getByRole('button', { name: 'Leave project' }))
-      const confirm = await screen.findByRole('dialog', { name: 'Leave project?' })
-      await user.click(within(confirm).getByRole('button', { name: 'Leave' }))
+      await leaveAndConfirm(user)
 
       await waitFor(() => expect(mockRemoveMember).toHaveBeenCalledWith('proj_1', 'sub-me'))
       await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1))
@@ -326,9 +329,7 @@ describe('ProjectSharingModal', () => {
       queryClient.setQueryData(projectKey('proj_1'), { project: { project_id: 'proj_1' } })
       queryClient.setQueryData(projectsKey(), { projects: [] })
 
-      await user.click(await screen.findByRole('button', { name: 'Leave project' }))
-      const confirm = await screen.findByRole('dialog', { name: 'Leave project?' })
-      await user.click(within(confirm).getByRole('button', { name: 'Leave' }))
+      await leaveAndConfirm(user)
 
       await waitFor(() => expect(cachedAtLeave).toHaveLength(1))
       expect(cachedAtLeave[0]).toBeUndefined()

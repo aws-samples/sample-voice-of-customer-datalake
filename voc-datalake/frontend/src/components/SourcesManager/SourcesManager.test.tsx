@@ -133,10 +133,16 @@ describe('SourcesManager', () => {
 })
 
 describe('ErasurePanel', () => {
-  it('asks first, sends the value and the legal basis once, clears them and lists the job by hash', async () => {
+  /** Mount the sources manager and find its erasure panel. */
+  const openErasurePanel = async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<SourcesManager />)
     const panel = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    return { user, panel }
+  }
+
+  it('asks first, sends the value and the legal basis once, clears them and lists the job by hash', async () => {
+    const { user, panel } = await openErasurePanel()
     await user.selectOptions(within(panel).getByLabelText('Match on'), 'email')
     await user.type(within(panel).getByLabelText('Value'), 'ana@example.com')
     await user.selectOptions(within(panel).getByLabelText('Within source'), 'support_tickets')
@@ -154,9 +160,7 @@ describe('ErasurePanel', () => {
   })
 
   it('keeps Erase off until a legal basis is given', async () => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<SourcesManager />)
-    const panel = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    const { user, panel } = await openErasurePanel()
     await user.type(within(panel).getByLabelText('Value'), 'Jordan P.')
     expect(within(panel).getByRole('button', { name: 'Erase' })).toBeDisabled()
     await user.type(within(panel).getByLabelText('Legal basis'), 'GDPR art. 17 request #9')
@@ -173,9 +177,7 @@ describe('ErasurePanel', () => {
   })
 
   it.each(['source_id', 'csv_row_id'])('needs a source before a %s erasure can start', async (field) => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<SourcesManager />)
-    const panel = await screen.findByRole('region', { name: "Erase one person's feedback" })
+    const { user, panel } = await openErasurePanel()
     await user.selectOptions(within(panel).getByLabelText('Match on'), field)
     await user.type(within(panel).getByLabelText('Value'), 'row-7')
     await user.type(within(panel).getByLabelText('Legal basis'), 'GDPR art. 17 request #7')

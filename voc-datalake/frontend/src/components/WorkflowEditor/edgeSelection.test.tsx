@@ -43,6 +43,11 @@ function lastProps(): ProbeProps {
   return probe.last
 }
 
+/** Report a (de)selection of arrow `id` from React Flow, as a click on it does. */
+function selectArrow(id: string, selected: boolean) {
+  act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id, selected })))
+}
+
 /** What React Flow 13 hands `onEdgesChange`: one changeset per batch, not an array. */
 const edgeChanges = (...changes: EdgeChange[]): EdgeChangeset => new EdgeChangeset(changes)
 
@@ -82,19 +87,19 @@ describe('WorkflowCanvas — arrow selection', () => {
     const onChange = vi.fn()
     render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
     expect(edgeById('e1')?.selected).toBe(false)
-    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
+    selectArrow('e1', true)
     // The controlled edge now carries `selected`, which is what React Flow's selection
     // handler, the side panel (via onSelectionChange) and the Delete key all read.
     expect(edgeById('e1')?.selected).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
-    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: false })))
+    selectArrow('e1', false)
     expect(edgeById('e1')?.selected).toBe(false)
   })
 
   it('applies a Delete of the selected arrow to the definition', () => {
     const onChange = vi.fn()
     render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
-    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
+    selectArrow('e1', true)
     act(() => lastProps().onEdgesChange(edgeChanges({ type: 'remove', id: 'e1' })))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ edges: [] }))
   })
@@ -110,7 +115,7 @@ describe('WorkflowCanvas — arrow selection', () => {
 
   it('never selects an arrow on the read-only run graph', () => {
     render(<WorkflowCanvas definition={DEFINITION} readOnly />)
-    act(() => lastProps().onEdgesChange(edgeChanges({ type: 'select', id: 'e1', selected: true })))
+    selectArrow('e1', true)
     expect(edgeById('e1')?.selected).toBe(false)
   })
 })

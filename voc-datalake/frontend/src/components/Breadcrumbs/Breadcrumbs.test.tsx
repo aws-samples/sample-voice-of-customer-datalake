@@ -41,6 +41,13 @@ function renderWithRouter(
   )
 }
 
+/** The project page's route, with the project's name already in the cache (plus `detail` fields). */
+function renderNamedProject(detail: Record<string, unknown> = {}) {
+  return renderWithRouter([`/projects/${PROJECT_ID}`], (client) => {
+    client.setQueryData(['project', PROJECT_ID], { project: { project_id: PROJECT_ID, name: PROJECT_NAME }, ...detail })
+  })
+}
+
 describe('Breadcrumbs', () => {
   describe('visibility', () => {
     it('returns null on home page', () => {
@@ -123,13 +130,7 @@ describe('Breadcrumbs', () => {
     })
 
     it("shows the project's name once the page has loaded it", () => {
-      renderWithRouter([`/projects/${PROJECT_ID}`], (client) => {
-        client.setQueryData(['project', PROJECT_ID], {
-          project: { project_id: PROJECT_ID, name: PROJECT_NAME },
-          personas: [],
-          documents: [],
-        })
-      })
+      renderNamedProject({ personas: [], documents: [] })
       expect(screen.getByText(PROJECT_NAME)).toBeInTheDocument()
       expect(screen.queryByText(PROJECT_ID)).not.toBeInTheDocument()
     })
@@ -358,11 +359,7 @@ describe('Breadcrumbs', () => {
     })
 
     it('leaves a record name untranslated, since it is data and not a label', () => {
-      renderWithRouter([`/projects/${PROJECT_ID}`], (client) => {
-        client.setQueryData(['project', PROJECT_ID], {
-          project: { project_id: PROJECT_ID, name: PROJECT_NAME },
-        })
-      })
+      renderNamedProject()
       expect(screen.getByText(PROJECT_NAME)).toBeInTheDocument()
     })
   })

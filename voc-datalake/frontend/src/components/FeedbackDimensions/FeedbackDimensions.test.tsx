@@ -84,11 +84,17 @@ describe('FeedbackDimensionChips', () => {
   })
 })
 
+/** Mount the control for `feedback` and open its editor. */
+async function openEditor() {
+  const user = userEvent.setup()
+  renderWithQueryClient(<DimensionsEditControl feedback={feedback} />)
+  await user.click(await screen.findByRole('button', { name: 'Edit tags & dimensions' }))
+  return user
+}
+
 describe('DimensionsEditControl', () => {
   it('saves a changed parent, clearing the child that no longer fits', async () => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<DimensionsEditControl feedback={feedback} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit tags & dimensions' }))
+    const user = await openEditor()
     await user.selectOptions(await screen.findByLabelText('Product'), 'web_shop')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/feedback/f1/dimensions', {
@@ -101,9 +107,7 @@ describe('DimensionsEditControl', () => {
       'GET /settings/dimensions': () => dimensionsWire,
       'PUT /feedback/f1/dimensions': () => { throw new ApiError(409, 'changed') },
     })
-    const user = userEvent.setup()
-    renderWithQueryClient(<DimensionsEditControl feedback={feedback} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit tags & dimensions' }))
+    const user = await openEditor()
     await user.selectOptions(await screen.findByLabelText('User type'), 'partner')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Someone changed this review at the same time')
@@ -121,9 +125,7 @@ describe('the edit trigger says what it edits, and the editor behaves like a dia
   })
 
   it('moves focus in, cancels on Escape and gives focus back to the trigger', async () => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<DimensionsEditControl feedback={feedback} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit tags & dimensions' }))
+    const user = await openEditor()
     await waitFor(() => expect(screen.getAllByRole('combobox').at(0)).toHaveFocus())
 
     await user.keyboard('{Escape}')

@@ -94,6 +94,21 @@ describe('PasskeyPrompt', () => {
 })
 
 describe('Account PasskeySection', () => {
+  /** One stored passkey; mount the section and return the user. */
+  const renderWithStoredPasskey = () => {
+    mockList.mockResolvedValue([{ id: 'c1', name: 'iCloud Keychain', createdAt: new Date('2026-10-01T10:00:00Z') }])
+    const user = userEvent.setup()
+    renderWithQueryClient(<PasskeySection />)
+    return user
+  }
+  const pressAddPasskey = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Add a passkey' }))
+    return screen.findByRole('status')
+  }
+  const removeStoredPasskey = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Remove iCloud Keychain' }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+  }
   it('is absent when passkeys cannot be used here', () => {
     mockCanUse.mockReturnValue(false)
     renderWithQueryClient(<PasskeySection />)
@@ -103,8 +118,7 @@ describe('Account PasskeySection', () => {
   it('adds a passkey and says so', async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<PasskeySection />)
-    await user.click(screen.getByRole('button', { name: 'Add a passkey' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/Passkey added/)
+    expect(await pressAddPasskey(user)).toHaveTextContent(/Passkey added/)
   })
 
   it('says when the account has no passkey yet', async () => {
@@ -113,11 +127,8 @@ describe('Account PasskeySection', () => {
   })
 
   it('lists the passkeys and removes one after a confirmation', async () => {
-    mockList.mockResolvedValue([{ id: 'c1', name: 'iCloud Keychain', createdAt: new Date('2026-10-01T10:00:00Z') }])
-    const user = userEvent.setup()
-    renderWithQueryClient(<PasskeySection />)
-    await user.click(await screen.findByRole('button', { name: 'Remove iCloud Keychain' }))
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    const user = renderWithStoredPasskey()
+    await removeStoredPasskey(user)
     await waitFor(() => expect(mockRemove).toHaveBeenCalledExactlyOnceWith('c1'))
   })
 
@@ -130,13 +141,9 @@ describe('Account PasskeySection', () => {
   })
 
   it('drops the "added" line once a passkey is removed', async () => {
-    mockList.mockResolvedValue([{ id: 'c1', name: 'iCloud Keychain', createdAt: new Date('2026-10-01T10:00:00Z') }])
-    const user = userEvent.setup()
-    renderWithQueryClient(<PasskeySection />)
-    await user.click(screen.getByRole('button', { name: 'Add a passkey' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/Passkey added/)
-    await user.click(await screen.findByRole('button', { name: 'Remove iCloud Keychain' }))
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    const user = renderWithStoredPasskey()
+    expect(await pressAddPasskey(user)).toHaveTextContent(/Passkey added/)
+    await removeStoredPasskey(user)
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 })

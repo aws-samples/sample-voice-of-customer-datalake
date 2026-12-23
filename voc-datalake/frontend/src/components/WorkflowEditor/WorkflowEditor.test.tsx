@@ -12,7 +12,7 @@ import { resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } fro
 import { fileInput, jsonFile, wfEdge, withPrdStep, workflowView } from '@test/workflowFixtures'
 import { WORKFLOW_SCHEMA_VERSION } from '@stream/assistant/tools/agent-limits'
 import { workflowDefinitionSchema } from '../../api/workflowsApi'
-import { emptyDefinition } from './model-fixtures'
+import { END_NODE, START_NODE, emptyDefinition } from './model-fixtures'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
 
@@ -46,6 +46,19 @@ async function importDraft(container: HTMLElement, definition: unknown) {
   await screen.findByText('Unsaved changes')
 }
 
+/** Import `definition` as the draft and press Save. */
+async function saveDraft(container: HTMLElement, definition: unknown) {
+  await importDraft(container, definition)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+/** Mount the editor and save the EDITED definition over the stored one; returns the editor's container. */
+async function renderAndSaveEdited() {
+  const { container } = await renderEditor()
+  await saveDraft(container, EDITED)
+  return container
+}
+
 stubResizeObserverForSuite()
 
 beforeEach(() => {
@@ -67,22 +80,17 @@ describe('WorkflowEditor — Save', () => {
       return stored.current
     })
     route(baseRoutes({ 'GET /workflows/wf_1': () => stored.current, 'PUT /workflows/wf_1': save }))
-    const { container } = await renderEditor()
-    await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const container = await renderAndSaveEdited()
     await waitFor(() => expect(save).toHaveBeenCalledWith({ definition: EDITED, expected_revision: 3 }))
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument())
     // The editor now holds revision 4: the next save expects it.
-    await importDraft(container, STORED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await saveDraft(container, STORED)
     await waitFor(() => expect(save).toHaveBeenLastCalledWith({ definition: STORED, expected_revision: 4 }))
   })
 
   it('shows the conflict state on 409 and keeps the draft', async () => {
     route(baseRoutes({ 'PUT /workflows/wf_1': () => { throw new Error('API Error: 409') } }))
-    const { container } = await renderEditor()
-    await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await renderAndSaveEdited()
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Someone saved a newer revision meanwhile.')
     expect(screen.queryByText("The workflow couldn't be saved.")).not.toBeInTheDocument()
@@ -93,24 +101,19 @@ describe('WorkflowEditor — Save', () => {
     const get = vi.fn((_body: unknown) => view(3, STORED))
     const save = vi.fn((_body: unknown): unknown => { throw new Error('API Error: 409') })
     route(baseRoutes({ 'GET /workflows/wf_1': get, 'PUT /workflows/wf_1': save }))
-    const { container } = await renderEditor()
-    await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const container = await renderAndSaveEdited()
     get.mockImplementation(() => view(5, STORED))
     await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Load the latest' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     // The editor now holds revision 5: the next save expects it.
     save.mockImplementation(() => view(6, EDITED))
-    await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await saveDraft(container, EDITED)
     await waitFor(() => expect(save).toHaveBeenLastCalledWith({ definition: EDITED, expected_revision: 5 }))
   })
 
   it('reports any other failure as a save failure', async () => {
     route(baseRoutes({ 'PUT /workflows/wf_1': () => { throw new Error('API Error: 500') } }))
-    const { container } = await renderEditor()
-    await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await renderAndSaveEdited()
     expect(await screen.findByText("The workflow couldn't be saved.")).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -214,10 +217,10 @@ const LOOPED: WorkflowDefinition = {
   schema: WORKFLOW_SCHEMA_VERSION,
   name: 'Looped',
   nodes: [
-    { id: 'start', type: 'start', position: { x: 0, y: 0 }, data: { title: 'Start', params: {} } },
+    structuredClone(START_NODE),
     { id: 'review', type: 'persona_review', position: { x: 0, y: 140 }, data: { title: 'Review', role: 'persona', params: { target: 'prfaq' } } },
     { id: 'revise', type: 'revise_document', position: { x: 280, y: 140 }, data: { title: 'Revise', role: 'worker', params: { target: 'prfaq' } } },
-    { id: 'end', type: 'end', position: { x: 0, y: 280 }, data: { title: 'Done', params: { status: 'completed' } } },
+    structuredClone(END_NODE),
   ],
   edges: [
     wfEdge('e1', 'start', 'review'),

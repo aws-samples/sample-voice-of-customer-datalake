@@ -31,6 +31,13 @@ function renderEditor() {
 
 const guardDialog = () => screen.getByRole('dialog', { name: 'Unsaved changes' })
 
+/** Change the name, press Close, then answer the guard's question with `choice`. */
+async function editCloseAndPick(user: ReturnType<typeof userEvent.setup>, choice: 'Save' | 'Discard') {
+  await user.type(screen.getByLabelText('Name'), 'ia')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  await user.click(within(guardDialog()).getByRole('button', { name: choice }))
+}
+
 describe('useSnapshotGuard', () => {
   it('closes at once while the value is the one it opened with', async () => {
     const { user, onClose } = renderEditor()
@@ -41,9 +48,7 @@ describe('useSnapshotGuard', () => {
 
   it('asks first once the value changed, and Save saves it before closing', async () => {
     const { user, onSave, onClose } = renderEditor()
-    await user.type(screen.getByLabelText('Name'), 'ia')
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    await user.click(within(guardDialog()).getByRole('button', { name: 'Save' }))
+    await editCloseAndPick(user, 'Save')
     await waitFor(() => { expect(onClose).toHaveBeenCalledWith() })
     expect(onSave).toHaveBeenCalledWith('Anaia')
   })
@@ -51,18 +56,14 @@ describe('useSnapshotGuard', () => {
   it('stays open when the save fails, saying so', async () => {
     const { user, onSave, onClose } = renderEditor()
     onSave.mockRejectedValue(new Error('Network down'))
-    await user.type(screen.getByLabelText('Name'), 'ia')
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    await user.click(within(guardDialog()).getByRole('button', { name: 'Save' }))
+    await editCloseAndPick(user, 'Save')
     expect(await within(guardDialog()).findByRole('alert')).toHaveTextContent('Could not save. Your changes are still here; try again or cancel.')
     expect(onClose).not.toHaveBeenCalledWith()
   })
 
   it('Discard closes without saving', async () => {
     const { user, onSave, onClose } = renderEditor()
-    await user.type(screen.getByLabelText('Name'), 'ia')
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    await user.click(within(guardDialog()).getByRole('button', { name: 'Discard' }))
+    await editCloseAndPick(user, 'Discard')
     expect(onClose).toHaveBeenCalledWith()
     expect(onSave).not.toHaveBeenCalledWith(expect.anything())
   })
