@@ -19,6 +19,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 
+from shared.test.ast_calls import named_calls
+
 # lambda/shared/test/ -> voc-datalake/lambda/
 LAMBDA_ROOT = Path(__file__).resolve().parents[2]
 
@@ -85,11 +87,7 @@ class TestEveryRawBedrockCallCarriesThePolicy:
 
         # Mark every node inside a bedrock_call_with_retry(...) call, at any depth:
         # the real call sites pass a lambda, so the client call is a grandchild.
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            name = func.id if isinstance(func, ast.Name) else getattr(func, 'attr', None)
+        for name, node in named_calls(tree):
             if name == 'bedrock_call_with_retry':
                 guarded.update(id(child) for child in ast.walk(node))
 

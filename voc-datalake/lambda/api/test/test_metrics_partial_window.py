@@ -106,6 +106,13 @@ def _get(event_factory, context, path: str, params: dict) -> dict:
     return body
 
 
+def _empty_widest_category_scan(fb, api_gateway_event, lambda_context) -> dict:
+    """`/metrics/categories` over the widest window of one source (a scan path) with no items stored."""
+    fb.query.return_value = {'Items': [], 'ScannedCount': 0}
+    return _get(api_gateway_event, lambda_context, '/metrics/categories',
+                {'days': str(MAX_FEEDBACK_WINDOW_DAYS), 'source': 'webscraper'})
+
+
 def _aggregate_page(truncated: bool) -> dict:
     """One page of aggregate rows, optionally with a cursor still open.
 
@@ -425,9 +432,7 @@ class TestAllTimeWindowsResolveThroughTheWatermark:
     ):
         """A scan path walks the history, not 9,999 empty day partitions."""
         agg.get_item.return_value = self._watermark(days_ago=4)
-        fb.query.return_value = {'Items': [], 'ScannedCount': 0}
-        body = _get(api_gateway_event, lambda_context, '/metrics/categories',
-                    {'days': str(MAX_FEEDBACK_WINDOW_DAYS), 'source': 'webscraper'})
+        body = _empty_widest_category_scan(fb, api_gateway_event, lambda_context)
 
         assert body['period_days'] == 5
         assert fb.query.call_count == 5
@@ -537,9 +542,7 @@ class TestScanPathIsUnchanged:
     def test_a_complete_scan_of_the_widest_window_is_complete(
         self, fb, api_gateway_event, lambda_context
     ):
-        fb.query.return_value = {'Items': [], 'ScannedCount': 0}
-        body = _get(api_gateway_event, lambda_context, '/metrics/categories',
-                    {'days': str(MAX_FEEDBACK_WINDOW_DAYS), 'source': 'webscraper'})
+        body = _empty_widest_category_scan(fb, api_gateway_event, lambda_context)
 
         assert body['is_partial'] is False
 

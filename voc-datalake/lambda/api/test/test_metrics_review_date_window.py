@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import ExitStack
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
@@ -25,6 +25,7 @@ from moto_helpers import pk_sk_table
 from metrics_handler import lambda_handler
 from shared.api import clear_categories_cache, requested_window_cutoff
 from shared.earliest_date import EARLIEST_DATE_KEY
+from shared.test.clock import days_ago_utc
 
 # Two reviews written 200 days ago, one written 10 days ago, one written today:
 # every one of them imported today (the watermark says the history starts today).
@@ -34,16 +35,12 @@ FRESH_ID = 'fresh'
 ALL_IDS = OLD_IDS | {RECENT_ID, FRESH_ID}
 
 
-def _day(offset: int) -> str:
-    return (datetime.now(UTC) - timedelta(days=offset)).strftime('%Y-%m-%d')
-
-
 def _review(fid: str, n: int, *, imported: int, written: int, **fields: Any) -> dict[str, Any]:
-    day = _day(imported)
+    day = days_ago_utc(imported)
     return {
         'pk': 'SOURCE#web', 'sk': f'FEEDBACK#{fid}', 'feedback_id': fid,
         'gsi1pk': f'DATE#{day}', 'gsi1sk': f'{day}T00:00:{n:02d}.000000', 'date': day,
-        'source_platform': 'web', 'source_created_at': f'{_day(written)}T08:00:00Z',
+        'source_platform': 'web', 'source_created_at': f'{days_ago_utc(written)}T08:00:00Z',
         'sentiment_label': 'negative', 'sentiment_score': Decimal('-0.5'), 'urgency': 'low',
         'category': 'delivery', 'subcategory': 'shipping', 'problem_summary': f'Problem {fid}',
         'original_text': f'text {fid}', **fields,
@@ -83,7 +80,7 @@ def tables() -> Iterator[tuple[Any, Any]]:
 @pytest.fixture
 def imported_today(tables) -> None:
     """The live shape: every review imported today, the watermark today."""
-    _seed(*tables, earliest=_day(0))
+    _seed(*tables, earliest=days_ago_utc(0))
 
 
 def _get(event, context, path: str, **params: str) -> dict:
@@ -184,13 +181,13 @@ class TestSummary:
         body = _get(api_gateway_event, lambda_context, '/metrics/summary', days=days, date_basis='review')
         assert body['total_feedback'] == 4
         # Bucketed by REVIEW date: the 200-day-old pair is its own day.
-        assert {t['date']: t['count'] for t in body['daily_totals']} == {_day(0): 1, _day(10): 1, _day(200): 2}
+        assert {t['date']: t['count'] for t in body['daily_totals']} == {days_ago_utc(0): 1, days_ago_utc(10): 1, days_ago_utc(200): 2}
         assert body['urgent_count'] == 1
 
     def test_thirty_days_totals_the_recent_reviews_only(self, api_gateway_event, lambda_context):
         body = _get(api_gateway_event, lambda_context, '/metrics/summary', days='30', date_basis='review')
         assert body['total_feedback'] == 2
-        assert {t['date'] for t in body['daily_totals']} == {_day(0), _day(10)}
+        assert {t['date'] for t in body['daily_totals']} == {days_ago_utc(0), days_ago_utc(10)}
 
     def test_period_days_is_the_clamped_walk(self, api_gateway_event, lambda_context):
         body = _get(api_gateway_event, lambda_context, '/metrics/summary', days='365', date_basis='review')
@@ -239,6 +236,6 @@ def test_without_a_watermark_all_time_still_keeps_old_reviews(tables, api_gatewa
 
 def test_a_long_history_gives_the_same_answer(tables, api_gateway_event, lambda_context):
     # The watermark 400 days back: nothing is clamped, the requested cutoff is the walk's.
-    _seed(*tables, earliest=_day(400))
+    _seed(*tables, earliest=days_ago_utc(400))
     assert _problem_ids(api_gateway_event, lambda_context, days='365', date_basis='review') == ALL_IDS
     assert _problem_ids(api_gateway_event, lambda_context, days='30', date_basis='review') == {RECENT_ID, FRESH_ID}

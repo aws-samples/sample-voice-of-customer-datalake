@@ -20,11 +20,8 @@ numbers must be allowed to differ from each other while each stays pinned across
 the language boundary. Hence a second lockstep test rather than an extra assertion
 in the research one.
 
-Both literals are read as SOURCE TEXT rather than imported, so the assertion cannot
-be satisfied by whatever either module resolves at import time, and it needs neither
-the AWS-shaped Python import graph nor a bundler.
-
-Pattern follows test_research_selection_bound_lockstep.py (same directory).
+Pattern (both literals read as source text) follows
+test_research_selection_bound_lockstep.py (same directory), which says why.
 """
 from lockstep_fixtures import read_source, single_int
 

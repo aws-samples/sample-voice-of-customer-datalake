@@ -60,6 +60,8 @@ import ast
 import re
 from pathlib import Path
 
+from shared.test.ast_calls import named_calls
+
 PYTHON_READER_SOURCE = 'lambda/shared/api.py'
 # The writer (PUT /settings/categories in settings_handler.py) imports the key from here.
 PYTHON_WRITER_SOURCE = 'lambda/shared/category_gate.py'
@@ -265,11 +267,7 @@ def _aggregator_counter_writes() -> list[tuple[str, str]]:
     tree = ast.parse(_read(AGGREGATOR_SOURCE))
     parameters = _aggregator_counter_parameters(tree)
     writes: list[tuple[str, str]] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        name = func.id if isinstance(func, ast.Name) else getattr(func, 'attr', '')
+    for name, node in named_calls(tree):
         if name not in AGGREGATOR_COUNTER_WRITERS:
             continue
         # Keyword lookups use the writer's OWN parameter names, so a rename cannot

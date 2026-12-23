@@ -52,13 +52,13 @@ def _stored_sort_keys(table, *, partition: str | None = None) -> list[str]:
     ]
 
 
-def _composed_row(lambda_context):
-    """Fresh tables holding `_seeded_project` and one row composed on `d1`, through
+def _composed_row(lambda_context, document_ids: tuple[str, ...] = ('d1',)):
+    """Fresh tables holding `_seeded_project` and one row composed on `document_ids`, through
     the real compose route: `(aggregates, projects, row_id)`."""
     aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
     _, created = _call(aggregates, projects, lambda_context, 'POST',
                        '/projects/prioritization/rows/compose',
-                       {'project_id': 'p1', 'document_ids': ['d1']})
+                       {'project_id': 'p1', 'document_ids': list(document_ids)})
     return aggregates, projects, created['row']['row_id']
 
 class _RacingTable:
@@ -178,11 +178,7 @@ class TestTheRowLifecycleAgainstARealTable:
         issued on `table.meta.client`. A request built for the low-level client with
         resource-shaped values would fail here with `ParamValidationError` before any
         condition was evaluated."""
-        aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
-        _, created = _call(aggregates, projects, lambda_context, 'POST',
-                           '/projects/prioritization/rows/compose',
-                           {'project_id': 'p1', 'document_ids': ['d1', 'd2']})
-        row_id = created['row']['row_id']
+        aggregates, projects, row_id = _composed_row(lambda_context, ('d1', 'd2'))
 
         status, body = _call(aggregates, projects, lambda_context, 'PATCH',
                              '/projects/prioritization',
@@ -208,11 +204,7 @@ class TestTheRowLifecycleAgainstARealTable:
         """
         from shared.project_writes import VERIFICATION_FIXTURE_ATTRIBUTE
 
-        aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
-        _, created = _call(aggregates, projects, lambda_context, 'POST',
-                           '/projects/prioritization/rows/compose',
-                           {'project_id': 'p1', 'document_ids': ['d1']})
-        real_row_id = created['row']['row_id']
+        aggregates, projects, real_row_id = _composed_row(lambda_context)
         # Exactly what verification_fixture_provider._records writes, minus the
         # fields this read does not look at.
         aggregates.put_item(Item={

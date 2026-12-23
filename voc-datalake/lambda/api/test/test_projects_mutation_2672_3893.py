@@ -36,6 +36,7 @@ that a copy is idempotent and that every sharing route is gated, but a mutation 
 """
 import hashlib
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, call, patch
 
@@ -1250,14 +1251,22 @@ class TestMemberAddRefusal:
         assert str(exc.value) == f'A project can have at most {CAP} members'
 
 
+@contextmanager
+def _members_meta_env(name: str, attribute: str, value: object) -> Iterator[dict[str, MagicMock]]:
+    """A members write over the MEMBERS_META project: its read, ``attribute`` (answering ``value``, yielded as
+    ``name``), the members-map backfill and the guarded update all patched."""
+    with patch.object(projects, 'read_project_meta', return_value=dict(MEMBERS_META)) as read, \
+            patch.object(projects, attribute, return_value=value) as looked_up, \
+            patch.object(projects, '_ensure_members_map') as ensure, \
+            patch.object(projects, '_guarded_meta_update') as update:
+        yield {'read': read, name: looked_up, 'ensure': ensure, 'update': update}
+
+
 class TestAddProjectMember:
     @pytest.fixture
     def env(self) -> Iterator[dict[str, MagicMock]]:
-        with patch.object(projects, 'read_project_meta', return_value=dict(MEMBERS_META)) as read, \
-                patch.object(projects, '_resolve_user', return_value=_resolved('new-sub')) as resolve, \
-                patch.object(projects, '_ensure_members_map') as ensure, \
-                patch.object(projects, '_guarded_meta_update') as update:
-            yield {'read': read, 'resolve': resolve, 'ensure': ensure, 'update': update}
+        with _members_meta_env('resolve', '_resolve_user', _resolved('new-sub')) as env:
+            yield env
 
     @pytest.mark.parametrize('body', [None, 'x', []])
     def test_a_non_object_body_is_refused(self, body):
@@ -1490,11 +1499,8 @@ class TestOwnerTransferUpdate:
 class TestTransferProjectOwner:
     @pytest.fixture
     def env(self) -> Iterator[dict[str, MagicMock]]:
-        with patch.object(projects, 'read_project_meta', return_value=dict(MEMBERS_META)) as read, \
-                patch.object(projects, '_new_owner_identity', return_value=dict(NEW_OWNER)) as identity, \
-                patch.object(projects, '_ensure_members_map') as ensure, \
-                patch.object(projects, '_guarded_meta_update') as update:
-            yield {'read': read, 'identity': identity, 'ensure': ensure, 'update': update}
+        with _members_meta_env('identity', '_new_owner_identity', dict(NEW_OWNER)) as env:
+            yield env
 
     @pytest.mark.parametrize('body', [None, 'x'])
     def test_a_non_object_body_is_refused(self, body):
