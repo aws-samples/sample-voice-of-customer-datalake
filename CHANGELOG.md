@@ -17,6 +17,62 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.04] - 2026-12-23
+
+Every dependency at its newest release (TypeScript excepted, below), with the open Dependabot alerts closed, and the
+credit for the 7.09.01 fix.
+
+### Changed
+
+- **Credit for the 7.09.01 aggregator fix:** the report and patch behind it (#600, PR #597) are by
+  @sharmashataksh-source. 7.09.01 named them only as "a user's report and patch".
+- **i18n authoring tool:** `i18next-parser` is deprecated upstream, so `npm run i18n:extract` and
+  `npm run i18n:validate` now run `i18next-cli` 1.99.2 (`voc-datalake/frontend/i18next.config.js` replaces
+  `i18next-parser.config.js`). It has the same locales, input, output path, separators and sort order, keeps removed
+  keys, and reads no keys from comments. The read-only gate `npm run check:i18n` is unchanged. Like the old parser,
+  extraction rewrites the locale files, so review its diff.
+- **Frontend majors:** `i18next` 27.2.16 and `react-i18next` 18.0.4. No setting changed, because the app already
+  sets `fallbackLng: 'en'` and `supportedLngs`. One difference: an empty translation now shows the English text
+  instead of a blank, and no shipped locale has one. `@xyflow/react` 13.1.0 for the workflow canvas, with the same
+  fit margin (`'6.5%'`, v13 reads a number as pixels), selected arrows kept under the steps, and the canvas
+  following the app theme rather than the OS colour scheme. Tests: `jsdom` 31.3.0 and `@testing-library/jest-dom`
+  8.0.0.
+- **Lint:** `eslint-plugin-unicorn` 81.0.2 in the CDK app, the frontend and the stream Lambda. It needed no config
+  or code change. `typescript-eslint` 8.77's `prefer-optional-chain` rewrote four conditions in the frontend, with
+  the same behaviour.
+- **CDK:** `aws-cdk-lib` 2.279.0 and the `aws-cdk` CLI 2.1152.0.
+- **Every npm package at its latest minor and patch** in the six lockfiles, including transitive packages
+  (`npm update`). Among them: the stream Lambda's AWS SDK clients 3.1196.0 (`@aws-sdk/client-lambda` included),
+  ESLint 10.17, knip 6.57, Stryker 10.2, Vite 8.4.5, Playwright 1.66.1 and lucide-react 1.96.
+- **Python:** `aws-lambda-powertools` 3.42.2 (the ingestion-deps and processing-deps layers and
+  `requirements-dev.txt`). `cryptography` floor 51.0.1 in the signing layer, which has ARM64 wheels for CPython
+  3.15. `lxml` floor 6.2.1 in the email-intake layer. `google-play-scraper` floor 1.4.0 in the ingestion layer.
+  Dev tools: `ruff` 0.17.8, `mutmut` 3.10.0, `pytest-xdist` 3.9.0, and the `boto3` / `boto3-stubs` 1.45.7 and
+  `moto` 5.2.7 floors.
+- **GitHub Actions:** `actions/setup-node` 7.2.0 and `zizmor` 1.33.1 (version and digest in `quality-gates.yml`,
+  and the local pin in `scripts/actions-lint.sh`).
+- **Not upgraded:** TypeScript stays at 6.0.3. TypeScript 7 drops the compiler API that `typescript-eslint` uses,
+  and `typescript-eslint` 8.77 supports only `<6.1`.
+
+### Security
+
+- `pypdf` 7.1.1 → 7.4.2 in the signing layer, the Documents Library's PDF reader. It closes GHSA alert #236 (high:
+  memory use from crafted CMap entries) and adds the later limits on `/ToUnicode` CMaps, ASCII85, embedded files,
+  indexed colour tables and named destinations. It is still pinned exactly.
+- The frontend's dev tree has no npm audit finding left. Removing `i18next-parser` removes `cheerio` and with it
+  `domutils`, `css-what`, `css-select`, `htmlparser2` and `parse5` (alerts #234, #238, #241, #242, and the newer `parse5` and `domutils` advisories `npm audit` reported). The three npm `overrides` that existed only for that parser (`i18next-parser` → app `i18next`, and
+  `quick-temp` / `broccoli-plugin` → rimraf 6) are gone. `scripts/dependency-overrides.test.mjs` now fails if any
+  of those packages is installed again, and checks that `i18next-cli` uses the app's `i18next`.
+- `aws-cdk-lib` 2.279.0 bundles `minimatch` 11.0.12, which closes alert #232 (GHSA-3924-r96c-gp9w, low).
+
+### Upgrade notes
+
+- Run `npm ci` in each package directory. In `voc-datalake/`, refresh the venv with
+  `pip install -r requirements-dev.txt` plus the four `lambda/layers/*/requirements.txt`. The layers' new pins are
+  built by the next `cdk deploy` (`scripts/build-layers.sh`).
+- The template hashes of VocApiStack and VocProcessingStack in `lib/test-support/baseline.json` move, because of
+  the version bump and the stream Lambda's lockfile. Every resource name is unchanged, so nothing is replaced.
+
 ## [7.09.03] - 2026-12-16
 
 A sentiment score stored as text that spells a number too large for a float (`'1E400'`) made a problem's average
