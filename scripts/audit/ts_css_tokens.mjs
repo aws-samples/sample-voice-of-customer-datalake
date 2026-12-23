@@ -24,8 +24,8 @@
  * point, so a raw `--card-fg` read only by a dead `--color-card-fg` is dead too. A `@theme` namespace this
  * mapping does not model counts as used.
  *
- * Never judged: library namespaces (`--xy-*`, `.react-flow__*`, `--tw-*`) and the variables Tailwind's preflight
- * reads (`--font-sans`, `--font-mono`, `--default-*`); they are roots.
+ * Never judged: library namespaces (`--xy-*`, `.react-flow` and `.react-flow__*`, `--tw-*`) and the variables
+ * Tailwind's preflight reads (`--font-sans`, `--font-mono`, `--default-*`); they are roots.
  *
  * Kinds: `unused-property`, `unused-keyframes`, `unused-class`. Key: `css:--x`, `css:@keyframes x`, `css:.x`.
  * Allowlist `scripts/audit/allowlists/ts_css_tokens.json`.
@@ -45,7 +45,7 @@ import {
 const TOOL = 'ts_css_tokens'
 const MIN_PROPERTIES = 100
 const FRONTEND = 'voc-datalake/frontend'
-const LIBRARY = [/^--xy-/, /^--tw-/, /^\.react-flow__/, /^--font-(sans|mono)$/, /^--default-/]
+const LIBRARY = [/^--xy-/, /^--tw-/, /^\.react-flow(?:__|$)/, /^--font-(sans|mono)$/, /^--default-/]
 const COLOR_UTILS = 'bg|text|border(?:-[trblxyse])?|ring|ring-offset|fill|stroke|from|via|to|outline|divide|placeholder|caret|accent|decoration|shadow|inset-shadow|drop-shadow|inset-ring'
 /** `@theme` namespace → the utility prefixes that read it. */
 const THEME_UTILS = { color: COLOR_UTILS, animate: 'animate', font: 'font', radius: 'rounded(?:-[trblse]{1,2})?', shadow: 'shadow' }
