@@ -4,6 +4,7 @@
  * read-only for a non-admin.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import './board-mock-fixtures'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
@@ -13,9 +14,6 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { boardSchema } from '../../../api/featureBoardsSchema'
 import { BETA_BOARD, SALES_BOARD, boardRoutes, refusal } from './board-fixtures'
 import { parsedJson } from '@test/jsonText'
-
-vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
 
 const { default: BoardEditor } = await import('./BoardEditor')
 

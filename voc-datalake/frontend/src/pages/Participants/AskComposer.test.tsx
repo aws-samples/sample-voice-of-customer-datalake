@@ -22,6 +22,14 @@ function route(overrides: Record<string, RouteHandler> = {}) {
 
 const asksPosted = () => fetchApi.mock.calls.filter(([path, options]) => path === '/participants/asks' && options?.method === 'POST')
 
+/** The composer over the default routes, with nothing chosen yet. */
+function openBlankComposer() {
+  const user = userEvent.setup()
+  route()
+  renderWithQueryClient(<AskComposer onClose={vi.fn()} />)
+  return user
+}
+
 async function fillMessage(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole('textbox', { name: /subject/i }), 'Booking flow')
   await user.type(screen.getByRole('textbox', { name: /message/i }), 'Two minutes, please.')
@@ -34,9 +42,7 @@ beforeEach(() => {
 
 describe('the ask composer', () => {
   it('counts the distinct people across the chosen lists and says unsubscribed people are skipped', async () => {
-    const user = userEvent.setup()
-    route()
-    renderWithQueryClient(<AskComposer onClose={vi.fn()} />)
+    const user = openBlankComposer()
     await user.click(await screen.findByRole('checkbox', { name: /example air employees/i }))
     await user.click(screen.getByRole('checkbox', { name: /acme beta customers/i }))
     expect(await screen.findByText('2 people')).toBeInTheDocument()
@@ -44,9 +50,7 @@ describe('the ask composer', () => {
   })
 
   it('names what is missing instead of sending an incomplete ask', async () => {
-    const user = userEvent.setup()
-    route()
-    renderWithQueryClient(<AskComposer onClose={vi.fn()} />)
+    const user = openBlankComposer()
     await user.click(await screen.findByRole('button', { name: /^send$/i }))
     expect(screen.getByText('Choose at least one list or person.')).toBeInTheDocument()
     expect(screen.getByText('Write a subject.')).toBeInTheDocument()
@@ -71,22 +75,16 @@ describe('the ask composer', () => {
     expect(screen.getByRole('button', { name: /^send$/i })).toBeDisabled()
   })
 
-  it('says the daily limit was reached when the server answers 429', async () => {
+  it.each<[string, number, string, string | RegExp]>([
+    ['says the daily limit was reached when the server answers 429', 429, 'daily_cap', /today's sending limit would be exceeded/i],
+    ['says email is not configured when the server answers 409', 409, 'email_not_configured', 'Email sending is not configured for this deployment.'],
+  ])('%s', async (_title, status, code, message) => {
     const user = userEvent.setup()
-    route({ 'POST /participants/asks': () => { throw new ApiError(429, 'daily_cap') } })
+    route({ 'POST /participants/asks': () => { throw new ApiError(status, code) } })
     renderWithQueryClient(<AskComposer initialListIds={['lst_staff']} onClose={vi.fn()} />)
     await fillMessage(user)
     await user.click(screen.getByRole('button', { name: /^send$/i }))
-    expect(await screen.findByText(/today's sending limit would be exceeded/i)).toBeInTheDocument()
-  })
-
-  it('says email is not configured when the server answers 409', async () => {
-    const user = userEvent.setup()
-    route({ 'POST /participants/asks': () => { throw new ApiError(409, 'email_not_configured') } })
-    renderWithQueryClient(<AskComposer initialListIds={['lst_staff']} onClose={vi.fn()} />)
-    await fillMessage(user)
-    await user.click(screen.getByRole('button', { name: /^send$/i }))
-    expect(await screen.findByText('Email sending is not configured for this deployment.')).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
   })
 
   it('sends the project, the recipients and the form link, then confirms', async () => {

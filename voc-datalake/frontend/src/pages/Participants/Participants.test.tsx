@@ -64,6 +64,14 @@ async function openErasableAna() {
   return { user, dialog: await screen.findByRole('dialog') }
 }
 
+/** Ana's dialog open, her ask history shown, and "Delete person" pressed. */
+async function startErasingAna() {
+  const { user, dialog } = await openErasableAna()
+  await within(dialog).findByText('Tell us about the booking flow')
+  await user.click(within(dialog).getByRole('button', { name: /delete person/i }))
+  return user
+}
+
 beforeEach(() => {
   resetFetchApi()
   openAssistant.mockReset()
@@ -181,18 +189,14 @@ describe('Participants page', () => {
   })
 
   it('keeps Delete for good off until the erasure states its legal basis', async () => {
-    const { user, dialog } = await openErasableAna()
-    await within(dialog).findByText('Tell us about the booking flow')
-    await user.click(within(dialog).getByRole('button', { name: /delete person/i }))
+    const user = await startErasingAna()
     expect(screen.getByRole('button', { name: /delete for good/i })).toBeDisabled()
     await user.type(screen.getByLabelText('Legal basis'), 'GDPR art. 17 request #42')
     expect(screen.getByRole('button', { name: /delete for good/i })).toBeEnabled()
   })
 
   it('closes an erased person and never asks for them again', async () => {
-    const { user, dialog } = await openErasableAna()
-    await within(dialog).findByText('Tell us about the booking flow')
-    await user.click(within(dialog).getByRole('button', { name: /delete person/i }))
+    const user = await startErasingAna()
     await user.type(screen.getByLabelText('Legal basis'), 'GDPR art. 17 request #42')
     await user.click(screen.getByRole('button', { name: /delete for good/i }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -8,10 +8,10 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '../../test/query-client'
 import { ApiError } from '../../lib/errors'
 import type { AlertsStatus } from '../../api/alertsApi'
+import { adminFlag } from '@test/fetchApiRoutes'
 import AlertsCard from './AlertsCard'
 
-const auth = vi.hoisted(() => ({ isAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
 
 const api = vi.hoisted(() => ({
   get: vi.fn<() => Promise<AlertsStatus>>(),
@@ -31,7 +31,7 @@ function status(overrides: Partial<AlertsStatus> = {}): AlertsStatus {
 describe('AlertsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    auth.isAdmin = true
+    adminFlag.isAdmin = true
     api.get.mockResolvedValue(status())
     api.setEnabled.mockResolvedValue({ success: true })
     api.addRecipient.mockResolvedValue({ success: true })
@@ -39,7 +39,7 @@ describe('AlertsCard', () => {
   })
 
   it('renders nothing and asks nothing for a non-admin', () => {
-    auth.isAdmin = false
+    adminFlag.isAdmin = false
     const { container } = renderWithQueryClient(<AlertsCard />)
     expect(container).toBeEmptyDOMElement()
     expect(api.get).not.toHaveBeenCalled()

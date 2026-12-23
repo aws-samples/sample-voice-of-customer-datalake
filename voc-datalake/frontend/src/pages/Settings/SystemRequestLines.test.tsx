@@ -29,6 +29,12 @@ const LINES = [
 describe('SystemRequestLines', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  /** Renders the group's request lines and presses "Show the whole request". */
+  async function showWholeRequest(user: ReturnType<typeof userEvent.setup>) {
+    renderWithQueryClient(<SystemRequestLines group={GROUP} />)
+    await user.click(screen.getByRole('button', { name: 'Show the whole request' }))
+  }
+
   it('loads nothing until asked', () => {
     renderWithQueryClient(<SystemRequestLines group={GROUP} />)
 
@@ -41,9 +47,7 @@ describe('SystemRequestLines', () => {
     mockGetSystemRequest
       .mockResolvedValueOnce({ status: 'running', query_id: 'q-7', lines: [], truncated: false })
       .mockResolvedValueOnce({ status: 'complete', lines: LINES, truncated: true })
-    renderWithQueryClient(<SystemRequestLines group={GROUP} />)
-
-    await user.click(screen.getByRole('button', { name: 'Show the whole request' }))
+    await showWholeRequest(user)
 
     expect(await screen.findByRole('status')).toHaveTextContent('Reading every line of this request…')
     expect(await screen.findByText('2 lines of this request', {}, { timeout: 4000 })).toBeInTheDocument()
@@ -65,9 +69,7 @@ describe('SystemRequestLines', () => {
     mockGetSystemRequest
       .mockResolvedValueOnce({ status: 'failed', lines: [] })
       .mockResolvedValueOnce({ status: 'complete', lines: LINES, truncated: false })
-    renderWithQueryClient(<SystemRequestLines group={GROUP} />)
-
-    await user.click(screen.getByRole('button', { name: 'Show the whole request' }))
+    await showWholeRequest(user)
     expect(await screen.findByRole('alert')).toHaveTextContent('The search for this request failed. Try again.')
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -78,9 +80,7 @@ describe('SystemRequestLines', () => {
   it('says so when the request has no lines (its logs may have expired)', async () => {
     const user = userEvent.setup()
     mockGetSystemRequest.mockResolvedValueOnce({ status: 'complete', lines: [], truncated: false })
-    renderWithQueryClient(<SystemRequestLines group={GROUP} />)
-
-    await user.click(screen.getByRole('button', { name: 'Show the whole request' }))
+    await showWholeRequest(user)
 
     expect(await screen.findByText(/No lines found for this request/)).toBeInTheDocument()
   })
@@ -88,9 +88,7 @@ describe('SystemRequestLines', () => {
   it('shows a load error when the route itself fails (unknown function: 404)', async () => {
     const user = userEvent.setup()
     mockGetSystemRequest.mockRejectedValueOnce(new Error('API Error: 404'))
-    renderWithQueryClient(<SystemRequestLines group={GROUP} />)
-
-    await user.click(screen.getByRole('button', { name: 'Show the whole request' }))
+    await showWholeRequest(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The request’s lines could not be loaded.')
   })

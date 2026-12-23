@@ -131,12 +131,18 @@ describe('the list', () => {
 describe('the preview drawer', () => {
   const textOf = (page: number) => ({ item_id: Q3_ID, page, parts: 3, paged: true, text: `The text of page ${String(page)}` })
 
-  it('opens at the item and page the address names (a citation chip)', async () => {
+  /** The library holding the Q3 item, whose preview reads page ``page``, plus the test's ``extra`` routes. */
+  const routeQ3Preview = (page: number, extra: Parameters<typeof route>[0] = {}) => {
     route({
       'GET /projects/library': () => libraryPage([libraryItem()]),
       [`GET /projects/library/${Q3_ID}`]: () => detailOf(libraryItem()),
-      [`GET /projects/library/${Q3_ID}/text`]: () => textOf(2),
+      [`GET /projects/library/${Q3_ID}/text`]: () => textOf(page),
+      ...extra,
     })
+  }
+
+  it('opens at the item and page the address names (a citation chip)', async () => {
+    routeQ3Preview(2)
     renderPage(`/library?item=${Q3_ID}&page=2`)
     const drawer = await screen.findByRole('dialog', { name: 'Q3 market report (Example Ltd)' })
     expect(await within(drawer).findByText('The text of page 2')).toBeInTheDocument()
@@ -159,10 +165,7 @@ describe('the preview drawer', () => {
   })
 
   it('deletes the item behind a confirmation', async () => {
-    route({
-      'GET /projects/library': () => libraryPage([libraryItem()]),
-      [`GET /projects/library/${Q3_ID}`]: () => detailOf(libraryItem()),
-      [`GET /projects/library/${Q3_ID}/text`]: () => textOf(1),
+    routeQ3Preview(1, {
       [`DELETE /projects/library/${Q3_ID}`]: () => ({ success: true, deleted: Q3_ID }),
     })
     const user = userEvent.setup()
@@ -177,10 +180,7 @@ describe('the preview drawer', () => {
   })
 
   it('says why a delete was refused (an admin or the uploader deletes)', async () => {
-    route({
-      'GET /projects/library': () => libraryPage([libraryItem()]),
-      [`GET /projects/library/${Q3_ID}`]: () => detailOf(libraryItem()),
-      [`GET /projects/library/${Q3_ID}/text`]: () => textOf(1),
+    routeQ3Preview(1, {
       [`DELETE /projects/library/${Q3_ID}`]: () => { throw new ApiError(403, 'Only an admin or the person who uploaded it can delete this item') },
     })
     const user = userEvent.setup()

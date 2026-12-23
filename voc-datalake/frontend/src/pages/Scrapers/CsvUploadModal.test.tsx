@@ -10,17 +10,14 @@ import { dimensionsWire, sourcesWire } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { csvUploadMocks } from './scrapers-fixtures'
 import CsvUploadModal from './CsvUploadModal'
 
 const render = (ui: ReactElement) => renderWithQueryClient(ui)
 
-const mockUploadCsvFeedback = vi.fn<(...args: unknown[]) => unknown>()
+const mockUploadCsvFeedback = csvUploadMocks.uploadCsvFeedback
 
-vi.mock('../../api/scrapersApi', () => ({
-  scrapersApi: {
-    uploadCsvFeedback: (...args: unknown[]) => mockUploadCsvFeedback(...args),
-  },
-}))
+vi.mock('../../api/scrapersApi', () => import('./scrapers-fixtures').then((m) => m.csvUploadApiModule()))
 const mockAfterIngest = vi.fn()
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
 

@@ -8,10 +8,10 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '../../test/query-client'
 import { DEFAULT_EMAIL_INBOX, normalizeEmailInbox } from '../../api/emailInboxApi'
 import type { EmailInboxCaps, EmailInboxStatus } from '../../api/emailInboxApi'
+import { adminFlag } from '@test/fetchApiRoutes'
 import EmailInboxCard from './EmailInboxCard'
 
-const auth = vi.hoisted(() => ({ isAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
 
 const api = vi.hoisted(() => ({
   get: vi.fn<() => Promise<EmailInboxStatus>>(),
@@ -35,14 +35,14 @@ const DEPLOYED: EmailInboxStatus = normalizeEmailInbox({
 describe('EmailInboxCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    auth.isAdmin = true
+    adminFlag.isAdmin = true
     api.get.mockResolvedValue(DEPLOYED)
     api.saveCaps.mockImplementation((caps) => Promise.resolve({ ...DEPLOYED, caps }))
     api.createFeedbackTypeDimension.mockResolvedValue({ success: true, created: true })
   })
 
   it('renders nothing for a non-admin', () => {
-    auth.isAdmin = false
+    adminFlag.isAdmin = false
     const { container } = renderWithQueryClient(<EmailInboxCard />)
     expect(container).toBeEmptyDOMElement()
     expect(api.get).not.toHaveBeenCalled()

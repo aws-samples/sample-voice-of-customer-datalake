@@ -17,6 +17,21 @@ import { ACME_PROFILE_BRAND as ACME, GLOBEX_BRAND as GLOBEX } from '@test/radarB
 import RadarBrandsEditor from './RadarBrandsEditor'
 import { lastPut, plain, renderEditor, route, rowOf } from './radar-brands-editor-fixtures'
 
+/** Renders the editor and presses Globex's Remove, which opens the confirm. */
+async function pressRemoveGlobex() {
+  const user = userEvent.setup()
+  renderEditor()
+  await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+  return user
+}
+
+/** Adds a brand named Initech (no domains) and presses Save. */
+async function addInitechAndSave(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Brand name'), 'Initech')
+  await user.click(screen.getByRole('button', { name: 'Add brand' }))
+  await user.click(screen.getByRole('button', { name: 'Save brands' }))
+}
+
 beforeEach(() => {
   resetFetchApi()
   route([GLOBEX])
@@ -71,9 +86,7 @@ describe('RadarBrandsEditor', () => {
 
 describe('RadarBrandsEditor removing a brand', () => {
   it('asks first, saying its reviews are kept', async () => {
-    const user = userEvent.setup()
-    renderEditor()
-    await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+    const user = await pressRemoveGlobex()
     const dialog = screen.getByRole('dialog', { name: 'Remove Globex from Radar?' })
     expect(within(dialog).getByText(/Its stored reviews and releases are kept/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
@@ -81,9 +94,7 @@ describe('RadarBrandsEditor removing a brand', () => {
   })
 
   it('saves the list without it once confirmed', async () => {
-    const user = userEvent.setup()
-    renderEditor()
-    await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+    const user = await pressRemoveGlobex()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
     await user.click(screen.getByRole('button', { name: 'Save brands' }))
     await screen.findByText('Brands saved.')
@@ -91,9 +102,7 @@ describe('RadarBrandsEditor removing a brand', () => {
   })
 
   it('keeps the brand when the confirm is cancelled', async () => {
-    const user = userEvent.setup()
-    renderEditor()
-    await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+    const user = await pressRemoveGlobex()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Globex')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save brands' })).toBeDisabled()
@@ -122,9 +131,7 @@ describe('RadarBrandsEditor with a legacy profile brand', () => {
     const user = userEvent.setup()
     renderEditor()
     await rowOf('Acme')
-    await user.type(screen.getByLabelText('Brand name'), 'Initech')
-    await user.click(screen.getByRole('button', { name: 'Add brand' }))
-    await user.click(screen.getByRole('button', { name: 'Save brands' }))
+    await addInitechAndSave(user)
     await screen.findByText('Brands saved.')
     expect(lastPut()).toStrictEqual({ brands: [
       plain('Globex', ['globex.example']), plain('Acme', ['acme.example']), plain('Initech', []),
@@ -138,9 +145,7 @@ describe('RadarBrandsEditor when the save is refused', () => {
     const user = userEvent.setup()
     renderEditor()
     await rowOf('Globex')
-    await user.type(screen.getByLabelText('Brand name'), 'Initech')
-    await user.click(screen.getByRole('button', { name: 'Add brand' }))
-    await user.click(screen.getByRole('button', { name: 'Save brands' }))
+    await addInitechAndSave(user)
     expect(await screen.findByRole('alert')).toHaveTextContent('The brands could not be saved. brands[1]: not a domain name: nope')
     expect(screen.getByText('Initech')).toBeInTheDocument()
   })
@@ -154,9 +159,7 @@ describe('RadarBrandsEditor after a save', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<MemoryRouter><RadarBrandsEditor totals={new Map()} /></MemoryRouter>, client)
     await rowOf('Globex')
-    await user.type(screen.getByLabelText('Brand name'), 'Initech')
-    await user.click(screen.getByRole('button', { name: 'Add brand' }))
-    await user.click(screen.getByRole('button', { name: 'Save brands' }))
+    await addInitechAndSave(user)
     await screen.findByText('Brands saved.')
     const stale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated
     expect([stale(['radar', 'detail', 'globex', 30]), stale(['radar', 'releases', 'globex']), stale(['radar', 'brands'])])

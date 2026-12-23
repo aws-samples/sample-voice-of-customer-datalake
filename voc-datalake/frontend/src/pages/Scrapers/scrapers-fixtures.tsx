@@ -147,6 +147,27 @@ export const sourceScheduleMocks = {
   disableSource: vi.fn<(source: string) => unknown>(),
 }
 
+/** The `runSource` / `getSourceRunStatus` API mocks, forwarded to like `sourceScheduleMocks`. */
+export const sourceRunMocks = {
+  runSource: vi.fn<(source: string) => unknown>(),
+  getSourceRunStatus: vi.fn<(source: string) => unknown>(),
+}
+
+/** The CSV upload calls of `scrapersApi`, served by `csvUploadApiModule`. */
+export const csvUploadMocks = {
+  uploadCsvFeedback: vi.fn<(...args: unknown[]) => unknown>(),
+  previewCsvUpload: vi.fn<(...args: unknown[]) => unknown>(),
+}
+
+/**
+ * A `scrapersApi` that has only the CSV upload calls.
+ *
+ * Usage: `vi.mock('../../api/scrapersApi', () => import('./scrapers-fixtures').then((m) => m.csvUploadApiModule()))`.
+ */
+export function csvUploadApiModule() {
+  return { scrapersApi: csvUploadMocks }
+}
+
 /**
  * The schedule toggle is disabled and clicking it issues neither request — the
  * request not being sent (no 403 provoked) is the observable, not `disabled`.

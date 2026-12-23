@@ -17,6 +17,7 @@ import { workflowView } from '@test/workflowFixtures'
 import { workflowDefinitionSchema } from '../../api/workflowsApi'
 import { emptyDefinition } from '../../components/WorkflowEditor/model-fixtures'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
+import { confirmSaveAs } from './workflow-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
@@ -97,8 +98,7 @@ describe('Workflow page', () => {
     const router = renderAt('/agents/workflows/wf_1', { 'POST /workflows': () => copy, 'GET /workflows/wf_2': () => copy })
     await screen.findByRole('button', { name: 'Export' })
     await userEvent.type(screen.getByLabelText('Workflow name'), ' v2')
-    await userEvent.click(screen.getByRole('button', { name: 'Save as…' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save as…' }))
+    await confirmSaveAs()
     expect(await screen.findByText('Saved as “Research flow (copy)”.')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/agents/workflows/wf_2')
     expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).not.toBeInTheDocument()
@@ -113,6 +113,13 @@ const renderLibrary = (list: () => unknown, extra: Record<string, Handler> = {})
 const openRename = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Rename Research flow' }))
   return screen.findByRole('dialog')
+}
+
+/** Lists only Research flow with a spied rename route, then opens its Rename dialog. */
+const openRenameWithSpy = async () => {
+  const rename = vi.fn()
+  renderLibrary(() => ({ items: [RESEARCH] }), { 'POST /workflows/wf_1/rename': rename })
+  return { rename, dialog: await openRename() }
 }
 
 describe('Workflow library — Rename', () => {
@@ -141,9 +148,7 @@ describe('Workflow library — Rename', () => {
   })
 
   it('will not save an empty name', async () => {
-    const rename = vi.fn()
-    renderLibrary(() => ({ items: [RESEARCH] }), { 'POST /workflows/wf_1/rename': rename })
-    const dialog = await openRename()
+    const { rename, dialog } = await openRenameWithSpy()
     await userEvent.clear(within(dialog).getByLabelText('Workflow name'))
     expect(within(dialog).getByRole('button', { name: 'Rename' })).toBeDisabled()
     expect(rename).not.toHaveBeenCalled()
@@ -164,9 +169,7 @@ describe('Workflow library — Rename', () => {
   })
 
   it('cancelling leaves the name as it was', async () => {
-    const rename = vi.fn()
-    renderLibrary(() => ({ items: [RESEARCH] }), { 'POST /workflows/wf_1/rename': rename })
-    const dialog = await openRename()
+    const { rename, dialog } = await openRenameWithSpy()
     await userEvent.type(within(dialog).getByLabelText('Workflow name'), ' changed')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(rename).not.toHaveBeenCalled()

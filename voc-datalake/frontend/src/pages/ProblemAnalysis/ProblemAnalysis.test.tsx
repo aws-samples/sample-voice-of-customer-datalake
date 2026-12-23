@@ -79,6 +79,12 @@ function renderPage() {
   return render(<ProblemAnalysis />, { wrapper: createQueryWrapper(['/']) })
 }
 
+/** The last tree read used the header period (7 days, problems only) and no `latest` window. */
+async function expectTreeReadOnHeaderPeriod() {
+  await waitFor(() => expect(getProblemTree).toHaveBeenLastCalledWith(expect.objectContaining({ days: 7, dims: PROBLEMS_ONLY_DIMS })))
+  expect(getProblemTree.mock.lastCall?.[0]).not.toHaveProperty('latest')
+}
+
 /** Renders the page and waits for the loading spinner to go away. */
 async function renderLoadedPage() {
   renderPage()
@@ -327,16 +333,14 @@ describe('ProblemAnalysis period and review types', () => {
   it('follows the header period: it sends the header days and offers no window select of its own', async () => {
     await renderLoadedPage()
 
-    await waitFor(() => expect(getProblemTree).toHaveBeenLastCalledWith(expect.objectContaining({ days: 7, dims: PROBLEMS_ONLY_DIMS })))
-    expect(getProblemTree.mock.lastCall?.[0]).not.toHaveProperty('latest')
+    await expectTreeReadOnHeaderPeriod()
     expect(screen.queryByRole('combobox', { name: 'Reviews analyzed' })).not.toBeInTheDocument()
   })
 
   it.each(['/problems?window=range', '/problems?window=latest'])('opens an old %s link on the header period', async (link) => {
     render(<ProblemAnalysis />, { wrapper: createQueryWrapper([link]) })
 
-    await waitFor(() => expect(getProblemTree).toHaveBeenLastCalledWith(expect.objectContaining({ days: 7, dims: PROBLEMS_ONLY_DIMS })))
-    expect(getProblemTree.mock.lastCall?.[0]).not.toHaveProperty('latest')
+    await expectTreeReadOnHeaderPeriod()
   })
 
   it('sends no type filter under All types', async () => {

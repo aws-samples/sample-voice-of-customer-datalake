@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import PersonaAvatar from './PersonaAvatar'
 import type { ProjectPersona } from '../../api/projectTypes'
 
@@ -9,6 +10,12 @@ const mockPersona: ProjectPersona = {
   tagline: 'A test persona',
   avatar_url: 'https://example.com/avatar.png',
   created_at: '',
+}
+
+/** Renders the persona without an avatar image and returns its first-letter fallback. */
+function renderFallback(size?: ComponentProps<typeof PersonaAvatar>['size']) {
+  render(<PersonaAvatar persona={{ ...mockPersona, avatar_url: undefined }} size={size} />)
+  return screen.getByText('T')
 }
 
 describe('PersonaAvatar', () => {
@@ -32,30 +39,18 @@ describe('PersonaAvatar', () => {
   })
 
   it('applies small size class', () => {
-    const persona = { ...mockPersona, avatar_url: undefined }
-    render(<PersonaAvatar persona={persona} size="sm" />)
-    const avatar = screen.getByText('T')
-    expect(avatar).toHaveClass('w-10', 'h-10')
+    expect(renderFallback('sm')).toHaveClass('w-10', 'h-10')
   })
 
   it('applies medium size class by default', () => {
-    const persona = { ...mockPersona, avatar_url: undefined }
-    render(<PersonaAvatar persona={persona} />)
-    const avatar = screen.getByText('T')
-    expect(avatar).toHaveClass('w-12', 'h-12')
+    expect(renderFallback()).toHaveClass('w-12', 'h-12')
   })
 
   it('applies large size class', () => {
-    const persona = { ...mockPersona, avatar_url: undefined }
-    render(<PersonaAvatar persona={persona} size="lg" />)
-    const avatar = screen.getByText('T')
-    expect(avatar).toHaveClass('w-24', 'h-24')
+    expect(renderFallback('lg')).toHaveClass('w-24', 'h-24')
   })
 
   it('renders gradient background for fallback', () => {
-    const persona = { ...mockPersona, avatar_url: undefined }
-    render(<PersonaAvatar persona={persona} />)
-    const avatar = screen.getByText('T')
-    expect(avatar).toHaveClass('bg-accent', 'text-accent-fg')
+    expect(renderFallback()).toHaveClass('bg-accent', 'text-accent-fg')
   })
 })

@@ -51,6 +51,15 @@ const mockApps = [
 describe('PluginConfigModal', () => {
   const onClose = vi.fn()
 
+  /** Renders the modal for an admin, waits for the saved app, and opens the Add App form. */
+  const openAddForm = async () => {
+    const user = userEvent.setup()
+    render(<PluginConfigModal plugin={plugin} onClose={onClose} isAdmin />, { wrapper: createWrapper() })
+    await waitFor(() => { expect(screen.getByText('Example Shop')).toBeInTheDocument() })
+    await user.click(screen.getByRole('button', { name: /add app/i }))
+    return user
+  }
+
   /** Render the modal and wait for the configured apps to load; returns a user for interaction. */
   async function renderLoaded(isAdmin: boolean) {
     const user = userEvent.setup()
@@ -112,18 +121,12 @@ describe('PluginConfigModal', () => {
   })
 
   it('opens add form when Add App clicked', async () => {
-    const user = userEvent.setup()
-    render(<PluginConfigModal plugin={plugin} onClose={onClose} isAdmin />, { wrapper: createWrapper() })
-    await waitFor(() => { expect(screen.getByText('Example Shop')).toBeInTheDocument() })
-    await user.click(screen.getByRole('button', { name: /add app/i }))
+    await openAddForm()
     expect(screen.getByText('Add New App')).toBeInTheDocument()
   })
 
   it('saves new app config when form submitted', async () => {
-    const user = userEvent.setup()
-    render(<PluginConfigModal plugin={plugin} onClose={onClose} isAdmin />, { wrapper: createWrapper() })
-    await waitFor(() => { expect(screen.getByText('Example Shop')).toBeInTheDocument() })
-    await user.click(screen.getByRole('button', { name: /add app/i }))
+    const user = await openAddForm()
     await user.type(screen.getByPlaceholderText('my-app'), 'Example Corp')
     await user.type(screen.getByPlaceholderText('com.example.app'), 'com.examplecorp.app')
     await user.click(screen.getByRole('button', { name: /add app$/i }))
@@ -162,10 +165,7 @@ describe('PluginConfigModal', () => {
   })
 
   it('cancels add form without saving', async () => {
-    const user = userEvent.setup()
-    render(<PluginConfigModal plugin={plugin} onClose={onClose} isAdmin />, { wrapper: createWrapper() })
-    await waitFor(() => { expect(screen.getByText('Example Shop')).toBeInTheDocument() })
-    await user.click(screen.getByRole('button', { name: /add app/i }))
+    const user = await openAddForm()
     await user.click(screen.getByRole('button', { name: /cancel/i }))
     expect(screen.queryByText('Add New App')).not.toBeInTheDocument()
     expect(mockSaveAppConfig).not.toHaveBeenCalled()

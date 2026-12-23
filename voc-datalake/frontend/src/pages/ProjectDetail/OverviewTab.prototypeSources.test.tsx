@@ -47,6 +47,13 @@ async function openWizard(documents: ProjectDocument[]) {
   return user
 }
 
+/** Opens the wizard over two PRDs and a PR/FAQ, and picks the older PRD. */
+async function pickOlderPrd() {
+  const user = await openWizard([PRD_OLD, PRD_NEW, PRFAQ])
+  await user.selectOptions(screen.getByRole('combobox', { name: 'PRD' }), 'zz_prd_old')
+  return user
+}
+
 /** Confirms the build and waits for exactly one request to be sent. */
 async function confirmAndAwait(user: ReturnType<typeof userEvent.setup>) {
   await user.click(confirmButton())
@@ -110,8 +117,7 @@ describe('the build reads the documents the dialog named', () => {
   it('sends the older document when the user picks it', async () => {
     // The feature: aim a build at an earlier spec. Nothing else in this file
     // fails if the selection is ignored and the default is sent regardless.
-    const user = await openWizard([PRD_OLD, PRD_NEW, PRFAQ])
-    await user.selectOptions(screen.getByRole('combobox', { name: 'PRD' }), 'zz_prd_old')
+    const user = await pickOlderPrd()
     await confirmAndAwait(user)
     expect(sentBody().source_prd_id).toBe('zz_prd_old')
   })
@@ -151,8 +157,7 @@ describe('the build reads the documents the dialog named', () => {
     // selection. Derived from the selection, choosing a document would dismiss the
     // dialog you chose it in — and the two tests above would still pass, because
     // both read the request rather than the screen.
-    const user = await openWizard([PRD_OLD, PRD_NEW, PRFAQ])
-    await user.selectOptions(screen.getByRole('combobox', { name: 'PRD' }), 'zz_prd_old')
+    await pickOlderPrd()
 
     expect(screen.getByTestId('prototype-source-picker')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'PRD' })).toHaveValue('zz_prd_old')

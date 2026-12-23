@@ -14,6 +14,7 @@ import { TestRouter } from '@test/TestRouter'
 import { adminFlag, resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
 import { fileInput, jsonFile, wfEdge, wfNode, workflowView } from '@test/workflowFixtures'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
+import { confirmSaveAs } from './workflow-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => ({
   ...m.fetchApiClientModule(),
@@ -403,8 +404,7 @@ describe('AgentDetail — Save as on the Workflow tab', () => {
     await screen.findByRole('button', { name: 'Export' })
     await userEvent.upload(fileInput(container), jsonFile(JSON.stringify(EDITED)))
     await screen.findByText('Unsaved changes')
-    await userEvent.click(screen.getByRole('button', { name: 'Save as…' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save as…' }))
+    await confirmSaveAs()
     return server
   }
 

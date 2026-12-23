@@ -10,17 +10,13 @@ import { createTestQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi as route } from '@test/fetchApiRoutes'
 import { defaultContextConfig } from '../../components/DataSourceWizard/types'
 import type { ProjectJob, ProjectPersona } from '../../api/projectTypes'
+import { FARAH, editableLibraryRoutes } from './company-persona-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { useCompanyPersonas } = await import('./useCompanyPersonas')
 const { usePersonaMutations } = await import('../ProjectDetail/usePersonaMutations')
 const { COMPANY_PERSONA_SCOPE } = await import('../ProjectDetail/personaScope')
-
-const FARAH: ProjectPersona = {
-  persona_id: 'cpersona_1', name: 'Frequent-Flyer Farah', tagline: 'Books Example Air every month',
-  created_at: '2026-10-01T00:00:00Z', research_notes: [],
-}
 
 function wrapper() {
   const client = createTestQueryClient()
@@ -55,11 +51,9 @@ beforeEach(() => {
 
 describe('useCompanyPersonas', () => {
   it('starts an additive generation from the wizard config and refreshes the jobs', async () => {
-    route({
-      'GET /company-personas': () => ({ personas: [FARAH], can_edit: true }),
-      'GET /company-personas/jobs': () => ({ jobs: [] }),
+    route(editableLibraryRoutes({
       'POST /company-personas/generate': () => ({ success: true, job_id: 'job_1', status: 'running', message: '' }),
-    })
+    }))
     const { Wrapper, invalidate } = wrapper()
     const { result } = renderHook(() => useCompanyPersonas(), { wrapper: Wrapper })
     await waitFor(() => expect(result.current.personas).toStrictEqual([expect.objectContaining({ persona_id: 'cpersona_1' })]))

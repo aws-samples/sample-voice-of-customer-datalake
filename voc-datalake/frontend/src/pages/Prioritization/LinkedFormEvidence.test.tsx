@@ -10,7 +10,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import './prioritization-mock-fixtures'
-import { prioritizationMocks, mutableConfig, project } from './prioritization-fixtures'
+import { prioritizationMocks, mutableConfig, project, stubOneRowProject } from './prioritization-fixtures'
 import { openRow, renderUntilRow, expectScoresPanelShown } from './prioritization-render-fixtures'
 
 const prfaq = {
@@ -100,11 +100,7 @@ describe('collected feedback on a prioritization row', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mutableConfig.apiEndpoint = 'https://api.example.com'
-    prioritizationMocks.getProjects.mockResolvedValue({ projects: [project] })
-    prioritizationMocks.getProject.mockResolvedValue({ project_id: 'p1', documents: [prfaq, prd] })
-    prioritizationMocks.getPrioritizationScores.mockResolvedValue({ scores: {}, rows: { [row.row_id]: row } })
-    prioritizationMocks.createPrioritizationRow.mockResolvedValue({ success: true, created: false, row })
-    prioritizationMocks.getFeedbackForms.mockResolvedValue({ forms: [] })
+    stubOneRowProject([prfaq, prd], row)
     prioritizationMocks.getFeedbackFormStats.mockResolvedValue({
       success: true, form_id: 'form_1',
       stats: { total_submissions: 12, avg_rating: 3.2, rating_count: 10 },
