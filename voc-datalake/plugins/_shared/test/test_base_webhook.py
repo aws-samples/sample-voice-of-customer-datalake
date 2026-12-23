@@ -114,10 +114,7 @@ class TestBaseWebhookSendToQueue:
 
     def test_metric_uses_actual_enqueued_count(self, webhook_aws):
         """WebhookItemsIngested metric equals the confirmed-enqueued count, not
-        the attempted count.
-
-        Reverts-to-catch: emitting len(items) regardless of the response was
-        the original bug; this test would then see value=2 instead of value=1.
+        the attempted count (the bug it catches is the one the BaseIngestor test names).
         """
         mock_metrics = metrics_after_one_of_two_is_too_large(webhook_parsing(), webhook_aws.sqs)
 

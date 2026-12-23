@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from jobs.document_generator.test.prototype_table_fixtures import keyed_get_item
 from jobs.test.project_tables_fixtures import feedback_table_beside
 from shared.prototype_pins import inject_pin_widget, pin_form_id, strip_pin_widget
 
@@ -272,26 +273,13 @@ class TestExtractHtml:
 PRD_1 = {'document_id': 'prd_1', 'content': 'PRD body', 'created_at': '2026-01-01'}
 
 
-def _revision_base_get_item(prototype_item: dict, prototype_id: str | None = None):
-    """A `get_item` double for a revision build whose base prototype is *prototype_item*
-    (at any prototype key, or only at ``PROTOTYPE#{prototype_id}`` when one is given).
+def _revision_base_get_item(prototype_id: str, prototype_item: dict):
+    """A `get_item` double for a revision build whose base prototype ``prototype_id`` is *prototype_item*.
 
     Also answers the project META read and the keyed PRD read: the newest-of-type
     read ranks over a projection, then fetches the winner by key.
     """
-    def is_base(sk: str) -> bool:
-        return sk == f'PROTOTYPE#{prototype_id}' if prototype_id else sk.startswith('PROTOTYPE#')
-
-    def get_item(Key=None, **_kwargs):
-        sk = (Key or {}).get('sk', '')
-        if sk == 'META':
-            return {'Item': {'name': 'My Project'}}
-        if is_base(sk):
-            return {'Item': prototype_item}
-        if sk == 'PRD#prd_1':
-            return {'Item': PRD_1}
-        return {}
-    return get_item
+    return keyed_get_item({f'PROTOTYPE#{prototype_id}': prototype_item, 'PRD#prd_1': PRD_1})
 
 
 class TestBuildPrototype:
@@ -468,7 +456,7 @@ class TestBuildPrototype:
         prior = '<!DOCTYPE html><html><body>OLD user-facing screens</body></html>'
 
         # New-style item: prototype_url present, no inline `content`.
-        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item({
+        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item('prototype_20260101000000', {
             'document_id': 'prototype_20260101000000',
             'prototype_url': (
                 'https://cdn.example.com/prototypes/'
@@ -515,7 +503,7 @@ class TestBuildPrototype:
         prior = '<!DOCTYPE html><html><body>LEGACY prior prototype</body></html>'
 
         # Legacy shape, no prototype_url.
-        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item({'content': prior})
+        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item('prototype_legacy_1', {'content': prior})
         mock_converse.return_value = self.HTML
 
         from jobs.document_generator.handler import lambda_handler
@@ -783,11 +771,11 @@ class TestPrototypeVersionReplayAndStorage:
             ],
         }
 
-        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item({
+        mock_dynamodb['table'].get_item.side_effect = _revision_base_get_item('prototype_s3_only', {
             'document_id': 'prototype_s3_only',
             'prototype_format': 'html',
             'prototype_etag': '"base-etag"',
-        }, prototype_id='prototype_s3_only')
+        })
         body = MagicMock()
         body.read.return_value = prior.encode('utf-8')
         mock_s3.get_object.return_value = {'Body': body}
