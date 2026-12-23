@@ -79,11 +79,6 @@ updates:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
-      # jscpd 5.4.4 reports 227 clones that 5.4.3 does not, on the same tree (the duplication gate's
-      # threshold is 0): held at 5.4.3 until a release that agrees with it, or a reviewed re-baseline.
-      - dependency-name: "jscpd"
-        versions:
-          - "5.4.4"
     groups:
       npm-minor-and-patch:
         update-types:
