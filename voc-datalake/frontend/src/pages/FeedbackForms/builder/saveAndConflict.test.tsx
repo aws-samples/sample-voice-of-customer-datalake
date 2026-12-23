@@ -16,7 +16,7 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) =>
 
 import { FormsApiError } from '../../../api/feedbackFormsV2Api'
 import { useAuthStore } from '../../../store/authStore'
-import { STORED_META, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
+import { STORED_META, expectNewFormPublished, expectRenamedSaved, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
 import SaveButtons from './SaveButtons'
 import ConflictBanner from './ConflictBanner'
 
@@ -54,7 +54,7 @@ describe('saving the draft', () => {
   it('saves a stored form over the revision and the save count it was read at (D7)', async () => {
     api.saveForm.mockImplementation((_id, form) => Promise.resolve({ ...stored(form, 4), meta: { ...stored(form, 4).meta, write_count: 6 } }))
     const harness = await editAndSave()
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 3, null, 5) })
+    await expectRenamedSaved(api.saveForm)
     await waitFor(() => { expect(harness.probe.current?.meta?.revision).toBe(4) })
     // The next save is over the count this one answered.
     expect(harness.probe.current?.meta?.write_count).toBe(6)
@@ -123,7 +123,7 @@ describe('saving the draft', () => {
     const user = userEvent.setup()
     renderBuilder(sampleForm(), true)
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_new', expect.objectContaining({ enabled: true }), 1, null, 0) })
+    await expectNewFormPublished(api.saveForm)
   })
 
   it('holds Save while a problem blocks it, and says why', async () => {
@@ -171,7 +171,7 @@ describe('the shortcut and what a save asks first', () => {
     const harness = renderBuilder()
     await renameDraft(harness)
     await user.keyboard('{Control>}s{/Control}')
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 3, null, 5) })
+    await expectRenamedSaved(api.saveForm)
   })
 
   it('lists what an update of a live form removes that people answered, and updates once confirmed', async () => {
@@ -191,7 +191,7 @@ describe('the shortcut and what a save asks first', () => {
     const harness = renderBuilder(live, false, { has_responses: true, response_count: 12 })
     await renameDraft(harness)
     await user.click(await screen.findByRole('button', { name: 'Update live form' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 3, null, 5) })
+    await expectRenamedSaved(api.saveForm)
     expect(screen.queryByRole('dialog', { name: 'Update the live form?' })).not.toBeInTheDocument()
   })
 
@@ -211,7 +211,7 @@ describe('the shortcut and what a save asks first', () => {
     await user.click(screen.getByRole('button', { name: 'Publish' }))
     const dialog = screen.getByRole('dialog', { name: 'Publish this AI draft?' })
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_new', expect.objectContaining({ enabled: true }), 1, null, 0) })
+    await expectNewFormPublished(api.saveForm)
   })
 })
 

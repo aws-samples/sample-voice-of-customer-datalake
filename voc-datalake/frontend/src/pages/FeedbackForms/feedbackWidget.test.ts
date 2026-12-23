@@ -15,6 +15,7 @@ import {
   nextButton, noticeText, pickByKey, renderWidget, resetWidgetPage, screen, submissions, submitted, typeText, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import { WIDGET_START_LABEL, widgetLanguage } from './test/widgetLanguage'
+import { PICK } from '../../test/feedbackWidgetFixtures'
 
 afterEach(resetWidgetPage)
 
@@ -36,10 +37,6 @@ async function submitText(container: HTMLElement): Promise<Record<string, unknow
 }
 
 const TEXT = { id: 'q_text', type: 'open_text', headline: en('What happened?'), required: true, long: true }
-const PICK = {
-  id: 'q_pick', type: 'single_select', headline: en('Why?'), required: true,
-  options: [{ code: 'price', label: en('Price') }, { code: 'bugs', label: en('Bugs') }],
-}
 
 describe('the widget never renders dynamic text as HTML', () => {
   // A future `el.innerHTML = config.title` is how a form author (or a poisoned config) would get script into a

@@ -3,29 +3,16 @@ import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
 import type { DraftHarnessOptions } from '../test/draftHarness'
-import { useDraft } from '../builder/formDraftContext'
+import { PHASES_MATRIX, en } from '../test/questionFixtures'
+import LiveQuestionEditor from '../test/LiveQuestionEditor'
 import type { FormV2, MatrixQuestion } from '../model/formsV2'
-import QuestionEditor from './QuestionEditor'
 import QuestionList from './QuestionList'
 import StatusLineProvider from './statusLine'
 
 vi.mock('../../../hooks/useCategories', () => ({ useCategoriesConfig: () => ({ data: { categories: [] } }) }))
 
-const en = (text: string) => ({ en: text })
-const matrix: MatrixQuestion = {
-  id: 'q_phases', type: 'matrix', headline: en('How was each phase?'), required: true, shuffle_rows: false, display: 'auto',
-  rows: [{ code: 'intro', label: en('Intro') }, { code: 'lab', label: en('Lab') }],
-  columns: [{ code: 'poor', label: en('Poor'), score: 1 }, { code: 'good', label: en('Good'), score: 2 }],
-}
-
-function LiveEditor() {
-  const { form } = useDraft()
-  const question = form.questions[0]
-  return question === undefined ? null : <QuestionEditor question={question} index={0} />
-}
-
-function renderMatrix(question: MatrixQuestion = matrix, options: DraftHarnessOptions = {}) {
-  return renderWithDraft(<LiveEditor />, sampleForm({ questions: [question] }), options)
+function renderMatrix(question: MatrixQuestion = PHASES_MATRIX, options: DraftHarnessOptions = {}) {
+  return renderWithDraft(<LiveQuestionEditor id={question.id} />, sampleForm({ questions: [question] }), options)
 }
 
 const stored = (form: FormV2 | undefined): MatrixQuestion | undefined => {
@@ -53,7 +40,7 @@ describe('MatrixEditor', () => {
 
   it('removes a column, scores one, and keeps a matrix at its two columns', async () => {
     const user = userEvent.setup()
-    const harness = renderMatrix({ ...matrix, columns: [...matrix.columns, { code: 'great', label: en('Great') }] })
+    const harness = renderMatrix({ ...PHASES_MATRIX, columns: [...PHASES_MATRIX.columns, { code: 'great', label: en('Great') }] })
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Score of column 3' }), { target: { value: '3' } })
     await user.click(screen.getByRole('button', { name: 'More actions for column 1' }))
     await user.click(screen.getByRole('menuitem', { name: /^Delete/ }))
@@ -85,7 +72,7 @@ describe('MatrixEditor', () => {
 
   it('shows locked codes on an answered form', async () => {
     const user = userEvent.setup()
-    renderMatrix(matrix, { meta: { has_responses: true } })
+    renderMatrix(PHASES_MATRIX, { meta: { has_responses: true } })
     await user.click(screen.getByRole('button', { name: 'Advanced' }))
     await user.click(screen.getByRole('switch', { name: /^Show codes/ }))
     expect(screen.queryByRole('textbox', { name: 'Code of column 1' })).toBeNull()

@@ -14,6 +14,7 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) =>
 
 import type { ResultsFilters } from '../../../api/feedbackFormsV2Api'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
+import { stubCsvDownload } from '../test/csvDownloadStub'
 import DownloadButton from './DownloadButton'
 
 const FILTERS: ResultsFilters = { days: 7, language: 'pl', ending: '', hidden: { event: 'Lisbon' }, includeTest: false }
@@ -23,9 +24,7 @@ describe('DownloadButton', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     saved.length = 0
-    downloadResponsesCsv.mockResolvedValue({ blob: new Blob(['Submission ID']), filename: null })
-    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:csv'), configurable: true })
-    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true })
+    stubCsvDownload(downloadResponsesCsv, 'Submission ID')
     // (jsdom cannot follow a download link: the file name it would save is kept instead)
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download) })
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T23:30:00Z') })

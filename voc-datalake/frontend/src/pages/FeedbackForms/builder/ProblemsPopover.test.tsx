@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FormV2 } from '../model/formsV2'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
+import { WHY_CHOICE } from '../test/questionFixtures'
 import ProblemsPopover from './ProblemsPopover'
 
 /** Open the problems list from its chip (`chip`: the chip's name); answers each problem's line, Go to excluded. */
@@ -16,12 +17,7 @@ async function openProblems(form: FormV2, chip: string) {
 }
 
 const unwritten = sampleForm({ questions: [{ id: 'q_feedback', type: 'open_text', headline: {}, required: true, long: true, input_type: 'text' }] })
-const choice = sampleForm({
-  questions: [{
-    id: 'q_reason', type: 'single_select', headline: { en: 'Why?' }, required: true, options: [{ code: 'price', label: { en: 'Price' } }],
-    other: { enabled: false }, none: { enabled: false }, shuffle: 'none', display: 'list',
-  }],
-})
+const choice = sampleForm({ questions: [WHY_CHOICE] })
 
 describe('ProblemsPopover', () => {
   it('shows nothing while the form is clean', () => {

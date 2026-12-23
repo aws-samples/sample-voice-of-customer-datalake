@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FormV2, MatrixQuestion, Question } from './formsV2'
 import { blankForm } from '../test/blankForm'
+import { PHASES_MATRIX, en } from '../test/questionFixtures'
 import { newQuestion } from './defaults'
 import { parseFormV2, toWireForm } from './formsV2Schema'
 import { matrixProblems } from './matrixProblems'
@@ -10,12 +11,7 @@ import { missingTexts } from './translatable'
 import { opsFor } from './rules'
 import { isRecord } from '../../../lib/typeGuards'
 
-const en = (text: string) => ({ en: text })
-const matrix: MatrixQuestion = {
-  id: 'q_phases', type: 'matrix', headline: en('How was each phase?'), required: true, shuffle_rows: false, display: 'auto',
-  rows: [{ code: 'intro', label: en('Intro') }, { code: 'lab', label: en('Lab') }],
-  columns: [{ code: 'poor', label: en('Poor'), score: 1 }, { code: 'good', label: en('Good'), score: 2 }, { code: 'great', label: en('Great') }],
-}
+const matrix: MatrixQuestion = { ...PHASES_MATRIX, columns: [...PHASES_MATRIX.columns, { code: 'great', label: en('Great') }] }
 const formWith = (...questions: Question[]): FormV2 => ({ ...blankForm('en'), questions })
 /** `value` as JSON keeps it (undefined fields dropped, as a save sends it). */
 const asSent = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
@@ -55,7 +51,9 @@ describe('a new matrix and its logic', () => {
     expect(question).toStrictEqual({
       id: 'q_matrix', type: 'matrix', headline: {}, required: false, shuffle_rows: false, display: 'auto',
       rows: [{ code: 'row', label: {} }, { code: 'row_2', label: {} }],
-      columns: ['column', 'column_2', 'column_3', 'column_4'].map((code) => ({ code, label: {} })),
+      columns: [
+        { code: 'column', label: {} }, { code: 'column_2', label: {} }, { code: 'column_3', label: {} }, { code: 'column_4', label: {} },
+      ],
     })
   })
 

@@ -10,18 +10,10 @@ import {
   pressIn, renderPreview, renderWidget, resetWidgetPage, screen, submitted,
 } from '../../test/feedbackWidgetHarness'
 import type { Question } from '../../test/feedbackWidgetHarness'
-
-/** A container `px` wide (jsdom has no layout), set in the widget's realm before init and undone after the test. */
-function atWidth(px: number): string {
-  return "var widthWas = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth'); " +
-    `Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: function () { return ${String(px)}; } }); ` +
-    "document.body.__vocWide = function () { if (widthWas) Object.defineProperty(HTMLElement.prototype, 'clientWidth', widthWas); else delete HTMLElement.prototype.clientWidth; };"
-}
+import { atWidth, restoreWidth } from '../../test/feedbackWidgetFixtures'
 
 afterEach(() => {
-  const wide: unknown = Reflect.get(document.body, '__vocWide')
-  if (typeof wide === 'function') Reflect.apply(wide, undefined, [])
-  Reflect.deleteProperty(document.body, '__vocWide')
+  restoreWidth()
   resetWidgetPage()
 })
 

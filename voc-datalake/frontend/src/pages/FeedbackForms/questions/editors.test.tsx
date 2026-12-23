@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
+import type { DraftHarnessOptions } from '../test/draftHarness'
 import LiveQuestionEditor from '../test/LiveQuestionEditor'
 import { useDraft } from '../builder/formDraftContext'
 import type { Question } from '../model/formsV2'
@@ -19,6 +20,16 @@ function LiveEnding({ id }: Readonly<{ id: string }>) {
 }
 
 const after: Question = { id: 'q_after', type: 'open_text', headline: { en: 'Anything else?' }, required: false, long: true, input_type: 'text' }
+
+/** The editor of an NPS question followed by `q_after`, its "Ask detractors and promoters…" helper pressed. */
+async function askDetractorsAndPromoters(options: DraftHarnessOptions = {}) {
+  const user = userEvent.setup()
+  const harness = renderWithDraft(<LiveQuestionEditor id="q_nps" />, sampleForm({
+    questions: [{ id: 'q_nps', type: 'nps', headline: { en: 'Would you recommend us?' }, required: true }, after],
+  }), options)
+  await user.click(screen.getByRole('button', { name: 'Ask detractors and promoters different questions' }))
+  return harness
+}
 
 describe('the scale editors', () => {
   it('offers faces in 3 to 5 points only', () => {
@@ -46,20 +57,12 @@ describe('the scale editors', () => {
   })
 
   it("never gives the NPS helper's follow-ups a removed question's id", async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveQuestionEditor id="q_nps" />, sampleForm({
-      questions: [{ id: 'q_nps', type: 'nps', headline: { en: 'Would you recommend us?' }, required: true }, after],
-    }), { meta: { retired_ids: ['q_detractor_reason'] } })
-    await user.click(screen.getByRole('button', { name: 'Ask detractors and promoters different questions' }))
+    const harness = await askDetractorsAndPromoters({ meta: { retired_ids: ['q_detractor_reason'] } })
     expect(harness.probe.current?.form.questions.map((q) => q.id)).toStrictEqual(['q_nps', 'q_detractor_reason_2', 'q_promoter_value', 'q_after'])
   })
 
   it('asks detractors and promoters different questions with two rules, passives going on as before', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<LiveQuestionEditor id="q_nps" />, sampleForm({
-      questions: [{ id: 'q_nps', type: 'nps', headline: { en: 'Would you recommend us?' }, required: true }, after],
-    }))
-    await user.click(screen.getByRole('button', { name: 'Ask detractors and promoters different questions' }))
+    const harness = await askDetractorsAndPromoters()
     const form = harness.probe.current?.form
     expect(form?.questions.map((q) => q.id)).toStrictEqual(['q_nps', 'q_detractor_reason', 'q_promoter_value', 'q_after'])
     expect(form?.questions[0]?.logic?.map((rule) => [rule.when.op, rule.when.value, rule.then.jump_to])).toStrictEqual([

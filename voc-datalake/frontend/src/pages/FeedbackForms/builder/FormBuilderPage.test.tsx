@@ -37,12 +37,18 @@ function renderAt(path: string, state?: unknown) {
 
 const stored = (form: FormV2, overrides: Partial<LoadedForm['meta']> = {}): LoadedForm => ({ form, meta: { ...STORED_META, ...overrides } })
 
-/** The stored sample form's builder, with `item` of its ⋯ menu picked. */
-async function pickInStoredForm(item: string | RegExp) {
+/** The stored sample form's builder, with its ⋯ menu open. */
+async function openStoredFormMenu() {
   api.getForm.mockResolvedValue(stored(sampleForm()))
   const user = userEvent.setup()
   renderAt('/feedback-forms/f_test/questions')
   await user.click(await screen.findByRole('button', { name: 'More form actions' }))
+  return user
+}
+
+/** The stored sample form's builder, with `item` of its ⋯ menu picked. */
+async function pickInStoredForm(item: string | RegExp) {
+  const user = await openStoredFormMenu()
   await user.click(screen.getByRole('menuitem', { name: item }))
   return user
 }
@@ -115,10 +121,7 @@ describe('the builder page', () => {
       addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
     }))
     onTestFinished(() => { vi.unstubAllGlobals() })
-    api.getForm.mockResolvedValue(stored(sampleForm()))
-    const user = userEvent.setup()
-    renderAt('/feedback-forms/f_test/questions')
-    await user.click(await screen.findByRole('button', { name: 'More form actions' }))
+    await openStoredFormMenu()
     expect(screen.getByRole('menuitem', { name: 'Duplicate form' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Ask the assistant' })).not.toBeInTheDocument()
   })

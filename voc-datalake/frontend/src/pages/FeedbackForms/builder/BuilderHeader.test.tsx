@@ -45,6 +45,14 @@ async function rename(harness: Rendered, name: string) {
   act(() => { harness.probe.current?.update((form) => ({ ...form, name })) })
 }
 
+/** Render the header on `form`, rename the form, and press the header's `button` (Save or Publish). */
+async function renameAndPress(button: string, form: FormV2 = sampleForm(), options: DraftHarnessOptions = {}): Promise<Rendered> {
+  const harness = renderHeader(form, options)
+  await rename(harness, 'Renamed')
+  await harness.user.click(headerButton(button))
+  return harness
+}
+
 async function pick(user: Rendered['user'], item: RegExp) {
   await user.click(screen.getByRole('button', { name: 'More form actions' }))
   await user.click(screen.getByRole('menuitem', { name: item }))
@@ -130,18 +138,14 @@ describe('the state and the save status', () => {
     ['a publish', 'Publish', {}, 'Live. Respondents see this version from now on.'],
     ['the first save of an AI draft', 'Save', AI_DRAFT, 'Saved. The AI draft is now your form.'],
   ])('says what %s did', async (_save, button, options, message) => {
-    const harness = renderHeader(sampleForm(), options)
-    await rename(harness, 'Renamed')
-    await harness.user.click(headerButton(button))
+    await renameAndPress(button, sampleForm(), options)
     // (the status line holds the message, and beside it a warning when there is one)
     expect((await screen.findByText(message)).closest('[role="status"]')).not.toBeNull()
   })
 
   it('says why a save failed, and Try again saves again', async () => {
     formsApi.saveForm.mockRejectedValueOnce(new FormsApiError(500, 'The database is down', undefined, { errors: [], retryAfterSeconds: null, current: null }))
-    const harness = renderHeader()
-    await rename(harness, 'Renamed')
-    await harness.user.click(headerButton('Save'))
+    const harness = await renameAndPress('Save')
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Couldn\'t save: The database is down.')
     await harness.user.click(within(alert).getByRole('button', { name: 'Try again' }))
@@ -151,18 +155,14 @@ describe('the state and the save status', () => {
 
   it('words a failure without a reason as a generic one', async () => {
     formsApi.saveForm.mockRejectedValueOnce(new Error(''))
-    const harness = renderHeader()
-    await rename(harness, 'Renamed')
-    await harness.user.click(headerButton('Save'))
+    await renameAndPress('Save')
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn\'t save. Check your connection and try again.')
   })
 
   it('words a removed question\'s id taken again with the id, never the server\'s raw message', async () => {
     formsApi.saveForm.mockRejectedValueOnce(new FormsApiError(400, 'questions: the id "q_old" belonged to a removed question; ids are never reused',
       'question_id_reused', { errors: [], retryAfterSeconds: null, current: null, questionId: 'q_old' }))
-    const harness = renderHeader()
-    await rename(harness, 'Renamed')
-    await harness.user.click(headerButton('Save'))
+    await renameAndPress('Save')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't save: the id q_old belonged to a question removed earlier, and ids are never reused. Give that question another id under Advanced.")
   })
@@ -171,9 +171,7 @@ describe('the state and the save status', () => {
     formsApi.saveForm.mockRejectedValueOnce(new FormsApiError(400, 'Invalid form', undefined, {
       errors: [{ message: 'Question 4 has 52 options' }], retryAfterSeconds: null, current: null,
     }))
-    const harness = renderHeader()
-    await rename(harness, 'Renamed')
-    await harness.user.click(headerButton('Save'))
+    const harness = await renameAndPress('Save')
     await harness.user.click(await screen.findByRole('button', { name: '1 problem' }))
     const problems = screen.getByRole('region', { name: 'Problems in this form' })
     expect(within(problems).getByText('Other problems')).toBeInTheDocument()

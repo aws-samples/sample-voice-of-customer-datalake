@@ -16,6 +16,15 @@ const withHidden = (overrides: Partial<FormV2> = {}): FormV2 => sampleForm({
 
 const codeText = () => screen.getByRole('region', { name: 'Link code' }).textContent
 
+/** The tab on `withHidden()`, Add field pressed and `id` typed as the new field's ID. */
+async function typeNewId(id: string) {
+  const user = userEvent.setup()
+  const harness = renderWithDraft(<HiddenFieldsTab />, withHidden())
+  await user.click(screen.getByRole('button', { name: 'Add field' }))
+  await user.type(screen.getByLabelText('ID'), id)
+  return { user, harness }
+}
+
 describe('HiddenFieldsTab: declare hidden fields, then copy the link or code that fills them', () => {
   it('checks a new ID as it is typed', async () => {
     const user = userEvent.setup()
@@ -31,20 +40,14 @@ describe('HiddenFieldsTab: declare hidden fields, then copy the link or code tha
   })
 
   it('refuses a name the widget never fills, as the server does, and adds nothing', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<HiddenFieldsTab />, withHidden())
-    await user.click(screen.getByRole('button', { name: 'Add field' }))
-    await user.type(screen.getByLabelText('ID'), 'constructor')
+    const { user, harness } = await typeNewId('constructor')
     expect(screen.getByText('constructor is a reserved name; choose another.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(harness.probe.current?.form.hidden_fields).toStrictEqual(withHidden().hidden_fields)
   })
 
   it('adds a field with its label', async () => {
-    const user = userEvent.setup()
-    const harness = renderWithDraft(<HiddenFieldsTab />, withHidden())
-    await user.click(screen.getByRole('button', { name: 'Add field' }))
-    await user.type(screen.getByLabelText('ID'), 'screen')
+    const { user, harness } = await typeNewId('screen')
     await user.type(screen.getByLabelText('Label'), 'Screen')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(harness.probe.current?.form.hidden_fields.at(-1)).toStrictEqual({ id: 'screen', label: 'Screen' })

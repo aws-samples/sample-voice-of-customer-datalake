@@ -24,6 +24,7 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
 })
 
 import { renderWithDraft } from '../test/draftHarness'
+import { stubCsvDownload } from '../test/csvDownloadStub'
 import { LINK_HEALTH, RESULTS, RESULTS_FORM } from './results-fixtures'
 import ResultsTab from './ResultsTab'
 
@@ -38,9 +39,7 @@ describe('ResultsTab summary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getResults.mockResolvedValue(RESULTS)
-    downloadResponsesCsv.mockResolvedValue({ blob: new Blob(['a,b']), filename: null })
-    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:csv'), configurable: true })
-    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true })
+    stubCsvDownload(downloadResponsesCsv, 'a,b')
   })
   afterEach(() => vi.restoreAllMocks())
 

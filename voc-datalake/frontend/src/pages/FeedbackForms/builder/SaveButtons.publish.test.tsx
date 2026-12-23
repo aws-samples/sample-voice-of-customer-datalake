@@ -21,7 +21,7 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
 })
 
 import { FormsApiError } from '../../../api/feedbackFormsV2Api'
-import { STORED_META, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
+import { STORED_META, expectRenamedSaved, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
 import SaveButtons from './SaveButtons'
 import { THEME_UNREADABLE } from './useFormDraft'
 
@@ -60,7 +60,7 @@ describe('an unreadable theme', () => {
     expect(harness.probe.current?.problems.map((problem) => [problem.severity, problem.code]))
       .toContainEqual(['warning', 'themeUnreadableLive'])
     await harness.user.click(update)
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 3, null, 5) })
+    await expectRenamedSaved(api.saveForm)
   })
 
   it.each([

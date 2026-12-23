@@ -14,23 +14,17 @@ const deleteTestResponses = vi.fn<(formId: string) => Promise<number>>()
 const getResponses = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const createForm = vi.fn<(form: FormV2) => Promise<LoadedForm>>()
 
-vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../api/feedbackFormsV2Api')>()
-  return {
-    ...actual,
-    feedbackFormsV2Api: {
-      ...actual.feedbackFormsV2Api,
-      rotateTestToken: (formId: string, keep: Keep) => rotateTestToken(formId, keep),
-      issueTestLink: (formId: string, body: Keep) => issueTestLink(formId, body),
-      deleteTestResponses: (formId: string) => deleteTestResponses(formId),
-      getResponses: (...args: unknown[]) => getResponses(...args),
-      createForm: (form: FormV2) => createForm(form),
-    },
-  }
-})
+vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => (await import('../test/formsApiMock')).formsApiWith(importOriginal, {
+  rotateTestToken: (formId: string, keep: Keep) => rotateTestToken(formId, keep),
+  issueTestLink: (formId: string, body: Keep) => issueTestLink(formId, body),
+  deleteTestResponses: (formId: string) => deleteTestResponses(formId),
+  getResponses: (...args: unknown[]) => getResponses(...args),
+  createForm: (form: FormV2) => createForm(form),
+}))
 
 import { useConfigStore } from '../../../store/configStore'
 import { STORED_META, renderWithDraft, sampleForm } from '../test/draftHarness'
+import type { DraftHarnessOptions } from '../test/draftHarness'
 import type { FormV2, LoadedForm } from '../model/formsV2'
 import TestTab from './TestTab'
 
@@ -43,6 +37,21 @@ function formWith(test: FormV2['settings']['test'], hidden: FormV2['hidden_field
 const TEST_RESPONSE = {
   response_id: 'r_1', submitted_at: '2026-11-17T14:02:00Z', form_revision: 3, language: 'pl',
   answers: { q_feedback: 'Działa' }, hidden: { user_id: 'qa-17', app_version: '' }, ending_id: 'end_thanks', is_test: true,
+}
+
+/** The tab on a form whose test link is on, one test response read. */
+function renderWithTestResponse(options: DraftHarnessOptions = {}) {
+  getResponses.mockResolvedValue({ responses: [TEST_RESPONSE], next_cursor: null })
+  renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }), options)
+}
+
+/** The tab on a form whose test link is on, Reset test link… picked from the link's ⋯ menu. */
+async function openReset() {
+  const user = userEvent.setup()
+  renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
+  await user.click(screen.getByRole('button', { name: 'More actions for the test link' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Reset test link…' }))
+  return user
 }
 
 describe('TestTab', () => {
@@ -99,10 +108,7 @@ describe('TestTab', () => {
   })
 
   it('resets the test link only after asking, then shows the new one', async () => {
-    const user = userEvent.setup()
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
-    await user.click(screen.getByRole('button', { name: 'More actions for the test link' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Reset test link…' }))
+    const user = await openReset()
     expect(rotateTestToken).not.toHaveBeenCalled()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset test link' }))
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Test link' })).toHaveValue('https://api.example.com/feedback-forms/f_test/iframe?test=tk_new'))
@@ -121,8 +127,7 @@ describe('TestTab', () => {
 
   it('opens a test response in the response sheet', async () => {
     const user = userEvent.setup()
-    getResponses.mockResolvedValue({ responses: [TEST_RESPONSE], next_cursor: null })
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
+    renderWithTestResponse()
     await user.click(await screen.findByRole('button', { name: /Open the test response from/ }))
     const sheet = screen.getByRole('dialog')
     expect(within(sheet).getByText('Działa')).toBeInTheDocument()
@@ -131,8 +136,7 @@ describe('TestTab', () => {
 
   it('deletes every test response only after asking, then reads them again', async () => {
     const user = userEvent.setup()
-    getResponses.mockResolvedValue({ responses: [TEST_RESPONSE], next_cursor: null })
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
+    renderWithTestResponse()
     await user.click(await screen.findByRole('button', { name: 'Delete all…' }))
     expect(deleteTestResponses).not.toHaveBeenCalled()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete test responses' }))
@@ -144,8 +148,7 @@ describe('TestTab', () => {
   it('says a failed delete in its dialog, which stays open for another try', async () => {
     const user = userEvent.setup()
     deleteTestResponses.mockRejectedValueOnce(new Error('Network down'))
-    getResponses.mockResolvedValue({ responses: [TEST_RESPONSE], next_cursor: null })
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
+    renderWithTestResponse()
     await user.click(await screen.findByRole('button', { name: 'Delete all…' }))
     const dialog = screen.getByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Delete test responses' }))
@@ -156,8 +159,7 @@ describe('TestTab', () => {
   })
 
   it('offers Delete all only to an administrator or the form\'s creator, and says to the others who can', async () => {
-    getResponses.mockResolvedValue({ responses: [TEST_RESPONSE], next_cursor: null })
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }), { meta: { can_delete_test_responses: false } })
+    renderWithTestResponse({ meta: { can_delete_test_responses: false } })
     expect(await screen.findByText("Test responses are kept until an administrator or the form's creator deletes them.")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete all…' })).not.toBeInTheDocument()
   })
@@ -222,11 +224,8 @@ describe('TestTab', () => {
   })
 
   it('says when the reset failed, and keeps the old link', async () => {
-    const user = userEvent.setup()
     rotateTestToken.mockRejectedValue(new Error('Network down'))
-    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }))
-    await user.click(screen.getByRole('button', { name: 'More actions for the test link' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Reset test link…' }))
+    const user = await openReset()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset test link' }))
     // (in the dialog, which stays open for another try)
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent("Couldn't reset the test link. Try again in a moment.")

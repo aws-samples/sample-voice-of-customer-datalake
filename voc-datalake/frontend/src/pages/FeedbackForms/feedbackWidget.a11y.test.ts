@@ -10,14 +10,10 @@ import {
   backButton, choice, clickNext, en, errorText, focused, form, heading, nextButton, openText, pickByKey, pickByPointer,
   press, pressIn, renderWidget, resetWidgetPage, screen, submissions, typeText, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
-import type { Question } from '../../test/feedbackWidgetHarness'
+import { PICK, atWidth, restoreWidth } from '../../test/feedbackWidgetFixtures'
 
 afterEach(resetWidgetPage)
 
-const PICK: Question = {
-  id: 'q_pick', type: 'single_select', headline: en('Why?'), required: true,
-  options: [{ code: 'price', label: en('Price') }, { code: 'bugs', label: en('Bugs') }],
-}
 const THREE = form([openText('q_a', 'First'), openText('q_b', 'Second'), openText('q_c', 'Third')])
 
 describe('keys belong to the form, never to the page around it', () => {
@@ -196,9 +192,7 @@ describe('targets and motion', () => {
 
   it("pins a phone's Back and Next to the bottom: the sticky bar is the screen's own child, the notice above the buttons", async () => {
     // A 375 px wide container (jsdom has no layout), set in the widget's realm and undone after.
-    const narrow = "var widthWas = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth'); " +
-      "Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: function () { return 375; } }); " +
-      "document.body.__vocWide = function () { if (widthWas) Object.defineProperty(HTMLElement.prototype, 'clientWidth', widthWas); else delete HTMLElement.prototype.clientWidth; };"
+    const narrow = atWidth(375)
     const eight = Array.from({ length: 8 }, (_, i) => ({ code: `o${i}`, label: en(`Option ${i}`) }))
     try {
       const container = await renderWidget(form([{ ...PICK, display: 'list', options: eight }, openText('q_b', 'Second')]), {}, { beforeInit: narrow })
@@ -208,9 +202,7 @@ describe('targets and motion', () => {
       expect([...(bar?.children ?? [])].map((child) => child.className)).toStrictEqual(['voc-submit-error', 'voc-nav'])
       expect(bar?.style.background).toBe('rgb(255, 255, 255)')
     } finally {
-      const wide: unknown = Reflect.get(document.body, '__vocWide')
-      if (typeof wide === 'function') Reflect.apply(wide, undefined, [])
-      Reflect.deleteProperty(document.body, '__vocWide')
+      restoreWidth()
     }
   })
 
