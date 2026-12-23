@@ -9,28 +9,13 @@ const m = vi.hoisted(() => ({
     saveBrandSettings: vi.fn(),
   },
   fetchApi: vi.fn(),
-  projectsApi: {
-    createProject: vi.fn(),
-    updateDocument: vi.fn<(projectId: string, documentId: string, body: Record<string, unknown>) => Promise<unknown>>(),
-    createDocument: vi.fn(),
-    deleteDocument: vi.fn(),
-    updatePersona: vi.fn(),
-    addPersonaNote: vi.fn(),
-    updateProject: vi.fn(),
-    updateProductContext: vi.fn(),
-    runResearch: vi.fn(),
-    generateDocument: vi.fn(),
-    generatePersonas: vi.fn(),
-    mergeDocuments: vi.fn(),
-    getProject: vi.fn(),
-  },
-  scrapersApi: { runScraper: vi.fn() },
 }))
 
 vi.mock('../../api/client', () => ({ api: m.api, fetchApi: m.fetchApi }))
-vi.mock('../../api/projectsApi', () => ({ projectsApi: m.projectsApi }))
-vi.mock('../../api/scrapersApi', () => ({ scrapersApi: m.scrapersApi }))
+vi.mock('../../api/projectsApi', () => import('../../test/approvalProjectApis'))
+vi.mock('../../api/scrapersApi', () => import('../../test/approvalProjectApis'))
 
+import { projectsApiMock, scrapersApiMock } from '../../test/approvalProjectApis'
 import { getWriteTool } from './registry'
 import { createShownRecord, recordBrandBase } from './shown'
 import { BRAND_CHANGED_MESSAGE } from './executors'
@@ -56,10 +41,10 @@ function setup(shown?: ShownRecord) {
 beforeEach(() => {
   vi.clearAllMocks()
   useConfigStore.setState({ timeRange: '7d', customDays: null, dateBasis: 'imported' })
-  m.projectsApi.runResearch.mockResolvedValue(JOB)
-  m.projectsApi.generateDocument.mockResolvedValue(JOB)
-  m.projectsApi.generatePersonas.mockResolvedValue(JOB)
-  m.projectsApi.mergeDocuments.mockResolvedValue(JOB)
+  projectsApiMock.runResearch.mockResolvedValue(JOB)
+  projectsApiMock.generateDocument.mockResolvedValue(JOB)
+  projectsApiMock.generatePersonas.mockResolvedValue(JOB)
+  projectsApiMock.mergeDocuments.mockResolvedValue(JOB)
 })
 
 describe('write-tool executors', () => {
@@ -82,10 +67,10 @@ describe('write-tool executors', () => {
     expect(result.summary).toContain('delivery / late_delivery')
   })
   it('create_project → projectsApi.createProject, refreshes the project list', async () => {
-    m.projectsApi.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
+    projectsApiMock.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
     const { run, invalidatedKeys } = setup()
     const result = await run('create_project', { name: 'Acme' })
-    expect(m.projectsApi.createProject).toHaveBeenCalledWith({ name: 'Acme' })
+    expect(projectsApiMock.createProject).toHaveBeenCalledWith({ name: 'Acme' })
     expect(result.data).toStrictEqual({ project_id: 'proj_new' })
     expect(result.summary).toContain('proj_new')
     expect(invalidatedKeys()).toContain('["projects"]')
@@ -96,7 +81,7 @@ describe('write-tool executors', () => {
   // project; the executor dereferenced it and turned a successful create into
   // a "failed" approval outcome.
   it('create_project reports success without an id when the response has no parseable project', async () => {
-    m.projectsApi.createProject.mockResolvedValue({ success: true, project: null })
+    projectsApiMock.createProject.mockResolvedValue({ success: true, project: null })
     const { run, invalidatedKeys } = setup()
     const result = await run('create_project', { name: 'Acme' })
     expect(result.summary).toBe('Created project "Acme".')
@@ -113,10 +98,10 @@ describe('write-tool executors', () => {
   })
 
   it('update_document sends content (+title) and refreshes the project record', async () => {
-    m.projectsApi.updateDocument.mockResolvedValue({ success: true, document: null })
+    projectsApiMock.updateDocument.mockResolvedValue({ success: true, document: null })
     const { run, invalidatedKeys } = setup()
     await run('update_document', { project_id: P, document_id: 'd1', content: 'body', title: 'New', change_summary: 's' })
-    const [projectId, documentId, body] = m.projectsApi.updateDocument.mock.calls[0] ?? ['', '', {}]
+    const [projectId, documentId, body] = projectsApiMock.updateDocument.mock.calls[0] ?? ['', '', {}]
     expect({ projectId, documentId, ...body, edit_id: typeof body.edit_id }).toStrictEqual(
       { projectId: P, documentId: 'd1', content: 'body', title: 'New', edit_id: 'string' })
     expect(invalidatedKeys()).toStrictEqual(expect.arrayContaining(['["project","proj_1"]', '["projects"]', '["all-project-details"]']))
@@ -124,7 +109,7 @@ describe('write-tool executors', () => {
 
   // QA s3 F4: an edit is a new version, so the model must be told the NEW id.
   it('update_document reports the saved version and its id', async () => {
-    m.projectsApi.updateDocument.mockResolvedValue({ success: true, document: { document_id: 'prd_v3', version: 3 } })
+    projectsApiMock.updateDocument.mockResolvedValue({ success: true, document: { document_id: 'prd_v3', version: 3 } })
     const { run } = setup()
     const result = await run('update_document', { project_id: P, document_id: 'prd_v2', content: 'body', change_summary: 'tightened scope' })
     expect(result.data).toStrictEqual({ document_id: 'prd_v3' })
@@ -132,48 +117,48 @@ describe('write-tool executors', () => {
   })
 
   it('create_document creates a custom document', async () => {
-    m.projectsApi.createDocument.mockResolvedValue({ success: true, document: { document_id: 'doc_7' } })
+    projectsApiMock.createDocument.mockResolvedValue({ success: true, document: { document_id: 'doc_7' } })
     const { run } = setup()
     const result = await run('create_document', { project_id: P, title: 'T', content: 'C' })
-    expect(m.projectsApi.createDocument).toHaveBeenCalledWith(P, { title: 'T', content: 'C', document_type: 'custom' })
+    expect(projectsApiMock.createDocument).toHaveBeenCalledWith(P, { title: 'T', content: 'C', document_type: 'custom' })
     expect(result.data).toStrictEqual({ document_id: 'doc_7' })
   })
 
   it('delete_document → projectsApi.deleteDocument', async () => {
-    m.projectsApi.deleteDocument.mockResolvedValue({ success: true })
+    projectsApiMock.deleteDocument.mockResolvedValue({ success: true })
     const { run } = setup()
     await run('delete_document', { project_id: P, document_id: 'd1', reason: 'dup' })
-    expect(m.projectsApi.deleteDocument).toHaveBeenCalledWith(P, 'd1')
+    expect(projectsApiMock.deleteDocument).toHaveBeenCalledWith(P, 'd1')
   })
 
   it('update_persona passes only the validated updates', async () => {
-    m.projectsApi.updatePersona.mockResolvedValue({ success: true })
+    projectsApiMock.updatePersona.mockResolvedValue({ success: true })
     const { run } = setup()
     await run('update_persona', { project_id: P, persona_id: 'p1', updates: { tagline: 'T', identity: { bio: 'B' } } })
-    expect(m.projectsApi.updatePersona).toHaveBeenCalledWith(P, 'p1', { tagline: 'T', identity: { bio: 'B' } })
+    expect(projectsApiMock.updatePersona).toHaveBeenCalledWith(P, 'p1', { tagline: 'T', identity: { bio: 'B' } })
   })
 
   it('add_persona_note posts through projectsApi.addPersonaNote with the signed-in author', async () => {
     useAuthStore.setState({ user: { username: 'alice', email: 'a@example.com', groups: [] } })
-    m.projectsApi.addPersonaNote.mockResolvedValue({ success: true, note: { note_id: 'note_1' } })
+    projectsApiMock.addPersonaNote.mockResolvedValue({ success: true, note: { note_id: 'note_1' } })
     const { run } = setup()
     const result = await run('add_persona_note', { project_id: P, persona_id: 'p1', text: 'Insight' })
-    expect(m.projectsApi.addPersonaNote).toHaveBeenCalledWith(P, 'p1', { text: 'Insight', author: 'alice' })
+    expect(projectsApiMock.addPersonaNote).toHaveBeenCalledWith(P, 'p1', { text: 'Insight', author: 'alice' })
     expect(result.data).toStrictEqual({ note_id: 'note_1' })
   })
 
   it('update_project sends only the provided fields', async () => {
-    m.projectsApi.updateProject.mockResolvedValue({ success: true })
+    projectsApiMock.updateProject.mockResolvedValue({ success: true })
     const { run } = setup()
     await run('update_project', { project_id: P, description: 'D' })
-    expect(m.projectsApi.updateProject).toHaveBeenCalledWith(P, { description: 'D' })
+    expect(projectsApiMock.updateProject).toHaveBeenCalledWith(P, { description: 'D' })
   })
 
   it('update_product_context patches and refreshes the product-context key', async () => {
-    m.projectsApi.updateProductContext.mockResolvedValue({ context: {} })
+    projectsApiMock.updateProductContext.mockResolvedValue({ context: {} })
     const { run, invalidatedKeys } = setup()
     await run('update_product_context', { project_id: P, updates: { one_liner: 'x' } })
-    expect(m.projectsApi.updateProductContext).toHaveBeenCalledWith(P, { one_liner: 'x' })
+    expect(projectsApiMock.updateProductContext).toHaveBeenCalledWith(P, { one_liner: 'x' })
     expect(invalidatedKeys()).toContain('["product-context","proj_1"]')
   })
 
@@ -181,7 +166,7 @@ describe('write-tool executors', () => {
     useConfigStore.setState({ timeRange: '30d' })
     const { run, invalidatedKeys } = setup()
     const result = await run('start_research', { project_id: P, question: 'Why churn?', persona_ids: ['p1'] })
-    expect(m.projectsApi.runResearch).toHaveBeenCalledWith(P, expect.objectContaining({
+    expect(projectsApiMock.runResearch).toHaveBeenCalledWith(P, expect.objectContaining({
       question: 'Why churn?',
       title: 'Why churn?',
       sources: [], categories: [], sentiments: [],
@@ -197,13 +182,13 @@ describe('write-tool executors', () => {
   it('start_research keeps an explicit use_web_search: false', async () => {
     const { run } = setup()
     await run('start_research', { project_id: P, question: 'Why churn?', use_web_search: false })
-    expect(m.projectsApi.runResearch).toHaveBeenCalledWith(P, expect.objectContaining({ use_web_search: false }))
+    expect(projectsApiMock.runResearch).toHaveBeenCalledWith(P, expect.objectContaining({ use_web_search: false }))
   })
 
   it('generate_document maps onto GenerateDocumentBody', async () => {
     const { run } = setup()
     await run('generate_document', { project_id: P, doc_type: 'prd', title: 'T', feature_idea: 'I', document_ids: ['d1'] })
-    expect(m.projectsApi.generateDocument).toHaveBeenCalledWith(P, expect.objectContaining({
+    expect(projectsApiMock.generateDocument).toHaveBeenCalledWith(P, expect.objectContaining({
       doc_type: 'prd',
       title: 'T',
       feature_idea: 'I',
@@ -220,7 +205,7 @@ describe('write-tool executors', () => {
     useConfigStore.setState({ timeRange: 'custom', customDays: 45 })
     const { run } = setup()
     await run('generate_personas', { project_id: P, persona_count: 4 })
-    expect(m.projectsApi.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({
+    expect(projectsApiMock.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({
       persona_count: 4, custom_instructions: '', days: 45, sources: [], categories: [], sentiments: [],
       keep_existing_personas: true,
     }))
@@ -229,13 +214,13 @@ describe('write-tool executors', () => {
   it('generate_personas replaces only when the card said keep_existing_personas: false', async () => {
     const { run } = setup()
     await run('generate_personas', { project_id: P, persona_count: 2, keep_existing_personas: false })
-    expect(m.projectsApi.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({ keep_existing_personas: false }))
+    expect(projectsApiMock.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({ keep_existing_personas: false }))
   })
 
   it('merge_documents maps document_ids onto selected_document_ids', async () => {
     const { run } = setup()
     await run('merge_documents', { project_id: P, output_type: 'prfaq', title: 'M', instructions: 'I', document_ids: ['a', 'b'] })
-    expect(m.projectsApi.mergeDocuments).toHaveBeenCalledWith(P, expect.objectContaining({
+    expect(projectsApiMock.mergeDocuments).toHaveBeenCalledWith(P, expect.objectContaining({
       output_type: 'prfaq', title: 'M', instructions: 'I', selected_document_ids: ['a', 'b'], selected_persona_ids: [], use_feedback: false,
     }))
   })
@@ -249,10 +234,10 @@ describe('write-tool executors', () => {
   })
 
   it('run_scraper → scrapersApi.runScraper', async () => {
-    m.scrapersApi.runScraper.mockResolvedValue({ success: true, execution_id: 'ex1', status: 'running' })
+    scrapersApiMock.runScraper.mockResolvedValue({ success: true, execution_id: 'ex1', status: 'running' })
     const { run, invalidatedKeys } = setup()
     const result = await run('run_scraper', { scraper_id: 's1' })
-    expect(m.scrapersApi.runScraper).toHaveBeenCalledWith('s1')
+    expect(scrapersApiMock.runScraper).toHaveBeenCalledWith('s1')
     expect(result.data).toStrictEqual({ execution_id: 'ex1' })
     expect(invalidatedKeys()).toContain('["scrapers"]')
   })
@@ -296,13 +281,13 @@ describe('write-tool executors', () => {
     useConfigStore.setState({ timeRange: '7d' })
     const { run } = setup(shown)
     await run('generate_personas', { project_id: P, persona_count: 2 })
-    expect(m.projectsApi.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({
+    expect(projectsApiMock.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({
       days: 30, response_language: shown.job.responseLanguage,
     }))
   })
 
   it('propagates a client failure (the card turns it into a safe message)', async () => {
-    m.projectsApi.deleteDocument.mockRejectedValue(new Error('API Error: 403'))
+    projectsApiMock.deleteDocument.mockRejectedValue(new Error('API Error: 403'))
     const { run, invalidatedKeys } = setup()
     await expect(run('delete_document', { project_id: P, document_id: 'd1', reason: 'duplicate' })).rejects.toThrow('API Error: 403')
     expect(invalidatedKeys()).toStrictEqual([])

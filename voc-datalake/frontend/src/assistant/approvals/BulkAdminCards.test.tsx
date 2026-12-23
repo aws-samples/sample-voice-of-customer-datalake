@@ -50,6 +50,13 @@ describe('import_reviews card', () => {
   ]
   const ARGS = { source_name: 'Support survey', items: REVIEWS }
   const card = (args: Record<string, unknown> = ARGS) => renderCard({ id: 'i1', name: 'import_reviews', args })
+  /** Approve the card with json-upload answering that all 3 rows were imported; the outcome spy is returned. */
+  const approveUpload = async (args?: Record<string, unknown>) => {
+    routeFetchApi({ 'POST /scrapers/manual/json-upload': () => ({ success: true, imported_count: 3, total_items: 3 }) })
+    const { user, onResolve } = card(args)
+    await approve(user, onResolve)
+    return onResolve
+  }
 
   it('is titled with the count and source and notes the undated rows', () => {
     card()
@@ -80,9 +87,7 @@ describe('import_reviews card', () => {
   })
 
   it('on approve, sends every row to json-upload under the named profile with a derived id and its channel', async () => {
-    routeFetchApi({ 'POST /scrapers/manual/json-upload': () => ({ success: true, imported_count: 3, total_items: 3 }) })
-    const { user, onResolve } = card({ ...ARGS, source_id: 'survey_q3' })
-    await approve(user, onResolve)
+    const onResolve = await approveUpload({ ...ARGS, source_id: 'survey_q3' })
     const sent = writes()
     expect(sent.map(([path, method]) => [path, method])).toStrictEqual([['/scrapers/manual/json-upload', 'POST']])
     const body = uploadBody.parse(sent[0]?.[2])
@@ -94,16 +99,12 @@ describe('import_reviews card', () => {
   })
 
   it('tags the upload as the assistant\'s, with the source the user named, for the import history', async () => {
-    routeFetchApi({ 'POST /scrapers/manual/json-upload': () => ({ success: true, imported_count: 3, total_items: 3 }) })
-    const { user, onResolve } = card()
-    await approve(user, onResolve)
+    await approveUpload()
     expect(writes()[0]?.[2]).toMatchObject({ import_origin: 'assistant', source_label: 'Support survey' })
   })
 
   it('dates a row without a date at the approval time', async () => {
-    routeFetchApi({ 'POST /scrapers/manual/json-upload': () => ({ success: true, imported_count: 3, total_items: 3 }) })
-    const { user, onResolve } = card()
-    await approve(user, onResolve)
+    await approveUpload()
     const undated = uploadBody.shape.items.element.parse(uploadBody.parse(writes()[0]?.[2]).items[2])
     expect(z.iso.datetime().safeParse(undated.timestamp).success).toBe(true)
   })

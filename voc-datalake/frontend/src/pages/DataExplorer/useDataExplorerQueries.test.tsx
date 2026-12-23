@@ -20,10 +20,8 @@ const apiMocks = vi.hoisted(() => ({
   getSources: vi.fn(),
 }))
 
-vi.mock('../../api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api/client')>()
-  return { ...actual, api: { ...actual.api, ...apiMocks } }
-})
+vi.mock('../../api/client', async (importOriginal) =>
+  (await import('@test/apiClientStubs')).clientWithApiStubs(importOriginal, apiMocks))
 
 import { useDataExplorerQueries } from './useDataExplorerQueries'
 

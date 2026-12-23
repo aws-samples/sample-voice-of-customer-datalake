@@ -191,6 +191,16 @@ function hangAfter(events: AguiEvent[]) {
   }))
 }
 
+/** A run that streams `events` and then finishes successfully. */
+function finishAfter(events: AguiEvent[]) {
+  runAgentMock.mockImplementationOnce((input, onEvent) => {
+    onEvent({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId })
+    for (const event of events) onEvent(event)
+    onEvent({ type: EventType.RUN_FINISHED, threadId: input.threadId, runId: input.runId, outcome: { type: 'success' } })
+    return Promise.resolve()
+  })
+}
+
 async function sendAndStop(events: AguiEvent[]) {
   hangAfter(events)
   const pending = sendMessage('Write a long report', env)
@@ -246,13 +256,10 @@ describe('Stop', () => {
   })
 
   it('marks an answer the server reports stopped (another tab pressed Stop)', async () => {
-    runAgentMock.mockImplementationOnce((input, onEvent) => {
-      onEvent({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId })
-      onEvent({ type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'a', delta: 'Partial' })
-      onEvent({ type: EventType.CUSTOM, name: 'assistant.stopped', value: {} })
-      onEvent({ type: EventType.RUN_FINISHED, threadId: input.threadId, runId: input.runId, outcome: { type: 'success' } })
-      return Promise.resolve()
-    })
+    finishAfter([
+      { type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'a', delta: 'Partial' },
+      { type: EventType.CUSTOM, name: 'assistant.stopped', value: {} },
+    ])
     await sendMessage('Write a long report', env)
     expect(useThreadStore.getState().thread.stopped).toStrictEqual({ a: true })
   })
@@ -261,12 +268,7 @@ describe('Stop', () => {
 describe('Regenerate', () => {
   it('re-runs the last question without its old answer', async () => {
     await sendAndStop([{ type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'a', delta: 'Partial' }])
-    runAgentMock.mockImplementationOnce((input, onEvent) => {
-      onEvent({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId })
-      onEvent({ type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'b', delta: 'Full answer' })
-      onEvent({ type: EventType.RUN_FINISHED, threadId: input.threadId, runId: input.runId, outcome: { type: 'success' } })
-      return Promise.resolve()
-    })
+    finishAfter([{ type: EventType.TEXT_MESSAGE_CONTENT, messageId: 'b', delta: 'Full answer' }])
     await regenerate(env)
     expect(lastRun().messages.map((m) => m.role)).toStrictEqual(['user'])
     const { thread } = useThreadStore.getState()

@@ -50,6 +50,11 @@ function routes(extra: Record<string, RouteHandler> = {}) {
 
 describe('save_radar_brands card', () => {
   const card = () => renderCard({ id: 'b1', name: 'save_radar_brands', args: SAVE })
+  /** The stored Acme Air already has a language and a news feed. */
+  const routeAcmeWithNews = () => {
+    const [acme, ...rest] = STORED.brands
+    routes({ 'GET /radar/brands': () => ({ brands: [{ ...acme, language: 'pl', feed_urls: ['https://acme-air.example/feed.xml'] }, ...rest] }) })
+  }
 
   it('diffs every brand: a changed one before → after, a new one, and keeps profile brands', async () => {
     routes()
@@ -74,9 +79,7 @@ describe('save_radar_brands card', () => {
   })
 
   it('keeps the language and news feeds a tracked brand already has (the tool names neither)', async () => {
-    const [acme, ...rest] = STORED.brands
-    const withNews = { brands: [{ ...acme, language: 'pl', feed_urls: ['https://acme-air.example/feed.xml'] }, ...rest] }
-    routes({ 'GET /radar/brands': () => withNews })
+    routeAcmeWithNews()
     const { user, onResolve } = card()
     await screen.findByTestId('diff-globex')
     await approve(user, onResolve)
@@ -87,9 +90,7 @@ describe('save_radar_brands card', () => {
   })
 
   it('sets the language and feeds the card names, over what the tracked brand had', async () => {
-    const [acme, ...rest] = STORED.brands
-    const withNews = { brands: [{ ...acme, language: 'pl', feed_urls: ['https://acme-air.example/feed.xml'] }, ...rest] }
-    routes({ 'GET /radar/brands': () => withNews })
+    routeAcmeWithNews()
     const args = { brands: [{ label: 'Acme Air', domains: ['acme-air.example'], language: 'cs', feed_urls: ['https://acme-air.example/news.xml'] }] }
     const { user, onResolve } = renderCard({ id: 'b2', name: 'save_radar_brands', args })
     await screen.findByTestId('diff-acme-air')

@@ -40,6 +40,13 @@ function renderAnswer() {
   return userEvent.setup()
 }
 
+/** With the panel open in full screen, follow the answer's "Open the dashboard" chip. */
+async function followChipFromFullScreen() {
+  useAssistantUiStore.setState({ open: true, mode: 'fullscreen' })
+  const user = renderAnswer()
+  await user.click(screen.getByRole('button', { name: 'Open the dashboard' }))
+}
+
 /** Only what the code reads (`matches`, the `change` listeners); MediaQueryList's deprecated members are left out. */
 function mockViewport(narrow: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -84,18 +91,14 @@ describe('navigation chips in the conversation', () => {
   })
 
   it('navigates and shows the expanded panel, keeping the user\u2019s full-screen choice (wave 4)', async () => {
-    useAssistantUiStore.setState({ open: true, mode: 'fullscreen' })
-    const user = renderAnswer()
-    await user.click(screen.getByRole('button', { name: 'Open the dashboard' }))
+    await followChipFromFullScreen()
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
     const state = useAssistantUiStore.getState()
     expect([state.mode, state.open, shownMode(state)]).toStrictEqual(['fullscreen', true, 'expanded'])
   })
 
   it('brings full screen back on the next open of the panel', async () => {
-    useAssistantUiStore.setState({ open: true, mode: 'fullscreen' })
-    const user = renderAnswer()
-    await user.click(screen.getByRole('button', { name: 'Open the dashboard' }))
+    await followChipFromFullScreen()
     act(() => {
       useAssistantUiStore.getState().setOpen(false)
       useAssistantUiStore.getState().setOpen(true)

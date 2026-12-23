@@ -34,7 +34,7 @@ import { downloadMarkdown } from './exportMarkdown'
 import { useAssistantUiStore, useThreadStore } from '../store/assistantStore'
 import { useComposerDrafts } from '../store/composerDrafts'
 import { textRunEvents as textRun } from '@test/assistantDoubles'
-import { openPanel, renderChatPage, typeAndSend } from '@test/assistantPanelHarness'
+import { openPanel, openSessionsDrawer, renderChatPage, typeAndSend } from '@test/assistantPanelHarness'
 import type { User } from '@test/assistantPanelHarness'
 
 const SUGGESTION = 'Summarize this project and its personas'
@@ -48,6 +48,13 @@ async function send(user: User, text: string, answer: string) {
   await user.type(composer(), text)
   await user.keyboard('{Enter}')
   await screen.findByText(answer)
+}
+
+/** The floating panel with one question answered, which then shows as an open conversation. */
+async function panelWithFirstAnswer(): Promise<User> {
+  const user = await openPanel()
+  await send(user, 'First question', 'First answer.')
+  return user
 }
 
 /** Pick the suggestion (sets the draft) and send it, leaving the draft state set but the composer empty. */
@@ -72,10 +79,7 @@ function openRow(scope: HTMLElement, question: string): HTMLElement {
 
 /** Open the sessions drawer and switch to the open conversation that began with `question`. */
 async function pickFromDrawer(user: User, question: string) {
-  await user.click(screen.getByRole('button', { name: 'Past conversations' }))
-  const open = drawer()
-  if (open === null) throw new Error('drawer did not open')
-  await user.click(openRow(open, question))
+  await user.click(openRow(await openSessionsDrawer(user), question))
 }
 
 describe('AssistantPanel layout', () => {
@@ -183,9 +187,8 @@ describe('AssistantPanel layout', () => {
 
   describe('New chat', () => {
     it('closes the sessions drawer', async () => {
-      const user = await openPanel()
-      await send(user, 'First question', 'First answer.')
-      await user.click(screen.getByRole('button', { name: 'Past conversations' }))
+      const user = await panelWithFirstAnswer()
+      await openSessionsDrawer(user)
       expect(drawer()).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'New chat' }))
       expect(drawer()).not.toBeInTheDocument()
@@ -202,8 +205,7 @@ describe('AssistantPanel layout', () => {
 
   describe('picking a conversation', () => {
     it('closes the sessions drawer', async () => {
-      const user = await openPanel()
-      await send(user, 'First question', 'First answer.')
+      const user = await panelWithFirstAnswer()
       await user.click(screen.getByRole('button', { name: 'New chat' }))
       await pickFromDrawer(user, 'First question')
       expect(drawer()).not.toBeInTheDocument()
@@ -211,8 +213,7 @@ describe('AssistantPanel layout', () => {
     })
 
     it('shows it with an empty composer, not the suggestion picked elsewhere', async () => {
-      const user = await openPanel()
-      await send(user, 'First question', 'First answer.')
+      const user = await panelWithFirstAnswer()
       await user.click(screen.getByRole('button', { name: 'New chat' }))
       await sendSuggestion(user)
       await pickFromDrawer(user, 'First question')

@@ -1,30 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { stubElementScrollIntoView } from '@test/stubScrollTo'
 import { at } from '@test/defined'
-import type { ReactNode } from 'react'
+import { createQueryWrapper } from '@test/query-client'
+import { projectsApiMock, scrapersApiMock } from '@test/approvalProjectApis'
 
 const m = vi.hoisted(() => ({
   isAdmin: { value: true },
-  projectsApi: {
-    createProject: vi.fn(),
-    deleteDocument: vi.fn(),
-    updateDocument: vi.fn(),
-    getProject: vi.fn(),
-    generatePersonas: vi.fn(),
-  },
-  scrapersApi: { runScraper: vi.fn() },
   api: { getBrandSettings: vi.fn(), saveBrandSettings: vi.fn() },
 }))
 
-vi.mock('../../api/projectsApi', () => ({ projectsApi: m.projectsApi }))
-vi.mock('../../api/scrapersApi', () => ({ scrapersApi: m.scrapersApi }))
-vi.mock('../../api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api/client')>()
-  return { ...actual, api: { ...actual.api, ...m.api } }
-})
+vi.mock('../../api/projectsApi', () => import('../../test/approvalProjectApis'))
+vi.mock('../../api/scrapersApi', () => import('../../test/approvalProjectApis'))
+vi.mock('../../api/client', async (importOriginal) =>
+  (await import('@test/apiClientStubs')).clientWithApiStubs(importOriginal, m.api))
 vi.mock('../../store/authStore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../store/authStore')>()
   return { ...actual, useIsAdmin: () => m.isAdmin.value }
@@ -45,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   resetExecutions()
   m.isAdmin.value = true
-  m.projectsApi.getProject.mockResolvedValue({
+  projectsApiMock.getProject.mockResolvedValue({
     project: { project_id: P, name: 'Checkout revamp' },
     personas: [],
     documents: [{ document_id: 'd1', title: 'PRD v1', content: 'line a\nline b\nline c', document_type: 'prd' }],
@@ -55,10 +45,7 @@ beforeEach(() => {
 
 function renderCard(overrides: Partial<ApprovalCardProps> & Pick<ApprovalCardProps, 'toolCall'>) {
   const onResolve = vi.fn<(r: ApprovalResolution) => void>()
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
+  const wrapper = createQueryWrapper()
   const props: ApprovalCardProps = {
     interrupt: {
       id: `approval:${overrides.toolCall.id}`,
@@ -118,11 +105,11 @@ describe('ApprovalCard', () => {
   })
 
   it('approve → executes once and resolves executed with the summary', async () => {
-    m.projectsApi.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
+    projectsApiMock.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
     const { onResolve, user } = renderCard({ toolCall: createProjectCall })
     await user.dblClick(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1))
-    expect(m.projectsApi.createProject).toHaveBeenCalledTimes(1)
+    expect(projectsApiMock.createProject).toHaveBeenCalledTimes(1)
     expect(onResolve).toHaveBeenCalledWith({
       interruptId: 'approval:tc1',
       toolCallId: 'tc1',
@@ -131,7 +118,7 @@ describe('ApprovalCard', () => {
   })
 
   it('after approval the card shows Done and no longer offers Approve', async () => {
-    m.projectsApi.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
+    projectsApiMock.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
     const { user } = renderCard({ toolCall: createProjectCall })
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     expect(await screen.findByText('Done')).toBeInTheDocument()
@@ -139,7 +126,7 @@ describe('ApprovalCard', () => {
   })
 
   it('shows a spinner and disables the buttons while executing', async () => {
-    m.projectsApi.createProject.mockReturnValue(new Promise(() => {}))
+    projectsApiMock.createProject.mockReturnValue(new Promise(() => {}))
     const { user } = renderCard({ toolCall: createProjectCall })
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     expect(screen.getByRole('status')).toHaveTextContent('Working…')
@@ -147,7 +134,7 @@ describe('ApprovalCard', () => {
   })
 
   it('a thrown error resolves failed with a safe message (403 → no permission)', async () => {
-    m.projectsApi.createProject.mockRejectedValue(new Error('API Error: 403'))
+    projectsApiMock.createProject.mockRejectedValue(new Error('API Error: 403'))
     const { onResolve, user } = renderCard({ toolCall: createProjectCall })
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith(expect.objectContaining({
@@ -164,7 +151,7 @@ describe('ApprovalCard', () => {
     await user.type(reason, 'wrong name')
     await user.click(screen.getByRole('button', { name: 'Decline' }))
     expect(onResolve).toHaveBeenCalledWith(expect.objectContaining({ outcome: { status: 'declined', reason: 'wrong name' } }))
-    expect(m.projectsApi.createProject).not.toHaveBeenCalled()
+    expect(projectsApiMock.createProject).not.toHaveBeenCalled()
     expect(screen.getByText('Declined')).toBeInTheDocument()
   })
 
@@ -204,12 +191,12 @@ describe('ApprovalCard', () => {
     })
 
     it('run the delete once confirmed and approved', async () => {
-      m.projectsApi.deleteDocument.mockResolvedValue({ success: true })
+      projectsApiMock.deleteDocument.mockResolvedValue({ success: true })
       const { onResolve, user } = renderDelete()
       await user.click(screen.getByRole('checkbox', { name: 'I understand, delete it' }))
       await user.click(screen.getByRole('button', { name: 'Approve and delete' }))
       await waitFor(() => expect(lastOutcomeStatus(onResolve)).toBe('executed'))
-      expect(m.projectsApi.deleteDocument).toHaveBeenCalledWith(P, 'd1')
+      expect(projectsApiMock.deleteDocument).toHaveBeenCalledWith(P, 'd1')
     })
   })
 
@@ -222,7 +209,7 @@ describe('ApprovalCard', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
     expect(screen.getByText(/Only administrators can approve/)).toBeInTheDocument()
     await declineWithoutReason(user, onResolve)
-    expect(m.scrapersApi.runScraper).not.toHaveBeenCalled()
+    expect(scrapersApiMock.runScraper).not.toHaveBeenCalled()
   })
 
   it('invalid args show the validation problem and allow Decline only', async () => {
@@ -265,20 +252,20 @@ describe('ApprovalCard', () => {
   })
 
   it('executes the write once when two cards are mounted for the same interrupt', async () => {
-    m.projectsApi.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
+    projectsApiMock.createProject.mockResolvedValue({ success: true, project: { project_id: 'proj_new' } })
     const first = renderCard({ toolCall: createProjectCall })
     const second = renderCard({ toolCall: createProjectCall })
     const approve = screen.getAllByRole('button', { name: 'Approve' })
     await first.user.click(at(approve, 0))
     await second.user.click(at(approve, 1))
     await waitFor(() => expect(first.onResolve).toHaveBeenCalledTimes(1))
-    expect(m.projectsApi.createProject).toHaveBeenCalledTimes(1)
+    expect(projectsApiMock.createProject).toHaveBeenCalledTimes(1)
     expect(second.onResolve).not.toHaveBeenCalled()
     expect(screen.getAllByText('Done')).toHaveLength(2)
   })
 
   it('a card remounted while its write is in flight shows executing and cannot approve again', async () => {
-    m.projectsApi.createProject.mockReturnValue(new Promise(() => {}))
+    projectsApiMock.createProject.mockReturnValue(new Promise(() => {}))
     const first = renderCard({ toolCall: createProjectCall })
     await first.user.click(screen.getByRole('button', { name: 'Approve' }))
     first.unmount()
@@ -287,19 +274,19 @@ describe('ApprovalCard', () => {
     expect(approve).toBeDisabled()
     await again.user.click(approve)
     expect(screen.getByTestId('approval-card')).toHaveAttribute('data-state', 'executing')
-    expect(m.projectsApi.createProject).toHaveBeenCalledTimes(1)
+    expect(projectsApiMock.createProject).toHaveBeenCalledTimes(1)
   })
 
   it('job previews show the time window and response language, and the job runs with exactly those', async () => {
     useConfigStore.setState({ timeRange: '30d', customDays: null })
-    m.projectsApi.generatePersonas.mockResolvedValue({ success: true, job_id: 'job_1' })
+    projectsApiMock.generatePersonas.mockResolvedValue({ success: true, job_id: 'job_1' })
     const { user, onResolve } = renderCard({ toolCall: { id: 'tc8', name: 'generate_personas', args: { project_id: P, persona_count: 3 } } })
     expect(screen.getByText(/last 30 days/)).toBeInTheDocument()
     expect(screen.getByText(/Writes the result in English/)).toBeInTheDocument()
     useConfigStore.setState({ timeRange: '7d' })
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1))
-    expect(m.projectsApi.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({ days: 30, response_language: 'en' }))
+    expect(projectsApiMock.generatePersonas).toHaveBeenCalledWith(P, expect.objectContaining({ days: 30, response_language: 'en' }))
   })
 
   it('save_brand_settings fails with "review again" when the settings changed after the card showed them', async () => {

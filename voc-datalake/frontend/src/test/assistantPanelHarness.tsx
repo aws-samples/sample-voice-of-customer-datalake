@@ -19,6 +19,12 @@ export async function openPanel(): Promise<User> {
   return user
 }
 
+/** Open the sessions drawer from its header button and wait for it. */
+export async function openSessionsDrawer(user: User): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: 'Past conversations' }))
+  return screen.findByRole('complementary', { name: 'Past conversations' })
+}
+
 /** Open the floating panel from the launcher and wait for it: the panel is a lazy chunk (AssistantRoot). */
 export async function clickLauncherOpen(user: User): Promise<HTMLElement> {
   // Transform the chunk before the click, so the wait below is only React's one suspended render.
