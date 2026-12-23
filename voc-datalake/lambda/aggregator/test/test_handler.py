@@ -263,6 +263,17 @@ TTL_IDENTITY = {'principalId': 'dynamodb.amazonaws.com', 'type': 'Service'}
 
 
 
+def _persona_writes(mock_table) -> list[tuple[str, str, str, int]]:
+    """The persona-bucket writes among ``_writes``."""
+    return [w for w in _writes(mock_table) if w[0].startswith('METRIC#persona#')]
+
+
+def _sentiment_avg(table, date='2025-01-15'):
+    """``(count, sum)`` of the day's sentiment average row, or None when there is none."""
+    item = table.get_item(Key={'pk': 'METRIC#daily_sentiment_avg', 'sk': date}).get('Item')
+    return None if item is None else (item['count'], item['sum'])
+
+
 def _writes(mock_table) -> list[tuple[str, str, str, int]]:
     """Every write a mocked aggregates table received, as (pk, sk, field, delta).
 
@@ -1176,10 +1187,6 @@ class TestBothDirectionsAgreeOnThePersonaBucket:
         assert len(personas) == 1, personas
         return personas[0]
 
-    @staticmethod
-    def _persona_writes(mock_table) -> list[tuple[str, str, str, int]]:
-        return [w for w in _writes(mock_table) if w[0].startswith('METRIC#persona#')]
-
     @patch('aggregator.handler.aggregates_table')
     def test_an_anonymous_items_insert_writes_the_bucket_counter_dimensions_names(
         self, mock_table, sample_anonymous_feedback_item
@@ -1188,7 +1195,7 @@ class TestBothDirectionsAgreeOnThePersonaBucket:
 
         record_handler(_record('INSERT', new=sample_anonymous_feedback_item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._expected_persona_pk(sample_anonymous_feedback_item),
              '2025-01-15', 'count', 1)
         ]
@@ -1201,7 +1208,7 @@ class TestBothDirectionsAgreeOnThePersonaBucket:
 
         record_handler(_record('REMOVE', old=sample_anonymous_feedback_item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._expected_persona_pk(sample_anonymous_feedback_item),
              '2025-01-15', 'count', -1)
         ]
@@ -1219,11 +1226,11 @@ class TestBothDirectionsAgreeOnThePersonaBucket:
         from aggregator.handler import record_handler
 
         record_handler(_record('INSERT', new=sample_anonymous_feedback_item))
-        inserted = self._persona_writes(mock_table)
+        inserted = _persona_writes(mock_table)
         mock_table.reset_mock()
 
         record_handler(_record('REMOVE', old=sample_anonymous_feedback_item))
-        removed = self._persona_writes(mock_table)
+        removed = _persona_writes(mock_table)
 
         assert _dimensions(inserted) == _dimensions(removed)
         assert [delta for *_, delta in inserted] == [1]
@@ -1385,10 +1392,6 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
     """
 
     @staticmethod
-    def _persona_writes(mock_table) -> list[tuple[str, str, str, int]]:
-        return [w for w in _writes(mock_table) if w[0].startswith('METRIC#persona#')]
-
-    @staticmethod
     def _legacy_pk(item: dict) -> str:
         """The row a pre-deploy insert created, derived from the handler's own
         constants rather than written out, so a change to either is visible here."""
@@ -1452,7 +1455,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._archetype_pk(item), '2025-01-15', 'count', -1),
             (self._legacy_pk(item), '2025-01-15', 'count', -1),
         ], (
@@ -1483,7 +1486,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
         record_handler(_record('REMOVE', old=nameless))
 
         assert (f'{PERSONA_PREFIX}{LEGACY_PERSONA_UNKNOWN}', '2025-01-15', 'count', -1) \
-            in self._persona_writes(mock_table)
+            in _persona_writes(mock_table)
 
     @patch('aggregator.handler.aggregates_table')
     def test_a_post_deploy_image_does_not_touch_the_legacy_row(
@@ -1515,7 +1518,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._archetype_pk(item), '2025-01-15', 'count', -1)
         ]
 
@@ -1545,7 +1548,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
                 record_handler(_record('REMOVE', old=item))
 
-                rows = [pk for pk, *_ in self._persona_writes(mock_table)]
+                rows = [pk for pk, *_ in _persona_writes(mock_table)]
                 assert len(rows) == len(set(rows)), (
                     f'{item} produced writes to {rows}: one deletion decremented one '
                     f'row twice.'
@@ -1563,7 +1566,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('INSERT', new=item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._archetype_pk(item), '2025-01-15', 'count', 1)
         ], (
             'an arriving item is counted by the archetype axis and nothing else — '
@@ -1589,7 +1592,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=item))
 
-        writes = self._persona_writes(mock_table)
+        writes = _persona_writes(mock_table)
         # BOTH writes, not just the days they landed on: asserting the day alone was
         # satisfied by the archetype decrement on its own, so this test used to pass
         # with the fallback deleted outright. The count is what makes it about the
@@ -1626,7 +1629,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=item))
 
-        assert self._persona_writes(mock_table) == [
+        assert _persona_writes(mock_table) == [
             (self._archetype_pk(item), '2025-01-15', 'count', -1)
         ], (
             'a redelivered REMOVE of a post-deploy item must attempt its archetype '
@@ -1656,7 +1659,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
         record_handler(_record('REMOVE', old=sample_anonymous_feedback_item))
 
         legacy_default = f'{PERSONA_PREFIX}{LEGACY_PERSONA_UNKNOWN}'
-        written = [pk for pk, *_ in self._persona_writes(mock_table)]
+        written = [pk for pk, *_ in _persona_writes(mock_table)]
         assert legacy_default not in written, written
 
     @patch('aggregator.handler.aggregates_table')
@@ -1679,7 +1682,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=sample_pre_deploy_feedback_item))
 
-        written = [pk for pk, *_ in self._persona_writes(mock_table)]
+        written = [pk for pk, *_ in _persona_writes(mock_table)]
         assert written == [self._archetype_pk(sample_pre_deploy_feedback_item)], (
             f'{written}: a row refused at the floor EXISTS, so this deploy counted the '
             f'item there and no legacy write is owed.'
@@ -1728,7 +1731,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
             record_handler(_record('REMOVE', old=item))
 
-            attempted = self._persona_writes(mock_table)
+            attempted = _persona_writes(mock_table)
             landed = [w for w in attempted if may_land is None or w[0] == may_land]
             assert len(landed) == 1, (
                 f'{what}: persona writes attempted {attempted}, of which {landed} '
@@ -1798,7 +1801,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=colliding))
 
-        written = [pk for pk, *_ in self._persona_writes(mock_table)]
+        written = [pk for pk, *_ in _persona_writes(mock_table)]
         assert written == [f'{PERSONA_PREFIX}advocate'], (
             f'{written}: only the archetype decrement may be attempted. The name '
             f'`unknown` names a bucket THIS deploy writes, so it cannot be told '
@@ -1831,7 +1834,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('REMOVE', old=item))
 
-        written = [pk for pk, *_ in self._persona_writes(mock_table)]
+        written = [pk for pk, *_ in _persona_writes(mock_table)]
         assert f'{PERSONA_PREFIX}loyal' in written, (
             f'{written}: `loyal` can no longer name a row this deploy writes, so the '
             f'only row of that name is the legacy one this item\'s insert created.'
@@ -1908,7 +1911,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
         record_handler(_record('REMOVE', old=item))
 
         assert (f'{PERSONA_PREFIX}{LEGACY_PERSONA_UNKNOWN}', '2025-01-15', 'count', -1) \
-            in self._persona_writes(mock_table), (
+            in _persona_writes(mock_table), (
             'an anonymous item whose archetype row was never created must bring down '
             'the old default bucket its insert really incremented — the single row that '
             'held ~99.97% of the pre-deploy corpus.'
@@ -1987,7 +1990,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
 
         record_handler(_record('MODIFY', old=old, new=new))
 
-        writes = self._persona_writes(live_day_table)
+        writes = _persona_writes(live_day_table)
         assert (self._legacy_pk(old), '2025-01-15', 'count', -1) in writes, (
             f'{writes}: an edit to a pre-deploy item must bring down the row its '
             f'insert created, for the same reason its deletion must.'
@@ -2334,7 +2337,7 @@ class TestARebucketCannotResurrectAnAgedOutDay:
         record_handler(_record('MODIFY', old=sample_feedback_item,
                                new={**sample_feedback_item, 'sentiment_label': 'negative'}))
 
-        counts = {i['pk']: i['count'] for i in real_aggregates_table.scan()['Items']}
+        counts = _counts(real_aggregates_table)
         assert counts['METRIC#daily_sentiment#positive'] == Decimal(0)
         assert counts['METRIC#daily_sentiment#negative'] == Decimal(1)
         # The unchanged dimensions were never touched, so they still hold the insert.
@@ -2357,7 +2360,7 @@ class TestARebucketCannotResurrectAnAgedOutDay:
         record_handler(_record('INSERT', new=sample_feedback_item))
         record_handler(_recategorise(sample_feedback_item))
 
-        counts = {i['pk']: i['count'] for i in real_aggregates_table.scan()['Items']}
+        counts = _counts(real_aggregates_table)
         assert counts['METRIC#daily_category#product_quality'] == Decimal(0)
         assert counts['METRIC#daily_category#billing'] == Decimal(1)
         assert counts['METRIC#daily_category#billing'] + \
@@ -2510,11 +2513,6 @@ class TestTheAveragesTwoHalvesCannotSplit:
     always "land" and the pairing rule would never be exercised.
     """
 
-    @staticmethod
-    def _avg(table, date='2025-01-15'):
-        item = table.get_item(Key={'pk': 'METRIC#daily_sentiment_avg', 'sk': date}).get('Item')
-        return None if item is None else (item['count'], item['sum'])
-
     def test_a_refused_reversal_does_not_let_its_increment_land(
         self, real_aggregates_table, sample_feedback_item
     ):
@@ -2528,11 +2526,11 @@ class TestTheAveragesTwoHalvesCannotSplit:
 
         record_handler(_record('INSERT', new=sample_feedback_item))
         record_handler(_record('REMOVE', old=sample_feedback_item))
-        assert self._avg(real_aggregates_table) == (Decimal(0), Decimal(0))
+        assert _sentiment_avg(real_aggregates_table) == (Decimal(0), Decimal(0))
 
         record_handler(_rescore(sample_feedback_item))
 
-        assert self._avg(real_aggregates_table) == (Decimal(0), Decimal(0))
+        assert _sentiment_avg(real_aggregates_table) == (Decimal(0), Decimal(0))
 
     def test_an_edit_on_a_day_with_items_still_moves_the_average(
         self, real_aggregates_table, sample_feedback_item
@@ -2547,7 +2545,7 @@ class TestTheAveragesTwoHalvesCannotSplit:
         record_handler(_record('INSERT', new=sample_feedback_item))
         record_handler(_rescore(sample_feedback_item))
 
-        assert self._avg(real_aggregates_table) == (Decimal(1), Decimal('0.10'))
+        assert _sentiment_avg(real_aggregates_table) == (Decimal(1), Decimal('0.10'))
 
     def test_an_item_gaining_a_score_it_never_had_is_applied(
         self, real_aggregates_table, sample_feedback_item
@@ -2564,7 +2562,7 @@ class TestTheAveragesTwoHalvesCannotSplit:
         record_handler(_record('MODIFY', old=scoreless,
                                new={**sample_feedback_item, 'sentiment_score': Decimal('0.40')}))
 
-        assert self._avg(real_aggregates_table) == (Decimal(1), Decimal('0.4'))
+        assert _sentiment_avg(real_aggregates_table) == (Decimal(1), Decimal('0.4'))
 
     def test_an_item_losing_its_score_is_reversed_with_nothing_to_re_apply(
         self, real_aggregates_table, sample_feedback_item
@@ -2575,7 +2573,7 @@ class TestTheAveragesTwoHalvesCannotSplit:
         record_handler(_record('MODIFY', old=sample_feedback_item,
                                new={**sample_feedback_item, 'sentiment_score': Decimal(0)}))
 
-        assert self._avg(real_aggregates_table) == (Decimal(0), Decimal(0))
+        assert _sentiment_avg(real_aggregates_table) == (Decimal(0), Decimal(0))
 
     def test_a_score_edit_moving_off_a_dead_day_still_lands_on_the_live_one(
         self, real_aggregates_table, sample_feedback_item
@@ -2590,8 +2588,8 @@ class TestTheAveragesTwoHalvesCannotSplit:
             sample_feedback_item, sentiment_score=Decimal('0.20'),
         )
 
-        assert self._avg(real_aggregates_table, '2025-02-01') == (Decimal(2), Decimal('1.70'))
-        assert self._avg(real_aggregates_table, '2024-01-01') is None
+        assert _sentiment_avg(real_aggregates_table, '2025-02-01') == (Decimal(2), Decimal('1.70'))
+        assert _sentiment_avg(real_aggregates_table, '2024-01-01') is None
 
     @pytest.mark.usefixtures("real_aggregates_table")
     def test_a_refused_reversal_is_still_counted_as_refused(
@@ -2635,11 +2633,6 @@ class TestThePairingIsPerRowAndNotPerEdit:
     """
 
     @staticmethod
-    def _avg(table, date):
-        item = table.get_item(Key={'pk': 'METRIC#daily_sentiment_avg', 'sk': date}).get('Item')
-        return None if item is None else (item['count'], item['sum'])
-
-    @staticmethod
     def _count(table, pk, date):
         item = table.get_item(Key={'pk': pk, 'sk': date}).get('Item')
         return None if item is None else item['count']
@@ -2659,18 +2652,18 @@ class TestThePairingIsPerRowAndNotPerEdit:
 
         record_handler(_record('INSERT', new=sample_feedback_item))
         record_handler(_record('REMOVE', old=sample_feedback_item))
-        assert self._avg(real_aggregates_table, '2025-01-15') == (Decimal(0), Decimal(0))
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') == (Decimal(0), Decimal(0))
 
         other = {**sample_feedback_item, 'feedback_id': 'other', 'date': '2025-02-01',
                  'sentiment_score': Decimal('0.90')}
         record_handler(_record('INSERT', new=other))
-        assert self._avg(real_aggregates_table, '2025-02-01') == (Decimal(1), Decimal('0.90'))
+        assert _sentiment_avg(real_aggregates_table, '2025-02-01') == (Decimal(1), Decimal('0.90'))
 
         record_handler(_record('MODIFY', old=sample_feedback_item,
                                new={**sample_feedback_item, 'date': '2025-02-01'}))
 
         # Both halves of the day now describe the same two items.
-        assert self._avg(real_aggregates_table, '2025-02-01') == (Decimal(2), Decimal('1.75'))
+        assert _sentiment_avg(real_aggregates_table, '2025-02-01') == (Decimal(2), Decimal('1.75'))
         assert self._count(real_aggregates_table, 'METRIC#daily_total', '2025-02-01') == Decimal(2)
 
     def test_the_same_day_block_is_not_weakened_by_that(
@@ -2690,7 +2683,7 @@ class TestThePairingIsPerRowAndNotPerEdit:
 
         record_handler(_rescore(sample_feedback_item))
 
-        assert self._avg(real_aggregates_table, '2025-01-15') == (Decimal(0), Decimal(0))
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') == (Decimal(0), Decimal(0))
 
     def test_a_cross_day_arrival_onto_an_expired_average_still_fragments_it(
         self, real_aggregates_table, sample_feedback_item
@@ -2730,7 +2723,7 @@ class TestThePairingIsPerRowAndNotPerEdit:
         record_handler(_record('MODIFY', old=mover, new={**mover, 'date': '2025-02-01'}))
 
         # One score, beside a daily_total of four. Named, not defended.
-        assert self._avg(real_aggregates_table, '2025-02-01') == (Decimal(1), Decimal('0.50'))
+        assert _sentiment_avg(real_aggregates_table, '2025-02-01') == (Decimal(1), Decimal('0.50'))
         assert self._count(real_aggregates_table, 'METRIC#daily_total', '2025-02-01') == Decimal(4)
 
     def test_an_absent_row_is_still_created_when_no_reversal_was_attempted(
@@ -2749,12 +2742,12 @@ class TestThePairingIsPerRowAndNotPerEdit:
 
         unscored = {**sample_feedback_item, 'sentiment_score': Decimal(0)}
         record_handler(_record('INSERT', new=unscored))
-        assert self._avg(real_aggregates_table, '2025-01-15') is None
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') is None
 
         record_handler(_record('MODIFY', old=unscored,
                                new={**sample_feedback_item, 'sentiment_score': Decimal('0.30')}))
 
-        assert self._avg(real_aggregates_table, '2025-01-15') == (Decimal(1), Decimal('0.30'))
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') == (Decimal(1), Decimal('0.30'))
 
     def test_a_reversal_refused_for_an_expired_row_does_not_recreate_it(
         self, real_aggregates_table, sample_feedback_item
@@ -2782,7 +2775,7 @@ class TestThePairingIsPerRowAndNotPerEdit:
         ]
         for item in items:
             record_handler(_record('INSERT', new=item))
-        assert self._avg(real_aggregates_table, '2025-01-15') == (Decimal(3), Decimal('1.80'))
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') == (Decimal(3), Decimal('1.80'))
 
         real_aggregates_table.delete_item(
             Key={'pk': 'METRIC#daily_sentiment_avg', 'sk': '2025-01-15'}
@@ -2794,7 +2787,7 @@ class TestThePairingIsPerRowAndNotPerEdit:
 
         # No row at all is the honest outcome: `get_summary` skips what is absent
         # rather than reporting one item's score as the day's average.
-        assert self._avg(real_aggregates_table, '2025-01-15') is None
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') is None
 
     @pytest.mark.usefixtures("real_aggregates_table")
     def test_a_declined_re_application_is_counted_rather_than_silent(
@@ -2841,7 +2834,7 @@ class TestThePairingIsPerRowAndNotPerEdit:
 
         names = [c.kwargs['name'] for c in mock_metrics.add_metric.call_args_list]
         assert DECLINED_METRIC not in names
-        assert self._avg(real_aggregates_table, '2025-01-15') == (Decimal(1), Decimal('0.10'))
+        assert _sentiment_avg(real_aggregates_table, '2025-01-15') == (Decimal(1), Decimal('0.10'))
 
 
 class TestUpdateAverageReportsWhetherItLanded:
@@ -2955,7 +2948,7 @@ class TestRedeliveryMovesACounterTwice:
         record_handler(remove)
         record_handler(remove)
 
-        counts = {i['pk']: i['count'] for i in real_aggregates_table.scan()['Items']}
+        counts = _counts(real_aggregates_table)
         # 2 is the true value: three inserts, one deletion. 1 is what redelivery
         # produces, and what the module docstring records as the residual that
         # remains. If this starts failing with 2, the reversal path was closed too —
@@ -2975,7 +2968,7 @@ class TestRedeliveryMovesACounterTwice:
         record_handler(modify)
         record_handler(modify)
 
-        counts = {i['pk']: i['count'] for i in real_aggregates_table.scan()['Items']}
+        counts = _counts(real_aggregates_table)
         # True values after one edit: product_quality 0, billing 2.
         assert counts['METRIC#daily_category#product_quality'] == Decimal(0)
         assert counts['METRIC#daily_category#billing'] == Decimal(3)

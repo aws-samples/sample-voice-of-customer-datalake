@@ -19,13 +19,14 @@ from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import patch
 
-import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
+from agents.graph import WorkflowGraph
 from shared.indexes import AGENTS_LISTING_INDEX
 from shared.mcp_delegate import DomainResult
+from shared.test.moto_tables import create_pk_sk_table, gsi
 
 # The shared document-node cases (agents/test/document_node_cases.py) assert from a
 # non-test module; conftest loads before any test module imports it.
@@ -42,18 +43,8 @@ OWNER = 'owner-sub'
 
 
 def _create_table(name: str):
-    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName=name,
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': a, 'AttributeType': 'S'} for a in ('pk', 'sk', 'gsi1pk', 'gsi1sk')],
-        GlobalSecondaryIndexes=[{
-            'IndexName': AGENTS_LISTING_INDEX,
-            'KeySchema': [{'AttributeName': 'gsi1pk', 'KeyType': 'HASH'},
-                          {'AttributeName': 'gsi1sk', 'KeyType': 'RANGE'}],
-            'Projection': {'ProjectionType': 'ALL'},
-        }],
-        BillingMode='PAY_PER_REQUEST',
-    )
+    return create_pk_sk_table(name, index=gsi(AGENTS_LISTING_INDEX, 'gsi1pk', 'gsi1sk'),
+                              index_attributes=('gsi1pk', 'gsi1sk'))
 
 
 @pytest.fixture
@@ -91,6 +82,11 @@ def seed_run(table, status: str = 'queued') -> None:
 
 def run_row(table) -> dict:
     return table.get_item(Key={'pk': f'AGENT#{AGENT_ID}', 'sk': f'RUN#{RUN_ID}'})['Item']
+
+
+def next_ids(graph: WorkflowGraph, node_id: str, outcome: str | None) -> list[str]:
+    """The ids of the nodes ``graph`` walks to from ``node_id`` on ``outcome``."""
+    return [n.id for n in graph.next_nodes(node_id, outcome)]
 
 
 def partition(table, prefix: str) -> list[dict]:
