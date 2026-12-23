@@ -41,7 +41,7 @@ import { saveSession } from '../sessions/sessionsApi'
 import { useAssistantUiStore, useThreadStore } from '../store/assistantStore'
 import { useAuthStore } from '../../store/authStore'
 import { HANG, textRunEvents as textRun, toolCallEvents as toolCall } from '@test/assistantDoubles'
-import { openPanel, renderChatPage, typeAndSend as send } from '@test/assistantPanelHarness'
+import { openPanel, openSessionsDrawer, renderChatPage, typeAndSend as send } from '@test/assistantPanelHarness'
 import type { User } from '@test/assistantPanelHarness'
 import { rowAction } from '@test/assistantRowMenu'
 import { parsedJson } from '@test/jsonText'
@@ -226,8 +226,7 @@ describe('AssistantPanel', () => {
 
     it('on the sessions drawer, which it closes', async () => {
       const user = await openPanel()
-      await user.click(screen.getByRole('button', { name: 'Past conversations' }))
-      const drawer = await screen.findByRole('complementary', { name: 'Past conversations' })
+      const drawer = await openSessionsDrawer(user)
       const drawerClose = within(drawer).getByRole('button', { name: 'Close' })
       expect(drawerClose).toHaveClass('dialog-close')
       expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
@@ -263,8 +262,7 @@ describe('AssistantPanel', () => {
 
     it('keeps Tab inside the sessions drawer, which covers the panel', async () => {
       const user = await openPanel()
-      await user.click(screen.getByRole('button', { name: 'Past conversations' }))
-      const drawer = await screen.findByRole('complementary', { name: 'Past conversations' })
+      const drawer = await openSessionsDrawer(user)
       await tabTimes(user, 6)
       expect(drawer).toContainElement(document.activeElement instanceof HTMLElement ? document.activeElement : null)
     })

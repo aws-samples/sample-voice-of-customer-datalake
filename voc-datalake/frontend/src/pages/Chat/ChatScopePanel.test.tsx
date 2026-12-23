@@ -14,10 +14,8 @@ import ChatScopePanel from './ChatScopePanel'
 
 const { getSentiment, getEntities } = vi.hoisted(() => ({ getSentiment: vi.fn(), getEntities: vi.fn() }))
 
-vi.mock('../../api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api/client')>()
-  return { ...actual, api: { ...actual.api, getSentiment, getEntities } }
-})
+vi.mock('../../api/client', async (importOriginal) =>
+  (await import('@test/apiClientStubs')).clientWithApiStubs(importOriginal, { getSentiment, getEntities }))
 vi.mock('../../components/TimeRangeSelector/TimeRangeSelector', () => ({ default: () => <div>time range picker</div> }))
 vi.mock('../../hooks/useDisplayLabels', () => {
   const same = (id: string) => id

@@ -1,7 +1,7 @@
 /**
- * App UI sources for the design-system residue tests (theme/*.test.ts): every
- * non-test `.tsx` under src/, minus what docs/kiro-design-system.md puts out of
- * scope (print/PDF renderers, the embeddable form themes, generated prototypes).
+ * App sources for the source-scanning specs. The design-system residue tests (theme/*.test.ts) read every
+ * non-test `.tsx` under src/, minus what docs/kiro-design-system.md puts out of scope (print/PDF renderers,
+ * the embeddable form themes, generated prototypes); the whole-app contracts read every non-test `.ts`/`.tsx`.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -10,23 +10,34 @@ const SRC_ROOT = resolve(__dirname, '..')
 
 const OUT_OF_SCOPE = ['PDF', 'printUtils', 'formTemplates', 'PrototypeRenderer']
 
-function walk(dir: string): string[] {
+/** Every file under `dir` (recursively) whose name passes `keep`, as an absolute path. */
+function walk(dir: string, keep: (name: string) => boolean): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) return walk(path)
-    const inScope = name.endsWith('.tsx') && !name.includes('.test.') && !OUT_OF_SCOPE.some((part) => name.includes(part))
-    return inScope ? [path] : []
+    if (statSync(path).isDirectory()) return walk(path, keep)
+    return keep(name) ? [path] : []
   })
 }
 
+const inAppUiScope = (name: string): boolean =>
+  name.endsWith('.tsx') && !name.includes('.test.') && !OUT_OF_SCOPE.some((part) => name.includes(part))
+
+const appUiFiles = (): string[] => walk(SRC_ROOT, inAppUiScope)
+
 /** Every in-scope app `.tsx` file, as `{ at: path/from/src.tsx, source }`. */
 export function appTsxFiles(): Array<{ at: string; source: string }> {
-  return walk(SRC_ROOT).map((file) => ({ at: relative(SRC_ROOT, file), source: readFileSync(file, 'utf8') }))
+  return appUiFiles().map((file) => ({ at: relative(SRC_ROOT, file), source: readFileSync(file, 'utf8') }))
+}
+
+/** Every non-test `.ts` / `.tsx` file under src (nothing out of scope), as a path from src. */
+export function allSourceFiles(): string[] {
+  return walk(SRC_ROOT, (name) => /\.tsx?$/u.test(name) && !/\.(?:test|spec)\.tsx?$/u.test(name))
+    .map((path) => relative(SRC_ROOT, path))
 }
 
 /** One entry per source line: `at` is `path/from/src.tsx:line`. */
 export function appTsxLines(): Array<{ at: string; line: string }> {
-  return walk(SRC_ROOT).flatMap((file) => readFileSync(file, 'utf8').split('\n')
+  return appUiFiles().flatMap((file) => readFileSync(file, 'utf8').split('\n')
     .map((line, i) => ({ at: `${relative(SRC_ROOT, file)}:${i + 1}`, line })))
 }
 
