@@ -31,6 +31,20 @@ const bodiesOf = (method: string, path: string): unknown[] => fetchApi.mock.call
   .filter(([endpoint, options]) => endpoint === path && options?.method === method)
   .map(([, options]): unknown => (typeof options?.body === 'string' ? JSON.parse(options.body) : null))
 
+/**
+ * useBriefPreferences over stored preferences ``stored``, once loaded; a PUT answers ``answer``
+ * merged with the fields it sent.
+ */
+async function loadedPreferences(stored: Record<string, unknown>, answer: Record<string, unknown>) {
+  routeFetchApi({
+    'GET /settings/my-briefing': () => stored,
+    'PUT /settings/my-briefing': (body) => ({ ...answer, ...(typeof body === 'object' && body !== null ? body : {}) }),
+  })
+  const { result } = renderHook(() => useBriefPreferences(), { wrapper })
+  await waitFor(() => expect(result.current.isLoading).toBe(false))
+  return result
+}
+
 beforeEach(() => {
   resetFetchApi()
 })
@@ -89,12 +103,7 @@ describe('useBrief', () => {
 
 describe('useBriefPreferences', () => {
   it('saves only the fields it names and shows the server answer', async () => {
-    routeFetchApi({
-      'GET /settings/my-briefing': () => ({ enabled: false }),
-      'PUT /settings/my-briefing': (body) => ({ email_status: 'off', ...(typeof body === 'object' && body !== null ? body : {}) }),
-    })
-    const { result } = renderHook(() => useBriefPreferences(), { wrapper })
-    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const result = await loadedPreferences({ enabled: false }, { email_status: 'off' })
     act(() => { result.current.save({ enabled: true, hour: 6 }) })
     await waitFor(() => expect(result.current.preferences.enabled).toBe(true))
     expect(bodiesOf('PUT', '/settings/my-briefing')).toStrictEqual([{ enabled: true, hour: 6 }])
@@ -125,12 +134,7 @@ describe('the brief follows the app language', () => {
 
   async function preferencePutsIn(language: string, stored: Record<string, unknown>): Promise<unknown[]> {
     await i18n.changeLanguage(language)
-    routeFetchApi({
-      'GET /settings/my-briefing': () => stored,
-      'PUT /settings/my-briefing': (body) => ({ ...stored, ...(typeof body === 'object' && body !== null ? body : {}) }),
-    })
-    const { result } = renderHook(() => useBriefPreferences(), { wrapper })
-    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const result = await loadedPreferences(stored, stored)
     await waitFor(() => expect(result.current.isSaving).toBe(false))
     return bodiesOf('PUT', '/settings/my-briefing')
   }

@@ -31,6 +31,14 @@ const SSO_SUPPORTS = [
 
 const titles = () => screen.getAllByRole('listitem').map((item) => within(item).queryByRole('button', { name: /Single sign-on|Export to PDF/ })?.textContent).filter(Boolean)
 
+/** The board with SSO and PDF as an app user, once the list has loaded. */
+async function showListed() {
+  const user = userEvent.setup()
+  renderBoard(fakeBoard(APP_USER, [SSO, PDF]).api)
+  await screen.findByRole('button', { name: 'Single sign-on' })
+  return user
+}
+
 /** The board as an app user, with the "New request" dialog open. */
 async function openNewRequest() {
   const user = userEvent.setup()
@@ -74,9 +82,7 @@ describe('the request list', () => {
   })
 
   it('sorts by revenue at risk and filters by status and search', async () => {
-    const user = userEvent.setup()
-    renderBoard(fakeBoard(APP_USER, [SSO, PDF]).api)
-    await screen.findByRole('button', { name: 'Single sign-on' })
+    const user = await showListed()
     expect(titles()).toStrictEqual(['Export to PDF', 'Single sign-on'])
 
     await user.selectOptions(screen.getByLabelText('Sort by'), 'at_risk')
@@ -94,9 +100,7 @@ describe('the request list', () => {
 /** 5.34.00 live finding: a filtered or sorted board could not be shared — the controls were not in the URL. */
 describe('the list controls in the URL', () => {
   it('writes search, status and sort into the URL, keeping the open request', async () => {
-    const user = userEvent.setup()
-    renderBoard(fakeBoard(APP_USER, [SSO, PDF]).api)
-    await screen.findByRole('button', { name: 'Single sign-on' })
+    const user = await showListed()
     await user.selectOptions(screen.getByLabelText('Sort by'), 'at_risk')
     await user.selectOptions(screen.getByLabelText('Status'), 'under_review')
     await user.type(screen.getByLabelText('Search'), 'sign')

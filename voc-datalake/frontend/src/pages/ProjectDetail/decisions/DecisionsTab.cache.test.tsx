@@ -45,6 +45,14 @@ function Harness() {
   return <DecisionsTab projectId="p1" documents={data.documents} canEdit />
 }
 
+/** Renders the tab and presses `button` on the "Offline mode" decision card. */
+async function pressOnCard(button: 'Edit' | 'Delete') {
+  const user = userEvent.setup()
+  render(<Harness />)
+  await user.click(within(await screen.findByRole('article', { name: 'Offline mode' })).getByRole('button', { name: button }))
+  return user
+}
+
 beforeEach(() => {
   // The first read answers; every refetch after a write never does.
   getProject.mockReset().mockResolvedValueOnce(DETAIL).mockReturnValue(new Promise<ProjectDetail>(() => {}))
@@ -54,10 +62,7 @@ beforeEach(() => {
 
 describe('DecisionsTab after a write', () => {
   it('an edited decision shows its new values at once, while the project refetch is still running', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    const card = await screen.findByRole('article', { name: 'Offline mode' })
-    await user.click(within(card).getByRole('button', { name: 'Edit' }))
+    const user = await pressOnCard('Edit')
     await user.click(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(screen.getByRole('article', { name: 'Offline mode' })).toHaveTextContent('Revisit after the release'))
     expect(screen.getByRole('article', { name: 'Offline mode' })).toHaveTextContent('Park')
@@ -65,9 +70,7 @@ describe('DecisionsTab after a write', () => {
   })
 
   it('a second edit sends the revision the first one produced, not a stale one', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(within(await screen.findByRole('article', { name: 'Offline mode' })).getByRole('button', { name: 'Edit' }))
+    const user = await pressOnCard('Edit')
     await user.click(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(screen.getByRole('article', { name: 'Offline mode' })).toHaveTextContent('Park'))
     await user.click(within(screen.getByRole('article', { name: 'Offline mode' })).getByRole('button', { name: 'Edit' }))
@@ -77,10 +80,7 @@ describe('DecisionsTab after a write', () => {
   })
 
   it('a decision is deleted only after the confirm dialog, and leaves the list at once', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    const card = await screen.findByRole('article', { name: 'Offline mode' })
-    await user.click(within(card).getByRole('button', { name: 'Delete' }))
+    const user = await pressOnCard('Delete')
     expect(projects.deleteDocument).not.toHaveBeenCalled()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete decision' }))
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Offline mode' })).not.toBeInTheDocument())
@@ -88,9 +88,7 @@ describe('DecisionsTab after a write', () => {
   })
 
   it('the delete question names the decision and closes once it is deleted', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(within(await screen.findByRole('article', { name: 'Offline mode' })).getByRole('button', { name: 'Delete' }))
+    const user = await pressOnCard('Delete')
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('"Offline mode" is removed from the project for everyone.')
     await user.click(within(dialog).getByRole('button', { name: 'Delete decision' }))
@@ -98,10 +96,7 @@ describe('DecisionsTab after a write', () => {
   })
 
   it('cancelling the delete question deletes nothing', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    const card = await screen.findByRole('article', { name: 'Offline mode' })
-    await user.click(within(card).getByRole('button', { name: 'Delete' }))
+    const user = await pressOnCard('Delete')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     expect(projects.deleteDocument).not.toHaveBeenCalled()
     expect(screen.getByRole('article', { name: 'Offline mode' })).toBeInTheDocument()
@@ -109,9 +104,7 @@ describe('DecisionsTab after a write', () => {
 
   it('a failed delete keeps the decision and says so in the dialog', async () => {
     projects.deleteDocument.mockRejectedValue(new Error('API Error: 500'))
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(within(await screen.findByRole('article', { name: 'Offline mode' })).getByRole('button', { name: 'Delete' }))
+    const user = await pressOnCard('Delete')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete decision' }))
     expect(await within(screen.getByRole('dialog')).findByText(/could not be deleted/)).toBeInTheDocument()
     expect(screen.getByRole('article', { name: 'Offline mode' })).toBeInTheDocument()

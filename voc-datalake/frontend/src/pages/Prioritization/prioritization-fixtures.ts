@@ -232,15 +232,16 @@ export function stubFreshlySignedPrototype(): string {
 }
 
 /**
- * The read every one-row spec starts from: the row, nobody's scores, and a project
- * whose prototype is signed for another hour.
+ * The read every one-row spec starts from: the row (`oneRow`, the fixture row by default), nobody's
+ * scores, and a project whose prototype is signed for another hour.
  */
 export function stubOneRowProject(
   documents: readonly unknown[] = [prfaq, prototypeDoc(signedUrl(Date.now() + HOUR_MS, 'sig-1'))],
+  oneRow: { row_id: string } = row,
 ) {
   prioritizationMocks.getProjects.mockResolvedValue({ projects: [project] })
-  prioritizationMocks.getPrioritizationScores.mockResolvedValue({ scores: {}, rows: { [row.row_id]: row } })
-  prioritizationMocks.createPrioritizationRow.mockResolvedValue({ success: true, created: false, row })
+  prioritizationMocks.getPrioritizationScores.mockResolvedValue({ scores: {}, rows: { [oneRow.row_id]: oneRow } })
+  prioritizationMocks.createPrioritizationRow.mockResolvedValue({ success: true, created: false, row: oneRow })
   prioritizationMocks.getFeedbackForms.mockResolvedValue({ forms: [] })
   prioritizationMocks.getProject.mockResolvedValue({ project_id: 'p1', documents })
 }

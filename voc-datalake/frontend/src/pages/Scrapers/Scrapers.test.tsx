@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sortedStrings } from '@test/stringLists'
-import { SYNTHETIC_PLUGIN_MANIFEST } from './scrapers-fixtures'
+import { SYNTHETIC_PLUGIN_MANIFEST, sourceRunMocks } from './scrapers-fixtures'
 import { ADMIN_ONLY_TITLE } from '../../constants/admin'
 import { ApiError } from '../../lib/errors'
 import { configStoreModule, createQueryWrapper } from '../Categories/categories-fixtures'
@@ -17,14 +17,13 @@ const mockDeleteScraper = vi.fn<(...args: unknown[]) => unknown>()
 const mockRunScraper = vi.fn<(...args: unknown[]) => unknown>()
 const mockGetScraperStatus = vi.fn<(...args: unknown[]) => unknown>()
 const mockGetAppConfigs = vi.fn<(source: string) => unknown>()
-const mockGetSourceRunStatus = vi.fn<(...args: unknown[]) => unknown>()
 
 vi.mock('../../api/client', () => ({
   api: {
     getAppConfigs: (source: string) => mockGetAppConfigs(source),
     deleteAppConfig: vi.fn().mockResolvedValue({ success: true }),
     runSource: vi.fn().mockResolvedValue({ success: true }),
-    getSourceRunStatus: (source: string) => mockGetSourceRunStatus(source),
+    getSourceRunStatus: (source: string) => sourceRunMocks.getSourceRunStatus(source),
     getIntegrationCredentials: vi.fn().mockResolvedValue({}),
   },
 }))
@@ -173,7 +172,7 @@ describe('Scrapers', () => {
     mockDeleteScraper.mockResolvedValue({ success: true })
     mockRunScraper.mockResolvedValue({ success: true })
     mockGetAppConfigs.mockResolvedValue({ apps: [] })
-    mockGetSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'never_run' })
+    sourceRunMocks.getSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'never_run' })
   })
 
   describe('rendering', () => {
@@ -318,7 +317,7 @@ describe('Scrapers', () => {
     it('refreshes the card when the generator modal closes (a just-finished run shows immediately)', async () => {
       mockSyntheticPlugins.push(syntheticPlugin)
       // Card mounts with no run history…
-      mockGetSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'never_run' })
+      sourceRunMocks.getSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'never_run' })
       const user = userEvent.setup()
 
       render(<Scrapers />, { wrapper: createWrapper() })
@@ -327,7 +326,7 @@ describe('Scrapers', () => {
       await user.click(screen.getByRole('button', { name: /generate/i }))
 
       // …a run completes while the modal is open…
-      mockGetSourceRunStatus.mockResolvedValue({
+      sourceRunMocks.getSourceRunStatus.mockResolvedValue({
         source: 'synthetic_reviews',
         status: 'completed',
         completed_at: '2026-07-17T09:00:00Z',

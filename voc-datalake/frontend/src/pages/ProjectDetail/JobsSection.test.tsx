@@ -43,9 +43,7 @@ describe('JobsSection', () => {
   })
 
   it('renders job status badge', async () => {
-    const user = userEvent.setup()
-    render(<JobsSection jobs={[createJob({ status: 'completed' })]} onDismiss={vi.fn()} />)
-    await expandCompleted(user)
+    await renderCompleted(createJob({ status: 'completed' }))
     expect(screen.getByText('completed')).toBeInTheDocument()
   })
 
@@ -65,9 +63,7 @@ describe('JobsSection', () => {
   })
 
   it('shows dismiss button for completed jobs', async () => {
-    const user = userEvent.setup()
-    render(<JobsSection jobs={[createJob({ status: 'completed' })]} onDismiss={vi.fn()} />)
-    await expandCompleted(user)
+    await renderCompleted(createJob({ status: 'completed' }))
     expect(screen.getByTitle('Dismiss')).toBeInTheDocument()
   })
 

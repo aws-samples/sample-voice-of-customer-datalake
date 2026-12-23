@@ -38,6 +38,15 @@ function renderSheet(onClose = vi.fn()) {
   return { user, choose, onClose }
 }
 
+/** The sheet open over `routes`, the PDF chosen and its short name typed as `q3-market`. */
+async function choseNamedPdf(routes: Record<string, RouteHandler>) {
+  route(routes)
+  const sheet = renderSheet()
+  await sheet.choose(pdf())
+  await sheet.user.type(screen.getByRole('textbox', { name: 'Short name' }), 'q3-market')
+  return sheet
+}
+
 /** The sheet open over `routes`, the PDF chosen and Upload pressed, until its PUT has started. */
 async function uploadStarted(routes: Record<string, RouteHandler>) {
   route(routes)
@@ -122,10 +131,7 @@ describe('choosing files', () => {
 
 describe('uploading', () => {
   it('creates the item with its details, PUTs the file with the signed headers and its progress, then marks it uploaded', async () => {
-    route({ 'POST /projects/library': created, [`POST /projects/library/${Q3_ID}/uploaded`]: () => ({ item: libraryItem({ status: 'extracting' }) }) })
-    const { user, choose } = renderSheet()
-    await choose(pdf())
-    await user.type(screen.getByRole('textbox', { name: 'Short name' }), 'q3-market')
+    const { user } = await choseNamedPdf({ 'POST /projects/library': created, [`POST /projects/library/${Q3_ID}/uploaded`]: () => ({ item: libraryItem({ status: 'extracting' }) }) })
     await user.type(screen.getByRole('textbox', { name: 'Tags' }), 'Market, q3')
     await user.type(screen.getByRole('textbox', { name: 'Source' }), 'Example Ltd research team')
     fireEvent.change(screen.getByLabelText('Document date'), { target: { value: '2026-10-01' } })
@@ -148,10 +154,7 @@ describe('uploading', () => {
   })
 
   it('says a short name is taken, and sends again once another is chosen', async () => {
-    route({ 'POST /projects/library': () => { throw new ApiError(409, 'Another library item already has this short name.', 'slug_taken') } })
-    const { user, choose } = renderSheet()
-    await choose(pdf())
-    await user.type(screen.getByRole('textbox', { name: 'Short name' }), 'q3-market')
+    const { user } = await choseNamedPdf({ 'POST /projects/library': () => { throw new ApiError(409, 'Another library item already has this short name.', 'slug_taken') } })
     await user.click(screen.getByRole('button', { name: 'Upload (1)' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Another library item already has this short name. Choose another.')
     route({ 'POST /projects/library': created })

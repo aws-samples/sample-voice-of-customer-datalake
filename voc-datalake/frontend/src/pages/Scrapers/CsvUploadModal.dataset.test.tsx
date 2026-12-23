@@ -9,18 +9,14 @@ import { dimensionsWire, sourcesWire } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { csvUploadMocks } from './scrapers-fixtures'
 import CsvUploadModal from './CsvUploadModal'
 import { parseCsvDatasetPreview } from '../../api/csvDatasetSchema'
 
-const mockUpload = vi.fn<(...args: unknown[]) => unknown>()
-const mockPreview = vi.fn<(...args: unknown[]) => unknown>()
+const mockUpload = csvUploadMocks.uploadCsvFeedback
+const mockPreview = csvUploadMocks.previewCsvUpload
 
-vi.mock('../../api/scrapersApi', () => ({
-  scrapersApi: {
-    uploadCsvFeedback: (...args: unknown[]) => mockUpload(...args),
-    previewCsvUpload: (...args: unknown[]) => mockPreview(...args),
-  },
-}))
+vi.mock('../../api/scrapersApi', () => import('./scrapers-fixtures').then((m) => m.csvUploadApiModule()))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => vi.fn() }))
 
 const CSV = 'id,text\n1,"Great app"\n2,"Login fails"\n'

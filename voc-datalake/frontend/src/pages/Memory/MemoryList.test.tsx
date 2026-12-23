@@ -29,6 +29,15 @@ const memory = (id: string, statement: string, extra: Record<string, unknown> = 
 const route = (routes: Record<string, RouteHandler>) => routeFetchApi(routes, { missStatus: 403, ignoreQuery: true })
 const listCalls = () => fetchApi.mock.calls.filter(([endpoint, options]) => endpoint.startsWith('/memory?') && options?.method === undefined)
 
+/** The curated company list over `routes`, with the "Add memory" dialog open. */
+async function openCompanyAdd(routes: Record<string, RouteHandler>) {
+  route(routes)
+  const user = userEvent.setup()
+  renderWithQueryClient(<MemoryList scope="company" canCurate />)
+  await user.click(await screen.findByRole('button', { name: 'Add memory' }))
+  return user
+}
+
 beforeEach(() => {
   resetFetchApi()
   adminFlag.isAdmin = true
@@ -36,10 +45,7 @@ beforeEach(() => {
 
 describe('Add memory', () => {
   it('opens a dialog, and the new memory shows at once even when the refetch still has the old page', async () => {
-    route({ 'GET /memory': () => ({ items: [memory('m1', 'Older')] }), 'POST /memory': () => ({ memory: memory('m2', 'Shoppers compare prices') }) })
-    const user = userEvent.setup()
-    renderWithQueryClient(<MemoryList scope="company" canCurate />)
-    await user.click(await screen.findByRole('button', { name: 'Add memory' }))
+    const user = await openCompanyAdd({ 'GET /memory': () => ({ items: [memory('m1', 'Older')] }), 'POST /memory': () => ({ memory: memory('m2', 'Shoppers compare prices') }) })
     const dialog = screen.getByRole('dialog', { name: 'Remember for the whole company' })
     await user.type(within(dialog).getByRole('textbox'), 'Shoppers compare prices')
     await user.click(within(dialog).getByRole('button', { name: 'Remember' }))
@@ -49,10 +55,7 @@ describe('Add memory', () => {
   })
 
   it('names what will be hidden before saving, and the saved card says so', async () => {
-    route({ 'GET /memory': () => ({ items: [] }), 'POST /memory': () => ({ memory: memory('m2', 'Call [redacted] for refunds') }) })
-    const user = userEvent.setup()
-    renderWithQueryClient(<MemoryList scope="company" canCurate />)
-    await user.click(await screen.findByRole('button', { name: 'Add memory' }))
+    const user = await openCompanyAdd({ 'GET /memory': () => ({ items: [] }), 'POST /memory': () => ({ memory: memory('m2', 'Call [redacted] for refunds') }) })
     await user.type(within(screen.getByRole('dialog')).getByRole('textbox'), 'Call +34 600 123 456 for refunds')
     expect(screen.getByRole('status')).toHaveTextContent(/hidden when it is saved.*\+34 600 123 456/)
     await user.click(screen.getByRole('button', { name: 'Remember' }))
@@ -141,14 +144,20 @@ describe('Memory status filter and +1 feedback', () => {
 describe('Editing and confirming your own memory', () => {
   const mine = memory('m1', 'I like short answers', { scope: 'personal', supporters: 1 })
 
-  it('edits a personal memory inline and shows the saved statement', async () => {
-    route({
-      'GET /memory': () => ({ items: [mine] }),
-      'PUT /memory/m1': () => ({ memory: { ...mine, statement: 'I like short answers with links' } }),
-    })
+  /** The personal list over `routes`, with the editor of `mine` open. */
+  const editMine = async (routes: Record<string, RouteHandler>) => {
+    route(routes)
     const user = userEvent.setup()
     renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
     await user.click(await screen.findByRole('button', { name: 'Edit memory: I like short answers' }))
+    return user
+  }
+
+  it('edits a personal memory inline and shows the saved statement', async () => {
+    const user = await editMine({
+      'GET /memory': () => ({ items: [mine] }),
+      'PUT /memory/m1': () => ({ memory: { ...mine, statement: 'I like short answers with links' } }),
+    })
     const field = screen.getByRole('textbox', { name: 'Memory statement' })
     await user.clear(field)
     await user.type(field, 'I like short answers with links')
@@ -159,10 +168,7 @@ describe('Editing and confirming your own memory', () => {
   })
 
   it('Cancel discards the draft and keeps the saved statement', async () => {
-    route({ 'GET /memory': () => ({ items: [mine] }) })
-    const user = userEvent.setup()
-    renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit memory: I like short answers' }))
+    const user = await editMine({ 'GET /memory': () => ({ items: [mine] }) })
     await user.type(screen.getByRole('textbox', { name: 'Memory statement' }), ' draft')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('I like short answers')).toBeInTheDocument()
@@ -170,10 +176,7 @@ describe('Editing and confirming your own memory', () => {
   })
 
   it('says when the edit could not be saved, and keeps the draft', async () => {
-    route({ 'GET /memory': () => ({ items: [mine] }), 'PUT /memory/m1': () => Promise.reject(new Error('API Error: 400')) })
-    const user = userEvent.setup()
-    renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit memory: I like short answers' }))
+    const user = await editMine({ 'GET /memory': () => ({ items: [mine] }), 'PUT /memory/m1': () => Promise.reject(new Error('API Error: 400')) })
     await user.type(screen.getByRole('textbox', { name: 'Memory statement' }), '!')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the memory')

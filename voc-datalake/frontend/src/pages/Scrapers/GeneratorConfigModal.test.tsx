@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createQueryWrapper } from '../Categories/categories-fixtures'
+import { sourceRunMocks } from './scrapers-fixtures'
 import GeneratorConfigModal from './GeneratorConfigModal'
 // Imported rather than restated — see PluginConfigModal.test.tsx for the reason.
 import { ADMIN_ONLY_TITLE } from '../../constants/admin'
@@ -13,15 +14,13 @@ import type { PluginManifest } from '../../plugins/types'
 
 const mockGetIntegrationCredentials = vi.fn<(...args: unknown[]) => unknown>()
 const mockUpdateIntegrationCredentials = vi.fn<(...args: unknown[]) => unknown>()
-const mockRunSource = vi.fn<(...args: unknown[]) => unknown>()
-const mockGetSourceRunStatus = vi.fn<(...args: unknown[]) => unknown>()
 
 vi.mock('../../api/client', () => ({
   api: {
     getIntegrationCredentials: (s: string, keys: string[]) => mockGetIntegrationCredentials(s, keys),
     updateIntegrationCredentials: (s: string, creds: Record<string, string>) => mockUpdateIntegrationCredentials(s, creds),
-    runSource: (s: string) => mockRunSource(s),
-    getSourceRunStatus: (s: string) => mockGetSourceRunStatus(s),
+    runSource: (s: string) => sourceRunMocks.runSource(s),
+    getSourceRunStatus: (s: string) => sourceRunMocks.getSourceRunStatus(s),
   },
 }))
 
@@ -57,14 +56,21 @@ const plugin: PluginManifest = {
 describe('GeneratorConfigModal', () => {
   const onClose = vi.fn()
 
+  /** Renders the modal for an admin; returns the user that drives it. */
+  const renderForAdmin = () => {
+    const user = userEvent.setup()
+    render(<GeneratorConfigModal plugin={plugin} onClose={onClose} isAdmin={true} />, { wrapper: createWrapper() })
+    return user
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetIntegrationCredentials.mockResolvedValue({})
     mockUpdateIntegrationCredentials.mockResolvedValue({ success: true })
-    mockRunSource.mockResolvedValue({
+    sourceRunMocks.runSource.mockResolvedValue({
       success: true, message: 'Triggered', source: 'synthetic_reviews', execution_id: 'e1',
     })
-    mockGetSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'running', items_found: 0 })
+    sourceRunMocks.getSourceRunStatus.mockResolvedValue({ source: 'synthetic_reviews', status: 'running', items_found: 0 })
   })
 
   it('renders the plugin name and config fields from the manifest', () => {
@@ -80,8 +86,7 @@ describe('GeneratorConfigModal', () => {
   })
 
   it('saves config and triggers a run when Generate is clicked', async () => {
-    const user = userEvent.setup()
-    render(<GeneratorConfigModal plugin={plugin} onClose={onClose} isAdmin={true} />, { wrapper: createWrapper() })
+    const user = renderForAdmin()
 
     await user.type(screen.getByPlaceholderText('Acme Corp'), 'Acme Corp')
     await user.type(screen.getByPlaceholderText('Acme App'), 'Acme App')
@@ -96,12 +101,11 @@ describe('GeneratorConfigModal', () => {
         expect.objectContaining({ company_name: 'Acme Corp', product_name: 'Acme App' }),
       )
     })
-    expect(mockRunSource).toHaveBeenCalledWith('synthetic_reviews')
+    expect(sourceRunMocks.runSource).toHaveBeenCalledWith('synthetic_reviews')
   })
 
   it('calls onClose when the Close button is clicked', async () => {
-    const user = userEvent.setup()
-    render(<GeneratorConfigModal plugin={plugin} onClose={onClose} isAdmin={true} />, { wrapper: createWrapper() })
+    const user = renderForAdmin()
     await user.click(screen.getByRole('button', { name: /close/i }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })

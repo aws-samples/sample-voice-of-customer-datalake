@@ -96,11 +96,17 @@ function renderPanel() {
   )
 }
 
-/** Open a session and wait for the panel to show it. */
-async function openVote() {
+/** Render the panel and press "Open", leaving the confirmation on screen. */
+async function askToOpenVote() {
   const user = userEvent.setup()
   renderPanel()
   await user.click(await screen.findByRole('button', { name: t('prioritization:roomVote.open') }))
+  return user
+}
+
+/** Open a session and wait for the panel to show it. */
+async function openVote() {
+  const user = await askToOpenVote()
   await user.click(screen.getByRole('button', { name: t('prioritization:roomVote.confirmOpen') }))
   await waitFor(() => {
     expect(mockCreateVotingSession).toHaveBeenCalledWith({ row_id: ROW_ID, row_title: ROW_TITLE })
@@ -430,19 +436,14 @@ describe('opening a room vote asks first, because it publishes a link', () => {
   beforeEach(givenNoOpenVoteYet)
 
   it('explains the public link and opens nothing until confirmed', async () => {
-    const user = userEvent.setup()
-    renderPanel()
-
-    await user.click(await screen.findByRole('button', { name: t('prioritization:roomVote.open') }))
+    await askToOpenVote()
 
     expect(screen.getByText(t('prioritization:roomVote.confirmMessage', { title: ROW_TITLE }))).toBeInTheDocument()
     expect(mockCreateVotingSession).not.toHaveBeenCalled()
   })
 
   it('opens nothing when the facilitator cancels', async () => {
-    const user = userEvent.setup()
-    renderPanel()
-    await user.click(await screen.findByRole('button', { name: t('prioritization:roomVote.open') }))
+    const user = await askToOpenVote()
 
     await user.click(screen.getByRole('button', { name: t('common:cancel') }))
 

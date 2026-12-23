@@ -36,6 +36,12 @@ const readyDoc: ProductDoc = {
   created_at: new Date().toISOString(),
 }
 
+/** Renders the tab for a viewer and waits until the uploaded doc is listed. */
+async function renderReadOnlyWithDocs() {
+  renderWithQueryClient(<ProductTab canEdit={false} projectId="proj-1" />)
+  await waitFor(() => expect(screen.getByText('brief.md')).toBeInTheDocument())
+}
+
 describe('ProductTab for a viewer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -62,16 +68,13 @@ describe('ProductTab for a viewer', () => {
   })
 
   it('lists the uploaded docs read-only: no drop zone and no Delete', async () => {
-    renderWithQueryClient(<ProductTab canEdit={false} projectId="proj-1" />)
-
-    await waitFor(() => expect(screen.getByText('brief.md')).toBeInTheDocument())
+    await renderReadOnlyWithDocs()
     expect(screen.queryByRole('button', { name: /drop files/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
   it('never issues a write while read-only', async () => {
-    renderWithQueryClient(<ProductTab canEdit={false} projectId="proj-1" />)
-    await waitFor(() => expect(screen.getByText('brief.md')).toBeInTheDocument())
+    await renderReadOnlyWithDocs()
 
     expect(api.updateProductContext).not.toHaveBeenCalled()
     expect(api.deleteProductDoc).not.toHaveBeenCalled()

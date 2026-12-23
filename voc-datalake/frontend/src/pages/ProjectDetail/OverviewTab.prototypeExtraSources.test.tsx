@@ -150,6 +150,12 @@ const startBuild = () => within(screen.getByRole('dialog'))
   .getByRole('button', { name: en.documents.prototype.button })
 const productContextBox = () => screen.getByRole('checkbox', { name: /product \/ service description/i })
 const researchBox = () => screen.getByRole('checkbox', { name: /research reports/i })
+
+/** Ticks VISUAL_B (settings) first, then VISUAL_A (home): the order the build must keep. */
+async function tickVisualBThenA(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('checkbox', { name: 'settings-screen.png' }))
+  await user.click(screen.getByRole('checkbox', { name: 'home-screen.png' }))
+}
 const sentBody = sentBuildBody
 
 /** The tab element for `rerender`, with the same stubs `renderCard` uses. */
@@ -336,8 +342,7 @@ describe('which uploaded visuals the build reads', () => {
     const user = userEvent.setup()
     renderWizard([PRD, PRFAQ], FILLED_CONTEXT, [VISUAL_A, VISUAL_B])
 
-    await user.click(screen.getByRole('checkbox', { name: 'settings-screen.png' }))
-    await user.click(screen.getByRole('checkbox', { name: 'home-screen.png' }))
+    await tickVisualBThenA(user)
     await user.click(startBuild())
 
     await waitFor(() => expect(mockBuildPrototype).toHaveBeenCalledTimes(1))
@@ -487,8 +492,7 @@ describe('which uploaded visuals the build reads', () => {
     const user = userEvent.setup()
     const { rerender } = renderWizard([PRD, PRFAQ], FILLED_CONTEXT, [VISUAL_A, VISUAL_B])
 
-    await user.click(screen.getByRole('checkbox', { name: 'settings-screen.png' }))
-    await user.click(screen.getByRole('checkbox', { name: 'home-screen.png' }))
+    await tickVisualBThenA(user)
     rerender(tab([PRD, PRFAQ], FILLED_CONTEXT, [VISUAL_A]))
     await user.click(startBuild())
 

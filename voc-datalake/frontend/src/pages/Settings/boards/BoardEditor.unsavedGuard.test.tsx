@@ -5,7 +5,8 @@
  * open; Discard leaves, Save saves and leaves. A clean editor leaves at once.
  * Plus: the Boards section is admin-only content.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import './board-mock-fixtures'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
@@ -16,9 +17,6 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { SALES_BOARD, boardRoutes } from './board-fixtures'
 import { boardAdminKeys } from './boardAdminQueries'
 import { parsedJson } from '@test/jsonText'
-
-vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
 
 const { default: BoardsSection } = await import('./BoardsSection')
 const { default: AdminSectionContent } = await import('../AdminSectionContent')

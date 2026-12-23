@@ -9,16 +9,12 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi as route } from '@test/fetchApiRoutes'
+import { FARAH, editableLibraryRoutes } from './company-persona-fixtures'
 
 vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { default: Company } = await import('./Company')
-
-const FARAH = {
-  persona_id: 'cpersona_1', name: 'Frequent-Flyer Farah', tagline: 'Books Example Air every month',
-  created_at: '2026-10-01T00:00:00Z', research_notes: [],
-}
 
 function library(personas: unknown[], canEdit: boolean) {
   route({
@@ -93,11 +89,9 @@ describe('Company → Personas', () => {
   })
 
   it('imports pasted text into the library and closes the dialog', async () => {
-    route({
-      'GET /company-personas': () => ({ personas: [FARAH], can_edit: true }),
-      'GET /company-personas/jobs': () => ({ jobs: [] }),
+    route(editableLibraryRoutes({
       'POST /company-personas/import': () => ({ success: true, job_id: 'job_1', status: 'running', message: '' }),
-    })
+    }))
     const user = userEvent.setup()
     renderPersonasTab()
     await user.click(await screen.findByRole('button', { name: /Import Persona/ }))

@@ -2,7 +2,8 @@
  * @fileoverview Privacy & access → Boards: the company domains (moved here), the board list,
  * "New board" (templates, slug preview, 409 slug_taken) and `&board=<id>` opening the editor.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import './board-mock-fixtures'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
@@ -13,9 +14,6 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { SALES_BOARD, boardRoutes, refusal } from './board-fixtures'
 import { parsedJson } from '@test/jsonText'
 
-vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
-
 const { default: BoardsSection } = await import('./BoardsSection')
 
 function Search() {
@@ -25,6 +23,13 @@ function Search() {
 const renderSection = (entry = '/admin?tab=access&section=boards', client = createTestQueryClient()) => renderWithQueryClient(
   <TestRouter initialEntries={[entry]}><BoardsSection /><Search /></TestRouter>, client,
 )
+
+/** Renders the section and opens the "New board" dialog; returns queries scoped to it. */
+async function openNewBoardDialog(user: ReturnType<typeof userEvent.setup>) {
+  renderSection()
+  await user.click(await screen.findByRole('button', { name: 'New board' }))
+  return within(screen.getByRole('dialog', { name: 'New board' }))
+}
 
 const calls = (method: string, path: string) =>
   fetchApi.mock.calls.filter(([url, options]) => url === path && (options?.method ?? 'GET') === method)
@@ -86,9 +91,7 @@ describe('the board list', () => {
 describe('New board', () => {
   it('offers the four templates with a line each and previews the slug', async () => {
     const user = userEvent.setup()
-    renderSection()
-    await user.click(await screen.findByRole('button', { name: 'New board' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'New board' }))
+    const dialog = await openNewBoardDialog(user)
     expect(dialog.getAllByRole('radio')).toHaveLength(4)
     expect(dialog.getByRole('radio', { name: /Sales feature requests/ })).toBeChecked()
     expect(dialog.getByText('Title and description only; add fields later.')).toBeInTheDocument()
@@ -103,9 +106,7 @@ describe('New board', () => {
       'POST /feature-requests/boards': () => ({ board: created }),
       'GET /feature-requests/boards/brd_0000abcd': () => ({ board: created }),
     }))
-    renderSection()
-    await user.click(await screen.findByRole('button', { name: 'New board' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'New board' }))
+    const dialog = await openNewBoardDialog(user)
     await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Support issues')
     await user.click(dialog.getByRole('radio', { name: /Customer service issues/ }))
     await user.click(dialog.getByRole('button', { name: 'Create board' }))
@@ -118,9 +119,7 @@ describe('New board', () => {
   it('explains a slug another board already uses', async () => {
     const user = userEvent.setup()
     routeFetchApi(boardRoutes({ 'POST /feature-requests/boards': refusal(409, 'slug_taken') }))
-    renderSection()
-    await user.click(await screen.findByRole('button', { name: 'New board' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'New board' }))
+    const dialog = await openNewBoardDialog(user)
     await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Beta feedback')
     await user.click(dialog.getByRole('button', { name: 'Create board' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('Another board already uses this link name.')

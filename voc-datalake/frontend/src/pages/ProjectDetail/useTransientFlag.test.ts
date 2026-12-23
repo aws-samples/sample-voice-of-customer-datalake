@@ -14,6 +14,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useTransientFlag } from './useTransientFlag'
 
+/** A 1000 ms flag, already raised once. */
+function raisedFlag() {
+  const hook = renderHook(() => useTransientFlag(1000))
+  act(() => hook.result.current.set())
+  return hook
+}
+
 describe('useTransientFlag', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -37,8 +44,7 @@ describe('useTransientFlag', () => {
   })
 
   it('stays raised for the whole duration', () => {
-    const { result } = renderHook(() => useTransientFlag(1000))
-    act(() => result.current.set())
+    const { result } = raisedFlag()
 
     act(() => { vi.advanceTimersByTime(999) })
 
@@ -46,8 +52,7 @@ describe('useTransientFlag', () => {
   })
 
   it('lowers itself once the duration elapses', () => {
-    const { result } = renderHook(() => useTransientFlag(1000))
-    act(() => result.current.set())
+    const { result } = raisedFlag()
 
     act(() => { vi.advanceTimersByTime(1000) })
 
@@ -55,8 +60,7 @@ describe('useTransientFlag', () => {
   })
 
   it('restarts the window when raised again', () => {
-    const { result } = renderHook(() => useTransientFlag(1000))
-    act(() => result.current.set())
+    const { result } = raisedFlag()
     act(() => { vi.advanceTimersByTime(800) })
 
     act(() => result.current.set())
@@ -67,8 +71,7 @@ describe('useTransientFlag', () => {
   })
 
   it('lowers immediately when cleared', () => {
-    const { result } = renderHook(() => useTransientFlag(1000))
-    act(() => result.current.set())
+    const { result } = raisedFlag()
 
     act(() => result.current.clear())
 
@@ -87,8 +90,7 @@ describe('useTransientFlag', () => {
   })
 
   it('drops its pending timer on unmount', () => {
-    const { result, unmount } = renderHook(() => useTransientFlag(1000))
-    act(() => result.current.set())
+    const { unmount } = raisedFlag()
     expect(vi.getTimerCount()).toBe(1)
 
     unmount()

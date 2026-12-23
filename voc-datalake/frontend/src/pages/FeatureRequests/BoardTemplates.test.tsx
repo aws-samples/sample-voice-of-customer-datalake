@@ -37,6 +37,14 @@ async function openNewRequest(board: FeatureBoard) {
   return { user, fake, dialog: within(screen.getByRole('dialog')) }
 }
 
+/** Opens a new SERVICE request with its title and description already typed. */
+async function draftServiceRequest() {
+  const opened = await openNewRequest(SERVICE)
+  await opened.user.type(opened.dialog.getByLabelText('Title'), 'Invoice PDF is blank')
+  await opened.user.type(opened.dialog.getByLabelText('Description'), 'The emailed invoice opens empty.')
+  return opened
+}
+
 beforeEach(() => {
   vi.mocked(window.localStorage.getItem).mockReturnValue(null)
 })
@@ -51,9 +59,7 @@ describe('a service board', () => {
   })
 
   it('refuses to send until the required fields are filled', async () => {
-    const { user, fake, dialog } = await openNewRequest(SERVICE)
-    await user.type(dialog.getByLabelText('Title'), 'Invoice PDF is blank')
-    await user.type(dialog.getByLabelText('Description'), 'The emailed invoice opens empty.')
+    const { user, fake, dialog } = await draftServiceRequest()
     await user.type(dialog.getByLabelText('People affected (optional)'), '0')
     await user.click(dialog.getByRole('button', { name: 'Add request' }))
     expect(dialog.getAllByText('This field is required.')).toHaveLength(2)
@@ -71,9 +77,7 @@ describe('a service board', () => {
   })
 
   it('sends the board and its field values', async () => {
-    const { user, fake, dialog } = await openNewRequest(SERVICE)
-    await user.type(dialog.getByLabelText('Title'), 'Invoice PDF is blank')
-    await user.type(dialog.getByLabelText('Description'), 'The emailed invoice opens empty.')
+    const { user, fake, dialog } = await draftServiceRequest()
     await user.selectOptions(dialog.getByLabelText('Type (required)'), 'bug')
     await user.selectOptions(dialog.getByLabelText('Severity (required)'), 'medium')
     await user.type(dialog.getByLabelText('People affected (optional)'), '4')

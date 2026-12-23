@@ -81,19 +81,23 @@ describe('AgentDetail — Workflow tab switcher', () => {
     return screen.getByRole('combobox', { name: 'Workflow' })
   }
 
-  it('switches the agent to another library workflow and says so', async () => {
+  /** Opens the Workflow tab with a PUT that switches the agent to wf_2; returns that PUT. */
+  const renderSwitchableWorkflowTab = () => {
     const put = vi.fn((_body: unknown) => ({ agent: { ...AGENT, workflow_id: 'wf_2' } }))
     routes(AGENT, { 'PUT /agents/ag_1': put })
     renderDetail('/agents/ag_1?tab=workflow')
+    return put
+  }
+
+  it('switches the agent to another library workflow and says so', async () => {
+    const put = renderSwitchableWorkflowTab()
     await userEvent.selectOptions(await findSwitcher(), 'wf_2')
     await waitFor(() => expect(put).toHaveBeenCalledWith({ workflow_id: 'wf_2' }))
     expect(await screen.findByText('This agent now runs Fast flow.')).toBeInTheDocument()
   })
 
   it('asks before dropping unsaved edits, and Cancel keeps them', async () => {
-    const put = vi.fn((_body: unknown) => ({ agent: { ...AGENT, workflow_id: 'wf_2' } }))
-    routes(AGENT, { 'PUT /agents/ag_1': put })
-    renderDetail('/agents/ag_1?tab=workflow')
+    const put = renderSwitchableWorkflowTab()
     const name = await screen.findByLabelText('Workflow name')
     await userEvent.type(name, ' renamed')
     await userEvent.selectOptions(await findSwitcher(), 'wf_2')
@@ -104,9 +108,7 @@ describe('AgentDetail — Workflow tab switcher', () => {
   })
 
   it('switches after the confirmation', async () => {
-    const put = vi.fn((_body: unknown) => ({ agent: { ...AGENT, workflow_id: 'wf_2' } }))
-    routes(AGENT, { 'PUT /agents/ag_1': put })
-    renderDetail('/agents/ag_1?tab=workflow')
+    const put = renderSwitchableWorkflowTab()
     await userEvent.type(await screen.findByLabelText('Workflow name'), ' renamed')
     await userEvent.selectOptions(await findSwitcher(), 'wf_2')
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch workflow' }))
