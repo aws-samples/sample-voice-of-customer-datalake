@@ -71,7 +71,8 @@ describe('an unreadable theme', () => {
     await waitFor(() => { expect(harness.probe.current).not.toBeNull() })
     harness.probe.current?.update((current) => ({ ...current, theme: { ...current.theme, text_color: '#b0b0b0' } }))
     const update = await screen.findByRole('button', { name: 'Update live form' })
-    expect(update).toHaveAttribute('aria-disabled', 'true')
+    // The button is already on screen before the colour change re-renders it, so wait for the block itself.
+    await waitFor(() => { expect(update).toHaveAttribute('aria-disabled', 'true') })
     expect(harness.probe.current?.errors.map((problem) => problem.code)).toStrictEqual(['themeUnreadable'])
   })
 
