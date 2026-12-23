@@ -45,13 +45,17 @@ def test_an_allow_source_keeps_its_raw_uri():
     assert message == {'text': 't', 'pii_policy_applied': 'allow', 's3_raw_uri': 's3://bkt/raw/webscraper/a.json'}
 
 
+def _put_support_ticket_file(api_gateway_event, lambda_context):
+    """``PUT /data-explorer/s3`` of a raw file under the redacting ``support_tickets`` source."""
+    return call_route(h.lambda_handler, api_gateway_event, lambda_context, method='PUT', path='/data-explorer/s3',
+                      body={'key': 'raw/support_tickets/2026/01/01/x.json', 'content': {'text': 't'}})
+
+
 @pytest.mark.usefixtures('redacting')
 def test_the_route_refuses_before_writing(api_gateway_event, lambda_context):
     s3 = MagicMock()
     with patch.object(h, 's3_client', s3):
-        response, body = call_route(h.lambda_handler, api_gateway_event, lambda_context, method='PUT',
-                                    path='/data-explorer/s3', body={
-                                        'key': 'raw/support_tickets/2026/01/01/x.json', 'content': {'text': 't'}})
+        response, body = _put_support_ticket_file(api_gateway_event, lambda_context)
     assert response['statusCode'] == 400
     assert 'keeps no raw copies' in body['error']
     s3.put_object.assert_not_called()
@@ -60,8 +64,6 @@ def test_the_route_refuses_before_writing(api_gateway_event, lambda_context):
 def test_an_unreadable_policy_is_a_503_and_nothing_is_written(api_gateway_event, lambda_context):
     s3 = MagicMock()
     with unreadable_source_profiles(), patch.object(h, 's3_client', s3):
-        response, body = call_route(h.lambda_handler, api_gateway_event, lambda_context, method='PUT',
-                                    path='/data-explorer/s3', body={
-                                        'key': 'raw/support_tickets/2026/01/01/x.json', 'content': {'text': 't'}})
+        response, body = _put_support_ticket_file(api_gateway_event, lambda_context)
     assert (response['statusCode'], body['success']) == (503, False)
     s3.put_object.assert_not_called()

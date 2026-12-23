@@ -25,10 +25,10 @@ from unittest.mock import patch
 import boto3
 import pytest
 from moto import mock_aws
-from moto_helpers import pk_sk_table
+from moto_helpers import bucket_keys, pk_sk_table, put_owned_object
 
 from shared import avatar
-from shared.avatar import AVATAR_OWNER_METADATA_KEY, avatar_object_key, get_avatar_cdn_url
+from shared.avatar import avatar_object_key, get_avatar_cdn_url
 
 BUCKET = 'test-raw-avatars'
 PROJECT = 'proj-a'
@@ -50,11 +50,10 @@ class World:
         return {'avatar_url': f's3://{BUCKET}/{key}', 'avatar_prompt': f'prompt {self.generated}'}
 
     def put(self, key: str, owner: str | None = PROJECT) -> None:
-        metadata = {AVATAR_OWNER_METADATA_KEY: owner} if owner else {}
-        self.s3.put_object(Bucket=BUCKET, Key=key, Body=b'x', Metadata=metadata)
+        put_owned_object(self.s3, BUCKET, key, owner)
 
     def keys(self) -> set[str]:
-        return {entry['Key'] for entry in self.s3.list_objects_v2(Bucket=BUCKET).get('Contents', [])}
+        return bucket_keys(self.s3, BUCKET)
 
     def persona(self, project_id: str = PROJECT) -> dict:
         return self.projects.get_item(Key={'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{PERSONA}'})['Item']

@@ -1132,10 +1132,8 @@ class TestTheSubmissionsRoute:
         feedback.query.assert_called_once()
 
     def test_a_failed_query_is_a_named_500(self, table, feedback, logger, api_gateway_event, lambda_context):
-        feedback.query.side_effect = RuntimeError('boom')
-        response, payload = self._get(table, api_gateway_event, lambda_context)
-        assert response['statusCode'] == 500
-        assert payload == {'success': False, 'error': 'Failed to fetch submissions'}
+        assert _when_the_query_fails(feedback, lambda: self._get(table, api_gateway_event, lambda_context)) == (
+            500, {'success': False, 'error': 'Failed to fetch submissions'})
         logger.exception.assert_called_once_with('Error fetching submissions: boom')
 
     def test_a_failed_form_read_names_the_route(self, table, feedback, api_gateway_event, lambda_context):
@@ -1145,6 +1143,13 @@ class TestTheSubmissionsRoute:
         assert response['statusCode'] == 500
         assert payload == {'success': False, 'error': 'Failed to fetch form'}
         feedback.query.assert_not_called()
+
+
+def _when_the_query_fails(feedback, get) -> tuple[int, dict]:
+    """``(status, payload)`` that ``get()`` answers once every feedback query raises."""
+    feedback.query.side_effect = RuntimeError('boom')
+    response, payload = get()
+    return response['statusCode'], payload
 
 
 @pytest.mark.usefixtures('metrics')
@@ -1176,10 +1181,8 @@ class TestTheStatsRoute:
 
     def test_a_failed_query_is_counted_logged_and_named(self, table, feedback, logger, metrics,
                                                          api_gateway_event, lambda_context):
-        feedback.query.side_effect = RuntimeError('boom')
-        response, payload = self._get(table, api_gateway_event, lambda_context)
-        assert response['statusCode'] == 500
-        assert payload == {'success': False, 'error': 'Failed to fetch form stats'}
+        assert _when_the_query_fails(feedback, lambda: self._get(table, api_gateway_event, lambda_context)) == (
+            500, {'success': False, 'error': 'Failed to fetch form stats'})
         metrics.add_metric.assert_called_once_with(name='FeedbackFormStatsReadFailed', unit='Count', value=1)
         logger.exception.assert_called_once_with('Error fetching form stats: boom')
 

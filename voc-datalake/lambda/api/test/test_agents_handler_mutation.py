@@ -35,7 +35,7 @@ from typing import Any
 from unittest.mock import MagicMock, call, patch
 
 import pytest
-from agents_handler_fixtures import ADMIN, USER
+from agents_handler_fixtures import ADMIN, USER, create_without_workflow
 from agents_handler_fixtures import api as _api
 from agents_handler_fixtures import call as _call
 from agents_handler_fixtures import create as _create
@@ -137,8 +137,7 @@ class TestEveryRefusalNamesItsCause:
 
     def test_running_an_agent_whose_workflow_is_gone(self, lambda_context):
         with _api() as env:
-            agent = _create(lambda_context)
-            env.agents.delete_item(Key=store.workflow_current_key(agent['workflow_id']))
+            agent = create_without_workflow(env, lambda_context)
             status, body = _call(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
             assert (status, body) == (
                 409, {'success': False, 'error': "The agent's workflow no longer exists; choose another workflow"})
@@ -304,8 +303,7 @@ class TestUpdateAgentKeepsWhatTheBodyOmits:
 
     def test_an_unchanged_workflow_is_not_looked_up(self, lambda_context):
         with _api() as env:
-            agent = _create(lambda_context)
-            env.agents.delete_item(Key=store.workflow_current_key(agent['workflow_id']))
+            agent = create_without_workflow(env, lambda_context)
             status, body = _call(lambda_context, 'PUT', f"/agents/{agent['agent_id']}", body={'instructions': 'x'})
             assert status == 200
             assert body['agent']['workflow_id'] == agent['workflow_id']

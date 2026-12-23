@@ -17,6 +17,7 @@ from unittest.mock import patch
 import boto3
 from moto import mock_aws
 
+from shared.avatar import AVATAR_OWNER_METADATA_KEY
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.test.moto_tables import create_pk_sk_table, gsi
 
@@ -77,6 +78,17 @@ def projects_module_world(bucket: str, *, also_shared_jobs: bool = False) -> Gen
             stack.enter_context(patch('shared.jobs.get_jobs_table', return_value=jobs))
         stack.enter_context(patch.dict('os.environ', {'RAW_DATA_BUCKET': bucket}))
         yield projects, jobs, s3
+
+
+def put_owned_object(s3: Any, bucket: str, key: str, owner: str | None) -> None:
+    """A one-byte object at ``key``, stamped with ``owner`` as its avatar owner when one is given."""
+    metadata = {AVATAR_OWNER_METADATA_KEY: owner} if owner else {}
+    s3.put_object(Bucket=bucket, Key=key, Body=b'x', Metadata=metadata)
+
+
+def bucket_keys(s3: Any, bucket: str) -> set[str]:
+    """Every key in ``bucket`` (one listing page: these tests hold a handful of objects)."""
+    return {entry['Key'] for entry in s3.list_objects_v2(Bucket=bucket).get('Contents', [])}
 
 
 def rest_event(method, path, *, claims, body=None, path_params=None):

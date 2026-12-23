@@ -39,6 +39,11 @@ from shared.test.clock import frozen_clock
 
 FIXED_NOW = '2026-10-05T12:00:00.000001+00:00'
 PK_A = f'USER#{USER_A}'
+# The list query's projection placeholders, written out (the module constant is pinned against it).
+LIST_PROJECTION_NAMES = {
+    '#cid': 'conversation_id', '#title': 'title', '#ct': 'custom_title', '#kind': 'kind', '#mc': 'message_count',
+    '#created': 'created_at', '#updated': 'updated_at', '#msgs': 'messages', '#rs': 'run_status',
+}
 
 
 @pytest.fixture
@@ -363,10 +368,7 @@ class TestTheListSummaryAndItsQuery:
         assert built.attribute_name_placeholders == {'#n0': 'pk', '#n1': 'sk'}
         assert built.attribute_value_placeholders == {':v0': PK_A, ':v1': 'CONV#'}
         assert kwargs['ProjectionExpression'] == '#cid, #title, #ct, #kind, #mc, #created, #updated, #msgs, #rs'
-        assert kwargs['ExpressionAttributeNames'] == {
-            '#cid': 'conversation_id', '#title': 'title', '#ct': 'custom_title', '#kind': 'kind', '#mc': 'message_count',
-            '#created': 'created_at', '#updated': 'updated_at', '#msgs': 'messages', '#rs': 'run_status',
-        }
+        assert kwargs['ExpressionAttributeNames'] == LIST_PROJECTION_NAMES
         assert 'ExclusiveStartKey' not in kwargs
         mock_table.query.assert_called_once()
 
@@ -554,8 +556,5 @@ class TestTheColdStartModuleState:
                 chat_handler.MAX_PENDING_INTERRUPTS, chat_handler.MAX_ITEM_BYTES,
                 chat_handler.LIST_LIMIT) == (120, 300, 20, 350_000, 100)
         assert chat_handler.OPAQUE_ID_RE.pattern == r'^[A-Za-z0-9_-]{1,64}\Z'
-        assert chat_handler._LIST_PROJECTION_NAMES == {
-            '#cid': 'conversation_id', '#title': 'title', '#ct': 'custom_title', '#kind': 'kind', '#mc': 'message_count',
-            '#created': 'created_at', '#updated': 'updated_at', '#msgs': 'messages', '#rs': 'run_status',
-        }
+        assert chat_handler._LIST_PROJECTION_NAMES == LIST_PROJECTION_NAMES
         assert chat_handler.STALE_RUN_SECONDS == 960

@@ -33,8 +33,6 @@ mutation run found what none of them can see:
 from __future__ import annotations
 
 import json
-import os
-import sys
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -44,7 +42,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError
 from handler_events_fixtures import aws_error, call_route
-from module_reload_fixtures import reload_cycle
+from module_reload_fixtures import assert_reload_puts_lambda_root_first, reload_cycle
 
 import manual_import_handler as h
 from shared.csv_columns import AUTO_COLUMNS
@@ -178,12 +176,7 @@ class TestColdStart:
         assert module.aggregates_table.name == 't-1'
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
-        lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(h.__file__)))
-        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
-        reload_with_env(AGGREGATES_TABLE='t-1')
-        assert sys.path[:2] == [lambda_root, marker]
-        assert os.path.isdir(os.path.join(lambda_root, 'shared'))
+        assert_reload_puts_lambda_root_first(h, lambda: reload_with_env(AGGREGATES_TABLE='t-1'))
 
     def test_the_bounds_and_tables_are_the_documented_literals(self):
         assert h.MAX_CHARACTERS == 10000

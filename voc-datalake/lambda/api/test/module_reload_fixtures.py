@@ -9,6 +9,7 @@ tests after it.
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 from collections.abc import Callable, Iterator
 from types import ModuleType
@@ -39,3 +40,16 @@ def reload_cycle(monkeypatch: pytest.MonkeyPatch, module: ModuleType, *,
     importlib.reload(module)
     if restore_sys_path:
         sys.path[:] = saved_path
+
+
+def assert_reload_puts_lambda_root_first(module: ModuleType, reload: Callable[[], object]) -> None:
+    """With another directory (one that could hold its own ``shared/``) first on ``sys.path``,
+    ``reload()`` re-imports ``module`` and leaves the Lambda root ahead of it."""
+    lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(module.__file__ or '')))
+    marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
+    sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
+    reload()
+    if sys.path[:2] != [lambda_root, marker]:
+        raise AssertionError(f'sys.path starts {sys.path[:2]}, not [{lambda_root!r}, {marker!r}]')
+    if not os.path.isdir(os.path.join(lambda_root, 'shared')):
+        raise AssertionError(f'{lambda_root} holds no shared/')

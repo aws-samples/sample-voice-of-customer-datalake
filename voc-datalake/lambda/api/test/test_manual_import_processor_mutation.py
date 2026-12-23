@@ -29,8 +29,6 @@ from __future__ import annotations
 import datetime as dt
 import importlib
 import json
-import os
-import sys
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from types import ModuleType, SimpleNamespace
@@ -39,7 +37,7 @@ from unittest.mock import ANY, MagicMock, call, patch
 
 import pytest
 from handler_events_fixtures import aws_error
-from module_reload_fixtures import reload_cycle
+from module_reload_fixtures import assert_reload_puts_lambda_root_first, reload_cycle
 
 import manual_import_processor as p
 from shared.exceptions import ValidationError
@@ -128,11 +126,7 @@ class TestColdStart:
         assert module.aggregates_table.name == 't-1'
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
-        lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(p.__file__)))
-        marker = os.path.join(os.sep, 'elsewhere-with-its-own-shared')
-        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
-        reload_with_env(AGGREGATES_TABLE='t-1')
-        assert sys.path[:2] == [lambda_root, marker]
+        assert_reload_puts_lambda_root_first(p, lambda: reload_with_env(AGGREGATES_TABLE='t-1'))
 
     def test_the_module_talks_to_bedrock_runtime_and_dynamodb(self):
         assert p.bedrock.meta.service_model.service_name == 'bedrock-runtime'

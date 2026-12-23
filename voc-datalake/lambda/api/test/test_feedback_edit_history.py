@@ -85,22 +85,23 @@ def test_a_plan_step_is_told_apart_from_the_person(tables, lambda_context):
     assert _kept()[0]['actor']['kind'] == 'plan'
 
 
+def _assert_moved_to_billing(tables, lambda_context) -> None:
+    """The category edit to `billing` answers 200 and lands on the review."""
+    status, _ = put_category(tables, lambda_context, {'category': 'billing'})
+    assert status == 200
+    assert tables[0].get_item(Key=KEY)['Item']['category'] == 'billing'
+
+
 @pytest.mark.parametrize('failure', [RuntimeError('client could not be built'), ValueError('bad')])
 def test_a_failed_version_write_never_fails_the_edit(tables, lambda_context, failure):
     with patch('shared.silver_provenance._s3', side_effect=failure):
-        status, _ = put_category(tables, lambda_context, {'category': 'billing'})
-
-    assert status == 200
-    assert tables[0].get_item(Key=KEY)['Item']['category'] == 'billing'
+        _assert_moved_to_billing(tables, lambda_context)
     assert _kept() == []
 
 
 def test_a_refused_s3_put_never_fails_the_edit(tables, lambda_context, monkeypatch):
     monkeypatch.setenv('RAW_DATA_BUCKET', 'no-such-bucket')
-    status, _ = put_category(tables, lambda_context, {'category': 'billing'})
-
-    assert status == 200
-    assert tables[0].get_item(Key=KEY)['Item']['category'] == 'billing'
+    _assert_moved_to_billing(tables, lambda_context)
 
 
 def test_a_refused_edit_keeps_no_version(tables, lambda_context):

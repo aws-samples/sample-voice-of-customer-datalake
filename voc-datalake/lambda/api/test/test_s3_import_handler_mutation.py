@@ -22,8 +22,6 @@ run found what it could not see:
 """
 from __future__ import annotations
 
-import os
-import sys
 import urllib.parse
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
@@ -33,7 +31,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
-from module_reload_fixtures import reload_cycle
+from module_reload_fixtures import assert_reload_puts_lambda_root_first, reload_cycle
 
 import s3_import_handler as h
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
@@ -116,11 +114,7 @@ class TestTheColdStartModuleState:
         assert module.s3_client is factory.return_value
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
-        lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(h.__file__)))
-        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
-        reload_with_env(S3_IMPORT_BUCKET=None)
-        assert sys.path[:2] == [lambda_root, marker]
+        assert_reload_puts_lambda_root_first(h, lambda: reload_with_env(S3_IMPORT_BUCKET=None))
 
 
 class TestEveryEntryPointIsInstrumented:

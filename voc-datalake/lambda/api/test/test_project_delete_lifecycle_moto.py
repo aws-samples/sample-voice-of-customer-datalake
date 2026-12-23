@@ -16,9 +16,7 @@ from typing import Any
 
 import pytest
 from moto import mock_aws
-from moto_helpers import projects_module_world
-
-from shared.avatar import AVATAR_OWNER_METADATA_KEY
+from moto_helpers import bucket_keys, projects_module_world, put_owned_object
 
 BUCKET = 'test-raw-data-bucket'
 SHARED_PERSONA = 'persona_20260101120000'
@@ -31,12 +29,10 @@ class World:
     s3: Any
 
     def put(self, key: str, owner: str | None = None) -> None:
-        metadata = {AVATAR_OWNER_METADATA_KEY: owner} if owner else {}
-        self.s3.put_object(Bucket=BUCKET, Key=key, Body=b'x', Metadata=metadata)
+        put_owned_object(self.s3, BUCKET, key, owner)
 
     def stored_keys(self) -> set[str]:
-        listing = self.s3.list_objects_v2(Bucket=BUCKET)
-        return {entry['Key'] for entry in listing.get('Contents', [])}
+        return bucket_keys(self.s3, BUCKET)
 
     def seed_project(self, project_id: str, persona_ids: tuple[str, ...] = ()) -> None:
         self.projects.put_item(Item={

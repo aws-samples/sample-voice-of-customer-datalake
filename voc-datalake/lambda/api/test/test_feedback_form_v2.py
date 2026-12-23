@@ -91,6 +91,11 @@ def _create(lambda_context: Any, body: dict | None = None, **kwargs: Any) -> dic
     return answer['form']
 
 
+def _delete_audit_rows(world: dict) -> list[dict]:
+    """Every `AUDIT#delete` row in the aggregates table."""
+    return world['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#delete'))['Items']
+
+
 def _rows(world: dict, prefix: str, pk: str = 'FEEDBACK_FORM') -> list[dict]:
     return world['aggregates'].query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').begins_with(prefix))['Items']
 
@@ -327,14 +332,10 @@ class TestSavesAndRevisions:
 class TestEveryFormDeleteIsRecorded:
     """The owner's decision: every delete of a form writes its audit row first."""
 
-    @staticmethod
-    def _records(world: dict) -> list[dict]:
-        return world['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#delete'))['Items']
-
     def test_a_forms_delete_writes_one_audit_row_naming_the_form_and_who(self, world, lambda_context):
         fid = _create(lambda_context, claims=USER)['form_id']
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}', claims=USER)[0] == 200
-        [row] = self._records(world)
+        [row] = _delete_audit_rows(world)
         assert {key: row[key] for key in ('sk', 'kind', 'target', 'actor', 'test_responses_deleted')} == {
             'sk': f'feedback_form#{fid}', 'kind': 'feedback_form', 'target': {'form_id': fid},
             'actor': {'sub': USER['sub'], 'kind': 'user'}, 'test_responses_deleted': 0}
@@ -348,13 +349,13 @@ class TestEveryFormDeleteIsRecorded:
         TestTheTestResponsesDeleteIsRecorded._tested(lambda_context, fid, times=2)
         assert len(_tests_of(world, fid)) == 2
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}', claims=USER)[0] == 200
-        [row] = self._records(world)
+        [row] = _delete_audit_rows(world)
         assert (row['kind'], row['test_responses_deleted'], 'count' in row) == ('feedback_form', 2, False)
         assert _tests_of(world, fid) == []
 
     def test_a_delete_of_an_unknown_id_still_succeeds_and_records_nothing(self, world, lambda_context):
         assert _call(lambda_context, 'DELETE', '/feedback-forms/f_gone')[0] == 200
-        assert self._records(world) == []
+        assert _delete_audit_rows(world) == []
 
     def test_a_delete_whose_record_cannot_be_written_deletes_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
@@ -368,7 +369,7 @@ class TestEveryFormDeleteIsRecorded:
         with patch.object(h, '_delete_form_rows', side_effect=RuntimeError('the first attempt stopped here')):
             assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}')[0] == 500
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}')[0] == 200
-        assert [row['sk'] for row in self._records(world)] == [f'feedback_form#{fid}']
+        assert [row['sk'] for row in _delete_audit_rows(world)] == [f'feedback_form#{fid}']
 
 
 # ── The public config ───────────────────────────────────────────────────────────────────────────────────────────
@@ -673,10 +674,6 @@ class TestTheTestResponsesDeleteIsRecorded:
     """Every delete of a form's test responses writes its audit row first (TENETS.md D4), as a form's delete does."""
 
     @staticmethod
-    def _records(world: dict) -> list[dict]:
-        return world['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#delete'))['Items']
-
-    @staticmethod
     def _tested(lambda_context: Any, form_id: str, times: int = 1) -> None:
         token = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', body={})[1]['test']['token']
         for _ in range(times):
@@ -688,7 +685,7 @@ class TestTheTestResponsesDeleteIsRecorded:
         status, answer = _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'},
                                claims=USER)
         assert (status, answer['deleted']) == (200, 2)
-        [row] = self._records(world)
+        [row] = _delete_audit_rows(world)
         assert {key: row[key] for key in ('kind', 'target', 'actor', 'count')} == {
             'kind': 'feedback_form_test_responses', 'target': {'form_id': fid},
             'actor': {'sub': USER['sub'], 'kind': 'user'}, 'count': 2}
@@ -701,11 +698,11 @@ class TestTheTestResponsesDeleteIsRecorded:
     def test_each_delete_is_its_own_row_and_a_delete_of_nothing_records_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'})[0] == 200
-        assert self._records(world) == []
+        assert _delete_audit_rows(world) == []
         for _ in range(2):
             self._tested(lambda_context, fid)
             assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'})[0] == 200
-        assert [row['count'] for row in self._records(world)] == [1, 1]
+        assert [row['count'] for row in _delete_audit_rows(world)] == [1, 1]
 
     def test_a_delete_whose_record_cannot_be_written_deletes_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
