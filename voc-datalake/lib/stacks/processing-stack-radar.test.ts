@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { allowedActions, roleStatements } from '../test-support/iam-statements';
-import { findWorkerFunction } from '../test-support/worker-function';
+import { findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
 
 /** The radar schedule's expression and its target's input event. */
 const ScheduleSchema = z.object({
@@ -45,14 +45,12 @@ describe('voc-radar-scan worker', () => {
 
   it('cannot reach our feedback or any other customer table', () => {
     const offenders = scannerStatements().filter((s) =>
-      ['Feedback', 'Projects', 'Memory', 'Agents', 'Conversations'].some((t) => s.resource.includes(t)));
+      reachesTable(s, ['Feedback', 'Projects', 'Memory', 'Agents', 'Conversations']));
     expect(offenders).toStrictEqual([]);
   });
 
   it('ticks daily in scheduled mode (the handler decides whether the cadence is due)', () => {
-    const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
-      .filter((id) => id.startsWith('RadarScanWorkerRadarScanSchedule'))
-      .map((id) => ScheduleSchema.parse(template.toJSON().Resources[id]));
+    const schedules = scheduleRules(template, 'RadarScanWorkerRadarScanSchedule').map((rule) => ScheduleSchema.parse(rule));
     expect(schedules).toStrictEqual([{ expression: 'cron(45 5 * * ? *)', input: JSON.stringify({ mode: 'scheduled' }) }]);
   });
 });

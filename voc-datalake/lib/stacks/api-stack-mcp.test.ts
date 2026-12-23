@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { ManifestSchema } from '../plugin-loader';
 import { pythonIntConstant } from '../test-support/cross-language-invariants';
 import {
-  apiMethods, apiTemplate, discoverPluginIds, methodThrottles, policyStatementsOf, serviceEnvironment, readRepoFile, synthApiTemplate,
+  IntegrationResponsesSchema, apiMethods, apiTemplate, discoverPluginIds, methodThrottles, policyStatementsOf, serviceEnvironment, readRepoFile, synthApiTemplate,
 } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -493,11 +493,7 @@ describe('mcp transport headers reach a browser', () => {
     const MethodSchema = z.object({
       Properties: z.object({
         HttpMethod: z.string(),
-        Integration: z.object({
-          IntegrationResponses: z.array(z.object({
-            ResponseParameters: z.record(z.string(), z.string()).optional(),
-          })).optional(),
-        }).optional(),
+        Integration: z.object({ IntegrationResponses: IntegrationResponsesSchema }).optional(),
       }),
     });
     for (const method of methods) {

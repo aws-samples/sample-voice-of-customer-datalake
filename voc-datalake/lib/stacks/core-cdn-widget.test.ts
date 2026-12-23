@@ -8,15 +8,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { synthCoreTemplate } from '../test-support/core-stack-fixture';
+import { CacheBehaviorShape, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt, recordAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { WIDGET_CACHE_CONTROL, WIDGET_PATH_PATTERN } from './core-cdn';
 
 const BehaviorSchema = z.object({
-  PathPattern: z.string(),
-  TargetOriginId: z.string(),
-  TrustedKeyGroups: z.array(z.unknown()).optional(),
+  ...CacheBehaviorShape,
   AllowedMethods: z.array(z.string()),
   CachedMethods: z.array(z.string()),
   ViewerProtocolPolicy: z.string(),

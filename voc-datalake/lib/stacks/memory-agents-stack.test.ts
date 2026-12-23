@@ -31,6 +31,7 @@ import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
 import { byCodeUnit } from '../utils/compare';
 import { itemAt } from '../test-support/guards';
+import { EncryptedTableShape } from '../test-support/core-stack-fixture';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
 
@@ -484,9 +485,7 @@ describe('memory + agents storage (VocCoreStack)', () => {
     DeletionPolicy: z.string(),
     Properties: z.object({
       TableName: z.unknown(),
-      BillingMode: z.string(),
-      PointInTimeRecoverySpecification: z.object({ PointInTimeRecoveryEnabled: z.boolean() }),
-      SSESpecification: z.object({ SSEEnabled: z.boolean(), SSEType: z.string(), KMSMasterKeyId: z.unknown() }),
+      ...EncryptedTableShape,
       GlobalSecondaryIndexes: z.array(z.object({ IndexName: z.string() })),
     }),
   });

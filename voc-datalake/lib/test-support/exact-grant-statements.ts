@@ -3,13 +3,10 @@
  * and the KMS statements a CMK-encrypted DynamoDB read/write grant must render as.
  */
 import { z } from 'zod';
+import { IamStatementSchema } from './iam-statements';
 
-export const GrantStatementSchema = z.looseObject({
-  Effect: z.string(),
-  Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
-  Condition: z.unknown().optional(),
-});
+/** A synthesized statement whose `Effect` is spelled out, keeping any other key. */
+export const GrantStatementSchema = z.looseObject({ ...IamStatementSchema.shape, Effect: z.string() });
 export type GrantStatement = z.infer<typeof GrantStatementSchema>;
 
 export const grantActions = (statement: GrantStatement): string[] =>

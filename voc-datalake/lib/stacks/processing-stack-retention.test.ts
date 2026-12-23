@@ -12,7 +12,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { itemAt } from '../test-support/guards';
 import { IamPolicySchema, allowedActions, isAttachedToRole, roleStatements, statementActions } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
-import { expectSelfInvokeOnly, findWorkerFunction } from '../test-support/worker-function';
+import { expectSelfInvokeOnly, findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
 
 const RuleSchema = z.object({
   Properties: z.object({
@@ -136,14 +136,12 @@ describe('voc-retention worker', () => {
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     const offenders = statements().filter((s) => s.actions.some((a) =>
       a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
-      || ['Jobs', 'Memory', 'Agents', 'Conversations'].some((t) => s.resource.includes(t)));
+      || reachesTable(s, ['Jobs', 'Memory', 'Agents', 'Conversations']));
     expect(offenders).toStrictEqual([]);
   });
 
   it('runs daily in retention mode', () => {
-    const rules = Object.entries(template.findResources('AWS::Events::Rule'))
-      .filter(([id]) => id.startsWith('RetentionWorkerRetentionSchedule'))
-      .map(([, rule]) => RuleSchema.parse(rule).Properties);
+    const rules = scheduleRules(template, 'RetentionWorkerRetentionSchedule').map((rule) => RuleSchema.parse(rule).Properties);
     expect(rules).toHaveLength(1);
     expect(itemAt(rules, 0).ScheduleExpression).toBe('cron(15 4 * * ? *)');
     expect(JSON.parse(itemAt(itemAt(rules, 0).Targets, 0).Input ?? '{}')).toStrictEqual({ mode: 'retention' });

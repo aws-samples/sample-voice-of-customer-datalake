@@ -14,7 +14,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import { ABORT_MULTIPART_DAYS, ACCESS_LOGS_EXPIRATION_DAYS, ACCESS_LOGS_NONCURRENT_VERSION_DAYS } from './core-buckets';
 import { SCRATCH_EXPIRATION_DAYS } from './core-buckets';
-import { buildCoreStack, synthCoreTemplate } from '../test-support/core-stack-fixture';
+import { CacheBehaviorShape, bucketByLogicalIdPrefix, buildCoreStack, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt, recordAt, valueAt } from '../test-support/guards';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
 import { acknowledgementCovering, acknowledgementsOn } from '../utils/nag-ack';
@@ -28,7 +28,7 @@ import {
 // to `cdk synth` inside `synthApp()`, and its sole module-level work is a `join()`
 // on two path constants.
 import { SYNTH_ACCOUNT, SYNTH_TIMEOUT_MS, cdkJsonContextStrict, committedFeatureFlags } from '../test-support/synth-app';
-import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
+import { expectAllowlistedClaudeOnly } from '../test-support/bedrock-grants';
 import { byCodeUnit } from '../utils/compare';
 import { PROTOTYPE_BASE_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
 import { COMPANY_LOGO_PATH_PATTERN } from './core-cdn';
@@ -386,26 +386,6 @@ describe('VocCoreStack S3 server access logging', () => {
   });
 
   /**
-   * Resolve one bucket from the template by logical-id prefix.
-   *
-   * By logical id and not by BucketName, per the `rawDataBucketCors()` precedent
-   * above: `uniqueDnsName()` builds names from `Aws.ACCOUNT_ID`/`Aws.REGION`
-   * pseudo-parameters, so BucketName synthesizes to an `Fn::Join` rather than a
-   * comparable string. By PREFIX because CDK appends an address hash to the id,
-   * which a hard-coded literal would have to chase every time the surrounding
-   * construct tree moves.
-   *
-   * Counts before returning, so "no such bucket" and "bucket present but
-   * malformed" surface as two distinct failures rather than one ZodError.
-   */
-  function bucketByLogicalIdPrefix(template: Template, prefix: string) {
-    const found = Object.entries(template.findResources('AWS::S3::Bucket'))
-      .filter(([logicalId]) => logicalId.startsWith(prefix));
-    expect(found, `expected exactly one bucket named ${prefix}*`).toHaveLength(1);
-    return itemAt(found, 0);
-  }
-
-  /**
    * Statements on the access-logs bucket's own resource policy.
    *
    * Guarantees two things before returning, as two distinct failures: exactly one
@@ -566,11 +546,7 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
   // (core-cdn-widget.test.ts has its headers). The one exception, and it may only read what the login page reads.
   const PUBLIC_PATHS = ['/widget/*'];
 
-  const BehaviorSchema = z.object({
-    PathPattern: z.string(),
-    TargetOriginId: z.string(),
-    TrustedKeyGroups: z.array(z.unknown()).optional(),
-  });
+  const BehaviorSchema = z.object(CacheBehaviorShape);
   const DistributionConfigSchema = z.object({
     DefaultCacheBehavior: z.object({ TargetOriginId: z.string() }),
     CacheBehaviors: z.array(BehaviorSchema),
@@ -1318,10 +1294,8 @@ describe('VocCoreStack product doc extractor', () => {
   it('grants Bedrock invoke on the allowlisted models only', () => {
     // The Claude grant is the stack's shared managed policies, not the inline policy.
     expect(extractorPolicyStatements().filter((s) => JSON.stringify(s.Action).includes('bedrock:'))).toStrictEqual([]);
-    const grant = claudeRoleGrantOf('Core', synthCoreTemplate().toJSON(), 'ProductDocExtractorLambdaServiceRole');
     // Every allowlisted model in all three parts, and nothing that would let it reach another one.
-    expect(missingModelGrants([grant], ALLOWED_MODEL_IDS, 'global')).toStrictEqual([]);
-    expect(grant.statements.flatMap((s) => s.resources).filter((arn) => arn.includes('*'))).toStrictEqual([]);
+    expectAllowlistedClaudeOnly('Core', synthCoreTemplate().toJSON(), 'ProductDocExtractorLambdaServiceRole');
   });
 
   it('scopes the S3 write to the extracted/ prefix and never to raw/', () => {

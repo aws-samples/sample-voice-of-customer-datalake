@@ -13,7 +13,7 @@ import {
   SCRATCH_EXPIRATION_DAYS,
   WEBSITE_NONCURRENT_VERSION_DAYS,
 } from './core-buckets';
-import { synthCoreTemplate } from '../test-support/core-stack-fixture';
+import { bucketByLogicalIdPrefix, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 
 /**
@@ -37,10 +37,7 @@ describe('VocCoreStack bucket versioning', () => {
   });
 
   function versionedBucket(prefix: string): z.infer<typeof VersionedBucketSchema> {
-    const found = Object.entries(template.findResources('AWS::S3::Bucket'))
-      .filter(([logicalId]) => logicalId.startsWith(prefix));
-    expect(found, `expected exactly one bucket named ${prefix}*`).toHaveLength(1);
-    return VersionedBucketSchema.parse(itemAt(found, 0)[1]);
+    return VersionedBucketSchema.parse(bucketByLogicalIdPrefix(template, prefix)[1]);
   }
 
   it.each(['AccessLogsBucket', 'RawDataBucket', 'WebsiteBucket'])('%s has versioning enabled', (prefix) => {

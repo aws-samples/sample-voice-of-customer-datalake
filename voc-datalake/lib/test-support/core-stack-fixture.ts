@@ -4,8 +4,11 @@
  */
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { expect } from 'vitest';
+import { z } from 'zod';
 import { VocCoreStack } from '../stacks/core-stack';
 import { applyAppAspects } from '../utils/app-aspects';
+import { itemAt } from './guards';
 import { SYNTH_ACCOUNT, SYNTH_REGION, committedFeatureFlags } from './synth-app';
 
 /** VocCoreStack alone, constructed but not synthesized (for suites that read the construct tree). */
@@ -30,3 +33,31 @@ export function buildCoreStack(context: Record<string, unknown> = {}): VocCoreSt
 export function synthCoreTemplate(context: Record<string, unknown> = {}): Template {
   return Template.fromStack(buildCoreStack(context));
 }
+
+/**
+ * The one S3 bucket whose logical id starts with `prefix`, as `[logicalId, resource]`.
+ *
+ * By logical id, not BucketName: names are built from `Aws.ACCOUNT_ID` / `Aws.REGION` and synthesize to an
+ * `Fn::Join`. By PREFIX because CDK appends an address hash to the id. Counts before returning, so "no such
+ * bucket" and "bucket present but malformed" surface as two distinct failures rather than one ZodError.
+ */
+export function bucketByLogicalIdPrefix(template: Template, prefix: string) {
+  const found = Object.entries(template.findResources('AWS::S3::Bucket'))
+    .filter(([logicalId]) => logicalId.startsWith(prefix));
+  expect(found, `expected exactly one bucket named ${prefix}*`).toHaveLength(1);
+  return itemAt(found, 0);
+}
+
+/** A distribution cache behavior: its path, origin and (for a private path) its trusted key groups. */
+export const CacheBehaviorShape = {
+  PathPattern: z.string(),
+  TargetOriginId: z.string(),
+  TrustedKeyGroups: z.array(z.unknown()).optional(),
+};
+
+/** The properties every VocCoreStack DynamoDB table shares: on-demand billing, PITR, KMS encryption. */
+export const EncryptedTableShape = {
+  BillingMode: z.string(),
+  PointInTimeRecoverySpecification: z.object({ PointInTimeRecoveryEnabled: z.boolean() }),
+  SSESpecification: z.object({ SSEEnabled: z.boolean(), SSEType: z.string(), KMSMasterKeyId: z.unknown() }),
+};

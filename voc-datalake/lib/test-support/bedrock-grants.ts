@@ -17,12 +17,13 @@
  * Statements are read from inline (`AWS::IAM::Policy`) AND customer-managed (`AWS::IAM::ManagedPolicy`)
  * policies, attributed to every role in their `Roles`. Not a `*.test.ts` file, so vitest never runs it.
  */
+import { expect } from 'vitest';
 import { z } from 'zod';
 
 import { sourceStringConstant } from './cross-language-invariants';
 import { SYNTH_ACCOUNT, SYNTH_REGION, type SynthResult } from './synth-app';
 import type { InferenceScope } from '../utils/inference-scope';
-import { euProfileDestinations, scopedModelId, toFoundationModelId } from '../utils/model-allowlist';
+import { ALLOWED_MODEL_IDS, euProfileDestinations, scopedModelId, toFoundationModelId } from '../utils/model-allowlist';
 
 const StringListSchema = z.union([z.string(), z.array(z.string())]).transform((v) => [v].flat());
 const StatementSchema = z.object({
@@ -85,6 +86,13 @@ export function claudeRoleGrants(result: SynthResult): ClaudeRoleGrant[] {
 }
 
 /** The one role grant whose role logical id starts with `rolePrefix` (throws unless exactly one). */
+/** The role behind `roleLogicalIdPrefix` in `stack`'s template may invoke every allowlisted Claude model, by exact ARN only. */
+export function expectAllowlistedClaudeOnly(stack: string, template: unknown, roleLogicalIdPrefix: string): void {
+  const grant = claudeRoleGrantOf(stack, template, roleLogicalIdPrefix);
+  expect(missingModelGrants([grant], ALLOWED_MODEL_IDS, 'global')).toStrictEqual([]);
+  expect(grant.statements.flatMap((s) => s.resources).filter((arn) => arn.includes('*'))).toStrictEqual([]);
+}
+
 export function claudeRoleGrantOf(stack: string, template: unknown, rolePrefix: string): ClaudeRoleGrant {
   const found = claudeRoleGrantsOfTemplate(stack, template).filter((g) => g.where.startsWith(`${stack}/${rolePrefix}`));
   const [grant, ...rest] = found;

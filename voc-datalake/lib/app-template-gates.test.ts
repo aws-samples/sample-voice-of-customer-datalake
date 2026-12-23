@@ -33,6 +33,7 @@ import { claudeRoleGrants, e2eProfileModels, missingModelGrants } from './test-s
 import { cleanupAssemblyDirs, diagnostics, synthApp, type SynthResult } from './test-support/synth-app';
 import { TemplateResourcesSchema } from './test-support/template-resources';
 import { byCodeUnit } from './utils/compare';
+import { PolicyStatementSchema } from './utils/nag-resource-star';
 import { RESOURCE_STAR_ACTIONS, isReviewedResourceStarAction } from './utils/resource-star-actions';
 
 // Two synths for the whole file, at module level like lib/app-baseline.test.ts (~8-10 s each, out of process).
@@ -63,16 +64,8 @@ function stacksOf(result: SynthResult): StackTemplate[] {
 
 // ── 1. Resource "*" ──────────────────────────────────────────────────
 
-const StatementSchema = z.object({
-  Effect: z.string().optional(),
-  Action: z.union([z.string(), z.array(z.string())]).optional(),
-  NotAction: z.unknown().optional(),
-  Resource: z.unknown().optional(),
-  NotResource: z.unknown().optional(),
-  Condition: z.unknown().optional(),
-});
-type Statement = z.infer<typeof StatementSchema>;
-const DocumentSchema = z.object({ Statement: z.array(StatementSchema) });
+type Statement = z.infer<typeof PolicyStatementSchema>;
+const DocumentSchema = z.object({ Statement: z.array(PolicyStatementSchema) });
 const InlinePoliciesSchema = z.array(z.object({ PolicyDocument: DocumentSchema })).optional();
 
 interface LocatedStatement { readonly where: string; readonly statement: Statement }
