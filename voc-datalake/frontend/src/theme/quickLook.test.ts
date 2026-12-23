@@ -32,8 +32,10 @@ describe('Quick type and shape tokens', () => {
 
   it('bundles Inter, pinned exactly like the other @fontsource faces', () => {
     const deps = dependencies(pkg)
-    expect(deps['@fontsource-variable/inter']).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(deps['@fontsource-variable/inter']).toBe(deps['@fontsource/space-grotesk'])
+    const faces = Object.keys(deps).filter((name) => name.startsWith('@fontsource'))
+    expect(faces).toContain('@fontsource-variable/inter')
+    // Each face is its own package with its own release line, so "like the others" means an exact pin, not one number.
+    for (const face of faces) expect(deps[face], face).toMatch(/^\d+\.\d+\.\d+$/)
     expect(indexCss).toContain('@import "@fontsource-variable/inter";')
   })
 
