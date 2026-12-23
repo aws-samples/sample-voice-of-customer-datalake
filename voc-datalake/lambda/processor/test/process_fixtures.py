@@ -1,7 +1,7 @@
 """Run ``processor.handler.process_feedback`` with no AWS call: the enrichment model answers ``llm``."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -10,7 +10,7 @@ from processor import handler
 
 
 @contextmanager
-def stubbed_enrichment(llm: dict, categories: list[dict]) -> Iterator[MagicMock]:
+def stubbed_enrichment(llm: dict, categories: list[dict]) -> Generator[MagicMock]:
     """Language detection (English), Translate (a no-op), Comprehend sentiment (neutral) and the
     categories config stubbed; Bedrock answers ``llm``. Yields the model double."""
     with patch.object(handler, 'detect_language', return_value='en'), \

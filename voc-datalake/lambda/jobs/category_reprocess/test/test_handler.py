@@ -1,6 +1,6 @@
 """Tests for the category reprocess worker (jobs/category_reprocess/handler.py)."""
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
@@ -16,7 +16,7 @@ from shared.converse import BedrockThrottlingError
 
 
 @contextmanager
-def german_review_nlp(sentiment_scores: dict) -> Iterator[tuple[MagicMock, MagicMock]]:
+def german_review_nlp(sentiment_scores: dict) -> Generator[tuple[MagicMock, MagicMock]]:
     """Comprehend reading every review as negative German (with ``sentiment_scores``) and Translate
     answering 'Parcel was late'; yields ``(comprehend, translate)``."""
     comprehend = MagicMock()

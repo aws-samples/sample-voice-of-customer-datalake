@@ -7,7 +7,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, overload
+from typing import Any, Literal, TypedDict, Unpack, overload
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
@@ -537,37 +537,31 @@ def _retry_with_raised_budget(
     return raised_kwargs, text, stop_reason
 
 
-# jscpd:ignore-start — converse() restates converse_detailed()'s keyword
-# signature on purpose: both are the typed public API every caller uses (and
-# mutation tests pin), and a **kwargs pass-through would erase those types.
-def converse(
-    prompt: str,
-    system_prompt: str = "",
-    max_tokens: int = 2048,
-    temperature: float | None = DEFAULT_TEMPERATURE,
-    thinking_budget: int = 0,
-    model_id: str | None = None,
-    surface: str = DEFAULT_SURFACE,
-    max_retries: int = DEFAULT_MAX_RETRIES,
-    raise_on_throttle: bool = True,
-    step_name: str = "unknown",
-    max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
-    empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
-    service_tier: str | None = None,
-) -> str:
+class ConverseOptions(TypedDict, total=False):
+    """Every keyword option of :func:`converse_detailed` (its signature holds the defaults), so
+    :func:`converse` takes exactly the same options, fully typed, without restating them."""
+
+    system_prompt: str
+    max_tokens: int
+    temperature: float | None
+    thinking_budget: int
+    model_id: str | None
+    surface: str
+    max_retries: int
+    raise_on_throttle: bool
+    step_name: str
+    max_continuations: int
+    empty_raise_deadline_seconds: float
+    service_tier: str | None
+
+
+def converse(prompt: str, **options: Unpack[ConverseOptions]) -> str:
     """Text completion — the text of :func:`converse_detailed` (same arguments).
 
     Use ``converse_detailed`` when the caller must record which Bedrock service
     tier actually served the request (e.g. the memory extractor on Flex).
     """
-    return converse_detailed(
-        prompt=prompt, system_prompt=system_prompt, max_tokens=max_tokens,
-        temperature=temperature, thinking_budget=thinking_budget, model_id=model_id,
-        surface=surface, max_retries=max_retries, raise_on_throttle=raise_on_throttle,
-        step_name=step_name, max_continuations=max_continuations,
-        empty_raise_deadline_seconds=empty_raise_deadline_seconds,
-        service_tier=service_tier,
-    ).text
+    return converse_detailed(prompt=prompt, **options).text
 
 
 def converse_detailed(
@@ -585,7 +579,6 @@ def converse_detailed(
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
 ) -> ConverseResult:
-    # jscpd:ignore-end of the accepted pair
     """
     Simple text completion using Bedrock Converse API with retry support.
 

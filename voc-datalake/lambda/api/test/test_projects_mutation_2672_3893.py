@@ -35,7 +35,7 @@ that a copy is idempotent and that every sharing route is gated, but a mutation 
   member entry is stamped `editor`, by the caller, at the same instant.
 """
 import hashlib
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, call, patch
@@ -1252,7 +1252,7 @@ class TestMemberAddRefusal:
 
 
 @contextmanager
-def _members_meta_env(name: str, attribute: str, value: object) -> Iterator[dict[str, MagicMock]]:
+def _members_meta_env(name: str, attribute: str, value: object) -> Generator[dict[str, MagicMock]]:
     """A members write over the MEMBERS_META project: its read, ``attribute`` (answering ``value``, yielded as
     ``name``), the members-map backfill and the guarded update all patched."""
     with patch.object(projects, 'read_project_meta', return_value=dict(MEMBERS_META)) as read, \
