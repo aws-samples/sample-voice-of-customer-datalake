@@ -59,11 +59,11 @@ function enabledSwitches(fields: LevelFields, level: (typeof FIELD_LEVELS)[numbe
     .map((key) => [key, { enabled: true, required: isRequired(fields, key) }]))
 }
 
-const switchesSchema = z.record(z.string(), z.object({ enabled: z.boolean(), required: z.boolean() })).catch({})
+const presetSchema = z.record(z.string(), z.boolean()).catch({})
 
-/** The enabled entries of a Python level. */
+/** A Python template preset level (`{field: required}`, every listed field on) as the SPA's enabled switches. */
 function enabledOf(raw: unknown): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(switchesSchema.parse(raw)).filter(([, flags]) => flags.enabled))
+  return Object.fromEntries(Object.entries(presetSchema.parse(raw)).map(([key, required]) => [key, { enabled: true, required }]))
 }
 
 describe.skipIf(!existsSync(PYTHON))('boardFields.ts mirrors shared/feature_board_fields.py', () => {

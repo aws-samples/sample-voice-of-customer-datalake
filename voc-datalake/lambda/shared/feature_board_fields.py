@@ -51,41 +51,23 @@ MAX_LINK_CHARS: Final = 500
 MAX_STATUSES: Final = 8
 MAX_STATUS_LABEL: Final = 40
 STATUS_KEY_PATTERN: Final = '^[a-z_]{1,30}$'
+# Each template's preset: the fields it turns on, per level, each with whether it is required. A field not listed is
+# off. `template_fields` expands a preset into a board's stored `{enabled, required}` flags.
 TEMPLATE_FIELDS: Final = {
     'sales': {
-        'request': {
-            'customer': {'enabled': True, 'required': True}, 'deal': {'enabled': True, 'required': False},
-            'impact': {'enabled': True, 'required': True}, 'amount_usd': {'enabled': True, 'required': False},
-            'contact_email': {'enabled': True, 'required': False},
-        },
+        'request': {'customer': True, 'deal': False, 'impact': True, 'amount_usd': False, 'contact_email': False},
         'support': {
-            'customer': {'enabled': True, 'required': True}, 'deal': {'enabled': True, 'required': False},
-            'impact': {'enabled': True, 'required': True}, 'amount_usd': {'enabled': True, 'required': False},
-            'contact_email': {'enabled': True, 'required': False}, 'note': {'enabled': True, 'required': False},
+            'customer': True, 'deal': False, 'impact': True, 'amount_usd': False, 'contact_email': False,
+            'note': False,
         },
     },
     'service': {
-        'request': {
-            'kind': {'enabled': True, 'required': True},
-            'severity': {'enabled': True, 'required': True},
-            'reference': {'enabled': True, 'required': False},
-            'steps': {'enabled': True, 'required': False},
-            'affected_count': {'enabled': True, 'required': False},
-        },
-        'support': {
-            'note': {'enabled': True, 'required': False},
-        },
+        'request': {'kind': True, 'severity': True, 'reference': False, 'steps': False, 'affected_count': False},
+        'support': {'note': False},
     },
     'beta': {
-        'request': {
-            'area': {'enabled': True, 'required': True},
-            'outcome': {'enabled': True, 'required': True},
-            'rating': {'enabled': True, 'required': False},
-            'link': {'enabled': True, 'required': False},
-        },
-        'support': {
-            'note': {'enabled': True, 'required': False},
-        },
+        'request': {'area': True, 'outcome': True, 'rating': False, 'link': False},
+        'support': {'note': False},
     },
     'blank': {
         'request': {},
@@ -179,7 +161,11 @@ def validate_fields_config(raw: object) -> dict[str, dict[str, dict[str, bool]]]
 
 
 def template_fields(template: str) -> dict[str, dict[str, dict[str, bool]]]:
-    return validate_fields_config(TEMPLATE_FIELDS[template_of(template)])
+    preset = TEMPLATE_FIELDS[template_of(template)]
+    return validate_fields_config({
+        level: {key: {'enabled': True, 'required': required} for key, required in keys.items()}
+        for level, keys in preset.items()
+    })
 
 
 def fields_of(board: Mapping[str, Any]) -> dict[str, dict[str, dict[str, bool]]]:
