@@ -40,9 +40,11 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-# `lambda/`, so the key builders below are the ones the handler uses.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
+# `scripts/`, for `operator_common`, which puts `lambda/` on the path for the key builders below (the
+# ones the handler uses).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from operator_common import stack_output
 from shared import mcp_global_tokens as gt
 
 FRESH_SORT_KEY = 'attribute_not_exists(sk)'
@@ -131,14 +133,6 @@ def run(table: Any, apply: bool, now: datetime | None = None) -> Report:
     return report
 
 
-def _projects_table_name(session: Any, stack: str) -> str:
-    outputs = session.client('cloudformation').describe_stacks(StackName=stack)['Stacks'][0].get('Outputs', [])
-    for output in outputs:
-        if output.get('OutputKey') == 'ProjectsTableName':
-            return output['OutputValue']
-    raise SystemExit(f'{stack} has no ProjectsTableName output; pass --projects-table')
-
-
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n')[0])
     parser.add_argument('--stack', default='VocCoreStack', help='core stack to read the table name from')
@@ -156,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     import boto3  # deferred so the module imports (and its tests run) without AWS config
 
     session = boto3.session.Session(region_name=args.region)
-    table_name = args.projects_table or _projects_table_name(session, args.stack)
+    table_name = args.projects_table or stack_output(
+        session.client('cloudformation'), args.stack, 'ProjectsTableName', 'pass --projects-table')
     report = run(session.resource('dynamodb').Table(table_name), args.apply)
 
     print('APPLIED' if args.apply else 'DRY RUN (pass --apply to write)')
