@@ -83,6 +83,11 @@ credit for the 7.09.01 fix.
   built by the next `cdk deploy` (`scripts/build-layers.sh`).
 - The template hashes of VocApiStack and VocProcessingStack in `lib/test-support/baseline.json` move, because of
   the version bump and the stream Lambda's lockfile. Every resource name is unchanged, so nothing is replaced.
+- VocCoreStack's product-document extractor is now built as a self-contained bundle: its handler plus the two
+  standard-library modules it shares with `lambda/shared/` (`dynamodb_errors.py`, `invocation_cost_line.py`),
+  instead of keeping its own copies of them. Its handler string becomes `product_doc_extractor/handler.lambda_handler`
+  and its code asset changes, but the function is updated in place, not replaced. Building it now needs Docker,
+  like the stack's two Cognito triggers already did. VocCoreStack's template hash moves for this reason.
 
 ## [7.09.03] - 2026-12-16
 
