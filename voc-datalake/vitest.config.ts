@@ -8,6 +8,8 @@ export default defineConfig({
     // Each test file synthesizes into its own temp dir, removed when the file ends (a bare
     // `new cdk.App()` otherwise leaves a ~340 MB cdk.out* in $TMPDIR per synth).
     setupFiles: ['lib/test-support/cdk-tmpdir.setup.ts'],
+    // One synth per run for each distinct synth input, shared by every file (lib/test-support/synth-cache.ts).
+    globalSetup: ['lib/test-support/synth-cache.global-setup.ts'],
     // Files run in parallel, on a bounded pool. This used to be `fileParallelism:
     // false`: two suites shell out to a whole-app `cdk synth`, and on a cold run
     // parallel files once pushed api-stack.test.ts's heaviest case past the 5s
@@ -20,11 +22,10 @@ export default defineConfig({
     // hung test take minutes to report. scripts/validate.sh, which runs this
     // suite beside three other lanes, passes its own --testTimeout for load.
     //
-    // Sharing synthesized templates across files (one synth per worker) was
-    // measured too and NOT done: the whole run makes 122 in-process synths
-    // totalling ~13s of CPU, against ~55s of module import and ~100s of tests,
-    // so it would buy little and cost per-file module isolation (two suites
-    // vi.mock the plugin loader).
+    // Sharing synthesized templates across files was measured then (2026-10-07, 122 in-process synths, ~13 s of
+    // CPU) and not done. By 8.00.00 the suite had 233 files and 57 of them synthesized the same API stack, so each
+    // distinct synth input is now built once per run and read by every file (lib/test-support/synth-cache.ts);
+    // module isolation per file is unchanged (a file's own `vi.mock` users build their own stacks).
     fileParallelism: true,
     pool: 'forks',
     maxWorkers: 4,

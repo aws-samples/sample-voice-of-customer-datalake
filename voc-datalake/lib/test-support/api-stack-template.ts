@@ -26,7 +26,8 @@ import { byCodeUnit } from '../utils/compare';
 import { itemAt } from './guards';
 import { LambdaEnvironmentSchema } from './template-resources';
 import { IamStatementSchema, isAuditRowGuardStatement } from './iam-statements';
-import { corePolicyStatementsOf, rememberCoreStack } from './core-held-policies';
+import { corePolicyStatementsOf, rememberCoreStack, rememberCoreTemplate } from './core-held-policies';
+import { sharedJson } from './synth-cache';
 
 /** The only routes that may be served without credentials.
  *
@@ -161,15 +162,32 @@ export function synthApiTemplate(
   enabledSources: string[] = [],
   deploymentPrefix?: string,
 ): Template {
-  return apiStackTemplate(buildApiStack(context, enabledSources, deploymentPrefix));
+  // Once per run for these arguments, shared by every file (synth-cache.ts).
+  const read = sharedJson('api-stack', { context, enabledSources, deploymentPrefix }, () => {
+    const stack = buildApiStack(context, enabledSources, deploymentPrefix);
+    const api = Template.fromStack(stack).toJSON();
+    // The dependency stack's template from the assembly that synth just wrote (Template.fromStack(deps) would
+    // synthesize the same app again to read it).
+    return { api, core: cdk.Stage.of(stack)?.synth().getStackArtifact(dependencyStackOf(stack).artifactId).template };
+  });
+  if (read === undefined) return apiStackTemplate(buildApiStack(context, enabledSources, deploymentPrefix));
+  const template = Template.fromJSON(read('api'));
+  rememberCoreTemplate(template, () => Template.fromJSON(read('core')));
+  return template;
+}
+
+/** The fixture's dependency stack (`TestDeps`), which holds the roles' VocCoreStack policies. */
+function dependencyStackOf(stack: VocApiStack): cdk.Stack {
+  const deps = stack.node.root.node.tryFindChild('TestDeps');
+  if (!(deps instanceof cdk.Stack)) throw new Error('the API stack was built without its TestDeps stack');
+  return deps;
 }
 
 /** `stack`'s template, with its dependency stack recorded: that stack holds the roles' VocCoreStack policies
  *  (core-held-policies.ts, {@link rolePermissionsOf}). */
 export function apiStackTemplate(stack: VocApiStack): Template {
   const template = Template.fromStack(stack);
-  const deps = stack.node.root.node.tryFindChild('TestDeps');
-  if (deps instanceof cdk.Stack) rememberCoreStack(template, deps);
+  rememberCoreStack(template, dependencyStackOf(stack));
   return template;
 }
 

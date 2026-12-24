@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { isRecord } from './guards';
 import type { NameInventory } from './name-inventory';
+import { sharedSynth } from './synth-cache';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
 
@@ -365,6 +366,9 @@ export const HARD_DELETE_BUILD: SynthOptions = { buildWorkspaceHardDelete: true 
 /**
  * Synthesize the app with the given extra context. Throws {@link SynthFailure}.
  *
+ * Within one vitest run, a synth without a fake read is made once and shared by every file that asks for the same
+ * context and region (synth-cache.ts); its assembly then lives in the run's cache, not in {@link createAssemblyDir}.
+ *
  * @param region the app's region. Defaults to {@link SYNTH_REGION}, which the
  *               baseline is fingerprinted in; pass another only to observe what
  *               does and does not follow the app out of us-east-1.
@@ -373,9 +377,21 @@ export const HARD_DELETE_BUILD: SynthOptions = { buildWorkspaceHardDelete: true 
  */
 export function synthApp(context: Record<string, unknown> = {}, region: string = SYNTH_REGION,
   options: SynthOptions = {}): SynthResult {
-  const outdir = createAssemblyDir('voc-synth-');
-  const entry = join(PROJECT_ROOT, 'bin', 'voc-datalake.ts');
   const synthContext = options.buildWorkspaceHardDelete ? { ...context, [WORKSPACE_HARD_DELETE_CONTEXT]: true } : context;
+  const fullContext = { ...baseContext(), ...synthContext };
+  // A synth with a fake read is never shared (synth-cache.ts): those suites watch their own output directory.
+  const shared = options.deployedRead === undefined
+    ? sharedSynth('app', { context: fullContext, region }, (dir) => { runSynth(dir, fullContext, region, options); })
+    : undefined;
+  if (shared !== undefined) return readAssembly(shared);
+  const outdir = createAssemblyDir('voc-synth-');
+  runSynth(outdir, fullContext, region, options);
+  return readAssembly(outdir);
+}
+
+/** Run bin/voc-datalake.ts out of process into `outdir`. Throws {@link SynthFailure}. */
+function runSynth(outdir: string, fullContext: Record<string, unknown>, region: string, options: SynthOptions): void {
+  const entry = join(PROJECT_ROOT, 'bin', 'voc-datalake.ts');
   // Never the CLI's marker from the calling shell: only a fake read makes this synth one the CLI runs. With a fake,
   // the AWS credential variables are dropped too (profile files and an instance role are not hidden: the fake
   // answers every name, so nothing reaches them).
@@ -409,14 +425,13 @@ export function synthApp(context: Record<string, unknown> = {}, region: string =
           CDK_OUTDIR: outdir,
           CDK_DEFAULT_ACCOUNT: SYNTH_ACCOUNT,
           CDK_DEFAULT_REGION: region,
-          CDK_CONTEXT_JSON: JSON.stringify({ ...baseContext(), ...synthContext }),
+          CDK_CONTEXT_JSON: JSON.stringify(fullContext),
         },
       },
     );
   } catch (error) {
     throw new SynthFailure(describeExecError(error));
   }
-  return readAssembly(outdir);
 }
 
 function describeExecError(error: unknown): string {

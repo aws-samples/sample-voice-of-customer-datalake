@@ -14,23 +14,35 @@ import { z } from 'zod';
 
 import { IamStatementSchema, isAuditRowGuardStatement } from './iam-statements';
 
-/** The dependency stack each synthesized API template was built beside ({@link rememberCoreStack}). */
-const coreStacks = new WeakMap<Template, cdk.Stack>();
+/** The dependency stack's template, by the API template synthesized beside it ({@link rememberCoreStack}). */
+const coreTemplateLoaders = new WeakMap<Template, () => Template>();
+/** One synth of each dependency stack, however many API templates were read beside it. */
 const coreTemplates = new WeakMap<cdk.Stack, Template>();
 
 /** Records `core` as the stack that holds `template`'s VocCoreStack policies (api-stack-template.ts synthApiTemplate). */
 export function rememberCoreStack(template: Template, core: cdk.Stack): void {
-  coreStacks.set(template, core);
+  rememberCoreTemplate(template, () => {
+    const synthesized = coreTemplates.get(core) ?? Template.fromStack(core);
+    coreTemplates.set(core, synthesized);
+    return synthesized;
+  });
+}
+
+/** Records how to read the template of the stack that holds `template`'s VocCoreStack policies: a run's shared synth
+ *  (synth-cache.ts) has the template itself, not the stack. */
+export function rememberCoreTemplate(template: Template, load: () => Template): void {
+  let loaded: Template | undefined;
+  coreTemplateLoaders.set(template, () => {
+    loaded ??= load();
+    return loaded;
+  });
 }
 
 /** The dependency stack's template (synthesized once per stack). */
 export function coreTemplateOf(template: Template): Template {
-  const core = coreStacks.get(template);
-  expect(core, 'no dependency stack recorded for this template: build it with synthApiTemplate').toBeDefined();
-  if (core === undefined) return Template.fromJSON({ Resources: {} });
-  const cached = coreTemplates.get(core) ?? Template.fromStack(core);
-  coreTemplates.set(core, cached);
-  return cached;
+  const load = coreTemplateLoaders.get(template);
+  expect(load, 'no dependency stack recorded for this template: build it with synthApiTemplate').toBeDefined();
+  return load === undefined ? Template.fromJSON({ Resources: {} }) : load();
 }
 
 const ImportSchema = z.object({ 'Fn::ImportValue': z.string() });
