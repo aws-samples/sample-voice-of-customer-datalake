@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
@@ -32,6 +33,9 @@ import boto3
 from cross_workspace_worlds import A_MARK, B_MARK, UNKNOWN, WS_A, WS_B, World, _caller, _seed_workspace
 from moto import mock_aws
 from moto_helpers import pk_sk_table
+from moto_state import REGION, MotoState, capture, restore
+
+from shared import voice_sessions
 
 NOW = '2026-12-12T09:00:00+00:00'
 RAW_BUCKET = 'raw-bucket'
@@ -426,18 +430,16 @@ def voice_session(place: Place, kind: str) -> str:
     return f'sess-{place.word}-{kind}'
 
 
-def _seed_voice(stack: ExitStack, call: Callable[..., tuple[int, Any]], table: Any, aggregates: Any, feedback: Any,
-                s3: Any) -> MagicMock:
-    """The voice routes' stores (the world's tables; the relay's credentials and stop doubled; each place's two
-    sessions minted with the ids ``voice_session`` names, through the places' own start routes: A's and B's in their
-    workspace, the deployment's with the seam off, as a deployment holds its own); the relay's stop, a double."""
+def _patch_voice(stack: ExitStack, table: Any, aggregates: Any, feedback: Any, s3: Any,
+                 minted: list[str]) -> MagicMock:
+    """The voice routes' stores (the world's tables; the relay's credentials and stop doubled; a new session's id is
+    the next of ``minted``, then ``sess-0001`` on); the relay's stop, a double."""
     from botocore.credentials import Credentials
 
-    from shared import project_request_scope, voice_session_routes, voice_sessions
+    from shared import voice_session_routes
 
     stack.enter_context(patch.dict('os.environ', {'VOICE_PERSONAS': VOICE_ENV}))
     credentials = Credentials('AKIDEXAMPLE', 'secret', 'token').get_frozen_credentials()
-    minted = [voice_session(PLACES[side], kind) for side in ('A', 'B', 'deployment') for kind in ('persona', 'product')]
     counter = iter(range(1, 10_000))
 
     def new_id() -> str:
@@ -449,6 +451,20 @@ def _seed_voice(stack: ExitStack, call: Callable[..., tuple[int, Any]], table: A
     stack.enter_context(patch.object(voice_session_routes, 'get_aggregates_table', return_value=aggregates))
     stop = MagicMock(name='get_agentcore_client')
     stack.enter_context(patch.object(voice_sessions, 'get_agentcore_client', stop))
+    return stop
+
+
+def _voice_ids() -> list[str]:
+    """The ids the places' sessions are minted with, in the order ``_seed_voice`` starts them."""
+    return [voice_session(PLACES[side], kind) for side in ('A', 'B', 'deployment') for kind in ('persona', 'product')]
+
+
+def _seed_voice(call: Callable[..., tuple[int, Any]], table: Any) -> None:
+    """Each place's two sessions, minted with the ids ``voice_session`` names (``_patch_voice`` given
+    ``_voice_ids()``), through the places' own start routes: A's and B's in their workspace, the deployment's with
+    the seam off, as a deployment holds its own."""
+    from shared import project_request_scope
+
     for side in ('A', 'B', 'deployment'):
         place = PLACES[side]
         owner = _as_owner(place)
@@ -462,7 +478,6 @@ def _seed_voice(stack: ExitStack, call: Callable[..., tuple[int, Any]], table: A
             row = table.get_item(Key=voice_sessions.session_key(voice_session(place, kind)))['Item']
             if row.get('workspace_id') != place.ws:
                 raise RuntimeError(f"the world's {kind} session of {side} is stamped {row.get('workspace_id')}")
-    return stop
 
 
 def _as_owner(place: Place) -> dict:
@@ -602,6 +617,77 @@ def _patch_product_routers(stack: ExitStack, table: Any) -> None:
         (2, 1, 6, '', ('93.184.216.34', 0))]))
 
 
+@dataclass(frozen=True)
+class _Seeded:
+    """What the projects world's first build in this process left once seeded: its tables and bucket, each place's
+    share id (minted, so a restored world answers the same ones), and when (``time.monotonic``)."""
+
+    state: MotoState
+    shares: dict[str, str]
+    at: float
+
+
+#: The projects world as last seeded in this process (empty until then): every later world restores it instead of
+#: seeding through the API again (moto_state.py), about 1.5 s a world.
+_SEEDED: list[_Seeded] = []
+#: How long a seeded world may be restored, in seconds: a third of a voice session's connect window. The seeded
+#: sessions are minted, and a read of one whose ``connect_by`` (its mint plus CONNECT_SECONDS and
+#: CONNECT_SKEW_SECONDS, 70 s) has passed ends it and takes it out of the live set: a write no fresh world's read
+#: makes. Reseeding this often costs one seeding (about 1.5 s) per 23 s of a worker's time.
+_SEEDED_MAX_AGE = (voice_sessions.CONNECT_SECONDS + voice_sessions.CONNECT_SKEW_SECONDS) / 3
+#: The world's tables, in the order ``_new_stores`` and ``_restored_stores`` answer them.
+_TABLES = ('projects', 'workspaces', 'jobs', 'aggregates', 'feedback', 'participants')
+
+
+def _fresh_seed() -> _Seeded | None:
+    """The kept seeded world, unless there is none or it is older than ``_SEEDED_MAX_AGE``."""
+    if _SEEDED and time.monotonic() - _SEEDED[0].at < _SEEDED_MAX_AGE:
+        return _SEEDED[0]
+    return None
+
+
+def _seed_stores(s3: Any, table: Any, workspaces: Any, jobs: Any, aggregates: Any, feedback: Any,
+                 participants: Any) -> None:
+    """Every row and object the places hold before a request, written straight to the stores."""
+    places = [PLACES['A'], PLACES['B'], PLACES['deployment']]
+    _seed_workspace(workspaces, WS_A, f'{A_MARK.title()} Outfitters', A_MARK, PLACES['A'].members)
+    _seed_workspace(workspaces, WS_B, f'{B_MARK.title()} Bikes', B_MARK, PLACES['B'].members)
+    # The review A's persona cites but must never reach: in B's partition, and the deployment's (a read that fell
+    # back to the deployment on a miss would bring its text in).
+    feedback.put_item(Item=_review(PLACES['B'], CITED_ELSEWHERE_REVIEW, f"{B_MARK} customers who were never A's"))
+    feedback.put_item(Item=_review(PLACES['deployment'], CITED_ELSEWHERE_REVIEW,
+                                   f"{DEPLOYMENT_MARK} customers who were never A's"))
+    for place in places:
+        _seed_project(table, place)
+        _seed_work(jobs, table, place, s3)
+        _seed_library(table, jobs, place)
+        _seed_board(aggregates, place)
+        _seed_prototype(s3, table, jobs, aggregates, place)
+        feedback.put_item(Item=_review(place))
+    # A project's delete requires voc-participants before its fence (7.558.00) and removes its links there.
+    for place in places:
+        _seed_shared_stores(table, participants, place)
+
+
+def _new_stores() -> tuple[Any, ...]:
+    """The world's empty bucket and tables (``_TABLES``)."""
+    from shared.indexes import PROJECTS_BY_TYPE_INDEX
+    from shared.test.moto_tables import create_feedback_table_by_date_and_id
+
+    boto3.client('s3', region_name=REGION).create_bucket(Bucket=RAW_BUCKET)
+    builders = {'projects': lambda name: pk_sk_table(name, gsi1_index=PROJECTS_BY_TYPE_INDEX),
+                'feedback': create_feedback_table_by_date_and_id,
+                'participants': lambda name: pk_sk_table(name, gsi1_index='gsi1')}
+    return tuple(builders.get(name, pk_sk_table)(name) for name in _TABLES)
+
+
+def _restored_stores(seeded: _Seeded) -> tuple[Any, ...]:
+    """The first build's tables (``_TABLES``) and bucket put back, a copy."""
+    restore(seeded.state)
+    dynamodb = boto3.resource('dynamodb', region_name=REGION)
+    return tuple(dynamodb.Table(name) for name in _TABLES)
+
+
 @contextmanager
 def projects_world(lambda_context: Any) -> Generator[World]:
     import product_context
@@ -609,13 +695,11 @@ def projects_world(lambda_context: Any) -> Generator[World]:
     import projects_handler
     from shared import assist_jobs, persona_feedback_preview, project_request_scope, request_workspace
     from shared import jobs as job_store
-    from shared.indexes import PROJECTS_BY_TYPE_INDEX
-    from shared.test.moto_tables import create_feedback_table_by_date_and_id
     from shared.workspace import MembershipCache
 
     cognito = MagicMock()
     cognito.list_users.side_effect = _list_users
-    places = [PLACES['A'], PLACES['B'], PLACES['deployment']]
+    seeded = _fresh_seed()
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
         stack.enter_context(patch.dict('os.environ', {
@@ -626,38 +710,19 @@ def projects_world(lambda_context: Any) -> Generator[World]:
             'PIN_SUBMIT_API_BASE': 'https://abcdefghij.execute-api.us-east-1.amazonaws.com/v1',
             'AVATARS_CDN_URL': 'https://cdn.example/avatars'}))
         # The raw-data bucket: prototypes and drafts, and what a project's or a document's delete sweeps.
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=RAW_BUCKET)
+        s3 = boto3.client('s3', region_name=REGION)
         stack.enter_context(patch.object(project_request_scope, 'RESOLVE', True))
         stack.enter_context(patch.object(request_workspace, '_MEMBERSHIPS', MembershipCache()))
-        table = pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
-        workspaces = pk_sk_table('workspaces')
-        _seed_workspace(workspaces, WS_A, f'{A_MARK.title()} Outfitters', A_MARK, PLACES['A'].members)
-        _seed_workspace(workspaces, WS_B, f'{B_MARK.title()} Bikes', B_MARK, PLACES['B'].members)
-        jobs = pk_sk_table('jobs')
-        aggregates = pk_sk_table('aggregates')
-        feedback = create_feedback_table_by_date_and_id('feedback')
-        # The review A's persona cites but must never reach: in B's partition, and the deployment's (a read that fell
-        # back to the deployment on a miss would bring its text in).
-        feedback.put_item(Item=_review(PLACES['B'], CITED_ELSEWHERE_REVIEW, f"{B_MARK} customers who were never A's"))
-        feedback.put_item(Item=_review(PLACES['deployment'], CITED_ELSEWHERE_REVIEW,
-                                       f"{DEPLOYMENT_MARK} customers who were never A's"))
-        for place in places:
-            _seed_project(table, place)
-            _seed_work(jobs, table, place, s3)
-            _seed_library(table, jobs, place)
-            _seed_board(aggregates, place)
-            _seed_prototype(s3, table, jobs, aggregates, place)
-            feedback.put_item(Item=_review(place))
+        if seeded is None:
+            table, workspaces, jobs, aggregates, feedback, participants = stores = _new_stores()
+            _seed_stores(s3, *stores)
+        else:
+            table, workspaces, jobs, aggregates, feedback, participants = _restored_stores(seeded)
         stack.enter_context(patch.object(request_workspace, 'cached_table', lambda *_: workspaces))
         stack.enter_context(patch.object(projects, 'projects_table', table))
         # product_context.py holds the projects table it read at import.
         stack.enter_context(patch.object(product_context, 'projects_table', table))
         stack.enter_context(patch.object(projects, '_get_cognito_client', lambda: cognito))
-        # A project's delete requires voc-participants before its fence (7.558.00) and removes its links there.
-        participants = pk_sk_table('participants', gsi1_index='gsi1')
-        for place in places:
-            _seed_shared_stores(table, participants, place)
         stack.enter_context(patch.object(projects, 'get_participants_table', return_value=participants))
         for module in (projects, projects_handler, assist_jobs, job_store):
             stack.enter_context(patch.object(module, 'get_jobs_table', return_value=jobs))
@@ -669,8 +734,14 @@ def projects_world(lambda_context: Any) -> Generator[World]:
         _patch_routers(stack, table, workspaces)
         doubles = {'cognito': cognito, **_patch_doubles(stack, s3, workspaces)}
         call = _caller(projects_handler, lambda_context, projects=table)
-        doubles['agentcore'] = _seed_voice(stack, call, table, aggregates, feedback, s3)
-        shares = _seed_shares(call)
+        doubles['agentcore'] = _patch_voice(stack, table, aggregates, feedback, s3,
+                                            _voice_ids() if seeded is None else [])
+        if seeded is None:
+            _seed_voice(call, table)
+            shares = _seed_shares(call)
+            seeded = _Seeded(state=capture(), shares=shares, at=time.monotonic())
+            _SEEDED[:] = [seeded]
+        shares = seeded.shares
         yield World(call=call, doubles=doubles,
                     deployment_mark=DEPLOYMENT_MARK, b_values=fixed_values(PLACES['B']) | {shares['B']},
                     deployment_values=fixed_values(PLACES['deployment']) | {shares['deployment']})
