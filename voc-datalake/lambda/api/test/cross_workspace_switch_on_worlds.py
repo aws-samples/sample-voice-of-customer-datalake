@@ -620,7 +620,7 @@ def _patch_product_routers(stack: ExitStack, table: Any) -> None:
 @dataclass(frozen=True)
 class _Seeded:
     """What the projects world's first build in this process left once seeded: its tables and bucket, each place's
-    share id (minted, so a restored world answers the same ones), and when (``time.monotonic``)."""
+    share id (minted, so a restored world answers the same ones), and when (``_clock``)."""
 
     state: MotoState
     shares: dict[str, str]
@@ -637,11 +637,13 @@ _SEEDED: list[_Seeded] = []
 _SEEDED_MAX_AGE = (voice_sessions.CONNECT_SECONDS + voice_sessions.CONNECT_SKEW_SECONDS) / 3
 #: The world's tables, in the order ``_new_stores`` and ``_restored_stores`` answer them.
 _TABLES = ('projects', 'workspaces', 'jobs', 'aggregates', 'feedback', 'participants')
+#: The clock a seeded world's age is read on (its own name, so a test can move it without moving every module's).
+_clock = time.monotonic
 
 
 def _fresh_seed() -> _Seeded | None:
     """The kept seeded world, unless there is none or it is older than ``_SEEDED_MAX_AGE``."""
-    if _SEEDED and time.monotonic() - _SEEDED[0].at < _SEEDED_MAX_AGE:
+    if _SEEDED and _clock() - _SEEDED[0].at < _SEEDED_MAX_AGE:
         return _SEEDED[0]
     return None
 
@@ -739,7 +741,7 @@ def projects_world(lambda_context: Any) -> Generator[World]:
         if seeded is None:
             _seed_voice(call, table)
             shares = _seed_shares(call)
-            seeded = _Seeded(state=capture(), shares=shares, at=time.monotonic())
+            seeded = _Seeded(state=capture(), shares=shares, at=_clock())
             _SEEDED[:] = [seeded]
         shares = seeded.shares
         yield World(call=call, doubles=doubles,
