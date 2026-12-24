@@ -37,7 +37,7 @@ import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import ObjectIdentifierTypeDef
@@ -46,12 +46,11 @@ if TYPE_CHECKING:
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from boto3.dynamodb.conditions import Key
-from botocore.exceptions import ClientError
 
-from shared import category_access, methodology
+from shared import category_access, methodology, product_extract
 from shared.api import validate_date_basis
-from shared.aws import get_dynamodb_resource, get_s3_client
-from shared.company_context import CONFIG_SK, DESIGN_SYSTEM_PK, company_context_block, design_system_block
+from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client
+from shared.company_context import company_context_block, design_system_block, get_design_system_row
 from shared.company_logo import (
     LOGO_INSTRUCTION,
     LOGO_REMOVED_INSTRUCTION,
@@ -71,6 +70,8 @@ from shared.derivation import (
     build_derivation,
     derivation_source,
 )
+from shared.document_feedback import document_feedback_query
+from shared.document_revision import pass_llm_metadata
 from shared.document_versions import (
     get_versioned_document_by_allocation,
     persist_versioned_document,
@@ -79,7 +80,14 @@ from shared.document_versions import (
 )
 from shared.document_writer_brief import clean_stored_text, prompt_feature_idea, with_writer_brief
 from shared.dynamo_paging import iter_query
-from shared.feature_request_context import document_context, input_feature_request_fields
+from shared.exceptions import NotFoundError, ValidationError
+from shared.feature_request_context import (
+    NO_FEATURE_REQUESTS,
+    FeatureRequestContext,
+    document_context,
+    document_wants_feature_requests,
+    input_feature_request_fields,
+)
 from shared.feedback import (
     feedback_char_budget,
     feedback_item_limit,
@@ -96,24 +104,44 @@ from shared.feedback_sampling import (
 from shared.grounding import Grounding
 from shared.invocation_cost import instrumented_handler
 from shared.job_knowledge import derivation_knowledge, shared_grounding, with_guidance
-from shared.jobs import JobContext, job_handler, update_job_status
+from shared.jobs import JobContext, error_state_scope, job_handler, update_job_status
 from shared.logging import logger, metrics
 from shared.model_config import surface_context_window_tokens
 from shared.model_profile import model_profile_scope, payload_fields, profile_from_payload
 from shared.persona_context import personas_prompt_context
+from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
+from shared.prototype_drafts import (
+    DRAFT_FIELD,
+    DRAFT_JOB_TYPE,
+    DRAFT_LOGO_KEY,
+    DRAFT_PROMPT_VERSION,
+    KIND_FEEDBACK,
+    accepted_pins,
+    draft_object_exists,
+    parse_change_summary,
+    put_draft_html,
+    record_draft,
+)
+from shared.prototype_incorporation import parse_pin_outcomes
 from shared.prototype_pins import (
+    PIN_FORM_FIELD,
     PIN_SUBMIT_API_BASE_ENV,
     ensure_pin_form,
+    get_pin,
+    incorporation_pins_block,
     inject_pin_widget,
     pin_submit_url,
-    prototype_object_metadata,
+    scoped_pin_form_id,
     strip_pin_widget,
 )
-from shared.prototypes import prototype_s3_key
-from shared.tables import optional_aggregates_table
+from shared.prototype_versions import put_prototype_html, read_prototype_html, version_html
+from shared.prototype_walkthrough import extract_steps, inject_walkthrough, strip_walkthrough
+from shared.tables import get_jobs_table, get_workspaces_table, optional_aggregates_table
 from shared.timestamps import now_iso
+from shared.workspace_routing import hold_lookup
+from shared.ws_repo import WorkspaceScope, event_scope
 
 # Environment
 PROJECTS_TABLE = os.environ.get('PROJECTS_TABLE', '')
@@ -164,12 +192,80 @@ class GatheredContext(NamedTuple):
     skipped_document_ids: tuple[str, ...] = ()
 
 
+class ChainInputs(NamedTuple):
+    """What a PRD or PR/FAQ is written from, all read in the job's scope (the direct path and the gather step)."""
+
+    gathered: GatheredContext
+    # The per-project product/service context (structured fields + uploaded internal docs), the org context added.
+    product_context: str
+    product_context_included: bool
+    grounding: Grounding
+
+
+def _chain_inputs(
+    ctx: JobContext,
+    projects_table,
+    feedback_table,
+    project_id: str,
+    doc_config: dict,
+    *,
+    workspace: WorkspaceScope | None,
+) -> ChainInputs:
+    """The feedback, documents and personas, then the product context, then the grounding, in that order."""
+    gathered = _gather_context(ctx, projects_table, feedback_table, project_id, doc_config, workspace=workspace)
+    if _grounded_in_nothing(doc_config, gathered):
+        raise ValidationError(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)
+    product_context_str, included = _product_context(project_id, workspace=workspace)
+    grounding = _document_grounding(doc_config, workspace=workspace)
+    return ChainInputs(gathered, _with_org_context(product_context_str, grounding), included, grounding)
+
+
+def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
+    """Whether a document that keeps the feedback on got nothing to ground it: no review, board request, persona or
+    reference document reached its prompts (7.617.00). The route refuses the feedback alone on an empty window
+    (api/projects.py ``ensure_document_feedback``) but counts board requests by their flag, and feedback can go between
+    its read and this one, so the job keeps its own check: a 4xx, so the job ends with the text and no alarm
+    (shared/jobs.py ``_is_terminal_user_outcome``). With the feedback off, the document is generated as before."""
+    if doc_config.get('data_sources', {}).get('feedback', True) is False:
+        return False
+    inputs = gathered.derivation_inputs
+    return (not inputs.get('sources') and not inputs.get('persona_ids') and not gathered.feature_request_ids
+            and gathered.feedback.items_used == 0)
+
+
+#: The persona rows of a project (the route counts them the same way, api/projects.py ``document_has_other_evidence``).
+PERSONA_PREFIXES: Final = ('PERSONA#',)
+#: What the prompt and the derivation read of a reference document (``_reference_documents``,
+#: ``_capped_reference_ids``).
+REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content')
+
+
+def _project_rows(projects_table, project_id: str, prefixes: tuple[str, ...], *, workspace: WorkspaceScope | None,
+                  fields: tuple[str, ...] = ()) -> list[dict]:
+    """The project's rows under ``prefixes``, in partition order: one paged ``begins_with`` query per prefix, so the
+    partition's META, comments and any other row are never read (tenet 7: a project's partition grows with its work).
+
+    Consistent: a persona or a document a plan's step wrote just before (P3-1's flow) is read, so a document grounded
+    in it is never refused for a replica that had not caught up. ``fields`` projects each row (a
+    reference document is read for what its prompt holds); a persona is read whole, its prompt reading its nested
+    sections (shared/persona_context.py).
+    """
+    pk = project_pk(project_id, workspace=workspace)
+    projection = ({'ProjectionExpression': ', '.join(f'#f{i}' for i in range(len(fields))),
+                   'ExpressionAttributeNames': {f'#f{i}': name for i, name in enumerate(fields)}} if fields else {})
+    return [row for prefix in sorted(prefixes) for row in iter_query(projects_table, {
+        'KeyConditionExpression': Key('pk').eq(pk) & Key('sk').begins_with(prefix), 'ConsistentRead': True,
+        **projection})]
+
+
 def _gather_context(
     ctx: JobContext,
     projects_table,
     feedback_table,
     project_id: str,
     doc_config: dict,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> GatheredContext:
     """Gather feedback, document, and persona context for document generation.
 
@@ -178,6 +274,9 @@ def _gather_context(
     ones requested), how many were selected, the feedback items included, and
     the personas used. The caller folds it into the document's `derivation`
     (shared.derivation).
+
+    ``workspace``: the job's (3h-S8, part 4): the feedback window, its labels and the project's partition are that
+    workspace's (the deployment's for None).
     """
     data_sources = doc_config.get('data_sources', {})
     personas_context = ''
@@ -192,31 +291,29 @@ def _gather_context(
     # config from before it (no `data_sources`) reads feedback too.
     if data_sources.get('feedback', True) is not False:
         ctx.update_progress(20, 'fetching_feedback')
-        feedback = _feedback_context(feedback_table, doc_config)
+        feedback = _feedback_context(feedback_table, doc_config, workspace=workspace)
     feedback_context = feedback.context
-    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in).
-    feature_requests = document_context(doc_config)
+    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in). Never in a workspace: the
+    # boards' one table is the deployment's (the route refuses the flag there; this is the worker's own guard).
+    feature_requests = _board_requests(doc_config, workspace=workspace)
     if feature_requests.section:
         feedback_context = f"{feedback_context}{feature_requests.section}"
 
-    # Query project items once if we need personas or documents
-    wants_documents = data_sources.get('documents') or data_sources.get('research')
-    if data_sources.get('personas') or wants_documents:
-        resp = projects_table.query(KeyConditionExpression=Key('pk').eq(f'PROJECT#{project_id}'))
-        all_project_items = resp.get('Items', [])
+    # Gather personas
+    if data_sources.get('personas'):
+        ctx.update_progress(30, 'fetching_personas')
+        personas = _project_rows(projects_table, project_id, PERSONA_PREFIXES, workspace=workspace)
+        personas_context, used_persona_ids = _persona_context(personas, doc_config)
 
-        # Gather personas
-        if data_sources.get('personas'):
-            ctx.update_progress(30, 'fetching_personas')
-            personas_context, used_persona_ids = _persona_context(all_project_items, doc_config)
-
-        # Gather reference documents and append to feedback context
-        if wants_documents:
-            ctx.update_progress(40, 'fetching_documents')
-            doc_text, used_sources, selected_document_count = _reference_documents(all_project_items, doc_config)
-            skipped_document_ids = _capped_reference_ids(all_project_items, doc_config)
-            if doc_text:
-                feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
+    # Gather reference documents and append to feedback context
+    if data_sources.get('documents') or data_sources.get('research'):
+        ctx.update_progress(40, 'fetching_documents')
+        documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
+                                  fields=REFERENCE_DOCUMENT_FIELDS)
+        doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
+        skipped_document_ids = _capped_reference_ids(documents, doc_config)
+        if doc_text:
+            feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
 
     inputs = {
         'sources': used_sources,
@@ -226,6 +323,20 @@ def _gather_context(
     }
     return GatheredContext(feedback_context, personas_context, inputs, feedback, feature_requests.ids,
                            skipped_document_ids)
+
+
+def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
+    """The feedback boards' requests for the prompts (``document_context``), none in a workspace.
+
+    The boards live in the deployment's one voc-feature-requests table (shared/feature_boards_store.py has no
+    workspace path yet), so a workspace's document never reads them, even when its config asks: the route refuses
+    the flag there (``NOT_IN_WORKSPACE_MESSAGE``), and a job that carries it anyway is generated without them, logged.
+    """
+    if workspace is None:
+        return document_context(doc_config)
+    if document_wants_feature_requests(doc_config):
+        logger.warning('[DOCUMENT] Feedback board requests are not read in a workspace; generating without them')
+    return NO_FEATURE_REQUESTS
 
 
 def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
@@ -258,8 +369,9 @@ def _derivation(gathered: GatheredContext, product_context_included: bool, groun
 NO_FEEDBACK = FeedbackSample('', 0, False)
 
 
-def _feedback_context(feedback_table, doc_config: dict) -> FeedbackSample:
-    """The feedback block for the prompts, budgeted to the resolved model (#231).
+def _feedback_context(feedback_table, doc_config: dict, *, workspace: WorkspaceScope | None) -> FeedbackSample:
+    """The feedback block for the prompts, budgeted to the resolved model (#231), from ``workspace``'s feedback window
+    and labels (the deployment's for None).
 
     Uses the same derivation as persona generation (shared/feedback.py): a
     character budget from the 'documents' surface's context window, and a fetch
@@ -271,20 +383,14 @@ def _feedback_context(feedback_table, doc_config: dict) -> FeedbackSample:
         window_tokens=surface_context_window_tokens('documents'),
     )
     fetch_limit = feedback_item_limit(char_budget)
+    # The route's pre-check reads these very filters (shared/document_feedback.py): the window bounded, the date
+    # basis validated (issue #150) and the starter's scope captured at job start (projects_handler).
     feedback_items = query_feedback_by_date(
-        feedback_table,
-        days=doc_config.get('days', 30),
-        sources=doc_config.get('feedback_sources') or None,
-        categories=doc_config.get('feedback_categories') or None,
-        limit=fetch_limit,
-        # doc_config is the raw request body, so validate here (issue #150).
-        date_basis=validate_date_basis(doc_config.get('date_basis')),
-        # The starter's scope, captured at job start (projects_handler).
-        category_scope=category_access.scope_from_config(
-            doc_config.get(category_access.SCOPE_CONFIG_KEY)),
+        feedback_table, **document_feedback_query(doc_config), limit=fetch_limit, workspace=workspace,
     )
     context, items_used, char_cap_applied = truncate_feedback_context(
-        format_feedback_for_llm(feedback_items, load_prompt_labels(_aggregates_table())), char_budget,
+        format_feedback_for_llm(feedback_items, load_prompt_labels(_aggregates_table(), workspace=workspace)),
+        char_budget,
     )
     fetch_limit_reached = len(feedback_items) >= fetch_limit
     truncated = char_cap_applied or fetch_limit_reached
@@ -329,7 +435,7 @@ REFERENCE_DOCUMENT_CAP = 3
 def _selected_reference_docs(project_items: list, doc_config: dict) -> list:
     """The project documents a request selected (every one when it names none), in partition order."""
     selected_ids = doc_config.get('selected_document_ids', [])
-    docs = [i for i in project_items if str(i.get('sk')).startswith(('RESEARCH#', 'PRD#', 'PRFAQ#', 'DOC#'))]
+    docs = [i for i in project_items if str(i.get('sk')).startswith(REFERENCE_DOCUMENT_PREFIXES)]
     if selected_ids:
         docs = [d for d in docs if d.get('document_id') in selected_ids]
     return docs
@@ -371,19 +477,22 @@ def _aggregates_table():
     return optional_aggregates_table(get_dynamodb_resource)
 
 
-def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str) -> str:
-    """``html`` with the prototype pin widget, after ensuring the document's pin form.
+def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None) -> str:
+    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace``.
 
-    One form per prototype document (id derived from ``doc_id``, conditional
-    put — a replayed job re-creates nothing). Best effort: a prototype without
-    the widget is still a prototype, so a failed form write degrades the build
-    instead of failing it, and is counted.
+    One form per prototype document (``scoped_pin_form_id``: the deployment's formula, or one that also takes the
+    workspace id; a conditional put, so a replayed job re-creates nothing). In a workspace the form's public lookup row
+    is claimed first, naming the workspace (shared/workspace_routing.py ``hold_lookup``, as a version's save does), so
+    its testers' pins route there. Best effort: a prototype without the widget is still a prototype, so a failed claim
+    or form write (voc-workspaces not configured included) degrades the build instead of failing it, and is counted.
     """
     table = _aggregates_table()
     if table is None:
         return html
     try:
-        form_id = ensure_pin_form(table, project_id, doc_id, title)
+        if workspace is not None:
+            hold_lookup(get_workspaces_table(), scoped_pin_form_id(doc_id, workspace=workspace), workspace, now_iso())
+        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace)
     except Exception as exc:  # noqa: BLE001 - the widget must never fail a build
         logger.warning('Prototype pin form unavailable; built without the widget',
                        extra={'error_type': type(exc).__name__})
@@ -394,7 +503,8 @@ def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str) -> str
     return inject_pin_widget(html, form_id, pin_submit_url(form_id, os.environ.get(PIN_SUBMIT_API_BASE_ENV)))
 
 
-def _document_grounding(doc_config: dict, fallback_query: str = '') -> Grounding:
+def _document_grounding(doc_config: dict, fallback_query: str = '', *,
+                        workspace: WorkspaceScope | None) -> Grounding:
     """Company knowledge (company context + COMPANY memories) for a shared document.
 
     POLICY_SHARED via ``shared.job_knowledge``: a PR/FAQ, PRD or prototype is a
@@ -402,9 +512,12 @@ def _document_grounding(doc_config: dict, fallback_query: str = '') -> Grounding
     personal memories never reach it. Memories are limited to the starter's
     category scope, captured in the job config. Memories are ranked by the
     feature idea (or the title, or ``fallback_query``).
+
+    ``workspace``: the job's. In one, the workspace's own company context only (none there: none) and no memory
+    (shared/grounding.py ``build_grounding``; 3h-S8, part 4).
     """
     query = str(doc_config.get('feature_idea') or doc_config.get('title') or fallback_query)
-    return shared_grounding(query, doc_config.get(category_access.SCOPE_CONFIG_KEY))
+    return shared_grounding(query, doc_config.get(category_access.SCOPE_CONFIG_KEY), workspace=workspace)
 
 
 def _company_knowledge(grounding: Grounding | None = None, table: object = None) -> str:
@@ -416,17 +529,23 @@ def _company_knowledge(grounding: Grounding | None = None, table: object = None)
     """
     if grounding is not None:
         return grounding.text
-    return company_context_block(table if table is not None else _aggregates_table())
+    # deployment: no production path reaches here without a grounding (both prototype builds pass theirs); a caller
+    # that ever does gets the deployment's company context.
+    return company_context_block(table if table is not None else _aggregates_table(), workspace=None)
 
 
-def _org_context_blocks(grounding: Grounding | None = None) -> tuple[str, str]:
+def _org_context_blocks(grounding: Grounding | None = None, *, with_design_system: bool = True,
+                        workspace: WorkspaceScope | None) -> tuple[str, str]:
     """(company knowledge, ``<design_system>`` block) for a PROTOTYPE build — each ''
-    when nothing is configured or the read fails (the builders never raise)."""
+    when nothing is configured or the read fails (the builders never raise). ``with_design_system`` False reads no
+    design system at all (the build dialog's box unticked). ``workspace``: the job's scope, whose own design system is
+    read (since 3h-S7's data item), never another scope's in its place."""
     table = _aggregates_table()
     # Scoped like the company context: design text naming a category the job's starter
     # cannot see is left out (``shared.scope_names.scoped_design_system``).
     hidden = grounding.hidden if grounding is not None else None
-    return _company_knowledge(grounding, table), design_system_block(table, hidden)
+    design = design_system_block(table, hidden, workspace=workspace) if with_design_system else ''
+    return _company_knowledge(grounding, table), design
 
 
 def _with_org_context(product_context: str, grounding: Grounding | None = None) -> str:
@@ -485,14 +604,15 @@ def _use_design_system(doc_config: dict) -> bool:
     return doc_config.get('use_design_system') is not False
 
 
-def _prototype_org_sections(grounding: Grounding | None = None, *,
-                            with_design_system: bool = True) -> tuple[str, str]:
-    """(design_system_section, company_context_section) for the prototype prompt.
+def _prototype_org_sections(grounding: Grounding | None = None, *, with_design_system: bool = True,
+                            workspace: WorkspaceScope | None) -> tuple[str, str]:
+    """(design_system_section, company_context_section) for the prototype prompt, from ``workspace``'s design system.
 
     ``with_design_system`` False (the build dialog's box unticked) drops the design-system
     section; the company context is unaffected.
     """
-    company_block, design_block = _org_context_blocks(grounding)
+    company_block, design_block = _org_context_blocks(grounding, with_design_system=with_design_system,
+                                                      workspace=workspace)
     design_block = design_block if with_design_system else ''
     design_section = f'\n\n{design_block}\n\n{DESIGN_SYSTEM_INSTRUCTION}' if design_block else ''
     company_section = f'\n\n{company_block}\n\n{COMPANY_CONTEXT_INSTRUCTION}' if company_block else ''
@@ -508,8 +628,9 @@ class BuildLogo(NamedTuple):
     uploaded: bool = False
 
 
-def _company_logo(with_design_system: bool) -> BuildLogo:
-    """The company logo for this build (``BuildLogo``).
+def _company_logo(with_design_system: bool, *, workspace: WorkspaceScope | None) -> BuildLogo:
+    """The company logo for this build (``BuildLogo``): ``workspace``'s own (its design system's row and a logo
+    object under its own prefix, shared/company_logo.py ``logo_keys``), never another scope's.
 
     The logo belongs to the design system, so the build dialog's "Design system" box decides
     for it too. Never raises: a failed read builds the prototype without the logo (not recorded).
@@ -518,13 +639,13 @@ def _company_logo(with_design_system: bool) -> BuildLogo:
     if table is None:
         return BuildLogo()
     try:
-        row = table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': CONFIG_SK}).get('Item')
+        row = get_design_system_row(table, workspace=workspace)
     except Exception as exc:  # noqa: BLE001 - optional prompt context must never fail a build
         logger.warning('Company logo unavailable for the prototype', extra={'error_type': type(exc).__name__})
         return BuildLogo()
-    if not has_company_logo(row):
+    if not has_company_logo(row, workspace=workspace):
         return BuildLogo()
-    data_url = company_logo_data_url(row, _s3(), SCRATCH_BUCKET)
+    data_url = company_logo_data_url(row, _s3(), SCRATCH_BUCKET, workspace=workspace)
     return BuildLogo(data_url, True)
 
 
@@ -535,8 +656,9 @@ def _design_system_record(requested: bool, section: str) -> bool | None:
     return True if section else None
 
 
-def _product_context(project_id: str) -> tuple[str, bool]:
-    """The product-context block for the prompts, plus whether it carries anything.
+def _product_context(project_id: str, *, workspace: WorkspaceScope | None) -> tuple[str, bool]:
+    """The product-context block for the prompts, plus whether it carries anything (``workspace``'s project's: its
+    context and ready sources; the deployment's for None).
 
     The flag is what the document's derivation records: a PRD built from the
     project's product context and nothing else must not read as "built from
@@ -546,14 +668,14 @@ def _product_context(project_id: str) -> tuple[str, bool]:
     """
     try:
         from api.product_context import build_product_context_block
-        block = build_product_context_block(project_id)
+        block = build_product_context_block(project_id, workspace=workspace)
     except Exception:
         logger.exception("Failed to build product context (non-fatal; using the placeholder)")
         return NO_PRODUCT_CONTEXT, False
     return block, block != NO_PRODUCT_CONTEXT
 
 
-def _visual_brief(project_id: str, doc_ids) -> tuple[str, list[str]]:
+def _visual_brief(project_id: str, doc_ids, *, workspace: WorkspaceScope | None) -> tuple[str, list[str]]:
     """The quoted descriptions of the SELECTED visuals, plus the ids that are in them.
 
     A thin, defensive wrapper in the same shape as `_product_context` above, and
@@ -569,7 +691,7 @@ def _visual_brief(project_id: str, doc_ids) -> tuple[str, list[str]]:
     """
     try:
         from api.product_context import build_visual_brief_block
-        return build_visual_brief_block(project_id, doc_ids)
+        return build_visual_brief_block(project_id, doc_ids, workspace=workspace)
     # The blanket catch is deliberate, and its breadth is the point: this section is
     # optional, so ANY failure assembling it — a bad import, a boto3 error, the
     # producer's never-raises promise broken later — must cost the user nothing but
@@ -794,17 +916,18 @@ def _date_basis_fields(doc_config: dict) -> dict:
 def _document_item_fields(project_id: str, job_id: str, feature_idea: str,
                           content: str, derivation: dict, analysis: dict,
                           feedback_usage: dict, date_basis_fields: dict,
-                          methodology_block: dict | None = None) -> dict:
+                          methodology_block: dict | None = None, *,
+                          workspace: WorkspaceScope | None) -> dict:
     """The versioned-document item fields shared by the sync and step-function paths.
 
     ``feedback_usage`` is ``_stashed_feedback_fields``' output (counts + corpus ids) and
     ``date_basis_fields`` is ``_date_basis_fields``' output; either is ``{}``
     when unknown (a Step Functions execution gathered before it was recorded).
+    The document is listed among ``workspace``'s project's documents (the deployment's for None).
     """
     now = now_iso()
     item_fields = {
-        'gsi1pk': f'PROJECT#{project_id}#DOCUMENTS',
-        'gsi1sk': now,
+        **document_listing(project_id, now, workspace=workspace),
         'feature_idea': clean_stored_text(feature_idea),
         'content': clean_stored_text(content),
         'job_id': job_id,
@@ -821,14 +944,15 @@ def _document_item_fields(project_id: str, job_id: str, feature_idea: str,
     return item_fields
 
 
-def _complete_with_existing(project_id: str, job_id: str, existing: dict) -> dict:
-    """Mark the job complete with the document a replayed step already persisted."""
+def _complete_with_existing(project_id: str, job_id: str, existing: dict, *,
+                            workspace: WorkspaceScope | None) -> dict:
+    """Mark the job complete (its row in ``workspace``) with the document a replayed step already persisted."""
     result = {
         'document_id': existing['document_id'],
         'title': existing['title'],
     }
     update_job_status(
-        project_id, job_id, 'completed', 100, 'complete', result=result,
+        project_id, job_id, 'completed', 100, 'complete', result=result, workspace=workspace,
     )
     return result
 
@@ -937,55 +1061,30 @@ def _extract_html(raw: str) -> str:
 
 
 def _put_prototype_html(
-    project_id: str, doc_id: str, html: str,
+    project_id: str, doc_id: str, html: str, *, workspace: WorkspaceScope | None,
 ) -> dict[str, str]:
     """Create immutable prototype HTML and return the winning S3 identity.
 
     A replay may find the object created by an earlier attempt whose DynamoDB
     transaction did not complete. Conditional conflicts therefore read the
-    existing winner instead of assuming the attempted content won.
+    existing winner instead of assuming the attempted content won. The pin submit
+    URL rides as object metadata: the prototype CSP function
+    (lib/utils/prototype-csp.ts) reads it to allow exactly that one connect-src.
     """
-    s3 = _s3()
-    key = prototype_s3_key(project_id, doc_id)
-    # The pin submit URL rides as object metadata: the prototype CSP function
-    # (lib/utils/prototype-csp.ts) reads it to allow exactly that one connect-src.
-    metadata = prototype_object_metadata(doc_id, html, os.environ.get(PIN_SUBMIT_API_BASE_ENV))
-    try:
-        response = s3.put_object(
-            Bucket=SCRATCH_BUCKET,
-            Key=key,
-            Body=html.encode('utf-8'),
-            ContentType='text/html; charset=utf-8',
-            IfNoneMatch='*',
-            Metadata=metadata,
-        )
-    except ClientError as error:
-        code = error.response.get('Error', {}).get('Code')
-        if code not in {'PreconditionFailed', 'ConditionalRequestConflict'}:
-            raise
-        response = s3.head_object(Bucket=SCRATCH_BUCKET, Key=key)
-
-    etag = response.get('ETag')
-    if not etag:
-        raise RuntimeError('S3 did not identify the winning prototype object.')
-
-    identity = {'prototype_etag': etag}
-    version_id = response.get('VersionId')
-    if version_id:
-        identity['prototype_version_id'] = version_id
-    return identity
+    return put_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, html,
+                              os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace)
 
 
-def _get_prototype_html(project_id: str, doc_id: str) -> str:
+def _get_prototype_html(project_id: str, doc_id: str, *, workspace: WorkspaceScope | None) -> str:
     """Read a previously generated prototype's HTML back from S3. Used by
     feedback-driven regeneration, which needs the prior prototype's content to
     revise rather than start from scratch.
     """
-    obj = _s3().get_object(Bucket=SCRATCH_BUCKET, Key=prototype_s3_key(project_id, doc_id))
-    return obj['Body'].read().decode('utf-8')
+    return read_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, workspace=workspace)
 
 
-def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id: str) -> dict | None:
+def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id: str, *,
+                    workspace: WorkspaceScope | None) -> dict | None:
     """
     Fetch one document of a known type by id, or None if there is no such
     document in this project.
@@ -995,10 +1094,10 @@ def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id
     belonging to a different project, or naming a PR/FAQ where a PRD was asked
     for, simply does not resolve — there is no key this function can build that
     reaches outside `project_id`. That is what lets a caller pass a
-    client-supplied id here without a separate ownership check.
+    client-supplied id here without a separate ownership check. Read in ``workspace``'s project.
     """
     resp = projects_table.get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'{sk_prefix}{document_id}'},
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{sk_prefix}{document_id}'},
     )
     return resp.get('Item') or None
 
@@ -1021,7 +1120,7 @@ def _document_id_of(item: dict) -> str:
     return str(item.get('sk')).partition('#')[2]
 
 
-def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str | None:
+def _newest_document_id(projects_table, project_id: str, sk_prefix: str, *, workspace: WorkspaceScope | None) -> str | None:
     """
     The id of the most recently created document of a type, decided over ALL of
     them, or None if the project has none.
@@ -1046,7 +1145,8 @@ def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str 
     """
     newest = None
     params: dict = {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}') & Key('sk').begins_with(sk_prefix),
+        'KeyConditionExpression': (Key('pk').eq(project_pk(project_id, workspace=workspace))
+                                   & Key('sk').begins_with(sk_prefix)),
         # None of these names can collide with a DynamoDB reserved word (`sk` is
         # not one, and the others contain an underscore), so no
         # ExpressionAttributeNames are needed. `sk` is here only as the fallback
@@ -1062,7 +1162,7 @@ def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str 
     return newest[1] if newest else None
 
 
-def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str) -> dict | None:
+def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """
     Return the most recently created document of a given type for the project,
     or None if none exist. We can't use a GSI here because prefixes are encoded
@@ -1072,14 +1172,14 @@ def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str) -> di
     full. One unprojected pass would be a single round trip but would pull every
     document body in the range to compare two attributes.
     """
-    document_id = _newest_document_id(projects_table, project_id, sk_prefix)
+    document_id = _newest_document_id(projects_table, project_id, sk_prefix, workspace=workspace)
     if not document_id:
         return None
-    return _document_by_id(projects_table, project_id, sk_prefix, document_id)
+    return _document_by_id(projects_table, project_id, sk_prefix, document_id, workspace=workspace)
 
 
 def _source_document(
-    projects_table, project_id: str, sk_prefix: str, requested_id: str, field: str,
+    projects_table, project_id: str, sk_prefix: str, requested_id: str, field: str, *, workspace: WorkspaceScope | None,
 ) -> dict | None:
     """
     The document a prototype build reads for one source slot: exactly the one the
@@ -1091,8 +1191,8 @@ def _source_document(
     would say which one it actually read.
     """
     if not requested_id:
-        return _latest_doc_by_prefix(projects_table, project_id, sk_prefix)
-    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id)
+        return _latest_doc_by_prefix(projects_table, project_id, sk_prefix, workspace=workspace)
+    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id, workspace=workspace)
     if not doc:
         raise RuntimeError(
             f'{field}: no {sk_prefix.rstrip("#")} document "{requested_id}" in this project.'
@@ -1194,7 +1294,7 @@ def _research_section(documents: list[dict]) -> str:
     return '\n\nRESEARCH FINDINGS:\n' + body[:RESEARCH_TOTAL_CAP]
 
 
-def _research_documents(projects_table, project_id: str, research_ids) -> list[dict]:
+def _research_documents(projects_table, project_id: str, research_ids, *, workspace: WorkspaceScope | None) -> list[dict]:
     """
     The research reports a build was told to read, in the order they were asked
     for, or [] when it named none.
@@ -1223,7 +1323,7 @@ def _research_documents(projects_table, project_id: str, research_ids) -> list[d
         document_id = str(research_id or '').strip()
         if not document_id:
             continue
-        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id)
+        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id, workspace=workspace)
         if not doc:
             raise RuntimeError(
                 f'selected_research_ids: no RESEARCH document "{document_id}" in this project.'
@@ -1232,7 +1332,7 @@ def _research_documents(projects_table, project_id: str, research_ids) -> list[d
     return documents
 
 
-def _base_prototype(projects_table, project_id: str, base_prototype_id: str) -> dict | None:
+def _base_prototype(projects_table, project_id: str, base_prototype_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """
     The prototype a revision is built on: the one the request named, or None when
     it named none.
@@ -1253,9 +1353,7 @@ def _base_prototype(projects_table, project_id: str, base_prototype_id: str) -> 
     """
     if not base_prototype_id:
         return None
-    item = projects_table.get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'PROTOTYPE#{base_prototype_id}'},
-    ).get('Item')
+    item = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_prototype_id, workspace=workspace)
     if not item:
         raise RuntimeError(
             f'base_prototype_id: no PROTOTYPE document "{base_prototype_id}" in this project.'
@@ -1269,7 +1367,7 @@ PROTOTYPE_PER_DOC_CAP = 12000
 PROTOTYPE_PRIOR_CAP = 24000
 
 
-def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[str]]:
+def _visual_brief_section(project_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, list[str]]:
     """The VISUAL BRIEF prompt section for the selected visuals, and their ids.
 
     No selection means the producer is never called, and an empty brief adds no
@@ -1277,7 +1375,7 @@ def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[
     if not doc_config.get('selected_product_doc_ids'):
         return '', []
     visual_brief_block, used_visual_ids = _visual_brief(
-        project_id, doc_config.get('selected_product_doc_ids')
+        project_id, doc_config.get('selected_product_doc_ids'), workspace=workspace,
     )
     if not visual_brief_block:
         return '', used_visual_ids
@@ -1298,7 +1396,7 @@ def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[
     return section, used_visual_ids
 
 
-def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bool]:
+def _product_context_section(project_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, bool]:
     """The PRODUCT CONTEXT prompt section when asked for, and whether it was included.
 
     The section is added only when the block carries something. `_product_context`
@@ -1310,7 +1408,7 @@ def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bo
     """
     if not doc_config.get('use_product_context'):
         return '', False
-    product_context_block, included = _product_context(project_id)
+    product_context_block, included = _product_context(project_id, workspace=workspace)
     if not included:
         return '', False
     # Capped like every other injected block here (PROTOTYPE_PER_DOC_CAP,
@@ -1324,7 +1422,7 @@ def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bo
     return section, True
 
 
-def _prior_prototype_html(project_id: str, base: dict | None) -> str:
+def _prior_prototype_html(project_id: str, base: dict | None, *, workspace: WorkspaceScope | None) -> str:
     """The HTML of the prototype a revision is built from ('' when there is none)."""
     if base is None:
         return ''
@@ -1334,7 +1432,7 @@ def _prior_prototype_html(project_id: str, base: dict | None) -> str:
     if not (base.get('prototype_format') == 'html' or base.get('prototype_url')):
         return base.get('content', '')
     try:
-        return _get_prototype_html(project_id, _document_id_of(base))
+        return _get_prototype_html(project_id, _document_id_of(base), workspace=workspace)
     except Exception as error:
         legacy = base.get('content', '')
         if not legacy:
@@ -1345,14 +1443,33 @@ def _prior_prototype_html(project_id: str, base: dict | None) -> str:
         return legacy
 
 
-def _revision_feedback_section(project_id: str, base: dict | None, feedback: str) -> str:
-    """The USER FEEDBACK prompt section of a feedback-driven revision."""
+def _base_steps(project_id: str, base: dict | None, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The walkthrough steps of the prototype a revision is built on (none for a fresh build).
+
+    A base whose HTML cannot be read gives none: the revision still builds (its prompt never needed it
+    when no feedback came with the id), it only starts without a walkthrough.
+    """
+    if base is None:
+        return []
+    try:
+        return extract_steps(_prior_prototype_html(project_id, base, workspace=workspace))
+    except RuntimeError:
+        logger.warning('Base prototype HTML unreadable; the revision starts without a walkthrough')
+        return []
+
+
+def _revision_feedback_section(project_id: str, base: dict | None, feedback: str, prior: str | None = None, *,
+                               workspace: WorkspaceScope | None) -> str:
+    """The USER FEEDBACK prompt section of a feedback-driven revision (``prior``: the base's HTML, read once
+    by the caller; else read here)."""
     # Cap the prior HTML so the prompt stays within budget; the model gets
     # enough to understand structure/style and revise it toward the feedback.
-    # The pin widget is ours, not the model's: it is re-injected (with the
-    # revision's own form) after generation, so the model never sees it.
+    # The pin widget and the walkthrough are ours, not the model's: both are re-injected
+    # (the widget with the revision's own form, the base's steps) after generation, so the
+    # model never sees them.
     # An inlined company logo goes back to its placeholder: base64 would eat the prior-HTML cap.
-    prior_html = with_logo_placeholder(strip_pin_widget(_prior_prototype_html(project_id, base)))
+    raw = _prior_prototype_html(project_id, base, workspace=workspace) if prior is None else prior
+    prior_html = with_logo_placeholder(strip_walkthrough(strip_pin_widget(raw)))
     prior_block = (
         f'\n\nEXISTING PROTOTYPE (revise this):\n{prior_html[:PROTOTYPE_PRIOR_CAP]}' if prior_html else ''
     )
@@ -1384,7 +1501,21 @@ def default_prototype_title(prd: Mapping | None, prfaq: Mapping | None, fallback
     return fallback
 
 
-def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict) -> dict:
+def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, base_steps: list,
+                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None) -> tuple[str, int]:
+    """A built or revised prototype's HTML as it is stored, and how many logo uses it holds.
+
+    A model-written walkthrough block (a fake one, or the base's echoed) never reaches a stored object: it is
+    stripped, the logo is inlined (main's rules, shared/company_logo.py), then the revision's base steps (a fresh
+    build has none: docs/prototype-builder.md, Part 1) and the pin widget go back in.
+    """
+    inlined, logo_uses = inline_logo(strip_walkthrough(html), logo_url, wordmark)
+    return _with_pin_widget(project_id, doc_id, title, inject_walkthrough(inlined, base_steps),
+                            workspace=workspace), logo_uses
+
+
+def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
+                        workspace: WorkspaceScope | None) -> dict:
     """
     Build a self-contained, offline-first HTML prototype from the latest PRD and
     PR/FAQ for this project, save it as a ProjectDocument of type 'prototype' with
@@ -1396,11 +1527,15 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     `use_research` + `selected_research_ids` add named research reports. Both
     absent — every caller before they existed — produces the same prompt this
     function always produced.
+
+    Everything is read and written in the job's ``workspace`` (3h-S7's build): its sources, grounding, design system
+    and logo, the version and its listing, its object under ``ws/{ws}/prototypes/`` and its pin form, whose lookup row
+    is claimed first (``_with_pin_widget``); the version names its form (``PIN_FORM_FIELD``) in a workspace.
     """
     from shared.converse import converse
 
     existing = get_versioned_document_by_allocation(
-        projects_table, project_id, 'prototype', job_id,
+        projects_table, project_id, 'prototype', job_id, workspace=workspace,
     )
     if existing is not None:
         ctx.update_progress(100, 'saved')
@@ -1415,18 +1550,17 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # project has one of each — means the newest of that type, as it always did.
     prd = _source_document(
         projects_table, project_id, 'PRD#',
-        (doc_config.get('source_prd_id') or '').strip(), 'source_prd_id',
+        (doc_config.get('source_prd_id') or '').strip(), 'source_prd_id', workspace=workspace,
     )
     prfaq = _source_document(
         projects_table, project_id, 'PRFAQ#',
-        (doc_config.get('source_prfaq_id') or '').strip(), 'source_prfaq_id',
+        (doc_config.get('source_prfaq_id') or '').strip(), 'source_prfaq_id', workspace=workspace,
     )
 
     if not prd and not prfaq:
         raise RuntimeError('No PRD or PR/FAQ found for this project. Generate at least one first.')
 
-    proj_resp = projects_table.get_item(Key={'pk': f'PROJECT#{project_id}', 'sk': 'META'})
-    project_name = (proj_resp.get('Item') or {}).get('name') or 'Project'
+    project_name = _project_name(projects_table, project_id, workspace=workspace)
 
     title = doc_config.get('title') or default_prototype_title(prd, prfaq, f'Prototype: {project_name}')
 
@@ -1446,17 +1580,18 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
 
     # Beside BRAND because it is the same KIND of instruction; empty selection means
     # the producer is never called. See "Visual grounding" in the module docstring.
-    visual_brief_section, used_visual_ids = _visual_brief_section(project_id, doc_config)
+    visual_brief_section, used_visual_ids = _visual_brief_section(project_id, doc_config, workspace=workspace)
 
     # Optional extra grounding, ticked per build on the prototype card. Both
     # default off, so a request that asks for neither produces the prompt this
     # path has always produced, byte for byte.
-    product_context_section, product_context_included = _product_context_section(project_id, doc_config)
+    product_context_section, product_context_included = _product_context_section(project_id, doc_config,
+                                                                                 workspace=workspace)
 
     # Research reports, scoped to RESEARCH# only — see `_research_documents` for
     # why this is not the shared document picker.
     research_docs = (
-        _research_documents(projects_table, project_id, doc_config.get('selected_research_ids'))
+        _research_documents(projects_table, project_id, doc_config.get('selected_research_ids'), workspace=workspace)
         if doc_config.get('use_research') else []
     )
     # Bounded per report AND in total — see `_research_section`. The per-report cap
@@ -1472,22 +1607,25 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # Resolved OUTSIDE the feedback section so an unresolvable id fails the
     # job whether or not feedback was sent alongside it. Absent, null or blank
     # still means "this build is not a revision".
-    base = _base_prototype(projects_table, project_id, base_prototype_id)
-    feedback_section = _revision_feedback_section(project_id, base, feedback) if feedback else ''
+    base = _base_prototype(projects_table, project_id, base_prototype_id, workspace=workspace)
+    # Read once: a feedback revision's prompt and the steps it keeps come from the same HTML.
+    prior = _prior_prototype_html(project_id, base, workspace=workspace) if feedback and base is not None else None
+    feedback_section = (_revision_feedback_section(project_id, base, feedback, prior, workspace=workspace)
+                        if feedback else '')
 
     # The company design system + company knowledge (Settings → Company and the
     # company memories), read only once every source above resolved. Both ''
     # when nothing is configured, which keeps the prompt byte-identical to the
     # golden baseline.
-    grounding = _document_grounding(doc_config, fallback_query=title)
+    grounding = _document_grounding(doc_config, fallback_query=title, workspace=workspace)
     system_prompt = with_guidance(PROTOTYPE_HTML_SYSTEM_PROMPT, grounding)
     with_design_system = _use_design_system(doc_config)
     design_system_section, company_context_section = _prototype_org_sections(
-        grounding, with_design_system=with_design_system)
+        grounding, with_design_system=with_design_system, workspace=workspace)
     # The model writes a placeholder for the uploaded logo; the image is inlined after generation.
     # Recorded from the design system itself, before the logo instruction (a logo alone is not a design system).
     design_system_included = _design_system_record(with_design_system, design_system_section)
-    logo = _company_logo(with_design_system)
+    logo = _company_logo(with_design_system, workspace=workspace)
     logo_url = logo.data_url
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'
@@ -1524,8 +1662,9 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     html = _extract_html(raw)
     if not html:
         raise RuntimeError('Prototype model did not return an HTML document.')
-    html, logo_uses = inline_logo(html, logo_url, brand or project_name)
-    html = _with_pin_widget(project_id, doc_id, title, html)
+    base_steps = extract_steps(prior) if prior is not None else _base_steps(project_id, base, workspace=workspace)
+    html, logo_uses = _finished_build_html(project_id, doc_id, title, html, base_steps,
+                                           logo_url, brand or project_name, workspace=workspace)
 
     ctx.update_progress(80, 'saving_prototype')
 
@@ -1534,14 +1673,17 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # S3 remains first so a committed row never points at an object that was not
     # written. The deterministic key and conditional put make an S3-only partial
     # attempt safe to replay without overwriting its immutable artifact.
-    prototype_identity = _put_prototype_html(project_id, doc_id, html)
+    prototype_identity = _put_prototype_html(project_id, doc_id, html, workspace=workspace)
 
     ctx.update_progress(90, 'saving_document')
 
     item_fields = {
         **prototype_identity,
-        'gsi1pk': f'PROJECT#{project_id}#DOCUMENTS',
-        'gsi1sk': now,
+        # A workspace's version names its own pin form (``scoped_pin_form_id``, a pure id: named even when the widget
+        # degraded, so a later form write lands at it), as a version's save does; a deployment row keeps none, as
+        # before, and is read with the deployment's formula (``form_id_of``).
+        **({PIN_FORM_FIELD: scoped_pin_form_id(doc_id, workspace=workspace)} if workspace is not None else {}),
+        **document_listing(project_id, now, workspace=workspace),
         # NO prototype_url here. `/prototypes/*` is restricted by a CloudFront
         # trusted key group (issue #229), so a usable URL carries a signature
         # and an expiry — persisting one would bake in an expiry that outlives
@@ -1621,13 +1763,224 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         'prototype',
         title,
         job_id,
-        item_fields,
+        item_fields, workspace=workspace,
     )
     ctx.update_progress(100, 'saved')
     return {'document_id': item['document_id'], 'title': item['title']}
 
 
-@job_handler(error_message='Document generation failed')
+# A draft (docs/prototype-builder.md, part 2) is the build's prompt with its grounding, asked for one
+# change and a summary of it. The build's system prompt says "the HTML and nothing else", so this
+# replaces that one rule for a draft; every other rule of the build holds.
+PROTOTYPE_DRAFT_OUTPUT_RULES = """
+
+THIS REQUEST IS A DRAFT REVISION, AND ITS OUTPUT FORMAT REPLACES "OUTPUT FORMAT" ABOVE:
+- First a <change_summary> block: plain text, one line per change in the form "screen: what changed", at most 12 lines, no HTML and no Markdown.
+- Then the full revised HTML document, starting with <!DOCTYPE html> and ending with </html>.
+- Nothing before, between or after them."""
+
+PROTOTYPE_DRAFT_USER_TEMPLATE = """Revise the clickable HTML prototype below as the editor asks. Make the change asked for and keep everything else as it is.
+
+PROJECT: {project_name}
+{design_system_section}{company_context_section}
+
+EDITOR'S INSTRUCTION:
+{instruction}
+
+Answer with the <change_summary> block first (at most 12 lines, "screen: what changed"), then the full revised HTML document. Keep the offline-first single-HTML rules. {lang_hint}
+
+EXISTING PROTOTYPE (revise this):
+{prior_html}"""
+
+# A feedback draft (Part 3's Incorporate): the same draft, made from tester pins the editor selected, which
+# reach the model only inside the <prototype_pins> DATA block (incorporation_pins_block), answered per pin id.
+PROTOTYPE_INCORPORATE_OUTPUT_RULES = """
+
+THIS REQUEST IS A DRAFT REVISION FROM TESTER FEEDBACK, AND ITS OUTPUT FORMAT REPLACES "OUTPUT FORMAT" ABOVE:
+- First a <change_summary> block: plain text, one line per change in the form "screen: what changed", at most 12 lines, no HTML and no Markdown.
+- Then a <pin_outcomes> block: one line for every pin id in the tester pins, exactly "pin_id: Done: what changed" or "pin_id: Not done: why" (it contradicts the PRD, needs data the prototype does not have, or conflicts with another selected pin). Plain text, one line each.
+- Then the full revised HTML document, starting with <!DOCTYPE html> and ending with </html>.
+- Nothing before, between or after them."""
+
+PROTOTYPE_INCORPORATE_USER_TEMPLATE = """Revise the clickable HTML prototype below to address the tester feedback the editor selected. Change what the feedback asks for where it fits the product, and keep everything else as it is.
+
+PROJECT: {project_name}
+{design_system_section}{company_context_section}
+
+{pins_block}
+
+Answer with the <change_summary> block first (at most 12 lines, "screen: what changed"), then the <pin_outcomes> block (one line per pin id: Done or Not done, and why), then the full revised HTML document. Keep the offline-first single-HTML rules. {lang_hint}
+
+EXISTING PROTOTYPE (revise this):
+{prior_html}"""
+
+
+def _incorporation_input(doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, list[str], list[str]]:
+    """``(the pins DATA block, the ids it carries, every withheld id)`` of a feedback draft's accepted pins.
+
+    The pins are read again by key (the start resolved them; one may have gone since), and the block
+    withholds a flagged pin again (fail closed). No pin left to send ends the job (a 4xx: nothing to draft).
+    Read in ``workspace``'s own pin partitions (3h-S7's drafts part 2).
+    """
+    table = _aggregates_table()
+    if table is None:
+        raise RuntimeError('The pins table is not configured.')
+    pins = [pin for pin in (get_pin(table, str(entry.get('form_id')), str(entry.get('pin_id')), workspace=workspace)
+                            for entry in accepted_pins(doc_config))
+            if pin is not None]
+    block, withheld_now = incorporation_pins_block(pins)
+    raw_withheld = doc_config.get('withheld')
+    earlier = [str(pin_id) for pin_id in raw_withheld] if isinstance(raw_withheld, list) else []
+    withheld = list(dict.fromkeys([*earlier, *withheld_now]))
+    sent = [str(pin.get('pin_id')) for pin in pins if str(pin.get('pin_id')) not in withheld]
+    if not block:
+        raise ValidationError('No selected pin can be sent to the AI.')
+    return block, sent, withheld
+
+
+def _project_name(projects_table, project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """The project's name from its ``META`` row in ``workspace``'s project ('Project' when it has none)."""
+    key = {'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'}
+    item = projects_table.get_item(Key=key).get('Item') or {}
+    return item.get('name') or 'Project'
+
+
+def _prior_draft_attempt(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether an earlier delivery of this job already stored its detail AND its object.
+
+    The detail is written before the object, so both present means one attempt wrote both and
+    they describe the same HTML: the job completes without a second model call. Anything less
+    is drafted again (the object, write-once, is only ever written after its own detail).
+    """
+    row = get_jobs_table().get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
+                                    ConsistentRead=True).get('Item') or {}
+    return isinstance(row.get(DRAFT_FIELD), Mapping) and draft_object_exists(_s3(), SCRATCH_BUCKET, project_id, job_id,
+                                                                             workspace=workspace)
+
+
+def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
+                     workspace: WorkspaceScope | None) -> dict:
+    """One draft: the base version's HTML revised by the editor's instruction, stored as the job's draft.
+
+    A feedback draft (``kind: feedback``) is revised from the selected tester pins instead, given as
+    ``incorporation_pins_block``'s DATA block, and its detail adds the per-pin ``outcomes`` (accepted
+    ids only), ``withheld`` and ``ignored`` (``parse_pin_outcomes``). Nothing is marked here: Apply does.
+    Writes no document row and no pin form: the detail (``summary``, the base, the
+    instruction, ``llm_metadata``) on the job row, then the HTML at the job's draft key
+    with no metadata, the pin widget stripped (the model may echo one). The result is
+    exactly ``{draft_id}``, which the job status shows a viewer too. The base is re-read
+    by id; a series that moved past it still gets its draft (Apply then answers 409).
+
+    Everything is read and written in the job's ``workspace`` (3h-S7's drafts part 2): the base and its HTML, the
+    pins, the grounding (the workspace's own company context), the project's name, the job row and the draft's
+    object, and since 3h-S7's data item its design system and company logo too (only a logo key under its own
+    prefix, ``shared/company_logo.py`` ``logo_keys``), never another scope's.
+    """
+    from shared.converse import answering_model, converse_detailed
+
+    if _prior_draft_attempt(project_id, job_id, workspace=workspace):
+        ctx.update_progress(100, 'saved')
+        return {'draft_id': job_id}
+    base_id = str(doc_config.get('base_document_id') or '')
+    base = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_id, workspace=workspace) if base_id else None
+    if base is None:
+        raise NotFoundError('The prototype version this draft was asked on no longer exists.')
+    # The company logo WE inlined goes back to its placeholder, as in a revision: base64 would eat the prior-HTML cap.
+    prior_html = with_logo_placeholder(
+        strip_walkthrough(strip_pin_widget(version_html(_s3(), SCRATCH_BUCKET, project_id, base, workspace=workspace))))
+    instruction = str(doc_config.get('instruction') or '').strip()
+    if not instruction:
+        raise ValidationError('The draft has no instruction.')
+    feedback = doc_config.get('kind') == KIND_FEEDBACK
+    pins_block, sent, withheld = (_incorporation_input(doc_config, workspace=workspace) if feedback
+                                  else ('', [], []))
+
+    project_name = _project_name(projects_table, project_id, workspace=workspace)
+    korean = str(doc_config.get('response_language')).startswith('ko')
+    lang_hint = 'Write the UI text in Korean.' if korean else 'Match the language of the existing prototype.'
+    # The grounding a revision gets: company knowledge in the system prompt, and the design
+    # system unless the base was built without it (a revision inherits that choice).
+    grounding = _document_grounding(doc_config, fallback_query=str(base.get('title') or ''), workspace=workspace)
+    # The draft's own scope's design system (a workspace's, since 3h-S7's data item; never the deployment's for it).
+    with_design_system = (base.get(DERIVATION_FIELD) or {}).get('design_system_included') is not False
+    design_system_section, company_context_section = _prototype_org_sections(
+        grounding, with_design_system=with_design_system, workspace=workspace)
+    # The logo uploaded now, as a revision does (7.00.00): the model keeps the placeholder, the image is inlined
+    # after; with none to use any more, the model draws a wordmark where the base showed the logo. The logo belongs
+    # to the design system: the draft's own scope's, never another's.
+    logo = _company_logo(with_design_system, workspace=workspace)
+    logo_url = logo.data_url
+    if logo_url:
+        design_system_section += f'\n\n{LOGO_INSTRUCTION}'
+    elif has_logo_placeholder(prior_html):
+        design_system_section += f'\n\n{LOGO_REMOVED_INSTRUCTION}'
+    sections = {'project_name': project_name, 'design_system_section': design_system_section,
+                'company_context_section': company_context_section, 'lang_hint': lang_hint,
+                'prior_html': prior_html[:PROTOTYPE_PRIOR_CAP]}
+    if feedback:
+        user_prompt = PROTOTYPE_INCORPORATE_USER_TEMPLATE.format(pins_block=pins_block, **sections)
+        rules = PROTOTYPE_INCORPORATE_OUTPUT_RULES
+    else:
+        user_prompt = PROTOTYPE_DRAFT_USER_TEMPLATE.format(instruction=instruction, **sections)
+        rules = PROTOTYPE_DRAFT_OUTPUT_RULES
+    system_prompt = with_guidance(PROTOTYPE_HTML_SYSTEM_PROMPT + rules, grounding)
+
+    ctx.update_progress(40, 'invoking_bedrock')
+    reply = converse_detailed(prompt=user_prompt, system_prompt=system_prompt, surface='prototype',
+                              max_tokens=32000, step_name='draft_prototype')
+    summary, rest = parse_change_summary(reply.text)
+    detail: dict = {}
+    if feedback:
+        outcomes, ignored, rest = parse_pin_outcomes(rest, sent)
+        detail = {'kind': KIND_FEEDBACK, 'outcomes': outcomes, 'withheld': withheld, 'ignored': ignored}
+    html = _extract_html(rest)
+    if not html:
+        raise RuntimeError('Prototype model did not return an HTML document.')
+
+    ctx.update_progress(80, 'saving_draft')
+    # Neither the widget nor a walkthrough block (the model may echo or fake one): Apply adds the base's steps.
+    # The logo is inlined here, so Apply stores it as it is. A leftover placeholder becomes the project's name: a
+    # draft carries no brand (only a build's dialog sends one), where a build's wordmark uses the brand first.
+    draft, logo_uses = inline_logo(strip_walkthrough(strip_pin_widget(html)), logo_url, project_name)
+    record_draft(get_jobs_table(), project_id, job_id, {
+        'summary': summary, 'base_document_id': base_id, 'base_version': int(doc_config['base_version']),
+        'instruction': instruction,
+        'llm_metadata': pass_llm_metadata(answering_model(reply, 'prototype'), DRAFT_PROMPT_VERSION),
+        # Apply records it as the version's ``company_logo_included`` (shared/prototype_drafts.py): as a build
+        # does, True only when the logo was actually inlined (company_logo.logo_record).
+        DRAFT_LOGO_KEY: {'included': logo_record(logo.uploaded, logo_uses)},
+        **detail,
+    }, workspace=workspace)
+    put_draft_html(_s3(), SCRATCH_BUCKET, project_id, job_id, draft, workspace=workspace)
+    ctx.update_progress(100, 'saved')
+    return {'draft_id': job_id}
+
+
+def _product_extract(ctx: JobContext, projects_table, project_id: str, job_id: str, doc_config: dict) -> dict:
+    """One product extract: this bundle's projects table, the raw bucket and the Bedrock client (the extract fences each
+    source with shared/product_sources.py's markers, the PRD / PR-FAQ block's)."""
+    clients = product_extract.Clients(table=projects_table, s3=get_s3_client(), bucket=SCRATCH_BUCKET,
+                                      bedrock=get_bedrock_client())
+    return product_extract.run(ctx, project_id, job_id, doc_config, clients=clients)
+
+
+#: The works of this handler that take a workspace: the product extract (3h-S8, part 1: its sources, proposal, lock and
+#: objects are the job's scope's), the PRD / PR-FAQ and the product report (part 4: the project's partition, its
+#: feedback window and labels, its product context, the document's allocation and save, the job row, and the
+#: workspace's own company context with no memory), and a prototype's draft (3h-S7's drafts part 2: its base, pins,
+#: grounding, job row and object in the job's scope).
+PER_WORKSPACE_WORKS: Final = frozenset({'product_extract', 'prd', 'prfaq', 'product_report', DRAFT_JOB_TYPE,
+                                        'build_prototype'})
+
+
+def _per_workspace_work(doc_config: Mapping[str, Any]) -> bool:
+    """Whether this job's work takes a workspace (shared/jobs.py ``job_handler``): ``PER_WORKSPACE_WORKS`` (a config
+    without a ``doc_type`` is a PRD, as ``handle_job`` reads it). A prototype's draft runs in its job's workspace
+    since 3h-S7's drafts part 2, and its build since 3h-S7's build."""
+    return doc_config.get('doc_type', 'prd') in PER_WORKSPACE_WORKS
+
+
+@job_handler(error_message='Document generation failed', per_workspace=_per_workspace_work)
 def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) -> dict:
     """Handle async document generation job (PRD/PRFAQ).
 
@@ -1642,7 +1995,12 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
 
     Returns:
         Result dict with document_id and title
+
+    The job's workspace (``ctx.workspace``, None the deployment's) is every read's and write's below: the works
+    ``_per_workspace_work`` names run in it, and ``job_handler`` refuses any other work of a workspace's job before
+    this function runs.
     """
+    workspace = ctx.workspace
     dynamodb = get_dynamodb_resource()
     projects_table = dynamodb.Table(PROJECTS_TABLE)
     feedback_table = dynamodb.Table(FEEDBACK_TABLE)
@@ -1666,7 +2024,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
         result = pc_generate_report(project_id, {
             'response_language': doc_config.get('response_language'),
             'title': title,
-        })
+        }, workspace=workspace)
         ctx.update_progress(100, 'saved')
         doc_item = result.get('document', {})
         return {
@@ -1674,18 +2032,29 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
             'title': doc_item.get('title'),
         }
 
+    # The Product tab's extract (7.104.00, shared/product_extract.py): the ready sources read, one streamed model
+    # call within this invocation's deadline, the proposal written. Nothing reaches the product context until a
+    # person accepts a field (shared/product_proposals.py).
+    if doc_type == 'product_extract':
+        return _product_extract(ctx, projects_table, project_id, job_id, doc_config)
+
     # Build Prototype — generate a single-file HTML React/Tailwind demo from
     # the source PRD/PR-FAQ. Display via iframe srcdoc; no compile step.
     if doc_type == 'build_prototype':
         ctx.update_progress(20, 'loading_source_documents')
-        return _generate_prototype(ctx, projects_table, project_id, job_id, doc_config)
+        return _generate_prototype(ctx, projects_table, project_id, job_id, doc_config, workspace=workspace)
+
+    # A draft of an editor's instruction (docs/prototype-builder.md, part 2): no row, one object.
+    if doc_type == DRAFT_JOB_TYPE:
+        ctx.update_progress(20, 'loading_base_prototype')
+        return _draft_prototype(ctx, projects_table, project_id, job_id, doc_config, workspace=workspace)
 
     # Resolved BEFORE anything is read or billed: an unmapped type fails the job
     # here with a clear message instead of being generated as something else.
     spec = _chain_doc_type(doc_type)
 
     existing = get_versioned_document_by_allocation(
-        projects_table, project_id, doc_type, job_id,
+        projects_table, project_id, doc_type, job_id, workspace=workspace,
     )
     if existing is not None:
         return {
@@ -1693,14 +2062,9 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
             'title': existing['title'],
         }
 
-    gathered = _gather_context(
-        ctx, projects_table, feedback_table, project_id, doc_config
+    gathered, product_context_str, product_context_included, grounding = _chain_inputs(
+        ctx, projects_table, feedback_table, project_id, doc_config, workspace=workspace,
     )
-
-    # Inject the per-project product/service context (structured fields + uploaded internal docs).
-    product_context_str, product_context_included = _product_context(project_id)
-    grounding = _document_grounding(doc_config)
-    product_context_str = _with_org_context(product_context_str, grounding)
 
     ctx.update_progress(50, 'generating_document')
 
@@ -1719,6 +2083,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
         feedback_fields,
         _date_basis_fields(doc_config),
         methodology_block,
+        workspace=workspace,
     )
 
     item = persist_versioned_document(
@@ -1727,7 +2092,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
         doc_type,
         title,
         job_id,
-        item_fields,
+        item_fields, workspace=workspace,
     )
     return {'document_id': item['document_id'], 'title': item['title'], **_without_corpus_ids(feedback_fields),
             'methodology': methodology_block}
@@ -1824,17 +2189,18 @@ def _read_date_basis(job_id: str) -> dict:
     return _date_basis_fields(stashed) if 'date_basis' in stashed else {}
 
 
-def _build_steps(project_id: str, job_id: str, doc_config: dict) -> dict:
+def _build_steps(project_id: str, job_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> dict:
     """gather step: fetch context, build chain steps, stash them in S3.
 
     Each chain step (system/user prompt with context injected) can be tens of KB,
     so the step list goes to S3 and only its key rides through SF state.
+    ``workspace``: the run's (its ``run_scope``), every read's and the job row's.
     """
     dynamodb = get_dynamodb_resource()
     projects_table = dynamodb.Table(PROJECTS_TABLE)
     feedback_table = dynamodb.Table(FEEDBACK_TABLE)
 
-    ctx = JobContext(project_id, job_id)
+    ctx = JobContext(project_id, job_id, workspace=workspace)
     ctx.update_progress(10, 'gathering_context')
 
     doc_type = doc_config.get('doc_type', 'prd')
@@ -1845,10 +2211,10 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict) -> dict:
     spec = _chain_doc_type(doc_type)
 
     existing = get_versioned_document_by_allocation(
-        projects_table, project_id, doc_type, job_id,
+        projects_table, project_id, doc_type, job_id, workspace=workspace,
     )
     if existing is not None:
-        _complete_with_existing(project_id, job_id, existing)
+        _complete_with_existing(project_id, job_id, existing, workspace=workspace)
         return {
             'doc_type': doc_type,
             'title': existing['title'],
@@ -1857,18 +2223,15 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict) -> dict:
             'replayed': True,
         }
 
-    gathered = _gather_context(
-        ctx, projects_table, feedback_table, project_id, doc_config
+    gathered, product_context_str, product_context_included, grounding = _chain_inputs(
+        ctx, projects_table, feedback_table, project_id, doc_config, workspace=workspace,
     )
-
-    product_context_str, product_context_included = _product_context(project_id)
-    grounding = _document_grounding(doc_config)
 
     chain_steps = with_writer_brief(_with_step_guidance(spec.build_steps(
         feature_idea=prompt_feature_idea(doc_config),
         personas_context=gathered.personas_context,
         feedback_context=gathered.feedback_context,
-        product_context=_with_org_context(product_context_str, grounding),
+        product_context=product_context_str,
         response_language=doc_config.get('response_language'),
     ), grounding), doc_config)
 
@@ -1908,12 +2271,13 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict) -> dict:
     }
 
 
-def _run_one_step(project_id: str, job_id: str, index: int) -> None:
+def _run_one_step(project_id: str, job_id: str, index: int, *, workspace: WorkspaceScope | None) -> None:
     """run_step: execute a single chain step in its own Lambda invocation.
 
     Reads the step list and the previous step's output from S3 (deterministic
     keys), runs converse() (which auto-continues past maxTokens internally, with
     a full 15-min Lambda budget to itself), writes this step's output to S3.
+    Its progress is written on the run's job row (``workspace``'s).
     """
     import json as _json
     steps = _json.loads(_get_text(_scratch_key(job_id, 'steps')))
@@ -1923,7 +2287,7 @@ def _run_one_step(project_id: str, job_id: str, index: int) -> None:
 
     # Map step progress into the 15-85% band so the UI shows steady movement.
     progress = 15 + int((index / total) * 70)
-    JobContext(project_id, job_id).update_progress(progress, step_name)
+    JobContext(project_id, job_id, workspace=workspace).update_progress(progress, step_name)
 
     previous = _get_text(_scratch_key(job_id, f'result_{index - 1}')) if index > 0 else ''
     user = step.get('user', '').replace('{previous}', previous)
@@ -1942,18 +2306,18 @@ def _run_one_step(project_id: str, job_id: str, index: int) -> None:
 
 
 def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
-                       feature_idea: str, num_steps: int) -> dict:
-    """save step: read step outputs from S3, assemble the document, persist."""
+                       feature_idea: str, num_steps: int, *, workspace: WorkspaceScope | None) -> dict:
+    """save step: read step outputs from S3, assemble the document, persist (in the run's ``workspace``)."""
     spec = _chain_doc_type(doc_type)
     dynamodb = get_dynamodb_resource()
     projects_table = dynamodb.Table(PROJECTS_TABLE)
     existing = get_versioned_document_by_allocation(
-        projects_table, project_id, doc_type, job_id,
+        projects_table, project_id, doc_type, job_id, workspace=workspace,
     )
     if existing is not None:
-        return _complete_with_existing(project_id, job_id, existing)
+        return _complete_with_existing(project_id, job_id, existing, workspace=workspace)
 
-    JobContext(project_id, job_id).update_progress(90, 'saving_document')
+    JobContext(project_id, job_id, workspace=workspace).update_progress(90, 'saving_document')
 
     results = [_get_text(_scratch_key(job_id, f'result_{i}')) for i in range(num_steps)]
 
@@ -1963,7 +2327,7 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
     methodology_block = _read_methodology(job_id)
     item_fields = _document_item_fields(
         project_id, job_id, feature_idea, content, _read_derivation(job_id), analysis,
-        feedback_fields, _read_date_basis(job_id), methodology_block,
+        feedback_fields, _read_date_basis(job_id), methodology_block, workspace=workspace,
     )
 
     item = persist_versioned_document(
@@ -1972,7 +2336,7 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
         doc_type,
         title,
         job_id,
-        item_fields,
+        item_fields, workspace=workspace,
     )
 
     # Best-effort cleanup of the scratch prefix for this job.
@@ -1992,13 +2356,13 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
     result = {'document_id': item['document_id'], 'title': item['title'], **_without_corpus_ids(feedback_fields),
               **({'methodology': methodology_block} if methodology_block else {})}
     update_job_status(
-        project_id, job_id, 'completed', 100, 'complete', result=result,
+        project_id, job_id, 'completed', 100, 'complete', result=result, workspace=workspace,
     )
     return result
 
 
-def _handle_step_error(event: dict) -> dict:
-    """error step: mark the job failed (mirrors research step_error)."""
+def _handle_step_error(event: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """error step: mark the job failed (mirrors research step_error), in its workspace's row when the run has one."""
     project_id = event['project_id']
     job_id = event['job_id']
     error = event.get('error', {})
@@ -2010,7 +2374,7 @@ def _handle_step_error(event: dict) -> dict:
     except (ValueError, TypeError):
         error_message = raw_cause or 'Unknown error'
     logger.error(f"Document job {job_id} failed: {error_message}")
-    update_job_status(project_id, job_id, 'failed', 0, 'error', error=str(error_message)[:500])
+    update_job_status(project_id, job_id, 'failed', 0, 'error', error=str(error_message)[:500], workspace=workspace)
     return {'success': False, 'error': str(error_message)[:500]}
 
 
@@ -2023,6 +2387,12 @@ def lambda_handler(event: dict, context) -> dict:
          Used for PRD/PR-FAQ so each LLM step gets its own 15-min Lambda budget.
       2. Direct async invoke   — legacy single-shot path (product_report,
          build_prototype, and any caller not going through the state machine).
+
+    A step's workspace is its run's ``run_scope`` (shared/ws_repo.py ``event_scope``; a direct invoke's is read by
+    ``job_handler``). The chain (a PRD or a PR/FAQ, the only works this state machine runs: ``gather`` refuses any
+    other doc_type before it reads) runs in it since 3h-S8 part 4: each step reads and writes that workspace's rows,
+    and ``error`` marks its job row failed. A ``run_scope`` with no ``workspace_id`` (``{}``) is the deployment's; one
+    whose ``workspace_id`` is not a workspace id, or that is not an object, raises before any step runs.
     """
     step = event.get('step')
     logger.info(f"Document generator invoked: step={step}, keys={list(event.keys())}")
@@ -2033,25 +2403,25 @@ def lambda_handler(event: dict, context) -> dict:
 
     project_id = event['project_id']
     job_id = event['job_id']
+    if step == 'error':
+        return _handle_step_error(event, workspace=error_state_scope(event))
+    workspace = event_scope(event)
 
     if step == 'gather':
-        return _build_steps(project_id, job_id, event['doc_config'])
+        return _build_steps(project_id, job_id, event['doc_config'], workspace=workspace)
 
     if step == 'run_step':
         # The gather step stashed the starter's model profile; an older gather wrote none (= no profile).
         stashed = _read_scratch_json(job_id, 'model_profile', {}, 'model profile')
         with model_profile_scope(profile_from_payload(stashed)):
-            _run_one_step(project_id, job_id, event['index'])
+            _run_one_step(project_id, job_id, event['index'], workspace=workspace)
         return {'index': event['index']}
 
     if step == 'save':
         return _assemble_and_save(
             project_id, job_id,
             event['doc_type'], event['title'], event['feature_idea'],
-            event['num_steps'],
+            event['num_steps'], workspace=workspace,
         )
-
-    if step == 'error':
-        return _handle_step_error(event)
 
     raise ValueError(f"Unknown step: {step}")

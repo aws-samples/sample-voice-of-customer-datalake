@@ -76,7 +76,7 @@ class TestReadWithDefaults:
         }
         assert default_theme()['dark'] is not default_theme()['dark']
 
-    def test_a_theme_stored_before_7_04_00_answers_its_new_fields_with_the_defaults(self):
+    def test_a_theme_stored_before_7_55_01_answers_its_new_fields_with_the_defaults(self):
         stored = {'primary_color': '#123456', 'background_color': '#fafafa', 'text_color': '#111', 'border_radius': '0px'}
         assert with_defaults(stored) == {**default_theme(), **stored}
 

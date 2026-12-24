@@ -54,9 +54,13 @@ from shared.indexes import (
     FEEDBACK_BY_URGENCY_INDEX,
 )
 from shared.test.clock import today_utc
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.time_budget import WalkBudget
 
-AT = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
+# Many cases here call the data helpers directly (outside a request): deployment-wide, as the middleware sets it.
+pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request', 'empty_deployment_tables')
+
+AT =datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
 
 
 def _days_ago(n: int) -> str:
@@ -197,7 +201,7 @@ class TestOnePartitionPage:
     def _query(self, fb, pages, max_matched=10, sources=()):
         fb.query.side_effect = pages
         return metrics_handler._query_partition(
-            FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq('DATE#2026-03-10'), max_matched=max_matched, sources=sources)
+            FEEDBACK_BY_DATE_INDEX, 'gsi1pk', 'DATE#2026-03-10', max_matched=max_matched, sources=sources)
 
     def test_the_read_is_a_500_row_page_newest_first_with_no_filter_by_default(self, fb):
         items, has_more = self._query(fb, [_page(_rows(2))])
@@ -516,7 +520,7 @@ class TestFeedbackById:
         assert response['statusCode'] == 200
         assert body == {'feedback_id': 'abc'}
         fb.query.assert_called_once_with(
-            IndexName=FEEDBACK_BY_ID_INDEX, KeyConditionExpression=Key('feedback_id').eq('abc'), Limit=1)
+            IndexName=FEEDBACK_BY_ID_INDEX, KeyConditionExpression=Key('gsi4pk').eq('FEEDBACK#abc'), Limit=1)
 
     def test_a_missing_item_is_named_in_the_404(self, fb, api_gateway_event, lambda_context):
         fb.query.return_value = {'Items': []}

@@ -1,0 +1,20 @@
+{
+  "description": "P3-1's shape (7.616.00): a project, then personas, a PR/FAQ and a prototype, each with its wait, and no import before them. Valid by every validator's rules; the stream's propose_plan refuses its personas and PR/FAQ steps only when the workspace holds no reviews in the jobs' window (lambda/stream/src/assistant/plan/review-rules.ts).",
+  "ctx": {"isAdmin": true, "packsAllowed": ["core", "insights", "project", "forms", "prioritization", "scrapers", "settings", "memory", "agents", "company"]},
+  "plan": {
+    "schema": "voc-plan/1",
+    "goal": "Set up the new workspace's first project: personas, a PR/FAQ and a prototype",
+    "steps": [
+      {"id": "s1", "pack": "core", "kind": "write", "title": "Create the project", "write": {"tool": "create_project", "args": {"name": "Example Outfitters - First project"}}, "produces": ["project_id"]},
+      {"id": "s2", "pack": "project", "kind": "write", "after": ["s1"], "title": "Generate the four personas (from the brief; no reviews imported yet)", "write": {"tool": "generate_personas", "args": {"project_id": "{{s1.project_id}}", "persona_count": 4, "custom_instructions": "Example Outfitters customers, from the brief"}}, "produces": ["job_id"]},
+      {"id": "s3", "pack": "project", "kind": "wait", "after": ["s2"], "title": "Wait for: generate the personas", "wait": {"for": "project_job", "project_id": "{{s1.project_id}}", "job_id": "{{s2.job_id}}"}},
+      {"id": "s4", "pack": "project", "kind": "write", "after": ["s3"], "title": "Write the PR/FAQ", "write": {"tool": "generate_document", "args": {"project_id": "{{s1.project_id}}", "doc_type": "prfaq", "title": "First PR/FAQ", "feature_idea": "Easier returns"}}, "produces": ["job_id"]},
+      {"id": "s5", "pack": "project", "kind": "wait", "after": ["s4"], "title": "Wait for: write the PR/FAQ", "wait": {"for": "project_job", "project_id": "{{s1.project_id}}", "job_id": "{{s4.job_id}}"}},
+      {"id": "s6", "pack": "project", "kind": "write", "after": ["s5"], "title": "Build the prototype", "write": {"tool": "build_prototype", "args": {"project_id": "{{s1.project_id}}", "title": "First prototype"}}, "produces": ["job_id"]},
+      {"id": "s7", "pack": "project", "kind": "wait", "after": ["s6"], "title": "Wait for: build the prototype", "wait": {"for": "project_job", "project_id": "{{s1.project_id}}", "job_id": "{{s6.job_id}}", "timeout_minutes": 120}}
+    ]
+  },
+  "valid": true,
+  "errors": [],
+  "needs_args_schema": false
+}

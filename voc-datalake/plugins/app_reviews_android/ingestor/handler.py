@@ -1,8 +1,9 @@
 """
 Android App Reviews Ingestor - Collects reviews from the Google Play Store.
 
-Uses google-play-scraper to fetch reviews across multiple countries,
-deduplicates by review ID, and yields to the base ingestor pipeline.
+Uses google-play-scraper to fetch an app's reviews in one locale (the app's configured lang/country, else English in
+one country picked at random: Google Play answers the same reviews in every country), deduplicates by review ID, and
+yields to the base ingestor pipeline.
 """
 
 import random
@@ -18,11 +19,12 @@ from _shared.app_reviews_config import (
     newest_first,
     review_created_at,
 )
-from _shared.app_reviews_utils import AppReviewsIngestor
+from _shared.app_reviews_utils import AppReviewsIngestor, StoppedForTime
 from _shared.base_ingestor import logger, metrics, tracer
 from _shared.raw_source import RAW_SOURCE_KEY
 from shared.invocation_cost import measure_invocation_cost
 from shared.radar_brands import radar_stamp
+from shared.ws_repo import WorkspaceScope
 
 
 class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
@@ -32,8 +34,8 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
     DATE_FIELD = "at"
     DEFAULT_SORT_BY = "newest"
 
-    def __init__(self, execution_id: str | None = None):
-        super().__init__(execution_id=execution_id)
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
+        super().__init__(scope, execution_id=execution_id)
         # Android Play Store returns the same global reviews regardless of country.
         # Multiple countries just fetch duplicates, so we hardcode to 1 to avoid
         # wasted API calls. The library paginates internally to get all available
@@ -68,6 +70,10 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
         Collect reviews for a single app, deduplicating by review ID and
         capping at max_reviews_per_run.
 
+        It stops when its part runs out of time (``RunBudget.has_time_to_collect``,
+        before each storefront and between paging rounds): what it got comes back
+        as ``StoppedForTime``, which moves none of the app's watermarks.
+
         Google Play filters reviews BY LANGUAGE (lang="en" returns only
         English-written reviews). When the app config sets lang/country
         (e.g. ko/kr for a Korean app), we target that locale directly to get
@@ -91,13 +97,22 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             return f"android_{app.package_name}_{review_id}"
 
         tally = self.new_tally(app)
+        # (each check of the part's time; refused once one said no: the collection is cut short)
+        has_time = self.budget.collection_time(app.max_reviews_per_run, lambda: len(all_reviews))
+
+        started = 0
         for lang, country in locales:
+            if not has_time():  # (the part's time: the rest wait for the app's next run)
+                break
+            started += 1
             fetch = fetch_reviews_for_country(
                 package_name=app.package_name,
                 country=country,
                 count=app.max_reviews_per_run,
                 sort_by=self.sort_by_for(app),
                 lang=lang,
+                # (between its paging rounds too; a part with no deadline has nothing to check)
+                **({"has_time": has_time} if self.budget.limited else {}),
             )
             tally.record(f"{lang}-{country}", fetch)
             merge_reviews_by_composite_id(
@@ -105,9 +120,11 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             )
 
         self.report_storefronts(tally)
-        return newest_first(
+        collected = newest_first(
             all_reviews.values(), date_field="at", cap=app.max_reviews_per_run
         )
+        # (a storefront left, or its paging cut, for time: the app moves no watermark)
+        return StoppedForTime(collected, started=started, total=len(locales)) if has_time.refused else collected
 
     def _format_review(self, review: dict, app: AndroidAppConfig) -> dict:
         """Format a raw review into the VoC pipeline schema."""

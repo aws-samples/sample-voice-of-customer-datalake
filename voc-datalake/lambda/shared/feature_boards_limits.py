@@ -23,6 +23,8 @@ from shared.engagement_identity import BoardViewer
 from shared.exceptions import TooManyRequestsError
 from shared.feature_boards_audience import audience_of
 from shared.logging import logger
+from shared.scoped_keys import scoped_pk
+from shared.ws_repo import WorkspaceScope
 
 MAX_REQUESTS_PER_POSTER: Final = 20
 MAX_SUPPORTS_PER_POSTER: Final = 100
@@ -36,9 +38,12 @@ def _day() -> str:
     return datetime.now(UTC).strftime('%Y-%m-%d')
 
 
-def rate_key(board_id: str, email_lc: str | None, day: str) -> dict[str, str]:
+def rate_key(board_id: str, email_lc: str | None, day: str, *,
+             workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    """A day's counter of a poster (or the whole board, ``*``) on a board of the scope (``WS#{ws}#`` before it in a
+    workspace: its counters are its own)."""
     poster = hashlib.sha256(email_lc.encode()).hexdigest() if email_lc else _BOARD_WIDE
-    return {'pk': f'RATE#{board_id}#{poster}#{day}', 'sk': 'COUNT'}
+    return {'pk': scoped_pk(workspace, f'RATE#{board_id}#{poster}#{day}'), 'sk': 'COUNT'}
 
 
 def is_limited(board: dict[str, Any], viewer: BoardViewer) -> bool:
@@ -54,12 +59,14 @@ def _increment(key: dict[str, str], counter: str, cap: int) -> dict[str, Any]:
             'ExpressionAttributeValues': {':one': 1, ':cap': cap, ':ttl': int(time.time()) + RATE_TTL_SECONDS}}
 
 
-def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer) -> None:
-    """Count one new request on an ``anyone`` board, or 429 ``rate_limited``."""
+def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer, *,
+                   workspace: WorkspaceScope | None = None) -> None:
+    """Count one new request on an ``anyone`` board of the scope, or 429 ``rate_limited``."""
     if not is_limited(board, viewer):
         return
     board_id, day = str(board['board_id']), _day()
-    items = [{'Update': {'TableName': table.name, **_increment(rate_key(board_id, email, day), 'requests', cap)}}
+    items = [{'Update': {'TableName': table.name,
+                         **_increment(rate_key(board_id, email, day, workspace=workspace), 'requests', cap)}}
              for email, cap in ((viewer.email, MAX_REQUESTS_PER_POSTER), (None, MAX_REQUESTS_PER_BOARD))]
     try:
         table.meta.client.transact_write_items(TransactItems=items)
@@ -69,12 +76,13 @@ def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer) -> No
         raise
 
 
-def charge_support(table: Any, board: dict[str, Any], viewer: BoardViewer) -> dict[str, str] | None:
-    """Count one new +1 on an ``anyone`` board, or 429 ``rate_limited``. Returns the counter's key
+def charge_support(table: Any, board: dict[str, Any], viewer: BoardViewer, *,
+                   workspace: WorkspaceScope | None = None) -> dict[str, str] | None:
+    """Count one new +1 on an ``anyone`` board of the scope, or 429 ``rate_limited``. Returns the counter's key
     (for ``refund_support``), None when the board is not limited."""
     if not is_limited(board, viewer):
         return None
-    key = rate_key(str(board['board_id']), viewer.email, _day())
+    key = rate_key(str(board['board_id']), viewer.email, _day(), workspace=workspace)
     try:
         table.update_item(**_increment(key, 'supports', MAX_SUPPORTS_PER_POSTER))
     except ClientError as error:

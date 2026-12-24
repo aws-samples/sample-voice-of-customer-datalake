@@ -37,7 +37,7 @@ from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError
@@ -233,7 +233,7 @@ class TestTheCallerIdentityStampedOnTheArchive:
         # The gate itself is asserted in test_import_admin_gates.py.
         s3 = MagicMock()
         with patch.object(h, 'PROCESSING_QUEUE_URL', ''), patch.object(h, 'RAW_DATA_BUCKET', BUCKET), \
-                patch.object(h, 's3', s3), patch('shared.api.require_admin'):
+                patch.object(h, 's3', s3), patch('shared.workspace_request.require_admin'):
             response = h.lambda_handler(event, lambda_context)
         assert response['statusCode'] == 200
         return s3.put_object.call_args.kwargs['Metadata']['uploaded_by']
@@ -537,6 +537,8 @@ def _confirmed_message(idx: int, review: dict, s3_uri: str | None, job: dict = G
         's3_raw_uri': s3_uri,
         # No profile stored, so the manual_import source runs the allow policy.
         'pii_policy_applied': 'allow',
+        # (7.604.00) its queued time, for the processor's erased-item rule (shared/queued_stamp.py)
+        'ingested_at': NOW_ISO,
     }
 
 
@@ -589,7 +591,10 @@ class TestConfirmImport:
 
     def test_the_job_is_marked_imported_with_the_count_and_time(self, api_gateway_event, lambda_context):
         _confirm(api_gateway_event, lambda_context, {'job_id': JOB_ID, 'reviews': TWO_REVIEWS})
-        self.table.update_item.assert_called_once_with(
+        # (7.184.00: the job is claimed first, then marked imported once the import is done)
+        claim, mark = self.table.update_item.call_args_list
+        assert claim.kwargs['UpdateExpression'] == 'SET confirming_at = :at'
+        assert mark == call(
             Key=JOB_KEY,
             UpdateExpression='SET #status = :status, imported_count = :count, imported_at = :at',
             ExpressionAttributeNames={'#status': 'status'},
@@ -673,16 +678,19 @@ class TestSendItemsToSqs:
     def test_each_batch_entry_is_numbered_from_zero_within_its_batch(self):
         sqs = _batch_sqs()
         messages = [{'id': str(i)} for i in range(12)]
-        with patch.object(h, 'sqs', sqs):
+        with patch.object(h, 'sqs', sqs), patch('shared.queued_stamp.now_iso', return_value=NOW_ISO):
             assert h._send_items_to_sqs(messages) == (12, [])
+
+        def body(i: int) -> str:   # (7.604.00) each message stamped with its queued time
+            return json.dumps({'id': str(i), 'ingested_at': NOW_ISO})
+
         assert sqs.send_message_batch.call_args_list[0].kwargs == {
             'QueueUrl': QUEUE_URL,
-            'Entries': [{'Id': str(i), 'MessageBody': json.dumps({'id': str(i)})} for i in range(10)],
+            'Entries': [{'Id': str(i), 'MessageBody': body(i)} for i in range(10)],
         }
         assert sqs.send_message_batch.call_args_list[1].kwargs == {
             'QueueUrl': QUEUE_URL,
-            'Entries': [{'Id': '0', 'MessageBody': json.dumps({'id': '10'})},
-                        {'Id': '1', 'MessageBody': json.dumps({'id': '11'})}],
+            'Entries': [{'Id': '0', 'MessageBody': body(10)}, {'Id': '1', 'MessageBody': body(11)}],
         }
 
     def test_a_failed_entry_is_reported_under_its_row_in_the_whole_upload(self):
@@ -925,6 +933,7 @@ class TestCsvUpload(_WiredUploads):
             'created_at': '2026-02-01',
             's3_raw_uri': f's3://{BUCKET}/{key}',
             'pii_policy_applied': 'allow',
+            'ingested_at': NOW_ISO,   # (7.604.00) its queued time
         }]
 
     def test_an_archive_failure_is_logged_and_the_rows_still_go_through_without_a_uri(

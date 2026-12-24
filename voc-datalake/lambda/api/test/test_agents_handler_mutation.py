@@ -9,7 +9,7 @@ survivors) found what it cannot see:
   the 409 for an agent whose workflow is gone, the 500s for an unconfigured
   table or runtime, and the exact 400 body of an invalid workflow definition.
 * the one delegated path to an admin action: a global-MCP write token carrying
-  ``voc:mcp_agent_run`` may run an agent, the same token without the claim may
+  ``voc:mcp_op`` = ``agents_run`` may run an agent, the same token without the claim may
   not, and an ``agent:`` principal never may.
 * what an archived agent looks like from each side: an admin reads it, a user or
   a delegated admin gets 404, archiving is idempotent, it is disabled, and it
@@ -48,8 +48,8 @@ from shared.test.agents_fixtures import AgentsEnv, agent_body
 from shared.test.instrumentation_fixtures import API_HANDLER_LAYERS, handler_layers
 
 DELEGATED_ADMIN = {'sub': 'mcp:tok', 'voc:acting_subject': 'admin-sub', 'cognito:groups': 'admins'}
-MCP_RUNNER = {**DELEGATED_ADMIN, 'voc:mcp_agent_run': 'true'}
-AGENT_PRINCIPAL = {'sub': 'agent:ag_0123456789ab', 'voc:acting_subject': 'admin-sub', 'voc:mcp_agent_run': 'true'}
+MCP_RUNNER = {**DELEGATED_ADMIN, 'voc:mcp_op': 'agents_run'}
+AGENT_PRINCIPAL = {'sub': 'agent:ag_0123456789ab', 'voc:acting_subject': 'admin-sub', 'voc:mcp_op': 'agents_run'}
 T0 = datetime(2026, 10, 5, 12, 0, 0, tzinfo=UTC)
 UNKNOWN_WORKFLOW = 'wf_0123456789ab'
 RAW_WORKFLOW = 'wf_abcdefabcdef'
@@ -62,13 +62,13 @@ def _run(lambda_context: Any, agent_id: str, **kwargs: Any) -> dict:
 
 
 def _remove(env: AgentsEnv, agent_id: str, attribute: str) -> None:
-    env.agents.update_item(Key=store.agent_key(agent_id), UpdateExpression=f'REMOVE {attribute}')
+    env.agents.update_item(Key=store.agent_key(agent_id, workspace=None), UpdateExpression=f'REMOVE {attribute}')
 
 
 def _raw_workflow(env: AgentsEnv, definition: dict, **attrs: Any) -> None:
     """A CURRENT row written by hand: only the attributes given, so a fallback can be reached."""
     env.agents.put_item(Item={
-        **store.workflow_current_key(RAW_WORKFLOW), 'gsi1pk': store.WORKFLOWS_GSI_PK,
+        **store.workflow_current_key(RAW_WORKFLOW, workspace=None), 'gsi1pk': store.WORKFLOWS_GSI_PK,
         'gsi1sk': f'raw#{RAW_WORKFLOW}', 'workflow_id': RAW_WORKFLOW, 'name': definition.get('name', ''),
         'definition': workflow_schema.encode_definition(definition), **attrs,
     })
@@ -77,8 +77,9 @@ def _raw_workflow(env: AgentsEnv, definition: dict, **attrs: Any) -> None:
 def _save_revision(lambda_context: Any, workflow_id: str, name: str) -> None:
     changed = workflow_schema.default_template()
     changed['name'] = name
+    # (the agent runs it: a save of a flow an automation runs is confirmed, 7.52.00)
     status, _ = _call(lambda_context, 'PUT', f'/workflows/{workflow_id}',
-                      body={'definition': changed, 'expected_revision': 1})
+                      body={'definition': changed, 'expected_revision': 1, 'confirm_shared': True})
     assert status == 200
 
 
@@ -369,7 +370,7 @@ class TestRunPaging:
             table = store.get_agents_table()
             assert table is not None
             assert table.name == env.agents.name
-            list_runs.assert_called_once_with(table, agent_id, limit=limit, cursor=cursor)
+            list_runs.assert_called_once_with(table, agent_id, limit=limit, cursor=cursor, workspace=None)
 
     @pytest.mark.parametrize(('query', 'after', 'limit'), [
         (None, 0, 200),
@@ -387,7 +388,7 @@ class TestRunPaging:
             assert status == 200
             assert body == {'items': [], 'next_after': after}
             table = store.get_agents_table()
-            list_events.assert_called_once_with(table, run_id, after=after, limit=limit)
+            list_events.assert_called_once_with(table, run_id, after=after, limit=limit, workspace=None)
 
     def test_a_cancelled_run_journals_the_decision(self, lambda_context, logger):
         with _api(), patch.object(store, 'utc_now', return_value=T0):
@@ -413,7 +414,7 @@ class TestRunPaging:
         with _api() as env:
             agent_id = _create(lambda_context)['agent_id']
             run_id = _run(lambda_context, agent_id)['run_id']
-            env.agents.update_item(Key=store.run_key(agent_id, run_id), UpdateExpression='REMOVE execution_arn')
+            env.agents.update_item(Key=store.run_key(agent_id, run_id, workspace=None), UpdateExpression='REMOVE execution_arn')
             with patch.dict(os.environ, {store.STATE_MACHINE_ENV: ''}):
                 status, body = _call(lambda_context, 'POST', f'/agents/{agent_id}/runs/{run_id}/cancel')
             assert (status, body['run']['status']) == (200, 'cancelled')

@@ -23,6 +23,7 @@ from unittest.mock import MagicMock, patch
 import boto3
 import pytest
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from processor import handler
@@ -30,7 +31,10 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.batch import batch_lambda_handler
 from shared.converse import BedrockThrottlingError
 from shared.idempotency import ThreadSafeDynamoDBPersistenceLayer, get_idempotency_config
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.moto_tables import create_idempotency_table
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # Fake latencies, scaled down ~10x from production (Comprehend detect ≈ sentiment
 # ≈ 0.1 s, Translate skipped for English, the model ≈ 2.2 s).
@@ -107,8 +111,10 @@ class _Rendezvous:
 
 @contextmanager
 def _fake_enrichment(gauge: _Gauge, throttle_ids: frozenset[str] = frozenset(),
-                     rendezvous: _Rendezvous | None = None) -> Generator[MagicMock]:
-    """Every AWS stage stubbed with a sleep; the model call is gauged. Yields the write mock."""
+                     rendezvous: _Rendezvous | None = None) -> Generator[MagicMock, None, None]:
+    """Every AWS stage stubbed with a sleep; the model call is gauged. Yields the write, which answers a plain ``True``
+    (a MagicMock's own first ``__bool__`` is not thread-safe, and the records run on several threads): its items are its
+    ``call_args_list`` (``_written``), in whichever order the records finished."""
     def sentiment(_text: str, _lang: str) -> dict:
         time.sleep(FAKE_COMPREHEND_S)
         return {'label': 'neutral', 'score': 0.0}
@@ -134,8 +140,13 @@ def _fake_enrichment(gauge: _Gauge, throttle_ids: frozenset[str] = frozenset(),
          patch('processor.handler.get_comprehend_sentiment', side_effect=sentiment), \
          patch('processor.handler.invoke_bedrock_llm', side_effect=llm), \
          patch('processor.handler.log_processing_error'), \
-         patch('processor.handler.write_to_dynamodb') as write:
+         patch('processor.handler.write_to_dynamodb', return_value=True) as write:
         yield write
+
+
+def _written(write: MagicMock) -> list[dict]:
+    """The items the fake write was called with."""
+    return [written.args[0] for written in write.call_args_list]
 
 
 def _timed(fn, event: dict) -> tuple[float, dict]:
@@ -174,7 +185,7 @@ class TestBatchEnrichmentBenchmark:
             sys.stdout.write(f'\n[processor benchmark] {BATCH} records, fake model {FAKE_BEDROCK_S}s: '
                              f'serial {before:.2f}s → concurrent {after:.2f}s (informational)\n')
         assert before_response == after_response == {'batchItemFailures': []}
-        assert write.call_count == BATCH
+        assert len(_written(write)) == BATCH
         # Serial: no model call ever had company. Concurrent: every call met a full wave.
         assert sorted(serial_meeting.alone) == sorted(f'src-{n}' for n in range(BATCH))
         assert concurrent_meeting.alone == []
@@ -201,8 +212,38 @@ class TestPartialBatchSemanticsUnderConcurrency:
             response = handler.lambda_handler(_event([_body(n) for n in range(BATCH)]), _context())
 
         assert response == {'batchItemFailures': [{'itemIdentifier': 'm2'}, {'itemIdentifier': 'm7'}]}
-        written = sorted(call.args[0]['source_id'] for call in write.call_args_list)
+        written = sorted(item['source_id'] for item in _written(write))
         assert written == sorted(f'src-{n}' for n in range(BATCH) if n not in (2, 7))
+
+    def test_a_refused_batch_is_judged_by_bedrock_and_stores_every_record(self):
+        # (the data path is never refused by the check: each record's one call walks the models anyway, and Bedrock
+        # denies it: every record is stored as a failed call, record 3, summary-only, withheld, as before the check)
+        from shared.model_pick import NoModelAvailable
+        model_step = handler.invoke_bedrock_llm  # (the real one: the processor's judged call)
+        asked: list[bool] = []
+
+        def bedrock_judges(**kwargs: object) -> object:
+            asked.append(bool(kwargs.get('never_refused')))
+            if kwargs.get('never_refused'):
+                raise ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no access'}}, 'Converse')
+            raise NoModelAvailable
+
+        bodies = [_body(n, pii_policy_applied='summary_only' if n == 3 else 'redact') for n in range(BATCH)]
+        with _fake_enrichment(_Gauge()) as write, \
+                patch('processor.handler.invoke_bedrock_llm', side_effect=model_step), \
+                patch('processor.handler.build_categories_instruction', return_value=''), \
+                patch('processor.handler.get_dimensions_config', return_value=[]), \
+                patch('processor.handler.converse_detailed', side_effect=bedrock_judges), \
+                patch('shared.categorization.get_active_model_id', return_value='test-model'):
+            response = handler.lambda_handler(_event(bodies), _context())
+
+        assert response == {'batchItemFailures': []}
+        written = _written(write)
+        assert sorted(item['source_id'] for item in written) == sorted(f'src-{n}' for n in range(BATCH))
+        assert {item['enrichment_mode'] for item in written} == {'defaults'}
+        assert [item['source_id'] for item in written if item['original_text'] == handler.WITHHELD_TEXT] == ['src-3']
+        assert (sorted(asked), {'AccessDeniedException' in item['llm_metadata']['error'] for item in written}) == (
+            [True] * BATCH, {True})
 
     def test_every_processed_record_is_counted_once(self):
         """Powertools' add_metric is a read-modify-write of one dict entry; two threads

@@ -1,13 +1,19 @@
 """`shared/ingest_archive.py`: upload source resolution, policy and per-item archive."""
 import hashlib
+import threading
+import time
 from datetime import UTC, datetime
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
 
-from shared.ingest_archive import archive_per_item, prepare_messages, stamp_file_archive, upload_profile
+from shared import pii_redaction
+from shared.ingest_archive import archive_per_item, policy_applied, prepare_messages, stamp_file_archive, upload_profile
+from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
+from shared.source_policy import apply_source_policy
 from shared.source_profiles import SourceProfilesUnavailable, profile_for
+from shared.test.source_profile_fixtures import moved_windows
 
 NOW = datetime(2026, 1, 15, tzinfo=UTC)
 _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
@@ -15,8 +21,11 @@ _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
 
 
 def _table(sources):
+    """The profiles row, and the platform's windows moved from them (7.133.00: an upload reads both)."""
     table = MagicMock()
-    table.get_item.return_value = {'Item': {'sources': sources}}
+    platform = {'state': STATE_STRIPPED, 'windows': list(moved_windows(sources).values())}
+    table.get_item.side_effect = lambda Key, **_kw: {
+        'Item': platform if Key == RETENTION_DEFAULTS_KEY else {'sources': sources}}
     return table
 
 
@@ -47,7 +56,7 @@ def _messages():
 
 def test_item_mode_archives_each_message_under_its_source():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW)
     assert mode == 'item'
     # 'a/1' is not filename-safe, so it is archived under its sha256 stem (shared/archive_keys.py).
     a_stem = 'h.' + hashlib.sha256(b'a/1').hexdigest()
@@ -59,7 +68,7 @@ def test_item_mode_archives_each_message_under_its_source():
 
 def test_none_mode_redacts_and_clears_every_uri_without_writing():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'support_tickets'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'support_tickets', default_pii=None), NOW)
     assert mode == 'none'
     assert [(m['text'], m['s3_raw_uri']) for m in out] == [('mail [EMAIL]', None), ('fine', None)]
     s3.put_object.assert_not_called()
@@ -67,7 +76,7 @@ def test_none_mode_redacts_and_clears_every_uri_without_writing():
 
 def test_file_mode_leaves_archiving_to_the_caller():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for([], 'manual_import'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for([], 'manual_import', default_pii=None), NOW)
     assert (mode, out[0]['s3_raw_uri']) == ('file', 'old')
     assert stamp_file_archive(out, mode, lambda: 's3://bkt/whole') == 's3://bkt/whole'
     assert {m['s3_raw_uri'] for m in out} == {'s3://bkt/whole'}
@@ -112,7 +121,7 @@ def _key_of(s3, folder: str) -> str:
 def test_an_update_is_a_new_version_in_the_stored_items_folder(stored):
     """A confirmed CSV correction (issue #411) never overwrites: a new object next to the stored one."""
     s3 = MagicMock()
-    out, _ = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW, {'b': stored})
+    out, _ = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW, {'b': stored})
     key = _key_of(s3, 'raw/sales_csv/2025/12/01/b/')
     assert f's3://bkt/{key}' != stored
     assert not [k for k in _keys(s3) if k.startswith('raw/sales_csv/2026/01/15/b')]
@@ -130,5 +139,52 @@ def test_an_update_is_a_new_version_in_the_stored_items_folder(stored):
 ])
 def test_an_archive_that_is_not_the_items_own_is_never_a_correction_target(stored):
     s3 = MagicMock()
-    prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW, {'b': stored})
+    prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW, {'b': stored})
     _key_of(s3, 'raw/sales_csv/2026/01/15/b/')
+
+
+class _SlowFactory:
+    """``boto3.client`` standing in for Comprehend: counts the clients built, and each call's text decides its answer
+    (a text with ``throttled`` fails as a throttle that outlasted the retries)."""
+
+    def __init__(self) -> None:
+        self.built = 0
+        self._lock = threading.Lock()
+
+    def __call__(self, *_args: object, **_kwargs: object) -> MagicMock:
+        with self._lock:
+            self.built += 1
+        time.sleep(0.01)  # a slow build: workers building their own would overlap here
+        client = MagicMock()
+
+        def detect(**request: str) -> dict:
+            if 'throttled' in request['Text']:
+                raise ClientError({'Error': {'Code': 'ThrottlingException'}}, 'DetectPiiEntities')
+            return {'Entities': []}
+
+        client.detect_pii_entities.side_effect = detect
+        return client
+
+
+def test_a_strict_redaction_shares_one_client_and_leaves_out_what_comprehend_could_not_read(monkeypatch):
+    """S7 (7.71.01): the Comprehend client is built once, before the workers; a message one of whose texts Comprehend
+    could not read is left out and named, never kept with the patterns' redaction alone. F1 (7.71.02): every upload's
+    redaction is strict, so without ``unreadable`` it is left out too; one live record keeps the pattern result."""
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+    messages = [{'id': f'm{n}', 'source_platform': 's', 'language': 'en',
+                 'text': 'throttled, call 555-123-4567' if n == 3 else f'fine {n}'} for n in range(12)]
+    factory = _SlowFactory()
+    pii_redaction._comprehend_client.clear()
+    try:
+        with patch.object(pii_redaction.boto3, 'client', factory):
+            unreadable: list[str] = []
+            tickets = profile_for(_PROFILES, 'support_tickets', default_pii=None)
+            out, _mode = prepare_messages(MagicMock(), 'bkt', messages, tickets, NOW, unreadable=unreadable)
+            unnamed = policy_applied(messages, profile_for(_PROFILES, 'support_tickets', default_pii=None))
+            live = apply_source_policy(messages[3], profile_for(_PROFILES, 'support_tickets', default_pii=None))
+    finally:
+        pii_redaction._comprehend_client.clear()
+    assert factory.built == 1
+    assert (unreadable, [m['id'] for m in out]) == (['m3'], [f'm{n}' for n in range(12) if n != 3])
+    assert [m['id'] for m in unnamed] == [m['id'] for m in out]
+    assert (live or {}).get('text') == 'throttled, call [PHONE]'

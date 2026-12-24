@@ -43,6 +43,7 @@ from shared.category_access import access_key
 from shared.logging import logger, metrics, tracer
 from shared.test.emf_fixtures import cold_start_metric_names
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
+from shared.test.memory_fixtures import deployment_only as _deployment_only
 from shared.test.memory_fixtures import model_reply
 
 NOW = datetime(2026, 3, 1, 12, 0, 0, tzinfo=UTC)
@@ -58,7 +59,7 @@ PERSONAL_ENTRY = {'statement': 'I like you to reply in short', 'kind': 'working_
 
 def _origin(**overrides) -> extractor.ExtractionSource:
     base = {'block': 'transcript', 'source_kind': policy.SOURCE_EXTRACTED,
-            'source': {'type': 'session', 'ref': 's1', 'at': NOW_ISO}, 'supporter': 'h-owner'}
+            'source': {'type': 'session', 'ref': 's1', 'at': NOW_ISO}, 'supporter': 'h-owner', 'workspace': None}
     return extractor.ExtractionSource(**{**base, **overrides})
 
 
@@ -72,7 +73,7 @@ def seams(monkeypatch) -> SimpleNamespace:
     memory_table, aggregates = MagicMock(name='memory'), MagicMock(name='aggregates')
     monkeypatch.setattr(store, 'get_memory_table', lambda: memory_table)
     monkeypatch.setattr(extractor, 'get_aggregates_table', lambda: aggregates)
-    monkeypatch.setattr(extractor, 'categories_config', tuple)
+    monkeypatch.setattr(extractor, 'categories_config', lambda **_kw: ())
     model = MagicMock(return_value=_reply(model_reply([])))
     write = MagicMock(return_value=store.WriteOutcome())
     monkeypatch.setattr(store, 'call_memory_model', model)
@@ -99,7 +100,7 @@ class TestTheConstantsAreTheContract:
         assert extractor.MAX_TRANSCRIPT_CHARS == 40_000
         assert extractor.MAX_CANDIDATES_PER_CALL == 12
         assert extractor.EXTRACTION_MAX_TOKENS == 3_000
-        assert extractor.IMPORT_PREFIX == 'memory-imports/'
+        assert extractor.store.IMPORT_PREFIX == 'memory-imports/'
         assert extractor.TRANSCRIPT_ROLES == ('user', 'assistant')
         assert (extractor.KIND_SESSION, extractor.KIND_PROJECT_CHAT, extractor.KIND_AGENT_RUN,
                 extractor.KIND_IMPORT) == ('session', 'project_chat', 'agent_run', 'import')
@@ -221,8 +222,7 @@ class TestEveryModelEntryBecomesACandidateOrACountedRefusal:
         assert candidate == store.Candidate(
             statement='The company targets mid-market retailers in 2027', kind='strategy', scope='company',
             confidence=0.85, source_kind=policy.SOURCE_EXTRACTED, source=origin.source, supporter='h-owner',
-            owner_sub=None, retention='dated', expires_at='2027-12-31', categories=['billing', 'shipping'],
-        )
+            owner_sub=None, retention='dated', expires_at='2027-12-31', categories=['billing', 'shipping'], workspace=None)
 
     def test_a_product_memory_may_be_long_term_only_when_the_entry_says_so(self):
         entry = {**COMPANY_ENTRY, 'kind': 'product', 'retention': 'long_term'}
@@ -379,12 +379,12 @@ class TestUnknownCategoryAccessIsRestricted:
 
     def test_without_an_aggregates_table_everything_is_restricted(self, monkeypatch):
         monkeypatch.setattr(extractor, 'get_aggregates_table', lambda: None)
-        assert extractor.is_restricted(OWNER) is True
+        assert extractor.is_restricted(OWNER, workspace=None) is True
 
     def test_a_failed_read_is_restricted_and_logged(self, monkeypatch):
         self._aggregates(monkeypatch, RuntimeError('dynamo down'))
         with patch.object(logger, 'warning') as warning:
-            assert extractor.is_restricted(OWNER) is True
+            assert extractor.is_restricted(OWNER, workspace=None) is True
         warning.assert_called_once_with('Category access read failed; treating the source as restricted')
 
     @pytest.mark.parametrize(('row', 'restricted'), [
@@ -400,7 +400,7 @@ class TestUnknownCategoryAccessIsRestricted:
     def test_only_a_wildcard_row_or_no_row_is_open(self, monkeypatch, row, restricted):
         table = self._aggregates(monkeypatch, row)
         with patch.object(logger, 'warning') as warning:
-            assert extractor.is_restricted(OWNER) is restricted
+            assert extractor.is_restricted(OWNER, workspace=None) is restricted
         table.get_item.assert_called_once_with(Key=access_key(OWNER))
         warning.assert_not_called()
 
@@ -419,11 +419,11 @@ class TestLoadingASessionsMessages:
     def test_without_a_conversations_table_it_raises(self, monkeypatch):
         monkeypatch.setattr(extractor, 'get_conversations_table', lambda: None)
         with pytest.raises(RuntimeError, match=r'^CONVERSATIONS_TABLE is not configured$'):
-            extractor._load_messages(OWNER, 'conv1')
+            extractor._load_messages(OWNER, 'conv1', None)
 
     def test_the_row_is_read_by_owner_and_session(self, monkeypatch):
         table = self._conversations(monkeypatch, {'kind': 'assistant', 'messages_json': '[{"role": "user"}]'})
-        assert extractor._load_messages(OWNER, 'conv1') == [{'role': 'user'}]
+        assert extractor._load_messages(OWNER, 'conv1', None) == [{'role': 'user'}]
         table.get_item.assert_called_once_with(Key={'pk': f'USER#{OWNER}', 'sk': 'CONV#conv1'})
 
     @pytest.mark.parametrize('item', [
@@ -436,17 +436,17 @@ class TestLoadingASessionsMessages:
     ])
     def test_a_missing_foreign_or_unreadable_row_is_none(self, monkeypatch, item):
         self._conversations(monkeypatch, item)
-        assert extractor._load_messages(OWNER, 'conv1') is None
+        assert extractor._load_messages(OWNER, 'conv1', None) is None
 
     @pytest.mark.parametrize('item', [{'kind': 'assistant'}, {'kind': 'assistant', 'messages_json': ''}])
     def test_a_row_without_messages_is_an_empty_thread(self, monkeypatch, item):
         self._conversations(monkeypatch, item)
-        assert extractor._load_messages(OWNER, 'conv1') == []
+        assert extractor._load_messages(OWNER, 'conv1', None) == []
 
     def test_a_non_text_messages_json_is_an_error_to_retry(self, monkeypatch):
         self._conversations(monkeypatch, {'kind': 'assistant', 'messages_json': ['a', 'list']})
         with pytest.raises(TypeError, match=r'^messages_json is list, not JSON text$'):
-            extractor._load_messages(OWNER, 'conv1')
+            extractor._load_messages(OWNER, 'conv1', None)
 
 
 # ============================================
@@ -461,10 +461,11 @@ class TestProcessSession:
     def session(self, monkeypatch, seams) -> SimpleNamespace:
         """A loadable thread, an empty cursor store and `save_cursor`/`is_restricted` as mocks."""
         state = SimpleNamespace(messages=TWO_TURNS, cursor={}, save=MagicMock(), seams=seams)
-        monkeypatch.setattr(extractor, '_load_messages', lambda _owner, _sid: state.messages)
-        monkeypatch.setattr(store, 'get_cursors', lambda _table, ids: {ids[0]: state.cursor} if state.cursor else {})
+        monkeypatch.setattr(extractor, '_load_messages', lambda _owner, _sid, _workspace=None: state.messages)
+        monkeypatch.setattr(store, 'get_cursors',
+                            _deployment_only(lambda _table, ids: {ids[0]: state.cursor} if state.cursor else {}))
         monkeypatch.setattr(store, 'save_cursor', state.save)
-        monkeypatch.setattr(extractor, 'is_restricted', lambda _owner: False)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda _owner, **_where: False)
         return state
 
     @pytest.mark.parametrize('message', [
@@ -474,46 +475,45 @@ class TestProcessSession:
     ])
     def test_a_message_without_both_ids_is_logged_and_skipped(self, session, message):
         with patch.object(logger, 'warning') as warning:
-            extractor.process_session(message, NOW)
+            extractor.process_session(message, NOW, workspace=None)
         warning.assert_called_once_with('Session message without ids; skipping')
         session.save.assert_not_called()
         session.seams.model.assert_not_called()
 
     def test_a_missing_session_is_marked_on_its_cursor_without_a_model_call(self, session):
         session.messages = None
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         session.save.assert_called_once_with(
-            session.seams.memory, 'conv1', {'owner_sub': OWNER, 'missing': True, 'extracted_at': NOW_ISO}, now=NOW)
+            session.seams.memory, 'conv1', {'owner_sub': OWNER, 'missing': True, 'extracted_at': NOW_ISO}, now=NOW, workspace=None)
         session.seams.model.assert_not_called()
 
     def test_the_whole_thread_is_read_when_there_is_no_cursor(self, session, captured):
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         captured.assert_called_once_with('USER: "first"\n\nASSISTANT: "second"', extractor.ExtractionSource(
             block='transcript', source_kind='extracted',
             source={'type': 'session', 'ref': 'conv1', 'at': NOW_ISO},
-            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=True, restricted=False,
-        ), NOW)
+            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=True, restricted=False, workspace=None), NOW)
         session.save.assert_called_once_with(session.seams.memory, 'conv1', {
             'owner_sub': OWNER, 'extracted_count': 2, 'extracted_at': NOW_ISO,
             'last_outcome': {'created': 0, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 0},
-        }, now=NOW)
+        }, now=NOW, workspace=None)
 
     @pytest.mark.usefixtures('session')
     def test_the_owners_restriction_decides_the_origin(self, captured, monkeypatch):
         asked: list[str] = []
-        monkeypatch.setattr(extractor, 'is_restricted', lambda owner: asked.append(owner) or True)
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda owner, **_where: asked.append(owner) or True)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         assert asked == [OWNER]
         assert captured.call_args.args[1].restricted is True
 
     def test_a_tier_fallback_is_written_next_to_the_outcome(self, session, captured):
         captured.return_value = (store.WriteOutcome(created=2, dropped=1), _reply('{}', 'default', True))
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         session.save.assert_called_once_with(session.seams.memory, 'conv1', {
             'owner_sub': OWNER, 'extracted_count': 2, 'extracted_at': NOW_ISO,
             'last_outcome': {'created': 2, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 1},
             'resolved_tier': 'default', 'flex_fallback': True,
-        }, now=NOW)
+        }, now=NOW, workspace=None)
 
     @pytest.mark.parametrize(('done', 'body'), [
         (0, 'USER: "first"\n\nASSISTANT: "second"\n\nUSER: "third"'),
@@ -524,7 +524,7 @@ class TestProcessSession:
     def test_only_messages_past_the_cursor_are_read(self, session, captured, done, body):
         session.messages = [*TWO_TURNS, {'role': 'user', 'content': 'third'}]
         session.cursor = {'extracted_count': done}
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         assert captured.call_args.args[0] == body
         assert session.save.call_args.args[2]['extracted_count'] == 3
 
@@ -532,14 +532,14 @@ class TestProcessSession:
     def test_a_cursor_at_the_end_or_only_assistant_turns_mean_no_model_call(self, session, captured, done):
         session.messages = [*TWO_TURNS, {'role': 'assistant', 'content': 'third'}]
         session.cursor = {'extracted_count': done}
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         captured.assert_not_called()
         session.save.assert_called_once_with(session.seams.memory, 'conv1', {
-            'owner_sub': OWNER, 'extracted_count': 3, 'extracted_at': NOW_ISO}, now=NOW)
+            'owner_sub': OWNER, 'extracted_count': 3, 'extracted_at': NOW_ISO}, now=NOW, workspace=None)
 
     def test_a_cursor_without_a_count_reads_from_the_start(self, session, captured):
         session.cursor = {'owner_sub': OWNER}
-        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW)
+        extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         assert captured.call_args.args[0] == 'USER: "first"\n\nASSISTANT: "second"'
 
 
@@ -551,7 +551,7 @@ class TestADirectTextSourceGetsItsOrigin:
     @pytest.fixture
     def restricted_for(self, monkeypatch) -> list[str]:
         asked: list[str] = []
-        monkeypatch.setattr(extractor, 'is_restricted', lambda owner: asked.append(owner) or False)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda owner, **_where: asked.append(owner) or False)
         return asked
 
     @pytest.mark.parametrize('message', [
@@ -561,35 +561,32 @@ class TestADirectTextSourceGetsItsOrigin:
     ])
     def test_without_a_ref_and_text_it_is_logged_and_skipped(self, captured, restricted_for, message):
         with patch.object(logger, 'warning') as warning:
-            extractor.process_text_source(message, NOW)
+            extractor.process_text_source(message, NOW, workspace=None)
         warning.assert_called_once_with('Text-source message without ref or text; skipping')
         captured.assert_not_called()
         assert restricted_for == []
 
     def test_a_project_chat_with_an_owner_may_write_personal_memory(self, captured, restricted_for):
-        extractor.process_text_source({'kind': 'project_chat', 'ref': 'proj_1', 'text': 'chat', 'owner_sub': OWNER}, NOW)
+        extractor.process_text_source({'kind': 'project_chat', 'ref': 'proj_1', 'text': 'chat', 'owner_sub': OWNER}, NOW, workspace=None)
         captured.assert_called_once_with('chat', extractor.ExtractionSource(
             block='transcript', source_kind='extracted', source={'type': 'session', 'ref': 'proj_1', 'at': NOW_ISO},
-            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=True, restricted=False,
-        ), NOW)
+            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=True, restricted=False, workspace=None), NOW)
         assert restricted_for == [OWNER]
 
     def test_an_agent_run_with_an_owner_never_writes_personal_memory(self, captured, restricted_for):
         extractor.process_text_source({'kind': 'agent_run', 'ref': 'ar_1', 'text': 'run', 'owner_sub': OWNER,
-                                       'agent_id': 'ag_1'}, NOW)
+                                       'agent_id': 'ag_1'}, NOW, workspace=None)
         captured.assert_called_once_with('run', extractor.ExtractionSource(
             block='transcript', source_kind='agent', source={'type': 'agent_run', 'ref': 'ar_1', 'at': NOW_ISO},
-            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=False, restricted=False,
-        ), NOW)
+            supporter=store.supporter_hash(OWNER), owner_sub=OWNER, allow_personal=False, restricted=False, workspace=None), NOW)
         assert restricted_for == [OWNER]
 
     def test_without_an_owner_the_agent_is_the_supporter_and_the_source_is_restricted(self, captured, restricted_for):
         extractor.process_text_source({'kind': 'agent_run', 'ref': 'ar_1', 'text': 'run', 'agent_id': 'ag_1',
-                                       'owner_sub': 5}, NOW)
+                                       'owner_sub': 5}, NOW, workspace=None)
         assert captured.call_args.args[1] == extractor.ExtractionSource(
             block='transcript', source_kind='agent', source={'type': 'agent_run', 'ref': 'ar_1', 'at': NOW_ISO},
-            supporter=store.supporter_hash('agent:ag_1'), owner_sub=None, allow_personal=False, restricted=True,
-        )
+            supporter=store.supporter_hash('agent:ag_1'), owner_sub=None, allow_personal=False, restricted=True, workspace=None)
         assert restricted_for == []
 
     @pytest.mark.parametrize('agent_id', [None, 7, ''])
@@ -597,15 +594,15 @@ class TestADirectTextSourceGetsItsOrigin:
         message = {'kind': 'project_chat', 'ref': 'proj_1', 'text': 'chat'}
         if agent_id is not None:
             message['agent_id'] = agent_id
-        extractor.process_text_source(message, NOW)
+        extractor.process_text_source(message, NOW, workspace=None)
         origin = captured.call_args.args[1]
         assert (origin.supporter, origin.owner_sub, origin.allow_personal, origin.restricted) == (
             store.supporter_hash('project_chat:proj_1'), None, False, True)
 
     def test_the_text_keeps_exactly_its_last_forty_thousand_characters(self, captured):
-        extractor.process_text_source({'kind': 'agent_run', 'ref': 'r', 'text': 'HEAD' + 'x' * 40_000}, NOW)
+        extractor.process_text_source({'kind': 'agent_run', 'ref': 'r', 'text': 'HEAD' + 'x' * 40_000}, NOW, workspace=None)
         assert captured.call_args.args[0] == 'x' * 40_000
-        extractor.process_text_source({'kind': 'agent_run', 'ref': 'r', 'text': 'y' * 40_000}, NOW)
+        extractor.process_text_source({'kind': 'agent_run', 'ref': 'r', 'text': 'y' * 40_000}, NOW, workspace=None)
         assert captured.call_args.args[0] == 'y' * 40_000
 
 
@@ -614,9 +611,6 @@ class TestADirectTextSourceGetsItsOrigin:
 # ============================================
 
 class TestImportStorage:
-    def test_the_object_key_is_under_the_imports_prefix(self):
-        assert extractor.import_object_key('imp_abc') == 'memory-imports/imp_abc.json'
-
     def _s3(self, monkeypatch, body: bytes) -> MagicMock:
         s3 = MagicMock()
         s3.get_object.return_value = {'Body': MagicMock(read=MagicMock(return_value=body))}
@@ -626,13 +620,13 @@ class TestImportStorage:
 
     def test_the_content_is_read_from_the_raw_bucket(self, monkeypatch):
         s3 = self._s3(monkeypatch, b'{"content": "pasted page"}')
-        assert extractor._read_import_content('imp_abc') == 'pasted page'
+        assert extractor._read_import_content('imp_abc', None) == 'pasted page'
         s3.get_object.assert_called_once_with(Bucket='raw-bucket', Key='memory-imports/imp_abc.json')
 
     @pytest.mark.parametrize('body', [b'[]', b'{}', b'{"content": 7}', b'"text"'])
     def test_anything_but_a_content_string_is_empty(self, monkeypatch, body):
         self._s3(monkeypatch, body)
-        assert extractor._read_import_content('imp_abc') == ''
+        assert extractor._read_import_content('imp_abc', None) == ''
 
 
 class TestEnqueueNeedsTheQueue:
@@ -662,16 +656,16 @@ class TestProcessImport:
             chunks=['A' * 12_000, 'B' * 12_000, 'C' * 300], counts=MagicMock(), enqueue=MagicMock(),
             reads=[], seams=seams, captured=captured,
         )
-        monkeypatch.setattr(store, 'get_import', lambda _table, _import_id: state.record)
+        monkeypatch.setattr(store, 'get_import', _deployment_only(lambda _table, _import_id: state.record))
         monkeypatch.setattr(store, 'add_import_counts', state.counts)
         monkeypatch.setattr(extractor, '_enqueue', state.enqueue)
         monkeypatch.setattr(extractor, '_read_import_content',
-                            lambda import_id: state.reads.append(import_id) or '\n\n'.join(state.chunks))
+                            lambda import_id, _workspace=None: state.reads.append(import_id) or '\n\n'.join(state.chunks))
         return state
 
     @staticmethod
     def _run(import_id='imp_1', **message):
-        extractor.process_import({'import_id': import_id, **message}, NOW)
+        extractor.process_import({'import_id': import_id, **message}, NOW, workspace=None)
 
     @pytest.mark.parametrize('message', [
         {'chunk': -1}, {'chunk': True}, {'chunk': 1.0}, {'chunk': '0'}, {'chunk': None},
@@ -707,7 +701,7 @@ class TestProcessImport:
         self._run(chunk=3)
         assert imp.reads == ['imp_1']
         imp.counts.assert_called_once_with(imp.seams.memory, 'imp_1', {}, {'status': 'completed', 'chunks_total': 3},
-                                           now=NOW)
+                                           now=NOW, workspace=None)
         imp.captured.assert_not_called()
         imp.enqueue.assert_not_called()
 
@@ -716,12 +710,11 @@ class TestProcessImport:
         self._run()
         imp.captured.assert_called_once_with('A' * 12_000, extractor.ExtractionSource(
             block='document', source_kind='import', source={'type': 'import', 'ref': 'imp_1', 'at': NOW_ISO},
-            supporter='h-rev', owner_sub=None, allow_personal=False, restricted=False,
-        ), NOW)
+            supporter='h-rev', owner_sub=None, allow_personal=False, restricted=False, workspace=None), NOW)
         imp.counts.assert_called_once_with(
             imp.seams.memory, 'imp_1', {'created': 1, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 0},
             {'status': 'processing', 'chunks_total': 3, 'chunks_done': 1, 'resolved_tier': 'flex', 'flex_fallback': False},
-            now=NOW)
+            now=NOW, workspace=None)
         imp.enqueue.assert_called_once_with({'kind': 'import', 'import_id': 'imp_1', 'chunk': 1})
 
     def test_the_last_chunk_completes_and_enqueues_nothing(self, imp):
@@ -730,7 +723,7 @@ class TestProcessImport:
         assert imp.captured.call_args.args[0] == 'C' * 300
         imp.counts.assert_called_once_with(
             imp.seams.memory, 'imp_1', {'created': 0, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 0},
-            {'status': 'completed', 'chunks_total': 3, 'chunks_done': 3}, now=NOW)
+            {'status': 'completed', 'chunks_total': 3, 'chunks_done': 3}, now=NOW, workspace=None)
         imp.enqueue.assert_not_called()
 
     def test_a_middle_chunk_is_read_with_an_equal_cursor_and_enqueues_the_next(self, imp):
@@ -752,13 +745,19 @@ class TestProcessImport:
 # ============================================
 
 class TestRecordHandlerRoutesByKind:
-    def test_the_route_table(self):
-        assert {
-            'session': extractor.process_session,
-            'project_chat': extractor.process_text_source,
-            'agent_run': extractor.process_text_source,
-            'import': extractor.process_import,
-        } == extractor._ROUTES
+    @pytest.mark.parametrize(('kind', 'processor'), [
+        ('session', 'process_session'), ('project_chat', 'process_text_source'),
+        ('agent_run', 'process_text_source'), ('import', 'process_import'),
+    ])
+    def test_the_route_table(self, monkeypatch, kind, processor):
+        """Each kind reaches its processor with the message and the message's workspace by name (S1c-b: the table's
+        entries are lambdas, so the guard sees every store call name its scope)."""
+        called = MagicMock()
+        monkeypatch.setattr(extractor, processor, called)
+        workspace = object()
+        extractor._ROUTES[kind]({'kind': kind}, NOW, workspace)
+        called.assert_called_once_with({'kind': kind}, NOW, workspace=workspace)
+        assert set(extractor._ROUTES) == {'session', 'project_chat', 'agent_run', 'import'}
 
     @staticmethod
     def _record(body: str) -> MagicMock:
@@ -789,7 +788,7 @@ class TestRecordHandlerRoutesByKind:
             extractor.record_handler(self._record('{"kind": "session", "session_id": "c"}'))
         warning.assert_not_called()
         [(args, kwargs)] = route.call_args_list
-        assert (args[0], kwargs) == ({'kind': 'session', 'session_id': 'c'}, {})
+        assert (args[0], args[2], kwargs) == ({'kind': 'session', 'session_id': 'c'}, None, {})
         assert before <= args[1] <= datetime.now(UTC)
         assert args[1].tzinfo is UTC
 
@@ -849,7 +848,7 @@ class TestCategoryLabelsAndIds:
     CATEGORIES = ({'name': 'software_firmware', 'description': 'Software & Firmware'},)
 
     def test_the_prompt_lists_the_configured_categories_and_their_ids_are_kept(self, seams, monkeypatch):
-        monkeypatch.setattr(extractor, 'categories_config', lambda: self.CATEGORIES)
+        monkeypatch.setattr(extractor, 'categories_config', lambda **_kw: self.CATEGORIES)
         seams.model.return_value = _reply(model_reply([{**COMPANY_ENTRY, 'categories': ['Software & Firmware']}]))
         extractor.extract_and_write('USER: hi', _origin(), NOW)
         prompt = seams.model.call_args.args[0]
@@ -861,7 +860,7 @@ class TestCategoryLabelsAndIds:
         assert 'never by their ids' in extractor.EXTRACTION_SYSTEM_PROMPT
 
     def test_a_statement_naming_a_category_is_tagged_with_it_even_untagged(self, seams, monkeypatch):
-        monkeypatch.setattr(extractor, 'categories_config', lambda: self.CATEGORIES)
+        monkeypatch.setattr(extractor, 'categories_config', lambda **_kw: self.CATEGORIES)
         entry = {**COMPANY_ENTRY, 'statement': 'Software/Firmware crashes are the second biggest problem'}
         seams.model.return_value = _reply(model_reply([entry]))
         extractor.extract_and_write('USER: hi', _origin(), NOW)
@@ -869,5 +868,17 @@ class TestCategoryLabelsAndIds:
         assert args[1][0].categories == ['software_firmware']
 
     def test_a_malformed_config_reads_as_none(self, monkeypatch):
-        monkeypatch.setattr(extractor, 'get_raw_categories_config', lambda _table: 'junk')
-        assert extractor.categories_config() == ()
+        monkeypatch.setattr(extractor, 'get_raw_categories_config', lambda _table, **_scope: 'junk')
+        assert extractor.categories_config(workspace=None) == ()
+
+    def test_a_workspace_session_is_tagged_with_that_workspaces_categories(self, seams, monkeypatch):
+        """D8: the categories of the workspace the memories are learned in, never the deployment's."""
+        from shared.ws_repo import WorkspaceScope
+
+        asked: list[object] = []
+        monkeypatch.setattr(extractor, 'categories_config', lambda workspace=None: asked.append(workspace) or ())
+        seams.model.return_value = _reply(model_reply([]))
+        workspace = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        extractor.extract_and_write('USER: hi', _origin(workspace=workspace), NOW)
+        extractor.extract_and_write('USER: hi', _origin(), NOW)
+        assert asked == [workspace, None]

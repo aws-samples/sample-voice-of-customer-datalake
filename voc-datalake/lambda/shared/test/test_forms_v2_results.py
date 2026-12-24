@@ -178,7 +178,7 @@ def test_a_row_is_scored_against_its_own_revisions_question():
     score = _question(tally_results(nps, rows, revisions={1: RATED}), 'q_score')
     assert (score['answered'], score['histogram']['5'], score['earlier_version'], score['not_shown']) == (2, 0, 1, 0)
     assert score['nps'] == {'score': 100.0, 'promoters': 2, 'passives': 0, 'detractors': 0}
-    # Without its snapshot the row is read on the current question.
+    # Without its snapshot the row is read on the current question, as before 7.58.00.
     assert _question(tally_results(nps, rows), 'q_score')['histogram']['5'] == 1
 
 

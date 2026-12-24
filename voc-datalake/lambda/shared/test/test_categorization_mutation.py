@@ -37,6 +37,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
 from shared import categorization
 from shared.categorization import (
@@ -55,6 +56,7 @@ from shared.categorization import (
     translate_text,
 )
 from shared.converse import ConverseResult
+from shared.model_pick import NoModelAvailable
 
 CONFIG = [
     {'name': 'shipping', 'description': 'Shipping issues',
@@ -93,6 +95,20 @@ CONFIGURED_INSTRUCTION = (
 def model() -> Iterator[MagicMock]:
     with patch('shared.categorization.get_active_model_id', return_value='test-model') as mocked:
         yield mocked
+
+
+@pytest.fixture(autouse=True)
+def settings_read(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    """model_config's DynamoDB resource, recorded: no test here reaches a real client (a second model
+    resolution once read the settings from these tests, with no table, and reached AWS). The table is named and the
+    settings cache empty, so any settings read reaches the stand-in."""
+    from shared import model_config
+    monkeypatch.setenv('AGGREGATES_TABLE', 'test-aggregates')
+    monkeypatch.setattr(model_config, '_LAST_CHECK', {})
+    model_config.clear_model_cache()
+    with patch('shared.model_config.get_dynamodb_resource') as resource:
+        yield resource
+    model_config.clear_model_cache()
 
 
 @pytest.fixture
@@ -311,7 +327,7 @@ class TestEnrichmentCall:
         assert kwargs == {
             'system_prompt': SYSTEM_PROMPT, 'max_tokens': 2848, 'temperature': 0.1,
             'model_id': 'test-model', 'max_retries': 5, 'raise_on_throttle': True, 'max_continuations': 0,
-            'step_name': 'feedback_enrichment',
+            'step_name': 'feedback_enrichment', 'surface': 'enrichment',
         }
         assert prompt.startswith(
             'Analyze this feedback and return JSON:\n\n'
@@ -320,6 +336,14 @@ class TestEnrichmentCall:
             'INSTR\n\n'
             'Return ONLY this JSON structure:\n{"category":"<one of the categories above>"'
         )
+
+    def test_enrichment_reads_no_model_settings_of_its_own(self, settings_read: MagicMock):
+        converse_fn = MagicMock(return_value=ConverseResult(text='{}', model_id='test-model',
+                                                            requested_model_id='test-model'))
+
+        invoke_enrichment_llm({'text': 'x'}, 'I', converse_fn=converse_fn)
+
+        assert settings_read.call_count == 0  # (the model is resolved once, get_active_model_id; converse names the rest)
 
     def test_raise_on_throttle_is_forwarded(self):
         converse_fn = MagicMock(return_value='{}')
@@ -399,6 +423,28 @@ class TestEnrichmentCall:
         logger.exception.assert_called_once_with(
             'Failed to parse Bedrock response: Expecting value: line 1 column 1 (char 0)')
 
+    def test_a_refusal_by_the_model_check_propagates_as_a_throttle_does(self):
+        # (the processor's walk never raises one; the reprocess worker ends partial there, its cursor kept)
+        try:
+            result = invoke_enrichment_llm({'text': 'x'}, 'I', converse_fn=MagicMock(side_effect=NoModelAvailable))
+        except NoModelAvailable:
+            result = 'refused'
+        assert result == 'refused'
+
+    def test_bedrocks_own_refusal_of_a_call_is_a_failed_call(self):
+        # (the processor's data path walks every model, so Bedrock's refusal is what it meets: a failed call)
+        denied = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no access'}}, 'Converse')
+        result = invoke_enrichment_llm({'text': 'x'}, 'I', converse_fn=MagicMock(side_effect=denied))
+        assert (result['insights'], 'AccessDeniedException' in result['metadata']['error']) == ({}, True)
+
+    def test_a_refusal_is_never_logged_as_an_unexpected_bedrock_error(self, logger: MagicMock):
+        try:
+            invoke_enrichment_llm({'text': 'x'}, 'I', converse_fn=MagicMock(side_effect=NoModelAvailable))
+            outcome = 'answered'
+        except NoModelAvailable:
+            outcome = 'refused'
+        assert (outcome, logger.error.call_count) == ('refused', 0)  # (no traceback for a refusal: D1)
+
     def test_an_unexpected_error_is_logged_with_its_traceback(self, logger: MagicMock):
         result = invoke_enrichment_llm(
             {'text': 'x'}, 'I', converse_fn=MagicMock(side_effect=RuntimeError('boom')))
@@ -432,6 +478,7 @@ class TestClassifyCall:
             max_tokens=2248,  # the 200-token answer + 2048 thinking headroom
             temperature=0.1,
             model_id='test-model',
+            surface='enrichment',
             max_retries=5,
             raise_on_throttle=True,
             max_continuations=0,

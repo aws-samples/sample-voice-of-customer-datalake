@@ -31,11 +31,17 @@ def _config_version(table) -> int:
     return int((table.get_item(Key=CONFIG_VERSION_KEY).get('Item') or {}).get('v', 0))
 
 
-@pytest.mark.parametrize(('path', 'body'), [
-    ('/settings/brand', {'brand_name': 'Acme'}),
+#: A save of each settings kind a workspace keeps too (categories, dimensions, source profiles): (path, body).
+KIND_SAVES = (
     ('/settings/categories', {'categories': [{'name': 'delivery', 'description': 'Parcels'}]}),
     ('/settings/dimensions', {'dimensions': []}),
     ('/settings/sources', {'sources': []}),
+)
+
+
+@pytest.mark.parametrize(('path', 'body'), [
+    ('/settings/brand', {'brand_name': 'Acme'}),
+    *KIND_SAVES,
     ('/settings/model', {'model_id': None}),
 ])
 def test_an_admin_save_bumps_once(aggregates, api_gateway_event, lambda_context, path, body):

@@ -134,7 +134,7 @@ class TestDeletingCloses:
     def test_a_failed_close_never_fails_the_delete_it_rides_on(self):
         table = MagicMock()
         table.get_item.side_effect = ClientError({'Error': {'Code': 'ThrottlingException'}}, 'GetItem')
-        assert voting_session_close.close_row_sessions(table, [ROW_ID]) == 0
+        assert voting_session_close.close_row_sessions(table, [ROW_ID], workspace=None) == 0
 
     def test_an_already_closed_vote_is_left_as_it_is(self, tables):
         aggregates, _ = tables
@@ -142,5 +142,5 @@ class TestDeletingCloses:
                                UpdateExpression='SET #s = :c, closed_at = :t',
                                ExpressionAttributeNames={'#s': 'status'},
                                ExpressionAttributeValues={':c': 'closed', ':t': 'earlier'})
-        assert voting_session_close.close_row_sessions(aggregates, [ROW_ID]) == 0
+        assert voting_session_close.close_row_sessions(aggregates, [ROW_ID], workspace=None) == 0
         assert _session(tables)['closed_at'] == 'earlier'

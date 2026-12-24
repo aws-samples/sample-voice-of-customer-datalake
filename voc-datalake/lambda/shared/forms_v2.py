@@ -22,6 +22,9 @@ from urllib.parse import urlsplit
 
 from shared import form_theme, forms_recall
 from shared.dynamo_values import plain  # fv2.plain: DynamoDB's Decimals back into ints and floats, at any depth
+
+# _v1_text(item, field): a version 1 text as the version 1 widget rendered it, trimmed; '' when absent or not a string.
+from shared.dynamo_values import trimmed_text as _v1_text
 from shared.exceptions import ConflictError, ValidationError
 
 __all__ = [
@@ -31,6 +34,7 @@ __all__ = [
     'SCHEMA_VERSION',
     'answer_shape',
     'definition_of',
+    'imported_of',
     'is_v2',
     'language_assumed',
     'migrate_v1',
@@ -39,10 +43,13 @@ __all__ = [
     'question_bounds',
     'reshaped_questions',
     'revision_of',
+    'template_of',
     'test_settings_of',
     'validate_definition',
+    'validate_imported',
     'validate_placeholders',
     'validate_publishable',
+    'validate_template',
     'validate_test_settings',
 ]
 
@@ -52,7 +59,7 @@ FORM_LOCALES: Final = ('en', 'es', 'fr', 'de', 'pt', 'ja', 'zh', 'ko', 'pl')
 DEFAULT_LOCALE: Final = 'en'
 #: What a response is validated against: a change to any of them is a new revision.
 DEFINITION_FIELDS: Final = ('language', 'languages', 'welcome', 'questions', 'hidden_fields', 'endings')
-#: A version 1 form's own fields (``text_question`` and ``language`` included), removed when it is written back.
+#: A version 1 form's own fields (``text_question`` and ``language`` since 7.54.00), removed when it is written back.
 V1_FIELDS: Final = ('title', 'description', 'question', 'placeholder', 'rating_enabled', 'rating_type', 'rating_max',
                     'submit_button_text', 'success_message', 'collect_email', 'collect_name', 'text_question')
 
@@ -87,12 +94,21 @@ RULE_TEXT_CHARS: Final = 200
 QUESTION_ID: Final = re.compile(r'q_[a-z0-9_]{1,40}')
 OPTION_CODE: Final = re.compile(r'[a-z0-9_]{1,40}')
 HIDDEN_ID: Final = re.compile(r'[a-z][a-z0-9_]{0,39}')
+#: A hidden field's name as a query parameter, a ``group_by`` and a stored view's filter: ``hidden.<id>``.
+HIDDEN_PREFIX: Final = 'hidden.'
 ENDING_ID: Final = re.compile(r'end_[a-z0-9_]{1,40}')
+#: A template's id (7.63.00: the app's templates, ``workshop``, ``nps``…) and the highest version a form may name.
+TEMPLATE_ID: Final = re.compile(r'[a-z][a-z0-9_]{0,39}')
+MAX_TEMPLATE_VERSION: Final = 1000
+#: An imported form's provenance (7.67.00, the import wizard): the tool its export came from, when, and the file.
+MAX_IMPORTED_FROM_CHARS: Final = 80
+MAX_IMPORTED_FILENAME_CHARS: Final = 255
+_IMPORTED_AT: Final = re.compile(r'\d{4}-\d{2}-\d{2}(T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})?)?')
 #: Names no hidden field may take: in the widget's script objects they are the object's own machinery (its
-#: prototype), so the widget never fills them. A form stored with one before this check reads as it is; only a save of
+#: prototype), so the widget never fills them. A form stored before 7.58.00 with one reads as it is; only a save of
 #: its definition refuses it.
 RESERVED_HIDDEN_IDS: Final = frozenset({'__proto__', 'constructor', 'prototype'})
-#: Nor may a matrix's row or column code: its answer is an object keyed by row code.
+#: Nor may a matrix's row or column code (7.61.00): its answer is an object keyed by row code.
 RESERVED_MATRIX_CODES: Final = RESERVED_HIDDEN_IDS
 
 #: Reserved choice codes: the "Other" answer and the exclusive "None of these" (multi only), each reserved only
@@ -110,7 +126,7 @@ CES: Final = 'ces'
 STATEMENT: Final = 'statement'
 CONSENT: Final = 'consent'
 CONTACT: Final = 'contact_info'
-#: Several rows rated on one scale, one choice per row: ``{rows: {<row code>: <column code>}}``.
+#: Several rows rated on one scale, one choice per row (7.61.00): ``{rows: {<row code>: <column code>}}``.
 MATRIX: Final = 'matrix'
 QUESTION_TYPES: Final = (OPEN_TEXT, SINGLE, MULTI, RATING, NPS, CSAT, CES, STATEMENT, CONSENT, CONTACT, MATRIX)
 SELECT_TYPES: Final = frozenset({SINGLE, MULTI})
@@ -186,7 +202,7 @@ V1_CONTACT_ID: Final = 'q_contact'
 V1_ENDING_ID: Final = 'end_thanks'
 _V1_SCALES: Final = {'stars': 'star', 'emoji': 'smiley', 'numeric': 'number'}
 
-#: A version 1 form's defaults (the pre-7.04 DEFAULT_FORM_CONFIG), which a v1 create body and the migration fill in.
+#: A version 1 form's defaults (the pre-7.55 DEFAULT_FORM_CONFIG), which a v1 create body and the migration fill in.
 V1_DEFAULTS: Final[Mapping[str, Any]] = {
     'title': 'Share Your Feedback',
     'description': 'We value your opinion.',
@@ -210,6 +226,23 @@ def is_v2(item: Mapping[str, Any]) -> bool:
     return plain(item.get('schema_version')) == SCHEMA_VERSION
 
 
+#: A form revision's snapshot row, ``FORMREV#{form_id}#{n:06d}`` beside the form's own row in its forms partition.
+REVISION_PREFIX: Final = 'FORMREV#'
+#: The one 409 of a form save that lost the race with another (the revision or the save counter it read moved).
+CHANGED_MEANWHILE: Final = 'The form was changed by someone else: reload it, then save again'
+
+
+def write_count(item: Mapping[str, Any]) -> int:
+    """The form row's save counter (0 for a row written before 7.58.00, which has none)."""
+    value = plain(item.get('write_count'))
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def canonical(definition: Mapping[str, Any]) -> str:
+    """A definition as one comparable text: its keys sorted, DynamoDB's numbers as JSON's."""
+    return json.dumps(plain(dict(definition)), sort_keys=True, ensure_ascii=False, default=str)
+
+
 def revision_of(item: Mapping[str, Any]) -> int:
     """The form's current revision: its stored one, 1 for a version 1 form (served migrated as its first)."""
     revision = plain(item.get('revision'))
@@ -224,8 +257,61 @@ def definition_of(item: Mapping[str, Any], default_locale: str = DEFAULT_LOCALE)
     return migrate_v1(item, default_locale)
 
 
+def validate_template(value: object) -> dict[str, Any]:
+    """A create's ``template`` (7.63.00): ``{id, version}``, the app template the form was made from, so Compare can
+    match the forms made from one template (their question ids are the template's). A 400 naming the field otherwise."""
+    source = _object(value, 'template')
+    _closed(source, {'id', 'version'}, 'template')
+    template_id = source.get('id')
+    if not isinstance(template_id, str) or not TEMPLATE_ID.fullmatch(template_id):
+        raise _fail('template.id must be a template id (lower-case letters, digits and _, at most 40)')
+    return {'id': template_id, 'version': _int(source.get('version', 1), 'template.version', 1, MAX_TEMPLATE_VERSION)}
+
+
+def _imported_text(source: Mapping[str, Any], key: str, limit: int, *, required: bool) -> str:
+    value = source.get(key, '')
+    if not isinstance(value, str) or len(value.strip()) > limit or any(ord(ch) < 32 for ch in value):
+        raise _fail(f'imported.{key} must be a text of at most {limit} characters')
+    if required and not value.strip():
+        raise _fail(f'imported.{key} is required')
+    return value.strip()
+
+
+def validate_imported(value: object) -> dict[str, str]:
+    """A create's ``imported`` (7.67.00): ``{from, at, filename}``, the survey export the form was made from (the
+    import wizard, docs/import-wizard.md). Such a form is Off for good and has no public link: its responses are the
+    export's rows. ``from``: the tool, ``at``: when it was imported (an ISO 8601 date or time), ``filename``: the
+    file's name without any folder. A 400 naming the field otherwise."""
+    source = _object(value, 'imported')
+    _closed(source, {'from', 'at', 'filename'}, 'imported')
+    at = source.get('at')
+    if not isinstance(at, str) or not _IMPORTED_AT.fullmatch(at):
+        raise _fail('imported.at must be an ISO 8601 date or time')
+    filename = _imported_text(source, 'filename', MAX_IMPORTED_FILENAME_CHARS, required=True)
+    return {'from': _imported_text(source, 'from', MAX_IMPORTED_FROM_CHARS, required=False) or 'file', 'at': at,
+            'filename': re.split(r'[/\\]', filename)[-1] or filename}
+
+
+def imported_of(item: Mapping[str, Any]) -> dict[str, str] | None:
+    """The provenance of an imported form (``{from, at, filename}``), None for every other form."""
+    stored = plain(item.get('imported'))
+    if not isinstance(stored, Mapping) or not isinstance(stored.get('filename'), str):
+        return None
+    return {key: str(stored.get(key) or '') for key in ('from', 'at', 'filename')}
+
+
+def template_of(item: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The template a stored form was made from (``{id, version}``), None for a form that names none (every form saved
+    before 7.63.00, and a form made blank or by the AI)."""
+    stored = plain(item.get('template'))
+    if not isinstance(stored, Mapping) or not isinstance(stored.get('id'), str):
+        return None
+    version = stored.get('version')
+    return {'id': stored['id'], 'version': version if isinstance(version, int) and not isinstance(version, bool) else 1}
+
+
 def language_assumed(item: Mapping[str, Any]) -> bool:
-    """A version 1 form whose language is empty or not one of the nine (the version 1 widget let the browser pick): its migration
+    """A version 1 form whose language is empty or not one of the nine (7.54.00 let the browser pick): its migration
     assumed the deployment's language, for the author to confirm on the next save."""
     return not is_v2(item) and item.get('language') not in FORM_LOCALES
 
@@ -253,12 +339,6 @@ def _v1_language(item: Mapping[str, Any], default_locale: str) -> str:
     if language in FORM_LOCALES:
         return str(language)
     return default_locale if default_locale in FORM_LOCALES else DEFAULT_LOCALE
-
-
-def _v1_text(item: Mapping[str, Any], field: str) -> str:
-    """A version 1 text as the version 1 widget rendered it: '' when absent or not a string."""
-    value = item.get(field)
-    return value.strip() if isinstance(value, str) else ''
 
 
 def _i18n(locale: str, text: str) -> dict[str, str]:
@@ -319,7 +399,7 @@ def migrate_v1(item: Mapping[str, Any], default_locale: str = DEFAULT_LOCALE) ->
     """A version 1 form's definition as version 2 (docs/feedback-forms.md, "Migration from version 1").
 
     ``rating_enabled`` becomes a rating question headed by ``question``; the text step an ``open_text`` with
-    ``long: true`` headed by ``text_question`` when the rating is on and by ``question`` when it
+    ``long: true`` headed, as 7.54.00 renders it, by ``text_question`` when the rating is on and by ``question`` when it
     is off (``text_question`` is then ignored), else the localized "Tell us more", keeping its placeholder;
     ``collect_name`` / ``collect_email`` a ``contact_info``; ``success_message`` the first ending; ``title`` /
     ``description`` the welcome screen. ``submit_button_text`` is not carried over (the version 1 widget never showed
@@ -631,7 +711,7 @@ def _matrix_entries(source: Mapping[str, Any], key: str, where: str, loc: _Local
 
 
 def _matrix(source: Mapping[str, Any], where: str, loc: _Locales) -> dict[str, Any]:
-    """A matrix: 1-20 rows, 2-10 columns, ``shuffle_rows``, ``display``, and ``min_rows`` on an optional
+    """A matrix (7.61.00): 1-20 rows, 2-10 columns, ``shuffle_rows``, ``display``, and ``min_rows`` on an optional
     one only (a required matrix asks for every row)."""
     rows = _matrix_entries(source, 'rows', where, loc, (1, MAX_MATRIX_ROWS))
     out: dict[str, Any] = {
@@ -857,7 +937,7 @@ def validate_definition(definition: Mapping[str, Any], *, retired: Sequence[str]
     out = {'language': loc.primary, 'languages': list(loc.languages), 'welcome': _welcome(definition.get('welcome'), loc),
            'questions': questions, 'hidden_fields': _hidden_fields(definition.get('hidden_fields')),
            'endings': endings}
-    # A recall that cannot be filled is no refusal of a save: a draft keeps it while it is fixed, and the 409
+    # (7.63.00) A recall that cannot be filled is no refusal of a save: a draft keeps it while it is fixed, and the 409
     # ``unresolved_placeholder`` when the form would go live (``validate_placeholders``) is the one rule.
     if len(json.dumps(out, ensure_ascii=False).encode()) > MAX_DEFINITION_BYTES:
         raise _fail(f'the form definition must be at most {MAX_DEFINITION_BYTES // 1000} KB')
@@ -887,16 +967,18 @@ def retired_ids(previous: Mapping[str, Any], current: Mapping[str, Any], already
 # id retires for good, ``retired_ids``; the answers stay in Results under the removed question or option).
 
 #: ``removes`` on a save: what the save takes away from an answered form, on purpose (``rows`` and ``columns``: a
-#: matrix's, since 7.08.00, ``{question_id: [codes]}`` like ``options``).
+#: matrix's, since 7.61.00, ``{question_id: [codes]}`` like ``options``).
 _REMOVES_KEYS = frozenset({'questions', 'options', 'rows', 'columns'})
 #: The per-question code lists of ``removes``, and each one's limit.
 _REMOVED_CODES: Final = (('options', MAX_OPTIONS), ('rows', MAX_MATRIX_ROWS), ('columns', MAX_MATRIX_COLUMNS))
 
 
 def _strings(value: object, where: str, limit: int) -> set[str]:
-    if not isinstance(value, list) or len(value) > limit or not all(isinstance(item, str) for item in value):
+    """``value`` as a set of ids: a list of at most ``limit`` strings, else a 400 naming ``where``."""
+    ids = value if isinstance(value, list) and len(value) <= limit else None
+    if ids is None or any(not isinstance(item, str) for item in ids):
         raise _fail(f'{where} must be a list of at most {limit} ids')
-    return set(value)
+    return set(ids)
 
 
 def _removed_codes(source: Mapping[str, Any], key: str, limit: int) -> dict[str, set[str]]:
@@ -1006,7 +1088,7 @@ def validate_publishable(theme: object, *, live: bool, was_live: bool = False, t
       form published), or changes a live form's theme (``theme_changed``): a colour change never leaves a live form
       unreadable;
     - otherwise ``['theme_unreadable']``, a warning the API answers with the save: a live form whose stored theme was
-      already unreadable (saved before 7.04.00) can still be edited (its questions, Update live form with the theme
+      already unreadable (saved before 7.55.01) can still be edited (its questions, Update live form with the theme
       as it is), while the widget's ``safeContrast`` keeps what respondents see readable.
 
     A form that stays, or goes, Off is always saved, without a warning, so nothing is lost while its colours are being
@@ -1024,7 +1106,7 @@ def validate_publishable(theme: object, *, live: bool, was_live: bool = False, t
         'read it. Choose a text or background colour with more contrast to publish the form.',
         code=THEME_UNREADABLE, details={'palettes': problems, 'minimum': form_theme.TEXT_PUBLISH_MINIMUM})
 
-#: The 409 code of a write that would leave a form live whose texts show a placeholder as written.
+#: The 409 code of a write that would leave a form live whose texts show a placeholder as written (7.61.00).
 UNRESOLVED_PLACEHOLDER: Final = 'unresolved_placeholder'
 
 

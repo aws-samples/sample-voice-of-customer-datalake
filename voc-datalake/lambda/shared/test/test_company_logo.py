@@ -19,6 +19,10 @@ from shared.company_logo import (
     logo_keys,
     with_logo_placeholder,
 )
+from shared.ws_repo import WorkspaceScope
+
+WS_A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+WS_B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
 CURRENT = 'company-context/design/logo_aaaaaaaaaaaa.png'
@@ -49,7 +53,7 @@ def _row(**attrs) -> dict:
 
 class TestLogoKeys:
     def test_pending_first_then_current(self):
-        assert logo_keys(_row(logo_s3_key=CURRENT, logo_pending_s3_key=PENDING)) == [PENDING, CURRENT]
+        assert logo_keys(_row(logo_s3_key=CURRENT, logo_pending_s3_key=PENDING), workspace=None) == [PENDING, CURRENT]
 
     @pytest.mark.parametrize('row', [None, {}, _row(logo_s3_key='company-context/design/ref_x.png'),
                                      _row(logo_s3_key=7), _row(logo_s3_key='prototypes/logo_x.png'),
@@ -57,62 +61,88 @@ class TestLogoKeys:
                                      _row(logo_s3_key='company-context/design/logo_preview_ref_0123456789ab.png'),
                                      _row(logo_s3_key='company-context/design/logo_aaaaaaaaaaaa.svg')])
     def test_no_key_outside_the_logo_prefix(self, row):
-        assert logo_keys(row) == []
+        assert logo_keys(row, workspace=None) == []
 
     def test_the_same_key_twice_is_tried_once(self):
-        assert logo_keys(_row(logo_s3_key=CURRENT, logo_pending_s3_key=CURRENT)) == [CURRENT]
+        assert logo_keys(_row(logo_s3_key=CURRENT, logo_pending_s3_key=CURRENT), workspace=None) == [CURRENT]
+
+
+class TestAScopesOwnLogoKeys:
+    """3h-S7's data item: a reader in a scope takes only its own logo objects' keys. A workspace's are under
+    ``ws/{ws}/company-context/design/`` (7.313.00's settings API stores them so); the deployment's are bare."""
+    A_KEY = f'ws/{WS_A.ws}/{CURRENT}'
+    B_KEY = f'ws/{WS_B.ws}/{CURRENT}'
+
+    def test_a_workspace_takes_its_own_keys(self):
+        assert logo_keys(_row(logo_s3_key=self.A_KEY), workspace=WS_A) == [self.A_KEY]
+
+    @pytest.mark.parametrize('key', [CURRENT, B_KEY, f'ws/{WS_A.ws}/company-context/design/logo_preview_ref_x.png',
+                                     f'x/ws/{WS_A.ws}/{CURRENT}'])
+    def test_a_workspace_takes_no_other_scopes_key(self, key):
+        assert logo_keys(_row(logo_s3_key=key, logo_pending_s3_key=key), workspace=WS_A) == []
+        assert company_logo.has_company_logo(_row(logo_s3_key=key), workspace=WS_A) is False
+
+    @pytest.mark.parametrize('key', [A_KEY, B_KEY])
+    def test_the_deployment_takes_no_workspace_key(self, key):
+        assert logo_keys(_row(logo_s3_key=key), workspace=None) == []
+
+    def test_no_other_scopes_object_is_ever_read(self):
+        s3 = _client({CURRENT: PNG, self.B_KEY: PNG})
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT, logo_pending_s3_key=self.B_KEY), s3, BUCKET,
+                                     workspace=WS_A) is None
+        s3.get_object.assert_not_called()
 
 
 class TestCompanyLogoDataUrl:
     def test_the_current_logo_as_a_png_data_url(self):
-        url = company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: PNG}), BUCKET)
+        url = company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: PNG}), BUCKET, workspace=None)
         assert url == f'data:image/png;{LOGO_MARKER};base64,{base64.b64encode(PNG).decode()}'
 
     def test_a_landed_pending_upload_wins(self):
         webp = b'RIFF\x00\x00\x00\x00WEBPVP8 ' + b'\x00' * 8
         url = company_logo_data_url(_row(logo_s3_key=CURRENT, logo_pending_s3_key=PENDING),
-                                    _client({CURRENT: PNG, PENDING: webp}), BUCKET)
+                                    _client({CURRENT: PNG, PENDING: webp}), BUCKET, workspace=None)
         assert url is not None
         assert url.startswith(f'data:image/webp;{LOGO_MARKER};base64,')
 
     def test_a_pending_upload_that_never_landed_falls_back_to_the_current_logo(self):
         url = company_logo_data_url(_row(logo_s3_key=CURRENT, logo_pending_s3_key=PENDING),
-                                    _client({CURRENT: PNG}), BUCKET)
+                                    _client({CURRENT: PNG}), BUCKET, workspace=None)
         assert url is not None
         assert url.startswith(f'data:image/png;{LOGO_MARKER};base64,')
 
     def test_the_type_comes_from_the_bytes_not_the_extension(self):
         jpeg = b'\xff\xd8\xff\xe0' + b'\x00' * 16
-        url = company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: jpeg}), BUCKET)
+        url = company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: jpeg}), BUCKET, workspace=None)
         assert url is not None
         assert url.startswith(f'data:image/jpeg;{LOGO_MARKER};base64,')
 
     def test_bytes_that_are_no_raster_image_are_refused(self):
         svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
-        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: svg}), BUCKET) is None
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: svg}), BUCKET, workspace=None) is None
 
     def test_a_logo_over_the_inline_cap_is_left_out(self):
         big = PNG + b'\x00' * MAX_INLINE_LOGO_BYTES
-        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: big}), BUCKET) is None
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: big}), BUCKET, workspace=None) is None
 
     def test_a_logo_exactly_at_the_cap_is_inlined(self):
         exact = PNG + b'\x00' * (MAX_INLINE_LOGO_BYTES - len(PNG))
-        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: exact}), BUCKET) is not None
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT), _client({CURRENT: exact}), BUCKET, workspace=None) is not None
 
     def test_the_read_is_bounded_by_a_range(self):
         s3 = _client({CURRENT: PNG})
-        company_logo_data_url(_row(logo_s3_key=CURRENT), s3, BUCKET)
+        company_logo_data_url(_row(logo_s3_key=CURRENT), s3, BUCKET, workspace=None)
         assert s3.get_object.call_args.kwargs['Range'] == f'bytes=0-{MAX_INLINE_LOGO_BYTES}'
 
     @pytest.mark.parametrize('row', [None, _row()])
     def test_no_logo_configured_reads_nothing(self, row):
         s3 = _client({})
-        assert company_logo_data_url(row, s3, BUCKET) is None
+        assert company_logo_data_url(row, s3, BUCKET, workspace=None) is None
         s3.get_object.assert_not_called()
 
     def test_no_bucket_configured_reads_nothing(self):
         s3 = _client({CURRENT: PNG})
-        assert company_logo_data_url(_row(logo_s3_key=CURRENT), s3, '') is None
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT), s3, '', workspace=None) is None
         s3.get_object.assert_not_called()
 
     @pytest.mark.parametrize('error', [
@@ -124,7 +154,7 @@ class TestCompanyLogoDataUrl:
         monkeypatch.setattr(company_logo.logger, 'warning', warnings)
         s3 = MagicMock()
         s3.get_object.side_effect = error
-        assert company_logo_data_url(_row(logo_s3_key=CURRENT), s3, BUCKET) is None
+        assert company_logo_data_url(_row(logo_s3_key=CURRENT), s3, BUCKET, workspace=None) is None
         warnings.assert_called_once()
 
 

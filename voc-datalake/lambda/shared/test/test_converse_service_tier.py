@@ -24,6 +24,9 @@ from shared.model_config import (
     surface_service_tier,
 )
 from shared.test.converse_fixtures import metric_recorder
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _HAIKU = 'global.anthropic.claude-haiku-4-5-20251001-v1:0'
 # Stand-in for a model whose card lists Flex: none of the allowlisted Claude

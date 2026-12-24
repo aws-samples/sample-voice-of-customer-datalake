@@ -11,16 +11,23 @@ from datetime import datetime
 from typing import Any, Final
 
 from agents import notices
-from shared import agents_store
+from shared import agents_store, plan_schema
 from shared import plans_store as ps
 from shared.plan_schema import ADMIN_ONLY_PACKS, ADMIN_ONLY_WRITE_TOOLS, ADMIN_READ_PACKS, FREE_PLACEHOLDER, PLAN_LIMITS
 
 # Writes that start a background job (their output is a job or execution id): the per-plan jobs cap.
 JOB_OUTPUTS: Final = ('job_id', 'execution_id')
-JOB_TOOLS: Final = frozenset({
-    'start_research', 'generate_document', 'generate_personas', 'build_prototype', 'run_source', 'run_scraper',
-    'run_agent',
-})
+# The contract's list (schema.ts JOB_TOOLS), which the validators also count before approval.
+JOB_TOOLS: Final = frozenset(plan_schema.JOB_TOOLS)
+
+
+def _started_a_job(row: Mapping[str, Any], definition: Mapping[str, Any]) -> bool:
+    """A job's output, or a done write step of a job tool: a run_agent step answers a run_id, not a job id, and a
+    step's outputs keep only the names it declared (write-step.ts ``declaredOutputs``)."""
+    outputs = row.get('outputs')
+    if isinstance(outputs, dict) and any(name in outputs for name in JOB_OUTPUTS):
+        return True
+    return row.get('status') == ps.STEP_DONE and write_tool(definition) in JOB_TOOLS
 
 
 def table() -> Any:
@@ -64,8 +71,8 @@ class PlanState:
         return found
 
     def jobs_started(self) -> int:
-        return sum(1 for row in self.rows.values()
-                   if isinstance(row.get('outputs'), dict) and any(name in row['outputs'] for name in JOB_OUTPUTS))
+        """The steps that started a background job: a job or execution id, or a done step of a job tool."""
+        return sum(1 for step_id, row in self.rows.items() if _started_a_job(row, self.definitions.get(step_id, {})))
 
 
 def load(plan_id: str, now: datetime | None = None) -> PlanState | None:

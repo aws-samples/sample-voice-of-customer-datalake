@@ -32,26 +32,39 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from projects_mutation_fixtures import PERSONA_SECTIONS
 
 import projects
-from shared import project_writes
+from shared import aws, project_writes
+from shared.deleted_sources import DeletedSource
 from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
 from shared.test.converse_fixtures import chain_results
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
 #: Every id minted in this module ends in the `fixed_id_suffix` tail (shared/ids.py).
-pytestmark = pytest.mark.usefixtures('fixed_id_suffix')
+pytestmark = pytest.mark.usefixtures('fixed_id_suffix', 'empty_deployment_tables')
 
 RESEARCH_STEP = 'research_analysis'
 SYNTHESIS_STEP = 'persona_synthesis'
+
+
+@pytest.fixture(autouse=True)
+def _no_s3_client_outlives_a_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    """shared.aws caches its S3 client in a module global. A case here that reached it outside moto (a persona clear's
+    avatar sweep, a prototype delete's HTML clean-up; both stood in for now) built that client and left it for every
+    later suite, so moto suites run after this module copied avatars through it and got none
+    (test_company_personas_routes.py's promote and copy-in). A backstop: each case starts with no cached client, and
+    the one it builds is dropped when it ends."""
+    monkeypatch.setattr(aws, '_s3_client', None)
 
 
 @pytest.fixture
@@ -101,7 +114,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'])
+            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         prefix_sweep.assert_not_called()
         avatar_sweep.assert_not_called()
         log.warning.assert_called_once_with(
@@ -113,12 +126,12 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'])
+            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         assert prefix_sweep.call_args_list == [
-            call('proj-1', 'the-bucket', projects.prototype_project_prefix('proj-1')),
-            call('proj-1', 'the-bucket', projects.product_docs_project_prefix('proj-1')),
+            call('proj-1', 'the-bucket', projects.prototype_project_prefix('proj-1', workspace=None)),
+            call('proj-1', 'the-bucket', projects.product_docs_project_prefix('proj-1', workspace=None)),
         ]
-        avatar_sweep.assert_called_once_with('proj-1', 'the-bucket', ['persona_1'])
+        avatar_sweep.assert_called_once_with('proj-1', 'the-bucket', ['persona_1'], workspace=None)
 
 
 class TestDeleteProject:
@@ -133,17 +146,17 @@ class TestDeleteProject:
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.delete_project('proj-1')
+            projects.delete_project('proj-1', workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
     def test_the_fence_and_the_tombstone_share_one_utc_reading(self):
         table, batch = _table_with_batch()
         with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, '_start_project_deletion') as fence, \
+                patch.object(projects, '_start_project_deletion', return_value=None) as fence, \
                 patch.object(projects, '_iter_partition_keys', return_value=iter(())), \
                 patch.object(projects, '_delete_project_job_rows'), \
                 patch.object(projects, '_sweep_project_objects'):
-            assert projects.delete_project('proj-1') == {'success': True}
+            assert projects.delete_project('proj-1', workspace=None) == {'success': True}
 
         now = fence.call_args.args[2]
         assert fence.call_args == call('proj-1', {'pk': 'PROJECT#proj-1', 'sk': 'META'}, now)
@@ -226,15 +239,15 @@ class TestFetchingTheCorpus:
     def test_the_fetch_passes_the_limit_and_logs_the_count(self, log):
         items = [{'feedback_id': 'a'}, {'feedback_id': 'b'}]
         with patch.object(projects, 'get_feedback_context', return_value=items) as fetch:
-            assert projects._fetch_persona_feedback({'days': 7}, 40) == items
-        fetch.assert_called_once_with({'days': 7}, limit=40)
+            assert projects._fetch_persona_feedback({'days': 7}, 40, workspace=None) == items
+        fetch.assert_called_once_with({'days': 7}, limit=40, workspace=None)
         log.info.assert_called_once_with('[PERSONA] Fetched 2 feedback items')
 
     @pytest.mark.parametrize('empty', [[], None])
     def test_no_feedback_is_a_400_naming_the_filters(self, log, empty):
         with patch.object(projects, 'get_feedback_context', return_value=empty), \
                 pytest.raises(ValidationError) as exc:
-            projects._fetch_persona_feedback({}, 10)
+            projects._fetch_persona_feedback({}, 10, workspace=None)
         assert str(exc.value) == 'No feedback data found for the given filters'
         log.info.assert_called_once_with('[PERSONA] Fetched 0 feedback items')
         log.warning.assert_called_once_with('[PERSONA] No feedback data found for filters')
@@ -242,7 +255,7 @@ class TestFetchingTheCorpus:
     def test_a_failing_fetch_is_logged_with_its_traceback_and_re_raised(self, log):
         with patch.object(projects, 'get_feedback_context', side_effect=RuntimeError('db down')), \
                 pytest.raises(RuntimeError, match='db down'):
-            projects._fetch_persona_feedback({}, 10)
+            projects._fetch_persona_feedback({}, 10, workspace=None)
         log.exception.assert_called_once_with('[PERSONA] Failed to fetch feedback')
 
 
@@ -253,7 +266,7 @@ class TestFormattingTheCorpus:
         with patch.object(projects, 'format_feedback_for_llm', return_value='- a review') as fmt, \
                 patch.object(projects, 'get_feedback_statistics', return_value='1 review') as stats, \
                 patch.object(projects, 'load_prompt_labels', return_value=labels):
-            assert projects._format_persona_feedback(items) == ('- a review', '1 review')
+            assert projects._format_persona_feedback(items, workspace=None) == ('- a review', '1 review')
         # Categories and sources reach the model by their labels (shared/prompt_labels.py).
         fmt.assert_called_once_with(items, labels)
         stats.assert_called_once_with(items, labels)
@@ -265,7 +278,7 @@ class TestFormattingTheCorpus:
     def test_a_failing_formatter_is_logged_with_its_traceback_and_re_raised(self, log):
         with patch.object(projects, 'format_feedback_for_llm', side_effect=KeyError('text')), \
                 pytest.raises(KeyError):
-            projects._format_persona_feedback([{}])
+            projects._format_persona_feedback([{}], workspace=None)
         log.exception.assert_called_once_with('[PERSONA] Failed to format feedback')
 
 
@@ -279,7 +292,7 @@ class TestLoadingTheCorpus:
                 patch.object(projects, 'format_feedback_for_llm', return_value='CTX'), \
                 patch.object(projects, 'get_feedback_statistics', return_value='STATS'), \
                 patch.object(projects, 'truncate_feedback_context', return_value=trimmed) as trim:
-            corpus = projects._load_persona_corpus({'days': 7}, progress)
+            corpus = projects._load_persona_corpus({'days': 7}, progress, workspace=None)
         return corpus, progress, trim
 
     def test_the_two_progress_updates_and_the_step_logs(self, log):
@@ -377,7 +390,7 @@ class TestNamesToAvoidAreBounded:
         table = MagicMock()
         table.query.return_value = {'Items': [{'name': name} for name in stored]}
         with patch.object(projects, 'projects_table', table):
-            return projects._existing_persona_names('proj-1'), table
+            return projects._existing_persona_names('proj-1', workspace=None), table
 
     def test_the_query_reads_only_the_names_of_the_projects_personas(self):
         _names, table = self._names(['Ada'])
@@ -403,7 +416,7 @@ class TestNamesToAvoidAreBounded:
         table = MagicMock()
         table.query.side_effect = RuntimeError('throttled')
         with patch.object(projects, 'projects_table', table):
-            assert projects._existing_persona_names('proj-1') == []
+            assert projects._existing_persona_names('proj-1', workspace=None) == []
         log.exception.assert_called_once_with(
             '[PERSONA] Could not read existing persona names (continuing)',
         )
@@ -513,20 +526,20 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
     def _delete(self, project_keys: list[dict], version_keys: list[dict]):
         table, batch = _table_with_batch()
         with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, '_start_project_deletion'), \
+                patch.object(projects, '_start_project_deletion', return_value=None), \
                 patch.object(projects, '_iter_partition_keys',
                              side_effect=[iter(project_keys), iter(version_keys)]) as keys, \
                 patch.object(projects, '_delete_project_job_rows') as jobs, \
                 patch.object(projects, '_sweep_project_objects') as sweep:
-            projects.delete_project('proj-1')
+            projects.delete_project('proj-1', workspace=None)
         return keys, jobs, sweep, batch
 
     def test_the_project_partition_then_the_version_partition_are_read(self):
         keys, jobs, _sweep, _batch = self._delete([], [])
         assert keys.call_args_list == [
-            call('PROJECT#proj-1'), call(projects.version_partition_key('proj-1')),
+            call('PROJECT#proj-1'), call(projects.version_partition_key('proj-1', workspace=None)),
         ]
-        jobs.assert_called_once_with('proj-1')
+        jobs.assert_called_once_with('proj-1', workspace=None)
 
     def test_every_row_but_meta_is_deleted_and_the_persona_ids_reach_the_avatar_sweep(self):
         meta = {'pk': 'PROJECT#proj-1', 'sk': 'META'}
@@ -537,26 +550,32 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
         assert batch.delete_item.call_args_list == [
             call(Key=persona), call(Key=doc), call(Key=version),
         ]
-        sweep.assert_called_once_with('proj-1', ['persona_1'])
+        sweep.assert_called_once_with('proj-1', ['persona_1'], workspace=None)
 
 
 # ---------------------------------------------------------------------------
-# Provenance: the model stamp
+# Provenance: the model stamp (since 7.33.00 through shared.converse.answering_model, voc-wiki's; the call site's
+# cases kept from voc-multiplayer's tests of the old _persona_model_id)
 # ---------------------------------------------------------------------------
 
 
 class TestThePersonaModelStamp:
+    @staticmethod
+    def _batch(result):
+        write = projects._PersonaWrite(entry=MagicMock(), persona={'name': 'P'}, result=result, tier='full')
+        return projects._surviving_personas([write])
+
     def test_the_model_the_synthesis_step_ran_on_wins(self):
         result = chain_results(['[]'])[0]
         assert result.model_id
-        with patch.object(projects, 'get_active_model_id') as picker:
-            assert projects._persona_model_id(result) == result.model_id
+        with patch('shared.converse.get_active_model_id') as picker:
+            assert self._batch(result).model_id == result.model_id
         picker.assert_not_called()
 
     def test_a_result_without_a_model_consults_the_picker_for_the_persona_surface(self):
         bare = chain_results(['[]'], model_id='')[0]
-        with patch.object(projects, 'get_active_model_id', return_value='picked-model') as picker:
-            assert projects._persona_model_id(bare) == 'picked-model'
+        with patch('shared.converse.get_active_model_id', return_value='picked-model') as picker:
+            assert self._batch(bare).model_id == 'picked-model'
         picker.assert_called_once_with('documents')
 
 
@@ -591,17 +610,28 @@ class TestTheScannerStartsOutsideAString:
 
 
 class TestClearingExistingPersonas:
-    """Every page, one delete per persona (the paging and failure cases: test_persona_replace_clear.py)."""
+    """Every page, one delete per persona (the paging and failure cases: test_persona_replace_clear.py).
 
-    def _clear(self, items: list[dict]) -> MagicMock:
+    The avatar sweep and the delete audit that follow a clear stand in here (their own suites test them): the real
+    sweep builds and caches shared.aws's S3 client, which outside moto turned later moto suites red (the promote and
+    copy-in cases of test_company_personas_routes.py when this class ran first)."""
+
+    class Cleared(NamedTuple):
+        table: MagicMock
+        sweep: MagicMock
+        audit: MagicMock
+
+    def _clear(self, items: list[dict]) -> Cleared:
         table = MagicMock()
         table.query.return_value = {'Items': items}
-        with patch.object(projects, 'projects_table', table):
-            projects._clear_existing_personas('proj-1')
-        return table
+        with patch.object(projects, 'projects_table', table), \
+                patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
+                patch.object(projects, '_after_personas_deleted') as audit:
+            projects._clear_existing_personas('proj-1', workspace=None)
+        return self.Cleared(table, sweep, audit)
 
     def test_the_query_projects_only_the_keys_of_the_projects_personas(self):
-        table = self._clear([])
+        table = self._clear([]).table
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('PROJECT#proj-1') & Key('sk').begins_with('PERSONA#'),
             ProjectionExpression='pk, sk, #protected, #name',
@@ -613,20 +643,26 @@ class TestClearingExistingPersonas:
             {'pk': 'PROJECT#proj-1', 'sk': 'PERSONA#persona_1'},
             {'pk': 'PROJECT#proj-1', 'sk': 'PERSONA#persona_2'},
         ]
-        table = self._clear(rows)
-        assert [c.kwargs['Key'] for c in table.delete_item.call_args_list] == rows
+        cleared = self._clear(rows)
+        assert [c.kwargs['Key'] for c in cleared.table.delete_item.call_args_list] == rows
         log.info.assert_called_once_with('[PERSONA] Cleared 2 existing persona(s) before regeneration')
+        cleared.sweep.assert_called_once_with('proj-1', ['persona_1', 'persona_2'], workspace=None)
+        cleared.audit.assert_called_once_with(
+            'proj-1', [DeletedSource('persona', 'persona_1', None), DeletedSource('persona', 'persona_2', None)],
+            kind='persona_replaced', actor=None, workspace=None)
 
     def test_no_personas_means_no_delete_and_no_log(self, log):
-        table = self._clear([])
-        table.delete_item.assert_not_called()
+        cleared = self._clear([])
+        cleared.table.delete_item.assert_not_called()
         log.info.assert_not_called()
+        cleared.sweep.assert_not_called()
+        cleared.audit.assert_not_called()
 
     def test_a_failed_read_is_logged_with_its_traceback_and_generation_continues(self, log):
         table = MagicMock()
         table.query.side_effect = RuntimeError('throttled')
         with patch.object(projects, 'projects_table', table):
-            assert projects._clear_existing_personas('proj-1') is None
+            assert projects._clear_existing_personas('proj-1', workspace=None) is None
         log.exception.assert_called_once_with(
             '[PERSONA] Failed to read the existing personas to clear (continuing)')
 
@@ -651,7 +687,7 @@ class TestBuildingThePersonaItems:
         return projects._build_persona_items(
             'proj-1', personas, self.FEEDBACK, persona_count=3,
             source_breakdown={'webscraper': 22}, llm_time=4321, now_dt=NOW_DT,
-            model_id='model-x', date_basis='review', input_ids=['fb-3', 'fb-1'],
+            model_id='model-x', date_basis='review', input_ids=['fb-3', 'fb-1'], workspace=None,
         )
 
     def test_a_full_persona_is_stored_field_for_field(self):
@@ -713,7 +749,7 @@ class TestBuildingThePersonaItems:
         feedback = [{}] + [{'feedback_id': f'fb-{i}'} for i in range(21)]
         [(_id, _persona, item)] = projects._build_persona_items(
             'proj-1', [{}], feedback, persona_count=1, source_breakdown={}, llm_time=0,
-            now_dt=NOW_DT, model_id='m', date_basis='imported',
+            now_dt=NOW_DT, model_id='m', date_basis='imported', workspace=None,
         )
         assert item['source_feedback_ids'] == [''] + [f'fb-{i}' for i in range(19)]
         assert item['feedback_count'] == 22
@@ -729,8 +765,8 @@ class TestBuildingThePersonaItems:
 
 def test_the_avatar_call_carries_the_persona_id_and_the_project():
     with patch.object(projects, 'generate_persona_avatar', return_value={'avatar_url': 'u'}) as gen:
-        assert projects._avatar_for('proj-1', 'persona_1', {'name': 'Ada'}) == {'avatar_url': 'u'}
-    gen.assert_called_once_with({'persona_id': 'persona_1', 'name': 'Ada'}, project_id='proj-1')
+        assert projects._avatar_for('proj-1', 'persona_1', {'name': 'Ada'}, workspace=None) == {'avatar_url': 'u'}
+    gen.assert_called_once_with({'persona_id': 'persona_1', 'name': 'Ada'}, project_id='proj-1', workspace=None)
 
 
 class TestEveryMissingAvatarIsCountedOnceAndNamed:
@@ -754,7 +790,8 @@ class TestEveryMissingAvatarIsCountedOnceAndNamed:
     def test_a_generator_that_returned_no_url_is_a_counted_failure(self, log, metrics):
         item = {'persona_id': 'persona_2', 'avatar_url': 'stale', 'avatar_prompt': 'stale'}
         projects._record_avatar(item, {'avatar_prompt': 'drafted anyway'})
-        assert item == {'persona_id': 'persona_2', 'avatar_url': None, 'avatar_prompt': 'drafted anyway'}
+        assert item == {'persona_id': 'persona_2', 'avatar_url': None, 'avatar_prompt': 'drafted anyway',
+                        'avatar_failed': True}
         metrics.add_metric.assert_called_once_with(name='AvatarGenerationFailed', unit='Count', value=1)
         log.warning.assert_called_once_with(
             '[PERSONA] No avatar for persona_2 (saving persona without one): '
@@ -775,15 +812,17 @@ class TestAttachingAvatarsConcurrently:
         items = _persona_items(2)
         progress = MagicMock()
 
-        def avatar(_project_id: str, persona_id: str, _persona: dict) -> dict:
+        def avatar(_project_id: str, persona_id: str, _persona: dict, *, workspace: object) -> dict:
+            assert workspace is None
             return {'avatar_url': f'https://cdn/{persona_id}.png', 'avatar_prompt': f'prompt {persona_id}'}
 
         with patch.object(projects, '_avatar_for', side_effect=avatar) as gen:
-            projects._attach_avatars('proj-1', items, progress)
+            projects._attach_avatars('proj-1', items, progress, workspace=None)
         progress.assert_called_once_with(85, 'generating_avatars')
         log.info.assert_any_call('[PERSONA] Generating 2 avatar(s) concurrently...')
         assert sorted(gen.call_args_list, key=lambda c: c.args[1]) == [
-            call('proj-1', 'persona_0', {'name': 'P0'}), call('proj-1', 'persona_1', {'name': 'P1'}),
+            call('proj-1', 'persona_0', {'name': 'P0'}, workspace=None),
+            call('proj-1', 'persona_1', {'name': 'P1'}, workspace=None),
         ]
         assert [item for _id, _p, item in items] == [
             {'persona_id': 'persona_0', 'avatar_url': 'https://cdn/persona_0.png', 'avatar_prompt': 'prompt persona_0'},
@@ -796,8 +835,9 @@ class TestAttachingAvatarsConcurrently:
     def test_a_worker_that_raises_keeps_its_persona_and_is_logged_with_its_traceback(self, log, metrics):
         items = _persona_items(1)
         with patch.object(projects, '_avatar_for', side_effect=RuntimeError('image model down')):
-            projects._attach_avatars('proj-1', items, MagicMock())
-        assert items[0][2] == {'persona_id': 'persona_0', 'avatar_url': None, 'avatar_prompt': None}
+            projects._attach_avatars('proj-1', items, MagicMock(), workspace=None)
+        assert items[0][2] == {'persona_id': 'persona_0', 'avatar_url': None, 'avatar_prompt': None,
+                               'avatar_failed': True}
         log.exception.assert_called_once_with('[PERSONA] Avatar worker for persona_0 raised')
         metrics.add_metric.assert_called_once_with(name='AvatarGenerationFailed', unit='Count', value=1)
         log.warning.assert_called_once_with(
@@ -812,7 +852,7 @@ class TestAttachingAvatarsConcurrently:
         executor.return_value.__enter__ = MagicMock(return_value=pool)
         executor.return_value.__exit__ = MagicMock(return_value=False)
         with patch.object(projects, 'ThreadPoolExecutor', executor):
-            projects._attach_avatars('proj-1', items, MagicMock())
+            projects._attach_avatars('proj-1', items, MagicMock(), workspace=None)
         executor.assert_called_once_with(max_workers=1)
         log.warning.assert_called_once_with(
             "[PERSONA] No avatar for persona_0 (saving persona without one): "
@@ -830,7 +870,7 @@ class TestAttachingAvatarsConcurrently:
         executor.return_value.__enter__ = MagicMock(return_value=MagicMock())
         executor.return_value.__exit__ = MagicMock(return_value=False)
         with patch.object(projects, 'ThreadPoolExecutor', executor):
-            projects._attach_avatars('proj-1', _persona_items(count), MagicMock())
+            projects._attach_avatars('proj-1', _persona_items(count), MagicMock(), workspace=None)
         executor.assert_called_once_with(max_workers=workers)
 
 
@@ -848,9 +888,9 @@ class TestSavingPersonas:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects.persona_save, 'save_persona_items', return_value=[ada, anon]) as save, \
                 patch.object(projects.persona_save, 'store_persona_count') as count:
-            assert projects._save_personas('proj-1', items, '2026-03-04T05:06:07+00:00') == [ada, anon]
-        save.assert_called_once_with(table, 'proj-1', [ada, anon])
-        count.assert_called_once_with(table, 'proj-1', '2026-03-04T05:06:07+00:00')
+            assert projects._save_personas('proj-1', items, '2026-03-04T05:06:07+00:00', workspace=None) == [ada, anon]
+        save.assert_called_once_with(table, 'proj-1', [ada, anon], workspace=None)
+        count.assert_called_once_with(table, 'proj-1', '2026-03-04T05:06:07+00:00', workspace=None)
 
     def test_a_deleted_project_sweeps_the_avatars_it_made_and_re_raises(self):
         with_avatar = {'persona_id': 'persona_0', 'avatar_url': 's3://b/avatars/persona_0/a.jpeg'}
@@ -861,8 +901,8 @@ class TestSavingPersonas:
                 patch.object(projects.persona_save, 'save_persona_items', side_effect=gone), \
                 patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
                 pytest.raises(projects.persona_save.ProjectNotWritableError):
-            projects._save_personas('proj-1', items, 'now')
-        sweep.assert_called_once_with('proj-1', ['persona_0'])
+            projects._save_personas('proj-1', items, 'now', workspace=None)
+        sweep.assert_called_once_with('proj-1', ['persona_0'], workspace=None)
 
 
 # ---------------------------------------------------------------------------
@@ -932,7 +972,7 @@ class _Generation:
             if failing_step:
                 stubs['_build_persona_chain'].side_effect = failing_step
             try:
-                result = projects.generate_personas('proj-1', filters, progress)
+                result = projects.generate_personas('proj-1', filters, progress, workspace=None)
             finally:
                 for p in patches:
                     p.stop()
@@ -954,13 +994,13 @@ class TestGeneratePersonasOrchestration(_Generation):
         stubs['_load_persona_corpus'].assert_called_once()
         assert stubs['_load_persona_corpus'].call_args.args[0] == self.FILTERS
         update_progress = stubs['_load_persona_corpus'].call_args.args[1]
-        stubs['_existing_persona_names'].assert_called_once_with('proj-1')
+        stubs['_existing_persona_names'].assert_called_once_with('proj-1', workspace=None)
         stubs['_build_persona_chain'].assert_called_once_with(corpus, self.FILTERS, 4, ['Old Name'], '')
         stubs['_items_reaching_synthesis'].assert_called_once_with(self.STEPS, corpus)
         stubs['_run_persona_calls'].assert_called_once_with(
             self.STEPS, self.FILTERS, 4, ['Old Name'], update_progress, '',
         )
-        stubs['_clear_existing_personas'].assert_called_once_with('proj-1', actor=None)
+        stubs['_clear_existing_personas'].assert_called_once_with('proj-1', actor=None, workspace=None)
         stubs['datetime'].now.assert_called_once_with(UTC)
         stubs['_build_persona_items'].assert_called_once_with(
             'proj-1', run.batch.personas, corpus.items, persona_count=4,
@@ -968,10 +1008,11 @@ class TestGeneratePersonasOrchestration(_Generation):
             date_basis='review',
             # The items the persona-writing step read (2 of the 3 fetched), in prompt order.
             input_ids=['fb-1', 'fb-2'],
-            items_seen=2,
+            items_seen=2, workspace=None,
         )
-        stubs['_attach_avatars'].assert_called_once_with('proj-1', self.ITEMS, update_progress)
-        stubs['_save_personas'].assert_called_once_with('proj-1', self.ITEMS, '2026-03-04T05:06:07+00:00')
+        stubs['_attach_avatars'].assert_called_once_with('proj-1', self.ITEMS, update_progress, workspace=None)
+        stubs['_save_personas'].assert_called_once_with('proj-1', self.ITEMS, '2026-03-04T05:06:07+00:00',
+                                                        workspace=None)
         assert progress.call_args_list == [call(15, 'building_prompts'), call(80, 'saving_personas')]
         assert result == {
             'success': True,
@@ -1034,11 +1075,11 @@ class TestGeneratePersonasOrchestration(_Generation):
     def test_no_persona_items_means_no_avatar_batch(self):
         _result, stubs, _progress = self.run({}, clock=[0.0, 0.0], items=[])
         stubs['_attach_avatars'].assert_not_called()
-        stubs['_save_personas'].assert_called_once_with('proj-1', [], '2026-03-04T05:06:07+00:00')
+        stubs['_save_personas'].assert_called_once_with('proj-1', [], '2026-03-04T05:06:07+00:00', workspace=None)
 
     def test_without_a_table_the_refusal_is_logged_and_named(self, log):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.generate_personas('proj-1', {})
+            projects.generate_personas('proj-1', {}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
         log.error.assert_called_once_with('[PERSONA] Projects table not configured')
 
@@ -1092,7 +1133,7 @@ class _Assist:
     @staticmethod
     def assert_default_empty_prompt(stubs: dict[str, MagicMock], *, ask: str, system_prompt: str) -> None:
         """No body: the project's filters, no language line, and the prompt of an empty sample, byte for byte."""
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE, workspace=None)
         stubs['stats'].assert_not_called()
         stubs['language'].assert_called_once_with(None)
         assert stubs['converse'].call_args.kwargs['system_prompt'] == system_prompt
@@ -1107,7 +1148,7 @@ class _Assist:
     def assert_korean_week_prompt(stubs: dict[str, MagicMock], *, ask: str, system_prompt: str, step_name: str) -> None:
         """A 7-day Korean request: the sample is fetched for the week, counted, and the prompt is built
         byte for byte (product context, statistics, one-review sample, then the assist's own ask)."""
-        stubs['feedback'].assert_called_once_with({'days': 7}, 40, SCOPE)
+        stubs['feedback'].assert_called_once_with({'days': 7}, 40, SCOPE, workspace=None)
         stubs['stats'].assert_called_once_with([{'text': 'app crashes'}], stubs['labels'].return_value)
         stubs['language'].assert_called_once_with('ko')
         stubs['converse'].assert_called_once_with(
@@ -1145,7 +1186,7 @@ class _Assist:
             for key, p in patches.items():
                 stubs[key] = p.start()
             try:
-                result = getattr(projects, name)('proj-1', body, category_scope=SCOPE)
+                result = getattr(projects, name)('proj-1', body, category_scope=SCOPE, workspace=None)
             finally:
                 for p in patches.values():
                     p.stop()
@@ -1203,11 +1244,11 @@ class TestAutofillPrfaqQuestions(_Assist):
             {'title': '  Faster sync  ', 'feature_idea': ' Sync in the background ', 'response_language': 'ko'},
             raw='{"answers": ["a", "b", "c", "d", "e"]}', language='Respond in Korean.',
         )
-        stubs['get_project'].assert_called_once_with('proj-1')
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 20, SCOPE)
+        stubs['get_project'].assert_called_once_with('proj-1', workspace=None, membership=None)
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 20, SCOPE, workspace=None)
         stubs['format'].assert_called_once_with([{'text': 'app crashes'}], stubs['labels'].return_value)
         stubs['personas'].assert_called_once_with([{'name': 'Kim Jisu'}])
-        stubs['product'].assert_called_once_with('proj-1')
+        stubs['product'].assert_called_once_with('proj-1', workspace=None)
         stubs['language'].assert_called_once_with('ko')
         stubs['converse'].assert_called_once_with(
             prompt=(
@@ -1251,7 +1292,7 @@ class TestAutofillPrfaqQuestions(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.autofill_prfaq_questions('proj-1', {}, category_scope=None)
+            projects.autofill_prfaq_questions('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1287,7 +1328,8 @@ class TestSuggestDocumentBrief(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'doc_type': 'memo', 'filters': None}])
     def test_a_prd_and_the_projects_filters_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_document_brief', body, raw='{}', items=[])
-        self.assert_default_empty_prompt(stubs, ask="Propose one feature worth writing a PRD for.", system_prompt=_brief_system('PRD'))
+        self.assert_default_empty_prompt(stubs, ask="Propose one feature worth writing a PRD for.",
+                                         system_prompt=_brief_system('PRD'))
 
     @pytest.mark.parametrize('raw', ['nope', '{}', '{"title": null, "feature_idea": null}'])
     def test_nothing_usable_is_two_empty_strings(self, raw):
@@ -1300,7 +1342,7 @@ class TestSuggestDocumentBrief(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.suggest_document_brief('proj-1', {}, category_scope=None)
+            projects.suggest_document_brief('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1336,7 +1378,9 @@ class TestSuggestResearchQuestions(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'filters': None}])
     def test_the_projects_filters_and_no_language_line_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_research_questions', body, raw='{}', items=[])
-        self.assert_default_empty_prompt(stubs, ask="Based on the above, propose 3 research questions worth running on this feedback.", system_prompt=RESEARCH_SYSTEM)
+        self.assert_default_empty_prompt(
+            stubs, ask="Based on the above, propose 3 research questions worth running on this feedback.",
+            system_prompt=RESEARCH_SYSTEM)
 
     def test_entries_are_cleaned_in_order_and_capped_at_three(self):
         raw = json.dumps({'suggestions': [
@@ -1365,7 +1409,7 @@ class TestSuggestResearchQuestions(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.suggest_research_questions('proj-1', {}, category_scope=None)
+            projects.suggest_research_questions('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1375,13 +1419,13 @@ class TestSuggestResearchQuestions(_Assist):
 
 
 class TestCreateDocument:
-    def _create(self, body: dict) -> tuple[dict, MagicMock, MagicMock]:
+    def _create(self, body: dict, creator_sub: str = '') -> tuple[dict, MagicMock, MagicMock]:
         table = MagicMock()
         with patch.object(projects, 'projects_table', table), \
                 patch.object(project_writes, 'put_project_item_and_increment') as put, \
                 frozen_clock(projects) as dt:
             dt.now.return_value = NOW_DT
-            result = projects.create_document('proj-1', body)
+            result = projects.create_document('proj-1', body, creator_sub=creator_sub, workspace=None)
         return result, put, table
 
     def test_the_stored_item_field_for_field_and_the_counter_it_increments(self):
@@ -1398,7 +1442,7 @@ class TestCreateDocument:
             'created_at': '2026-03-04T05:06:07+00:00',
             'updated_at': '2026-03-04T05:06:07+00:00',
         }
-        put.assert_called_once_with(table, 'proj-1', item, 'document_count')
+        put.assert_called_once_with(table, 'proj-1', item, 'document_count', workspace=None)
         assert result == {'success': True, 'document': item}
 
     def test_an_untitled_custom_document_is_the_default(self):
@@ -1407,20 +1451,33 @@ class TestCreateDocument:
         assert result['document']['document_type'] == 'custom'
 
     @pytest.mark.parametrize('body', [{'title': 'Notes'}, {'title': 'Notes', 'content': ''}])
-    def test_missing_content_is_refused_before_any_write(self, body):
+    def test_a_blank_custom_document_is_stored_with_empty_content(self, body):
+        # The Documents section's New opens an empty canvas: the text is written and saved there.
+        result, put, _table = self._create(body)
+        stored = put.call_args.args[2]
+        assert stored['content'] == ''
+        assert stored['title'] == 'Notes'
+        assert result['document'] == stored
+
+    def test_the_creator_is_recorded_when_known(self):
+        result, _put, _table = self._create({'title': 'Notes', 'content': ''}, creator_sub='user-sub-1')
+        assert result['document']['created_by_sub'] == 'user-sub-1'
+
+    @pytest.mark.parametrize('content', [None, 7, ['x'], {'text': 'x'}])
+    def test_content_that_is_not_a_string_is_refused_before_any_write(self, content):
         with patch.object(projects, 'projects_table', MagicMock()), \
                 patch.object(project_writes, 'put_project_item_and_increment') as put, \
                 pytest.raises(ValidationError) as exc:
-            projects.create_document('proj-1', body)
-        assert str(exc.value) == 'Content is required'
+            projects.create_document('proj-1', {'title': 'Notes', 'content': content}, workspace=None)
+        assert str(exc.value) == 'content must be a string'
         put.assert_not_called()
 
     @pytest.mark.parametrize('document_type', ['prototype', 'research', 'product_report'])
     def test_every_other_type_is_sent_to_its_own_route(self, document_type):
         with patch.object(projects, 'projects_table', MagicMock()), pytest.raises(ValidationError) as exc:
-            projects.create_document('proj-1', {'content': 'x', 'document_type': document_type})
+            projects.create_document('proj-1', {'content': 'x', 'document_type': document_type}, workspace=None)
         assert str(exc.value) == (
-            'Only custom, prfaq and prd documents can be created directly. Every other '
+            'Only custom, focus_group, prfaq and prd documents can be created directly. Every other '
             'managed or workflow document type must use its dedicated route.'
         )
 
@@ -1430,14 +1487,14 @@ class TestCreateDocument:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, 'create_human_document', return_value={'document_id': 'd1'}) as create:
             result = projects.create_document('proj-1', {'title': 'T', 'document_type': document_type},
-                                              creator_sub='sub-1')
+                                              creator_sub='sub-1', workspace=None)
         assert result == {'success': True, 'document': {'document_id': 'd1'}}
         create.assert_called_once_with(table, 'proj-1', document_type, {'title': 'T', 'document_type': document_type},
-                                       creator_sub='sub-1')
+                                       creator_sub='sub-1', workspace=None)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.create_document('proj-1', {'content': 'x'})
+            projects.create_document('proj-1', {'content': 'x'}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1457,15 +1514,16 @@ class TestUpdateDocument:
                 patch.object(projects, 'edit_document', return_value={'success': True}) as edit, \
                 frozen_clock(projects) as dt:
             dt.now.return_value = NOW_DT
-            result = projects.update_document('proj-1', 'd1', body)
-        find.assert_called_once_with('proj-1', 'd1')
+            result = projects.update_document('proj-1', 'd1', body, workspace=None)
+        find.assert_called_once_with('proj-1', 'd1', None)
         return result, edit
 
     def test_a_custom_documents_new_title_is_handed_to_the_edit(self):
         result, edit = self._update({'sk': 'DOC#d1', 'document_type': 'custom', 'title': 'Old'},
                                     {'title': 'New', 'content': '# new'})
         assert result == {'success': True}
-        assert edit.call_args.kwargs == {'now': '2026-03-04T05:06:07+00:00', 'title': 'New'}
+        assert edit.call_args.kwargs == {'now': '2026-03-04T05:06:07+00:00', 'title': 'New', 'revise': None,
+                                         'workspace': None}
         assert edit.call_args.args[3] == {'title': 'New', 'content': '# new'}
 
     @pytest.mark.parametrize('title', ['', '   ', 7])
@@ -1516,11 +1574,11 @@ class TestUpdateDocument:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, '_find_document', return_value={'sk': 'DOC#d1', 'document_id': 'd1'}), \
                 pytest.raises(NotFoundError):
-            projects.update_document('proj-1', 'd1', {'content': 'x'})
+            projects.update_document('proj-1', 'd1', {'content': 'x'}, workspace=None)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.update_document('proj-1', 'd1', {})
+            projects.update_document('proj-1', 'd1', {}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1535,18 +1593,20 @@ def _transaction_cancelled() -> ClientError:
 
 
 def _delete_document(
-    rows: list[dict], document_id: str = 'd1', *, table: MagicMock | None = None,
+    rows: list[dict], document_id: str = 'd1', *, table: MagicMock | None = None, html: MagicMock | None = None,
 ) -> tuple[dict, MagicMock, MagicMock, MagicMock]:
-    """Run ``delete_document`` over a partition of ``rows``; (result, table, persist stub, preserve stub)."""
+    """Run ``delete_document`` over a partition of ``rows``; (result, table, persist stub, preserve stub). A
+    prototype's HTML clean-up is stood in (``html``, if given): the real one reaches S3."""
     table = table or MagicMock()
     table.name = 'projects-table'
     table.query.return_value = {'Items': rows}
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, 'persist_legacy_document_versions') as persist, \
             patch.object(projects, 'preserve_versioned_document_allocation') as preserve, \
+            patch.object(projects, '_delete_prototype_html', html or MagicMock()), \
             frozen_clock(projects) as dt:
         dt.now.return_value = NOW_DT
-        result = projects.delete_document('proj-1', document_id)
+        result = projects.delete_document('proj-1', document_id, workspace=None)
     return result, table, persist, preserve
 
 
@@ -1601,9 +1661,13 @@ class TestDeleteDocument:
         pytest.param({'pk': 'PROJECT#proj-1', 'sk': 'PROTOTYPE#d1', 'document_id': 'd1'}, id='PROTOTYPE# key'),
     ])
     def test_a_managed_document_snapshots_every_document_first(self, document):
-        _result, table, persist, preserve = _delete_document([META, document, OTHER_DOC, PERSONA_ROW])
-        persist.assert_called_once_with(table, 'proj-1', [document, OTHER_DOC])
+        html = MagicMock()
+        _result, table, persist, preserve = _delete_document([META, document, OTHER_DOC, PERSONA_ROW], html=html)
+        persist.assert_called_once_with(table, 'proj-1', [document, OTHER_DOC], workspace=None)
         preserve.assert_not_called()
+        # The prototype's HTML clean-up (stood in: it reaches S3) follows a prototype's delete only.
+        assert html.call_args_list == ([call('proj-1', 'd1', workspace=None)] if document['sk'].startswith('PROTOTYPE#')
+                                       else [])
 
     @pytest.mark.parametrize(('allocation_id', 'preserved'), [
         ('allocation-7', True), ('', False), (7, False),
@@ -1612,7 +1676,7 @@ class TestDeleteDocument:
         document = {**CUSTOM_DOC, 'document_type': 'prd', 'version_allocation_id': allocation_id}
         _result, table, _persist, preserve = _delete_document([META, document])
         if preserved:
-            preserve.assert_called_once_with(table, 'proj-1', document)
+            preserve.assert_called_once_with(table, 'proj-1', document, workspace=None)
         else:
             preserve.assert_not_called()
 
@@ -1620,7 +1684,7 @@ class TestDeleteDocument:
         table = MagicMock()
         table.query.return_value = {'Items': [META, CUSTOM_DOC]}
         with patch.object(projects, 'projects_table', table), pytest.raises(NotFoundError) as exc:
-            projects.delete_document('proj-1', 'missing')
+            projects.delete_document('proj-1', 'missing', workspace=None)
         assert str(exc.value) == 'Document not found'
         table.meta.client.transact_write_items.assert_not_called()
 
@@ -1630,13 +1694,13 @@ class TestDeleteDocument:
         table.name = None
         table.query.return_value = {'Items': [META, CUSTOM_DOC]}
         with patch.object(projects, 'projects_table', table), pytest.raises(ConfigurationError) as exc:
-            projects.delete_document('proj-1', 'd1')
+            projects.delete_document('proj-1', 'd1', workspace=None)
         assert str(exc.value) == 'Projects table name not configured'
         assert isinstance(exc.value.__cause__, ValueError)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.delete_document('proj-1', 'd1')
+            projects.delete_document('proj-1', 'd1', workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
     def test_a_non_transaction_client_error_propagates_untouched(self):
@@ -1707,6 +1771,8 @@ def test_the_fields_a_copy_never_inherits():
         'pk', 'sk', 'gsi1pk', 'gsi1sk', 'document_id', 'title', 'base_title', 'version',
         'version_allocation_id', 'prototype_etag', 'prototype_version_id', 'prototype_url',
         'created_at', 'updated_at', 'job_id',
+        # 3h-S7 part 2c (7.351.00): a workspace version's own pin form id; a copy's row names none.
+        'pin_form_id',
     ])
     assert isinstance(projects._DUPLICATE_DROPPED_FIELDS, frozenset)
 
@@ -1721,8 +1787,8 @@ class TestSourceDocumentItem:
         table.get_item.return_value = {'Item': stored} if stored is not None else {}
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, '_find_document', return_value={'sk': 'PRD#d1'}) as find:
-            item = projects._source_document_item('proj-1', 'd1')
-        find.assert_called_once_with('proj-1', 'd1')
+            item = projects._source_document_item('proj-1', 'd1', None)
+        find.assert_called_once_with('proj-1', 'd1', None)
         return item, table
 
     def test_the_full_row_is_read_consistently_by_its_stored_key(self):

@@ -35,16 +35,32 @@ claims, and MCP tokens and agents carry an empty `cognito:groups`
 Pinned by `test/test_scrapers_security.py::TestEveryScraperWriteIsAdminGated`,
 which parses the decorators so a route added later cannot quietly arrive ungated.
 
-SCOPE — the split above is THIS MODULE's, not the `/scrapers/*` URL prefix's. Five
-more routes under that prefix live in `manual_import_handler.py`
-(`/scrapers/manual/parse`, `.../parse/<job_id>`, `.../confirm`, `.../csv-upload`,
-`.../json-upload`) and none of them calls `require_admin`. That is a DIFFERENT
-question rather than the same gap: those routes write feedback CONTENT into the
-pipeline (S3 plus the enrichment queue) and touch neither the shared secret nor
-any plugin resource — see `test/test_scrapers_security.py`, whose inventory case
-asserts that boundary so a reader is not told the prefix is fully covered when
-only this handler is. The `ast` pass cannot see across module boundaries, so
-nothing else would say so.
+SCOPE — the split above is THIS MODULE's, not the `/scrapers/*` URL prefix's. The
+routes under `/scrapers/manual/*` (the paste's parse, its job and confirm, the CSV and
+JSON uploads) live in `manual_import_handler.py`, which gates every one of them on the
+same two-path admin check (`_request.require_request_admin()`, #242: importing data is
+an administrator's action) and checks a named Radar brand the same way in a workspace
+(`check_radar_brand`). They write feedback CONTENT into the pipeline (S3 plus the
+enrichment queue) and touch neither the shared secret nor any plugin resource — see
+`test/test_scrapers_security.py`, whose inventory case asserts that boundary. The `ast`
+pass cannot see across module boundaries, so that module's own gate test says so.
+
+WORKSPACES (docs/multi-workspace.md, "Request flow"; shared/workspace_request.py): a
+request that sends `X-Workspace-Id` acts in that workspace, resolved before any route
+runs (`_request.middleware`: 400 for an empty header, the one 404 for a non-member; a
+platform admin enters as admin, live-checked and audited; a write's role read from the
+table). There the admin routes need the caller's admin role in the workspace
+(`_request.require_request_admin`; the deployment's `admins` grants nothing there), the
+reads any member; a scraper's run there needs the webscraper plugin enabled in the
+workspace (409 `PLUGIN_NOT_ENABLED` otherwise, shared/workspace_plugin_settings.py); the scraper configs are the workspace's own config row
+`WS#{ws}#PLUGIN_CONFIG` / `webscraper` in voc-aggregates (decision 19,
+shared/workspace_plugin_store.py and shared/plugin_configs.py; the same limits as in the
+shared secret), which the webscraper's run in that workspace reads, and
+a scraper naming a Radar brand its workspace's own brand list does not name is refused (400,
+`ResolvedRoutes.check_radar_brand`, 7.339.00);
+a run's invoke payload carries the RESOLVED workspace (`workspace_payload`, never a body
+field) and its run rows are `WS#{ws}#SCRAPER_RUN#{id}` (shared/run_rows.py). Without the
+header, exactly as before.
 """
 
 import http.client
@@ -55,6 +71,7 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -65,19 +82,26 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import assist_jobs, config_write_guard
-from shared.api import api_handler, create_api_resolver, get_caller_subject, require_admin
-from shared.app_connector_listing import connectors_in_secret
-from shared.aws import get_secrets_client, put_secret_json, read_secret_json
-from shared.exceptions import ApiError, ConfigurationError, ServiceError, ValidationError
+from shared.api import api_handler, create_api_resolver, get_caller_subject
+from shared.app_connector_listing import CONNECTOR_SOURCES, connector_configs, connector_view
+from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
+from shared.connector_last_import import WATERMARK_PARTITION_KEY, last_imports, last_run_key
+from shared.exceptions import ApiError, ServiceError, ValidationError
 from shared.http_utils import MAX_PAGE_BYTES
 from shared.ids import timestamped_id
+from shared.ingest_tables import ingest_table, table_view
 from shared.logging import logger, tracer
 from shared.producer_labels import normalise_label_fields
 from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_object_body
 from shared.row_ids import OPAQUE_ID_RE
-from shared.run_rows import run_status
-from shared.scraper_limits import MAX_SCRAPERS, MAX_URLS_PER_SCRAPER, MAX_WEBSCRAPER_CONFIGS_BYTES
+from shared.run_rows import run_status, scraper_run_partition
+from shared.scraper_limits import (
+    MAX_SCRAPERS,
+    MAX_URLS_PER_SCRAPER,
+    MAX_WEBSCRAPER_CONFIGS_BYTES,
+    reserved_name_error,
+)
 from shared.scraper_run_errors import redacted_scraper_errors
 from shared.tables import get_aggregates_table
 from shared.timestamps import now_iso
@@ -88,8 +112,14 @@ from shared.url_policy import (
     scraper_url_error,
     validate_url,
 )
+from shared.web_review_methods import methods_answer
+from shared.workspace_plugin_store import CredentialsStore, StoreClients
+from shared.workspace_request import ResolvedRoutes
+from shared.workspace_routing import workspace_payload
+from shared.ws_repo import UnprocessedKeysError, WorkspaceScope
 
 secretsmanager = get_secrets_client()
+ssm = get_ssm_client()
 lambda_client = boto3.client("lambda")
 
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
@@ -118,6 +148,16 @@ def require_webscraper_function():
     return WEBSCRAPER_FUNCTION_NAME
 
 app = create_api_resolver()
+
+# The request's workspace (shared/workspace_request.py ResolvedRoutes, shared with the integrations API): the
+# resolver middleware before every route (the assist worker's events never reach the resolver), the admin gate,
+# the stored scraper configs (this module's shared secret and clients, read at each call).
+_request = ResolvedRoutes(app)
+app.use(middlewares=[_request.middleware])
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
+#: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`).
+WEBSCRAPER_PLUGIN = 'webscraper'
+
 
 # The URL policy itself (scheme, userinfo, resolve-and-check every address) is
 # `shared/url_policy.py` — the SAME implementation `save_scraper` applies to every
@@ -199,13 +239,14 @@ def _build_safe_opener() -> urllib.request.OpenerDirector:
 _SAFE_OPENER = _build_safe_opener()
 
 
-def _webscraper_configs_in_secret() -> tuple[dict, list]:
-    """The shared secret as stored and the `webscraper_configs` array it holds.
+def _webscraper_configs_in_store(store: CredentialsStore) -> tuple[dict, list]:
+    """The request's stored settings as read (the shared secret, or the workspace's webscraper parameters) and the
+    `webscraper_configs` array they hold.
 
     The read half of every scraper route's read-modify-write; the write half is
-    `put_secret_json` on the same `secrets` dict.
+    `store.write` of the same `secrets` dict.
     """
-    secrets = read_secret_json(secretsmanager, SECRETS_ARN)
+    secrets = store.read()
     configs = json.loads(secrets.get('webscraper_configs', '[]'))
     return secrets, configs
 
@@ -226,17 +267,24 @@ def list_scrapers():
     basic-auth for an authenticated site): such a field must not come back
     from this route to a non-admin — strip it here for non-admins, or store it
     under its own secret key, rather than adding it to the config (#398).
+
+    In a workspace: any member, the workspace's own scrapers.
     """
-    if not SECRETS_ARN:
+    store = _request.credentials_or_none(WEBSCRAPER_PLUGIN)
+    if store is None:
         return {'scrapers': []}
     try:
-        _secrets, configs = _webscraper_configs_in_secret()
+        # The list alone: a member-open read never reaches a credentials parameter in a workspace.
+        configs = json.loads(store.read_lists().get('webscraper_configs', '[]'))
     except (ClientError, BotoCoreError, ValueError, TypeError, AttributeError) as e:
         # An AWS failure, or a secret whose JSON is not the {key: str} shape.
-        logger.warning(f"Could not read scraper configs: {e}")
+        # The error TYPE only (here and on every scraper-config route below): an SSM, Secrets Manager or DynamoDB
+        # error's text names the resource, the account and the role.
+        logger.warning('Could not read scraper configs', extra={'error_type': type(e).__name__})
         return {'scrapers': []}
-    # Each with its computed `etag`, the version a save's `base_etag` names.
-    return {'scrapers': [config_write_guard.with_etag(c) for c in configs]}
+    # Each with its computed `etag`, the version a save's `base_etag` names, then (outside it) its last run.
+    listed = [config_write_guard.with_etag(c) for c in configs]
+    return {'scrapers': _with_last_import(listed, [(WEBSCRAPER_PLUGIN, c) for c in listed], LAST_RUN_FIELD)}
 
 
 # --- Bounds on the save route ---------------------------------------------------
@@ -339,8 +387,9 @@ def _scraper_shape_error(scraper: dict) -> str | None:
     return None
 
 
-def _validated_scraper(body: object) -> dict:
-    """The `scraper` of a save request, or a 400 explaining why it cannot be stored."""
+def _validated_scraper(body: object, scope: WorkspaceScope | None = None) -> dict:
+    """The `scraper` of a save request, or a 400 explaining why it cannot be stored (its labels checked against the
+    dimensions of ``scope``, the request's workspace; the deployment's without one)."""
     scraper = body.get('scraper') if isinstance(body, dict) else None
     if not scraper:
         raise ValidationError('No scraper config provided')
@@ -348,11 +397,14 @@ def _validated_scraper(body: object) -> dict:
         raise ValidationError('Scraper config must be an object')
     # A record sent back as it was read carries its computed `etag`: never stored.
     scraper = config_write_guard.without_etag(scraper)
+    # Its last run is the listing's too (a watermark), never stored.
+    scraper.pop(LAST_RUN_FIELD, None)
     error = _scraper_shape_error(scraper) or scraper_url_error(scraper, validate_url)
     if error is not None:
         raise ValidationError(error)
-    # Dimension defaults and tags the ingestor stamps on every message it sends.
-    normalise_label_fields(get_aggregates_table(), scraper)
+    # Dimension defaults and tags the ingestor stamps on every message it sends, checked against the dimensions of
+    # the request's workspace (the deployment's without one), the ones its messages are processed with.
+    normalise_label_fields(_aggregates(), scraper, scope)
     _normalise_radar_brand(scraper)
     return scraper
 
@@ -367,6 +419,15 @@ def _normalise_radar_brand(scraper: dict) -> None:
         scraper['radar_brand'] = radar_brand
     else:
         scraper.pop('radar_brand', None)
+
+
+def _refuse_reserved_name(scraper: dict, stored: Mapping[str, Any] | None) -> None:
+    """400 when ``scraper`` takes a reserved source id as a new name; a scraper stored under it before (``stored``)
+    keeps saving. The rule is ``shared.scraper_limits.reserved_name_error``, which the integrations route's save of the
+    whole list applies too."""
+    error = reserved_name_error(scraper, stored)
+    if error:
+        raise ValidationError(error)
 
 
 def _upserted_configs(configs: list, scraper: dict) -> list:
@@ -406,33 +467,38 @@ def save_scraper():
     `_validated_scraper` (shape, sizes, and every URL through
     `shared/url_policy.validate_url`, #244 — the ingestor re-checks at fetch time)
     and `_upserted_configs` (count and byte budget).
+
+    In a workspace: its admins, into the workspace's own config row (the configs
+    its webscraper runs read), under the same limits as in the shared secret.
     """
-    require_admin(app.current_event.raw_event)
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    _request.require_request_admin()
+    store = _request.credentials(WEBSCRAPER_PLUGIN)
 
     body = json_object_body(app)
     # Optional write rules (shared/config_write_guard.py): `mode: create` never
     # overwrites, `base_etag` refuses a stale update. Absent = the upsert.
     mode = config_write_guard.write_mode(body)
     base = config_write_guard.base_etag(body)
-    scraper = _validated_scraper(body)
+    scraper = _validated_scraper(body, _request.scope())
+    # In a workspace only a brand of its own brand list (its Radar stores the reviews; any other key is dead-lettered).
+    _request.check_radar_brand(scraper.get('radar_brand'))
 
     try:
-        secrets, configs = _webscraper_configs_in_secret()
+        secrets, configs = _webscraper_configs_in_store(store)
         stored = config_write_guard.find_existing(configs, lambda c: c.get('id') == scraper['id'])
         config_write_guard.check_write(stored, mode=mode, base=base, what=f'A scraper with id "{scraper["id"]}"')
+        _refuse_reserved_name(scraper, stored)
         configs = _upserted_configs(configs, scraper)
         secrets['webscraper_configs'] = json.dumps(configs)
-        put_secret_json(secretsmanager, SECRETS_ARN, secrets)
+        store.write(secrets)
     except ApiError:
-        # put_secret_json refuses an over-limit secret, and _upserted_configs a
+        # The write refuses an over-limit secret or parameter, and _upserted_configs a
         # count or budget overrun. Both are a 400 the user can act on ("remove
         # some scrapers"), so they must not be flattened into the generic 500;
         # nor are the write rules' 404 / 409.
         raise
     except Exception as e:
-        logger.exception(f"Failed to save scraper: {e}")
+        logger.warning('Failed to save scraper', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to save scraper configuration') from e
     return {'success': True, 'scraper': scraper}
 
@@ -445,17 +511,21 @@ def delete_scraper(scraper_id: str):
     Admin-gated like the save above — it writes the shared secret — and
     destructive besides: it rewrites
     `webscraper_configs` with one entry removed, which stops that site being
-    scraped and cannot be undone from the run history.
+    scraped and cannot be undone from the run history. In a workspace: its
+    admins, in the workspace's own config row.
     """
-    require_admin(app.current_event.raw_event)
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    _request.require_request_admin()
+    store = _request.credentials(WEBSCRAPER_PLUGIN)
     try:
-        secrets, configs = _webscraper_configs_in_secret()
-        configs = [c for c in configs if c.get('id') != scraper_id]
-        secrets['webscraper_configs'] = json.dumps(configs)
-        put_secret_json(secretsmanager, SECRETS_ARN, secrets)
-    except ValidationError:
+        secrets, configs = _webscraper_configs_in_store(store)
+        remaining = [c for c in configs if c.get('id') != scraper_id]
+        if len(remaining) == len(configs):
+            # Nothing to remove (no such scraper, or no list saved at all): nothing is written, so a workspace
+            # without a list never gets an empty one, nor a history row of nothing.
+            return {'success': True}
+        secrets['webscraper_configs'] = json.dumps(remaining)
+        store.write(secrets)
+    except ApiError:
         # A delete only ever SHRINKS this key, so the size guard cannot fire on
         # what this route adds. It can still fire on a secret that was ALREADY
         # over the limit — written before the guard existed — and that is exactly
@@ -463,7 +533,7 @@ def delete_scraper(scraper_id: str):
         # 500 would hide the one message telling them what to do.
         raise
     except Exception as e:
-        logger.exception(f"Failed to delete scraper: {e}")
+        logger.warning('Failed to delete scraper', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to delete scraper configuration') from e
     return {'success': True}
 
@@ -475,16 +545,74 @@ def list_app_connectors():
 
     Read-only and open to every signed-in user, like GET /integrations/<source>/apps, which returns
     the same configs in full; this answers only the listed fields. The AI assistant reads it.
+    In a workspace: any member, the workspace's own connectors.
     """
-    if not SECRETS_ARN:
+    store = _request.credentials_or_none(*CONNECTOR_SOURCES)
+    if store is None:
         return {'connectors': []}
     try:
-        # The secret alone: a malformed `webscraper_configs` must not hide the connectors.
-        secrets = json.loads(secretsmanager.get_secret_value(SecretId=SECRETS_ARN).get('SecretString', '{}'))
+        # The stored lists alone (in a workspace no credentials parameter is read): a malformed `webscraper_configs`
+        # must not hide the connectors. A secret that is not a JSON object is a ValueError: no connectors.
+        secrets = store.read_lists()
     except (ClientError, BotoCoreError, ValueError, TypeError, AttributeError) as e:
-        logger.warning(f"Could not read app connector configs: {e}")
+        logger.warning('Could not read app connector configs', extra={'error_type': type(e).__name__})
         return {'connectors': []}
-    return {'connectors': connectors_in_secret(secrets) if isinstance(secrets, dict) else []}
+    pairs = connector_configs(secrets)
+    return {'connectors': _with_last_import([connector_view(source, config) for source, config in pairs], pairs,
+                                            LAST_IMPORT_FIELD)}
+
+
+#: The listing-only fields of when each scraper and connector last imported (shared/connector_last_import.py).
+LAST_RUN_FIELD = 'last_run'
+LAST_IMPORT_FIELD = 'last_import_at'
+
+
+def _watermarks(scope: WorkspaceScope | None) -> Any:
+    """voc-watermarks in the request's scope, through the workspace layer (None when the Lambda has no
+    WATERMARKS_TABLE: the field is then left out)."""
+    name = os.environ.get('WATERMARKS_TABLE', '')
+    return ingest_table(scope, get_dynamodb_resource(), name, key=WATERMARK_PARTITION_KEY) if name else None
+
+
+def _with_last_import(views: list[Any], configs: list[tuple[str, Any]], field: str) -> list[Any]:
+    """``views`` each with ``field``: its config's ``_last_run`` watermark in the request's scope (an ISO time), null
+    with none; unchanged when the Lambda has no watermarks table or the read fails or leaves keys unprocessed (logged
+    by its type), and a view that is not an object unchanged, so the listing never fails on it."""
+    table = _watermarks(_request.scope())
+    if table is None:
+        return views
+    keys = [last_run_key(source, config) for source, config in configs]
+    try:
+        found = last_imports(table, [(source, key) for (source, _), key in zip(configs, keys, strict=True) if key is not None])
+    except (ClientError, BotoCoreError, UnprocessedKeysError) as e:
+        logger.warning('Could not read the last imports', extra={'error_type': type(e).__name__})
+        return views
+    return [{**view, field: None if key is None else found.get((source, key))} if isinstance(view, dict) else view
+            for view, (source, _), key in zip(views, configs, keys, strict=True)]
+
+
+def _aggregates() -> Any:
+    """voc-aggregates (None when the Lambda has none), the one handle of this module: a scraper's labels, its run rows,
+    the web_reviews learned methods; each caller sees it through the request's scope (``table_view``)."""
+    return get_aggregates_table()
+
+
+@app.get("/scrapers/review-methods")
+@tracer.capture_method
+def list_review_site_methods():
+    """What the request's workspace learned of each review site (shared/web_review_methods.py): the method that reads
+    it, and each method's last outcome. Read-only, any member, like GET /scrapers/connectors: the AI assistant reads it
+    here (the stream invokes the scrapers API, not the integrations API, whose GET /integrations/web_reviews/methods
+    answers the same for the app). A record names a site and how it was read, never a review."""
+    table = _aggregates()
+    if table is None:
+        return {'methods': []}
+    scope = _request.scope()
+    try:
+        return methods_answer(table_view(scope, table), scope)
+    except (ClientError, BotoCoreError) as e:
+        logger.warning('Could not read the learned review-site methods', extra={'error_type': type(e).__name__})
+        raise ServiceError('Failed to read the learned review-site methods') from e
 
 
 @app.get("/scrapers/templates")
@@ -541,19 +669,30 @@ def run_scraper(scraper_id: str):
     PAYLOAD, where the webscraper resolves it against its own configured list, so
     an unknown id is a run that finds nothing rather than a namespace a caller
     chose. The admin gate is what bounds who can write those partitions.
+
+    In a workspace: its admins. The payload's `workspace_id` is the RESOLVED
+    workspace (`workspace_payload`), so the webscraper runs there, finds the
+    scraper in that workspace's own config row (an id it does not hold finds
+    nothing) and moves the workspace's `WS#{ws}#SCRAPER_RUN#{id}` row written here. A workspace that has
+    not enabled the webscraper plugin gets 409 `PLUGIN_NOT_ENABLED`
+    (shared/workspace_plugin_settings.py) before anything is read or written.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
+    context, scope = _request.context(), _request.scope()
+    _request.require_plugin_enabled(WEBSCRAPER_PLUGIN)
     execution_id = timestamped_id(f'run_{scraper_id}', datetime.now(UTC))
+    # `execution_id` marks a manual run for the webscraper (it clears the secret cache, moves the run row); the
+    # `manual_run: true` this payload once carried was read by nothing, so it is no longer sent.
+    payload = workspace_payload({'scraper_id': scraper_id, 'execution_id': execution_id}, context)
     try:
-        table = get_aggregates_table()
+        table = _aggregates()
         if table:
-            table.put_item(Item={
-                'pk': f'SCRAPER_RUN#{scraper_id}', 'sk': execution_id, 'status': 'running',
+            table_view(scope, table).put_item({
+                'pk': scraper_run_partition(scope, scraper_id), 'sk': execution_id, 'status': 'running',
                 'started_at': now_iso(), 'pages_scraped': 0, 'items_found': 0, 'errors': []
             })
         function_name = require_webscraper_function()
-        lambda_client.invoke(FunctionName=function_name, InvocationType='Event',
-                            Payload=json.dumps({'scraper_id': scraper_id, 'execution_id': execution_id, 'manual_run': True}))
+        lambda_client.invoke(FunctionName=function_name, InvocationType='Event', Payload=json.dumps(payload))
     except Exception as e:
         logger.exception(f"Failed to run scraper: {e}")
         raise ServiceError('Failed to start scraper run') from e
@@ -563,10 +702,11 @@ def run_scraper(scraper_id: str):
 @app.get("/scrapers/<scraper_id>/status")
 @tracer.capture_method
 def get_scraper_status(scraper_id: str):
-    """Get the latest run status for a scraper."""
+    """Get the latest run status for a scraper (in a workspace: its ``WS#{ws}#SCRAPER_RUN#`` rows)."""
+    scope = _request.scope()
     try:
-        return run_status(get_aggregates_table(), f'SCRAPER_RUN#{scraper_id}', {'scraper_id': scraper_id},
-                          _scraper_run_fields)
+        return run_status(_aggregates(), scraper_run_partition(scope, scraper_id), {'scraper_id': scraper_id},
+                          _scraper_run_fields, scope)
     except (ClientError, BotoCoreError) as e:
         logger.warning(f"Failed to get scraper status: {e}")
         return {'scraper_id': scraper_id, 'status': 'unknown', 'error': 'Failed to retrieve status'}
@@ -637,22 +777,24 @@ def analyze_url():
     before any job exists — re-run on every redirect hop, plus connect-time
     address pinning in `_SAFE_OPENER`. The fetch and the model call run in the
     scrapers worker (`analyze_url_work`); the caller polls
-    `GET /scrapers/jobs/{job_id}` for the old body.
+    `GET /scrapers/jobs/{job_id}` for the old body. In a workspace: its admins
+    (the job reads and writes no workspace data; it stays the caller's own).
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
     # A malformed body (not JSON, or JSON that is not an object) is the caller's
     # mistake: a 400, not the unhandled AttributeError that used to escape as a 502.
     body = json_object_body(app)
     url = _validated_analyze_url(body.get('url'))
     subject = get_caller_subject(app.current_event.raw_event)
-    return assist_jobs.accepted(assist_jobs.start_owned(subject, ANALYZE_URL_JOB, {'url': url}))
+    return assist_jobs.accepted(assist_jobs.start_owned(subject, ANALYZE_URL_JOB, {'url': url}, workspace=None))
 
 
 @app.get("/scrapers/jobs/<job_id>")
 @tracer.capture_method
 def get_scrapers_assist_job(job_id: str):
     """Poll one of the caller's own scraper assists (404 for anyone else's)."""
-    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event)), job_id)
+    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=None),
+                           job_id, workspace=None)
 
 
 def _validated_analyze_url(url: object) -> str:

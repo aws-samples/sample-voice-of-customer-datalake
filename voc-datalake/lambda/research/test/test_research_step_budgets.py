@@ -69,21 +69,21 @@ class TestBudgetsComeFromConfig:
     def test_analysis_uses_the_configured_budget(self, mock_converse):
         from research_step_handler import step_analyze
 
-        step_analyze(_analyze_event())
+        step_analyze(_analyze_event(), workspace=None)
         assert mock_converse.call_args.kwargs['max_tokens'] == _step('data_analysis')['max_tokens']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_synthesis_uses_the_configured_budget(self, mock_converse):
         from research_step_handler import step_synthesize
 
-        step_synthesize(_synthesize_event())
+        step_synthesize(_synthesize_event(), workspace=None)
         assert mock_converse.call_args.kwargs['max_tokens'] == _step('synthesis')['max_tokens']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_validation_uses_the_configured_budget(self, mock_converse):
         from research_step_handler import step_validate
 
-        step_validate(_validate_event())
+        step_validate(_validate_event(), workspace=None)
         assert mock_converse.call_args.kwargs['max_tokens'] == _step('validation')['max_tokens']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
@@ -105,7 +105,7 @@ class TestBudgetsComeFromConfig:
             (step_synthesize, _synthesize_event(), 'synthesis'),
             (step_validate, _validate_event(), 'validation'),
         ):
-            step_fn(event)
+            step_fn(event, workspace=None)
             expected = _step(key).get('name', key)
             assert mock_converse.call_args.kwargs['step_name'] == expected
 
@@ -118,7 +118,7 @@ class TestBudgetsComeFromConfig:
         """
         from research_step_handler import step_analyze
 
-        step_analyze(_analyze_event())
+        step_analyze(_analyze_event(), workspace=None)
         assert mock_converse.call_args.kwargs['thinking_budget'] == _step('data_analysis')['thinking_budget']
 
 
@@ -145,21 +145,21 @@ class TestSystemPromptsComeFromConfig:
     def test_analysis_system_prompt_matches_config(self, mock_converse):
         from research_step_handler import step_analyze
 
-        step_analyze(_analyze_event())
+        step_analyze(_analyze_event(), workspace=None)
         assert mock_converse.call_args.kwargs['system_prompt'] == _step('data_analysis')['system_prompt']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_synthesis_system_prompt_matches_config(self, mock_converse):
         from research_step_handler import step_synthesize
 
-        step_synthesize(_synthesize_event())
+        step_synthesize(_synthesize_event(), workspace=None)
         assert mock_converse.call_args.kwargs['system_prompt'] == _step('synthesis')['system_prompt']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_validation_system_prompt_matches_config(self, mock_converse):
         from research_step_handler import step_validate
 
-        step_validate(_validate_event())
+        step_validate(_validate_event(), workspace=None)
         assert mock_converse.call_args.kwargs['system_prompt'] == _step('validation')['system_prompt']
 
 
@@ -171,7 +171,7 @@ class TestLanguageInstructionStillApplies:
     def test_analysis_appends_language_instruction(self, mock_converse):
         from research_step_handler import step_analyze
 
-        step_analyze(_analyze_event(response_language='es'))
+        step_analyze(_analyze_event(response_language='es'), workspace=None)
         system_prompt = mock_converse.call_args.kwargs['system_prompt']
         assert system_prompt.startswith(_step('data_analysis')['system_prompt'])
         assert 'Spanish' in system_prompt
@@ -180,19 +180,19 @@ class TestLanguageInstructionStillApplies:
     def test_synthesis_appends_language_instruction(self, mock_converse):
         from research_step_handler import step_synthesize
 
-        step_synthesize(_synthesize_event(response_language='ko'))
+        step_synthesize(_synthesize_event(response_language='ko'), workspace=None)
         assert 'Korean' in mock_converse.call_args.kwargs['system_prompt']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_validation_appends_language_instruction(self, mock_converse):
         from research_step_handler import step_validate
 
-        step_validate(_validate_event(response_language='ja'))
+        step_validate(_validate_event(response_language='ja'), workspace=None)
         assert 'Japanese' in mock_converse.call_args.kwargs['system_prompt']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_no_language_leaves_the_config_prompt_untouched(self, mock_converse):
         from research_step_handler import step_analyze
 
-        step_analyze(_analyze_event())
+        step_analyze(_analyze_event(), workspace=None)
         assert mock_converse.call_args.kwargs['system_prompt'] == _step('data_analysis')['system_prompt']

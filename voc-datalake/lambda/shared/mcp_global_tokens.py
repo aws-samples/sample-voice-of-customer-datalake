@@ -20,7 +20,7 @@ project access is the minter's capped at editor and category access is the
 minter's — never admin. On top of that the token narrows, never widens:
 
 * ``scope`` — ``read`` (read tools only) or ``write`` (read + document writes +,
-  for an admin-minted token, ``run_agent``);
+  for an admin-minted token, ``agents_run``);
 * ``project_id`` — optional pin: project tools are confined to that project;
 * ``expires_at`` — always set (default 30 days, at most 90); there is no
   non-expiring global token.
@@ -44,6 +44,8 @@ from typing import Any, Final
 
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.timestamps import parse_iso
+from shared.workspace_ids import WORKSPACE_FIELD
+from shared.ws_repo import WorkspaceScope, scope_from_message
 
 # ---------------------------------------------------------------------------
 # Storage keys
@@ -203,9 +205,39 @@ def token_view(row: Mapping[str, Any], now: datetime) -> dict[str, Any]:
         'last_used_at': row.get('last_used_at'),
         'revoked_at': row.get('revoked_at'),
         'status': token_status(row, now),
-        # Whether run_agent CAN be offered (still re-checked against Cognito per call).
-        'can_run_agents': bool(row.get('minted_by_admin')) and scope_allows_write(row.get('scope')),
+        # Whether agents_run CAN be offered (still re-checked against Cognito per call); never to a token minted inside
+        # a workspace, where agents do not run yet (7.80.00, api/mcp_global_handler.py NOT_OFFERED_TO_A_WORKSPACE_TOKEN).
+        'can_run_agents': (bool(row.get('minted_by_admin')) and scope_allows_write(row.get('scope'))
+                           and token_workspace(row) is None),
+        # The workspace it was minted in (None: the deployment's, as before).
+        'workspace_id': token_workspace(row),
     }
+
+
+#: The token row's attribute naming the workspace it was minted in (absent: the deployment's).
+WORKSPACE_ATTRIBUTE: Final = 'workspace'
+#: What a blank stored workspace goes out as: not a workspace id, so the resolver answers the one 404.
+UNUSABLE_WORKSPACE: Final = 'unusable'
+
+
+def token_workspace(row: Mapping[str, Any]) -> str | None:
+    """The workspace a token acts in: the one it was minted in (``WORKSPACE_ATTRIBUTE``, from the mint request's
+    resolved membership), or None for a token minted with no workspace (no attribute). Never from an MCP request.
+    Fails closed: any stored value is sent (a blank one as ``UNUSABLE_WORKSPACE``), so a damaged one meets the
+    resolver's one 404, never a deployment-wide token."""
+    value = row.get(WORKSPACE_ATTRIBUTE)
+    if value is None:
+        return None
+    text = str(value)
+    return text if text.strip() else UNUSABLE_WORKSPACE
+
+
+def token_scope(row: Mapping[str, Any]) -> WorkspaceScope | None:
+    """``token_workspace`` as a scope (the stored row's, which our own code wrote from a resolved membership), or None
+    for a deployment credential. ValueError for a stored value that names no workspace (``UNUSABLE_WORKSPACE`` among
+    them): such a credential acts nowhere, and never under the deployment instead (3h-S9's status check)."""
+    workspace = token_workspace(row)
+    return None if workspace is None else scope_from_message({WORKSPACE_FIELD: workspace})
 
 
 # ---------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import importlib.util
 import os
 import sys
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
@@ -23,6 +23,7 @@ from jobs.retention.test.conftest import days_ago
 from shared.digests import sha256_hex
 from shared.jobs import has_time_left
 from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_0123456789ab'
 NOW = '2026-01-01T00:00:00+00:00'
@@ -87,8 +88,8 @@ class TestTheBoundaries:
             'Limit': 100, 'FilterExpression': CONDITION, 'ExclusiveStartKey': {'pk': 'p', 'sk': 's'}}
 
     @pytest.mark.parametrize(('generation', 'status'), [(499, 'completed'), (500, 'failed')])
-    @pytest.mark.usefixtures('aws')
-    def test_the_five_hundredth_hand_over_stops(self, worker_context, generation: int, status: str) -> None:
+    def test_the_five_hundredth_hand_over_stops(self, aws, worker_context, generation: int, status: str) -> None:
+        put_moved_windows(aws['aggregates'], [])  # the platform's row, with no window (7.133.00)
         event = {'mode': 'retention', 'run': {'generation': generation}}
         assert handler.handle_event(event, worker_context)['status'] == status
 
@@ -107,6 +108,7 @@ class TestTheAuditRow:
             'deleted_items': 2, 'deleted_objects': 3, 'deleted_radar_items': 4, 'artifacts_marked': 5, 'scanned': 7,
             'started_at': 'S', 'finished_at': NOW, 'job_id': JOB_ID, 'field': 'author', 'source': 'web',
             'value_hash': 'h', 'cutoffs': {'t': 'd'}, 'legal_basis': 'GDPR art. 17', 'legal_bases': {'t': 'DPA'},
+            # No deployment_projects_walked: an erasure by author of one source never walks the deployment's projects.
             'erased_sources': ['web'],
             'files_needing_review': {'count': 1, 'keys': ['raw/csv_upload/k.csv'], 'more': False},
             'error': 'boom'})
@@ -132,15 +134,51 @@ class TestTheAuditRow:
 
 class TestTheErasureJobRow:
     def test_a_running_job_is_claimed_again_and_stays_running(self, aws) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S'})
+        aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
+                                         'rekey_key': 'ab' * 32})
         job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
-        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S'}
+        # the secret an earlier claim set is kept (if_not_exists): every claim of one job reads the same one
+        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
+                       'rekey_key': 'ab' * 32}
 
     def test_a_queued_job_is_marked_running(self, aws) -> None:
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'queued'})
         with patch.object(runs, 'now_iso', return_value=NOW):
             job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
+        assert job is not None
+        # (7.538.00) the job row holds no secret: the erasure's own row does (runs.take_rekey_key)
         assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': NOW}
+
+    def test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it(self, aws) -> None:
+        """The secret lives only while the job is unfinished: the write that ends it, asked to, removes it (completed
+        or failed alike); a write not asked keeps it, so the drop is the write's own and nothing else's."""
+        for job_id, status, drop in ((JOB_ID, 'completed', True), ('er_0000000000ff', 'failed', True),
+                                     ('er_0000000000fe', 'failed', False)):
+            # (7.538.00: a 7.535.00 job row's own secret, which only an older claim set)
+            aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': job_id, 'status': 'queued',
+                                             'rekey_key': 'ab' * 32})
+            assert runs.claim_erasure_job(aws['aggregates'], job_id) is not None
+            run = _run(job_id=job_id, deleted_items=0, deleted_objects=0, deleted_radar_items=0, artifacts_marked=0)
+            assert runs.finish_erasure_job(aws['aggregates'], run, status, drop_rekey_key=drop) is True
+            row = aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': job_id})['Item']
+            assert ('rekey_key' in row, row['status']) == (not drop, status)
+
+    def test_the_handler_drops_the_secret_for_every_job_it_ends(self) -> None:
+        """handler._finish asks the write to drop the secret for a completed job and for a failed one."""
+        asked = []
+
+        def finish(*_args: object, drop_rekey_key: bool = False) -> bool:
+            asked.append(drop_rekey_key)
+            return True
+
+        for status in (handler.STATUS_COMPLETED, 'failed'):
+            run = _run(job_id=JOB_ID, deleted_items=0, deleted_objects=0, deleted_radar_items=0, artifacts_marked=0)
+            with patch.object(handler, 'finish_erasure_job', finish), \
+                    patch.object(handler, '_whole_source_lock_call'), patch.object(handler, '_workspace_lock_call'), \
+                    patch.object(handler.migration_hold, 'release'), patch.object(handler, 'write_audit'), \
+                    patch.object(handler, 'metrics'):
+                handler._finish(MagicMock(), run, status)
+        assert asked == [True, True]
 
     def test_another_client_error_is_raised(self) -> None:
         table = MagicMock()
@@ -159,7 +197,7 @@ class TestTheErasureJobRow:
             UpdateExpression=('SET #status = :status, deleted_items = :deleted_items, '
                               'deleted_objects = :deleted_objects, deleted_radar_items = :deleted_radar_items, '
                               'artifacts_marked = :artifacts_marked, finished_at = :now, '
-                              'files_needing_review = :review, #error = :error'),
+                              'files_needing_review = :review, #error = :error REMOVE waiting_for'),
             ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
             ExpressionAttributeValues={
                 ':status': 'failed', ':deleted_items': 1, ':deleted_objects': 2, ':deleted_radar_items': 3,
@@ -202,7 +240,7 @@ class TestTheScanWalk:
         table = MagicMock()
         table.scan.side_effect = pages
         walk = handler.Walk({'feedback': table, 'aggregates': MagicMock()}, context, event, run,
-                            lambda _store: CONDITION, MagicMock())
+                            lambda _store: CONDITION, MagicMock(), handler._lambda_clock(context))
         with patch.object(handler, 'invoke_lambda_async', invoke), \
                 patch.object(handler.ItemDeleter, 'delete', autospec=True,
                              side_effect=lambda _deleter, _item, _store: _count_one_delete(run)):
@@ -269,16 +307,27 @@ class TestTheLogsAndTheResult:
             handler.handle_event({'mode': 'x' * 40}, MagicMock())
         logger.error.assert_called_once_with('Retention event with an unknown mode', extra={'mode': 'x' * 32})
 
-    def test_a_failed_run_logs_its_error_type(self, aws, worker_context) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [{'id': 'BAD ID'}]})
+    @pytest.mark.usefixtures('aws')
+    def test_a_failed_run_logs_its_error_type(self, worker_context) -> None:
+        # No platform row (7.133.00: the upgrade step has not run): the run fails by name.
         with patch.object(handler, 'logger') as logger:
             handler.handle_event({}, worker_context)
         logger.error.assert_called_once_with('Retention run failed',
-                                             extra={'mode': 'retention', 'error_type': 'ValueError'})
+                                             extra={'mode': 'retention', 'error_type': 'RetentionWindowsNotMoved'})
+
+    def test_a_run_failed_on_an_aws_call_logs_its_code_and_operation_never_its_message(self, aws, worker_context) -> None:
+        """(7.610.00, the Mac VoC's 21:30 on b-) "Run failed (ClientError)" alone could not tell an AccessDenied from a
+        missing key: the log names the error's code and the API operation, AWS's own fixed names, and never the message,
+        which could quote an erased value."""
+        put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])   # a window: the run walks
+        refused = ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'quotes jane@example.com'}}, 'GetItem')
+        with patch.object(handler, 'logger') as logger, patch.object(handler, '_walk_phases', side_effect=refused):
+            handler.handle_event({}, worker_context)
+        assert logger.error.call_args_list == [call('Retention run failed', extra={
+            'mode': 'retention', 'error_type': 'ClientError', 'error_code': 'AccessDenied', 'operation': 'GetItem'})]
 
     def test_a_finished_run_reports_and_counts_its_deletes(self, aws, worker_context) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
-                                         'sources': [{'id': 'tickets', 'retention_days': 30}]})
+        put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])
         aws['feedback'].put_item(Item={'pk': 'SOURCE#tickets', 'sk': 'FEEDBACK#a', 'feedback_id': 'a',
                                        'source_id': 'a', 'source_platform': 'tickets', 'date': days_ago(60)})
         with patch.object(handler, 'metrics') as metrics, \

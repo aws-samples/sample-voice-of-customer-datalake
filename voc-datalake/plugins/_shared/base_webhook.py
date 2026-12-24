@@ -1,19 +1,54 @@
 """
 Base Webhook Handler - Common functionality for webhook-based data ingestion.
+
+Two paths (docs/multi-workspace.md, "Public and non-user entry points"; docs/plugin-architecture.md, Webhooks):
+
+* ``POST /webhooks/{plugin}``: deployment-wide, exactly as before (the shared secret, ``raw/<plugin>/…``, messages
+  that name no workspace), until M3's cut-over: once its mark names default as where the deployment moved and writes
+  are open (no freeze row), a delivery here is default's, routed as one on ``/webhooks/{plugin}/{d}`` is (the old
+  address's route, docs/multi-workspace.md "The cut-over mark", step 5; ``_marked_delivery``). While the freeze stands
+  it is the deployment's still (M3-2's 503 answers the deployment's writes then); a rollback clears the mark, and the
+  route with it;
+* ``POST /webhooks/{plugin}/{ws}``: the ``{ws}`` path value is only the key of a workspace's own ``META`` row
+  (``delivery_workspace``, over shared/workspace_routing.py ``route_workspace_id``): it must be a well-formed id of an
+  ``active`` workspace that enabled this plugin (its ``PLUGIN#{plugin}`` / ``WS#{ws}`` row, since 7.14.00). The
+  webhook secret and the plugin's settings then come from THAT workspace's parameter of
+  this plugin, ``{prefix}/{ws}/credentials/{plugin}`` (decision 19, shared/workspace_credentials.py), never the shared
+  secret; a verified delivery is archived under ``ws/{ws}/raw/<plugin>/…`` and queued with that ``workspace_id``
+  (``workspace_payload``, after every other field). Anything that routes nowhere (a malformed or unknown id, a
+  ``deleting`` workspace, a workspace that has not enabled the plugin, a parameter missing, unreadable or without the plugin's webhook secret) gets the plugin's
+  own bad-signature answer, so the answer confirms no workspace.
+
+While M3's freeze stands (shared/deployment_freeze.py), a verified deployment-wide delivery answers a retryable 503
+(``deployment_moving``, ``Retry-After``) before anything is archived or queued, and so does one routed to the
+workspace the cut-over's mark or the ``default`` slug's guard names; any other workspace's goes on. After the move
+(a mark row and no freeze) a delivery on the deployment's address is default's (``_marked_delivery``, 7.465.00), so
+it lands in default, never in the deployment's old keys; the route split (7.566.00) adds no refusal here.
 """
 
 import json
 import os
 import sys
+import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Any
 
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.aws import get_s3_client, get_sqs_client
+from botocore.exceptions import BotoCoreError, ClientError
+
+from shared.aws import get_s3_client, get_sqs_client, get_ssm_client
+from shared.deployment_freeze import DeploymentMoving, refusal
+from shared.exceptions import ConflictError
 from shared.logging import logger, metrics, tracer
+from shared.plugin_identity import is_valid_plugin_identifier
 from shared.source_profiles import SourceProfilesUnavailable
+from shared.tables import get_workspaces_table
+from shared.workspace_credentials import MalformedCredentials, read_credentials
+from shared.workspace_plugin_settings import require_plugin_enabled
+from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, route_workspace_id, workspace_payload
 
 from .audit import emit_audit_event
 from .normalized_item import normalized_item_fields
@@ -23,7 +58,7 @@ from .raw_source import pop_raw_source
 from .source_policy_gate import policy_messages
 from .sqs_utils import send_messages_to_queue
 
-__all__ = ["BaseWebhook", "logger", "metrics", "tracer"]
+__all__ = ["BaseWebhook", "delivery_workspace", "logger", "metrics", "tracer"]
 
 # Configuration from environment
 PROCESSING_QUEUE_URL = os.environ.get("PROCESSING_QUEUE_URL", "")
@@ -31,17 +66,168 @@ BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 # The raw archive (``raw/<plugin>/…``, ``_shared/raw_archive.py``): every webhook archives what it receives.
 RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
+# The workspaces' credentials parameters, `{prefix}/{ws}/credentials/{plugin}` (decision 19; lib/stacks/api-stack.ts).
+WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
+#: The path parameter of ``/webhooks/{plugin}/{ws}`` (lib/stacks/api-routes.ts).
+WORKSPACE_PATH_PARAMETER = "ws"
+#: The no-table branch's log line (``_marked_delivery``): the freeze check refuses the delivery (7.592.00).
+NO_TABLE_REFUSED = "WORKSPACES_TABLE not configured: a deployment-wide webhook is refused (the freeze check)"
+
+
+#: How long a warm container keeps a workspace's parameter before it reads it again (docs/plugin-architecture.md): a
+#: webhook secret a workspace rotates, or one that leaked and is replaced, stops opening its endpoint within this.
+WORKSPACE_SECRET_TTL_SECONDS = 60.0
+#: A container keeps at most this many workspaces' parameters; a full cache starts again empty.
+MAX_CACHED_WORKSPACE_SECRETS = 256
+
+
+class WorkspaceSecrets:
+    """The workspaces' credentials parameters one warm container read, each kept ``ttl`` seconds by
+    ``(workspace, plugin)``.
+
+    Not ``shared.aws.get_secret``'s cache, which keeps a value for the container's life: a rotated webhook secret
+    takes effect within the TTL everywhere, and a bad signature or a missing key costs no extra read (a flood of
+    forged deliveries reads each workspace's parameter at most once per TTL), a workspace with nothing saved
+    (``ParameterNotFound``, kept as ``{}``) included. A read that FAILS is not kept (``_read_credentials`` tells the
+    two apart).
+    """
+
+    def __init__(self, ttl: float = WORKSPACE_SECRET_TTL_SECONDS, clock: Callable[[], float] = time.monotonic):
+        self._ttl = ttl
+        self._clock = clock
+        self._entries: dict[tuple[str, str], tuple[float, dict]] = {}
+
+    def get(self, ws: str, plugin: str) -> dict:
+        now = self._clock()
+        entry = self._entries.get((ws, plugin))
+        if entry is not None and now < entry[0]:
+            return entry[1]
+        value = _read_credentials(ws, plugin)
+        if value is None:
+            self._entries.pop((ws, plugin), None)
+            return {}
+        if len(self._entries) >= MAX_CACHED_WORKSPACE_SECRETS:
+            self._entries.clear()
+        self._entries[(ws, plugin)] = (now + self._ttl, value)
+        return value
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+
+def _read_credentials(ws: str, plugin: str) -> dict | None:
+    """One uncached read of ``plugin``'s credentials parameter in ``ws`` (shared/workspace_credentials.py
+    ``read_credentials``): ``{}`` when it does not exist (nothing saved) or is not a JSON object; None when the read
+    failed (logged by type, never its text: it names the parameter, the account and the role)."""
+    try:
+        return read_credentials(get_ssm_client(), WORKSPACE_PARAMETER_PREFIX, ws, plugin)
+    except MalformedCredentials as error:
+        # A hand-edited value: refused like a bad signature, kept as `{}` for the TTL, and counted for the operator.
+        logger.warning("A workspace's credentials parameter is not a JSON object",
+                       extra={"plugin_id": plugin, "error_type": type(error).__name__})
+        metrics.add_metric(name="WorkspaceCredentialsMalformed", unit="Count", value=1)
+        return {}
+    except (ClientError, BotoCoreError) as error:
+        logger.warning("A workspace's parameter could not be read", extra={"error_type": type(error).__name__})
+        return None
+
+
+#: This container's workspace parameters (tests reset it with ``clear``).
+WORKSPACE_SECRETS = WorkspaceSecrets()
+
+
+def on_workspace_path(event: dict) -> bool:
+    """Whether the delivery came on ``/webhooks/{plugin}/{ws}`` (API Gateway's ``{ws}`` path parameter is there): the
+    path alone, whatever routed it (a delivery on the deployment's address the mark routes into default is not one)."""
+    parameters = event.get("pathParameters")
+    return isinstance(parameters, dict) and WORKSPACE_PATH_PARAMETER in parameters
+
+
+
+def delivery_workspace(event: dict) -> tuple[bool, RoutedWorkspace | None]:
+    """``(refused, routed)`` of one delivery. ``/webhooks/{plugin}`` (no ``{ws}`` path parameter): ``(False, None)``,
+    deployment-wide. ``/webhooks/{plugin}/{ws}``: ``(False, routed)`` for an active workspace,
+    read from its stored ``META`` (the path value is only the row's key), that enabled this plugin (its
+    ``PLUGIN#{plugin}`` / ``WS#{ws}`` row, shared/workspace_plugin_settings.py: a disable stops its deliveries at
+    once), else ``(True, None)``: refused with the bad signature's 401 before any secret is read or the body parsed,
+    never served deployment-wide, so the answer says nothing of which. A read fault raises, for the plugin's 500: a provider such as GitHub does not redeliver a failed
+    delivery by itself, so the scheduled poll picks the item up and the 500 tells the operator."""
+    if not on_workspace_path(event):
+        return _marked_delivery()
+    parameters = event["pathParameters"]
+    table = get_workspaces_table()
+    if table is None:
+        logger.warning("WORKSPACES_TABLE not configured: a workspace webhook is refused")
+        return True, None
+    return _routed_delivery(table, parameters.get(WORKSPACE_PATH_PARAMETER))
+
+
+def _routed_delivery(table: Any, ws: object) -> tuple[bool, RoutedWorkspace | None]:
+    """``(False, routed)`` for ``ws`` an active workspace that enabled this plugin, else ``(True, None)``."""
+    return _enabled_delivery(table, lambda: route_workspace_id(table, ws))
+
+
+def _enabled_delivery(table: Any, route: Callable[[], RoutedWorkspace | None]) -> tuple[bool, RoutedWorkspace | None]:
+    """``route``'s workspace when it enabled this plugin: ``(False, routed)``; ``(False, None)`` when ``route`` names
+    none (the deployment's, as before); ``(True, None)`` when it routes nowhere or the plugin is off there."""
+    try:
+        routed = route()
+        if routed is None:
+            return False, None
+        require_plugin_enabled(table, routed.ws, SOURCE_PLATFORM)
+    except (Unroutable, ConflictError, ValueError):  # ValueError: no plugin id configured (SOURCE_PLATFORM)
+        return True, None
+    return False, routed
+
+
+def _marked_delivery() -> tuple[bool, RoutedWorkspace | None]:
+    """A delivery on the deployment's address: ``(False, None)``, deployment-wide as before (with voc-workspaces;
+    without it handle's freeze check refuses it, below), unless M3's mark is there and its freeze row is gone
+    (writes open): then it is the marked workspace's, when that workspace is active and
+    enabled this plugin, else refused, never served deployment-wide (a mark naming no workspace id included). The rule
+    is shared/workspace_routing.py ``route_marked``, the email intake's too (7.586.00); its reads are strongly
+    consistent and uncached, so a rollback's cleared mark takes effect at the next delivery; a failed read raises, for
+    the plugin's 500, never read as no mark."""
+    table = get_workspaces_table()
+    if table is None:
+        # No voc-workspaces: no mark to route by, and never served deployment-wide either: handle's freeze check
+        # cannot read the freeze and answers the retryable 503 (shared/deployment_freeze.py ``refusal``, fail
+        # closed), nothing archived or queued (7.592.00, test_base_webhook_no_table.py). The sender reads
+        # "moving"; this line tells the operator the cause.
+        logger.warning(NO_TABLE_REFUSED)
+        return False, None
+    return _enabled_delivery(table, lambda: route_marked(table))
 
 
 class BaseWebhook(ABC):
-    """Base class for webhook handlers."""
+    """Base class for webhook handlers: one delivery, deployment-wide (``routed`` None) or in the workspace a stored
+    row routed it to (``routed``); ``refused`` for one that routes nowhere (no secret is read)."""
 
-    def __init__(self):
+    def __init__(self, routed: RoutedWorkspace | None = None, *, refused: bool = False):
         self.source_platform = SOURCE_PLATFORM
         self.brand_name = BRAND_NAME
-        self.secrets = self._load_secrets()
+        self.routed = routed
+        self.refused = refused
+        #: Whether the delivery is a workspace's, routed or refused, whatever its path: one on
+        #: ``/webhooks/{plugin}/{ws}``, or one on the deployment's address M3's mark routed (``_marked_delivery``).
+        self.on_workspace_route = refused or routed is not None
+        self.secrets = {} if refused else self._load_secrets()
         self._sqs = get_sqs_client()
         self._s3 = get_s3_client()
+
+    def _load_workspace_secrets(self, routed: RoutedWorkspace) -> dict:
+        """The plugin's keys from the WORKSPACE's own parameter of this plugin (the name built from the routed
+        workspace and this plugin's identity only; the webhook role may read no other plugin's), or ``{}`` when it
+        is missing, unreadable or malformed: the delivery is then refused like a bad signature."""
+        if not WORKSPACE_PARAMETER_PREFIX:
+            logger.warning("WORKSPACE_PARAMETER_PREFIX not configured")
+            return {}
+        if not is_valid_plugin_identifier(self.source_platform):
+            return {}
+        return dict(WORKSPACE_SECRETS.get(routed.ws, self.source_platform))
 
     def _load_secrets(self) -> dict:
         """This plugin's secrets from the shared secret, prefix stripped.
@@ -55,8 +241,14 @@ class BaseWebhook(ABC):
         and every delivery would have died on a message about a malformed identity
         rather than the missing variable). Pinned by
         'SOURCE_PLATFORM' in ``lib/stacks/api-stack-webhook-env.test.ts``.
+
+        A delivery on a workspace's route reads that workspace's parameter instead
+        (``_load_workspace_secrets``), never the shared secret.
         """
-        return load_plugin_secrets(self.source_platform)
+        routed = self.routed
+        # Deployment-wide: the one shared-secret read both base classes make (_shared/plugin_secrets.py).
+        return (self._load_workspace_secrets(routed) if routed is not None
+                else load_plugin_secrets(self.source_platform))
 
     @abstractmethod
     def parse_webhook_payload(self, body: dict, headers: dict) -> list[dict]:
@@ -86,8 +278,10 @@ class BaseWebhook(ABC):
         source_payload = pop_raw_source(item)
         if raw_content is None:
             raw_content = source_payload
+        # A routed delivery's copy under its workspace's ws/{ws}/raw/ (the deployment's call is unchanged).
+        workspace = {"scope": self.routed.scope} if self.routed is not None else {}
         uri = archive_raw_item(
-            self._s3, RAW_DATA_BUCKET, self.source_platform, item, raw_content, transport=WEBHOOK,
+            self._s3, RAW_DATA_BUCKET, self.source_platform, item, raw_content, transport=WEBHOOK, **workspace,
         )
         normalized = {
             **normalized_item_fields(
@@ -128,11 +322,17 @@ class BaseWebhook(ABC):
             ``check_duplicate`` / ``@idempotent_function`` when
             ``IDEMPOTENCY_TABLE`` is configured.  Ensure ``IDEMPOTENCY_TABLE`` is
             set in all production deployments to prevent double-processing.
+
+        A delivery routed to a workspace names it on every message
+        (``workspace_payload``: the stored row's workspace, set after every field
+        the item and the source policy put there), under that workspace's source
+        policy; a deployment-wide one names none, under the deployment's, as before.
         """
+        scope = self.routed.scope if self.routed is not None else None
         return send_messages_to_queue(
             self._sqs,
             PROCESSING_QUEUE_URL,
-            policy_messages(items),
+            [workspace_payload(message, self.routed) for message in policy_messages(items, scope)],
             metric_name="WebhookItemsIngested",
             log_label="webhook",
         )
@@ -143,6 +343,25 @@ class BaseWebhook(ABC):
         identity = request_context.get("identity", {})
         return identity.get("sourceIp", "unknown")
 
+    def _deployment_moving(self, client_ip: str, refused: DeploymentMoving) -> dict:
+        """The retryable 503 of a verified deployment-wide delivery while M3's freeze stands or cannot be read
+        (shared/deployment_freeze.py ``DeploymentMoving``'s body and ``Retry-After``), and of one routed to the
+        workspace the cut-over's mark or the ``default`` slug's guard names (or to any workspace while the mark or
+        the guard cannot be read): nothing archived or queued. Any other workspace's delivery
+        (``/webhooks/{plugin}/{ws}``) goes on. Whether the sender delivers it again is the sender's: the code host
+        does not by itself (docs/multi-workspace.md, "The public intake during the freeze")."""
+        logger.info("Webhook delivery refused: the deployment is moving into its workspace")
+        metrics.add_metric(name="WebhookDeploymentMoving", unit="Count", value=1)
+        emit_audit_event("webhook.rejected", self.source_platform, False, {
+            "reason": refused.code,
+            "ip_address": client_ip,
+        })
+        return {
+            "statusCode": refused.status_code,
+            "headers": dict(refused.headers),
+            "body": json.dumps(refused.body()),
+        }
+
     @tracer.capture_method
     def handle(self, event: dict, context: Any) -> dict:
         """
@@ -151,8 +370,18 @@ class BaseWebhook(ABC):
         Performs NO authentication itself: the plugin's Lambda handler must verify
         the request (e.g. github_issues checks `X-Hub-Signature-256` with
         `hmac.compare_digest`) and call this only for a request that passed.
+        A delivery that routes to no workspace (``refused``) is never handled,
+        whatever the plugin did: the plugins' bad-signature answer. Nor is one on
+        a workspace's route (``/webhooks/{plugin}/{ws}``) that the plugin built
+        without routing it (``delivery_workspace``): it fails closed the same way,
+        never handled deployment-wide.
         """
         client_ip = self._extract_client_ip(event)
+        if self.refused or (on_workspace_path(event) and self.routed is None):
+            return {"statusCode": 401, "body": json.dumps({"error": "Invalid signature"})}
+        refused = refusal(None if self.routed is None else self.routed.ws)
+        if refused is not None:
+            return self._deployment_moving(client_ip, refused)
 
         emit_audit_event("webhook.received", self.source_platform, True, {
             "ip_address": client_ip,

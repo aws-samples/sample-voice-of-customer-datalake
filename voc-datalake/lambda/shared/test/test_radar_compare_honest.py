@@ -18,7 +18,7 @@ def _review(table, n, label, category, quote='', subcategory=None):
     review = {'feedback_id': f'f{n}', 'date': DAY.isoformat(), 'category': category, 'subcategory': subcategory,
               'sentiment_label': label, 'sentiment_score': Decimal('0.5'), 'direct_customer_quote': quote,
               'source_platform': 'globex_reviews'}
-    store_item(table, 'globex', radar_item(review, 'globex', 'Globex'))
+    store_item(table, 'globex', radar_item(review, 'globex', 'Globex', workspace=None), workspace=None)
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def tables():
 def _compare(tables, scope=UNRESTRICTED, ours_available=True):
     radar, aggregates = tables
     return compare(radar, aggregates, 'globex', ['delivery', 'billing', 'other'], DAY, DAY, scope,
-                   ours_available=ours_available)
+                   ours_available=ours_available, workspace=None)
 
 
 def test_a_category_with_fewer_than_ten_of_their_reviews_is_too_few_and_has_no_verdict(tables):
@@ -71,13 +71,15 @@ def test_without_stored_review_rows_the_overall_falls_back_to_the_brand_counters
     radar, aggregates = tables
     radar.put_item(Item={'pk': 'RADAR#initech#daily_sentiment#positive', 'sk': DAY.isoformat(), 'count': 3})
     radar.put_item(Item={'pk': 'RADAR#initech#daily_sentiment#negative', 'sk': DAY.isoformat(), 'count': 1})
-    body = compare(radar, aggregates, 'initech', ['delivery'], DAY, DAY, UNRESTRICTED, ours_available=True)
+    body = compare(radar, aggregates, 'initech', ['delivery'], DAY, DAY, UNRESTRICTED, ours_available=True,
+                   workspace=None)
     assert body['overall']['theirs'] == {'volume': 4, 'positive_share': 0.75, 'negative_share': 0.25}
 
 
 def test_an_empty_window_has_zero_volume_and_no_shares(tables):
     radar, aggregates = tables
-    body = compare(radar, aggregates, 'initech', ['delivery'], DAY, DAY, DELIVERY_ONLY, ours_available=True)
+    body = compare(radar, aggregates, 'initech', ['delivery'], DAY, DAY, DELIVERY_ONLY, ours_available=True,
+                   workspace=None)
     assert body['categories'] == []
     assert body['overall']['theirs'] == {'volume': 0, 'positive_share': None, 'negative_share': None}
 
@@ -91,7 +93,8 @@ class TestThemeQuotes:
         _review(radar, 64, 'negative', 'support', 'Hold music forever', subcategory='phone')
         _review(radar, 62, 'negative', 'support', 'Nobody answers the phone', subcategory='chat')
         _review(radar, 63, 'negative', 'support', 'The bot loops', subcategory='chat')
-        hate = {theme['subcategory']: theme for theme in themes(radar, 'globex', DAY, DAY, UNRESTRICTED)['hate']}
+        hate = {theme['subcategory']: theme for theme in themes(radar, 'globex', DAY, DAY, UNRESTRICTED,
+                                                                workspace=None)['hate']}
         assert sorted(hate['phone']['quotes']) == ['Hold music forever', 'Nobody answers the phone', 'Waited an hour']
         assert (hate['chat']['count'], hate['chat']['quotes']) == (2, ['The bot loops'])
 
@@ -99,6 +102,6 @@ class TestThemeQuotes:
         radar, _ = tables
         _review(radar, 70, 'negative', 'support', 'It depends', subcategory='phone')
         _review(radar, 71, 'positive', 'support', 'It depends', subcategory='chat')
-        view = themes(radar, 'globex', DAY, DAY, UNRESTRICTED)
+        view = themes(radar, 'globex', DAY, DAY, UNRESTRICTED, workspace=None)
         assert ['It depends'] in [theme['quotes'] for theme in view['love']]
         assert ['It depends'] in [theme['quotes'] for theme in view['hate']]

@@ -12,51 +12,29 @@ writes every manifest field there):
   before that day are not ingested;
 * ``exclude_associations`` (optional): comma-separated GitHub author
   associations (``OWNER, MEMBER, COLLABORATOR``) whose issues and comments are
-  not customer voice.
+  not customer voice;
+* ``github_app_id`` (optional, 7.45.00): one of the deployment's GitHub Apps
+  (Agents → Connections), which a deployment-wide run signs in with instead of
+  ``token``, and whose webhook secret checks the App's deliveries. Anything
+  but an App's id (digits, as ``none`` the Settings page saves to clear it) is no
+  App: the token, and the repository webhook's secret, as before.
 """
 
-import re
 from dataclasses import dataclass
 from datetime import date
 
+from shared.github_rest import parse_repo
+from shared.github_rest import setting_app_id as _app_id
+from shared.github_rest import setting_entries as _split
+
 __all__ = ["GitHubSourceConfig"]
 
-_REPO = re.compile(r"^[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}\Z")
-#: ``https://github.com/…``, ``github.com/…`` or ``www.github.com/…``, query and fragment cut.
-#: Any other host falls through to the bare ``owner/name`` check and fails it.
-_GITHUB_URL = re.compile(r"^(?:https?://)?(?:www\.)?github\.com/(?P<path>[^?#]*)", re.IGNORECASE)
 MAX_REPOS = 20
 #: GitHub's ``author_association`` values (REST ``issue`` / ``issue-comment`` schemas).
 AUTHOR_ASSOCIATIONS = frozenset({
     "OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR",
     "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", "NONE",
 })
-
-
-def _split(value: object) -> list[str]:
-    if not isinstance(value, str):
-        return []
-    return [part.strip() for part in re.split(r"[\n,]", value) if part.strip()]
-
-
-def parse_repo(candidate: str) -> str | None:
-    """``owner/name`` from what a user pasted, or None when it names no GitHub repository.
-
-    A GitHub URL keeps only its first two path segments, so a link to the
-    repository's issues, pull requests, a file or a single issue all name the
-    repository itself. A bare value must be exactly ``owner/name``: ``a/b/c``
-    without a host is a typo, not a deep link.
-    """
-    match = _GITHUB_URL.match(candidate)
-    if match:
-        segments = [segment for segment in match.group("path").split("/") if segment]
-        if len(segments) < 2:
-            return None
-        repo = f"{segments[0]}/{segments[1]}"
-    else:
-        repo = candidate.strip("/")
-    repo = repo.removesuffix(".git")
-    return repo if _REPO.fullmatch(repo) else None
 
 
 def _created_after(value: object) -> str | None:
@@ -80,9 +58,11 @@ class GitHubSourceConfig:
     #: GitHub-format timestamp (``2026-01-01T00:00:00Z``), or None for no lower bound.
     created_after: str | None = None
     excluded_associations: frozenset[str] = frozenset()
+    #: The deployment's GitHub App a deployment-wide run signs in with, or None (the token).
+    github_app_id: str | None = None
 
     @classmethod
-    def from_secrets(cls, secrets: dict) -> GitHubSourceConfig:
+    def from_secrets(cls, secrets: dict) -> "GitHubSourceConfig":
         repos: list[str] = []
         rejected: list[str] = []
         seen: set[str] = set()
@@ -104,6 +84,7 @@ class GitHubSourceConfig:
             rejected_repos=tuple(rejected),
             created_after=_created_after(secrets.get("created_after")),
             excluded_associations=frozenset(associations & AUTHOR_ASSOCIATIONS),
+            github_app_id=_app_id(secrets.get("github_app_id")),
         )
 
     def admits_labels(self, labels: list[str]) -> bool:

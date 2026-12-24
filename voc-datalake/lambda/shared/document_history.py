@@ -24,17 +24,22 @@ inside one request; a second tab that loaded the document earlier used to save
 straight over the first tab's edit (it became a version, but silently). An edit may
 carry ``expected_revision`` — the revision it loaded (unmanaged: ``revision``, unset
 = 1; managed: the ``version`` of the series head it edited) — and is refused with a
-409 when the document moved on since. Absent, there is no check: the assistant's and
-MCP's ``update_document`` send none, exactly as before.
+409 when the document moved on since. Absent, there is no check: the assistant's
+``update_document`` and MCP's ``documents_update`` send none, exactly as before.
+
+**Per workspace** (plumbing since 7.27.00: no route passes one yet, docs/multi-workspace.md, the project plan 3b):
+every operation takes ``workspace``. Without one the requests are exactly the deployment's; in one, the series is
+read from the workspace's project partition and the revisions from its version partition (shared/project_keys.py),
+through the workspace layer, and a document row of another scope is refused before DynamoDB.
 """
 from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared.document_versions import (
@@ -43,15 +48,19 @@ from shared.document_versions import (
     normalize_document_versions,
     normalized_base_title,
     persist_versioned_document,
+    series_head_version,
     split_versioned_title,
-    version_partition_key,
 )
-from shared.dynamo_paging import iter_query, query_all
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
-from shared.project_writes import projects_table_name
+from shared.model_config import model_label
+from shared.project_keys import document_revision_key, document_revisions_prefix, version_partition_key
+from shared.project_tables import iter_project_rows, iter_version_rows
+from shared.project_writes import NEW_ROW_CONDITION, projects_table_name, transact_project_writes
 from shared.row_ids import OPAQUE_ID_RE
+from shared.scoped_query import SortRange, query_partition
+from shared.workspace_config import get_scoped_item
+from shared.ws_repo import WorkspaceScope, ws_table
 
-REVISION_PREFIX = 'REVISION#'
 # The versions a list shows, newest first. A document edited more often keeps
 # every version; the list is the recent history, not an archive browser.
 VERSION_LIST_LIMIT = 25
@@ -59,6 +68,9 @@ UNMANAGED_VERSION_RE = re.compile(r'^r([1-9]\d{0,5})\Z')
 
 EDIT_KIND_EDIT = 'edit'
 EDIT_KIND_RESTORE = 'restore'
+# "Revise from comments" applied for an AI-driven person (shared/document_revision.py), or a
+# person's save of its proposal once the pass is checked (verify_saved_proposal).
+EDIT_KIND_REVISE = 'revise'
 # One wording for both kinds of document (the managed series check lives in document_versions).
 STALE_DOCUMENT_MESSAGE = STALE_SERIES_MESSAGE
 
@@ -67,7 +79,7 @@ STALE_DOCUMENT_MESSAGE = STALE_SERIES_MESSAGE
 # (content, timestamps, edit_kind and edited_from_id are always set afresh.)
 _ROW_IDENTITY_FIELDS = frozenset({
     'pk', 'sk', 'document_id', 'title', 'base_title', 'version', 'version_allocation_id',
-    'restored_from_id', 'restored_from_version',
+    'restored_from_id', 'restored_from_version', 'edited_by', 'revise_job_id', 'llm_metadata',
 })
 
 
@@ -81,6 +93,15 @@ def validated_edit_id(raw: object, content: str) -> str:
         return hashlib.sha256(content.encode()).hexdigest()[:32]
     if not isinstance(raw, str) or not OPAQUE_ID_RE.fullmatch(raw):
         raise ValidationError('edit_id must be 1-64 letters, digits, "-" or "_"')
+    return raw
+
+
+def validated_revise_job_id(raw: object) -> str | None:
+    """A save's ``revise_job_id`` (None when absent): an opaque id, checked against the job by the caller."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not OPAQUE_ID_RE.fullmatch(raw):
+        raise ValidationError('revise_job_id must be the job id of a Revise from comments pass')
     return raw
 
 
@@ -111,22 +132,23 @@ def series_base(document: dict) -> str:
 
 
 def _new_managed_version(table: Any, project_id: str, document_type: str, source: dict, content: str, *,
-                         allocation_id: str, now: str, provenance: dict[str, Any],
+                         allocation_id: str, now: str, provenance: dict[str, Any], workspace: WorkspaceScope | None,
                          expected_last_version: int | None = None) -> dict:
     fields = {key: value for key, value in source.items() if key not in _ROW_IDENTITY_FIELDS}
     fields.update({'content': content, 'created_at': now, 'updated_at': now, **provenance})
     return persist_versioned_document(table, project_id, document_type, series_base(source), allocation_id, fields,
-                                      expected_last_version=expected_last_version)
+                                      expected_last_version=expected_last_version, workspace=workspace)
 
 
-def _series_documents(table: Any, project_id: str, document: dict, document_type: str) -> list[dict]:
+def _series_documents(table: Any, project_id: str, document: dict, document_type: str, *,
+                      workspace: WorkspaceScope | None) -> list[dict]:
     """Every version of ``document``'s series, newest first (full rows, content included).
 
     ``normalize_document_versions`` gives every managed row a ``base_title`` and an
     int ``version`` and leaves every other row alone, which the type filter drops.
     """
     series = normalized_base_title(series_base(document), document_type)
-    rows = query_all(table, {'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'), 'ConsistentRead': True})
+    rows = list(iter_project_rows(table, project_id, workspace=workspace, ConsistentRead=True))
     versions = [
         row for row in normalize_document_versions(rows)
         if managed_document_type(row) == document_type
@@ -136,14 +158,17 @@ def _series_documents(table: Any, project_id: str, document: dict, document_type
     return versions
 
 
-def series_versions(table: Any, project_id: str, document: dict) -> list[dict]:
+def series_versions(table: Any, project_id: str, document: dict, *,
+                    workspace: WorkspaceScope | None) -> list[dict]:
     """Every version of a managed ``document``'s series, newest first ([] for an unmanaged one).
 
     ``document`` needs only ``document_type`` (or a typed ``sk``) and ``base_title`` / ``title``;
     the document review routes (shared/document_review_routes.py) read a series by its link.
+    ``workspace``: the project's scope (its own partition only).
     """
     document_type = managed_document_type(document)
-    return [] if document_type is None else _series_documents(table, project_id, document, document_type)
+    return [] if document_type is None else _series_documents(table, project_id, document, document_type,
+                                                              workspace=workspace)
 
 
 def _managed_version_view(row: dict, *, current: bool) -> dict:
@@ -152,7 +177,17 @@ def _managed_version_view(row: dict, *, current: bool) -> dict:
         'version': row['version'], 'title': row.get('title'),
         'content': row.get('content') or '', 'created_at': row.get('created_at'), 'current': current,
         'edit_kind': row.get('edit_kind'), 'restored_from_version': row.get('restored_from_version'),
+        'llm_metadata': _llm_metadata_view(row.get('llm_metadata')),
     }
+
+
+def _llm_metadata_view(stored: object) -> dict | None:
+    """A revised version's ``llm_metadata`` (``{model, prompt_version}``) plus the model's display label
+    (``model_label``: the allowlist's, None for a model no longer on it); None for a version no AI wrote."""
+    if not isinstance(stored, Mapping) or not isinstance(stored.get('model'), str):
+        return None
+    return {'model': stored['model'], 'prompt_version': stored.get('prompt_version'),
+            'model_label': model_label(stored['model'])}
 
 
 # ── Unmanaged revisions ──────────────────────────────────────────────────────
@@ -165,17 +200,14 @@ def _revision_of(document: dict) -> int:
     return max(int(revision), 1) if revision == int(revision) else 1
 
 
-def _revision_key(project_id: str, document_id: str, revision: int) -> dict[str, str]:
-    return {'pk': version_partition_key(project_id), 'sk': f'{REVISION_PREFIX}{document_id}#{revision:06d}'}
-
-
 def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: str, title: str,
-                       now: str, provenance: dict[str, Any]) -> dict:
+                       now: str, provenance: dict[str, Any], workspace: WorkspaceScope | None) -> dict:
     """Snapshot the current content as its revision, then write the new one (one transaction)."""
     document_id = str(document['document_id'])
     observed = _revision_of(document)
     snapshot = {
-        **_revision_key(project_id, document_id, observed), 'document_id': document_id, 'revision': observed,
+        **document_revision_key(project_id, document_id, observed, workspace=workspace), 'document_id': document_id,
+        'revision': observed,
         'title': document.get('title') or '', 'content': document.get('content') or '',
         'saved_at': document.get('updated_at') or document.get('created_at'), 'replaced_at': now,
         'edit_kind': document.get('edit_kind'), 'restored_from_version': document.get('restored_from_version'),
@@ -188,9 +220,9 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
     values = {f':v{n}': value for n, (_, value) in enumerate(sets.values())}
     table_name = projects_table_name(table)
     try:
-        table.meta.client.transact_write_items(TransactItems=[
+        transact_project_writes(table, [
             {'Put': {'TableName': table_name, 'Item': snapshot,
-                     'ConditionExpression': 'attribute_not_exists(pk) AND attribute_not_exists(sk)'}},
+                     'ConditionExpression': NEW_ROW_CONDITION}},
             {'Update': {
                 'TableName': table_name, 'Key': {'pk': document['pk'], 'sk': document['sk']},
                 'UpdateExpression': 'SET ' + ', '.join(f'{name} = :v{n}' for n, name in enumerate(sets)),
@@ -199,7 +231,7 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
                 'ExpressionAttributeValues': {**values, ':document_id': document_id,
                                               **({':observed': observed} if 'revision' in document else {})},
             }},
-        ])
+        ], workspace=workspace)
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
             raise ConflictError(STALE_DOCUMENT_MESSAGE) from error
@@ -208,12 +240,12 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
             **provenance}
 
 
-def _revision_rows(table: Any, project_id: str, document_id: str, limit: int) -> list[dict]:
-    page = table.query(
-        KeyConditionExpression=Key('pk').eq(version_partition_key(project_id))
-        & Key('sk').begins_with(f'{REVISION_PREFIX}{document_id}#'),
-        ScanIndexForward=False, Limit=limit, ConsistentRead=True,
-    )
+def _revision_rows(table: Any, project_id: str, document_id: str, limit: int, *,
+                   workspace: WorkspaceScope | None) -> list[dict]:
+    """The newest ``limit`` saved revisions of an unmanaged document: one page of its version partition."""
+    page = query_partition(workspace, table, 'pk', version_partition_key(project_id, workspace=workspace),
+                           sort=SortRange('sk', 'begins_with', document_revisions_prefix(document_id)),
+                           ScanIndexForward=False, Limit=limit, ConsistentRead=True)
     return list(page.get('Items', []))
 
 
@@ -228,26 +260,49 @@ def _unmanaged_version_view(row: dict, revision: int, *, current: bool, created_
 
 # ── Public operations ────────────────────────────────────────────────────────
 
+def saves_nothing(document: Mapping[str, Any], body: dict, title: str | None = None) -> bool:
+    """``body`` (with ``title``, as for ``edit_document``) leaves the content and the title as stored:
+    ``edit_document``'s no-op, which a caller's own checks of the save run after."""
+    content = _content_of(body, dict(document))
+    new_title = title if title is not None else str(document.get('title') or '')
+    return content == (document.get('content') or '') and new_title == (document.get('title') or '')
+
+
 def edit_document(table: Any, project_id: str, document: dict, body: dict, *, now: str,
-                  title: str | None = None) -> dict:
+                  title: str | None = None, revise: Mapping[str, Any] | None = None,
+                  workspace: WorkspaceScope | None) -> dict:
     """Apply an edit as a new version. ``title`` is the new title of an UNMANAGED document.
 
     ``body['expected_revision']`` (optional) is the revision the caller loaded; a
     document that moved on since is a ConflictError (409), never a silent overwrite.
     Checked after the no-change return: an edit that saves nothing clobbers nothing.
+    ``workspace``: the project's scope (``document`` is a row of it).
+
+    ``revise`` (``{edited_by, revise_job_id, llm_metadata?}``, verified by the caller first:
+    ``shared.document_revision.verify_saved_proposal``) is a person saving the "Revise from
+    comments" proposal they accepted: a PR/FAQ / PRD only, recorded like the applied pass
+    (``edit_kind`` ``revise``, ``edited_by`` the person's ``{sub, kind}``) plus the pass's job id and,
+    when its result names them, the pass's model and prompt version (``llm_metadata``).
     """
     expected = validated_expected_revision(body.get('expected_revision'))
+    if revise is not None:
+        _revised_type(document)
     content = _content_of(body, document)
     new_title = title if title is not None else str(document.get('title') or '')
-    if content == (document.get('content') or '') and new_title == (document.get('title') or ''):
+    if saves_nothing(document, body, title):
         return {'success': True, 'unchanged': True, 'document': document}
-    provenance = {'edit_kind': EDIT_KIND_EDIT}
+    provenance: dict[str, Any] = {'edit_kind': EDIT_KIND_EDIT}
+    if revise is not None:
+        provenance = {'edit_kind': EDIT_KIND_REVISE, 'edited_by': dict(revise['edited_by']),
+                      'revise_job_id': str(revise['revise_job_id'])}
+        if isinstance(revise.get('llm_metadata'), Mapping):
+            provenance['llm_metadata'] = dict(revise['llm_metadata'])
     document_type = managed_document_type(document)
     if document_type is not None:
         allocation_id = f"edit:{document['document_id']}:{validated_edit_id(body.get('edit_id'), content)}"
         item = _new_managed_version(table, project_id, document_type, document, content, allocation_id=allocation_id,
                                     now=now, provenance={**provenance, 'edited_from_id': document['document_id']},
-                                    expected_last_version=expected)
+                                    expected_last_version=expected, workspace=workspace)
         return {'success': True, 'document': item}
     # Validated for one contract across both kinds; an unmanaged edit is idempotent by
     # content already (a replayed save finds the text unchanged and saves nothing).
@@ -257,43 +312,59 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
     if expected is not None and expected != _revision_of(document):
         raise ConflictError(STALE_DOCUMENT_MESSAGE)
     item = _replace_unmanaged(table, project_id, document, content=content, title=new_title, now=now,
-                              provenance=provenance)
+                              provenance=provenance, workspace=workspace)
     return {'success': True, 'document': item}
 
 
-def list_document_versions(table: Any, project_id: str, document: dict) -> dict:
-    """The document's versions, newest first, each with its content."""
+def list_document_versions(table: Any, project_id: str, document: dict, *,
+                           workspace: WorkspaceScope | None) -> dict:
+    """The document's versions, newest first, each with its content (``workspace``'s project when given: its
+    series, or the revisions in its version partition)."""
     document_type = managed_document_type(document)
     if document_type is not None:
-        series = _series_documents(table, project_id, document, document_type)[:VERSION_LIST_LIMIT]
+        series = _series_documents(table, project_id, document, document_type,
+                                   workspace=workspace)[:VERSION_LIST_LIMIT]
         versions = [_managed_version_view(row, current=index == 0) for index, row in enumerate(series)]
         return {'managed': True, 'versions': versions}
     current = _revision_of(document)
     versions = [_unmanaged_version_view(document, current, current=True,
                                         created_at=document.get('updated_at') or document.get('created_at'))]
-    for row in _revision_rows(table, project_id, str(document['document_id']), VERSION_LIST_LIMIT - 1):
+    for row in _revision_rows(table, project_id, str(document['document_id']), VERSION_LIST_LIMIT - 1,
+                              workspace=workspace):
         versions.append(_unmanaged_version_view(row, _revision_of(row), current=False, created_at=row.get('saved_at')))
     return {'managed': False, 'versions': versions}
 
 
 def restore_document_version(table: Any, project_id: str, document: dict, version_id: str, body: dict, *,
-                             now: str) -> dict:
-    """A NEW version carrying ``version_id``'s content (history is added to, never rewritten)."""
+                             now: str, workspace: WorkspaceScope | None) -> dict:
+    """A NEW version carrying ``version_id``'s content (history is added to, never rewritten), in ``workspace``'s
+    project when given."""
     document_type = managed_document_type(document)
     if document_type == 'prototype':
-        raise ValidationError('Prototypes are restored through the prototype revision workflow')
+        # The restore route sends a prototype to shared/prototype_versions.restore_prototype_version first
+        # (its HTML is in S3, not in content); this guards any other caller.
+        raise ValidationError('Prototypes are restored through the prototype restore (Back to vN)')
     if document_type is not None:
-        return _restore_managed(table, project_id, document_type, document, version_id, body, now=now)
-    return _restore_unmanaged(table, project_id, document, version_id, now=now)
+        return _restore_managed(table, project_id, document_type, document, version_id, body, now=now,
+                                workspace=workspace)
+    return _restore_unmanaged(table, project_id, document, version_id, now=now, workspace=workspace)
 
 
-def _restore_managed(table: Any, project_id: str, document_type: str, document: dict, version_id: str,
-                     body: dict, *, now: str) -> dict:
-    series = _series_documents(table, project_id, document, document_type)
+def restore_rows(table: Any, project_id: str, document: dict, version_id: str, *,
+                 workspace: WorkspaceScope | None) -> tuple[dict, dict]:
+    """``(the version to restore, the series head)`` of a managed ``document``'s series; 404 when
+    ``version_id`` is not a version of it (a prose restore here, a prototype's in shared/prototype_versions.py).
+    ``workspace``: the project's scope (its own partition only)."""
+    series = series_versions(table, project_id, document, workspace=workspace)
     source = next((row for row in series if row.get('document_id') == version_id), None)
     if source is None:
         raise NotFoundError('Version not found')
-    latest = series[0]
+    return source, series[0]
+
+
+def _restore_managed(table: Any, project_id: str, document_type: str, document: dict, version_id: str,
+                     body: dict, *, now: str, workspace: WorkspaceScope | None) -> dict:
+    source, latest = restore_rows(table, project_id, document, version_id, workspace=workspace)
     content = str(source.get('content') or '')
     if content == (latest.get('content') or ''):
         return {'success': True, 'unchanged': True, 'document': latest}
@@ -302,34 +373,88 @@ def _restore_managed(table: Any, project_id: str, document_type: str, document: 
                                 now=now,
                                 provenance={'edit_kind': EDIT_KIND_RESTORE, 'edited_from_id': latest['document_id'],
                                             'restored_from_id': version_id,
-                                            'restored_from_version': source['version']})
+                                            'restored_from_version': source['version']},
+                                workspace=workspace)
     return {'success': True, 'document': item}
 
 
-def _restore_unmanaged(table: Any, project_id: str, document: dict, version_id: str, *, now: str) -> dict:
+def _revised_type(document: dict) -> str:
+    document_type = managed_document_type(document)
+    if document_type is None or document_type == 'prototype':
+        raise ValidationError('Only a PR/FAQ or PRD is revised from comments')
+    return document_type
+
+
+def _revise_allocation_id(document: dict, revise_id: str) -> str:
+    return f"revise:{document['document_id']}:{revise_id}"
+
+
+def require_series_head(table: Any, project_id: str, document: dict, *,
+                        workspace: WorkspaceScope | None) -> None:
+    """The stale-series ConflictError (409) when the PR/FAQ / PRD ``document`` is no longer its series' head:
+    a version was saved since it was read. ``revise_document`` checks it again in its write. Read in ``workspace``
+    when given (since 7.37.00); its one caller, Revise from comments (shared/document_revision.py), refuses a
+    workspace until the switch (3h), so none passes one yet."""
+    document_type = _revised_type(document)
+    head = series_head_version(table, project_id, document_type, series_base(document), workspace=workspace)
+    if head != int(document['version']):
+        raise ConflictError(STALE_SERIES_MESSAGE)
+
+
+def revise_document(table: Any, project_id: str, document: dict, content: str, *, revise_id: str, now: str,
+                    actor: dict[str, str], llm_metadata: Mapping[str, str],
+                    workspace: WorkspaceScope | None) -> dict:
+    """The revised ``content`` of a PR/FAQ / PRD as the NEXT version of its series (never an overwrite).
+
+    Conditioned on ``document`` still being the series head (409 otherwise: someone saved since the
+    pass read it); ``revise_id`` is the version's allocation id (the write is idempotent). The row
+    records who asked (``edited_by``: the starter's ``{sub, kind}``), ``edit_kind`` ``revise`` and
+    what wrote it (``llm_metadata``: ``{model, prompt_version}``, shared.document_revision.pass_llm_metadata).
+    Written in ``workspace`` when given (since 7.37.00), as ``require_series_head``; Revise from comments refuses a
+    workspace until the switch (3h), so none passes one yet.
+    """
+    document_type = _revised_type(document)
+    provenance = {'edit_kind': EDIT_KIND_REVISE, 'edited_from_id': document['document_id'], 'edited_by': dict(actor),
+                  'llm_metadata': dict(llm_metadata)}
+    return _new_managed_version(table, project_id, document_type, document, content,
+                                allocation_id=_revise_allocation_id(document, revise_id), now=now,
+                                provenance=provenance, expected_last_version=int(document['version']),
+                                workspace=workspace)
+
+
+def _restore_unmanaged(table: Any, project_id: str, document: dict, version_id: str, *, now: str,
+                       workspace: WorkspaceScope | None) -> dict:
     match = UNMANAGED_VERSION_RE.fullmatch(version_id)
     if match is None:
         raise NotFoundError('Version not found')
     revision = int(match.group(1))
     if revision == _revision_of(document):
         return {'success': True, 'unchanged': True, 'document': document}
-    row = table.get_item(Key=_revision_key(project_id, str(document['document_id']), revision),
-                         ConsistentRead=True).get('Item')
+    row = get_scoped_item(table, document_revision_key(project_id, str(document['document_id']), revision,
+                                                       workspace=workspace), workspace, ConsistentRead=True)
     if not row:
         raise NotFoundError('Version not found')
     item = _replace_unmanaged(table, project_id, document, content=str(row.get('content') or ''),
                               title=str(row.get('title') or document.get('title') or ''), now=now,
-                              provenance={'edit_kind': EDIT_KIND_RESTORE, 'restored_from_version': revision})
+                              provenance={'edit_kind': EDIT_KIND_RESTORE, 'restored_from_version': revision},
+                              workspace=workspace)
     return {'success': True, 'document': item}
 
 
-def delete_document_revisions(table: Any, project_id: str, document_id: str) -> None:
-    """Remove an unmanaged document's saved revisions (its own rows only)."""
-    query: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(version_partition_key(project_id))
-        & Key('sk').begins_with(f'{REVISION_PREFIX}{document_id}#'),
-        'ProjectionExpression': 'pk, sk', 'ConsistentRead': True,
-    }
-    with table.batch_writer() as batch:
-        for item in iter_query(table, query):
-            batch.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+def delete_document_revisions(table: Any, project_id: str, document_id: str, *,
+                              workspace: WorkspaceScope | None) -> None:
+    """Remove an unmanaged document's saved revisions (its own rows only), in ``workspace``'s project when given.
+
+    One delete per saved revision the paged Query reads, so the work is bounded by the rows it read. The
+    deployment's go in batches (the table's ``batch_writer``), as before. A workspace's go through the layer's one
+    batch delete (``WorkspaceTable.batch_delete``, the hard delete's too): every key checked to be the workspace's
+    before anything is sent, so a refused key deletes nothing; none twice; BatchWriteItem requests of 25, their
+    unprocessed items re-checked and retried a bounded number of times."""
+    rows = iter_version_rows(table, project_id, workspace=workspace, sort_prefix=document_revisions_prefix(document_id),
+                             ProjectionExpression='pk, sk', ConsistentRead=True)
+    if workspace is None:
+        with table.batch_writer() as batch:
+            for item in rows:
+                batch.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+        return
+    ws_table(workspace, table).batch_delete({'pk': item['pk'], 'sk': item['sk']} for item in rows)

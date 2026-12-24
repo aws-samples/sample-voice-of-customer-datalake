@@ -85,7 +85,7 @@ class TestTheConductorJournalsIt:
         table = MagicMock()
         table.query.return_value = {'Items': [{'seq': 1, 'kind': 'message', 'summary': 's', 'methodology': BLOCK,
                                                'pk': 'RUN#ar_1'}]}
-        assert agents_store.list_events(table, 'ar_1', after=0, limit=10) == [
+        assert agents_store.list_events(table, 'ar_1', after=0, limit=10, workspace=None) == [
             {'seq': 1, 'kind': 'message', 'summary': 's', 'methodology': BLOCK}]
 
 

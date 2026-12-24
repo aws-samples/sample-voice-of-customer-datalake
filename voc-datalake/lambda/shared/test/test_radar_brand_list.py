@@ -1,4 +1,6 @@
 """The Radar brand list, the effective brands, ``radar_brand`` on configs, and the processor's lookup (docs/radar.md)."""
+import json
+from typing import Final
 from unittest.mock import MagicMock
 
 import pytest
@@ -6,22 +8,26 @@ from botocore.exceptions import ClientError
 
 from shared.ingest_schemas import safe_validate_message
 from shared.radar_brands import (
-    BRAND_LIST_KEY,
     RadarBrand,
     effective_brands,
     is_brand_key,
     load_brand_list,
+    named_brand_keys,
     radar_brand_setting,
     radar_stamp,
+    sources_naming,
     validate_brand_list,
+    workspace_lists_brand,
 )
+from shared.radar_keys import radar_settings_key
 from shared.radar_routing import BrandLabels, RadarBrandListUnavailableError, UnknownRadarBrandError
 from shared.web_review_targets import TargetError, validated_target
+from shared.ws_repo import WorkspaceScope
 
 
 def _table(brands):
     table = MagicMock()
-    table.get_item.return_value = {'Item': {**BRAND_LIST_KEY, 'brands': brands}} if brands is not None else {}
+    table.get_item.return_value = {'Item': {**radar_settings_key('brands', workspace=None), 'brands': brands}} if brands is not None else {}
     return table
 
 
@@ -44,9 +50,9 @@ class TestBrandList:
             validate_brand_list(body)
 
     def test_no_saved_list_is_empty_and_a_corrupt_one_raises(self):
-        assert load_brand_list(_table(None)) == []
+        assert load_brand_list(_table(None), workspace=None) == []
         with pytest.raises(ValueError, match='must be a list'):
-            load_brand_list(_table('corrupt'))
+            load_brand_list(_table('corrupt'), workspace=None)
 
 
 LEGACY_PROFILES = ({'id': 'rival', 'radar_brand': 'ACME', 'radar_domains': ['acme.com']},
@@ -118,26 +124,69 @@ class TestBrandLabels:
     def test_the_list_is_read_once_per_ttl(self):
         table = _table([{'label': 'Initech', 'domains': []}])
         labels = BrandLabels(ttl=60, clock=lambda: 0.0)
-        assert [labels.label(table, [], 'initech') for _ in range(3)] == ['Initech'] * 3
+        assert [labels.label(table, [], 'initech', workspace=None) for _ in range(3)] == ['Initech'] * 3
         assert table.get_item.call_count == 1
 
     def test_a_miss_reads_once_more_then_refuses(self):
         table = _table([{'label': 'Initech', 'domains': []}])
         labels = BrandLabels(clock=lambda: 0.0)
         with pytest.raises(UnknownRadarBrandError):
-            labels.label(table, [], 'nope')
+            labels.label(table, [], 'nope', workspace=None)
         assert table.get_item.call_count == 2
 
     def test_a_legacy_profile_brand_resolves(self):
         labels = BrandLabels()
-        assert labels.label(_table(None), [{'id': 'radar_example_air', 'radar_brand': 'Example Air'}], 'example-air') == 'Example Air'
+        assert labels.label(_table(None), [{'id': 'radar_example_air', 'radar_brand': 'Example Air'}], 'example-air', workspace=None) == 'Example Air'
 
     def test_an_unreadable_list_raises_and_is_not_cached(self):
         table = MagicMock()
         table.get_item.side_effect = ClientError({'Error': {'Code': 'Throttling'}}, 'GetItem')
         labels = BrandLabels()
         with pytest.raises(RadarBrandListUnavailableError):
-            labels.label(table, [], 'initech')
+            labels.label(table, [], 'initech', workspace=None)
         table.get_item.side_effect = None
         table.get_item.return_value = {'Item': {'brands': [{'label': 'Initech'}]}}
-        assert labels.label(table, [], 'initech') == 'Initech'
+        assert labels.label(table, [], 'initech', workspace=None) == 'Initech'
+
+
+class TestAWorkspacesListAtASave:
+    """7.339.00's follow-up: a source's save reads the workspace's brand list strongly consistent, so a brand an admin
+    added a moment ago is never refused."""
+
+    def test_the_save_reads_the_list_consistently_and_matches_by_key(self):
+        table = MagicMock()
+        table.get_item.return_value = {'Item': {'brands': [{'label': 'Rival Co.', 'domains': []}]}}
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+
+        assert workspace_lists_brand(table, scope, 'rival-co') is True
+        assert table.get_item.call_args.kwargs['ConsistentRead'] is True
+        assert table.get_item.call_args.kwargs['Key'] == radar_settings_key('brands', workspace=scope)
+
+
+class TestTheSourcesNamingABrand:
+    """``sources_naming``: which of a workspace's saved scrapers, app connectors and review pages (its config rows'
+    lists, by plugin) name one of the brand keys, so the list's save can refuse to drop a brand still in use."""
+
+    CONFIGS: Final = {
+        'webscraper': json.dumps([{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'},
+                                  {'id': 's2', 'name': 'Our site'}]),
+        'app_reviews_ios': json.dumps([{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': ' rival-co '}]),
+        'web_reviews': json.dumps([{'id': 'p1', 'app_name': 'Other page', 'radar_brand': 'other'}]),
+        'zendesk': 'not json',
+    }
+
+    def test_each_source_naming_a_key_is_named_once_by_its_name_in_plugin_order(self):
+        assert sources_naming(self.CONFIGS, {'rival-co'}) == ['Rival reviews (webscraper)', 'Rival app (app_reviews_ios)']
+
+    def test_the_keys_the_sources_name_each_once_stripped(self):
+        assert named_brand_keys(self.CONFIGS) == {'rival-co', 'other'}
+
+    def test_no_key_or_no_source_names_nothing(self):
+        assert (sources_naming(self.CONFIGS, set()), sources_naming(self.CONFIGS, {'nowhere'})) == ([], [])
+
+    def test_a_source_with_no_name_and_no_id_is_an_unnamed_source_never_none(self):
+        assert sources_naming({'webscraper': json.dumps([{'radar_brand': 'rival-co'}])}, {'rival-co'}) == [
+            'an unnamed source (webscraper)']
+
+    def test_a_list_that_is_no_list_names_nothing_and_never_raises(self):
+        assert sources_naming({'webscraper': json.dumps({'id': 's1'}), 'web_reviews': '[1, null]'}, {'rival-co'}) == []

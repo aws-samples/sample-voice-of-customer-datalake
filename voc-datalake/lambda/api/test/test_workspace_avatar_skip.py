@@ -1,0 +1,31 @@
+"""A workspace's persona gets its avatar: the skip of 7.227.00 (voc-lead, 2026-12-02 10:25) is lifted by 3h-S6.
+
+``projects.generate_persona_avatar`` is the one entry every caller goes through (the persona import's worker, the
+persona generator, a regeneration). Until 3h-S6 it asked for no image in a workspace, nothing serving a workspace's
+avatar; now the ``/ws/{one id}/avatars/*`` behaviour serves it signed (lib/stacks/core-cdn.ts), so a workspace's
+persona is generated with that workspace's scope (its image under ``ws/{ws}/avatars/``, shared/avatar.py
+``avatar_prefix``), as the deployment's is under ``avatars/``.
+"""
+from __future__ import annotations
+
+from typing import Final
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+import projects
+from shared.ws_repo import WorkspaceScope
+
+WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+PERSONA: Final = {'persona_id': 'pe1', 'name': 'Pat', 'tagline': 'Pays in one tap'}
+MADE: Final = {'avatar_url': f's3://bucket/ws/{WS}/avatars/pe1/abc.jpeg', 'avatar_prompt': 'a portrait'}
+
+
+@pytest.mark.parametrize('workspace', [WorkspaceScope(WS), None], ids=['workspace', 'deployment'])
+def test_a_persona_is_generated_in_its_own_scope_a_workspaces_as_the_deployments(workspace):
+    """A workspace's persona is generated in its workspace; the deployment's gets its avatar as before."""
+    generator = MagicMock(return_value=dict(MADE))
+    with patch.object(projects, '_generate_persona_avatar', generator):
+        answer = projects.generate_persona_avatar(dict(PERSONA), 'bucket', project_id='p1', workspace=workspace)
+    generator.assert_called_once_with(PERSONA, 'bucket', 'p1', workspace=workspace)
+    assert answer == MADE

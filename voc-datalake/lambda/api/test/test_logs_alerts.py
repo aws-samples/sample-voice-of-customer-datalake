@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
@@ -21,10 +22,13 @@ from logs_handler import lambda_handler
 from shared.ops_alerts import (
     MAX_SUBSCRIBERS,
     PENDING_CONFIRMATION,
+    _chunks,
     alarm_definitions,
     billed_metric_count,
     load_targets,
+    model_refused_surfaces,
 )
+from shared.test.cognito_doubles import live_cognito
 
 TOPIC = 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms-123456789012-us-east-1'
 PREFIX = 'voc-alerts-123456789012-us-east-1'
@@ -38,10 +42,25 @@ ALERT_ENV = {
     'OPS_ALERTS_PROCESSOR_FUNCTION': 'voc-feedback-processor-123456789012-us-east-1',
     'OPS_ALERTS_AGGREGATOR_FUNCTION': 'voc-aggregation-processor-123456789012-us-east-1',
     'OPS_ALERTS_INGESTOR_FUNCTIONS': INGESTORS,
+    'AGGREGATES_TABLE': 'voc-aggregates-123456789012-us-east-1',  # (the model check's refusal alarms read it)
 }
 # 2 queues + processor errors + aggregator errors + aggregator iterator age + 1 ingestor SUM.
-EXPECTED_ALARMS = 6
+#: The model check's refusal alarms: one per chunk of every surface a call can name, ten an alarm.
+REFUSAL_SLUGS = tuple('model-refused' if number == 1 else f'model-refused-{number}'
+                      for number in range(1, len(_chunks(model_refused_surfaces())) + 1))
+#: Six of the deployment's own, and the refusal alarms.
+EXPECTED_ALARMS = 6 + len(REFUSAL_SLUGS)
 USER_CLAIMS = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}
+#: An administrator outside `platform-admins`: reads the alerts, writes none (docs/multi-workspace.md).
+ADMIN_CLAIMS = {'sub': 'admin-1', 'email': 'admin@example.com', 'cognito:username': 'ada', 'cognito:groups': 'admins'}
+#: The default caller here: a platform admin, confirmed live by the world's Cognito double.
+PLATFORM_CLAIMS = {'sub': 'test-user-id', 'email': 'test@example.com', 'cognito:username': 'pat',
+                   'cognito:groups': '[admins, platform-admins]'}
+WRITES = [
+    ('PUT', '/logs/alerts', {'enabled': True}),
+    ('POST', '/logs/alerts/recipients', {'email': 'ops@example.com'}),
+    ('POST', '/logs/alerts/recipients/remove', {'email': 'ops@example.com'}),
+]
 
 
 class FakeSns:
@@ -87,14 +106,16 @@ def world(monkeypatch):
         table = pk_sk_table('test-aggregates')
         cloudwatch = boto3.client('cloudwatch', region_name='us-east-1')
         sns = FakeSns()
+        cognito = live_cognito(sub='test-user-id')
         with patch.object(logs_handler, 'aggregates_table', table), \
-                patch.object(logs_handler, '_alert_clients', lambda: (cloudwatch, sns)):
-            yield {'table': table, 'cloudwatch': cloudwatch, 'sns': sns}
+                patch.object(logs_handler, '_alert_clients', lambda: (cloudwatch, sns)), \
+                patch('shared.platform_admin_gate.get_cognito_idp_client', return_value=cognito):
+            yield {'table': table, 'cloudwatch': cloudwatch, 'sns': sns, 'cognito': cognito}
 
 
 def _call(api_gateway_event, lambda_context, method: str, path: str, body: dict | None = None, claims=None):
     return call_route(lambda_handler, api_gateway_event, lambda_context,
-                      method=method, path=path, body=body, claims=claims)
+                      method=method, path=path, body=body, claims=PLATFORM_CLAIMS if claims is None else claims)
 
 
 def _alarm_names(cloudwatch) -> list[str]:
@@ -115,6 +136,44 @@ class TestAdminOnly:
         assert response['statusCode'] == 403
         assert _alarm_names(world['cloudwatch']) == []
         assert world['sns'].subs == []
+
+
+class TestPlatformAdminWrites:
+    """The alarms watch the deployment's own Lambdas: an administrator reads them, a platform admin writes them."""
+
+    @pytest.mark.parametrize(('method', 'path', 'body'), WRITES)
+    def test_refuses_an_administrator_outside_platform_admins(
+        self, world, api_gateway_event, lambda_context, method, path, body,
+    ):
+        response, payload = _call(api_gateway_event, lambda_context, method, path, body, claims=ADMIN_CLAIMS)
+        assert (response['statusCode'], payload['error']) == (403, 'Platform admin access required')
+        assert _alarm_names(world['cloudwatch']) == []
+        assert world['sns'].subs == []
+        world['cognito'].admin_list_groups_for_user.assert_not_called()
+
+    @pytest.mark.parametrize(('method', 'path', 'body'), WRITES)
+    def test_refuses_a_platform_admin_whose_membership_was_revoked(
+        self, world, api_gateway_event, lambda_context, method, path, body,
+    ):
+        world['cognito'].admin_list_groups_for_user.return_value = {'Groups': [{'GroupName': 'admins'}]}
+        response, _ = _call(api_gateway_event, lambda_context, method, path, body)
+        assert response['statusCode'] == 403
+        assert (_alarm_names(world['cloudwatch']), world['sns'].subs) == ([], [])
+
+    @pytest.mark.parametrize(('method', 'path', 'body'), WRITES)
+    def test_a_failed_live_check_answers_the_fixed_500_and_writes_nothing(
+        self, world, api_gateway_event, lambda_context, method, path, body,
+    ):
+        world['cognito'].admin_list_groups_for_user.side_effect = ClientError(
+            {'Error': {'Code': 'InternalErrorException', 'Message': 'us-east-1_pool arn'}}, 'AdminListGroupsForUser')
+        response, payload = _call(api_gateway_event, lambda_context, method, path, body)
+        assert (response['statusCode'], payload['error']) == (500, logs_handler.FAILED_ALERTS)
+        assert (_alarm_names(world['cloudwatch']), world['sns'].subs) == ([], [])
+
+    @pytest.mark.usefixtures('world')
+    def test_an_administrator_still_reads_the_status(self, api_gateway_event, lambda_context):
+        response, _ = _call(api_gateway_event, lambda_context, 'GET', '/logs/alerts', claims=ADMIN_CLAIMS)
+        assert response['statusCode'] == 200
 
 
 class TestAlarmLifecycle:
@@ -142,7 +201,7 @@ class TestAlarmLifecycle:
         names = _alarm_names(world['cloudwatch'])
         assert names == sorted(f'{PREFIX}-{slug}' for slug in (
             'processing-dlq', 'aggregator-stream-failures', 'processor-errors',
-            'aggregator-errors', 'aggregator-iterator-age', 'ingestor-errors'))
+            'aggregator-errors', 'aggregator-iterator-age', 'ingestor-errors', *REFUSAL_SLUGS))
         row = world['table'].get_item(Key={'pk': 'SETTINGS#alerts', 'sk': 'config'})['Item']
         assert (row['enabled'], row['updated_by']) == (True, 'test@example.com')
 
@@ -210,13 +269,14 @@ class TestAlarmDefinitions:
         many = ','.join(f'voc-ingestor-p{i}' for i in range(12))
         targets = load_targets({**ALERT_ENV, 'OPS_ALERTS_INGESTOR_FUNCTIONS': many})
         assert targets is not None
-        ingestor = [d for d in alarm_definitions(targets) if 'Metrics' in d]
+        ingestor = [d for d in alarm_definitions(targets) if '-ingestor-errors' in d['AlarmName']]
         assert [d['AlarmName'] for d in ingestor] == [f'{PREFIX}-ingestor-errors', f'{PREFIX}-ingestor-errors-2']
 
     def test_bills_one_metric_per_alarm_plus_one_per_summed_ingestor(self):
         targets = load_targets(ALERT_ENV)
         assert targets is not None
-        assert billed_metric_count(alarm_definitions(targets)) == 5 + 2
+        # (and one per surface the model check's refusal alarms sum)
+        assert billed_metric_count(alarm_definitions(targets)) == 5 + 2 + len(model_refused_surfaces())
 
     def test_iterator_age_alarm_needs_three_periods_over_fifteen_minutes(self):
         alarm = self._by_slug()['aggregator-iterator-age']

@@ -1,0 +1,120 @@
+"""The launcher: the only code that gives an agent's session AWS credentials.
+
+It runs outside every session (in voc-engineering-runtime and voc-engineering-delivery). For each agent it assumes that agent role's ONE
+fixed execution role (never a role per run), with session tags naming the workspace, the run, the agent and the
+connection (``ws``, ``run``, ``agent``, ``connection``: the roles' IAM conditions read them) and the session name
+``<run ULID>.<agent index>`` (the broker and the board's API read identity from it: connectors/identity.py). Sessions last 15 minutes; the supervisor renews them each tick (and a
+wake, in voc-engineering-delivery) through the launcher, which refuses the agents of a stopped run, so a stop cuts that run's sessions within 15
+minutes although the roles are shared, and its sessions are ended at once anyway.
+
+Only a Kiro session may read the Kiro key (7.615.00; voc-lead's 19:41 and 21:53): a session's commands run with its
+role's credentials, so a native session of a role that may run on Kiro is assumed with ``NATIVE_SESSION_POLICY``, which
+allows what the role allows (a session's permissions are the role's and its policy's both) and denies reading the key's
+parameter; a Kiro session is assumed with none, its role's own read (lib/stacks/engineering-kiro.ts) its whole grant.
+The policy's JSON copy (``native_session_policy.json``, test-only: bundles ship no JSON) is what the CDK test
+evaluates against the roles' statements (lib/stacks/engineering-kiro-session-policy.test.ts); a test holds them equal.
+
+A ``RoleSession`` is never stored: no readable ``repr``, refuses pickling; only the session's runner gets it.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Final, NoReturn
+
+from engineering.connectors.identity import WORKSPACE
+from engineering.runtime.interface import (
+    MAX_SESSION_NAME,
+    ROLES,
+    RuntimeRefused,
+    agent_index,
+    check_id,
+    check_run_id,
+)
+from engineering.runtime.tokens import TokenNotStorable
+
+SESSION_SECONDS: Final = 15 * 60
+MAX_AGENT_INDEX: Final = 999
+#: A session with less than this left is renewed at the next tick.
+RENEW_MARGIN_SECONDS: Final = 6 * 60
+#: Every read of an SSM parameter by name or path (the key is one parameter; a path read could list it).
+_PARAMETER_READS: Final = ('ssm:GetParameter', 'ssm:GetParameters', 'ssm:GetParametersByPath',
+                           'ssm:GetParameterHistory')
+#: The Kiro key's parameter, prefixed or not (``/[<prefix>-]voc/engineering-kiro/api-key``), in any region and account.
+KIRO_KEY_ARN_PATTERN: Final = 'arn:aws:ssm:*:*:parameter/*engineering-kiro/*'
+#: A native session's policy: whatever its role allows, but the Kiro key's parameter.
+NATIVE_SESSION_POLICY: Final[dict[str, Any]] = {
+    'Version': '2012-10-17',
+    'Statement': [
+        {'Sid': 'WhatTheRoleAllows', 'Effect': 'Allow', 'Action': '*', 'Resource': '*'},
+        {'Sid': 'NoKiroKeyOnNative', 'Effect': 'Deny', 'Action': list(_PARAMETER_READS),
+         'Resource': KIRO_KEY_ARN_PATTERN},
+    ],
+}
+_NATIVE_POLICY_TEXT: Final = json.dumps(NATIVE_SESSION_POLICY, separators=(',', ':'))
+
+
+class RunStopped(RuntimeRefused):
+    """The launcher refuses the agents of a stopped run."""
+
+
+@dataclass(frozen=True, repr=False, eq=False)
+class RoleSession:
+    access_key_id: str
+    secret_access_key: str
+    session_token: str
+    expires_at: float
+
+    def __repr__(self) -> str:
+        return f'RoleSession(<hidden>, expires_at={self.expires_at:.0f})'
+
+    def __reduce__(self) -> NoReturn:
+        raise TokenNotStorable('a role session is never stored')
+
+    def process_credentials(self) -> dict[str, Any]:
+        """The ``credential_process`` JSON the runner keeps for the agent user (and the cache mount)."""
+        return {'Version': 1, 'AccessKeyId': self.access_key_id, 'SecretAccessKey': self.secret_access_key,
+                'SessionToken': self.session_token,
+                'Expiration': datetime.fromtimestamp(self.expires_at, UTC).isoformat()}
+
+
+def session_name(run_id: str, index: int) -> str:
+    """``<run ULID>.<agent index>``, as the broker and the board read it (connectors/identity.py); refused, never
+    cut, past IAM's 64 characters, so no two agents share one identity."""
+    if not 0 <= index <= MAX_AGENT_INDEX:
+        raise RuntimeRefused(f'an agent index is 0-{MAX_AGENT_INDEX}')
+    name = f'{check_run_id(run_id)}.{index}'
+    if len(name) > MAX_SESSION_NAME:
+        raise RuntimeRefused(f'session name {name!r} is over {MAX_SESSION_NAME} characters')
+    return name
+
+
+class Launcher:
+    def __init__(self, sts: Any, role_arns: Mapping[str, str]) -> None:
+        missing = ROLES - role_arns.keys()
+        if missing:
+            raise RuntimeRefused(f'no execution role for {sorted(missing)}')
+        self._sts = sts
+        self._roles = dict(role_arns)
+
+    def session_for(self, *, role: str, connection: str, run_id: str, agent_id: str, stopped: bool,
+                    kiro: bool) -> RoleSession:
+        """The agent's role session; ``kiro``: whether its harness is Kiro's (a native one is denied the key)."""
+        if stopped:
+            raise RunStopped(f'run {run_id} is stopped: its agents get no new session')
+        # The tags the roles' conditions read (the bus source, the S3 prefixes, the queues); the session name the
+        # broker and the board read. Both from the same ids, so they never disagree.
+        policy = {} if kiro else {'Policy': _NATIVE_POLICY_TEXT}
+        answer = self._sts.assume_role(
+            RoleArn=self._roles[role], RoleSessionName=session_name(run_id, agent_index(agent_id, role)),
+            DurationSeconds=SESSION_SECONDS,
+            Tags=[{'Key': 'ws', 'Value': WORKSPACE}, {'Key': 'run', 'Value': run_id},
+                  {'Key': 'agent', 'Value': agent_id}, {'Key': 'connection', 'Value': check_id('connection', connection)}],
+            **policy)
+        credentials = answer['Credentials']
+        expiration = credentials['Expiration']
+        expires = expiration.timestamp() if isinstance(expiration, datetime) else float(expiration)
+        return RoleSession(access_key_id=credentials['AccessKeyId'], secret_access_key=credentials['SecretAccessKey'],
+                           session_token=credentials['SessionToken'], expires_at=expires)

@@ -29,8 +29,17 @@ Rules (each failure is reported, none is silently repaired):
 - at most 60 nodes; bounded text everywhere; the stored JSON is bounded so a
   revision always fits one DynamoDB item.
 
+An engineering flow is ``schema: 'voc-workflow/2'`` (plan v3 4.9): ``start``, ``end`` and the engineering steps
+(never an agents step, and no loops), a ``stop_at_pr`` being an end too; its steps' settings and its own rules are in
+``shared.workflow_engineering``. The agents' interpreter runs only ``voc-workflow/1``. Its ids may also hold a ``.``
+(7.52.00): a called flow's steps, once expanded into the run's copy, are ``<call>.<step>`` (shared/flow_expand.py),
+and the run's start checks that copy with these rules; a flow saved by a person keeps the plain ids (the save refuses
+a ``.``: it is the expansion's).
+
 Unknown top-level keys (``exported_from`` on an imported file, say) are dropped by
-normalisation; unknown keys inside nodes and edges are dropped too.
+normalisation; unknown keys inside nodes and edges are dropped too. An engineering flow's
+``budget`` (``workflow_engineering.budget_of``) and, since 7.52.00, its declared ``inputs``
+(``workflow_engineering.inputs_of``: what a run of it takes, and what a call of it may name) are kept only when set.
 
 A stored definition from before 3.00.00 may still carry ``pass``/``fail`` arrows
 out of a custom step. They are normalised ON READ (:func:`decode_definition`,
@@ -49,9 +58,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from shared import workflow_engineering as engineering
 from shared.workflow_loop_rules import loop_gate_issues
 
 SCHEMA: Final = 'voc-workflow/1'
+#: An engineering flow (shared.workflow_engineering): start, end and the engineering steps, never an agents step.
+SCHEMA_V2: Final = engineering.SCHEMA_V2
 DEFAULT_WORKFLOW_ID: Final = 'wf_default'
 DEFAULT_WORKFLOW_SLUG: Final = 'reviews-to-prototype'
 
@@ -65,14 +77,17 @@ NODE_TYPES: Final = (
     'deep_research', 'write_prfaq', 'write_prd', NODE_PERSONA_REVIEW, 'revise_document', 'build_prototype',
     'collect_prototype_feedback', 'revise_prototype', NODE_FINAL_REVIEW, 'duplicate_document', 'handoff', NODE_CUSTOM_LLM, NODE_END,
 )
+#: The steps of an engineering flow (``voc-workflow/2``).
+V2_NODE_TYPES: Final = (NODE_START, *engineering.ENGINEERING_NODE_TYPES, NODE_END)
 ROLES: Final = ('orchestrator', 'worker', 'reviewer', 'persona')
 EDGE_LABELS: Final = ('pass', 'fail', 'agreed', 'not_agreed')
 PERSONA_LABELS: Final = frozenset({'agreed', 'not_agreed'})
 LOOP_UNTIL: Final = ('persona_agreement', 'review_pass')
 REVIEW_TARGETS: Final = ('prfaq', 'prd', 'prototype')
 END_STATUSES: Final = ('completed', 'needs_human')
-# Verdict labels a custom step's arrows used to be offered and can no longer carry.
-_CUSTOM_STEP_VERDICT_LABELS: Final = frozenset({'pass', 'fail'})
+# Verdict labels a custom step's arrows used to be offered and can no longer carry: the pass/fail pair, which a
+# quality gate's arrows carry in an engineering flow.
+_CUSTOM_STEP_VERDICT_LABELS: Final = engineering.GATE_LABELS
 
 MAX_NODES: Final = 60
 MAX_EDGES: Final = 240
@@ -89,6 +104,8 @@ MAX_COORDINATE: Final = 1_000_000
 # for the item's other attributes.
 MAX_DEFINITION_BYTES: Final = 300_000
 _ID_RE: Final = re.compile(r'[A-Za-z0-9_-]{1,64}')
+#: An engineering flow's ids: a called flow's steps are ``<call>.<step>`` in a run's copy (shared/flow_expand.py).
+_V2_ID_RE: Final = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}')
 
 
 @dataclass(frozen=True)
@@ -143,10 +160,11 @@ def _text(value: object, label: str, max_chars: int, out: _Collector, *, require
     return text
 
 
-def _identifier(value: object, label: str, out: _Collector) -> str | None:
-    if isinstance(value, str) and _ID_RE.fullmatch(value):
+def _identifier(value: object, label: str, out: _Collector, schema: str = SCHEMA) -> str | None:
+    if isinstance(value, str) and (_V2_ID_RE if schema == SCHEMA_V2 else _ID_RE).fullmatch(value):
         return value
-    out.add(f'{label} must be 1-64 letters, digits, "_" or "-"')
+    dot = '".", ' if schema == SCHEMA_V2 else ''
+    out.add(f'{label} must be 1-64 letters, digits, {dot}"_" or "-"')
     return None
 
 
@@ -185,6 +203,8 @@ def _params(node_type: str, value: object, out: _Collector, node_id: str) -> dic
         out.add(f"persona_review needs params.target: one of {', '.join(REVIEW_TARGETS)}", node_id)
     if node_type == NODE_END and params.get('status', 'completed') not in END_STATUSES:
         out.add(f"end params.status must be one of {', '.join(END_STATUSES)}", node_id)
+    for message in engineering.params_issues(node_type, params):
+        out.add(message, node_id)
     return params
 
 
@@ -200,7 +220,9 @@ def _node_data(node_type: str, value: object, out: _Collector, node_id: str) -> 
     if instructions:
         data['instructions'] = instructions
     role = value.get('role')
-    if role is not None:
+    if role is not None and node_type in engineering.ENGINEERING_NODE_TYPES:
+        out.add("an engineering step takes no data.role (an agent's role is its params.role)", node_id)
+    elif role is not None:
         if role in ROLES:
             data['role'] = role
         else:
@@ -209,16 +231,21 @@ def _node_data(node_type: str, value: object, out: _Collector, node_id: str) -> 
     return data
 
 
-def _node(value: object, index: int, out: _Collector) -> dict[str, Any] | None:
+def _node(value: object, index: int, out: _Collector, schema: str) -> dict[str, Any] | None:
     if not isinstance(value, Mapping):
         out.add(f'node {index + 1} must be an object')
         return None
-    node_id = _identifier(value.get('id'), f'node {index + 1} id', out)
+    node_id = _identifier(value.get('id'), f'node {index + 1} id', out, schema)
     if node_id is None:
         return None
     node_type = value.get('type')
-    if node_type not in NODE_TYPES:
-        out.add('unknown node type', node_id)
+    if not isinstance(node_type, str) or node_type not in (V2_NODE_TYPES if schema == SCHEMA_V2 else NODE_TYPES):
+        if schema == SCHEMA_V2 and node_type in NODE_TYPES:
+            out.add(f"an agents step belongs in an agents workflow (schema '{SCHEMA}')", node_id)
+        elif node_type in engineering.ENGINEERING_NODE_TYPES:
+            out.add(f"an engineering step belongs in an engineering flow (schema '{SCHEMA_V2}')", node_id)
+        else:
+            out.add('unknown node type', node_id)
         return None
     return {
         'id': node_id,
@@ -228,13 +255,13 @@ def _node(value: object, index: int, out: _Collector) -> dict[str, Any] | None:
     }
 
 
-def _edge(value: object, index: int, out: _Collector) -> dict[str, Any] | None:
+def _edge(value: object, index: int, out: _Collector, schema: str) -> dict[str, Any] | None:
     if not isinstance(value, Mapping):
         out.add(f'edge {index + 1} must be an object')
         return None
-    edge_id = _identifier(value.get('id'), f'edge {index + 1} id', out)
-    source = _identifier(value.get('source'), f'edge {index + 1} source', out)
-    target = _identifier(value.get('target'), f'edge {index + 1} target', out)
+    edge_id = _identifier(value.get('id'), f'edge {index + 1} id', out, schema)
+    source = _identifier(value.get('source'), f'edge {index + 1} source', out, schema)
+    target = _identifier(value.get('target'), f'edge {index + 1} target', out, schema)
     label = value.get('label')
     if label is not None and label not in EDGE_LABELS:
         out.add(f"edge {index + 1} label must be one of {', '.join(EDGE_LABELS)}")
@@ -291,8 +318,9 @@ def _parse(raw: object, out: _Collector) -> dict[str, Any] | None:
     if not isinstance(raw, Mapping):
         out.add('definition must be a JSON object')
         return None
-    if raw.get('schema') != SCHEMA:
-        out.add(f"schema must be '{SCHEMA}'")
+    schema = SCHEMA_V2 if raw.get('schema') == SCHEMA_V2 else SCHEMA
+    if raw.get('schema') not in (SCHEMA, SCHEMA_V2):
+        out.add(f"schema must be '{SCHEMA}' (an agents workflow) or '{SCHEMA_V2}' (an engineering flow)")
     name = _text(raw.get('name'), 'name', MAX_NAME_CHARS, out, required=True)
     description = _text(raw.get('description'), 'description', MAX_DESCRIPTION_CHARS, out, required=False)
     raw_nodes = _elements(raw, 'nodes', MAX_NODES, out)
@@ -300,13 +328,31 @@ def _parse(raw: object, out: _Collector) -> dict[str, Any] | None:
     raw_loops = _elements(raw, 'loops', MAX_LOOPS, out)
     if raw_nodes is None or raw_edges is None or raw_loops is None:
         return None
-    nodes = [node for i, value in enumerate(raw_nodes) if (node := _node(value, i, out))]
-    edges = [edge for i, value in enumerate(raw_edges) if (edge := _edge(value, i, out))]
+    if schema == SCHEMA_V2 and raw_loops:
+        out.add('an engineering flow repeats through its board, so it declares no loops')
+    nodes = [node for i, value in enumerate(raw_nodes) if (node := _node(value, i, out, schema))]
+    edges = [edge for i, value in enumerate(raw_edges) if (edge := _edge(value, i, out, schema))]
     loops = [loop for i, value in enumerate(raw_loops) if (loop := _loop(value, i, out))]
     _unique(nodes, 'node', out)
     _unique(edges, 'edge', out)
-    return {'schema': SCHEMA, 'name': name, 'description': description,
-            'nodes': nodes, 'edges': edges, 'loops': loops}
+    parsed = {'schema': schema, 'name': name, 'description': description,
+              'nodes': nodes, 'edges': edges, 'loops': loops}
+    budget, broken = engineering.budget_of(raw.get('budget'))
+    if broken:
+        out.add(broken)
+    elif budget is not None and schema != SCHEMA_V2:
+        out.add('only an engineering flow has a budget')
+    elif budget is not None:   # (kept only when set: a flow saved before budgets reads and encodes as before)
+        parsed['budget'] = budget
+    # (7.52.00: an engineering flow's declared inputs, kept only when set, as its budget)
+    inputs, refused = engineering.inputs_of(raw.get('inputs'))
+    if refused:
+        out.add(refused)
+    elif inputs is not None and schema != SCHEMA_V2:
+        out.add('only an engineering flow declares inputs')
+    elif inputs is not None:
+        parsed['inputs'] = inputs
+    return parsed
 
 
 # --------------------------------------------------------------------------
@@ -334,9 +380,13 @@ def _check_edges(definition: dict[str, Any], types: Mapping[str, str], out: _Col
             continue
         if types[source] == NODE_END:
             out.add('an end step cannot have outgoing arrows', source)
+        if types[source] == engineering.NODE_STOP_AT_PR:
+            out.add('a stop at PR ends the flow: no arrow leaves it', source)
         if types[target] == NODE_START:
             out.add('the start step cannot have incoming arrows', target)
-        if label in PERSONA_LABELS and types[source] != NODE_PERSONA_REVIEW:
+        # (An engineering flow's labels follow its own rule: only a quality gate's arrows carry one.)
+        v1 = definition['schema'] == SCHEMA
+        if v1 and label in PERSONA_LABELS and types[source] != NODE_PERSONA_REVIEW:
             out.add(f"'{label}' arrows can only leave a persona review", source)
         if label in _CUSTOM_STEP_VERDICT_LABELS and types[source] == NODE_CUSTOM_LLM:
             out.add(f"a custom step reports no pass/fail verdict, so its arrows cannot be '{label}'"
@@ -350,7 +400,7 @@ def _check_reachability(definition: dict[str, Any], types: Mapping[str, str],
                         forward: Mapping[str, list[str]], backward: Mapping[str, list[str]],
                         out: _Collector) -> None:
     starts = [node_id for node_id, kind in types.items() if kind == NODE_START]
-    ends = [node_id for node_id, kind in types.items() if kind == NODE_END]
+    ends = [node_id for node_id, kind in types.items() if kind in (NODE_END, engineering.NODE_STOP_AT_PR)]
     if len(starts) != 1:
         out.add('a workflow needs exactly one start step')
     if not ends:
@@ -418,6 +468,10 @@ def _check_graph(definition: dict[str, Any], out: _Collector) -> None:
     _check_edges(definition, types, out)
     _check_reachability(definition, types, forward, backward, out)
     _check_loops(definition, types, forward, out)
+    if definition['schema'] == SCHEMA_V2 and not out.errors:
+        for message, node_id in engineering.graph_issues(definition['nodes'], definition['edges'], forward, backward,
+                                                         lambda node_id: reach_from(node_id, forward)):
+            out.add(message, node_id)
 
 
 def validate_definition(raw: object) -> ValidationResult:
@@ -566,7 +620,7 @@ def diff_definitions(before: Mapping[str, Any] | None, after: Mapping[str, Any])
     """What ``after`` adds, removes and changes relative to ``before`` (None = new).
 
     ``{nodes: {added, removed, changed: [{id, fields}]}, edges: {...}, loops_changed,
-    meta_changed: ['name'|'description'], unchanged}``. A moved node lists
+    meta_changed: ['name'|'description'|'budget'], unchanged}``. A moved node lists
     ``position`` among its changed fields so a preview can show or hide moves.
     """
     before = before or {}
@@ -575,7 +629,7 @@ def diff_definitions(before: Mapping[str, Any] | None, after: Mapping[str, Any])
     edges = _diff_items(_by_id(before.get('edges')), _by_id(after.get('edges')), edge_fields)
     loops_before = sorted(_loop_key(loop) for loop in before.get('loops') or [])
     loops_after = sorted(_loop_key(loop) for loop in after.get('loops') or [])
-    meta = [name for name in ('name', 'description') if before.get(name) != after.get(name)]
+    meta = [name for name in ('name', 'description', 'budget') if before.get(name) != after.get(name)]
     loops_changed = loops_before != loops_after
     unchanged = not (meta or loops_changed or any(nodes.values()) or any(edges.values()))
     return {'nodes': nodes, 'edges': edges, 'loops_changed': loops_changed,

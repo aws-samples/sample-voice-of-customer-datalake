@@ -1,38 +1,35 @@
 """Feedback Forms schema version 2 through the form API (lambda/api/feedback_form_handler.py; docs/feedback-forms.md):
 saves and revisions, the v1 write-back, the public config, the submit's validation and ingest (text, form_answers,
 option category, hidden fields), test mode (tag stores a test response and queues nothing; drop stores nothing),
-the test link, the results and responses (and their CSV), the beacon, and the lock of an answered form. The AI draft's
-routes are the settings API's (test_settings_form_drafts.py).
+the test link, the results and responses (and their CSV), the beacon, the recorded delete of test responses and the
+lock of an answered form. The AI draft's routes are the settings API's (test_settings_form_drafts.py).
 
-Against moto tables (aggregates, feedback).
+Against moto tables (aggregates, feedback, workspaces), deployment-wide and in a workspace.
 """
 from __future__ import annotations
 
 import csv
 import io
 import json
-import time
 from collections.abc import Iterator
-from contextlib import ExitStack
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-from moto import mock_aws
-from moto_helpers import pk_sk_table, rest_event
+from moto_helpers import workspace_event
+from test_feedback_form_workspace import QUEUE, wired_forms
+from workspace_fixtures import ADMIN, EDITOR, USER, VIEWER, WS, WS_ADMIN, seed_ws
 
 import feedback_form_handler as h
 from shared.ingest_schemas import validate_message
+from shared.test.clock import held_now
 from shared.test.source_profile_fixtures import no_source_profiles, seeded_source_profiles
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 
-ADMIN = {'sub': 'sub-ad', 'cognito:groups': 'admins', 'cognito:username': 'ad'}
-USER = {'sub': 'sub-us', 'cognito:groups': 'users', 'cognito:username': 'us'}
 OTHER = {'sub': 'sub-ot', 'cognito:groups': 'users', 'cognito:username': 'ot'}
-QUEUE = 'https://sqs.example.com/queue'
 
 V2_FORM = {
     'name': 'Old UI', 'enabled': True, 'language': 'pl', 'languages': ['pl', 'en'],
@@ -60,24 +57,12 @@ V1_ITEM = {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#deadbeef', 'form_id': 'deadbeef', 
            'collect_email': True, 'collect_name': False, 'brand_name': 'Acme', 'created_at': '2026-01-01'}
 
 
-@pytest.fixture
-def world() -> Iterator[dict[str, Any]]:
-    with mock_aws(), ExitStack() as stack:
-        aggregates, feedback = pk_sk_table('aggregates'), pk_sk_table('feedback')
-        aggregates.put_item(Item=dict(V1_ITEM))
-        sqs = MagicMock()
-        for target, value in (('aggregates_table', aggregates), ('feedback_table', feedback), ('sqs', sqs),
-                              ('PROCESSING_QUEUE_URL', QUEUE), ('BRAND_NAME', 'Acme')):
-            stack.enter_context(patch.object(h, target, value))
-        yield {'aggregates': aggregates, 'feedback': feedback, 'sqs': sqs}
-
-
-def _call(lambda_context: Any, method: str, path: str, *, claims: dict | None = None, body: Any = None,
-          query: dict | None = None, raw: bool = False) -> tuple[int, Any]:
+def _call(lambda_context: Any, method: str, path: str, *, claims: dict | None = None, ws: str | None = None,
+          body: Any = None, query: dict | None = None, raw: bool = False) -> tuple[int, Any]:
     parts = path.strip('/').split('/')
     params = {'form_id': parts[1]} if len(parts) > 1 else None
-    event = rest_event(method, path, claims=claims if claims is not None else ADMIN, body=body, path_params=params)
-    event['queryStringParameters'] = query
+    event = workspace_event(method, path, claims=claims if claims is not None else ADMIN, ws=ws, body=body,
+                            path_params=params, query=query)
     event['requestContext']['domainName'] = 'api.example'
     response = h.lambda_handler(event, lambda_context)
     if raw:
@@ -91,6 +76,14 @@ def _create(lambda_context: Any, body: dict | None = None, **kwargs: Any) -> dic
     return answer['form']
 
 
+@pytest.fixture
+def world() -> Iterator[dict[str, Any]]:
+    with wired_forms(QUEUE) as wired:
+        seed_ws(wired['workspaces'])
+        wired['aggregates'].put_item(Item=dict(V1_ITEM))
+        yield wired
+
+
 def _delete_audit_rows(world: dict) -> list[dict]:
     """Every `AUDIT#delete` row in the aggregates table."""
     return world['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#delete'))['Items']
@@ -100,9 +93,10 @@ def _rows(world: dict, prefix: str, pk: str = 'FEEDBACK_FORM') -> list[dict]:
     return world['aggregates'].query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').begins_with(prefix))['Items']
 
 
-def _tests_of(world: dict, form_id: str) -> list[dict]:
-    """The form's tagged test responses: their own partition (shared/form_test_responses.py), never the forms one."""
-    return _rows(world, f'{form_id}#', pk='FEEDBACK_FORM_TEST')
+def _tests_of(world: dict, form_id: str, ws: str | None = None) -> list[dict]:
+    """The form's tagged test responses: their scope's own partition (shared/form_test_responses.py), never the forms
+    one (``ws``: a workspace's ``WS#{ws}#FEEDBACK_FORM_TEST``)."""
+    return _rows(world, f'{form_id}#', pk=f'WS#{ws}#FEEDBACK_FORM_TEST' if ws else 'FEEDBACK_FORM_TEST')
 
 
 def _event(lambda_context: Any, form_id: str, body: Any, **kwargs: Any) -> tuple[int, Any]:
@@ -160,21 +154,33 @@ class TestSavesAndRevisions:
         _call(lambda_context, 'PUT', f"/feedback-forms/{form['form_id']}", body={'welcome': {
             'enabled': True, 'title': {'pl': 'Witaj'}}})
         status, answer = _call(lambda_context, 'PUT', f"/feedback-forms/{form['form_id']}",
-                               body={'name': 'x', 'expected_revision': 1})
-        assert (status, answer['code'], answer['revision']) == (409, 'revision_conflict', 2)
+                               body={'name': 'x', 'expected_write_count': 0})
+        assert (status, answer['code'], answer['revision'], answer['write_count']) == (409, 'revision_conflict', 2, 1)
         assert answer['updated_by'] == ADMIN['sub']
         assert answer['updated_at']
+
+    @pytest.mark.parametrize('stale', [1, 'one', None], ids=['stale', 'malformed', 'null'])
+    def test_an_old_clients_expected_revision_is_ignored_never_a_409_or_a_400(self, lambda_context, stale):
+        """F7 (7.58.01): ``expected_write_count`` is the precondition (the count moves with every save, a definition's
+        among them); the revision an older builder still sends is ignored, whatever it holds."""
+        form = _create(lambda_context)
+        url = f"/feedback-forms/{form['form_id']}"
+        assert _call(lambda_context, 'PUT', url, body={'welcome': {'enabled': True, 'title': {'pl': 'Witaj'}}})[0] == 200
+        status, answer = _call(lambda_context, 'PUT', url, body={'name': 'x', 'expected_revision': stale})
+        assert (status, answer['form']['name'], answer['form']['revision']) == (200, 'x', 2), answer
+        status, answer = _call(lambda_context, 'PUT', url, body={'name': 'y', 'expected_revision': 2,
+                                                                 'expected_write_count': 1})
+        assert (status, answer['code']) == (409, 'revision_conflict')
 
     def test_one_form_is_read_as_the_list_shows_it_and_says_while_it_is_still_version_1(self, lambda_context):
         status, answer = _call(lambda_context, 'GET', '/feedback-forms/deadbeef')
         assert status == 200, answer
         legacy = answer['form']
         assert (legacy['form_id'], legacy['schema_version'], legacy['migrated_from']) == ('deadbeef', 2, 1)
-        response_count = legacy.pop('response_count')
-        can_delete = legacy.pop('can_delete_test_responses')
-        assert (response_count, can_delete, legacy['has_responses']) == (0, True, False)
-        assert legacy == next(f for f in _call(lambda_context, 'GET', '/feedback-forms')[1]['forms']
-                              if f['form_id'] == 'deadbeef')
+        counts = (legacy.pop('response_count'), legacy.pop('can_delete_test_responses'), legacy['has_responses'])
+        assert counts == (0, True, False)
+        listed = _call(lambda_context, 'GET', '/feedback-forms')[1]['forms']
+        assert legacy == next(f for f in listed if f['form_id'] == 'deadbeef')
         assert _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'enabled': True})[0] == 200
         assert 'migrated_from' not in _call(lambda_context, 'GET', '/feedback-forms/deadbeef')[1]['form']
         assert _call(lambda_context, 'GET', '/feedback-forms/nope0000')[0] == 404
@@ -211,7 +217,7 @@ class TestSavesAndRevisions:
         assert 'response_count' not in answer['form']
 
     def test_a_response_to_a_form_deleted_meanwhile_leaves_no_stub_row(self, world):
-        h._mark_answered('gone0000', {})
+        h._mark_answered('gone0000', {}, None)
         assert _rows(world, 'FORM#gone0000') == []
 
     def test_a_removed_question_id_is_never_reused(self, lambda_context):
@@ -267,8 +273,17 @@ class TestSavesAndRevisions:
         assert snapshot['v1']['submit_button_text'] == 'Send'
         assert snapshot['v1']['question'] == 'How was it?'
 
+    def test_a_plain_save_of_a_v1_form_validates_its_migration_before_writing_it_back(self, world, lambda_context):
+        """The list card's Enable writes a version 1 form back as version 2: never unchecked (a v1 question had no
+        bound, a v2 headline has 500 characters)."""
+        world['aggregates'].put_item(Item={**V1_ITEM, 'question': 'q' * 501})
+        status, answer = _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'enabled': False})
+        assert (status, answer['error']) == (400, 'questions[0].headline.en must be at most 500 characters')
+        stored = world['aggregates'].get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': 'FORM#deadbeef'})['Item']
+        assert ('schema_version' not in stored, stored['enabled']) == (True, True)
+
     def test_a_reserved_hidden_field_id_is_refused_and_a_form_stored_with_one_still_reads(self, world, lambda_context):
-        """``__proto__``, ``constructor`` and ``prototype`` are no hidden field's id (the widget never fills
+        """7.58.00: ``__proto__``, ``constructor`` and ``prototype`` are no hidden field's id (the widget never fills
         them). A save that declares one is a 400 naming it; a form stored with one before reads, serves its config and
         takes a save that leaves its definition alone, and its next definition save asks for another name."""
         hidden = [{'id': 'app_version'}, {'id': 'constructor'}]
@@ -330,9 +345,10 @@ class TestSavesAndRevisions:
 
 @pytest.mark.usefixtures('world')
 class TestEveryFormDeleteIsRecorded:
-    """The owner's decision: every delete of a form writes its audit row first."""
+    """Owner decision (2026-11-18): every delete of a form writes its audit row first (a workspace form's, in
+    AUDIT#WS#{ws}, is pinned by test_feedback_form_workspace.py)."""
 
-    def test_a_forms_delete_writes_one_audit_row_naming_the_form_and_who(self, world, lambda_context):
+    def test_a_deployment_forms_delete_writes_one_audit_row_naming_the_form_and_who(self, world, lambda_context):
         fid = _create(lambda_context, claims=USER)['form_id']
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}', claims=USER)[0] == 200
         [row] = _delete_audit_rows(world)
@@ -352,6 +368,17 @@ class TestEveryFormDeleteIsRecorded:
         [row] = _delete_audit_rows(world)
         assert (row['kind'], row['test_responses_deleted'], 'count' in row) == ('feedback_form', 2, False)
         assert _tests_of(world, fid) == []
+
+    def test_a_workspace_forms_row_counts_its_test_responses_too(self, world, lambda_context):
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        TestTheTestResponsesDeleteIsRecorded._tested(lambda_context, fid, times=2, ws=WS)
+        assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}', claims=EDITOR, ws=WS)[0] == 200
+        [row] = TestTheTestResponsesDeleteIsRecorded._ws_records(world)
+        assert {key: row[key] for key in ('kind', 'form_id', 'test_responses_deleted')} == {
+            'kind': 'form_deleted', 'form_id': fid, 'test_responses_deleted': 2}
+        assert 'count' not in row
+        assert _tests_of(world, fid, WS) == []
+        assert _delete_audit_rows(world) == []
 
     def test_a_delete_of_an_unknown_id_still_succeeds_and_records_nothing(self, world, lambda_context):
         assert _call(lambda_context, 'DELETE', '/feedback-forms/f_gone')[0] == 200
@@ -406,15 +433,16 @@ class TestThePublicConfig:
         assert 'test' not in answer
 
     def test_the_config_read_writes_nothing_even_when_asked_to_count_an_open(self, world, lambda_context):
-        """A public GET only reads (7.04.00's AI review): the open is the widget's `opened` beacon on the submit, so a
-        cached or retried config read counts nothing; the old `?open=1` is ignored."""
+        """A public GET only reads (7.55.00's AI review): the open is the widget's `opened` beacon on the submit, so a
+        cached or retried config read counts nothing; the old `?open=1` is ignored, for a workspace's form too."""
         fid = _create(lambda_context)['form_id']
         token = _call(lambda_context, 'POST', f'/feedback-forms/{fid}/test-link', body={})[1]['test']['token']
-        before = world['aggregates'].scan()['Items']
-        for query in ({'open': '1'}, {'open': '1', 'test': token}, None):
-            assert _call(lambda_context, 'GET', f'/feedback-forms/{fid}/config', claims={}, query=query)[0] == 200
-        assert world['aggregates'].scan()['Items'] == before
-        assert _rows(world, f'FORMFUNNEL#{fid}#') == []
+        in_ws = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        before = (world['aggregates'].scan()['Items'], world['workspaces'].scan()['Items'])
+        for form_id, query in ((fid, {'open': '1'}), (fid, {'open': '1', 'test': token}), (fid, None),
+                               (in_ws, {'open': '1'})):
+            assert _call(lambda_context, 'GET', f'/feedback-forms/{form_id}/config', claims={}, query=query)[0] == 200
+        assert (world['aggregates'].scan()['Items'], world['workspaces'].scan()['Items']) == before
 
     def test_the_iframe_page_takes_the_forms_language_and_title_and_hands_on_the_link(self, lambda_context):
         form = _create(lambda_context, {**V2_FORM, 'welcome': {'enabled': True, 'title': {'pl': 'Powrót <b>'}}})
@@ -427,6 +455,16 @@ class TestThePublicConfig:
         for line in ("VoCFeedbackForm.testToken = params.get('test');",
                      "VoCFeedbackForm.linkLanguage = params.get('lang');", "key.indexOf('hf_') === 0"):
             assert line in page
+
+    @pytest.mark.parametrize('title', ['{{event|the workshop}}', 'Jak było na {{event}}?', 'Dzięki {{name}}, {{company}}!'])
+    def test_a_welcome_title_that_recalls_a_value_leaves_the_page_s_title_feedback_form(self, lambda_context, title):
+        # (7.71.00: the page knows no link's values and the widget sets document.title itself once it renders, so a
+        # recall placeholder is never the tab's title, neither its braces nor a guess at its value)
+        form = _create(lambda_context, {**V2_FORM, 'welcome': {'enabled': True, 'title': {'pl': title}},
+                                        'hidden_fields': [{'id': 'event'}, {'id': 'name'}, {'id': 'company'}]})
+        page = _call(lambda_context, 'GET', f"/feedback-forms/{form['form_id']}/iframe", claims={}, raw=True)[1]['body']
+        assert '<title>Feedback Form</title>' in page
+        assert '{{' not in page.split('<title>', 1)[1].split('</title>', 1)[0]
 
 
 # ── The submit ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -606,10 +644,12 @@ class TestTestMode:
 
     def test_only_an_admin_issues_a_test_link(self, lambda_context):
         form = _create(lambda_context)
-        url = f"/feedback-forms/{form['form_id']}"
-        assert _call(lambda_context, 'POST', f'{url}/test-link', body={}, claims=USER)[0] == 403
-        assert _call(lambda_context, 'DELETE', f'{url}/responses', query={'test': 'true'}, claims=USER)[0] == 403
-        assert _call(lambda_context, 'POST', f'{url}/test-link', body={}, claims=ADMIN)[0] == 200
+        status, _ = _call(lambda_context, 'POST', f"/feedback-forms/{form['form_id']}/test-link", body={}, claims=USER)
+        assert status == 403
+        ws_form = _create(lambda_context, claims=EDITOR, ws=WS)
+        url = f"/feedback-forms/{ws_form['form_id']}/test-link"
+        assert _call(lambda_context, 'POST', url, body={}, claims=EDITOR, ws=WS)[0] == 403
+        assert _call(lambda_context, 'POST', url, body={}, claims=WS_ADMIN, ws=WS)[0] == 200
 
     def test_deleting_test_responses_needs_test_true_and_deletes_only_them(self, world, lambda_context):
         form = _create(lambda_context)
@@ -624,26 +664,21 @@ class TestTestMode:
         assert _tests_of(world, fid) == []
         assert len(_rows(world, f'FORMREV#{fid}#')) == 1
 
-
-class TestWhoDeletesTestResponses:
-    """The owner's decision: test responses are kept until an admin or the form's creator deletes them."""
-
-    @staticmethod
-    def _tested(lambda_context: Any, form_id: str) -> None:
-        """One tagged test response for the form, its token issued by an admin."""
-        status, answer = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', body={})
+    def _tested(self, lambda_context: Any, form_id: str, ws: str | None = None) -> None:
+        """One tagged test response for the form, its token issued by an admin of where the form lives."""
+        issuer = {'claims': WS_ADMIN, 'ws': ws} if ws else {}
+        status, answer = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', body={}, **issuer)
         assert status == 200, answer
         body = {'answers': {'q_reason': {'code': 'slow'}}, 'test': answer['test']['token']}
         assert _submit(lambda_context, form_id, body)[0] == 200
 
     @staticmethod
-    def _delete(lambda_context: Any, form_id: str, who: dict) -> tuple[int, Any]:
+    def _delete(lambda_context: Any, form_id: str, who: dict, ws: str | None = None) -> tuple[int, Any]:
         return _call(lambda_context, 'DELETE', f'/feedback-forms/{form_id}/responses', query={'test': 'true'},
-                     claims=who)
+                     claims=who, ws=ws)
 
-    @pytest.mark.usefixtures('world')
     def test_test_responses_are_kept_until_their_forms_creator_or_an_admin_deletes_them(self, world, lambda_context):
-        """An admin or the form's creator; anyone else is a 403 and deletes nothing."""
+        """Owner decision (2026-11-18): an admin or the form's creator; anyone else is a 403 and deletes nothing."""
         mine, theirs = _create(lambda_context, claims=USER)['form_id'], _create(lambda_context, claims=OTHER)['form_id']
         for fid in (mine, theirs):
             self._tested(lambda_context, fid)
@@ -654,12 +689,20 @@ class TestWhoDeletesTestResponses:
         assert self._delete(lambda_context, theirs, ADMIN)[0] == 200   # an admin who did not create it
         assert _tests_of(world, mine) == _tests_of(world, theirs) == []
 
-    @pytest.mark.usefixtures('world')
-    def test_a_form_made_before_7_04_has_no_creator_so_only_admins_delete_them(self, lambda_context):
+    def test_in_a_workspace_its_admins_and_the_forms_creator_delete_them(self, lambda_context):
+        admins = _create(lambda_context, claims=WS_ADMIN, ws=WS)['form_id']
+        own = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        for fid in (admins, own):
+            self._tested(lambda_context, fid, ws=WS)
+        assert self._delete(lambda_context, admins, EDITOR, WS)[0] == 403   # an editor who did not create it
+        assert self._delete(lambda_context, admins, VIEWER, WS)[0] == 403
+        assert self._delete(lambda_context, own, EDITOR, WS)[0] == 200   # its creator
+        assert self._delete(lambda_context, admins, WS_ADMIN, WS)[0] == 200
+
+    def test_a_form_made_before_7_55_has_no_creator_so_only_admins_delete_them(self, lambda_context):
         assert self._delete(lambda_context, 'deadbeef', USER)[0] == 403
         assert self._delete(lambda_context, 'deadbeef', ADMIN)[0] == 200
 
-    @pytest.mark.usefixtures('world')
     def test_the_builders_read_says_whether_the_caller_may_delete_them(self, lambda_context):
         fid = _create(lambda_context, claims=OTHER)['form_id']
 
@@ -668,53 +711,85 @@ class TestWhoDeletesTestResponses:
             assert status == 200, answer
             return answer['form']['can_delete_test_responses']
         assert (may(OTHER), may(USER), may(ADMIN), may(USER, 'deadbeef')) == (True, False, True, False)
+        ws_form = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        read = {who['sub']: _call(lambda_context, 'GET', f'/feedback-forms/{ws_form}', claims=who, ws=WS)[1]['form']
+                for who in (EDITOR, VIEWER, WS_ADMIN)}
+        assert {sub: form['can_delete_test_responses'] for sub, form in read.items()} == {
+            EDITOR['sub']: True, VIEWER['sub']: False, WS_ADMIN['sub']: True}
 
 
+@pytest.mark.usefixtures('world')
 class TestTheTestResponsesDeleteIsRecorded:
-    """Every delete of a form's test responses writes its audit row first (TENETS.md D4), as a form's delete does."""
+    """Every delete of a form's test responses writes its audit row first (TENETS.md D4), as a form's delete does: a
+    deployment form's in voc-aggregates' AUDIT#delete (shared/delete_audit.py ``record_delete_first``), a workspace
+    form's in voc-workspaces' AUDIT#WS#{ws} (shared/audit_rows.py ``put_new_audit_row``)."""
 
     @staticmethod
-    def _tested(lambda_context: Any, form_id: str, times: int = 1) -> None:
-        token = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', body={})[1]['test']['token']
+    def _ws_records(world: dict) -> list[dict]:
+        return world['workspaces'].query(KeyConditionExpression=Key('pk').eq(f'AUDIT#WS#{WS}'))['Items']
+
+    @staticmethod
+    def _tested(lambda_context: Any, form_id: str, times: int = 1, ws: str | None = None) -> None:
+        issuer = {'claims': WS_ADMIN, 'ws': ws} if ws else {}
+        token = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', body={},
+                      **issuer)[1]['test']['token']
         for _ in range(times):
             assert _submit(lambda_context, form_id, {'answers': {'q_reason': {'code': 'slow'}}, 'test': token})[0] == 200
 
-    def test_a_delete_records_who_which_form_how_many_and_when(self, world, lambda_context):
+    @staticmethod
+    def _delete(lambda_context: Any, form_id: str, **kwargs: Any) -> tuple[int, Any]:
+        return _call(lambda_context, 'DELETE', f'/feedback-forms/{form_id}/responses', query={'test': 'true'},
+                     **kwargs)
+
+    def test_a_deployment_delete_records_who_which_form_how_many_and_when(self, world, lambda_context):
         fid = _create(lambda_context, claims=USER)['form_id']
         self._tested(lambda_context, fid, times=2)
-        status, answer = _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'},
-                               claims=USER)
+        status, answer = self._delete(lambda_context, fid, claims=USER)
         assert (status, answer['deleted']) == (200, 2)
         [row] = _delete_audit_rows(world)
         assert {key: row[key] for key in ('kind', 'target', 'actor', 'count')} == {
             'kind': 'feedback_form_test_responses', 'target': {'form_id': fid},
             'actor': {'sub': USER['sub'], 'kind': 'user'}, 'count': 2}
-        assert row['deleted_at']
         assert row['sk'].startswith(row['deleted_at'])
         assert 'ttl' not in row
         # Never their content: no answer, no address.
         assert 'slow' not in json.dumps(row, default=str)
+        assert self._ws_records(world) == []
+
+    def test_a_workspace_delete_is_recorded_in_the_workspaces_audit_partition(self, world, lambda_context):
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        self._tested(lambda_context, fid, times=2, ws=WS)
+        status, answer = self._delete(lambda_context, fid, claims=EDITOR, ws=WS)
+        assert (status, answer['deleted']) == (200, 2)
+        [row] = self._ws_records(world)
+        assert {key: row[key] for key in ('kind', 'actor', 'form_id', 'count')} == {
+            'kind': 'feedback_form_test_responses', 'actor': EDITOR['sub'], 'form_id': fid, 'count': 2}
+        assert row['sk'].startswith(row['at'])
+        assert 'slow' not in json.dumps(row, default=str)
+        assert _delete_audit_rows(world) == []
+        assert _tests_of(world, fid, WS) == []
 
     def test_each_delete_is_its_own_row_and_a_delete_of_nothing_records_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
-        assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'})[0] == 200
+        assert self._delete(lambda_context, fid)[0] == 200
         assert _delete_audit_rows(world) == []
         for _ in range(2):
             self._tested(lambda_context, fid)
-            assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'})[0] == 200
+            assert self._delete(lambda_context, fid)[0] == 200
         assert [row['count'] for row in _delete_audit_rows(world)] == [1, 1]
 
-    def test_a_delete_whose_record_cannot_be_written_deletes_nothing(self, world, lambda_context):
-        fid = _create(lambda_context)['form_id']
-        self._tested(lambda_context, fid)
+    @pytest.mark.parametrize(('writer', 'ws'), [('record_delete_first', None), ('put_new_audit_row', WS)])
+    def test_a_delete_whose_record_cannot_be_written_deletes_nothing(self, world, lambda_context, writer, ws):
+        fid = _create(lambda_context, claims=EDITOR if ws else ADMIN, ws=ws)['form_id']
+        self._tested(lambda_context, fid, ws=ws)
         refused = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
-        with patch.object(h, 'record_delete_first', side_effect=refused):
-            status, answer = _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}/responses', query={'test': 'true'})
+        with patch.object(h, writer, side_effect=refused):
+            status, answer = self._delete(lambda_context, fid, claims=EDITOR if ws else ADMIN, ws=ws)
         assert (status, answer['error']) == (500, 'Failed to delete test responses')
-        assert len(_tests_of(world, fid)) == 1
+        assert len(_tests_of(world, fid, ws)) == 1
 
     def test_a_test_response_keeps_the_keys_a_persons_erasure_matches(self, world, lambda_context):
-        """voc-retention's form_test phase finds a person's test responses by these (docs/source-policies.md)."""
+        """voc-retention's form_tests phase finds a person's test responses by these (docs/source-policies.md)."""
         fid = _create(lambda_context)['form_id']
         token = _call(lambda_context, 'POST', f'/feedback-forms/{fid}/test-link', body={})[1]['test']['token']
         body = {'answers': {'q_reason': {'code': 'slow'}, 'q_contact': {'email': ' Ana@Example.COM ', 'name': 'Ana K'}},
@@ -801,9 +876,10 @@ class TestTheLockOfAnAnsweredForm:
             assert 'types, ranges' in answer['error']
         assert _rows(world, f'FORMREV#{fid}#') == []
 
-    def test_a_v1_form_answered_only_before_7_04_is_locked_and_marked(self, world, lambda_context):
+    def test_a_v1_form_answered_only_before_7_55_is_locked_and_marked(self, world, lambda_context):
         """No submit marked it (has_responses unset): a save that changes its definition reads its responses, refuses
-        a headless removal (the assistant turning its rating off) and marks the form, so the next save reads the flag."""
+        a headless removal (a direct REST caller's PUT of a version 1 field, ``rating_enabled``) and marks the form, so
+        the next save reads the flag."""
         world['feedback'].put_item(Item={'pk': 'SOURCE#Acme', 'sk': 'FEEDBACK#old', 'feedback_id': 'old',
                                          'source_platform': 'feedback_form', 'source_channel': 'form_deadbeef',
                                          'source_created_at': '2025-06-01T10:00:00', 'rating': 4, 'original_text': 'ok'})
@@ -814,6 +890,66 @@ class TestTheLockOfAnAnsweredForm:
         status, answer = _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'rating_max': 10})
         assert (status, answer['changed']) == (409, ['q_rating'])
         assert _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'name': 'Kept'})[0] == 200
+
+    def test_a_new_forms_definition_saves_read_no_response_until_its_first_marks_it(self, world, lambda_context,
+                                                                                     monkeypatch):
+        """R2-2 (7.58.01): a form says ``has_responses: false`` from its creation, so a save that changes its
+        definition reads none of the brand's responses (before, each one of an unanswered form did); its first real
+        response marks it, and the lock holds from then on, still with no read."""
+        fid = _create(lambda_context)['form_id']
+        key = {'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{fid}'}
+        assert world['aggregates'].get_item(Key=key)['Item']['has_responses'] is False
+        reads: list[str] = []
+        monkeypatch.setattr(h, '_real_response_stored', lambda form_id, *_: reads.append(form_id) or True)
+        assert self._put(lambda_context, fid, questions=self._renamed())[0] == 200
+        assert _submit(lambda_context, fid, {'answers': {'q_reason': {'code': 'too_slow'}}})[0] == 200
+        assert world['aggregates'].get_item(Key=key)['Item']['has_responses'] is True
+        status, answer = self._put(lambda_context, fid, questions=V2_FORM['questions'])
+        assert (status, answer['code']) == (409, 'answers_locked')
+        assert reads == []
+
+    def test_a_failed_mark_is_counted_and_a_save_that_would_drop_an_answer_reads_the_responses(self, world,
+                                                                                                lambda_context,
+                                                                                                monkeypatch):
+        """Q22 (7.63.00): a first response whose mark failed leaves ``has_responses: false``; the failure is a metric,
+        and a save that drops an option unnamed reads the responses (the form was really opened: its own funnel row,
+        a cheap read) and is refused, the form marked. A save the lock has nothing to refuse reads nothing."""
+        fid = _create(lambda_context)['form_id']
+        key = {'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{fid}'}
+        counted: list[str] = []
+        monkeypatch.setattr(h.metrics, 'add_metric', lambda name, **_: counted.append(name))
+        forms = h._forms
+
+        class _Throttled:
+            def __init__(self, table: Any) -> None:
+                self.table = table
+
+            def update_item(self, *args: Any, **kwargs: Any) -> Any:
+                if 'has_responses' in str(kwargs.get('UpdateExpression')):
+                    raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'UpdateItem')
+                return self.table.update_item(*args, **kwargs)
+
+            def __getattr__(self, name: str) -> Any:
+                return getattr(self.table, name)
+        monkeypatch.setattr(h, '_forms', lambda scope: _Throttled(forms(scope)))
+        assert _event(lambda_context, fid, {'event': {'kind': 'opened', 'session': '0123456789abcdef'}})[0] == 200
+        assert _submit(lambda_context, fid, {'answers': {'q_reason': {'code': 'slow'}}})[0] == 200
+        monkeypatch.setattr(h, '_forms', forms)
+        assert 'FeedbackFormMarkAnsweredFailed' in counted
+        # (the processor stored it)
+        world['feedback'].put_item(Item={'pk': 'SOURCE#Acme', 'sk': 'FEEDBACK#fresh', 'feedback_id': 'fresh',
+                                         'source_platform': 'feedback_form', 'source_channel': f'form_{fid}',
+                                         'source_created_at': '2026-11-20T10:00:00', 'original_text': 'ok'})
+        assert world['aggregates'].get_item(Key=key)['Item']['has_responses'] is False
+        reads: list[str] = []
+        real = h._real_response_stored
+        monkeypatch.setattr(h, '_real_response_stored', lambda *args: reads.append(args[0]) or real(*args))
+        reworded = [{**V2_FORM['questions'][0], 'headline': {'pl': 'Czemu?'}}, *V2_FORM['questions'][1:]]
+        assert self._put(lambda_context, fid, questions=reworded)[0] == 200
+        assert reads == []
+        status, answer = self._put(lambda_context, fid, questions=self._renamed())
+        assert (status, answer['code'], reads) == (409, 'answers_locked', [fid])
+        assert world['aggregates'].get_item(Key=key)['Item']['has_responses'] is True
 
     def test_an_unanswered_v1_form_still_changes_freely(self, world, lambda_context):
         status, answer = _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'rating_enabled': False})
@@ -828,6 +964,15 @@ class TestTheLockOfAnAnsweredForm:
         assert self._put(lambda_context, answered, name='Renamed', enabled=False)[0] == 200
         reworded = [{**V2_FORM['questions'][0], 'headline': {'pl': 'Czemu?'}}, *V2_FORM['questions'][1:]]
         assert self._put(lambda_context, answered, questions=reworded)[0] == 200
+
+    def test_a_workspaces_answered_form_is_locked_too(self, world, lambda_context):
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        world['aggregates'].update_item(Key={'pk': f'WS#{WS}#FEEDBACK_FORM', 'sk': f'FORM#{fid}'},
+                                        UpdateExpression='SET has_responses = :yes', ExpressionAttributeValues={
+                                            ':yes': True})
+        status, answer = _call(lambda_context, 'PUT', f'/feedback-forms/{fid}', claims=EDITOR, ws=WS,
+                               body={'questions': self._renamed()})
+        assert (status, answer['code'], answer['options']) == (409, 'answers_locked', {'q_reason': ['slow']})
 
     @pytest.mark.parametrize('removes', [['q_rate'], {'questions': 'q_rate'}, {'questions': [1]},
                                          {'options': ['slow']}, {'options': {'q_reason': 'slow'}}, {'extra': []}])
@@ -918,10 +1063,11 @@ class TestResultsAndResponses:
         assert q_rate['nps']['score'] == 100.0
 
     @staticmethod
-    def _restrict_form_responses(world: dict) -> None:
-        """The deployment marks the ``feedback_form`` source restricted (its source profile, ``SETTINGS#sources``)."""
-        world['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
-                                           'sources': [{'id': 'feedback_form', 'restricted': True}]})
+    def _restrict_form_responses(world: dict, ws: str | None = None) -> None:
+        """The deployment (or workspace ``ws``) marks the ``feedback_form`` source restricted (its source profiles,
+        ``SETTINGS#sources``)."""
+        world['aggregates'].put_item(Item={'pk': f'WS#{ws}#SETTINGS#sources' if ws else 'SETTINGS#sources',
+                                           'sk': 'config', 'sources': [{'id': 'feedback_form', 'restricted': True}]})
 
     @staticmethod
     def _seen(lambda_context: Any, form_id: str, claims: dict) -> tuple[int, int, int, int]:
@@ -959,6 +1105,25 @@ class TestResultsAndResponses:
         # (the real responses are filed under `features`: those stay; the form's own category is `billing`)
         assert self._seen(lambda_context, seeded, OTHER) == (3, 0, 3, 3)
 
+    def test_in_a_workspace_its_own_source_profiles_decide(self, world, lambda_context):
+        """A workspace form's test responses follow the WORKSPACE's restricted sources, never the deployment's."""
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        TestTheTestResponsesDeleteIsRecorded._tested(lambda_context, fid, ws=WS)
+
+        def tests_seen() -> tuple[int, int]:
+            query = {'include_test': 'only'}
+            _, page = _call(lambda_context, 'GET', f'/feedback-forms/{fid}/responses', query=query, claims=EDITOR,
+                            ws=WS)
+            _, results = _call(lambda_context, 'GET', f'/feedback-forms/{fid}/results', query={'include_test': 'true'},
+                               claims=EDITOR, ws=WS)
+            return page['total'], results['test_responses']
+
+        assert tests_seen() == (1, 1)
+        self._restrict_form_responses(world)
+        assert tests_seen() == (1, 1)   # (the deployment's profiles are not the workspace's)
+        self._restrict_form_responses(world, WS)
+        assert tests_seen() == (0, 0)
+
     def test_responses_page_newest_first_and_the_test_list_is_separate(self, seeded, lambda_context):
         _, page = _call(lambda_context, 'GET', f'/feedback-forms/{seeded}/responses', query={'limit': '2'})
         assert ([r['response_id'] for r in page['responses']], page['next_cursor'], page['total']) == \
@@ -978,7 +1143,7 @@ class TestResultsAndResponses:
         assert (labels[6], ids[6]) == ('\'=HYPERLINK("https://x.example")', 'q_which')
 
     def test_the_detailed_csv_has_both_header_rows_and_no_formula(self, seeded, lambda_context):
-        """``layout=detailed``: 7.04.00's file, unchanged for the scripts that read it (no BOM)."""
+        """``layout=detailed``: 7.55.00's file, unchanged for the scripts that read it (no BOM)."""
         status, response = _call(lambda_context, 'GET', f'/feedback-forms/{seeded}/responses',
                                  query={'format': 'csv', 'layout': 'detailed'}, raw=True)
         assert status == 200
@@ -991,10 +1156,11 @@ class TestResultsAndResponses:
         oldest = rows[-1]
         assert (oldest[6], oldest[7]) == ('Brakuje funkcji', "'=SUM(A1)")
 
-    def test_any_signed_in_user_reads_results_as_the_stats(self, lambda_context):
-        form = _create(lambda_context, claims=USER)
+    def test_a_workspace_viewer_may_not_read_results(self, lambda_context):
+        form = _create(lambda_context, claims=EDITOR, ws=WS)
         url = f"/feedback-forms/{form['form_id']}/results"
-        assert _call(lambda_context, 'GET', url, claims=USER)[0] == 200
+        assert _call(lambda_context, 'GET', url, claims=VIEWER, ws=WS)[0] == 403
+        assert _call(lambda_context, 'GET', url, claims=EDITOR, ws=WS)[0] == 200
 
 
 # ── The beacons ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1016,23 +1182,23 @@ class TestTheBeacons:
         return answer
 
     @staticmethod
-    def _day(world: dict, form_id: str, suffix: str = '') -> dict:
-        [row] = [r for r in _rows(world, f'FORMFUNNEL#{form_id}#') if r['sk'].endswith(suffix) and
+    def _day(world: dict, form_id: str, suffix: str = '', pk: str = 'FEEDBACK_FORM') -> dict:
+        [row] = [r for r in _rows(world, f'FORMFUNNEL#{form_id}#', pk=pk) if r['sk'].endswith(suffix) and
                  (suffix or not r['sk'].endswith('#test'))]
         return row
 
     def test_a_left_counts_on_the_days_row_and_keeps_its_visit_for_7_days(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
-        before = int(time.time())
-        self._left(lambda_context, fid, 'q_which')
-        self._left(lambda_context, fid, 'q_gone', OTHER_SESSION)  # not a question of the form: no count, no row
+        with held_now() as now:
+            self._left(lambda_context, fid, 'q_which')
+            self._left(lambda_context, fid, 'q_gone', OTHER_SESSION)  # not a question of the form: no count, no row
         day = self._day(world, fid)
         assert (day['left:q_which'], day['is_test']) == (1, False)
         # The durable record: counters only, no ttl (D2), never a session, an answer or an address.
         assert set(day) == {'pk', 'sk', 'form_id', 'day', 'is_test', 'left:q_which'}
         [visit] = _rows(world, f'FORMSESSION#{fid}#')
         assert (visit['question_id'], visit['position']) == ('q_which', 1)
-        assert h.SESSION_ROW_TTL_SECONDS <= int(visit['ttl']) - before <= h.SESSION_ROW_TTL_SECONDS + 60
+        assert visit['ttl'] == int(now.timestamp()) + h.SESSION_ROW_TTL_SECONDS
         world['sqs'].send_message.assert_not_called()
         _, results = _call(lambda_context, 'GET', f'/feedback-forms/{fid}/results')
         assert results['funnel'] == {'opened': 0, 'left': {'q_which': 1}, 'completed': 0}
@@ -1069,6 +1235,20 @@ class TestTheBeacons:
         assert _submit(lambda_context, fid, {'answers': {'q_reason': {'code': 'slow'}}, 'session': SESSION})[0] == 200
         self._left(lambda_context, fid, 'q_which')
         assert _rows(world, f'FORMFUNNEL#{fid}#') == []
+
+    def test_a_workspaces_form_counts_in_its_own_partition(self, world, lambda_context):
+        """Found by its lookup row, as on submit; every row the beacons write is the workspace's."""
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        _call(lambda_context, 'PUT', f'/feedback-forms/{fid}', claims=EDITOR, ws=WS, body={'enabled': True})
+        assert _event(lambda_context, fid, {'event': {'kind': 'opened', 'session': SESSION}}) == (200, {'success': True})
+        self._left(lambda_context, fid, 'q_which')
+        partition = f'WS#{WS}#FEEDBACK_FORM'
+        day = self._day(world, fid, pk=partition)
+        assert (day['opened'], day['left:q_which'], 'ttl' in day) == (1, 1, False)
+        assert len(_rows(world, f'FORMSESSION#{fid}#', pk=partition)) == 1
+        assert _rows(world, f'FORMFUNNEL#{fid}#') == _rows(world, f'FORMSESSION#{fid}#') == []
+        _, results = _call(lambda_context, 'GET', f'/feedback-forms/{fid}/results', claims=EDITOR, ws=WS)
+        assert results['funnel'] == {'opened': 1, 'left': {'q_which': 1}, 'completed': 0}
 
     def test_a_test_visit_counts_apart_and_goes_with_the_test_responses_delete(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
@@ -1117,7 +1297,8 @@ class TestTheBeacons:
     def test_a_drop_test_links_beacons_count_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']
         token = _call(lambda_context, 'POST', f'/feedback-forms/{fid}/test-link', body={'record': 'drop'})[1]['test']
-        for event in ({'kind': 'opened', 'session': SESSION}, {'kind': 'left', 'question_id': 'q_which', 'session': SESSION}):
+        for event in ({'kind': 'opened', 'session': SESSION},
+                      {'kind': 'left', 'question_id': 'q_which', 'session': SESSION}):
             assert _event(lambda_context, fid, {'event': event, 'test': token['token']}) == (
                 200, {'success': True, 'test': 'drop'})
         assert _rows(world, f'FORMFUNNEL#{fid}#') == _rows(world, f'FORMSESSION#{fid}#') == []
@@ -1131,7 +1312,7 @@ class TestTheBeacons:
                                                           'session': SESSION}})[0] == 200
 
     def test_the_submit_takes_no_beacon(self, world, lambda_context):
-        """The submit route's limit is for responses only (7.04.00's AI review, round 2)."""
+        """The submit route's limit is for responses only (7.55.00's AI review, round 2)."""
         fid = _create(lambda_context)['form_id']
         status, answer = _submit(lambda_context, fid, {'event': {'kind': 'opened', 'session': SESSION}})
         assert (status, answer['code']) == (400, 'submission_invalid')
@@ -1148,7 +1329,7 @@ class TestTheBeacons:
         {'event': {'kind': 'left', 'question_id': 'q_a', 'session': 'not a session!'}},
     ])
     def test_a_malformed_event_is_refused_before_any_read(self, lambda_context, body):
-        with patch.object(h, '_read_form', side_effect=AssertionError('read')):
+        with patch.object(h, '_public_form', side_effect=AssertionError('read')):
             status, answer = _event(lambda_context, 'deadbeef', body)
         assert (status, answer['code']) == (400, 'submission_invalid')
 
@@ -1158,13 +1339,33 @@ class TestTheBeacons:
 @pytest.mark.usefixtures('world')
 @pytest.mark.parametrize(('method', 'path'), [('POST', '/feedback-forms/draft'),
                                               ('GET', '/feedback-forms/draft/job_0123456789abcdef')])
-def test_the_forms_lambda_serves_no_ai_draft(lambda_context, method, path):
-    """The settings API serves both (shared/forms_v2_draft_routes.py): this Lambda also serves the public widget
-    routes, so its role holds no worker invoke and no jobs-table action (TENETS.md tenet 6)."""
+@pytest.mark.parametrize('ws', [None, WS])
+def test_the_forms_lambda_serves_no_ai_draft(lambda_context, method, path, ws):
+    """The settings API serves the draft (shared/forms_v2_draft_routes.py, POST /settings/form-drafts and its poll):
+    this Lambda also serves the public widget routes, so its role holds no worker invoke and no jobs-table action
+    (TENETS.md tenet 6), and its 7.55.00 draft paths answer 404."""
     assert _call(lambda_context, method, path, body={'description': 'x', 'language': 'en', 'channel': 'link'},
-                 claims=USER)[0] == 404
+                 claims=EDITOR if ws else USER, ws=ws)[0] == 404
 
 
 def test_the_gateway_bounds_are_the_schemas():
     assert (h.MAX_FORM_ANSWERS, h.MAX_HIDDEN_FIELDS, h.MAX_TEST_TOKEN_CHARS) == (
         h.fv2.MAX_QUESTIONS, h.fv2.MAX_HIDDEN_FIELDS, h.fresp.MAX_TEST_TOKEN_CHARS)
+
+
+class TestTheReservedAppFeedbackTag:
+    """Only a form made from the In-app micro-feedback template carries ``voc_app`` (7.66.00): the tag keeps every
+    response out of the customer reads (shared/item_filters.py), so no other form may take it."""
+
+    @pytest.mark.usefixtures('world')
+    def test_a_form_from_the_template_takes_it(self, lambda_context):
+        form = _create(lambda_context, {**V2_FORM, 'template': {'id': 'app_micro_feedback', 'version': 1},
+                                        'tags': ['voc_app']})
+        assert form['tags'] == ['voc_app']
+
+    @pytest.mark.usefixtures('world')
+    def test_any_other_form_is_refused_it_on_create_and_on_save(self, lambda_context):
+        created, answer = _call(lambda_context, 'POST', '/feedback-forms', body={**V2_FORM, 'tags': ['VOC_APP']})
+        fid = _create(lambda_context)['form_id']
+        saved, _ = _call(lambda_context, 'PUT', f'/feedback-forms/{fid}', body={'tags': ['beta', 'voc_app']})
+        assert [created, 'reserved' in answer['error'], saved] == [400, True, 400]

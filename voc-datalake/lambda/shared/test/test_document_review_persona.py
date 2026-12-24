@@ -18,7 +18,7 @@ from shared.exceptions import ValidationError
 from shared.test.moto_tables import create_pk_sk_table
 
 SERIES_ID = 'ser_' + 'b' * 24
-CONTENT = ('# Press release\n\nToday we launch **Acme Sync**, which keeps every file in step.\n\n'
+CONTENT = ('# Press release\n\nToday we launch **File Sync**, which keeps every file in step.\n\n'
            '## FAQ\n\nHow much does it cost? It costs ten dollars a month.')
 DOCUMENT = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1', 'document_id': 'd1', 'document_type': 'prfaq', 'version': 1,
             'title': 'Launch (v1)', 'base_title': 'Launch', 'content': CONTENT}
@@ -46,18 +46,18 @@ def _always(reply):
 
 def _run(table, invoke, personas=PERSONAS[:1], document=DOCUMENT):
     return dr.run_review(table, project_id='p1', series_id=SERIES_ID, document=document, document_type='prfaq',
-                         personas=personas, invoke=invoke)
+                         personas=personas, invoke=invoke, workspace=None)
 
 
 def _anchored(table):
-    return [t for t in dc.list_threads(table, 'p1', SERIES_ID) if t.get('anchor')]
+    return [t for t in dc.list_threads(table, 'p1', SERIES_ID, workspace=None) if t.get('anchor')]
 
 
 # ── locate_quote: the anchoring of a persona's quote ────────────────────────
 
 @pytest.mark.parametrize(('quote', 'exact'), [
     ('keeps every file in step', 'keeps every file in step'),
-    ('Today we launch Acme Sync', 'Today we launch Acme Sync'),
+    ('Today we launch File Sync', 'Today we launch File Sync'),
     ('  It costs\nten   dollars a month.  ', 'It costs ten dollars a month.'),
     ('"It costs ten dollars a month."', 'It costs ten dollars a month.'),
     ('\u201cIt costs ten dollars\u201d', 'It costs ten dollars'),
@@ -70,7 +70,7 @@ def test_a_verbatim_quote_is_located_after_whitespace_and_quote_marks(quote, exa
 
 
 @pytest.mark.parametrize('quote', [
-    'Today we launch **Acme Sync**',  # markdown symbols are not in the reader's text
+    'Today we launch **File Sync**',  # markdown symbols are not in the reader's text
     'It costs twelve dollars a month.',  # paraphrase
     'keeps every FILE in step',  # case differs
     'short',  # below MIN_QUOTE_CHARS
@@ -158,7 +158,7 @@ def test_only_verbatim_comments_are_filed_anchored_by_their_quote(table):
 
 def test_the_verdict_is_a_whole_document_comment_carrying_the_stance(table):
     _run(table, _always(_reply(stance='negative', verdict='Too expensive.')))
-    threads = dc.list_threads(table, 'p1', SERIES_ID)
+    threads = dc.list_threads(table, 'p1', SERIES_ID, workspace=None)
     assert len(threads) == 1
     assert (threads[0]['anchor'], threads[0]['text'], threads[0]['verdict']) == (None, 'Too expensive.', 'negative')
 
@@ -168,7 +168,30 @@ def test_the_document_is_never_edited(table):
     _run(table, _always(_reply(('keeps every file in step', 'Rewrite this as: free!'))))
     assert table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1'})['Item'] == before
     written = {row['pk'] for row in table.scan()['Items']}
-    assert written == {'PROJECT#p1', dc.comments_pk('p1', SERIES_ID)}
+    # The threads, and (since 7.48.00) their series in the deployment's series registry.
+    assert written == {'PROJECT#p1', dc.comments_pk('p1', SERIES_ID, workspace=None), 'COMMENT_SERIES_IDS'}
+
+
+def test_a_review_lists_its_series_once_however_many_threads_it_files(table):
+    """7.48.00 (3g-d): the series registry is one partition; a review that files many threads writes it once at most,
+    and reads it once (a series already listed is never written again)."""
+    calls: list[str] = []
+
+    def record(params, **_kwargs):
+        if params.get('Key', params.get('Item', {})).get('pk') == 'COMMENT_SERIES_IDS':
+            calls.append('registry')
+
+    events = table.meta.client.meta.events
+    for operation in ('GetItem', 'PutItem'):
+        events.register(f'provide-client-params.dynamodb.{operation}', record)
+    invoke = _always(_reply(('keeps every file in step', 'One'), ('File Sync', 'Two')))
+    first = _run(table, invoke, personas=PERSONAS[:2])
+    assert first['filed'] >= 4
+    assert len(calls) <= 2
+    calls.clear()
+    _run(table, invoke, personas=PERSONAS[2:], document={**DOCUMENT, 'document_id': 'd2', 'version': 2})
+    # Listed already: one read, no write.
+    assert calls == ['registry']
 
 
 def test_a_rerun_on_the_same_version_files_nothing_twice(table):
@@ -176,7 +199,7 @@ def test_a_rerun_on_the_same_version_files_nothing_twice(table):
     first = _run(table, invoke)
     second = _run(table, invoke)
     assert (first['filed'], second['filed']) == (2, 0)
-    assert len(dc.list_threads(table, 'p1', SERIES_ID)) == 2
+    assert len(dc.list_threads(table, 'p1', SERIES_ID, workspace=None)) == 2
 
 
 def test_a_rerun_on_a_new_version_files_again(table):
@@ -269,4 +292,4 @@ def test_project_personas_reads_only_that_projects_persona_rows(table):
     table.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'PERSONA#a', 'persona_id': 'a', 'name': 'A'})
     table.put_item(Item={'pk': 'PROJECT#p2', 'sk': 'PERSONA#b', 'persona_id': 'b'})
     table.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'PERSONA#broken'})
-    assert [p['persona_id'] for p in dr.project_personas(table, 'p1')] == ['a']
+    assert [p['persona_id'] for p in dr.project_personas(table, 'p1', workspace=None)] == ['a']

@@ -10,6 +10,7 @@ from boto3.dynamodb.types import Binary
 from shared import embeddings
 from shared import memory_policy as policy
 from shared import memory_store as store
+from shared.company_context import company_context_key
 from shared.exceptions import ServiceError
 from shared.test.memory_fixtures import candidate, memory_world, relations_reply
 
@@ -118,14 +119,14 @@ def test_personal_candidates_land_in_the_owner_partition(world):
     store.write_automated(world.memory, [candidate('Prefers short replies', scope='personal', kind='working_style',
                                                    owner_sub='sub-user')], now=NOW)
     assert world.memories() == []
-    [row] = world.memories(store.scope_pk('personal', 'sub-user'))
+    [row] = world.memories(store.scope_pk('personal', 'sub-user', workspace=None))
     assert row['owner_sub'] == 'sub-user'
     assert row['gsi1pk'] == 'MEMSTATUS#personal#active'
     assert 'owner_sub' not in store.public_view(row)
 
 
 def test_objective_alignment_is_recorded(world):
-    world.aggregates.put_item(Item={**store.COMPANY_CONTEXT_KEY, 'updated_at': 'v1', 'objectives': [
+    world.aggregates.put_item(Item={**company_context_key(workspace=None), 'updated_at': 'v1', 'objectives': [
         {'id': 'obj1', 'title': 'Faster refunds', 'description': 'Customers want faster refunds'}]})
     store.write_automated(world.memory, [candidate('Customers want faster refunds')],
                           aggregates_table=world.aggregates, now=NOW)
@@ -152,7 +153,7 @@ def test_retrieve_ranks_relevant_active_memories_and_marks_them_used(world):
                                                    kind='working_style', owner_sub='sub-user')], now=NOW)
     later = NOW + timedelta(days=1)
     rows = store.retrieve(world.memory, 'how fast are refunds', caller_sub='sub-user', include_personal=True,
-                          k=8, now=later)
+                          k=8, now=later, workspace=None)
     statements = [r['statement'] for r in rows]
     assert 'Customers want faster refunds' in statements
     assert 'Mobile checkout crashes on Android' not in statements
@@ -160,7 +161,7 @@ def test_retrieve_ranks_relevant_active_memories_and_marks_them_used(world):
     assert used['last_used_at'] == later.isoformat()
     store.clear_pool_cache()
     company_only = store.retrieve(world.memory, 'refunds summaries', caller_sub='sub-user', include_personal=False,
-                                  k=8, now=later)
+                                  k=8, now=later, workspace=None)
     assert all(r['scope'] == 'company' for r in company_only)
 
 
@@ -179,15 +180,15 @@ def test_merge_unions_supporters_and_archives_originals(world):
 
 
 def test_cursors_and_import_counters(world):
-    store.save_cursor(world.memory, 's1', {'owner_sub': 'u', 'extracted_count': 3}, now=NOW)
-    assert store.get_cursors(world.memory, ['s1', 's2'])['s1']['extracted_count'] == 3
-    world.memory.put_item(Item={**store.import_key('imp_1'), 'import_id': 'imp_1', 'created': 0, 'status': 'queued'})
-    store.add_import_counts(world.memory, 'imp_1', {'created': 2}, {'status': 'processing'}, now=NOW)
-    store.add_import_counts(world.memory, 'imp_1', {'created': 1}, {}, now=NOW)
-    record = store.get_import(world.memory, 'imp_1')
+    store.save_cursor(world.memory, 's1', {'owner_sub': 'u', 'extracted_count': 3}, now=NOW, workspace=None)
+    assert store.get_cursors(world.memory, ['s1', 's2'], workspace=None)['s1']['extracted_count'] == 3
+    world.memory.put_item(Item={**store.import_key('imp_1', workspace=None), 'import_id': 'imp_1', 'created': 0, 'status': 'queued'})
+    store.add_import_counts(world.memory, 'imp_1', {'created': 2}, {'status': 'processing'}, now=NOW, workspace=None)
+    store.add_import_counts(world.memory, 'imp_1', {'created': 1}, {}, now=NOW, workspace=None)
+    record = store.get_import(world.memory, 'imp_1', workspace=None)
     assert record is not None
     assert (record['created'], record['status']) == (3, 'processing')
-    assert store.get_import(world.memory, 'nope') is None
+    assert store.get_import(world.memory, 'nope', workspace=None) is None
 
 
 def test_retention_policy_constants_are_the_brief():

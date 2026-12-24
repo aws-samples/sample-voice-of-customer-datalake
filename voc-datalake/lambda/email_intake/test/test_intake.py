@@ -7,6 +7,11 @@ from email_intake import intake, mime
 from email_intake.intake import BudgetSpentError, DailyCapError
 from email_intake.test.conftest import BUCKET, DAY, fixture_bytes, queued, run
 from shared.email_intake_settings import CONFIG_KEY, stats_key
+from shared.erased_items import queued_at
+from shared.model_pick import NoModelAvailable
+from shared.test.model_config_fixtures import fresh_model_config
+
+_fresh_model_config = pytest.fixture(fresh_model_config, autouse=True, name='_fresh_model_config')
 
 
 def _stats(aws) -> dict:
@@ -79,6 +84,24 @@ def test_the_model_gate_drops_a_reply_without_new_information(aws, ctx, models):
     assert _stats(aws)['model_calls'] == 1
 
 
+def test_the_model_check_refusing_the_gate_keeps_the_reply_as_it_keeps_one_on_a_model_error(aws, ctx, models):
+    models.relevance_label.side_effect = NoModelAvailable
+    run(aws, ctx, 'new.eml')
+    try:
+        status = run(aws, ctx, 'reply_headers.eml').status
+    except NoModelAvailable:  # (escaped: the record redelivered, its model budget spent again)
+        status = 'escaped'
+    assert (status, len(queued(aws))) == ('accepted', 2)
+
+
+def test_a_gate_the_model_check_refuses_spends_no_budget_and_keeps_the_reply(aws, ctx, models):
+    run(aws, ctx, 'new.eml')
+    with patch.object(intake.model_calls, 'relevance_runs', return_value=False):
+        outcome = run(aws, ctx, 'reply_headers.eml')
+    assert (outcome.status, _stats(aws).get('model_calls', 0)) == ('accepted', 0)
+    models.relevance_label.assert_not_called()
+
+
 def test_re_subject_without_headers_joins_the_thread_by_subject_and_domain(aws, ctx):
     run(aws, ctx, 'new.eml')
     outcome = run(aws, ctx, 'reply_subject_only.eml')
@@ -143,6 +166,16 @@ def test_attachments_are_summarised_once_and_logos_invites_archives_are_skipped(
     assert message['metadata']['attachment_count'] == 2
     assert message['metadata']['attachments_key'].startswith('inbound-raw/em_')
     assert message['dimensions'] == {'feedback_type': 'bug'}  # the [bug] subject tag
+
+
+def test_attachments_are_summarised_whatever_the_model_check_reads(aws, ctx, models):
+    # (ingestion is never refused by the check: the summaries' call walks the data path's order and counts itself;
+    # the relevance gate is the one refused, and it keeps the reply)
+    with patch.object(intake.model_calls, 'relevance_runs', return_value=False):
+        run(aws, ctx, 'attachment.eml')
+    [message] = queued(aws)
+    assert (models.summarise_attachments.call_count, _stats(aws).get('model_calls', 0),
+            'summary of invoice-2026-03.pdf' in message['text']) == (1, 1, True)
 
 
 @pytest.mark.parametrize(('fixture', 'reason'), [
@@ -214,3 +247,10 @@ def test_a_spent_model_budget_defers_instead_of_dropping(aws, ctx):
     with pytest.raises(BudgetSpentError):
         run(aws, ctx, 'attachment.eml')
     assert queued(aws) == []
+
+
+def test_an_emails_message_carries_its_queued_time(aws, ctx):
+    """(7.604.00) Stamped with ``ingested_at`` (shared/queued_stamp.py), for the processor's erased-item rule."""
+    run(aws, ctx, 'new.eml')
+    [message] = queued(aws)
+    assert queued_at(message['ingested_at'], None) is not None   # the processor's rule reads it

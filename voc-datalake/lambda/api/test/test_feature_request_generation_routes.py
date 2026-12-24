@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 
 from shared.category_access import CategoryScope
 
@@ -24,6 +25,7 @@ def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any]) ->
             patch('projects_handler._methodology_items', return_value=[]), \
             patch('projects_handler.ensure_persona_feedback'), \
             patch('projects_handler.ensure_research_feedback'), \
+            patch('projects_handler.ensure_document_feedback'), \
             patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
             patch('projects_handler.invoke_lambda_async') as invoke_async, \
             patch('projects_handler.boto3.client', return_value=sfn), \

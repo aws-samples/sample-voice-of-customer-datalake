@@ -11,10 +11,10 @@ the state BEFORE round 1 gated the writes; they are kept because they are why
 the writes are gated.
 
 SCOPE, first, because the module name and the URL prefix do not line up: this file
-covers `scrapers_handler` ONLY. `/scrapers/*` is served by TWO Lambdas — seven more
+covers `scrapers_handler` ONLY. `/scrapers/*` is served by TWO Lambdas — eight more
 routes under the same prefix live in `manual_import_handler`
 (`/scrapers/manual/parse`, `.../parse/<job_id>`, `.../confirm`, `.../csv-upload`,
-`.../json-upload`, and since #237 the read-only `.../history` and `.../history/<run_id>`).
+`.../json-upload`, since #237 the read-only `.../history` and `.../history/<run_id>`, and since 7.67.00 `.../detect`).
 Before #242 none
 of them called `require_admin`; measured then as a caller whose only
 `cognito:groups` claim is `users`:
@@ -31,10 +31,10 @@ false one.
 
 Those five are now admin-only too (#242): importing content
 (manual paste, CSV, JSON — and S3 import in `s3_import_handler`) is an
-administrator's action. They are gated differently from the nine here — by ONE
-resolver middleware in `manual_import_handler` (`shared.api.admins_only`) rather than a call
-in each route body — which is why `TestTheInventoryIsOneHandlers` pins the
-middleware, and `test_import_admin_gates.py` asserts the behaviour.
+administrator's action. Since 7.67.00 (the import works in a workspace, and the import
+wizard's `.../detect` joins them) they are gated as the nine here: each route's first
+statement is the two-path gate (`_request.require_request_admin()`), which
+`TestTheInventoryIsOneHandlers` pins, and `test_import_admin_gates.py` asserts the behaviour.
 
 `scrapers_handler` writes the SAME shared API-credentials secret that
 `integrations_handler` does — `POST /scrapers` and `DELETE /scrapers/<id>` both
@@ -93,12 +93,13 @@ REVERT MAP — each assertion below names the mutation it catches:
 
   TestTheInventoryIsOneHandlers
     — lets a reader take the nine-route inventory for the whole `/scrapers/*`
-      prefix. It is not: `manual_import_handler` serves five more, gated by a
-      module middleware rather than per route. Pins that module's inventory and
-      the middleware, so dropping `app.use(middlewares=[admins_only])` fails here.
+      prefix. It is not: `manual_import_handler` serves eight more, behind its one
+      `ResolvedRoutes` middleware (`app.use(middlewares=[_request.middleware])`),
+      each route's first statement the two-path gate
+      `_request.require_request_admin()`. Pins that module's inventory, its
+      middleware and every route's gate, so dropping either fails here.
 """
 import ast
-import importlib
 import inspect
 import json
 from typing import ClassVar
@@ -106,9 +107,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from assist_worker_fixtures import inline_assist_worker
-from integrations_route_ast_fixtures import plain_calls_in, route_functions, route_paths
+from integrations_route_ast_fixtures import ADMIN_GATE, gate_calls_in, plain_calls_in, route_functions, route_paths
 
 from shared.config_write_guard import etag
+from shared.test.deployment_tables import no_watermarks_table
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 
 def _handler_module():
@@ -460,9 +464,11 @@ MANUAL_IMPORT_ROUTES = {
     'confirm_import',
     'csv_upload',
     'json_upload',
-    # Import history (#237), read-only, behind the same module middleware.
+    # Import history (#237), read-only, behind the same gate.
     'list_import_history',
     'get_import_history_run',
+    # The import wizard's first look at a file (7.67.00): deterministic, nothing stored, admin-only like the others.
+    'detect_import_columns',
 }
 
 
@@ -487,6 +493,9 @@ class TestScraperRouteCoverageIsComplete:
             'get_scrapers_assist_job',
             # 5.47: a read (the app connectors with their Radar brand), open like GET /integrations/<source>/apps.
             'list_app_connectors',
+            # 7.44.00: a read (the workspace's learned review-site methods, for the AI assistant), open to every
+            # member like GET /integrations/web_reviews/methods.
+            'list_review_site_methods',
         }, (
             'the route inventory changed; a NEW route must be added to '
             'SCRAPER_ADMIN_ROUTES if it mutates or spends, and will otherwise be '
@@ -503,22 +512,29 @@ class TestScraperRouteCoverageIsComplete:
 
 
 def _first_statement_call(node: ast.FunctionDef) -> str | None:
-    """The plain function called by the first statement after the docstring, if any."""
+    """What the first statement after the docstring calls, if any: a plain function, or ``_request.<method>``."""
     body = node.body
     if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
         body = body[1:]
     first = body[0] if body else None
-    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Call) and isinstance(first.value.func, ast.Name):
-        return first.value.func.id
+    if not (isinstance(first, ast.Expr) and isinstance(first.value, ast.Call)):
+        return None
+    func = first.value.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == '_request':
+        return f'_request.{func.attr}'
     return None
 
 
 class TestEveryScraperWriteIsAdminGated:
-    """Save, analyze, delete and run call require_admin first; the reads do not."""
+    """Save, analyze, delete and run call the admin gate (`_request.require_request_admin`: the deployment's
+    `admins`, or the workspace's admin role; test_route_admin_gates.py pins its two branches) first; the reads do
+    not."""
 
     @pytest.mark.parametrize('route', sorted(SCRAPER_ADMIN_ROUTES))
     def test_the_route_requires_admin(self, route):
-        assert 'require_admin' in plain_calls_in(_route_functions()[route]), (
+        assert ADMIN_GATE in gate_calls_in(_route_functions()[route]), (
             f'{route} writes the shared secret, invokes the webscraper or calls '
             'Bedrock with no admin gate'
         )
@@ -526,7 +542,7 @@ class TestEveryScraperWriteIsAdminGated:
     @pytest.mark.parametrize('route', sorted(SCRAPER_ADMIN_ROUTES))
     def test_the_gate_runs_first(self, route):
         """Before any secret read, URL check, fetch or model call."""
-        assert _first_statement_call(_route_functions()[route]) == 'require_admin'
+        assert _first_statement_call(_route_functions()[route]) == ADMIN_GATE
 
     def test_the_save_keeps_its_input_bounds_for_an_admin(self):
         """Admin-only does not mean unbounded: a refactor that drops them fails here."""
@@ -539,7 +555,9 @@ class TestEveryScraperWriteIsAdminGated:
     )
     def test_the_read_routes_are_deliberately_not_gated(self, route):
         """States the split as an assertion, so widening it is a choice."""
-        assert 'require_admin' not in plain_calls_in(_route_functions()[route]), (
+        route_function = _route_functions()[route]
+        assert 'require_admin' not in plain_calls_in(route_function)
+        assert ADMIN_GATE not in gate_calls_in(route_function), (
             f'{route} is a read; gating it would blank the Scrapers page for a '
             'non-admin. Move it to SCRAPER_ADMIN_ROUTES if that is intended.'
         )
@@ -580,33 +598,29 @@ class TestTheInventoryIsOneHandlers:
             f'they no longer all do: {paths}'
         )
 
-    def test_they_are_gated_by_the_module_middleware_not_per_route(self):
-        """The state the docstring above describes, pinned (#242).
+    def test_every_route_calls_the_two_path_admin_gate_first(self):
+        """The state the docstring above describes, pinned (#242; 7.67.00: the import works in a workspace).
 
-        The gate is ONE `app.use(middlewares=[admins_only])` (shared.api) whose body calls
-        `require_admin` unconditionally; no route repeats it. Dropping the
-        middleware, or emptying it, fails here (and in `test_import_admin_gates.py`).
+        The module's one middleware resolves the request's workspace (`_request.middleware`, shared/workspace_request.py
+        ResolvedRoutes); each route's first statement is then the two-path admin gate
+        (`_request.require_request_admin()`: the deployment's `admins`, or the workspace's admin role), and none calls
+        the deployment-only `require_admin` (it would refuse a workspace's admin). `test_import_admin_gates.py` asserts
+        the behaviour.
         """
         module = self._manual_import_module()
         tree = ast.parse(inspect.getsource(module))
         installed = [
-            elt.id
+            ast.unparse(elt)
             for stmt in tree.body
             if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
             and isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == 'use'
             for kw in stmt.value.keywords if kw.arg == 'middlewares' and isinstance(kw.value, ast.List)
-            for elt in kw.value.elts if isinstance(elt, ast.Name)
+            for elt in kw.value.elts
         ]
-        assert installed == ['admins_only']
-        shared_api = ast.parse(inspect.getsource(importlib.import_module('shared.api')))
-        middleware = next(n for n in shared_api.body if isinstance(n, ast.FunctionDef) and n.name == 'admins_only')
-        assert 'require_admin' in plain_calls_in(middleware)
-        per_route = {
-            name
-            for name, node in _route_functions(module).items()
-            if 'require_admin' in plain_calls_in(node)
-        }
-        assert per_route == set()
+        assert installed == ['_request.middleware']
+        routes = _route_functions(module)
+        assert {name: _first_statement_call(node) for name, node in routes.items()} == dict.fromkeys(routes, ADMIN_GATE)
+        assert {name for name, node in routes.items() if 'require_admin' in plain_calls_in(node)} == set()
 
     def test_the_control_the_parser_reaches_that_module_at_all(self):
         """Non-vacuity for the assertion above.

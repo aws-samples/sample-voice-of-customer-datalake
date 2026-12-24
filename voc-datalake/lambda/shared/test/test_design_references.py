@@ -49,12 +49,13 @@ def _deps(http: _Http | None = None, secrets=None, s3=None, summary='A summary',
         summarise=MagicMock(return_value=summary),
         summarise_image=summarise_image or MagicMock(return_value='Image summary'),
         http_get=http or _Http({}),
+        workspace=None,
     )
 
 
 def _stored(table, ref_id='ref_0123456789ab') -> dict:
     """The reference as stored now — present, since every test seeded it."""
-    stored = get_reference(table, ref_id)
+    stored = get_reference(table, ref_id, workspace=None)
     assert stored is not None
     return stored
 

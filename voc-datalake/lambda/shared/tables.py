@@ -36,9 +36,19 @@ def cached_table(resource: Any, name: str) -> Any:
     return resource.Table(name)
 
 
+#: The environment variable naming voc-jobs.
+JOBS_TABLE_ENV = 'JOBS_TABLE'
+
+
 def get_jobs_table():
     """Get jobs table resource. Requires JOBS_TABLE env var."""
-    return _get_table('JOBS_TABLE')
+    return _get_table(JOBS_TABLE_ENV)
+
+
+def get_participants_table():
+    """Get voc-participants' table resource (None when ``PARTICIPANTS_TABLE`` is unset): the projects API's, for a
+    project's delete of its links (since 7.558.00)."""
+    return _get_table('PARTICIPANTS_TABLE')
 
 
 def get_aggregates_table():
@@ -54,6 +64,18 @@ def get_feedback_table():
 def get_projects_table():
     """Get projects table resource. Requires PROJECTS_TABLE env var."""
     return _get_table('PROJECTS_TABLE')
+
+
+def get_workspaces_table():
+    """The control plane's voc-workspaces (memberships, entry audits; shared/workspace.py), or None. Requires
+    WORKSPACES_TABLE env var. Not a data-path table: no feedback or counter lives there."""
+    return _get_table('WORKSPACES_TABLE')
+
+
+def get_radar_table():
+    """voc-radar (other brands' reviews and each scope's Radar settings, docs/radar.md), or None. Requires
+    RADAR_TABLE env var."""
+    return _get_table('RADAR_TABLE')
 
 
 def configured_table(table: Any, name: str) -> Any:

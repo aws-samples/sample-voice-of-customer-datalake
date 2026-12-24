@@ -7,13 +7,13 @@ import json
 import os
 import re
 import sys
+import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from aws_lambda_powertools.event_handler import Response, content_types
 
 from shared import (
+    adoption_routes,
+    app_feedback_routes,
     appearance_routes,
     assist_jobs,
     briefing_prefs,
@@ -31,26 +33,36 @@ from shared import (
     category_access,
     company_context,
     company_logo,
+    custom_models,
+    deployment_freeze,
     design_assets,
     design_icons,
     design_logo,
     design_references,
     extracted_design,
     form_theme,
+    forms_report_routes,
     forms_v2_draft,
     forms_v2_draft_routes,
+    forms_v2_report_ai,
     image_model_quota,
     image_model_status,
+    lineage_owed,
     model_agreements,
     model_capacity,
+    model_check,
+    model_pick,
     onboarding,
     reference_urls,
     reprocess_jobs,
     reprocess_slices,
+    retention_windows_routes,
+    web_search_model_probe,
 )
 from shared import email_intake_settings as inbox
 from shared.api import (
     ALL_TIME_DAYS,
+    DAYS_NOT_AN_INTEGER_MESSAGE,
     MAX_FEEDBACK_WINDOW_DAYS,
     api_handler,
     create_api_resolver,
@@ -59,27 +71,46 @@ from shared.api import (
     require_admin,
     validate_bool,
 )
+from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE
+from shared.audit_rows import put_new_audit_row
 from shared.aws import (
+    cancelled_by_condition,
     get_dynamodb_resource,
     get_s3_client,
     get_secrets_client,
+    get_ssm_client,
     invoke_lambda_async,
     is_action_event,
+    is_conditional_check_failure,
     put_secret_json,
 )
 from shared.caller_claims import first_claim
+from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_access import CategoryScope
 from shared.category_config import validate_categories
-from shared.category_gate import CATEGORIES_PK, CATEGORIES_SK, scope_for_caller
+from shared.category_gate import CATEGORIES_KIND, scope_for_caller
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event, record_delete
 from shared.design_references import DESIGN_CAPTURE_ACTION
 from shared.digests import sha256_hex
 from shared.dimension_config import (
+    DIMENSIONS_KIND,
     DIMENSIONS_SETTINGS_KEY,
     load_dimensions_config,
     validate_dimensions,
     with_builtin_dimensions,
+)
+from shared.engagement_config import BRAND_KEY
+from shared.erasure_scope import (
+    fail_unstarted_job,
+    job_event,
+    listed_jobs,
+    no_platform_admin_entry,
+    put_job_row,
+    refuse_field_in_workspace,
+    require_erasure_admin,
+    scoped_job_row,
+    whole_source_in,
 )
 from shared.exceptions import (
     ConfigurationError,
@@ -89,21 +120,49 @@ from shared.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
+from shared.feature_requests_raw import erasure_reaches_boards
+from shared.ingest_tables import table_view
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
 from shared.model_config import (
     ALLOWED_MODEL_IDS,
     ALLOWED_MODELS,
+    DEFAULT_SURFACE,
+    MODEL_DEFAULT_KEY,
     MODEL_SETTINGS_PK,
     MODEL_SETTINGS_SK,
-    PICKER_SURFACES,
-    SURFACE_DEFAULTS,
+    WEB_SEARCH_MODEL_IDS,
+    WEB_SEARCH_MODELS,
+    WEB_SEARCH_SURFACE,
+    automatic_model_id,
+    check_enforced,
     clear_model_cache,
+    fallback_chain,
+    keeps_own_default,
+    kept_verdicts,
+    offered_picker_surfaces,
+    surface_allowlist,
+    surface_default,
+    web_search_offered,
 )
+from shared.model_fallback import error_code
 from shared.model_profile import payload_fields
+from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
+from shared.project_request_scope import DEPLOYMENT, ProjectScope, project_scope
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
-from shared.retention import ERASE_FIELDS, ERASURE_JOB_COUNTERS, ERASURE_JOB_PK, ERASURE_JOB_PREFIX, SOURCE_FIELD
+from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
+from shared.retention import (
+    ERASE_FIELDS,
+    ERASURE_ID_RE,
+    ERASURE_JOB_COUNTERS,
+    ERASURE_JOB_PK,
+    ERASURE_JOB_PREFIX,
+    ERASURE_OPTIONAL_COUNTERS,
+    SOURCE_FIELD,
+    reaches_workspaces,
+)
+from shared.retention_defaults import WINDOW_FIELDS, carried_windows, read_row
 from shared.scope_names import (
     HiddenNames,
     component_names_hidden,
@@ -111,6 +170,7 @@ from shared.scope_names import (
     scoped_company_context,
     scoped_design_system,
 )
+from shared.scoped_keys import link_seconds, scoped_pk
 from shared.source_erasure import (
     SourceLocked,
     acquire_source_lock,
@@ -119,16 +179,44 @@ from shared.source_erasure import (
     release_source_lock,
 )
 from shared.source_profiles import (
+    PII_POLICIES,
+    PII_REDACT,
     SOURCE_ID_RE,
+    SOURCES_KIND,
     SOURCES_SETTINGS_KEY,
     clear_source_profiles_cache,
+    default_pii_of,
     load_source_profiles,
+    load_source_settings,
     profile_for,
+    stored_default_pii,
+    stored_profiles,
     validate_source_profiles,
+    window_fields_problem,
+    workspace_profiles_problem,
 )
-from shared.tables import configured_table
+from shared.tables import configured_table, get_workspaces_table
 from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
+from shared.workspace import WorkspaceContext, audit_sort_key, is_workspace_admin, put_workspace_audit_row
+from shared.workspace_config import config_key, get_config_item, put_config_item
+from shared.workspace_credentials import (
+    DESIGN_TOOLS_CREDENTIALS,
+    DESIGN_TOOLS_TOKENS,
+    MalformedCredentials,
+    checked_credentials,
+    read_design_tools,
+    save_design_tools,
+)
+from shared.workspace_plugin_store import (
+    WORKSPACE_PARAMETER_KEY_ENV,
+    WORKSPACE_PARAMETER_PREFIX_ENV,
+    workspace_parameter_prefix,
+)
+from shared.workspace_request import RequestWorkspace
+from shared.workspace_routing import CLAIMED, claim_inbox, claimed_by, release_inbox, workspace_payload
+from shared.workspace_settings import settings_key
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, optional_scope, scope_of, ws_table
 
 dynamodb = get_dynamodb_resource()
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
@@ -137,15 +225,38 @@ CATEGORY_REPROCESS_FUNCTION = os.environ.get("CATEGORY_REPROCESS_FUNCTION", "")
 # The retention / erasure worker (`voc-retention`), started by POST /settings/erasure.
 RETENTION_FUNCTION = os.environ.get("RETENTION_FUNCTION", "")
 
-SETTINGS_PK = "SETTINGS#brand"
-SETTINGS_SK = "config"
-#: The brand's own fields: what every AI surface reads (a full brand PUT writes them all).
+# The brand is a workspace's (decision 6): its row is under the workspace the request names; a request that names
+# none keeps the deployment's row, as before (shared/request_workspace.py), the one engagement_config reads.
+BRAND_KIND = "brand"
+FAILED_BRAND_READ = 'Failed to retrieve brand settings'
+FAILED_BRAND_SAVE = 'Failed to save brand settings'
+#: The brand's own fields: what every AI surface of the workspace reads (a full brand PUT writes them all).
 BRAND_FIELDS: Final = ('brand_name', 'brand_handles', 'hashtags', 'urls_to_track')
-#: The deployment's feedback-form brand (7.04.00, the forms builder's "Your brand" preset): a theme checked by
+#: The workspace's feedback-form brand (7.55.01, the forms builder's "Your brand" preset): a theme checked by
 #: shared/form_theme.py, on the same row; a new form starts on it. A PUT naming only it changes only it.
 FORM_THEME_FIELD: Final = 'form_theme'
-RESOLVED_PROBLEMS_PK = "SETTINGS#resolved_problems"
-RESOLVED_PROBLEMS_SK = "config"
+# The resolved problems are a workspace's (docs/multi-workspace.md, "Per-workspace configuration"): their row is
+# under the workspace the request names (shared/request_workspace.py), keyed by shared/workspace_settings.py. A request
+# that names none keeps the deployment's row, as before.
+RESOLVED_PROBLEMS_KIND = "resolved_problems"
+DEPLOYMENT_RESOLVED_PROBLEMS_KEY: Final = {'pk': "SETTINGS#resolved_problems", 'sk': "config"}
+FAILED_RESOLVED_READ = "Failed to retrieve resolved problems"
+FAILED_RESOLVED_WRITE = "Failed to update problem resolution"
+# The categories, the dimensions and the source profiles are a workspace's (docs/multi-workspace.md, since 7.08.00):
+# with `X-Workspace-Id` the six routes read and write `WS#{ws}#SETTINGS#{kind}` (shared/workspace_config.py), any
+# member reads and the workspace's admins write (`require_settings_admin`); without it, the deployment's rows and its
+# `admins`, as before. A workspace that saved none of a kind has none (the deployment's row is never its default).
+FAILED_CATEGORIES_READ = 'Failed to retrieve categories'
+FAILED_CATEGORIES_SAVE = 'Failed to save categories'
+FAILED_DIMENSIONS_READ = 'Failed to retrieve dimensions'
+FAILED_DIMENSIONS_SAVE = 'Failed to save dimensions'
+FAILED_SOURCES_READ = 'Failed to retrieve source profiles'
+FAILED_SOURCES_SAVE = 'Failed to save source profiles'
+# The category reprocess (since 7.13.00): a workspace's own job with `X-Workspace-Id`, for its admins
+# (`require_settings_admin`), the deployment's without it, as before.
+FAILED_REPROCESS_START = 'Failed to start reprocess job'
+FAILED_REPROCESS_READ = 'Failed to retrieve the reprocess job'
+FAILED_REPROCESS_CANCEL = 'Failed to cancel the reprocess job'
 
 # Problem keys are client-built as "category|subcategory|normalized problem
 # text". Bound their size in characters AND UTF-8 bytes (CJK text triples
@@ -170,14 +281,26 @@ RESOLVED_PROBLEMS_TTL_DAYS = 180
 _PRUNE_CHUNK_SIZE = 20
 
 app = create_api_resolver()
-# The workspace's start theme (shared/appearance_routes.py); reads the table at call time.
+# The deployment's start theme (shared/appearance_routes.py); reads the table at call time.
 appearance_routes.bind_aggregates_table(lambda: aggregates_table)
 app.include_router(appearance_routes.app)
-# A feedback form's AI draft, POST /feedback-forms/draft and GET /feedback-forms/draft/{job_id}
-# (shared/forms_v2_draft_routes.py): served here, beside the job rows and the twin this role already owns, so the
-# forms Lambda, which also serves the public widget routes, holds no worker invoke and no jobs-table action.
+# A feedback form's AI draft, POST /settings/form-drafts and GET /settings/form-drafts/{job_id}
+# (shared/forms_v2_draft_routes.py, workspace-scoped like the form routes): served here, beside the job rows and the
+# twin this role already owns, so the forms Lambda, which also serves the public widget routes, holds no worker invoke
+# and no jobs-table action.
 forms_v2_draft_routes.bind_aggregates_table(lambda: aggregates_table)
 app.include_router(forms_v2_draft_routes.app)
+# The platform's retention windows (7.133.00), GET and PUT /settings/retention-windows
+# (shared/retention_windows_routes.py): the one route that sets a window, the deployment's admins' until the mark.
+retention_windows_routes.bind_aggregates_table(lambda: aggregates_table)
+app.include_router(retention_windows_routes.app)
+# A form report's AI summary (7.63.00), POST /settings/form-reports and GET /settings/form-reports/{job_id}
+# (shared/forms_report_routes.py): beside the drafts, on their table binding, workspace resolution and hourly counter.
+app.include_router(forms_report_routes.app)
+# In-app micro-feedback's settings (7.66.00), GET and PUT /settings/app-feedback (shared/app_feedback_routes.py).
+app.include_router(app_feedback_routes.app)
+# The leadership view's time-saved baselines (7.70.00), GET and PUT /settings/adoption (shared/adoption_routes.py).
+app.include_router(adoption_routes.app)
 
 
 def _configured_table():
@@ -191,14 +314,37 @@ def get_model_settings():
     """Get the per-surface model overrides and the curated allowlist (issue #96).
 
     Returns the allowlist plus, for each pickable surface, its built-in
-    default and the admin-selected override (``selected`` is null when the
+    default (``built_in_default``: the model tuned for it, the page's "Recommended"; a catalogue id, no verdict,
+    for any reader) and the admin-selected override (``selected`` is null when the
     surface is on Automatic). ``model_id`` is a legacy global override kept
     for backward compatibility with the earlier single-model picker; when
-    set it applies to any surface left on Automatic.
+    set it applies to any surface left on Automatic, as the deployment's
+    default does, except one whose ``own_default`` is true (7.104.00: the
+    product extract and the web search surface keep their own default).
+
+    Each surface names the list it picks from (``allowlist``): ``claude``
+    (``available_models``) or, for the web search surface, ``web_search``
+    (``web_search_models``, the OpenAI GPT models; empty, and the surface
+    absent, unless a deployed plugin reads with it: shared/model_config.py).
+    A ``claude`` surface also offers the deployment's own models that declare it
+    (``custom_models``, ``-c customModels``: shared/custom_models.py, 7.65.00). To anyone but an administrator an
+    imported model is its ``key`` and ``label`` only, a surface's pick of it its ``key`` (7.66.00: its id is an ARN).
+
+    The model check (shared/model_pick.py): the lists hold only the usable models (a pass, a transient
+    read or a quota not listed; with no check yet, or another release's row, every model), each saying whether the
+    check kept it only on a transient read (``not_confirmed``); the models it fails are listed apart
+    (``unavailable_models``, ``unavailable_web_search_models``) so every id the answer names has its label; each
+    surface's ``default_id`` is its Automatic as its calls resolve it (the legacy global pick, the pinned default or its
+    own default, walked by the check); a pick that stopped passing says
+    what it falls to (``fallback``); a custom model is ``checked: false``; ``model_check`` says when the check ran,
+    whether it is past its day and under way. A stale check is started by this read, whoever reads, when a worker
+    twin is there to hand it to (its reader logged).
     """
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
+    admin = is_admin(app.current_event.raw_event)
     try:
+        check, verdicts, check_read = _picker_check()
         response = aggregates_table.get_item(
             Key={'pk': MODEL_SETTINGS_PK, 'sk': MODEL_SETTINGS_SK}
         )
@@ -206,19 +352,48 @@ def get_model_settings():
         stored = item.get('surfaces')
         stored = stored if isinstance(stored, dict) else {}
         legacy_global = item.get('model_id')
+        deployment_default = _deployment_default_model()
         surfaces = [
             {
                 'key': key,
-                'default_id': SURFACE_DEFAULTS[key],
-                # Ignore any stored value that has since left the allowlist.
-                'selected': stored.get(key) if stored.get(key) in ALLOWED_MODEL_IDS else None,
+                # Its Automatic as its calls run it (the model check's walk).
+                **_default_of(automatic_model_id(key, legacy_global=legacy_global,
+                                                 deployment_default=deployment_default), key, verdicts),
+                # The model tuned for it, apart from what Automatic runs (a pin): the page's "Recommended".
+                'built_in_default': surface_default(key),
+                # Ignore any stored value that has since left the surface's allowlist.
+                'selected': custom_models.shown_id(stored.get(key), admin=admin)
+                if stored.get(key) in surface_allowlist(key) else None,
+                'allowlist': 'web_search' if key == WEB_SEARCH_SURFACE else 'claude',
+                # Whether Automatic keeps the surface's own default under the pick for all surfaces or the
+                # deployment's default (7.104.00: the product extract and the web search surface).
+                'own_default': keeps_own_default(key),
+                **_fallback_key(_fallback_of(stored.get(key), key, check, verdicts, admin=admin)),
             }
-            for key in PICKER_SURFACES
+            for key in offered_picker_surfaces()
         ]
+        offered, unavailable = _rows_by_check(ALLOWED_MODELS, check, verdicts)
+        web_offered, web_unavailable = (_rows_by_check(WEB_SEARCH_MODELS, check, verdicts) if web_search_offered()
+                                        else ([], []))
         result = {
-            'available_models': ALLOWED_MODELS,
+            'available_models': offered,
+            # The models the check fails (to label every id this answer names; why is an administrator's, below).
+            'unavailable_models': unavailable,
+            'custom_models': [{**row, 'checked': False} for row in custom_models.picker_rows(admin=admin)],
+            'web_search_models': web_offered,
+            'unavailable_web_search_models': web_unavailable,
+            'model_check': _check_summary(check, read=check_read),
+            # A legacy global pick, or the pinned default, that stopped passing: what it falls to on the default
+            # surface (each surface's own fall is its ``default_id``: its home line is its own default's).
+            **_fallback_key(_fallback_of(legacy_global, DEFAULT_SURFACE, check, verdicts, admin=admin),
+                            'model_id_fallback'),
+            **_fallback_key(_fallback_of(deployment_default, DEFAULT_SURFACE, check, verdicts, admin=admin),
+                            'deployment_default_fallback'),
             'surfaces': surfaces,
             'model_id': legacy_global if legacy_global in ALLOWED_MODEL_IDS else None,
+            # The deployment's default, pinned at deploy (SETTINGS#model_default): what a surface on Automatic uses
+            # when no global pick is set (shared/model_config.py).
+            'deployment_default': deployment_default,
             # The persona-avatar image model: fixed, not a picker choice (shared/image_model_status.py).
             'image_model': image_model_status.image_model_info(),
         }
@@ -244,6 +419,10 @@ def save_model_settings():
       - ``{'model_id': <allowlisted id>|null}`` (no ``surface``) — set/clear
         the legacy global override that applies to every un-pinned surface.
 
+    The model must be in the surface's own allowlist: a Claude model for every
+    surface and for the legacy global, a GPT model of ``WEB_SEARCH_MODELS`` for
+    the web search surface (shared/model_config.py ``surface_allowlist``).
+
     Admin-only: this changes inference cost/quality for the whole org, so it
     is gated on the ``admins`` Cognito group server-side (not just in the UI).
     """
@@ -254,16 +433,20 @@ def save_model_settings():
     if 'model_id' not in body:
         raise ValidationError('model_id is required (an allowlisted id, or null to clear)')
     model_id = body.get('model_id')
-    if model_id is not None and model_id not in ALLOWED_MODEL_IDS:
-        raise ValidationError(
-            f"model_id must be null or one of: {', '.join(sorted(ALLOWED_MODEL_IDS))}"
-        )
     surface = body.get('surface')
-    if surface is not None and surface not in PICKER_SURFACES:
+    surfaces = offered_picker_surfaces()
+    if surface is not None and surface not in surfaces:
         raise ValidationError(
-            f"surface must be null or one of: {', '.join(PICKER_SURFACES)}"
+            f"surface must be null or one of: {', '.join(surfaces)}"
+        )
+    allowed = ALLOWED_MODEL_IDS if surface is None else surface_allowlist(surface)
+    if model_id is not None and model_id not in allowed:
+        raise ValidationError(
+            f"model_id must be null or one of: {', '.join(sorted(allowed))}"
         )
     try:
+        if model_id is not None:
+            _refuse_a_failing_pick(model_id)
         if surface is None:
             _save_global_model(model_id)
         else:
@@ -271,6 +454,8 @@ def save_model_settings():
         # Refresh this Lambda's own cache; other containers pick it up within the TTL.
         clear_model_cache()
         bump_config_version(aggregates_table)
+    except ValidationError:
+        raise
     except Exception as e:
         logger.exception(f"Failed to save model settings: {e}")
         raise ServiceError('Failed to save model settings') from e
@@ -281,23 +466,36 @@ def save_model_settings():
 @app.post("/settings/model/test")
 @tracer.capture_method
 def run_model_test():
-    """Send ONE minimal request to exactly one allowlisted model and report the outcome.
+    """Send ONE minimal request to exactly one allowlisted or custom model and report the outcome.
 
     Admin-only (it spends a model call). No fallback and no retry: the answer is
     about the model named in the body, never a stand-in (shared/model_capacity.py).
-    The persona-avatar image model is accepted too: ONE minimal image call, nothing
-    stored (shared/image_model_status.py).
+    ``probe`` (7.65.00) is ``basic`` (default), ``json`` or ``tools``: what the
+    answer must be to pass, for a Claude or a custom model. The persona-avatar image
+    model is accepted too, basic only: ONE minimal image call, nothing stored
+    (shared/image_model_status.py). So is a GPT model of the web search surface while
+    it is offered, basic only: ONE tiny Responses request on bedrock-mantle, no tool
+    (shared/web_search_model_probe.py).
     """
     require_admin(app.current_event.raw_event)
     body = json_object_body(app)
     model_id = body.get('model_id')
+    probe = body.get('probe', 'basic')
+    if probe not in model_capacity.PROBES:
+        raise ValidationError(f"probe must be one of: {', '.join(model_capacity.PROBES)}")
     image_model_id = image_model_status.image_model_info()['id']
+    web_search_ids = WEB_SEARCH_MODEL_IDS if web_search_offered() else frozenset()
+    if probe != 'basic' and (model_id == image_model_id or (isinstance(model_id, str) and model_id in web_search_ids)):
+        raise ValidationError('probe json and tools test a Claude or custom model; this model takes basic only')
     if model_id == image_model_id:
         return image_model_status.probe_image_model()
-    if not isinstance(model_id, str) or model_id not in ALLOWED_MODEL_IDS:
-        allowed = ', '.join([*sorted(ALLOWED_MODEL_IDS), image_model_id])
+    if isinstance(model_id, str) and model_id in web_search_ids:
+        return web_search_model_probe.probe_web_search_model(model_id)
+    text_models = ALLOWED_MODEL_IDS | custom_models.custom_model_ids()
+    if not isinstance(model_id, str) or model_id not in text_models:
+        allowed = ', '.join([*sorted(text_models), *sorted(web_search_ids), image_model_id])
         raise ValidationError(f"model_id must be one of: {allowed}")
-    return model_capacity.probe_model(model_id)
+    return model_capacity.probe_model(model_id, probe)
 
 
 @app.get("/settings/model/capacity")
@@ -309,6 +507,223 @@ def get_model_capacity():
     require_admin(app.current_event.raw_event)
     models = model_agreements.with_access(model_capacity.capacity_overview())
     return {'models': models, 'image': image_model_status.image_capacity()}
+
+
+#: The deployment's audit partition of an admin's Check again (7.618.00; lib/utils/audit-row-guard.ts names it the
+#: settings role's).
+MODEL_CHECK_AUDIT_PK: Final = 'AUDIT#model_check'
+MODEL_CHECK_AUDIT_KIND: Final = 'model_check.start'
+#: Each outcome of a Check again: its status code and what the caller is told.
+_MODEL_CHECK_ANSWERS: Final = {
+    model_check.STARTED: (202, None),
+    model_check.UNDER_WAY: (409, 'A model check is under way: look again in a minute.'),
+    model_check.NOT_STARTED: (503, 'The model check could not be started: try again in a minute.'),
+}
+
+
+def _model_check_invoke(payload: dict[str, Any]) -> object:
+    """Hand the check to the settings worker twin (shared/model_check.py ``CHECK_ACTION``)."""
+    return invoke_lambda_async(os.environ.get('ASSIST_WORKER_FUNCTION', ''), payload)
+
+
+@app.get("/settings/model/check")
+@tracer.capture_method
+def get_model_check():
+    """Which models this deployment can call (shared/model_check.py): the stored check, each model with its verdict in
+    words, and whether one is under way. A stale check starts a new one (none yet, another release's, one of other
+    models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
+    reader logged as its starter; the answer is the stored one meanwhile. Admin-only."""
+    require_admin(app.current_event.raw_event)
+    now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
+    check, started = _start_if_stale(now, order)
+    answer = model_check.view(check, now=now, order=order)
+    answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
+    return answer
+
+
+@app.post("/settings/model/check")
+@tracer.capture_method
+def start_model_check():
+    """An admin's Check again: start the model check now (202), or say one is under way (409) or could not start (503).
+    Each ask is recorded in ``AUDIT#model_check`` (who, when, the release, the outcome), a start's before the check is
+    handed over (shared/model_check.py ``start``: a record that fails starts nothing). Admin-only."""
+    event = app.current_event.raw_event
+    require_admin(event)
+    table = _configured_table()
+    actor = actor_from_event(event, admin=True)
+    release = model_pick.release_now()
+
+    def record(outcome: str) -> None:
+        at = now_iso()
+        put_new_audit_row(table, {'pk': MODEL_CHECK_AUDIT_PK, 'sk': audit_sort_key(at), 'kind': MODEL_CHECK_AUDIT_KIND,
+                                  'outcome': outcome, 'actor': actor, 'release': release, 'at': at})
+
+    try:
+        outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
+                                    invoke=_model_check_invoke, record=record)
+    except (ClientError, BotoCoreError) as error:  # (the ask's audit row or its claim unwritable: nothing started)
+        logger.warning('Check again not started: its start failed (the audit row or the claim)',
+                       extra={'error_code': error_code(error), 'by': actor['sub'], 'release': release})
+        outcome = model_check.NOT_STARTED
+    status, reason = _MODEL_CHECK_ANSWERS[outcome]
+    return Response(status_code=status, content_type=content_types.APPLICATION_JSON,
+                    body=json.dumps({'status': outcome, **({'reason': reason} if reason else {})}))
+
+
+#: Why a pick is refused or falls when the check's row could not be read: the verdicts this container last read.
+UNREAD_WHY: Final = ('The model check could not be read just now; the last reading this server made fails this model. '
+                     'Look again in a minute.')
+
+
+def _start_if_stale(now: int, order: list[str]) -> tuple[model_check.Check | None, str | None]:
+    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader
+    logged as its starter; and the start's outcome. Both reads of the check, an admin's and a picker's, start it here."""
+    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
+    return model_check.start_if_stale(_configured_table(), now=now, release=model_pick.release_now(), by=by,
+                                      invoke=_model_check_invoke, offered_ids=frozenset(order))
+
+
+def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, bool]:
+    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as its starter;
+    ``under_way`` then true), its verdicts (``{model id: usable}``, shared/model_pick.py; None: no check yet or
+    enforcement off, every model usable) and whether the row was read. Each read is kept as the call path keeps its own
+    (shared/model_config.py ``kept_verdicts``): a row that cannot be read answers what this container last read of it,
+    never "no check yet" for a row it has read."""
+    now = model_check.epoch_now()
+    started = None
+    try:
+        if os.environ.get('ASSIST_WORKER_FUNCTION'):
+            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()])
+        else:  # (no worker twin to hand a check to: a local run reads what is stored)
+            check = model_check.stored(_configured_table(), now=now)
+    except (ClientError, BotoCoreError) as error:  # (kept_verdicts logs it, with its code)
+        if not check_enforced():  # (nothing reads the verdicts: no kept answer, no log)
+            return None, None, False
+        return None, kept_verdicts(None, read=False, error=error_code(error)), False
+    verdicts = kept_verdicts(_this_release_verdicts(check), read=True)
+    if started in (model_check.STARTED, model_check.UNDER_WAY):  # (the first check too: no row, its claim just put)
+        check = replace(check, under_way=True) if check is not None else model_check.Check(
+            checked_at=None, release=None, models={}, under_way=True)
+    if verdicts is None:
+        logger.info('Model pickers: no check of this release yet, every model offered')
+        return check, None, True
+    return check, verdicts if check_enforced() else None, True
+
+
+def _fallback_of(picked: object, surface: str, check: model_check.Check | None, verdicts: dict[str, bool] | None,
+                 *, admin: bool) -> dict[str, object] | None:
+    """What a saved pick that stopped passing falls to: ``{from, to}`` (``to`` the first model of the very walk its
+    calls run, None when none is usable and they are refused), and ``why``, the check's words, for an administrator
+    only (the account's state in words). None for a pick that passes, or none."""
+    if not isinstance(picked, str) or picked not in surface_allowlist(surface) or model_pick.usable(verdicts, picked):
+        return None
+    try:
+        to: str | None = fallback_chain(picked, surface, verdicts=verdicts)[0]
+    except model_pick.NoModelAvailable:
+        to = None
+    fallback: dict[str, object] = {'from': custom_models.shown_id(picked, admin=admin),
+                                   'to': custom_models.shown_id(to, admin=admin) if to else None}
+    entry = check.models.get(picked) if check is not None else None
+    if admin:  # (the row unread: the kept verdicts failed it, said so)
+        fallback['why'] = (model_check.WHYS.get(entry.status, model_check.WHYS[model_check.MALFORMED])
+                           if entry is not None else UNREAD_WHY)  # (a status the check never writes: no readable verdict)
+    return fallback
+
+
+def _rows_by_check(models: list[dict], check: model_check.Check | None,
+                   verdicts: dict[str, bool] | None) -> tuple[list[dict], list[dict]]:
+    """``models`` split by the check: the usable ones, each with ``not_confirmed`` (true when the check kept it only on
+    a transient read: access or quota not read, a throttle; false with no check yet or enforcement off, ``verdicts``
+    None), and the ones it fails (to label every id the answer names; their why is an administrator's)."""
+    offered: list[dict] = []
+    unavailable: list[dict] = []
+    for model in models:
+        if not model_pick.usable(verdicts, model['id']):
+            unavailable.append(dict(model))
+            continue
+        entry = check.models.get(model['id']) if check is not None and verdicts is not None else None
+        offered.append({**model, 'not_confirmed': entry is not None and entry.status in model_pick.TRANSIENT})
+    return offered, unavailable
+
+
+def _fallback_key(fallback: dict[str, object] | None, key: str = 'fallback') -> dict[str, object]:
+    """``{key: fallback}`` when there is one, else nothing (the answer's shape unchanged for a pick that passes)."""
+    return {key: fallback} if fallback is not None else {}
+
+
+def _default_of(automatic: str, surface: str, verdicts: dict[str, bool] | None) -> dict[str, object]:
+    """A surface's Automatic as its calls run it: ``default_id`` the first model of the walk of ``automatic`` (what it
+    resolves to on Automatic, shared/model_config.py ``automatic_model_id``: then its default's line, newest first, then
+    the capacity fallback's), always a model id; ``default_usable`` false when nothing of that walk is usable (its calls
+    are refused) and ``default_id`` is then ``automatic``."""
+    try:
+        return {'default_id': fallback_chain(automatic, surface, verdicts=verdicts)[0], 'default_usable': True}
+    except model_pick.NoModelAvailable:
+        return {'default_id': automatic, 'default_usable': False}
+
+
+def _this_release_verdicts(check: model_check.Check | None) -> dict[str, bool] | None:
+    """The stored check's verdicts, or None (no check yet) for no row or another release's: the pickers read the row
+    as the call path does (shared/model_pick.py ``of_this_release``, ruling S16-3)."""
+    if check is None or check.release != model_pick.release_now():
+        return None
+    return check.verdicts
+
+
+def _refuse_a_failing_pick(model_id: str) -> None:
+    """Refuse a pick the stored model check fails lastingly, in its words; with no check yet, a model it does
+    not hold (a custom model, not checked), a transient read, enforcement off, or the check's row unread (logged), the
+    pick stands."""
+    if not check_enforced():
+        return
+    try:
+        check = model_check.stored(_configured_table(), now=model_check.epoch_now())
+    except (ClientError, BotoCoreError) as error:
+        # (the verdicts this container last read decide, as on the call path; none read yet: the pick stands)
+        kept = kept_verdicts(None, read=False, error=error_code(error))
+        if not model_pick.usable(kept, model_id):
+            raise ValidationError(_refused(model_id, UNREAD_WHY)) from None
+        return
+    verdicts = kept_verdicts(_this_release_verdicts(check), read=True)  # (kept, as the GET and the calls keep theirs)
+    if check is None or model_pick.usable(verdicts, model_id):
+        return
+    status = check.models[model_id].status  # (held: ``usable`` answers yes for a model the row does not hold)
+    raise ValidationError(_refused(model_id, model_check.WHYS.get(status, model_check.WHYS[model_check.MALFORMED])))
+
+
+def _refused(model_id: str, why: str) -> str:
+    """A refused pick's words: the model, the check's words for it, and what to do."""
+    return (f"{model_id} does not pass the model check: {why} "
+            'Pick a model that passes, or check again in Administration -> AI models.')
+
+
+def _check_summary(check: model_check.Check | None, *, read: bool) -> dict[str, object]:
+    """The model check as the page reads it: whether its row was read (``read``), whether calls and lists follow it
+    (``enforced``: ``-c modelCheckEnforce=false`` turns it off), when it ran, whether it is past its day (its passes kept,
+    flagged as old) and under way. ``checked_at`` None with ``read`` true: no check yet (or only its claim).
+    ``this_release``: whether the stored row is this release's (False: another release's, which the lists and the calls
+    read as no check yet until this release's check lands, ruling S16-3; None: none stored yet)."""
+    now = model_check.epoch_now()
+    return {'read': read, 'enforced': check_enforced(),
+            'this_release': (check.release == model_pick.release_now()
+                             if check is not None and check.checked_at is not None else None),
+            'checked_at': check.checked_at if check is not None else None,
+            # (a check that never ran is not past its day: None, as with no row)
+            'expired': model_check.is_expired(check, now=now) if check is not None and check.checked_at is not None
+            else None,
+            'under_way': check.under_way if check is not None else False}
+
+
+def _deployment_default_model() -> str | None:
+    """The deployment's default model id (custom_resources/model_pin.py), or None when unset or not allowlisted."""
+    try:
+        item = _configured_table().get_item(Key=MODEL_DEFAULT_KEY).get('Item') or {}
+    except (ClientError, BotoCoreError):
+        # The picks still answer; the page labels Automatic without the default until the next read.
+        logger.exception("Failed to read the deployment's default model")
+        return None
+    model_id = item.get('model_id')
+    return model_id if isinstance(model_id, str) and model_id in ALLOWED_MODEL_IDS else None
 
 
 def _load_model_item() -> dict:
@@ -396,32 +811,40 @@ def get_resolved_problems():
     """Get the map of problems marked as resolved on the Problem Analysis page.
 
     Shape: {'resolved': {problem_key: {'resolved_at': iso8601}}}. Shared
-    across all users by design (issue #66) — resolving a problem clears it
-    from everyone's working view. Entries older than
+    by the workspace's members by design (issue #66) — resolving a problem
+    clears it from their working view; another workspace has its own (a
+    request that names no workspace: the deployment's, as before). Entries older than
     RESOLVED_PROBLEMS_TTL_DAYS are filtered out (issue #159): the problem
     resurfaces for re-review, and the stored entry is reclaimed the next
     time the entry cap is under pressure.
     """
+    context = request_workspace(app.current_event.raw_event, FAILED_RESOLVED_READ)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
     try:
-        response = aggregates_table.get_item(
-            Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK}
-        )
+        response = aggregates_table.get_item(Key=_resolved_key(context))
         resolved = _without_expired(response.get('Item', {}).get('resolved', {}))
     except Exception as e:
         logger.exception("Failed to get resolved problems")
-        raise ServiceError('Failed to retrieve resolved problems') from e
-    return {'resolved': _resolved_in_scope(resolved)}
+        raise ServiceError(FAILED_RESOLVED_READ) from e
+    return {'resolved': _resolved_in_scope(resolved, optional_scope(context))}
 
 
-def _resolved_in_scope(resolved: dict) -> dict:
+def _resolved_key(context: WorkspaceContext | None) -> dict[str, str]:
+    """The workspace's resolved-problems row; the deployment's when the request names no workspace."""
+    if context is None:
+        return dict(DEPLOYMENT_RESOLVED_PROBLEMS_KEY)
+    return settings_key(context.ws, RESOLVED_PROBLEMS_KIND)
+
+
+def _resolved_in_scope(resolved: dict, workspace: WorkspaceScope | None = None) -> dict:
     """Only the problems whose category the caller may see: a key is ``category:subcategory:problem``,
-    so a hidden category's key would name it (owner rule 2026-10-21)."""
+    so a hidden category's key would name it (owner rule 2026-10-21). Judged against the categories of the
+    request's workspace (``workspace``; the deployment's without one), whose problems these are."""
     caller = caller_from_event(app.current_event.raw_event)
     if caller.is_admin and not caller.delegated:
         return resolved
-    scope = scope_for_caller(caller, aggregates_table)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
     if scope.categories_all:
         return resolved
     return {key: entry for key, entry in resolved.items()
@@ -461,17 +884,24 @@ def set_problem_resolution():
     resolved = body.get('resolved')
     if not isinstance(resolved, bool):
         raise ValidationError('resolved must be a boolean')
+    # A write: the caller's role from the table, not the warm cache (a member removed a moment ago cannot write).
+    context = request_workspace(app.current_event.raw_event, FAILED_RESOLVED_WRITE, fresh=True)
+    if context is not None:
+        # A viewer reads the workspace; marking a problem resolved is an editor's or an admin's (without a workspace,
+        # every signed-in user, as before).
+        require_workspace_writer(context)
+    row = _resolved_key(context)
 
     try:
         if resolved:
-            _resolve_problem_key(key)
+            _resolve_problem_key(row, key)
         else:
-            _unresolve_problem_key(key)
+            _unresolve_problem_key(row, key)
     except ValidationError:
         raise
     except Exception as e:
         logger.exception("Failed to update problem resolution")
-        raise ServiceError('Failed to update problem resolution') from e
+        raise ServiceError(FAILED_RESOLVED_WRITE) from e
     else:
         return {'success': True, 'key': key, 'resolved': resolved}
 
@@ -481,12 +911,12 @@ def _error_code(error: ClientError) -> str | None:
     return error.response.get('Error', {}).get('Code')
 
 
-def _set_resolved_entry(key: str) -> None:
+def _set_resolved_entry(row: dict[str, str], key: str) -> None:
     """Single conditional write: overwrite is always allowed; NEW entries
     only while the map is under the cap. Atomic — two concurrent resolves
     at the cap can't both slip through (review feedback on #153)."""
     _configured_table().update_item(
-        Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK},
+        Key=row,
         UpdateExpression='SET #r.#k = :entry',
         ConditionExpression='attribute_exists(#r.#k) OR size(#r) < :max',
         ExpressionAttributeNames={'#r': 'resolved', '#k': key},
@@ -497,9 +927,9 @@ def _set_resolved_entry(key: str) -> None:
     )
 
 
-def _ensure_resolved_map() -> None:
+def _ensure_resolved_map(row: dict[str, str]) -> None:
     _configured_table().update_item(
-        Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK},
+        Key=row,
         UpdateExpression='SET #r = if_not_exists(#r, :empty)',
         ExpressionAttributeNames={'#r': 'resolved'},
         ExpressionAttributeValues={':empty': {}},
@@ -507,7 +937,7 @@ def _ensure_resolved_map() -> None:
 
 
 @tracer.capture_method
-def _prune_expired_entries() -> int:
+def _prune_expired_entries(row: dict[str, str]) -> int:
     """Remove expired entries from storage; returns how many were removed.
 
     Called only under cap pressure (a resolve hit the entry cap), keeping
@@ -525,7 +955,7 @@ def _prune_expired_entries() -> int:
     if cutoff is None:
         return 0
     response = _configured_table().get_item(
-        Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK}
+        Key=row
     )
     resolved = response.get('Item', {}).get('resolved', {})
     if not isinstance(resolved, dict):
@@ -536,7 +966,7 @@ def _prune_expired_entries() -> int:
         chunk = stale[start:start + _PRUNE_CHUNK_SIZE]
         names = {f'#k{i}': key for i, key in enumerate(chunk)}
         _configured_table().update_item(
-            Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK},
+            Key=row,
             UpdateExpression='REMOVE ' + ', '.join(f'#r.{alias}' for alias in names),
             ExpressionAttributeNames={'#r': 'resolved', **names},
         )
@@ -548,11 +978,11 @@ def _prune_expired_entries() -> int:
     return len(stale)
 
 
-def _attempt_resolve(key: str, tolerated_codes: tuple[str, ...]) -> ClientError | None:
+def _attempt_resolve(row: dict[str, str], key: str, tolerated_codes: tuple[str, ...]) -> ClientError | None:
     """One conditional resolve write: None on success, the error when its code
     is one of ``tolerated_codes``; any other failure propagates."""
     try:
-        _set_resolved_entry(key)
+        _set_resolved_entry(row, key)
     except ClientError as e:
         if _error_code(e) not in tolerated_codes:
             raise
@@ -560,7 +990,7 @@ def _attempt_resolve(key: str, tolerated_codes: tuple[str, ...]) -> ClientError 
     return None
 
 
-def _resolve_problem_key(key: str) -> None:
+def _resolve_problem_key(row: dict[str, str], key: str) -> None:
     """Conditionally set the entry, materializing the parent map on first use.
 
     DynamoDB reports a missing parent map either as a document-path
@@ -571,15 +1001,15 @@ def _resolve_problem_key(key: str) -> None:
     expired entries are pruned (issue #159) and the write retried once more;
     the cap error only surfaces when the map is full of LIVE entries.
     """
-    if _attempt_resolve(key, ('ConditionalCheckFailedException', 'ValidationException')) is None:
+    if _attempt_resolve(row, key, ('ConditionalCheckFailedException', 'ValidationException')) is None:
         return
-    _ensure_resolved_map()
-    cap_error = _attempt_resolve(key, ('ConditionalCheckFailedException',))
+    _ensure_resolved_map(row)
+    cap_error = _attempt_resolve(row, key, ('ConditionalCheckFailedException',))
     if cap_error is None:
         return
     # Cap reached: reclaim slots held by expired (often orphaned) entries.
-    if _prune_expired_entries() > 0:
-        cap_error = _attempt_resolve(key, ('ConditionalCheckFailedException',))
+    if _prune_expired_entries(row) > 0:
+        cap_error = _attempt_resolve(row, key, ('ConditionalCheckFailedException',))
         if cap_error is None:
             return
     raise ValidationError(
@@ -588,7 +1018,7 @@ def _resolve_problem_key(key: str) -> None:
     ) from cap_error
 
 
-def _unresolve_problem_key(key: str) -> None:
+def _unresolve_problem_key(row: dict[str, str], key: str) -> None:
     """REMOVE the entry; a missing parent map just means nothing to remove.
 
     The no-op is detected by a ConditionExpression on the parent map —
@@ -598,7 +1028,7 @@ def _unresolve_problem_key(key: str) -> None:
     """
     try:
         _configured_table().update_item(
-            Key={'pk': RESOLVED_PROBLEMS_PK, 'sk': RESOLVED_PROBLEMS_SK},
+            Key=row,
             UpdateExpression='REMOVE #r.#k',
             ConditionExpression='attribute_exists(#r)',
             ExpressionAttributeNames={'#r': 'resolved', '#k': key},
@@ -611,11 +1041,12 @@ def _unresolve_problem_key(key: str) -> None:
 @app.get("/settings/brand")
 @tracer.capture_method
 def get_brand_settings():
-    """Get brand configuration from DynamoDB."""
+    """The brand of the workspace the request names (any member), or the deployment's when it names none."""
+    context = request_workspace(app.current_event.raw_event, FAILED_BRAND_READ)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
     try:
-        response = aggregates_table.get_item(Key={'pk': SETTINGS_PK, 'sk': SETTINGS_SK})
+        response = aggregates_table.get_item(Key=_brand_key(context))
         item = response.get('Item')
         if not item:
             return {**{name: _brand_value({}, name) for name in BRAND_FIELDS}, FORM_THEME_FIELD: None}
@@ -624,7 +1055,7 @@ def get_brand_settings():
         raise
     except Exception as e:
         logger.exception(f"Failed to get brand settings: {e}")
-        raise ServiceError('Failed to retrieve brand settings') from e
+        raise ServiceError(FAILED_BRAND_READ) from e
     else:
         return result
 
@@ -632,20 +1063,24 @@ def get_brand_settings():
 @app.put("/settings/brand")
 @tracer.capture_method
 def save_brand_settings():
-    """Save brand configuration to DynamoDB (admin only).
+    """Save the brand (an admin's).
 
-    The brand name, handles, hashtags and tracked URLs are shared deployment
-    configuration every AI surface reads, so only admins may change them
-    (#242). The gate runs before the body is
-    parsed or anything is written. GET /settings/brand stays open.
+    The brand name, handles, hashtags and tracked URLs are the configuration
+    every AI surface of the workspace reads, so only its admins may change
+    them (#242; with no workspace, the deployment's admins, as before). The
+    gate runs before the body is parsed or anything is written. GET
+    /settings/brand stays open to every member.
 
-    The row also holds the deployment's feedback-form brand (``form_theme``,
-    the forms builder's "Your brand"): a body naming only ``form_theme`` sets
-    just that (null removes it); a full brand save writes the brand's own
-    fields and keeps the stored ``form_theme`` unless it names one. Both are
-    one UpdateItem, so neither save can undo the other.
+    The row also holds the workspace's feedback-form brand (``form_theme``, the
+    forms builder's "Your brand"): a body naming only ``form_theme`` sets just
+    that (null removes it); a full brand save writes the brand's own fields and
+    keeps the stored ``form_theme`` unless it names one. Both are one UpdateItem,
+    so neither save can undo the other.
     """
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    # A write: the caller's role from the table, not the warm cache.
+    context = request_workspace(event, FAILED_BRAND_SAVE, fresh=True)
+    require_settings_admin(event, context)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
     body = json_object_body(app)
@@ -656,12 +1091,12 @@ def save_brand_settings():
     if FORM_THEME_FIELD in body:
         settings[FORM_THEME_FIELD] = theme
     try:
-        _update_brand_row(aggregates_table, {**sets, 'updated_at': now_iso()}, body, theme)
+        _update_brand_row(aggregates_table, context, {**sets, 'updated_at': now_iso()}, body, theme)
         if not theme_only:
-            bump_config_version(aggregates_table)
+            bump_config_version(aggregates_table, optional_scope(context))
     except Exception as e:
         logger.exception(f"Failed to save brand settings: {e}")
-        raise ServiceError('Failed to save brand settings') from e
+        raise ServiceError(FAILED_BRAND_SAVE) from e
     else:
         return {'success': True, 'message': 'Brand settings saved', 'settings': settings}
 
@@ -688,9 +1123,10 @@ def _stored_form_theme(item: dict[str, Any]) -> dict[str, Any] | None:
     return form_theme.with_defaults(stored) if isinstance(stored, dict) else None
 
 
-def _update_brand_row(table: Any, sets: dict[str, Any], body: dict[str, Any], theme: dict[str, Any] | None) -> None:
-    """One UpdateItem of the brand row in ``table`` (the aggregates table): ``sets``, and ``form_theme`` set (or
-    removed, for a null) when the body names it; every other attribute stays."""
+def _update_brand_row(table: Any, context: WorkspaceContext | None, sets: dict[str, Any], body: dict[str, Any],
+                      theme: dict[str, Any] | None) -> None:
+    """One UpdateItem of the brand row in ``table`` (the aggregates table, checked by the caller): ``sets``, and
+    ``form_theme`` set (or removed, for a null) when the body names it; every other attribute stays."""
     names = {f'#f{i}': name for i, name in enumerate(sets)}
     values: dict[str, Any] = {f':f{i}': value for i, value in enumerate(sets.values())}
     expression = 'SET ' + ', '.join(f'#f{i} = :f{i}' for i in range(len(sets)))
@@ -701,34 +1137,55 @@ def _update_brand_row(table: Any, sets: dict[str, Any], body: dict[str, Any], th
         else:
             values[':theme'] = theme
             expression += ', #theme = :theme'
-    table.update_item(Key={'pk': SETTINGS_PK, 'sk': SETTINGS_SK}, UpdateExpression=expression,
-                      ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+    table.update_item(Key=_brand_key(context), UpdateExpression=expression, ExpressionAttributeNames=names,
+                      ExpressionAttributeValues=values)
+
+
+def _brand_key(context: WorkspaceContext | None) -> dict[str, str]:
+    """The workspace's brand row; the deployment's when the request names no workspace."""
+    if context is None:
+        return dict(BRAND_KEY)
+    return settings_key(context.ws, BRAND_KIND)
+
+
+def _sees_full_config(event: dict, context: WorkspaceContext | None) -> bool:
+    """Whether the caller gets a configuration in full (category owners' subs and emails, every profile field): its
+    editors. Without a workspace the deployment's ``admins`` (not delegated), as before; inside one the workspace's
+    admins (``require_settings_admin``'s rule; the deployment's group grants nothing there), not delegated."""
+    caller = caller_from_event(event)
+    if context is None:
+        return caller.is_admin and not caller.delegated
+    return is_workspace_admin(context) and not caller.delegated
 
 
 @app.get("/settings/categories")
 @tracer.capture_method
 def get_categories_config():
-    """Get the categories configuration.
+    """Get the categories configuration: the workspace's own with ``X-Workspace-Id`` (any member; a workspace that
+    saved none has none), the deployment's without it.
 
-    Admins get the stored config verbatim (they edit it). Everyone else gets
-    only the categories in their category-access scope, with each owner reduced
-    to ``{username}`` — owner subs and emails are admin-only data.
+    Its editors get the stored config verbatim (they edit it: the deployment's
+    admins, or the workspace's). Everyone else gets only the categories in their
+    category-access scope, with each owner reduced to ``{username}`` — owner subs
+    and emails are admin-only data.
     """
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_CATEGORIES_READ)
     if not aggregates_table:
         return {'categories': [], 'error': 'Aggregates table not configured'}
-    caller = caller_from_event(app.current_event.raw_event)
+    scope = optional_scope(context)
+    caller = caller_from_event(event)
     try:
-        response = aggregates_table.get_item(Key={'pk': CATEGORIES_PK, 'sk': CATEGORIES_SK})
+        item = get_config_item(aggregates_table, CATEGORIES_KIND, CATEGORIES_SETTINGS_KEY, scope, consistent=False)
     except Exception as e:
         logger.exception(f"Failed to get categories config: {e}")
-        return {'categories': [], 'error': 'Failed to retrieve categories'}
-    item = response.get('Item')
+        return {'categories': [], 'error': FAILED_CATEGORIES_READ}
     if not item:
         return {'categories': [], 'updated_at': None}
     categories = item.get('categories', [])
-    if not (caller.is_admin and not caller.delegated):
-        scope = scope_for_caller(caller, aggregates_table)
-        categories = _redacted_categories(categories, scope)
+    if not _sees_full_config(event, context):
+        access = scope_for_caller(caller, aggregates_table, workspace=scope)
+        categories = _redacted_categories(categories, access)
     return {'categories': categories, 'updated_at': item.get('updated_at')}
 
 
@@ -758,14 +1215,18 @@ def _redacted_categories(categories: object, scope: CategoryScope) -> list[dict]
 @app.put("/settings/categories")
 @tracer.capture_method
 def save_categories_config():
-    """Save the categories configuration (admin only).
+    """Save the categories configuration (an admin's): the workspace's own with ``X-Workspace-Id`` (its admins,
+    ``require_settings_admin``), the deployment's without it (the deployment's ``admins``, as before).
 
     Categories decide how every review is classified, map to the product they
     belong to and its product owners, and drive per-user category access
     (owners see their categories), so only admins may change them. The body is
     validated and normalised by `shared.category_config.validate_categories`.
     """
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    # A write: the caller's role from the table, not the warm cache.
+    context = request_workspace(event, FAILED_CATEGORIES_SAVE, fresh=True)
+    require_settings_admin(event, context)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
     body = json_body_value(app)
@@ -776,12 +1237,11 @@ def save_categories_config():
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     try:
-        item = {'pk': CATEGORIES_PK, 'sk': CATEGORIES_SK, 'categories': categories, 'updated_at': now_iso()}
-        aggregates_table.put_item(Item=item)
-        bump_config_version(aggregates_table)
+        _put_config_row(CATEGORIES_KIND, CATEGORIES_SETTINGS_KEY, optional_scope(context), 'categories', categories,
+                        event)
     except Exception as e:
         logger.exception(f"Failed to save categories config: {e}")
-        raise ServiceError('Failed to save categories') from e
+        raise ServiceError(FAILED_CATEGORIES_SAVE) from e
     else:
         return {'success': True, 'message': f'Saved {len(categories)} categories'}
 
@@ -805,14 +1265,15 @@ def generate_categories():
         raise ValidationError('Company description is required')
     subject = get_caller_subject(app.current_event.raw_event)
     return assist_jobs.accepted(assist_jobs.start_owned(
-        subject, CATEGORIES_JOB, {'company_description': company_description}))
+        subject, CATEGORIES_JOB, {'company_description': company_description}, workspace=None))
 
 
 @app.get("/settings/jobs/<job_id>")
 @tracer.capture_method
 def get_settings_assist_job(job_id: str):
     """Poll one of the caller's own settings assists (404 for anyone else's)."""
-    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event)), job_id)
+    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=None),
+                           job_id, workspace=None)
 
 
 # ============================================
@@ -878,9 +1339,15 @@ def generate_categories_work(config: dict) -> dict:
 
 ASSIST_WORK: Final = {  # job_type → the work the settings worker (ASSIST_WORKER_FUNCTION) runs
     CATEGORIES_JOB: assist_jobs.Work(generate_categories_work, CATEGORIES_FAILURE),
-    # A feedback form's AI draft (7.04.00): started by POST /feedback-forms/draft (shared/forms_v2_draft_routes.py, on
-    # this Lambda), run here, on the twin that already holds the Bedrock grant; it reads only its request.
-    forms_v2_draft.DRAFT_JOB: assist_jobs.Work(forms_v2_draft.run_job, forms_v2_draft.DRAFT_FAILURE),
+    # A feedback form's AI draft (7.55.00): started by POST /settings/form-drafts (shared/forms_v2_draft_routes.py, on
+    # this Lambda), run here, on the twin that already holds the Bedrock grant; it reads only its request, so it runs
+    # in a workspace too.
+    forms_v2_draft.DRAFT_JOB: assist_jobs.Work(forms_v2_draft.run_job, forms_v2_draft.DRAFT_FAILURE, per_workspace=True),
+    # A form report's AI summary (7.63.00): started by POST /settings/form-reports (shared/forms_report_routes.py), run
+    # here on the answers its request carries, its report row written in the job's own scope's forms partition; the
+    # job row's config (the respondents' answers) is removed once the job ends.
+    forms_v2_report_ai.REPORT_JOB: assist_jobs.Work(forms_report_routes.run_job, forms_v2_report_ai.REPORT_FAILURE,
+                                                    per_workspace=True, in_scope=True, forget_config=True),
 }
 
 
@@ -892,7 +1359,7 @@ def _reprocess_days(value: object) -> int:
     """``days`` must be an explicit integer 0-9999 (0 = all time): a missing or
     coerced value would silently pick how much billed work to start."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError('days must be an integer (0 = all time)')
+        raise ValidationError(DAYS_NOT_AN_INTEGER_MESSAGE)
     if not ALL_TIME_DAYS <= value <= MAX_FEEDBACK_WINDOW_DAYS:
         raise ValidationError(f'days must be between {ALL_TIME_DAYS} and {MAX_FEEDBACK_WINDOW_DAYS}')
     return value
@@ -906,9 +1373,17 @@ def _caller_label(event: dict) -> str:
 @app.post("/settings/categories/reprocess")
 @tracer.capture_method
 def start_category_reprocess():
-    """Start re-categorising stored feedback (admin). 202 ``{job}``; 409 while one is active."""
+    """Start re-deriving stored feedback (admin). 202 ``{job}``; 409 while one of the same scope is active.
+
+    With ``X-Workspace-Id`` (since 7.13.00) the workspace's own job, for its admins (``require_settings_admin``, the
+    categories' own rule): its row and lock in the workspace's partition (shared/reprocess_jobs.py), the worker told
+    the workspace through ``workspace_payload`` (from the resolved membership, never the body), so it replays that
+    workspace's reviews only, with its own categories and dimensions. Without it the deployment's job, as before.
+    """
     event = app.current_event.raw_event
-    require_admin(event)
+    context = request_workspace(event, FAILED_REPROCESS_START, fresh=True)
+    require_settings_admin(event, context)
+    scope = optional_scope(context)
     table = _configured_table()
     if not CATEGORY_REPROCESS_FUNCTION:
         raise ConfigurationError('Category reprocess worker not configured')
@@ -919,16 +1394,18 @@ def start_category_reprocess():
         body = {}
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
-    job = _resume_reprocess(table, body, event) if 'resume' in body else _new_reprocess(table, body, event)
+    job = (_resume_reprocess(table, body, event, scope) if 'resume' in body
+           else _new_reprocess(table, body, event, scope))
     if job is None:
         raise ConflictError('A reprocess job is already queued or running')
     mode, days = job.get('mode'), job.get('days')
     try:
-        invoke_lambda_async(CATEGORY_REPROCESS_FUNCTION, {'job_id': job['sk'], **payload_fields()})
+        invoke_lambda_async(CATEGORY_REPROCESS_FUNCTION,
+                            workspace_payload({'job_id': job['sk'], **payload_fields()}, context))
     except Exception as e:
         logger.exception("Failed to start category reprocess worker")
         reprocess_jobs.finish_job(table, job['sk'], reprocess_jobs.STATUS_FAILED,
-                                  error='Could not start the reprocess worker')
+                                  error='Could not start the reprocess worker', **reprocess_jobs.scope_option(scope))
         raise ServiceError('Failed to start reprocess job') from e
     logger.info("Category reprocess started", extra={'job_id': job['sk'], 'mode': mode, 'days': days})
     return Response(
@@ -938,7 +1415,7 @@ def start_category_reprocess():
     )
 
 
-def _new_reprocess(table: Any, body: dict, event: dict) -> dict | None:
+def _new_reprocess(table: Any, body: dict, event: dict, scope: WorkspaceScope | None = None) -> dict | None:
     """A new job for the body's mode and slice (``shared/reprocess_slices.py``); None while one is active."""
     mode = body.get('mode')
     if mode not in reprocess_jobs.MODES:
@@ -951,11 +1428,11 @@ def _new_reprocess(table: Any, body: dict, event: dict) -> dict | None:
     return reprocess_jobs.start_job(
         table, mode=mode, days=job_slice.days or 0, include_manual=include_manual,
         started_by=_caller_label(event), now=datetime.now(UTC), job_slice=job_slice,
-        started_by_sub=get_caller_subject(event),
+        started_by_sub=get_caller_subject(event), **reprocess_jobs.scope_option(scope),
     )
 
 
-def _resume_reprocess(table: Any, body: dict, event: dict) -> dict | None:
+def _resume_reprocess(table: Any, body: dict, event: dict, scope: WorkspaceScope | None = None) -> dict | None:
     """``{resume: <job_id>}``: a new job continuing a partial one at its cursor, with its mode and slice.
 
     400 for other fields or a malformed id, 404 for an unknown job, 409 unless the job
@@ -966,7 +1443,8 @@ def _resume_reprocess(table: Any, body: dict, event: dict) -> dict | None:
     job_id = body.get('resume')
     if not reprocess_jobs.is_job_id(job_id):
         raise ValidationError('resume must be a reprocess job id')
-    previous = reprocess_jobs.get_job(table, str(job_id))
+    # The scope's own partition only: another workspace's job id is not found, as one that exists nowhere.
+    previous = reprocess_jobs.get_job(table, str(job_id), scope)
     if previous is None:
         raise NotFoundError('Reprocess job not found')
     resume = reprocess_jobs.resume_point(previous)
@@ -978,7 +1456,7 @@ def _resume_reprocess(table: Any, body: dict, event: dict) -> dict | None:
             table, mode=str(previous.get('mode')), days=job_slice.days or 0,
             include_manual=previous.get('include_manual') is True, started_by=_caller_label(event),
             now=datetime.now(UTC), job_slice=job_slice,
-            started_by_sub=get_caller_subject(event), resume=resume,
+            started_by_sub=get_caller_subject(event), resume=resume, **reprocess_jobs.scope_option(scope),
         )
     except reprocess_jobs.ResumeRefused as e:
         raise ConflictError('This job was resumed already') from e
@@ -998,15 +1476,19 @@ def _started_at(job: dict) -> datetime:
 @app.get("/settings/categories/reprocess")
 @tracer.capture_method
 def get_latest_category_reprocess():
-    """Latest reprocess job (admin) — ``{job: Job | null}``."""
-    require_admin(app.current_event.raw_event)
+    """Latest reprocess job (admin) — ``{job: Job | null}``: the workspace's own with ``X-Workspace-Id`` (its admins;
+    another workspace's or the deployment's job is never shown there), the deployment's without it."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_REPROCESS_READ)
+    require_settings_admin(event, context)
+    scope = optional_scope(context)
     table = _configured_table()
-    job = reprocess_jobs.get_latest_job(table)
+    job = reprocess_jobs.get_latest_job(table, scope)
     if not job:
         return {'job': None}
     view = reprocess_jobs.job_view(job)
     # A resumer that was cancelled or failed handed its partial job back: name it, so the SPA can offer Resume.
-    handed_back = reprocess_jobs.handed_back_job(table, job)
+    handed_back = reprocess_jobs.handed_back_job(table, job, scope)
     if handed_back is not None:
         view['resumable_job_id'] = handed_back
     return {'job': view}
@@ -1015,9 +1497,14 @@ def get_latest_category_reprocess():
 @app.post("/settings/categories/reprocess/<job_id>/cancel")
 @tracer.capture_method
 def cancel_category_reprocess(job_id: str):
-    """Cancel a queued/running job (admin); a finished job is returned unchanged."""
-    require_admin(app.current_event.raw_event)
-    job = reprocess_jobs.cancel_job(_configured_table(), job_id) if reprocess_jobs.is_job_id(job_id) else None
+    """Cancel a queued/running job (admin); a finished job is returned unchanged. With ``X-Workspace-Id`` only a job
+    of that workspace (its admins; another workspace's id is the 404 of an id that exists nowhere)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_REPROCESS_CANCEL, fresh=True)
+    require_settings_admin(event, context)
+    scope = optional_scope(context)
+    job = (reprocess_jobs.cancel_job(_configured_table(), job_id, **reprocess_jobs.scope_option(scope))
+           if reprocess_jobs.is_job_id(job_id) else None)
     if not job:
         raise NotFoundError('Reprocess job not found')
     return {'job': reprocess_jobs.job_view(job)}
@@ -1039,7 +1526,7 @@ DESIGN_REFRESH_ACTION = 'design_reference_refresh'
 # runs the AgentCore managed browser; this Lambda only starts it (async invoke by name).
 DESIGN_CAPTURE_FUNCTION = os.environ.get('DESIGN_CAPTURE_FUNCTION', '')
 UPLOAD_URL_TTL_SECONDS = 600
-INTEGRATION_FIELDS = {'figma_token': 'figma', 'github_token': 'github'}
+INTEGRATION_FIELDS = DESIGN_TOOLS_TOKENS  # each token's key and the flag the route answers for it
 MAX_INTEGRATION_TOKEN_CHARS = 1_000
 
 
@@ -1048,83 +1535,161 @@ def _caller_username(event: dict) -> str | None:
     return first_claim(event, ('cognito:username', 'username'))
 
 
+# ── Company context, a person's objectives and the design system: a workspace's behind the projects seam ──
+# The vision and objectives, a person's own objectives and the design system are a workspace's (docs/company-context.md,
+# docs/multi-workspace.md "Per-workspace configuration"), and the generators that read them run on projects, so their
+# routes flip with projects: each takes its scope from the projects seam (shared/project_request_scope.py
+# ``project_scope``), which answers the deployment while ``RESOLVE`` is off (until the flip, 3h-S12), exactly as before.
+# Once on, a request that names a workspace reads and writes that workspace's rows only (its members read, its admins
+# write; a person's objectives are their own there), and one that names none keeps the deployment's rows and its
+# ``admins``, as before. The one 404 answers a workspace the caller may not enter, before any read.
+
+#: The routes that act in the request's workspace once the seam resolves it (pinned by
+#: api/test/test_company_context_workspace.py against the app's routes).
+CONTEXT_ROUTES: Final = frozenset({
+    ('GET', '/settings/company-context'), ('PUT', '/settings/company-context'),
+    ('GET', '/settings/my-context'), ('PUT', '/settings/my-context'),
+    ('GET', '/settings/design-system'), ('PUT', '/settings/design-system'),
+    # Since part 2a: the design objects of a workspace are its own, under ``ws/{ws}/company-context/design/``
+    # (the uploaded logo and references, a reference's read copies: shared/design_assets.py ``design_prefix``).
+    ('POST', '/settings/design-system/logo'), ('POST', '/settings/design-system/references'),
+    ('POST', '/settings/design-system/references/<ref_id>/refresh'),
+    ('DELETE', '/settings/design-system/references/<ref_id>'),
+    ('POST', '/settings/design-system/references/<ref_id>/apply'),
+    ('POST', '/settings/design-system/references/<ref_id>/logo'),
+    # Since part 2b: a workspace's Figma and GitHub tokens are its own (its credentials parameter, ``_workspace_tokens``).
+    ('PUT', '/settings/design-system/integrations'),
+})
+
+
+def _matched_route() -> tuple[str, str]:
+    """``(method, template)`` of the route Powertools matched (``/settings/design-system/references/<ref_id>``)."""
+    template = getattr(app.context.get('_route'), 'path', '')
+    return app.current_event.http_method.upper(), template if isinstance(template, str) else ''
+
+
+def _require_listed(routes: frozenset[tuple[str, str]], what: str) -> None:
+    """Fail closed (a 500) when the matched route is not one of ``routes``: a route that takes this family's scope
+    must be listed, so the families' suite (api/test/test_company_context_workspace.py) covers every one."""
+    method, template = _matched_route()
+    if (method, template) not in routes:
+        raise ServiceError(f'{method} {template or "(none matched)"} is not one of the {what} routes')
+
+
+def _context_scope(event: dict, *, fresh: bool) -> ProjectScope:
+    """The scope a company-context or design-system route acts in (the projects seam's: ``DEPLOYMENT`` while
+    ``RESOLVE`` is off or the request names no workspace; the one 404 for a workspace the caller may not enter).
+    ``fresh`` for a write: the caller's role from the table, not the warm cache. Only a route of ``CONTEXT_ROUTES``
+    may take it."""
+    _require_listed(CONTEXT_ROUTES, 'company context')
+    return project_scope(event, fresh=fresh)
+
+
+def _require_design_admin() -> ProjectScope:
+    """The gate of a design system write: the request's scope (resolved fresh: the one 404 for a workspace the caller
+    may not enter), then its admins (the workspace's inside one, the deployment's ``admins`` without), before
+    anything is read. → the scope the route acts in."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
+    return scope
+
+
 @app.get("/settings/company-context")
 @tracer.capture_method
 def get_company_context_route():
-    """Company vision + objectives — readable by every signed-in user.
+    """Company vision + objectives — readable by every signed-in user (in a workspace, by its members: its own).
 
     A reader restricted to some categories gets it without the vision paragraphs and the
     objectives that name a category they cannot see (``shared.scope_names``, owner rule
     2026-10-21); the assistant, MCP and the Company page all read it here.
     """
+    scope = _context_scope(app.current_event.raw_event, fresh=False)
     table = _configured_table()
-    return scoped_company_context(company_context.get_company_context(table), _hidden_category_names(table))
+    return scoped_company_context(company_context.get_company_context(table, workspace=scope.workspace),
+                                  _hidden_category_names(table, scope))
 
 
-def _hidden_category_names(table: Any) -> HiddenNames | None:
-    """The category names the caller may not see (None for admins and unrestricted callers)."""
-    caller = caller_from_event(app.current_event.raw_event)
-    if caller.is_admin and not caller.delegated:
+def _hidden_category_names(table: Any, scope: ProjectScope) -> HiddenNames | None:
+    """The category names the caller may not see in ``scope`` (None for its admins and unrestricted callers): the
+    deployment's categories and ``admins`` without a workspace, the workspace's categories and admins inside one."""
+    event = app.current_event.raw_event
+    if _sees_full_config(event, scope.context):
         return None
-    return hidden_names_for(scope_for_caller(caller, table), table)
+    caller = caller_from_event(event)
+    return hidden_names_for(scope_for_caller(caller, table, workspace=scope.workspace), table,
+                            workspace=scope.workspace)
 
 
 @app.put("/settings/company-context")
 @tracer.capture_method
 def put_company_context_route():
-    """Replace the company vision + objectives (admin only)."""
+    """Replace the company vision + objectives (admin only: in a workspace, its admins, its own row)."""
     event = app.current_event.raw_event
-    require_admin(event)
+    scope = _context_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
     table = _configured_table()
     clean = company_context.validate_company_context(json_object_body(app))
-    table.put_item(Item={
-        'pk': company_context.COMPANY_CONTEXT_PK, 'sk': company_context.CONFIG_SK,
-        **clean, 'updated_at': now_iso(), 'updated_by_username': _caller_username(event),
-    })
+    company_context.put_company_context(table, clean, updated_at=now_iso(), updated_by_username=_caller_username(event),
+                                        workspace=scope.workspace)
     logger.info('Company context saved', extra={'objectives': len(clean['objectives'])})
-    return company_context.get_company_context(table)
+    return company_context.get_company_context(table, workspace=scope.workspace)
 
 
 @app.get("/settings/my-context")
 @tracer.capture_method
 def get_my_context_route():
-    """The caller's own objectives and KPIs."""
-    sub = get_caller_subject(app.current_event.raw_event)
-    return company_context.get_my_context(_configured_table(), sub)
+    """The caller's own objectives and KPIs (in a workspace, their own there)."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=False)
+    sub = get_caller_subject(event)
+    return company_context.get_my_context(_configured_table(), sub, workspace=scope.workspace)
 
 
 @app.put("/settings/my-context")
 @tracer.capture_method
 def put_my_context_route():
-    """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub)."""
-    sub = get_caller_subject(app.current_event.raw_event)
+    """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub; in a workspace, their own
+    there: any member, a viewer too, as each person's own objectives are theirs to write)."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=True)
+    sub = get_caller_subject(event)
     table = _configured_table()
     clean = company_context.validate_my_context(json_object_body(app))
-    table.put_item(Item={
-        'pk': company_context.user_context_pk(sub), 'sk': company_context.CONFIG_SK,
-        **clean, 'updated_at': now_iso(),
-    })
-    return company_context.get_my_context(table, sub)
+    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
+    return company_context.get_my_context(table, sub, workspace=scope.workspace)
+
+
+# The buddy's row is the caller's own (``USERCTX#{sub}``, every workspace); its signals are the request's workspace's
+# (7.66.00: the role playbooks are workspace-aware), the deployment's for a request that names none, as before.
+FAILED_ONBOARDING_READ: Final = 'Failed to read the onboarding checklist'
+FAILED_ONBOARDING_SAVE: Final = 'Failed to save the onboarding checklist'
 
 
 @app.get("/settings/my-onboarding")
 @tracer.capture_method
 def get_my_onboarding_route():
-    """The caller's onboarding-buddy preference + first-run signals (self only)."""
-    sub = get_caller_subject(app.current_event.raw_event)
-    return onboarding.get_onboarding(_configured_table(), sub)
+    """The caller's onboarding-buddy preference + first-run and playbook signals (self only; signals in the request's
+    workspace)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_ONBOARDING_READ)
+    sub = get_caller_subject(event)
+    return onboarding.get_onboarding(_configured_table(), sub, scope=optional_scope(context))
 
 
 @app.put("/settings/my-onboarding")
 @tracer.capture_method
 def put_my_onboarding_route():
-    """Set the caller's own buddy state, start page, guide and/or Home dismissals.
+    """Set the caller's own buddy state, start page, guide, Home dismissals and/or role playbook.
 
-    ``{state?, start_page?, guide?, subscribe_prompt?, dismiss_decision_run?}`` (shared/onboarding.py).
+    ``{state?, start_page?, guide?, subscribe_prompt?, dismiss_decision_run?, playbook?, playbook_done?}``
+    (shared/onboarding.py).
     """
-    sub = get_caller_subject(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_ONBOARDING_SAVE)
+    sub = get_caller_subject(event)
     changes = onboarding.validate_preference(json_object_body(app))
-    return onboarding.put_onboarding(_configured_table(), sub, changes)
+    return onboarding.put_onboarding(_configured_table(), sub, changes, scope=optional_scope(context))
 
 
 # ── Morning brief (docs/briefing.md): the caller's own preferences, brief and card states ──
@@ -1202,66 +1767,161 @@ def _integrations_status(secret: dict) -> dict:
             for key, flag in INTEGRATION_FIELDS.items()}
 
 
-@app.put("/settings/design-system/integrations")
-@tracer.capture_method
-def put_design_integrations_route():
-    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only)."""
-    require_admin(app.current_event.raw_event)
-    if not DESIGN_INTEGRATIONS_SECRET_ARN:
-        raise ConfigurationError('Design integrations secret not configured')
-    body = json_object_body(app)
-    reject_unknown_fields(body, INTEGRATION_FIELDS)
-    secret = _read_integration_secret()
+#: What a reference records when its workspace's tokens cannot be read now (an SSM fault or throttle).
+TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
+
+
+def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
+    """A workspace's Figma and GitHub tokens (its own credentials parameter, shared/workspace_credentials.py
+    ``read_design_tools``), read fresh like the deployment's secret; ``{}`` when none is saved or no prefix is
+    configured (as an unset secret). One that cannot be read (logged by type) is ``{}`` for the design system's view,
+    which shows only whether a token is set, and, ``strict``, a ``design_references.DepsUnavailable`` for the worker,
+    so a reference records an error to try again rather than reading as a token-less one."""
+    prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
+    if not prefix:
+        return {}
+    try:
+        return read_design_tools(get_ssm_client(), prefix, workspace.ws)
+    except (ClientError, BotoCoreError, MalformedCredentials, ValueError) as e:
+        # ValueError: a prefix CDK handed malformed (shared/workspace_ids.py refuses it before any call).
+        logger.warning(f"A workspace's design-tool tokens are unreadable: {type(e).__name__}")
+        if strict:
+            raise design_references.DepsUnavailable(TOKENS_UNREADABLE) from e
+        return {}
+
+
+def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
+    """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
+    ``_workspace_tokens``), or the deployment's secret, never the other's."""
+    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
+
+
+def _updated_tokens(stored: dict, body: dict) -> dict:
+    """``stored`` with ``body``'s tokens set (a string, trimmed) or cleared (null / ''); a ``ValidationError`` for
+    any other value."""
+    tokens = dict(stored)
     for key in INTEGRATION_FIELDS:
         if key not in body:
             continue
         value = body[key]
         if value in (None, ''):
-            secret.pop(key, None)
+            tokens.pop(key, None)
         elif isinstance(value, str) and len(value.strip()) <= MAX_INTEGRATION_TOKEN_CHARS and value.strip():
-            secret[key] = value.strip()
+            tokens[key] = value.strip()
         else:
             raise ValidationError(f'{key} must be a string of at most {MAX_INTEGRATION_TOKEN_CHARS} characters, or null')
-    put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, secret)
+    return tokens
+
+
+@app.put("/settings/design-system/integrations")
+@tracer.capture_method
+def put_design_integrations_route():
+    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only): in a workspace (its admins)
+    the workspace's own parameter, read and written fresh (a stored value that cannot be read is a 500, never
+    overwritten); without one the deployment's secret, as before. Neither ever reads or writes the other."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
+    if workspace is None and not DESIGN_INTEGRATIONS_SECRET_ARN:
+        raise ConfigurationError('Design integrations secret not configured')
+    body = json_object_body(app)
+    reject_unknown_fields(body, INTEGRATION_FIELDS)
+    if workspace is None:
+        tokens = _updated_tokens(_read_integration_secret(), body)
+        put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, tokens)
+    else:
+        tokens = _save_workspace_tokens(workspace, body)
     logger.info('Design integrations updated', extra={'fields': sorted(k for k in body if k in INTEGRATION_FIELDS)})
-    return {'integrations': _integrations_status(secret)}
+    return {'integrations': _integrations_status(tokens)}
+
+
+#: The kind of a workspace's audit row for a change of its design-tool tokens (the fields changed, never a value).
+TOKENS_CHANGE_KIND: Final = 'design_tool_tokens'
+
+
+def _save_workspace_tokens(workspace: WorkspaceScope, body: dict) -> dict:
+    """Read the workspace's tokens, apply ``body`` and write them back → the tokens now. Only a change is written,
+    and recorded in the workspace's audit (the caller and the fields changed, never a value). A read or write AWS
+    refuses is a ``ServiceError`` (500, the AWS error in the log); over 4096 bytes a 400; no prefix or key a 500
+    before anything is read."""
+    ssm, prefix = get_ssm_client(), workspace_parameter_prefix()
+    key_id = os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, '')
+    if not key_id:
+        raise ConfigurationError('Workspace parameters not configured')
+    try:
+        stored = read_design_tools(ssm, prefix, workspace.ws)
+        tokens = _updated_tokens(stored, body)
+        changed = sorted(key for key in INTEGRATION_FIELDS if stored.get(key) != tokens.get(key))
+        if changed:
+            # Recorded BEFORE the write, so no change is ever without its row: a write that then fails is a 500 that
+            # a retry repeats, row and write (a row may name a change that a failed write did not make).
+            checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)
+            _record_in_workspace(workspace, TOKENS_CHANGE_KIND,
+                                 {'actor': actor_from_event(app.current_event.raw_event), 'fields': changed})
+        save_design_tools(ssm, prefix, workspace.ws, stored=stored, values=tokens, key_id=key_id)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.exception("A workspace's design-tool tokens could not be saved")
+        raise ServiceError('Could not save the design-tool tokens') from e
+    return tokens
 
 
 # ── Design system + references ───────────────────────────────────────────────
 
-def _design_view(table, *, include_archived: bool = False) -> dict:
+def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) -> dict:
+    """The design system ``scope`` reads: its own rows, and its own objects signed (a workspace's under
+    ``ws/{ws}/``; a key outside the scope's prefix is dropped, never signed), and ``integrations`` say whether the
+    scope's own design-tool tokens are set (``_design_tokens``: a workspace's never the deployment's secret)."""
     # Scoped like GET /settings/company-context: a reader restricted to some categories
     # gets it without the guideline paragraphs, tokens and references that name a
     # category they cannot see (``shared.scope_names.scoped_design_system``).
-    hidden = _hidden_category_names(table)
-    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived), hidden)
+    hidden = _hidden_category_names(table, scope)
+    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived,
+                                                                  workspace=scope.workspace), hidden)
     if hidden is not None and not hidden.hides_nothing:
         view['references'] = [r for r in view.get('references', []) if not _design_names_hidden(r, hidden)]
     if isinstance(view.get('references'), list):
-        view['references'] = [_with_logo_preview(r) for r in view['references']]
-    view['integrations'] = _integrations_status(_read_integration_secret())
-    logo_key = _current_logo_key(table)
+        view['references'] = [_with_logo_preview(r, scope.workspace) for r in view['references']]
+    view['integrations'] = _integrations_status(_design_tokens(scope.workspace))
+    logo_key = _current_logo_key(table, scope.workspace)
     if logo_key:
         view['logo_url'] = _signed_logo_url(logo_key)
     return view
 
 
-def _with_logo_preview(reference: dict) -> dict:
-    """Every stored key of a reference's ``extracted_design`` → a short-lived signed GET, like ``logo_url``:
-    ``logo.preview_url``, ``logo.svg_preview_url`` (download-only: the URL pins ``image/svg+xml`` and
-    ``attachment``), ``icons[].url`` / ``icons[].svg_url`` (``shared.design_assets.with_asset_urls``).
+def _with_logo_preview(reference: dict, workspace: WorkspaceScope | None) -> dict:
+    """Every stored key of a reference's ``extracted_design`` under its scope's prefixes → a short-lived signed GET,
+    like ``logo_url``: ``logo.preview_url``, ``logo.svg_preview_url`` (download-only: the URL pins ``image/svg+xml``
+    and ``attachment``), ``icons[].url`` / ``icons[].svg_url`` (``shared.design_assets.with_asset_urls``); its top-level
+    ``s3_key`` (an upload's) never leaves the API.
 
-    The keys never leave the API; without a bucket, or for a key outside its prefix, there is no URL.
+    The keys never leave the API; without a bucket, or for a key outside the scope's prefix (another scope's object),
+    there is no URL.
     """
-    return design_assets.with_asset_urls(
+    shown = design_assets.with_asset_urls(
         reference, _signed_asset_url if RAW_DATA_BUCKET else None,
-        preview_prefix=extracted_design.LOGO_PREVIEW_PREFIX, icons_prefix=extracted_design.ICONS_PREFIX)
+        preview_prefix=extracted_design.logo_preview_prefix(workspace),
+        icons_prefix=extracted_design.icons_prefix(workspace))
+    if workspace is None:
+        return shown
+    return _without_object_key(shown)
+
+
+def _without_object_key(reference: dict) -> dict:
+    """A workspace's reference as an answer shows it: its upload's object key never leaves the API (the deployment's
+    answers keep it, as before)."""
+    return {k: v for k, v in reference.items() if k != 's3_key'}
+
+
+def _reference_answer(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> dict:
+    """The stored reference as a route answers it (``company_context.reference_view``; a workspace's without its
+    object key)."""
+    view = company_context.reference_view(_reference_or_404(table, ref_id, workspace))
+    return view if workspace is None else _without_object_key(view)
 
 
 def _signed_asset_url(key: str, as_svg_attachment: bool) -> str:
     return get_s3_client().generate_presigned_url(
         ClientMethod='get_object', Params=design_assets.signed_params(RAW_DATA_BUCKET, key, as_svg_attachment),
-        ExpiresIn=LOGO_URL_TTL_SECONDS,
+        ExpiresIn=link_seconds(key, LOGO_URL_TTL_SECONDS),
     )
 
 
@@ -1279,26 +1939,20 @@ def _design_names_hidden(reference: dict, hidden: HiddenNames) -> bool:
 # ── Company logo ─────────────────────────────────────────────────────────────
 # An uploaded logo lives at company-context/design/logo_<12 hex>.{png,jpg,webp}; the
 # bucket and that prefix are private, so it is served as a short-lived presigned
-# GET minted on every read. A new upload is recorded as PENDING and replaces the
-# current logo only once the object exists, so an abandoned or failed upload
-# never blanks the logo everyone sees.
+# GET minted on every read (a workspace's for at most WORKSPACE_LINK_SECONDS,
+# 7.615.00). A new upload is recorded as PENDING and replaces the current logo
+# only once the object exists, so an abandoned or failed upload never blanks the
+# logo everyone sees.
 LOGO_URL_TTL_SECONDS = 3600
 # The row attributes and key prefix live in shared/company_logo.py (the prototype build reads them too).
 LOGO_KEY_ATTR = company_logo.LOGO_KEY_ATTR
 LOGO_PENDING_KEY_ATTR = company_logo.LOGO_PENDING_KEY_ATTR
+# Read by this module's tests only since 7.439.00 (its check is company_logo.uploaded_logo_key); kept so their
+# accepted verdicts stand (scripts/audit/allowlists/py_reachability.json).
 LOGO_KEY_PREFIX = company_logo.LOGO_KEY_PREFIX
-# The logo "Use this logo" stores for the draft: what a PUT may name as ``logo_id``.
-DRAFT_LOGO_ID_RE = re.compile(r'logo_[0-9a-f]{12}\.(png|jpg|webp)')
-
-
-def _design_system_key() -> dict:
-    return {'pk': company_context.DESIGN_SYSTEM_PK, 'sk': company_context.CONFIG_SK}
-
-
-def _logo_key_or_none(value: object) -> str | None:
-    if isinstance(value, str) and value.startswith(LOGO_KEY_PREFIX):
-        return value
-    return None
+# A row's logo key is a logo here (signed, promoted, kept by a save, drafted) exactly when the prototype's reader
+# takes it (``company_logo.uploaded_logo_key``): its scope's own ``logo_<12 hex>.<png|jpg|webp>``, never a
+# reference's ``logo_preview_*`` or another scope's key.
 
 
 def _uploaded(key: str) -> bool:
@@ -1309,17 +1963,21 @@ def _uploaded(key: str) -> bool:
     return True
 
 
-def _current_logo_key(table) -> str | None:
-    """The logo object to show, promoting a pending upload that has landed."""
+def _current_logo_key(table, workspace: WorkspaceScope | None) -> str | None:
+    """The logo object of ``workspace``'s design system to show, promoting a pending upload that has landed. Under
+    M3's freeze, in the deployment's scope or default's (shared/deployment_freeze.py ``read_may_write``), the landed
+    upload is shown but not promoted: the GET answers as before, and its write waits for the freeze to lift."""
     if not RAW_DATA_BUCKET:
         return None
-    item = table.get_item(Key=_design_system_key()).get('Item') or {}
-    current = _logo_key_or_none(item.get(LOGO_KEY_ATTR))
-    pending = _logo_key_or_none(item.get(LOGO_PENDING_KEY_ATTR))
+    item = company_context.get_design_system_row(table, workspace=workspace)
+    current = company_logo.uploaded_logo_key(item.get(LOGO_KEY_ATTR), workspace)
+    pending = company_logo.uploaded_logo_key(item.get(LOGO_PENDING_KEY_ATTR), workspace)
     if pending and _uploaded(pending):
+        if not deployment_freeze.read_may_write(None if workspace is None else workspace.ws):
+            return pending
         try:
-            table.update_item(
-                Key=_design_system_key(),
+            table_view(workspace, table).update_item(
+                company_context.design_system_key(workspace=workspace),
                 UpdateExpression='SET #k = :p REMOVE #pk',
                 ConditionExpression='#pk = :p',
                 ExpressionAttributeNames={'#k': LOGO_KEY_ATTR, '#pk': LOGO_PENDING_KEY_ATTR},
@@ -1335,7 +1993,7 @@ def _current_logo_key(table) -> str | None:
 def _signed_logo_url(key: str) -> str:
     return get_s3_client().generate_presigned_url(
         ClientMethod='get_object', Params={'Bucket': RAW_DATA_BUCKET, 'Key': key},
-        ExpiresIn=LOGO_URL_TTL_SECONDS,
+        ExpiresIn=link_seconds(key, LOGO_URL_TTL_SECONDS),
     )
 
 
@@ -1345,9 +2003,10 @@ def create_logo_upload_route():
     """Start a logo upload (admin): ``{content_type, size_bytes}`` → 201 ``{upload}``.
 
     PNG, JPEG or WebP up to 1 MB (``design_logo.COMPANY_LOGO_MAX_BYTES``; no SVG — it can carry script). The presigned
-    PUT is signed with the declared type and size, so S3 enforces both.
+    PUT is signed with the declared type and size, so S3 enforces both. In a workspace (its admins), the object and
+    the pending key are the workspace's own.
     """
-    require_admin(app.current_event.raw_event)
+    scope = _require_design_admin()
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     body = json_object_body(app)
@@ -1355,10 +2014,10 @@ def create_logo_upload_route():
         ext, size_bytes = design_references.upload_spec('logo', body.get('content_type'), body.get('size_bytes'))
     except ValueError as e:
         raise ValidationError(str(e)) from e
-    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext),
+    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext, workspace=scope.workspace),
               'content_type': body['content_type']}
-    _configured_table().update_item(
-        Key=_design_system_key(),
+    table_view(scope.workspace, _configured_table()).update_item(
+        company_context.design_system_key(workspace=scope.workspace),
         UpdateExpression='SET #pk = :key, updated_at = :now',
         ExpressionAttributeNames={'#pk': LOGO_PENDING_KEY_ATTR},
         ExpressionAttributeValues={':key': target['s3_key'], ':now': now_iso()},
@@ -1372,96 +2031,109 @@ def create_logo_upload_route():
 def get_design_system_route():
     """Tokens, guidelines, references and integration status — every signed-in user.
 
-    ``?include_archived=true`` adds archived references (admins only; others
-    get the default view).
+    ``?include_archived=true`` adds archived references (admins only: in a workspace, its admins; others
+    get the default view). In a workspace, its own design system (its members read it).
     """
     event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=False)
     params = app.current_event.query_string_parameters or {}
-    include_archived = params.get('include_archived') == 'true' and is_admin(event)
-    return _design_view(_configured_table(), include_archived=include_archived)
+    include_archived = params.get('include_archived') == 'true' and _is_context_admin(event, scope)
+    return _design_view(_configured_table(), scope, include_archived=include_archived)
+
+
+def _is_context_admin(event: dict, scope: ProjectScope) -> bool:
+    """Whether the caller administers ``scope``'s settings: the deployment's ``admins`` without a workspace, as
+    before; inside one the workspace's admins acting as themselves (``_sees_full_config``'s rule)."""
+    return is_admin(event) if scope.context is None else _sees_full_config(event, scope.context)
 
 
 @app.put("/settings/design-system")
 @tracer.capture_method
 def put_design_system_route():
-    """Replace tokens, guidelines and logo URL (admin). References are separate rows."""
+    """Replace tokens, guidelines and logo URL (admin: in a workspace, its admins, its own row). References are
+    separate rows. A ``logo_id`` (the logo "Use this logo" drafted) names an object of the request's own scope."""
+    scope = _require_design_admin()
     event = app.current_event.raw_event
-    require_admin(event)
     table = _configured_table()
     body = json_object_body(app)
     clean = company_context.validate_design_system(body)
-    drafted_logo = _drafted_logo_key(body.get('logo_id'))
+    drafted_logo = _drafted_logo_key(body.get('logo_id'), scope.workspace)
     # The uploaded logo is not part of the PUT body: carry it over, so saving
     # tokens never drops the company logo — unless the draft carries a reference's logo.
-    existing = table.get_item(Key=_design_system_key()).get('Item') or {}
+    existing = company_context.get_design_system_row(table, workspace=scope.workspace)
     kept = {attr: existing[attr] for attr in (LOGO_KEY_ATTR, LOGO_PENDING_KEY_ATTR)
-            if _logo_key_or_none(existing.get(attr))}
+            if company_logo.uploaded_logo_key(existing.get(attr), scope.workspace)}
     if drafted_logo:
         kept = {LOGO_KEY_ATTR: drafted_logo}
-    table.put_item(Item={
-        'pk': company_context.DESIGN_SYSTEM_PK, 'sk': company_context.CONFIG_SK,
+    company_context.put_design_system(table, {
         **clean, **kept, 'updated_at': now_iso(), 'updated_by_username': _caller_username(event),
-    })
-    return _design_view(table)
+    }, workspace=scope.workspace)
+    return _design_view(table, scope)
 
 
-def _drafted_logo_key(logo_id: object) -> str | None:
-    """The object key of a ``logo_id`` from "Use this logo" (``logo_<12 hex>.<png|jpg|webp>``), or None when absent.
+def _drafted_logo_key(logo_id: object, workspace: WorkspaceScope | None) -> str | None:
+    """The object key of a ``logo_id`` from "Use this logo" (``logo_<12 hex>.<png|jpg|webp>``) in ``workspace``'s
+    scope, or None when absent. A logo another scope drafted is not found there, as one that exists nowhere.
 
-    400 when it is malformed or its object does not exist (only the logo route writes one).
+    400 when it is malformed (its key is no logo the prototype's reader takes) or its object does not exist (only the
+    logo route writes one).
     """
     if logo_id in (None, ''):
         return None
-    if not isinstance(logo_id, str) or not DRAFT_LOGO_ID_RE.fullmatch(logo_id):
+    key = f'{design_assets.design_prefix(workspace)}{logo_id}' if isinstance(logo_id, str) else None
+    if key is None or company_logo.uploaded_logo_key(key, workspace) is None:
         raise ValidationError('logo_id is not a logo from "Use this logo"')
-    key = f'{design_references.UPLOAD_PREFIX}{logo_id}'
     if not RAW_DATA_BUCKET or not _uploaded(key):
         raise ValidationError('logo_id: that logo file was not found; use the logo again')
     return key
 
 
-def _reference_key(ref_id: str) -> dict:
-    return {'pk': company_context.DESIGN_SYSTEM_PK, 'sk': f'{company_context.REFERENCE_SK_PREFIX}{ref_id}'}
-
-
-def _reference_or_404(table, ref_id: str) -> dict:
-    item = company_context.get_reference(table, ref_id)
+def _reference_or_404(table, ref_id: str, workspace: WorkspaceScope | None) -> dict:
+    """The reference of ``workspace``'s design system; another scope's id is the 404 of one that exists nowhere."""
+    item = company_context.get_reference(table, ref_id, workspace=workspace)
     if not item:
         raise NotFoundError('Design reference not found')
     return item
 
 
-def _start_reference_refresh(table, ref_id: str, kind: object = None) -> None:
+def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectScope) -> None:
     """Hand the fetch + extraction to a worker (it can outlast the 29 s request).
 
-    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else
-    to the settings worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so
-    ``_process_reference_event`` runs there; unset, the API function invokes itself).
+    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else to the settings
+    worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so ``_process_reference_event`` runs there; unset,
+    the API function invokes itself); either event names the request's workspace (``workspace_payload``, from the
+    resolved membership, never the body).
     A failure to START is recorded on the reference — never a 500.
     """
+    workspace = scope.workspace
     if kind == 'website':
         if not DESIGN_CAPTURE_FUNCTION:
             design_references.record_outcome(table, ref_id, {
-                'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso())
+                'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso(),
+                workspace=workspace)
             return
-        function_name, payload = DESIGN_CAPTURE_FUNCTION, {'action': DESIGN_CAPTURE_ACTION, 'ref_id': ref_id, **payload_fields()}
+        function_name, action = DESIGN_CAPTURE_FUNCTION, DESIGN_CAPTURE_ACTION
     else:
         function_name = os.environ.get('ASSIST_WORKER_FUNCTION') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME', '')
-        payload = {'action': DESIGN_REFRESH_ACTION, 'ref_id': ref_id, **payload_fields()}
+        action = DESIGN_REFRESH_ACTION
+    # The event names the request's workspace, from its resolved membership (the capture reads and writes there too
+    # since part 2b's third slice).
+    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields()}, scope.context)
     if not function_name:
-        _record_refresh_start_failure(table, ref_id, RuntimeError.__name__)
+        _record_refresh_start_failure(table, ref_id, RuntimeError.__name__, workspace)
         return
     try:
         invoke_lambda_async(function_name, payload)
     except Exception as e:  # noqa: BLE001 - recorded on the reference instead of failing the request
-        _record_refresh_start_failure(table, ref_id, type(e).__name__)
+        _record_refresh_start_failure(table, ref_id, type(e).__name__, workspace)
 
 
-def _record_refresh_start_failure(table, ref_id: str, error_type: str) -> None:
+def _record_refresh_start_failure(table, ref_id: str, error_type: str, workspace: WorkspaceScope | None) -> None:
     """Log the failure TYPE only (a message would never be read) and record it on the reference."""
     logger.warning(f'Could not start design reference refresh: {error_type}')
     design_references.record_outcome(
-        table, ref_id, {'status': 'error', 'error': 'Could not start the refresh; try again'}, now_iso())
+        table, ref_id, {'status': 'error', 'error': 'Could not start the refresh; try again'}, now_iso(),
+        workspace=workspace)
 
 
 def _upload_target(item: dict, size_bytes: int) -> dict:
@@ -1479,8 +2151,8 @@ def _upload_target(item: dict, size_bytes: int) -> dict:
             'expires_in': UPLOAD_URL_TTL_SECONDS}
 
 
-def _attach_upload(item: dict, body: dict) -> int:
-    """Validate a declared upload, put its object key and type on the reference row,
+def _attach_upload(item: dict, body: dict, workspace: WorkspaceScope | None) -> int:
+    """Validate a declared upload, put its object key (in ``workspace``'s scope) and type on the reference row,
     and return the declared size (the presigned PUT is signed with it)."""
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
@@ -1489,7 +2161,7 @@ def _attach_upload(item: dict, body: dict) -> int:
             item['kind'], body.get('content_type'), body.get('size_bytes'))
     except ValueError as e:
         raise ValidationError(str(e)) from e
-    item['s3_key'] = design_references.upload_key(item['id'], ext)
+    item['s3_key'] = design_references.upload_key(item['id'], ext, workspace=workspace)
     item['content_type'] = body['content_type']
     return size_bytes
 
@@ -1506,14 +2178,16 @@ def _require_public_url(url: str) -> None:
 def create_design_reference_route():
     """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT;
     call ``…/refresh`` once uploaded). Figma/GitHub → 201 ``{reference}`` with the
-    fetch + AI summary started in the background (poll GET /settings/design-system)."""
-    require_admin(app.current_event.raw_event)
+    fetch + AI summary started in the background (poll GET /settings/design-system). In a workspace (its admins)
+    the row, the upload and what the read copies are the workspace's, a website's capture included (part 2b)."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
     body = json_object_body(app)
     request = company_context.validate_reference_request(body)
     if request['kind'] == 'website':
         _require_public_url(request['url'])
-    active = company_context.list_references(table)
+    active = company_context.list_references(table, workspace=workspace)
     duplicate = reference_urls.duplicate_reference(active, request['url']) if request.get('url') else None
     if duplicate is not None:
         raise ConflictError(reference_urls.duplicate_message(duplicate))
@@ -1521,16 +2195,16 @@ def create_design_reference_route():
         raise ValidationError(f'At most {company_context.MAX_REFERENCES} active references; archive one first')
     ref_id = company_context.new_id('ref')
     now = now_iso()
-    item = {**_reference_key(ref_id), 'id': ref_id, **request, 'status': 'pending',
-            'created_at': now, 'updated_at': now}
-    upload_bytes = _attach_upload(item, body) if request['kind'] in company_context.UPLOAD_KINDS else None
-    table.put_item(Item=item)
+    item = {**company_context.reference_key(ref_id, workspace=workspace), 'id': ref_id, **request,
+            'status': 'pending', 'created_at': now, 'updated_at': now}
+    upload_bytes = _attach_upload(item, body, workspace) if request['kind'] in company_context.UPLOAD_KINDS else None
+    table_view(workspace, table).put_item(item)
     result: dict = {}
     if upload_bytes is None:
-        _start_reference_refresh(table, ref_id, request['kind'])
+        _start_reference_refresh(table, ref_id, request['kind'], scope)
     else:
         result['upload'] = _upload_target(item, upload_bytes)
-    result['reference'] = company_context.reference_view(_reference_or_404(table, ref_id))
+    result['reference'] = _reference_answer(table, ref_id, workspace)
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps(result, default=str))
 
@@ -1538,21 +2212,23 @@ def create_design_reference_route():
 @app.post("/settings/design-system/references/<ref_id>/refresh")
 @tracer.capture_method
 def refresh_design_reference_route(ref_id: str):
-    """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``."""
-    require_admin(app.current_event.raw_event)
+    """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``; in a workspace, its own
+    reference (another scope's id is the 404 of one that exists nowhere), a website's read by the capture there."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
+    item = _reference_or_404(table, ref_id, workspace)
     if item.get('status') == 'archived':
         raise ConflictError('Restore is not supported; add the reference again')
-    table.update_item(
-        Key=_reference_key(ref_id),
+    table_view(workspace, table).update_item(
+        company_context.reference_key(ref_id, workspace=workspace),
         UpdateExpression='SET #st = :pending, #u = :u REMOVE #e',
         ExpressionAttributeNames={'#st': 'status', '#u': 'updated_at', '#e': 'error'},
         ExpressionAttributeValues={':pending': 'pending', ':u': now_iso()},
     )
-    _start_reference_refresh(table, ref_id, item.get('kind'))
+    _start_reference_refresh(table, ref_id, item.get('kind'), scope)
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON, body=json.dumps(
-        {'reference': company_context.reference_view(_reference_or_404(table, ref_id))}, default=str))
+        {'reference': _reference_answer(table, ref_id, workspace)}, default=str))
 
 
 @app.delete("/settings/design-system/references/<ref_id>")
@@ -1562,22 +2238,53 @@ def archive_design_reference_route(ref_id: str):
     it was read — the logo PREVIEW (``logo_preview_<ref id>.*``, its sanitised SVG included) and the copied
     icons (everything under ``icons_<ref id>/``) — are deleted and their keys dropped from the row. Repeating
     the call is safe: an already archived reference is archived again and its (absent) copies deleted again,
-    so a 503 from the S3 step is fixed by retrying."""
-    require_admin(app.current_event.raw_event)
+    so a 503 from the S3 step is fixed by retrying. In a workspace, its own reference, its own copies under its own
+    ``ws/{ws}/`` (never another scope's under the same id), recorded in the workspace's audit (``AUDIT#WS#{ws}``)."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
-    table.update_item(Key=_reference_key(ref_id), **_archive_update(item))
+    item = _reference_or_404(table, ref_id, workspace)
+    table_view(workspace, table).update_item(company_context.reference_key(ref_id, workspace=workspace),
+                                             **_archive_update(item))
+    _delete_reference_copies(table, ref_id, workspace)
+    return {'reference': _reference_answer(table, ref_id, workspace)}
+
+
+#: The kind of a reference's read copies' delete, in the deployment's ``AUDIT#delete`` or a workspace's audit.
+REFERENCE_COPIES_DELETE_KIND: Final = 'design_reference_copies'
+
+
+def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
+    """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
+    refuses. A workspace's record is written BEFORE the delete (7.323.00), so no delete is ever without its row: a
+    record that cannot be written is a 500 with every copy kept, and an S3 refusal after it leaves the attempt recorded
+    (a retry records again). The deployment's is written after, never failing the delete (``record_delete``), as
+    before."""
+    actor = actor_from_event(app.current_event.raw_event)
+    target = {'ref_id': ref_id}
+    if workspace is not None:
+        try:
+            _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
+        except (ClientError, BotoCoreError) as e:
+            logger.exception("A workspace's reference copies' delete could not be recorded")
+            raise ServiceError('The reference is archived, but its copies could not be removed; try again') from e
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
-            design_logo.delete_previews(s3, RAW_DATA_BUCKET, ref_id,
-                                        design_icons.stored_icon_keys(s3, RAW_DATA_BUCKET, ref_id))
+            icons = design_icons.stored_icon_keys(s3, RAW_DATA_BUCKET, ref_id, workspace=workspace)
+            design_logo.delete_previews(s3, RAW_DATA_BUCKET, ref_id, icons, workspace=workspace)
         except design_logo.LogoPreviewDeleteError as e:
             raise ServiceUnavailableError('The reference is archived, but its logo preview could not be '
                                           'removed; try again') from e
-    record_delete(table, kind='design_reference_copies', target={'ref_id': ref_id},
-                  actor=actor_from_event(app.current_event.raw_event))
-    return {'reference': company_context.reference_view(_reference_or_404(table, ref_id))}
+    if workspace is None:
+        record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
+
+
+def _record_in_workspace(workspace: WorkspaceScope, kind: str, fields: dict) -> None:
+    """A new row of ``kind`` in the workspace's own audit (``AUDIT#WS#{ws}``, voc-workspaces; the settings role's
+    PutItem there comes with its workspace resolution), with ``fields`` and the time; raises when it cannot be
+    written."""
+    put_workspace_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), workspace.ws, kind, fields)
 
 
 def _archive_update(item: dict) -> dict:
@@ -1617,14 +2324,16 @@ def apply_design_reference_route(ref_id: str):
     → 200 ``{draft: {tokens, guidelines, logo_candidate}, changes}``. A token with the same
     name / role is replaced, new ones are appended (≤ 40 per group); the guidelines gain a
     "## From <title>" section (or take the reference's as is when empty). The admin reviews the
-    draft in the editor and saves it with ``PUT /settings/design-system``.
+    draft in the editor and saves it with ``PUT /settings/design-system``. In a workspace, its own reference
+    merged into its own design system.
     """
-    require_admin(app.current_event.raw_event)
+    scope = _require_design_admin()
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
+    item = _reference_or_404(table, ref_id, scope.workspace)
     design = _extracted_design_or_409(item)
     title = item.get('title') or item.get('url')
-    return extracted_design.apply_to_draft(company_context.get_design_system(table), design, title)
+    return extracted_design.apply_to_draft(company_context.get_design_system(table, workspace=scope.workspace),
+                                           design, title)
 
 
 @app.post("/settings/design-system/references/<ref_id>/logo")
@@ -1639,29 +2348,36 @@ def use_reference_logo_route(ref_id: str):
     makes it the company logo; a discarded draft leaves the object unused (kept, like uploads).
     A RENDERED candidate (an SVG logo the capture worker drew as a PNG) is not downloaded: its stored
     preview PNG is copied (checked again by its bytes; over the 1 MB cap it is refused too); 409 when it is gone.
+    In a workspace, its own reference, its own preview and the drafted object under its own ``ws/{ws}/``.
     """
-    require_admin(app.current_event.raw_event)
+    scope = _require_design_admin()
+    workspace = scope.workspace
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     table = _configured_table()
-    candidate = extracted_design.clean_logo(_extracted_design_or_409(_reference_or_404(table, ref_id)).get('logo'))
+    candidate = extracted_design.clean_logo(
+        _extracted_design_or_409(_reference_or_404(table, ref_id, workspace)).get('logo'),
+        preview_prefix=extracted_design.logo_preview_prefix(workspace))
     if candidate is None:
         raise ConflictError('This reference has no logo to use')
-    data, content_type = _reference_logo_bytes(candidate)
+    data, content_type = _reference_logo_bytes(candidate, workspace)
     if len(data) > design_logo.COMPANY_LOGO_MAX_BYTES:
         # The company-logo cap (the upload route's too): every saved logo can be inlined into a prototype.
         raise ValidationError(design_logo.COMPANY_LOGO_TOO_LARGE)
-    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type])
+    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
+                                       workspace=workspace)
     get_s3_client().put_object(Bucket=RAW_DATA_BUCKET, Key=key, Body=data, ContentType=content_type)
     logger.info('Design reference logo drafted', extra={'content_type': content_type, 'bytes': len(data)})
-    return {'logo_id': key.removeprefix(design_references.UPLOAD_PREFIX), 'logo_url': _signed_logo_url(key)}
+    return {'logo_id': key.removeprefix(design_assets.design_prefix(workspace)), 'logo_url': _signed_logo_url(key)}
 
 
-def _reference_logo_bytes(candidate: dict) -> tuple[bytes, str]:
-    """A rendered SVG logo's stored PNG preview (never downloaded: its source is an SVG), else the download."""
+def _reference_logo_bytes(candidate: dict, workspace: WorkspaceScope | None) -> tuple[bytes, str]:
+    """A rendered SVG logo's stored PNG preview in ``workspace``'s scope (never downloaded: its source is an SVG),
+    else the download."""
     try:
         if candidate.get('rendered') is True:
-            png = design_logo.read_rendered_preview(get_s3_client(), RAW_DATA_BUCKET, candidate.get('preview_key'))
+            png = design_logo.read_rendered_preview(get_s3_client(), RAW_DATA_BUCKET, candidate.get('preview_key'),
+                                                    workspace=workspace)
             return png, design_logo.PNG_TYPE
         return design_logo.fetch_logo(candidate['source_url'])
     except design_logo.LogoPreviewMissing as e:
@@ -1671,21 +2387,36 @@ def _reference_logo_bytes(candidate: dict) -> tuple[bytes, str]:
 
 
 def _process_reference_event(event: dict) -> dict:
-    """Async worker branch: fetch + summarise one reference, record the outcome."""
-    table = _configured_table()
-    ref_id = event.get('ref_id')
-    item = company_context.get_reference(table, ref_id) if isinstance(ref_id, str) else None
-    if not item or item.get('status') == 'archived':
-        logger.info('Design reference refresh skipped (missing or archived)')
-        return {'status': 'skipped'}
-    deps = design_references.ProcessDeps(
-        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_read_integration_secret(),
+    """Async worker branch: fetch + summarise one reference, record the outcome, in the scope its event names
+    (``workspace_id``, written by ``_start_reference_refresh`` from the resolved membership; none: the deployment's).
+
+    A reference reads with its own scope's design-tool tokens (a workspace's own since part 2b, never the deployment's:
+    with none saved, a Figma file or a private repository reads as one the reader cannot open). A repository's SVG or
+    large raster logo is handed to the browser with the reference's scope in its event (a workspace's too, since part
+    2b), which draws it and stores it there. A reference that is not in the named scope (another's, or a deleted
+    workspace's) is skipped."""
+    # The workspace's status read rides the role's workspace resolution (its GetItem on voc-workspaces' ``WS#*``).
+    return design_references.process_reference_event(_configured_table(), event, _reference_deps,
+                                                     workspace_active=design_references.workspace_status_check())
+
+
+def _reference_deps(workspace: WorkspaceScope | None, kind: object = None) -> design_references.ProcessDeps:
+    """The settings worker's collaborators for a reference of ``workspace``'s scope and ``kind`` (see
+    ``_process_reference_event``: its scope's own tokens, and the logo render hand-off whose event names the scope).
+    The tokens are read, strictly, only for a kind that uses them (``design_references.TOKEN_KINDS``); any other kind
+    reads none, so an unreadable token store never stops an upload's refresh. No kind (a caller outside the worker)
+    reads them leniently, as the view does."""
+    uses_tokens = isinstance(kind, str) and kind in design_references.TOKEN_KINDS
+    if kind is None:
+        secrets = _design_tokens(workspace)
+    else:
+        secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
+    return design_references.ProcessDeps(
+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=secrets,
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
         start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION else None,
+        workspace=workspace,
     )
-    outcome = design_references.process_reference(table, item, deps)
-    logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
-    return {'status': outcome['status']}
 
 
 def _start_logo_render(event: dict) -> bool:
@@ -1707,22 +2438,19 @@ def _start_logo_render(event: dict) -> bool:
 # Dimensions, source profiles and erasure jobs (docs/dimensions.md, docs/source-policies.md)
 # ============================================
 
-def _is_full_admin(event: dict) -> bool:
-    caller = caller_from_event(event)
-    return caller.is_admin and not caller.delegated
-
-
 def _settings_row(key: dict) -> dict:
     return _configured_table().get_item(Key=key, ConsistentRead=True).get('Item') or {}
 
 
-def _put_settings_row(key: dict, field: str, value: list, event: dict) -> None:
-    """Save a dimensions / source-profiles row, then bump config_version (cached reads depend on both)."""
+def _put_config_row(kind: str, deployment_key: dict, scope: WorkspaceScope | None, field: str, value: list,
+                    event: dict) -> None:
+    """Save a dimensions / source-profiles row (``scope``'s workspace's, the deployment's without one), then bump
+    that scope's own config_version (cached reads depend on both; a workspace's save refreshes only its own cached
+    reads, shared/data_version.py ``config_version_key``)."""
     table = _configured_table()
-    table.put_item(Item={
-        **key, field: value, 'updated_at': now_iso(), 'updated_by': _caller_label(event),
-    })
-    bump_config_version(table)
+    put_config_item(table, kind, deployment_key, scope,
+                    {field: value, 'updated_at': now_iso(), 'updated_by': _caller_label(event)})
+    bump_config_version(table, scope)
 
 
 def _validated_list(body_field: str, validate) -> list:
@@ -1734,10 +2462,11 @@ def _validated_list(body_field: str, validate) -> list:
         raise ValidationError(str(exc)) from exc
 
 
-def _stored_dimensions_or_500() -> list[dict]:
-    """The dimensions config on a write path: a corrupt stored row is a 500, never "no dimensions"."""
+def _stored_dimensions_or_500(scope: WorkspaceScope | None = None) -> list[dict]:
+    """The dimensions config (``scope``'s workspace's, the deployment's without one) on a write path: a corrupt stored
+    row is a 500, never "no dimensions"."""
     try:
-        return load_dimensions_config(_configured_table())
+        return load_dimensions_config(_configured_table(), scope)
     except ValueError as exc:
         logger.warning('Stored dimensions config is invalid')
         raise ServiceError('The stored dimensions configuration is invalid; save it again first') from exc
@@ -1746,8 +2475,11 @@ def _stored_dimensions_or_500() -> list[dict]:
 @app.get("/settings/dimensions")
 @tracer.capture_method
 def get_dimensions_route():
-    """The built-in plus the configured dimensions — any signed-in user (filters and chips need them)."""
-    item = _settings_row(DIMENSIONS_SETTINGS_KEY)
+    """The built-in plus the configured dimensions — any signed-in user (filters and chips need them): the
+    workspace's own with ``X-Workspace-Id`` (any member; only the built-ins until it saves some), the deployment's
+    without it."""
+    context = request_workspace(app.current_event.raw_event, FAILED_DIMENSIONS_READ)
+    item = get_config_item(_configured_table(), DIMENSIONS_KIND, DIMENSIONS_SETTINGS_KEY, optional_scope(context))
     try:
         dimensions = validate_dimensions(item.get('dimensions'))
     except ValueError:
@@ -1759,14 +2491,17 @@ def get_dimensions_route():
 @app.put("/settings/dimensions")
 @tracer.capture_method
 def put_dimensions_route():
-    """Replace the dimensions (admin). Body ``{dimensions}``, validated by ``shared.dimension_config``.
+    """Replace the dimensions (an admin's: the workspace's with ``X-Workspace-Id``, the deployment's without it).
+    Body ``{dimensions}``, validated by ``shared.dimension_config``.
 
     Built-in dimensions in the body are ignored (never stored); the answer lists them first.
     """
     event = app.current_event.raw_event
-    require_admin(event)
+    # A write: the caller's role from the table, not the warm cache.
+    context = request_workspace(event, FAILED_DIMENSIONS_SAVE, fresh=True)
+    require_settings_admin(event, context)
     dimensions = _validated_list('dimensions', validate_dimensions)
-    _put_settings_row(DIMENSIONS_SETTINGS_KEY, 'dimensions', dimensions, event)
+    _put_config_row(DIMENSIONS_KIND, DIMENSIONS_SETTINGS_KEY, optional_scope(context), 'dimensions', dimensions, event)
     logger.info('Dimensions saved', extra={'dimensions': len(dimensions)})
     return {'success': True, 'dimensions': with_builtin_dimensions(dimensions)}
 
@@ -1774,29 +2509,224 @@ def put_dimensions_route():
 @app.get("/settings/sources")
 @tracer.capture_method
 def get_sources_route():
-    """Source profiles: in full for an admin, ``{id, label, restricted}`` for everyone else."""
+    """Source profiles: the workspace's own with ``X-Workspace-Id`` (none until it saves some), the deployment's
+    without it; in full for their editors (``_sees_full_config``), ``{id, label, restricted}`` for everyone else.
+
+    Every answer also names ``feedback_form_pii`` (7.122.00), the policy a form response gets in this scope (the forms
+    source's own profile, else the scope's default), so the form builder's notice reaches everyone who builds a form.
+    The profiles and the default are read apart: corrupt profiles answer none, as before; a corrupt default is a 500
+    for the editors (never "none saved": their page would offer to save over it) and leaves ``feedback_form_pii`` out
+    of everyone else's answer.
+
+    No profile answers a retention window (7.133.00): the windows are the platform's retention defaults, answered by
+    ``GET /settings/retention-windows`` (shared/retention_windows_routes.py), so a window a profile still holds before
+    the upgrade step strips it is never shown as the one that applies."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_SOURCES_READ)
+    scope = optional_scope(context)
+    item = get_config_item(_configured_table(), SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
     try:
-        profiles = load_source_profiles(_configured_table())
+        profiles = stored_profiles(item)
     except ValueError:
         logger.warning('Stored source profiles are invalid; answering with none')
         profiles = []
-    if _is_full_admin(app.current_event.raw_event):
-        return {'sources': profiles}
-    return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles]}
+    try:
+        saved, readable = stored_default_pii(item), True
+    except ValueError:
+        logger.exception('The stored default PII policy is invalid; ingestion stays closed until an admin saves one')
+        saved, readable = None, False
+    forms = ({'feedback_form_pii': profile_for(profiles, FEEDBACK_FORM_SOURCE, default_pii=saved,
+                                               workspace=scope is not None)['pii']} if readable else {})
+    if _sees_full_config(event, context):
+        if not readable:
+            raise ServiceError(_DEFAULT_UNREADABLE)
+        return {'sources': [_without_window(profile) for profile in profiles], **_default_view(saved, scope), **forms}
+    return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles], **forms}
+
+
+def _without_window(profile: dict) -> dict:
+    """``profile`` without its retention window and basis (they are the platform's, shared/retention_defaults.py)."""
+    return {key: value for key, value in profile.items() if key not in WINDOW_FIELDS}
+
+
+def _default_view(saved: str | None, scope: WorkspaceScope | None) -> dict[str, Any]:
+    """``{default_pii, default_pii_saved}``: what a source without a profile in ``scope`` gets now (the stored default,
+    else the scope's legacy one), and whether an admin (or a new deployment's seed) saved it."""
+    return {'default_pii': default_pii_of(saved, workspace=scope is not None), 'default_pii_saved': saved is not None}
+
+
+#: The audit partition of a change of a scope's default PII policy (a workspace's under ``WS#{ws}#``, through the
+#: workspace layer): its writer is this Lambda's role (lib/utils/audit-row-guard.ts).
+SOURCE_DEFAULT_AUDIT_PK: Final = 'AUDIT#source_default'
+SOURCE_DEFAULT_AUDIT_KIND: Final = 'source_default_pii'
+_DEFAULT_CHANGED = 'The default PII policy was changed by someone else meanwhile; reload and save again'
+_DEFAULT_UNREADABLE = ('The stored default PII policy is invalid; save one (PUT /settings/sources with default_pii) '
+                       'to repair it')
+
+
+@dataclass(frozen=True)
+class _StoredSources:
+    """``scope``'s profiles row as a save reads it: the ids and policies a save keeps (none when the profiles are
+    corrupt: a reserved id is then refused, the safe side), the stored ``default_pii`` as read (any value, a corrupt
+    one included: the write's condition and the carry use it exactly) and as a policy (None when absent or corrupt),
+    and who set the default (``default_pii_set``, carried exactly while the default is kept). ``profiles``: the stored
+    profiles themselves, whose windows a deployment's save carries until the upgrade step strips them (7.133.00)."""
+
+    profiles: list[dict[str, Any]]
+    ids: frozenset[str]
+    pii: dict[str, str]
+    raw_default: Any
+    default: str | None
+    default_set: Any
+
+
+def _stored_sources(scope: WorkspaceScope | None) -> _StoredSources:
+    item = get_config_item(_configured_table(), SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
+    try:
+        profiles = stored_profiles(item)
+    except ValueError:
+        logger.warning('Stored source profiles are invalid; keeping no reserved id on save')
+        profiles = []
+    raw_default = item.get('default_pii')
+    try:
+        default = stored_default_pii(item)
+    except ValueError:
+        logger.warning('The stored default PII policy is invalid; a save without one keeps it')
+        default = None
+    return _StoredSources(profiles, frozenset(p['id'] for p in profiles), {p['id']: p['pii'] for p in profiles},
+                          raw_default, default, item.get('default_pii_set'))
+
+
+def _requested_default_pii(body: Mapping[str, Any]) -> str | None:
+    """The body's ``default_pii``: None when absent (the stored value is kept), else one of ``PII_POLICIES`` (400)."""
+    if 'default_pii' not in body:
+        return None
+    value = body['default_pii']
+    if not isinstance(value, str) or value not in PII_POLICIES:
+        raise ValidationError(f'default_pii must be one of {", ".join(PII_POLICIES)}')
+    return value
+
+
+#: The body's optional ``default_pii_read``: the default the page read (None: none saved), sent with ``default_pii``.
+_READ_FIELD: Final = 'default_pii_read'
+
+
+def _stale_read(body: Mapping[str, Any], raw_default: Any) -> bool:
+    """Whether the page sent the default it read and that is no longer the stored one (400 on a bad value). Without
+    the field (a script's call) nothing is stale: the write's own condition still guards the read-to-write window."""
+    if _READ_FIELD not in body:
+        return False
+    read = body[_READ_FIELD]
+    if read is not None and (not isinstance(read, str) or read not in PII_POLICIES):
+        raise ValidationError(f'{_READ_FIELD} must be null or one of {", ".join(PII_POLICIES)}')
+    return read != raw_default
+
+
+def _default_condition(raw_default: Any) -> dict[str, Any]:
+    """The write's condition: the stored default is still the one read (absent, or the same value)."""
+    if raw_default is None:
+        return {'ConditionExpression': 'attribute_not_exists(default_pii)'}
+    return {'ConditionExpression': 'default_pii = :read', 'ExpressionAttributeValues': {':read': raw_default}}
+
+
+def _audit_row(scope: WorkspaceScope | None, before: Any, after: str, event: dict, now: str) -> dict[str, Any]:
+    """The audit row of a change of the default: policies, the actor's ``{sub, kind}`` and the time; never an email."""
+    row: dict[str, Any] = {
+        'pk': scoped_pk(scope, SOURCE_DEFAULT_AUDIT_PK), 'sk': f'{now}#{uuid.uuid4().hex}',
+        'kind': SOURCE_DEFAULT_AUDIT_KIND, 'from': before if isinstance(before, str) else None, 'to': after,
+        'effective_from': now, 'by': actor_from_event(event), 'at': now,
+    }
+    if scope is not None:
+        row['workspace'] = scope.ws
+    return row
+
+
+def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], condition: dict[str, Any],
+                       audit: dict[str, Any] | None) -> None:
+    """Put ``item`` (the scope's whole profiles row) on ``condition``; with ``audit``, in one transaction with that
+    audit row, put only if new. A failed condition on the row is the 409 (another save changed the default)."""
+    table = _configured_table()
+    try:
+        if audit is None:
+            if scope is None:
+                table.put_item(Item=item, **condition)
+            else:
+                ws_table(scope, table).put_item(item, **condition)
+            return
+        transact(table, [{'Put': {'Item': item, **condition}},
+                         {'Put': {'Item': audit, 'ConditionExpression': 'attribute_not_exists(pk)'}}],
+                 workspace=scope)
+    except ClientError as error:
+        if is_conditional_check_failure(error) or cancelled_by_condition(error, 0):
+            raise ConflictError(_DEFAULT_CHANGED) from error
+        raise
 
 
 @app.put("/settings/sources")
 @tracer.capture_method
 def put_sources_route():
-    """Replace the source profiles (admin). ``dimension_defaults`` must name configured dimensions/values."""
+    """Replace the source profiles (an admin's: the workspace's with ``X-Workspace-Id``, the deployment's without
+    it). ``dimension_defaults`` must name configured dimensions/values (the same scope's). A workspace's profile sets
+    no retention window and no Radar brand (400, shared/source_profiles.py ``workspace_profiles_problem``): the
+    platform's window binds every item, and a workspace names a Radar brand on its sources, never on a profile.
+
+    ``default_pii`` (7.122.00, optional): what the scope's sources without a profile get, one of ``PII_POLICIES``
+    (400 otherwise); absent, the stored value is kept exactly (absent stays absent). With it, ``default_pii_read``
+    (optional, the app always sends it): the default the page read, null when none was saved; another one stored
+    since is a 409, so a stale page never puts its old choice over a newer one. A profile sent without ``pii`` keeps
+    its stored policy, or, new, starts at the scope's default once saved, else ``redact``. The row is written
+    conditional on the stored default as read (409 when another save changed it meanwhile); a change of the default
+    writes its audit row (``SOURCE_DEFAULT_AUDIT_PK``) in the same transaction and its ``default_pii_set`` ({by, at})
+    on the row; a save that keeps the default carries ``default_pii_set`` exactly (a new deployment's seed's included).
+
+    The deployment's profiles set no window either since 7.133.00 (400, ``window_fields_problem``): the windows are
+    the platform's retention defaults, set through ``PUT /settings/retention-windows``. Until the upgrade step has
+    stripped the windows from the deployment's stored profiles, this save keeps each stored window on its profile
+    (shared/retention_defaults.py ``carried_windows``), for the older code that still reads them there. A save that
+    lands in the instant between reading the row and the step's strip puts that copy back after the strip: no reader
+    takes it, and the step's next run names it (``windows_in_profiles``) until the next save drops it."""
     event = app.current_event.raw_event
-    require_admin(event)
-    dimensions = _stored_dimensions_or_500()
-    sources = _validated_list('sources', lambda value: validate_source_profiles(value, dimensions))
-    _put_settings_row(SOURCES_SETTINGS_KEY, 'sources', sources, event)
+    # A write: the caller's role from the table, not the warm cache.
+    context = request_workspace(event, FAILED_SOURCES_SAVE, fresh=True)
+    require_settings_admin(event, context)
+    scope = optional_scope(context)
+    body = json_object_body(app)
+    # Checked on the list as sent: normalising drops a legal basis or Radar domains sent without their field.
+    sent = body.get('sources')
+    problem = workspace_profiles_problem(sent) if scope is not None else window_fields_problem(sent)
+    if problem is not None:
+        raise ValidationError(problem)
+    requested = _requested_default_pii(body)
+    dimensions = _stored_dimensions_or_500(scope)
+    stored = _stored_sources(scope)
+    if requested is not None and _stale_read(body, stored.raw_default):
+        raise ConflictError(_DEFAULT_CHANGED)
+    saved = requested or stored.default
+    sources = [_without_window(profile) for profile in _validated_list('sources', lambda value: validate_source_profiles(
+        value, dimensions, stored.ids, stored_pii=stored.pii, new_pii=saved or PII_REDACT))]
+    # The deployment's row keeps each stored window for the older code until the upgrade step strips them (7.133.00).
+    written = sources if scope is not None else carried_windows(sources, stored.profiles, read_row(_configured_table()))
+    now = now_iso()
+    # A change of the default, and only a change, is audited, and names its setter on the row.
+    audit = (_audit_row(scope, stored.raw_default, requested, event, now)
+             if requested is not None and requested != stored.raw_default else None)
+    changed = audit is not None
+    kept = stored.raw_default if requested is None else requested
+    setter = {'by': audit['by'], 'at': now} if audit is not None else stored.default_set
+    item = {**config_key(SOURCES_KIND, SOURCES_SETTINGS_KEY, scope),
+            'sources': written, 'updated_at': now, 'updated_by': _caller_label(event),
+            **({} if kept is None else {'default_pii': kept}),
+            **({} if setter is None else {'default_pii_set': setter})}
+    _write_sources_row(scope, item, _default_condition(stored.raw_default), audit)
+    bump_config_version(_configured_table(), scope)
     clear_source_profiles_cache()
-    logger.info('Source profiles saved', extra={'sources': len(sources)})
-    return {'success': True, 'sources': sources}
+    logger.info('Source profiles saved', extra={'sources': len(sources), 'default_pii_changed': changed})
+    if kept is not None and saved is None:
+        # A corrupt stored default, kept as it was (ingestion stays closed): never answered as "none saved".
+        return {'success': True, 'sources': sources}
+    # The forms' policy as saved, as GET answers it: the page caches this answer for the form builder's notice too.
+    forms = profile_for(sources, FEEDBACK_FORM_SOURCE, default_pii=saved, workspace=scope is not None)['pii']
+    return {'success': True, 'sources': sources, **_default_view(saved, scope), 'feedback_form_pii': forms}
 
 
 # Email inbox (docs/email-intake.md). The deploy flags reach this Lambda as env vars; an
@@ -1806,68 +2736,258 @@ INBOUND_EMAIL_RULE_SET = os.environ.get('INBOUND_EMAIL_RULE_SET', '')
 INBOUND_EMAIL_RULE_SET_OWNED = os.environ.get('INBOUND_EMAIL_RULE_SET_OWNED', '') == '1'
 
 
-def _inbox_view() -> dict:
+# ── The email inbox: a workspace's behind the projects seam (E1, docs/multi-workspace.md "Email intake per workspace")
+# Its three routes take their scope from the projects seam (``project_scope``: the deployment while ``RESOLVE`` is off,
+# exactly as before). In a workspace its own admins act for themselves: the workspace's caps and counters (its own
+# rows), its source profile's PII policy, and one address, ``{slug}@<domain>``, which they turn on
+# (``address_enabled``): turning it on claims the slug (``workspace_routing.claim_inbox``, a routing row in
+# voc-aggregates, as a room vote's: never one another workspace holds, never a reserved local part), turning it off
+# releases it. The email intake worker routes by that claim (E2).
+
+#: The routes that act in the request's workspace once the seam resolves it (pinned by
+#: api/test/test_email_inbox_workspace.py against the app's routes).
+INBOX_ROUTES: Final = frozenset({
+    ('GET', '/settings/email-inbox'), ('PUT', '/settings/email-inbox'),
+    ('POST', '/settings/email-inbox/feedback-type-dimension'),
+})
+
+
+def _inbox_scope(event: dict) -> ProjectScope:
+    """The scope an email-inbox route acts in (the projects seam's, its role read fresh: a warm context filled by
+    another route's entry is never this route's; the one 404 for a workspace the caller may not enter). Only a route
+    of ``INBOX_ROUTES`` may take it."""
+    _require_listed(INBOX_ROUTES, 'email inbox')
+    return project_scope(event, fresh=True)
+
+
+def _inbox_pii(table: Any, scope: WorkspaceScope | None) -> tuple[dict, bool]:
+    """The email source's PII policy in ``scope`` (its stored profile, else the built-in redact or the scope's stricter
+    default), and whether a profile is stored."""
+    settings = load_source_settings(table, scope)
+    stored = next((p for p in settings.profiles if p['id'] == inbox.EMAIL_INTAKE_SOURCE), None)
+    # Without a profile: its built-in redact, or the default when stricter (shared/source_profiles.py).
+    return (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE, default_pii=settings.default_pii))['pii'], stored is not None
+
+
+def _inbox_view(scope: ProjectScope = DEPLOYMENT) -> dict:
     table = _configured_table()
-    caps_row = _settings_row(inbox.CONFIG_KEY)
     day = inbox.today()
-    profiles = load_source_profiles(table)
-    stored = next((p for p in profiles if p['id'] == inbox.EMAIL_INTAKE_SOURCE), None)
+    if scope.workspace is None:
+        caps_row = _settings_row(inbox.CONFIG_KEY)
+        stats_row = _settings_row(inbox.stats_key(day))
+        addresses = inbox.inbox_addresses(INBOUND_EMAIL_DOMAIN)
+        extra: dict[str, Any] = {'rule_set': INBOUND_EMAIL_RULE_SET or None,
+                                 'rule_set_needs_activation': bool(INBOUND_EMAIL_DOMAIN) and INBOUND_EMAIL_RULE_SET_OWNED}
+    else:
+        ws = scope.workspace.ws
+        caps_row = _settings_row(inbox.workspace_config_key(ws))
+        stats_row = _settings_row(inbox.workspace_stats_key(ws, day))
+        slug = scope.context.slug if scope.context else ''
+        address = inbox.workspace_address(slug, INBOUND_EMAIL_DOMAIN)
+        on = _address_on(table, caps_row, slug, ws)
+        addresses = [address] if on and address else []
+        # (the receiving rule set is the deployment's: a workspace's admins never see or activate it)
+        extra = {'address': address, 'address_enabled': on, 'rule_set': None, 'rule_set_needs_activation': False}
+    pii, configured = _inbox_pii(table, scope.workspace)
     return {
         'enabled': bool(INBOUND_EMAIL_DOMAIN),
         'domain': INBOUND_EMAIL_DOMAIN or None,
-        'addresses': inbox.inbox_addresses(INBOUND_EMAIL_DOMAIN),
-        'rule_set': INBOUND_EMAIL_RULE_SET or None,
-        'rule_set_needs_activation': bool(INBOUND_EMAIL_DOMAIN) and INBOUND_EMAIL_RULE_SET_OWNED,
+        'addresses': addresses,
+        **extra,
         'caps': inbox.caps_from_row(caps_row),
         'defaults': dict(inbox.DEFAULT_CAPS),
-        'today': inbox.stats_view(day, _settings_row(inbox.stats_key(day))),
-        'pii': (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE))['pii'],
-        'profile_configured': stored is not None,
+        'today': inbox.stats_view(day, stats_row),
+        'pii': pii,
+        'profile_configured': configured,
         # Built in since 5.45 (shared.feedback_types): always present.
         'feedback_type_dimension': True,
         'updated_at': caps_row.get('updated_at'),
     }
 
 
+def _address_on(table: Any, caps_row: dict, slug: str, ws: str) -> bool:
+    """A workspace's address is on only when its row says so and the claim names it: both, as the worker routes (E2),
+    the page shows and a save that leaves ``address_enabled`` out keeps; off while the inbox is not deployed (no
+    address to answer, and a caps-only save then never asks for one: E1's commit review)."""
+    return (bool(INBOUND_EMAIL_DOMAIN) and caps_row.get(inbox.ADDRESS_ENABLED) is True and bool(slug)
+            and claimed_by(table, slug) == ws)
+
+
+def _wanted_address(body: dict, current: bool) -> bool:
+    """``address_enabled`` as asked (``current`` when left out); a 400 for anything but a boolean."""
+    wanted = body.get(inbox.ADDRESS_ENABLED, current)
+    if not isinstance(wanted, bool):
+        raise ValidationError(f'{inbox.ADDRESS_ENABLED} must be true or false')
+    return wanted
+
+
+def _address_slug(scope: ProjectScope) -> tuple[WorkspaceScope, str]:
+    """The workspace and its slug (from its ``META``, as the request resolved it): a 500 when either is missing."""
+    slug = scope.context.slug if scope.context else ''
+    if scope.workspace is None or not slug:
+        raise ServiceError("The workspace's address cannot be read")
+    return scope.workspace, slug
+
+
+def _claim_address(scope: ProjectScope) -> tuple[WorkspaceScope, str, bool]:
+    """Claim ``scope``'s address before its row says it is on (and whether this call wrote the claim): a 409
+    ``inbox_not_deployed``, ``inbox_address_reserved`` or ``inbox_address_taken`` before anything is written."""
+    workspace, slug = _address_slug(scope)
+    if not INBOUND_EMAIL_DOMAIN:
+        raise ConflictError('The email inbox is not deployed here, so no address can be turned on.',
+                            code='inbox_not_deployed')
+    address = inbox.workspace_address(slug, INBOUND_EMAIL_DOMAIN)
+    if inbox.is_reserved_local_part(slug):
+        # (a slug never changes, so the admins cannot fix it themselves: they are told who can)
+        raise ConflictError(f'{address} is reserved for the platform, so this workspace\'s inbox cannot use it: a '
+                            'workspace\'s address is its slug, which never changes.', code='inbox_address_reserved')
+    claimed = claim_inbox(_configured_table(), slug, workspace)
+    if claimed is None:
+        raise ConflictError(f'{address} is already in use.', code='inbox_address_taken')
+    return workspace, slug, claimed == CLAIMED
+
+
 @app.get("/settings/email-inbox")
 @tracer.capture_method
 def get_email_inbox_route():
-    """The inbox: deployed or not, its addresses, caps, today's counters (admin)."""
-    require_admin(app.current_event.raw_event)
-    return _inbox_view()
+    """The inbox: deployed or not, its addresses, caps, today's counters (admin: in a workspace, its admins, its
+    own)."""
+    event = app.current_event.raw_event
+    scope = _inbox_scope(event)
+    require_settings_admin(event, scope.context)
+    return _inbox_view(scope)
 
 
 @app.put("/settings/email-inbox")
 @tracer.capture_method
 def put_email_inbox_route():
-    """Set the caps ``{daily_cap, sender_daily_cap, daily_model_calls}`` (admin)."""
+    """Set the caps ``{daily_cap, sender_daily_cap, daily_model_calls}`` (admin); in a workspace, its admins, its own
+    caps, and ``address_enabled`` turns its address on or off."""
     event = app.current_event.raw_event
-    require_admin(event)
+    scope = _inbox_scope(event)
+    require_settings_admin(event, scope.context)
+    body = json_object_body(app)
     try:
-        caps = inbox.validate_caps(json_object_body(app))
+        caps = inbox.validate_caps(body)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    _configured_table().put_item(Item={
-        **inbox.CONFIG_KEY, **caps, 'updated_at': now_iso(), 'updated_by': _caller_label(event),
-    })
+    by = _caller_label(event)
+    if scope.workspace is None:
+        _configured_table().put_item(Item={**inbox.CONFIG_KEY, **caps, 'updated_at': now_iso(), 'updated_by': by})
+    else:
+        _save_workspace_inbox(scope, body, caps, by)
     logger.info('Email inbox caps saved', extra=caps)
-    return {'success': True, **_inbox_view()}
+    return {'success': True, **_inbox_view(scope)}
+
+
+def _save_workspace_inbox(scope: ProjectScope, body: dict, caps: dict, by: str) -> None:
+    """A workspace's caps and address, the claim kept in step with the row: turning it on claims first and releases
+    the claim it wrote again when the row cannot be written; with it off the row is written, then any claim of this
+    workspace's is released, every time (a claim left by a failed write or a concurrent save goes with the next save
+    that leaves it off)."""
+    ws = scope.workspace.ws if scope.workspace else ''
+    key = inbox.workspace_config_key(ws)
+    slug = scope.context.slug if scope.context else ''
+    # (left out, it stays as the page shows it: a row saying on without its claim is off, never claimed again)
+    wanted = _wanted_address(body, inbox.ADDRESS_ENABLED not in body
+                             and _address_on(_configured_table(), _settings_row(key), slug, ws))
+    item = {**key, **caps, inbox.ADDRESS_ENABLED: wanted, 'updated_at': now_iso(), 'updated_by': by}
+    if not wanted:
+        _configured_table().put_item(Item=item)
+        if scope.context and scope.context.slug and scope.workspace:
+            release_inbox(_configured_table(), scope.context.slug, scope.workspace)
+        return
+    workspace, slug, created = _claim_address(scope)
+    try:
+        _configured_table().put_item(Item=item)
+    except Exception:
+        # (only a claim this save wrote: an address already on keeps its claim when a caps save fails)
+        if created:
+            release_inbox(_configured_table(), slug, workspace)
+        raise
 
 
 @app.post("/settings/email-inbox/feedback-type-dimension")
 @tracer.capture_method
 def create_feedback_type_dimension_route():
-    """Kept for older SPAs: ``feedback_type`` is built in since 5.45, so nothing is ever created (admin)."""
-    require_admin(app.current_event.raw_event)
-    return {'success': True, 'created': False, 'dimensions': _stored_dimensions_or_500()}
+    """Kept for older SPAs: ``feedback_type`` is built in since 5.45, so nothing is ever created (admin: in a
+    workspace, its admins, its own dimensions)."""
+    event = app.current_event.raw_event
+    scope = _inbox_scope(event)
+    require_settings_admin(event, scope.context)
+    return {'success': True, 'created': False, 'dimensions': _stored_dimensions_or_500(scope.workspace)}
 
 
 MAX_ERASURE_VALUE_CHARS = 1_000
 MAX_LISTED_ERASURE_JOBS = 20
 ERASURE_VIEW_FIELDS = (
     'job_id', 'status', 'field', 'source', 'value_hash', 'legal_basis', 'deleted_items', 'deleted_objects',
+    # 7.538.00: the erasure the job runs (its own id, or the failed job's a restart continues).
+    'erasure_id',
     'started_by', 'created_at', 'finished_at', 'error', 'phase', 'progress_at',
+    # 7.332.00: a running job waiting for the migration lock (`migration_lock`, on the row since 7.316.00:
+    # jobs/retention/runs.py `note_waiting`).
+    'waiting_for',
+    # The one workspace a job erases in (shared/erasure_scope.py), on its row only when it names one.
+    'workspace_id',
+    # 7.48.00 (3g-d): whether the deployment's erasure by email without a source walked the deployment's own projects,
+    # and how it found their rows (`registry` or `scan`; jobs/retention/runs.py `deployment_fields`), on its row only.
+    'deployment_projects_walked', 'deployment_rows_found',
+    # 7.98.00 (3g-pin): whether that walk began under 7.98.00 and so reached every prototype pin (`pins_walked`).
+    'pins_walked',
+    # 7.72.00 (3g2): whether an erasure by email without a source (the deployment's or a workspace's own) looked the
+    # address up in voc-participants and erased whom it found (jobs/retention/runs.py `participant_fields`); the people
+    # it erased are the optional counter `participants_erased`; `participants_complete`: walked, nobody refused
+    # (`participants_not_erased` 0), no guard's index row left holding the address (`participant_index_rows_kept` 0)
+    # and, since 7.72.03, no malformed guard, index or saved row skipped (`participant_guards_malformed` 0), the field
+    # the rerun rule reads.
+    'participants_walked', 'participants_complete',
+    # 7.84.00 (3g3-b, with the engineering agents): whether the deployment's erasure by email without a source walked
+    # the engineering agents' memory (jobs/retention/runs.py `agent_memory_fields`) and left no account holding the
+    # address unverified (`agent_memory_accounts_not_erased` 0): `agent_memory_complete`, the field its rerun rule reads.
+    'agent_memory_walked', 'agent_memory_complete',
+    # 7.170.00: whether an erasure by email without a source (the deployment's or a workspace's own) walked the
+    # prioritization boards' ballots (jobs/retention/runs.py `board_ballots_fields`) and left no account holding the
+    # address unverified (`board_ballots_accounts_not_erased` 0): `board_ballots_complete`, the field its rerun rule reads.
+    'board_ballots_walked', 'board_ballots_complete',
+    # 7.526.00: whether that walk's engineering runs part ended with no run under way naming the person
+    # (`engineering_runs_under_way` 0): `engineering_runs_complete`, the field its own rerun rule reads.
+    'engineering_runs_complete',
+    # 7.93.00 (3g-d2): the run's review registries check (`complete`, `not_backfilled`, `incomplete`), and whether it
+    # owed its deployment lineage marks (with why, and what happens next) or replayed what an earlier run owed
+    # (jobs/retention/registries.py `fields`).
+    'review_registries', 'lineage_owed', 'incomplete_reason', 'lineage_owed_replayed',
+    # 7.97.00 (3g-ui): why, as a code the web app translates, and the run's mode (shared/lineage_owed.py; a row
+    # written before 7.97.00 gets its code from `_owed_code`).
+    'lineage_owed_reason', 'lineage_owed_mode',
 )
+# The erasure routes' workspace (shared/erasure_scope.py): read afresh per request, members only (no platform-admin
+# entry, so nothing is written to voc-workspaces).
+_erasure_workspace = RequestWorkspace(confirm_platform_admin=no_platform_admin_entry)
+
+
+def _count(value: Any) -> int:
+    """A counter of a job row as the view shows it: a whole number 0 or more, anything else 0 (a row in another shape
+    never fails the list). A bool is no count, though Python makes it an int."""
+    if isinstance(value, bool):
+        return 0
+    try:
+        number = int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return max(number, 0)
+
+
+def _owed_code(item: Mapping[str, Any]) -> str | None:
+    """An owing row's code: the one it holds when it is known, else (a row written by 7.93.00 or 7.94.00) derived from
+    its words and its registries check as the worker derives it, so an owe that could not be recorded reads
+    ``owe_failed``; None for a row that owes nothing."""
+    if item.get('lineage_owed') is not True:
+        return None
+    held = item.get(lineage_owed.OWED_REASON)
+    if held in lineage_owed.OWED_CODES:
+        return str(held)
+    return lineage_owed.owed_code(item.get('incomplete_reason'), item.get('review_registries'))
 
 
 SOURCE_SCOPED_ERASURE_FIELDS: Final = frozenset({'source_id', 'csv_row_id'})
@@ -1883,17 +3003,17 @@ class ErasureRequest:
     legal_basis: str
 
 
-def _erasure_request(body: dict) -> ErasureRequest:
+def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureRequest:
     """The request from a POST body, or 400. ``legal_basis`` is required (shared/legal_basis.py)."""
     try:
         legal_basis = required_legal_basis(body.get('legal_basis'))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    field, value, source = _erasure_target(body)
+    field, value, source = _erasure_target(body, context)
     return ErasureRequest(field, value, source, legal_basis)
 
 
-def _erasure_target(body: dict) -> tuple[str, str, str | None]:
+def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, str, str | None]:
     """``(field, value, source)`` from a POST body, or 400."""
     field = body.get('field')
     if field not in ERASE_FIELDS:
@@ -1909,32 +3029,67 @@ def _erasure_target(body: dict) -> tuple[str, str, str | None]:
     if field in SOURCE_SCOPED_ERASURE_FIELDS and not source:
         raise ValidationError(f'source is required when field is {field}')
     if field == SOURCE_FIELD:
-        source_value, source_id = _whole_source_request(body, value.strip(), source)
+        source_value, source_id = _whole_source_request(body, value.strip(), source, context)
         return field, source_value, source_id
     return field, value.strip(), source
 
 
-def _erasable_sources() -> list[str]:
-    """The source ids a whole-source erasure may name (shared/source_erasure.py)."""
+def _profile_ids(scope: WorkspaceScope | None) -> list[str]:
+    """The ids of ``scope``'s stored source profiles (the deployment's for none); invalid stored profiles list none."""
     try:
-        profile_ids = [profile['id'] for profile in load_source_profiles(_configured_table())]
+        return [profile['id'] for profile in load_source_profiles(_configured_table(), scope)]
     except ValueError:
         logger.warning('Stored source profiles are invalid; listing counted sources only')
-        profile_ids = []
-    return known_sources(_configured_table(), profile_ids)
+        return []
 
 
-def _whole_source_request(body: dict, value: str, source: str | None) -> tuple[str, str]:
-    """``(value, source)`` of a whole-source erasure: confirmed, known, and not already being erased."""
+def _erasable_sources(context: WorkspaceContext | None = None) -> list[str]:
+    """The source ids a whole-source erasure may name (shared/source_erasure.py): the deployment's, or, inside a
+    workspace (default's since 7.475.00, any other's since 7.615.00), its own profiles and counted sources."""
+    scope = scope_of(context) if context is not None else None
+    return known_sources(_configured_table(), _profile_ids(scope), scope)
+
+
+def _listed_profile_ids(scope: WorkspaceScope | None) -> list[str] | None:
+    """``scope``'s profile ids for ``GET /settings/erasure``'s two lists, read once (7.613.00's review); ``None`` when
+    the read fails, logged by the error's type, never its message (which can quote a key)."""
+    try:
+        return _profile_ids(scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Source profiles not read', extra={'error_type': type(error).__name__})
+        return None
+
+
+def _listed_person_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str]:
+    """``GET /settings/erasure``'s ``person_sources`` (7.613.00): the scope's profiles (``profile_ids``, read once by
+    the route) and counted sources, in every workspace. A failed store read lists less and never fails the route, whose
+    jobs (waiting and failed ones included) still answer: unread profiles list none, a failed read of the counted
+    sources lists the profiles' ids, logged by the error's type."""
+    if profile_ids is None:
+        return []
+    try:
+        return known_sources(_configured_table(), profile_ids, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Counted sources not read; listing the source profiles only',
+                       extra={'error_type': type(error).__name__})
+        return sorted(set(profile_ids))
+
+
+def _whole_source_request(body: dict, value: str, source: str | None,
+                          context: WorkspaceContext | None) -> tuple[str, str]:
+    """``(value, source)`` of a whole-source erasure: confirmed, known where it is asked (the deployment's sources,
+    or a workspace's own: default's since 7.475.00, any other's since 7.615.00), and, deployment-wide, not already
+    being erased (a workspace's own job takes its one-live-erasure lock instead: shared/erasure_scope.py
+    ``put_job_row``)."""
     if not SOURCE_ID_RE.match(value):
         raise ValidationError('value must be a source id when field is source')
     if source is not None and source != value:
         raise ValidationError('source must equal value when field is source')
     if body.get('confirm') != value:
         raise ValidationError('confirm must repeat the source id')
-    if value not in _erasable_sources():
+    if value not in _erasable_sources(context):
         raise ValidationError('Unknown source')
-    if blocking_job(_configured_table(), value, datetime.now(UTC)) is not None:
+    if context is None and blocking_job(_configured_table(), value, datetime.now(UTC)) is not None:
         raise ConflictError('An erasure of this source is already running')
     return value, value
 
@@ -1943,24 +3098,83 @@ def erasure_job_view(item: dict) -> dict:
     """The API's erasure ``Job`` (no keys; the erased value is never stored, only its hash)."""
     view = {field: item.get(field) for field in ERASURE_VIEW_FIELDS if item.get(field) is not None}
     for counter in ERASURE_JOB_COUNTERS:
-        view[counter] = int(item.get(counter) or 0)
-    review = item.get('files_needing_review')
-    if isinstance(review, dict):
-        # Whole-file uploads that hold erased rows AND others (keys only, never content).
-        view['files_needing_review'] = {
-            'count': int(review.get('count') or 0),
-            'keys': [str(key) for key in review.get('keys') or []],
-        }
+        view[counter] = _count(item.get(counter))
+    # An erasure by email's de-identified board rows and workspace membership rows, and how many of the deleted items
+    # were a workspace's (shared/retention.py): on the job row only once above 0, so shown only then.
+    for counter in ERASURE_OPTIONAL_COUNTERS:
+        if counted := _count(item.get(counter)):
+            view[counter] = counted
+    # The keys the job kept for review (whole-file uploads that hold erased rows AND others, an import's originals
+    # folders, the product documents that hold the address) and, since 7.97.00 (3g-ui), those it could not judge:
+    # keys only, never content, each list with its `more` (the job keeps at most 200 keys a list, no count past them).
+    # (7.582.00's landing review) And the live child runs that held a reached engineering run: run ids only.
+    for name in ('files_needing_review', 'files_not_checked', 'engineering_runs_holding'):
+        listed = item.get(name)
+        if isinstance(listed, dict):
+            keys = listed.get('keys')
+            view[name] = {
+                'count': _count(listed.get('count')),
+                # A list of strings only, as the web app reads it (a key in another shape is dropped, never split).
+                'keys': [key for key in keys if isinstance(key, str)] if isinstance(keys, list) else [],
+                'more': listed.get('more') is True,
+            }
+    code = _owed_code(item)
+    if code is not None:
+        view[lineage_owed.OWED_REASON] = code
     return view
 
 
-def _new_erasure_job(request: ErasureRequest, event: dict) -> dict:
+def _restart_source(field: object, source: object) -> str | None:
+    """(7.548.00) The source as a restart's lookup reads it: none, or the one named; an erasure that reaches the
+    boards (shared/feature_requests_raw.py ``erasure_reaches_boards``, the worker's rule too) reads as unlimited, since
+    any such erasure re-keys the boards' +1s and so must share their secret."""
+    named = source if isinstance(source, str) and source else None
+    return None if erasure_reaches_boards(field, named) else named
+
+
+def _restart_hash(field: str, value: str) -> str:
+    """(7.550.00) The value's hash as a restart's lookup compares it: an email's lower-cased, the spelling the erasure
+    matches beside the value as typed (shared/retention.py ``erase_filter``: ``strip().lower()``; never ``casefold``,
+    which would make one erasure of addresses ``lower`` keeps apart, ß and ss among them); any other value's as typed."""
+    return sha256_hex(value.lower() if field == 'email' else value)
+
+
+def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
+    """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
+    job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
+    ``listed_jobs``)."""
+    lowered = _restart_hash(request.field, request.value)
+    # A row from before 7.550.00 has no restart_hash: its value_hash, of the value as typed then, matches this value as
+    # typed now, or lower-cased.
+    hashes = {lowered, sha256_hex(request.value)}
+    source = _restart_source(request.field, request.source)
+    for job in listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS):
+        restart_hash = job.get('restart_hash')
+        same_value = restart_hash == lowered if restart_hash is not None else job.get('value_hash') in hashes
+        if not same_value or (job.get('field'), _restart_source(job.get('field'), job.get('source'))) != (
+                request.field, source):
+            continue
+        if job.get('status') != 'failed':
+            return None
+        carried = job.get('erasure_id') or job.get('job_id')
+        return carried if isinstance(carried, str) and ERASURE_ID_RE.match(carried) else None
+    return None
+
+
+def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceContext | None) -> dict:
     now = datetime.now(UTC)
     job_id = f'{ERASURE_JOB_PREFIX}{int(now.timestamp() * 1000):012x}'
+    value_hash = sha256_hex(request.value)
     item = {
         'pk': ERASURE_JOB_PK, 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': request.field,
-        'value_hash': sha256_hex(request.value), 'legal_basis': request.legal_basis, 'deleted_items': 0,
+        'value_hash': value_hash, 'legal_basis': request.legal_basis, 'deleted_items': 0,
         'deleted_objects': 0, 'started_by': _caller_label(event), 'created_at': now.isoformat(),
+        # 7.538.00: the erasure this job runs, kept by a restart (``_continued_erasure``), else this job's own id.
+        'erasure_id': _continued_erasure(request, context) or job_id,
+        # 7.550.00: the value's hash as a restart's lookup compares it (an email's lower-cased); never in the view or an export.
+        'restart_hash': _restart_hash(request.field, request.value),
     }
     # Who to tell when the job ends (shared/job_notices.py); never in the job view (ERASURE_VIEW_FIELDS).
     starter_sub = get_caller_subject(event)
@@ -1968,14 +3182,18 @@ def _new_erasure_job(request: ErasureRequest, event: dict) -> dict:
         item['started_by_sub'] = starter_sub
     if request.source:
         item['source'] = request.source
-    if request.field == SOURCE_FIELD:
-        # Closes the race the live-job check leaves open (shared/source_erasure.py).
+    # The workspace the job erases in: the request's resolved membership only, never the body (shared/erasure_scope.py).
+    item = scoped_job_row(item, context, _configured_table())
+    if request.field == SOURCE_FIELD and context is None:
+        # Closes the race the live-job check leaves open (shared/source_erasure.py). A workspace's own job holds its
+        # one-live-erasure lock instead (``put_job_row``).
         try:
             acquire_source_lock(_configured_table(), request.value, job_id, now)
         except SourceLocked as exc:
             raise ConflictError('An erasure of this source is already running') from exc
     try:
-        _configured_table().put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
+        # In a workspace: its own job partition and its one-live-erasure lock (409, shared/erasure_scope.py).
+        put_job_row(_configured_table(), item, context, now)
     except ClientError as exc:
         _release_erasure_lock(item)
         if _error_code(exc) == 'ConditionalCheckFailedException':
@@ -1990,12 +3208,46 @@ def _release_erasure_lock(job: dict) -> None:
     Best effort on an error path: a failed release must not hide the original
     error, and an unreleased lock goes stale after ``STALE_AFTER`` anyway.
     """
-    if job.get('field') != SOURCE_FIELD:
+    if job.get('field') != SOURCE_FIELD or job.get(WORKSPACE_FIELD):
         return
     try:
         release_source_lock(_configured_table(), str(job.get('source')), job['job_id'], datetime.now(UTC))
     except ClientError as exc:
         logger.warning('Could not release the source erasure lock', extra={'error_type': type(exc).__name__})
+
+
+#: The answer to a deployment erasure by a field that stays the deployment's, after the move (the route split,
+#: 7.566.00): the retention worker would fail it (jobs/retention/handler.py ``DeploymentMoved``), so it is refused here.
+#: Started again from default it is a new erasure, with its own id (train 47's restart lookup, 7.548.00 and 7.550.00,
+#: finds none of the deployment's there); one started here before keeps its record (slice B, 7.567.00, says so).
+ERASURE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: start an erasure by author, '
+                                "source id or row from the default workspace (it reaches the deployment's originals "
+                                'too; it is a new erasure with its own id, and one started here before keeps its '
+                                'record); an erasure by email still runs here.')
+#: A whole source's (``SOURCE_FIELD``): it no longer runs from the deployment, and is started from default, where it
+#: reaches default's own keys only (TENETS D5, 7.475.00; the deployment's originals stay until the cleanup, as the
+#: worker's ``DeploymentMoved`` says, jobs/retention/handler.py, and the sentence says so: the person knows the
+#: erasure is not complete before the cleanup, M4's, which an operator runs and reviews after the move's 30 days,
+#: never automatically: the sentence names who). Worded in slice B (7.567.00).
+WHOLE_SOURCE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: erase a whole source from '
+                                     "the default workspace, where it reaches the default workspace's own data only; "
+                                     "an erasure by email still runs here. The deployment's original copies of that "
+                                     "source's data stay until the move's cleanup, which your deployment's operator "
+                                     "runs after the move's 30 days, so the erasure is not complete until then.")
+
+
+def _refuse_a_deployment_erasure_past_the_move(field: object) -> None:
+    """Refuse (409 ``moved_into_default``) a deployment erasure by a field other than ``email`` once the deployment has
+    moved, and answer the retryable 503 while that cannot be told: only an erasure by email reaches every workspace
+    (shared/retention.py ``reaches_workspaces``); any other would fail in the worker. Nothing read for email."""
+    if not isinstance(field, str) or reaches_workspaces(field):
+        return
+    moved = deployment_freeze.deployment_moved(reason='write')
+    if moved is None:
+        raise deployment_freeze.DeploymentMoving
+    if moved:
+        message = WHOLE_SOURCE_PAST_THE_MOVE if field == SOURCE_FIELD else ERASURE_PAST_THE_MOVE
+        raise ConflictError(message, code=deployment_freeze.MOVED_INTO_DEFAULT_CODE)
 
 
 @app.post("/settings/erasure")
@@ -2009,24 +3261,27 @@ def start_erasure_route():
     The retention worker (``RETENTION_FUNCTION``) does the deleting; the value
     travels in its async event only — the job row keeps a SHA-256 of it, and
     nothing here logs it.
+
+    With ``X-Workspace-Id`` (shared/erasure_scope.py): the workspace's member admins, by author, source_id,
+    csv_row_id or email, and by one of its own whole sources too (default's since 7.475.00, any other's since
+    7.615.00; not in a workspace that only holds the ``default`` slug); the job erases that workspace's items only.
+    Without it the deployment's admins, as before.
     """
     event = app.current_event.raw_event
-    require_admin(event)
+    context = require_erasure_admin(_erasure_workspace, event, write=True)
     if not RETENTION_FUNCTION:
         raise ConfigurationError('Retention worker not configured')
-    request = _erasure_request(json_object_body(app))
-    job = _new_erasure_job(request, event)
+    body = json_object_body(app)
+    refuse_field_in_workspace(body.get('field'), context, _configured_table())
+    if context is None:
+        _refuse_a_deployment_erasure_past_the_move(body.get('field'))
+    request = _erasure_request(body, context)
+    job = _new_erasure_job(request, event, context)
     try:
-        invoke_lambda_async(RETENTION_FUNCTION, {'mode': 'erase', 'job_id': job['job_id'], 'value': request.value})
+        invoke_lambda_async(RETENTION_FUNCTION, job_event(job['job_id'], request.value, context))
     except Exception as e:
         logger.warning('Failed to start the erasure worker', extra={'error_type': type(e).__name__})
-        _configured_table().update_item(
-            Key={'pk': ERASURE_JOB_PK, 'sk': job['job_id']},
-            UpdateExpression='SET #s = :failed, finished_at = :now, #e = :error',
-            ExpressionAttributeNames={'#s': 'status', '#e': 'error'},
-            ExpressionAttributeValues={':failed': 'failed', ':now': now_iso(),
-                                       ':error': 'Could not start the erasure worker'},
-        )
+        fail_unstarted_job(_configured_table(), job, context, datetime.now(UTC))
         _release_erasure_lock(job)
         raise ServiceError('Failed to start the erasure job') from e
     logger.info('Erasure job started', extra={'job_id': job['job_id'], 'field': request.field})
@@ -2040,14 +3295,39 @@ def start_erasure_route():
 @app.get("/settings/erasure")
 @tracer.capture_method
 def list_erasure_route():
-    """The newest erasure jobs (admin), at most 20, and the sources a whole-source erasure may name."""
-    require_admin(app.current_event.raw_event)
-    response = _configured_table().query(
-        KeyConditionExpression=Key('pk').eq(ERASURE_JOB_PK) & Key('sk').begins_with(ERASURE_JOB_PREFIX),
-        ScanIndexForward=False,
-        Limit=MAX_LISTED_ERASURE_JOBS,
-    )
-    return {'jobs': [erasure_job_view(item) for item in response.get('Items', [])], 'sources': _erasable_sources()}
+    """The newest erasure jobs (admin), at most 20, the sources a whole-source erasure may name, and the sources a
+    person's erasure by source id or CSV row id may name.
+
+    With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and its own sources (default's
+    since 7.475.00, any other's since 7.615.00; none in one that only holds the ``default`` slug); without it the
+    deployment's admins see the jobs that name no workspace. ``person_sources`` (7.613.00) are the caller's
+    scope's own, in every workspace: its profiles and its counted sources (``known_sources``, its own
+    ``WS#{ws}#source`` partition of the metric-type index, under its warm-container memo), so a person's erasure
+    within a source with no profile can be started; a
+    failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` stays strict where a
+    whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
+    the panel says so; the jobs and ``person_sources`` still answer."""
+    context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
+    jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
+    scope = scope_of(context) if context is not None else None
+    profile_ids = _listed_profile_ids(scope)
+    return {'jobs': [erasure_job_view(item) for item in jobs],
+            'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
+            'person_sources': _listed_person_sources(scope, profile_ids)}
+
+
+def _whole_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str] | None:
+    """``GET /settings/erasure``'s ``sources`` where a whole source may be erased (7.613.00's review): the strict list
+    (``known_sources`` over the profiles the route read once), or ``None`` when either read fails, the counted read
+    logged by the error's type; never a list shortened by a failed read (default, with no profile once moved, would
+    answer none and its panel would say "no sources")."""
+    if profile_ids is None:
+        return None
+    try:
+        return known_sources(_configured_table(), profile_ids, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Whole-source erasure sources not read', extra={'error_type': type(error).__name__})
+        return None
 
 
 @api_handler
@@ -2056,6 +3336,8 @@ def lambda_handler(event: dict, context: Any) -> dict:
         return assist_jobs.run(event, ASSIST_WORK)
     if is_action_event(event, model_capacity.REFRESH_ACTION):
         return model_capacity.run_refresh_event()
+    if is_action_event(event, model_check.CHECK_ACTION):
+        return model_check.run_check_event(event, _configured_table())
     if is_action_event(event, image_model_quota.REFRESH_ACTION):
         return image_model_quota.run_refresh_event(event)
     if is_action_event(event, DESIGN_REFRESH_ACTION):

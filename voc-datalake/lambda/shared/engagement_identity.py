@@ -22,9 +22,11 @@ from shared.engagement_common import normalize_email
 from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundError
 from shared.project_access import LEVEL_VIEW, claim_text, claims_from_event
 from shared.project_gate import PROJECT_NOT_FOUND, caller_from_event, read_gate_meta, require_project_level
-from shared.project_writes import is_project_tombstone
+from shared.project_keys import PROJECT_GATE_STORE, require_deployment
+from shared.project_writes import deployment_project_live
 from shared.row_ids import OPAQUE_ID_RE
 from shared.tables import get_projects_table
+from shared.ws_repo import WorkspaceScope
 
 POOL_APP: Final = 'app'
 POOL_BOARD: Final = 'board'
@@ -104,26 +106,41 @@ def verified_email(event: Mapping[str, Any]) -> str:
     return email
 
 
+def require_project_access(event: Mapping[str, Any], project_id: object, level: str, *,
+                           workspace: WorkspaceScope | None) -> str:
+    """The project id when the app caller has ``level`` on it (404 without view, 403 without the level).
 
-
-def require_project_access(event: Mapping[str, Any], project_id: object, level: str) -> str:
-    """The project id when the app caller has ``level`` on it (404 without view, 403 without the level)."""
+    The participants' project gate is the deployment's: a ``workspace`` is refused (``NotPerWorkspaceError``, a 500),
+    never decided from the deployment's project instead. The access gate itself decides a workspace's project from
+    its membership since 7.101.00 (shared/project_gate.py), which these routes do not resolve yet (3h)."""
+    require_deployment(workspace, PROJECT_GATE_STORE)
     if not isinstance(project_id, str) or not OPAQUE_ID_RE.match(project_id):
         raise NotFoundError(PROJECT_NOT_FOUND)
     table = get_projects_table()
     if table is None:
         raise ConfigurationError('PROJECTS_TABLE not configured')
-    # Read even for an admin (the gate skips the read for them): a missing project is never linked.
-    meta = read_gate_meta(table, project_id)
-    if meta is None or is_project_tombstone(meta):
-        raise NotFoundError(PROJECT_NOT_FOUND)
-    require_project_level(lambda: meta, caller_from_event(event), level)
+    # The gate reads META for every caller, an admin included (since 7.198.00): a missing or deleted project is never
+    # linked.
+    require_project_level(lambda: read_gate_meta(table, project_id, workspace=workspace), caller_from_event(event),
+                          level, workspace=workspace, membership=None)
     return project_id
 
 
-def can_view_project(event: Mapping[str, Any], project_id: str) -> bool:
+def deployment_project_stands(project_id: str) -> bool:
+    """Whether the deployment's project still stands, read again before a link POST's intake (7.564.00) and after a
+    link's puts (shared/participants_lists.py ``link_while_live``, 7.558.00): its ``META`` strongly consistent, a
+    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``deployment_project_live``)."""
+    table = get_projects_table()
+    if table is None:
+        raise ConfigurationError('PROJECTS_TABLE not configured')
+    return deployment_project_live(table, project_id, what='the project')
+
+
+def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether the app caller may view the project (a workspace is refused, as ``require_project_access`` refuses
+    it: never answered False)."""
     try:
-        require_project_access(event, project_id, LEVEL_VIEW)
+        require_project_access(event, project_id, LEVEL_VIEW, workspace=workspace)
     except (NotFoundError, AuthorizationError):
         return False
     return True

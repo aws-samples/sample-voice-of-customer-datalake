@@ -28,7 +28,8 @@ ENV = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'OPS_AL
 def _mcp_alarms(env: dict[str, str]) -> dict[str, dict]:
     targets = ops_alerts.load_targets(env)
     assert targets is not None
-    return {d['AlarmName'].removeprefix(f'{PREFIX}-'): d for d in ops_alerts.alarm_definitions(targets)}
+    return {d['AlarmName'].removeprefix(f'{PREFIX}-'): d for d in ops_alerts.alarm_definitions(targets)
+            if d['AlarmName'].startswith(f'{PREFIX}-mcp-')}  # (the endpoint's own; every deployment has others)
 
 
 class TestAlarmDefinitions:
@@ -58,7 +59,7 @@ class TestAlarmDefinitions:
     def test_each_mcp_alarm_bills_one_metric(self):
         targets = ops_alerts.load_targets(ENV)
         assert targets is not None
-        assert ops_alerts.billed_metric_count(ops_alerts.alarm_definitions(targets)) == 4
+        assert ops_alerts.billed_metric_count(list(_mcp_alarms(ENV).values())) == 4
 
     def test_every_watched_metric_is_emitted_by_the_handler(self):
         emitted = {h.AUTH_DENIED_METRIC, 'RateLimited', *(f'ToolCall_{o}' for o in gt.OUTCOMES)}

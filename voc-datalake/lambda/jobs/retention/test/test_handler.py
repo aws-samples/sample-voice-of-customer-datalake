@@ -3,8 +3,9 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, days_ago, save_source_profiles
+from jobs.retention.test.conftest import BUCKET, days_ago
 from shared.digests import sha256_hex
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_0123456789ab'
 
@@ -30,12 +31,18 @@ def _versions(aws, key: str) -> int:
     return len(page.get('Versions', [])) + len(page.get('DeleteMarkers', []))
 
 
+def _profiles(aws, *profiles: dict) -> None:
+    """The profiles, and their windows in the platform's row, which the run reads (7.133.00)."""
+    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': list(profiles)})
+    put_moved_windows(aws['aggregates'], list(profiles))
+
+
 def _audit(aws) -> list[dict]:
     return aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#retention'))['Items']
 
 
 def test_retention_deletes_only_old_items_of_retained_sources_and_every_raw_version(aws, worker_context):
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30}, {'id': 'web'})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30}, {'id': 'web'})
     old_key = _seed(aws, 'old', 'tickets', days_ago(31))
     _seed(aws, 'fresh', 'tickets', days_ago(29))
     _seed(aws, 'web_old', 'web', days_ago(400))
@@ -50,7 +57,7 @@ def test_retention_deletes_only_old_items_of_retained_sources_and_every_raw_vers
 @pytest.mark.parametrize('referenced', ['legacy', 'newest'])
 def test_retention_deletes_both_raw_layouts_of_an_item_with_every_version(aws, worker_context, referenced):
     """A legacy `{stem}.json` and every version under `{stem}/` go, whichever the item references."""
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30})
     legacy = _seed(aws, 'old', 'tickets', days_ago(31))
     folder = legacy.removesuffix('.json') + '/'
     versions = [f'{folder}0123456789abcdef.json', f'{folder}fedcba9876543210.json']
@@ -71,23 +78,26 @@ def test_retention_deletes_both_raw_layouts_of_an_item_with_every_version(aws, w
 
 
 def test_retention_with_no_retained_source_deletes_nothing_but_audits(aws, worker_context):
-    save_source_profiles(aws, {'id': 'web'})
+    _profiles(aws, {'id': 'web'})
     _seed(aws, 'a', 'web', days_ago(4000))
     assert handler.handle_event({}, worker_context)['deleted_items'] == 0
     assert _ids(aws) == {'a'}
     assert len(_audit(aws)) == 1
 
 
-def test_unreadable_profiles_fail_the_run_without_deleting(aws, worker_context):
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [{'id': 'BAD ID'}]})
+def test_unreadable_windows_fail_the_run_without_deleting(aws, worker_context):
+    """7.133.00: the windows are the platform row's; a corrupt one fails the run by name (a corrupt profiles row no
+    longer reaches the run, which reads no profile)."""
+    aws['aggregates'].put_item(Item={'pk': 'PLATFORM#retention', 'sk': 'config', 'state': 'stripped',
+                                     'windows': [{'id': 'BAD ID', 'retention_days': 30}]})
     _seed(aws, 'a', 'web', days_ago(4000))
     assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'failed'
     assert _ids(aws) == {'a'}
-    assert _audit(aws)[0]['error'] == 'Run failed (ValueError)'
+    assert _audit(aws)[0]['error'].startswith('Run failed (RetentionWindowsNotMoved)')
 
 
 def test_whole_upload_and_foreign_archives_are_never_deleted(aws, worker_context):
-    save_source_profiles(aws, {'id': 'manual_import', 'retention_days': 30})
+    _profiles(aws, {'id': 'manual_import', 'retention_days': 30})
     aws['s3'].put_object(Bucket=BUCKET, Key='raw/csv_upload/2026/01/01/job.csv', Body=b'x')
     aws['feedback'].put_item(Item={
         'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#c1', 'feedback_id': 'c1', 'source_id': 'row1',
@@ -172,7 +182,7 @@ def test_an_unknown_mode_is_ignored(aws, worker_context):
 
 
 def test_a_low_budget_hands_over_with_the_cursor_and_counters(aws, worker_context, invoke_mock) -> None:
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30})
     for n in range(3):
         _seed(aws, f'old{n}', 'tickets', days_ago(60), archive=False)
     budget = iter([900_000, 0])
@@ -196,7 +206,7 @@ def test_a_runaway_chain_stops(aws, worker_context):
 
 
 def test_a_second_run_is_a_no_op(aws, worker_context):
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30})
     _seed(aws, 'old', 'tickets', days_ago(60))
     handler.handle_event({}, worker_context)
     assert handler.handle_event({}, worker_context)['deleted_items'] == 0
@@ -209,7 +219,7 @@ def _data_version(aws) -> int:
 
 def test_a_run_that_deleted_bumps_data_version_once(aws, worker_context):
     """docs/caching.md: cached reads move on after deletes, once per run, not per item."""
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30})
     _seed(aws, 'old1', 'tickets', days_ago(40), archive=False)
     _seed(aws, 'old2', 'tickets', days_ago(41), archive=False)
     assert handler.handle_event({'mode': 'retention'}, worker_context)['deleted_items'] == 2
@@ -217,7 +227,7 @@ def test_a_run_that_deleted_bumps_data_version_once(aws, worker_context):
 
 
 def test_a_run_that_deleted_nothing_bumps_nothing(aws, worker_context):
-    save_source_profiles(aws, {'id': 'tickets', 'retention_days': 30})
+    _profiles(aws, {'id': 'tickets', 'retention_days': 30})
     _seed(aws, 'fresh', 'tickets', days_ago(1), archive=False)
     assert handler.handle_event({'mode': 'retention'}, worker_context)['deleted_items'] == 0
     assert _data_version(aws) == 0

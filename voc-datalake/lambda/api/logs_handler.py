@@ -1,6 +1,13 @@
 """
 Logs API Lambda - Handles /logs/*
 Provides access to validation failures and processing errors for user visibility.
+
+The trail is per workspace (7.75.00, docs/multi-workspace.md): each logs route resolves the workspace the request's
+``X-Workspace-Id`` names first (shared/request_workspace.py; the one 404 for a workspace the caller is not in) and
+reads that workspace's own ``WS#{ws}#LOGS#{kind}#{source}`` rows and ``WS#{ws}#SCRAPER_RUN#{id}`` runs, the ones its
+ingestion writes; only its admins clear its validation trail, each clear audited in ``AUDIT#WS#{ws}`` first. A
+request that names none reads and clears the deployment's trail, as before. The alerts and the system diagnostics
+stay the deployment's (its own Lambdas, queues and environment): they resolve no workspace.
 """
 
 import os
@@ -27,7 +34,9 @@ from shared.api import (
     validate_days,
     validate_limit,
 )
+from shared.audit_rows import put_new_audit_row
 from shared.concurrency import ordered_map
+from shared.delete_audit import actor_from_event, record_delete_first
 from shared.dynamo_paging import iter_query
 from shared.enabled_sources import default_source_ids
 from shared.exceptions import ConfigurationError, ServiceError
@@ -40,8 +49,11 @@ from shared.ops_alerts_service import (
     set_alerting,
     unconfigured_status,
 )
-from shared.processing_logs import PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
+from shared.platform_admin import require_platform_admin
+from shared.platform_admin_gate import require_live_platform_admin
+from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE, log_partition
 from shared.request_body import json_object_body
+from shared.request_workspace import request_workspace, require_settings_admin
 from shared.scraper_run_errors import ERROR_TYPE_SHAPE, MAX_RETURNED_ERRORS, redacted_scraper_errors
 from shared.system_environment import environment as system_environment
 from shared.system_logs import SearchRequest, parse_level, parse_query_ids
@@ -49,8 +61,11 @@ from shared.system_logs import search as search_system_logs
 from shared.system_queues import failure_queues
 from shared.system_request_log import lookup as lookup_request_lines
 from shared.system_request_log import parse_lookup
-from shared.tables import get_aggregates_table
+from shared.tables import configured_table, get_aggregates_table, get_workspaces_table
+from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
+from shared.workspace import WorkspaceContext, audit_key, audit_sort_key
+from shared.ws_repo import WorkspaceScope, optional_scope, scope_of, scraper_run_pk, ws_table
 
 # None when AGGREGATES_TABLE is unset; each route answers ConfigurationError then.
 aggregates_table = get_aggregates_table()
@@ -71,6 +86,43 @@ SUMMARY_COUNT_CAP = 1000
 # own TLS connection after an idle gap: 8 workers cost ~80 ms of CPU, 2 workers ~37 ms (6.04.03 measurement; the
 # function was 84 % CPU at one vCPU), and in the region 16 reads still take well under 100 ms on 2.
 LOG_READ_WORKERS = 2
+#: The fixed answer of a failed workspace look-up (the AWS error stays in the log).
+FAILED_WORKSPACE = 'Failed to open the logs'
+#: The audit row of a workspace's cleared validation trail (``AUDIT#WS#{ws}``): who, which source, how many rows.
+VALIDATION_LOGS_CLEARED = 'validation_logs_cleared'
+#: The ``AUDIT#delete`` kind of the deployment's cleared validation trail (voc-aggregates, shared/delete_audit.py).
+VALIDATION_LOGS_DELETE_KIND = 'validation_logs'
+
+
+def _partition_page(workspace: WorkspaceScope | None, pk: str, *, since: str | None = None,
+                    **options: Any) -> dict:
+    """One page of partition ``pk`` (sort keys from ``since``): the same query as before on the table without a
+    workspace; through the workspace's view of it inside one (it builds the key condition, and refuses a partition
+    outside the workspace before DynamoDB)."""
+    if aggregates_table is None:
+        raise ConfigurationError('Aggregates table not configured')
+    if workspace is None:
+        condition = Key('pk').eq(pk) if since is None else Key('pk').eq(pk) & Key('sk').gte(since)
+        return aggregates_table.query(KeyConditionExpression=condition, **options)
+    if since is None:
+        return ws_table(workspace, aggregates_table).query('pk', pk, **options)
+    return ws_table(workspace, aggregates_table).query(
+        'pk', pk, sort_condition='#log_sk >= :since', ExpressionAttributeNames={'#log_sk': 'sk'},
+        ExpressionAttributeValues={':since': since}, **options)
+
+
+def _scraper_runs(scraper_id: str, limit: int, workspace: WorkspaceScope | None = None) -> list[dict]:
+    """The newest ``limit`` runs of a web scraper (Key format matches scrapers_handler: ``SCRAPER_RUN#{scraper_id}``;
+    a workspace's: shared/ws_repo.py)."""
+    pk = f"SCRAPER_RUN#{scraper_id}" if workspace is None else scraper_run_pk(workspace, scraper_id)
+    return _partition_page(workspace, pk, ScanIndexForward=False, Limit=limit).get('Items', [])
+
+
+def _logs_workspace(*, fresh: bool = False) -> WorkspaceContext | None:
+    """The workspace the request names, resolved before anything else the route does (fresh for the clear, so a
+    removed member or a demoted admin clears nothing there); None for a request that names none: the deployment's
+    trail."""
+    return request_workspace(app.current_event.raw_event, FAILED_WORKSPACE, fresh=fresh)
 
 
 def _days_param(params: dict) -> int:
@@ -80,19 +132,22 @@ def _days_param(params: dict) -> int:
 @app.get("/logs/validation")
 @tracer.capture_method
 def get_validation_logs():
-    """Get validation failure logs; query params as `_list_logs`."""
-    return _list_logs('validation')
+    """Get validation failure logs (the request's workspace's); query params as `_list_logs`."""
+    context = _logs_workspace()
+    return _list_logs('validation', optional_scope(context))
 
 
 @app.get("/logs/processing")
 @tracer.capture_method
 def get_processing_logs():
-    """Get processing error logs; query params as `_list_logs`."""
-    return _list_logs('processing')
+    """Get processing error logs (the request's workspace's); query params as `_list_logs`."""
+    context = _logs_workspace()
+    return _list_logs('processing', optional_scope(context))
 
 
-def _list_logs(log_type: str) -> dict:
-    """The listing both `/logs/validation` and `/logs/processing` answer.
+def _list_logs(log_type: str, workspace: WorkspaceScope | None) -> dict:
+    """The listing both `/logs/validation` and `/logs/processing` answer, of ``workspace``'s trail (the deployment's
+    with None).
 
     Query params:
     - source: Filter by source platform (optional; otherwise every known source,
@@ -110,7 +165,7 @@ def _list_logs(log_type: str) -> dict:
 
     try:
         if source:
-            logs = _query_logs_for_source(log_type, source, days, limit)
+            logs = _query_logs_for_source(log_type, source, days, limit, workspace)
         else:
             # Every enabled plugin plus `manual_import` (issue #256).
             sources = default_source_ids()
@@ -118,7 +173,7 @@ def _list_logs(log_type: str) -> dict:
             logs = [
                 log
                 for source_logs in ordered_map(
-                    lambda src: _query_logs_for_source(log_type, src, days, share), sources,
+                    lambda src: _query_logs_for_source(log_type, src, days, share, workspace), sources,
                     max_workers=LOG_READ_WORKERS)
                 for log in source_logs
             ]
@@ -144,12 +199,15 @@ def _list_logs(log_type: str) -> dict:
 @tracer.capture_method
 def get_scraper_logs(scraper_id: str):
     """
-    Get logs for a specific scraper.
+    Get logs for a specific scraper (the request's workspace's runs of that id).
 
     Query params:
     - days: Number of days to look back (default: 7)
     - limit: Max number of logs to return (default: 50)
+
+    The answer never repeats the id: another workspace's scraper id answers exactly as an unknown one.
     """
+    context = _logs_workspace()
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
 
@@ -160,15 +218,8 @@ def get_scraper_logs(scraper_id: str):
     try:
         cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
 
-        # Key format matches scrapers_handler: SCRAPER_RUN#{scraper_id}
-        response = aggregates_table.query(
-            KeyConditionExpression=Key('pk').eq(f"SCRAPER_RUN#{scraper_id}"),
-            ScanIndexForward=False,
-            Limit=limit,
-        )
-
         logs = []
-        for item in response.get('Items', []):
+        for item in _scraper_runs(scraper_id, limit, optional_scope(context)):
             # Filter by lookback window — items older than `cutoff` are skipped.
             # (`cutoff` was previously computed but never applied, making the
             # `days` query param a no-op.) Runs missing `started_at` are kept.
@@ -186,7 +237,6 @@ def get_scraper_logs(scraper_id: str):
             })
 
         return {
-            'scraper_id': scraper_id,
             'logs': logs,
             'count': len(logs),
         }
@@ -203,8 +253,10 @@ def get_logs_summary():
     """
     Get a summary of recent logs across all sources.
 
-    Returns counts of validation failures and processing errors per source.
+    Returns counts of validation failures and processing errors per source (the request's workspace's).
     """
+    context = _logs_workspace()
+    workspace = optional_scope(context)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
 
@@ -223,7 +275,8 @@ def get_logs_summary():
         # (results in (source, type) order, so the summary is built as before).
         sources = default_source_ids()
         pairs = [(source, log_type) for source in sources for log_type in ('validation', 'processing')]
-        results = ordered_map(lambda pair: _count_logs_for_source(pair[1], pair[0], days, SUMMARY_COUNT_CAP), pairs,
+        results = ordered_map(lambda pair: _count_logs_for_source(pair[1], pair[0], days, SUMMARY_COUNT_CAP, workspace),
+                              pairs,
                               max_workers=LOG_READ_WORKERS)
         by_pair = dict(zip(pairs, results, strict=True))
         for source in sources:
@@ -251,30 +304,60 @@ def get_logs_summary():
 @app.delete("/logs/validation/<source>")
 @tracer.capture_method
 def clear_validation_logs(source: str):
-    """Clear validation logs for a specific source.
+    """Clear validation logs for a specific source (the request's workspace's trail).
 
     Access decision (owner, 2026-10-04): every `/logs/*` READ is open to any
     signed-in user — rows are PII-free by construction and re-redacted on read —
     but a DELETE erases the shared operational trail for everyone, so it is
-    admin-only. This is the only DELETE route this handler serves (the API Gateway
-    `/logs/{proxy+}` forwards any method, so a new one must gate itself too).
+    admin-only: the deployment's `admins` for the deployment's trail, a workspace's
+    own admins for its trail (never a delegated caller; the deployment's group
+    grants nothing there). Every clear is recorded before anything is deleted (a
+    record that cannot be written clears nothing; TENETS.md D4): a workspace's in
+    `AUDIT#WS#{ws}`, the deployment's in voc-aggregates' `AUDIT#delete`
+    (shared/delete_audit.py: who, the source, how many rows about to go; a clear
+    that stops part way, a timeout, leaves the rest to a repeat, its own record).
+    This is the only DELETE route
+    this handler serves (the API Gateway `/logs/{proxy+}` forwards any method, so
+    a new one must gate itself too).
     """
-    require_admin(app.current_event.raw_event)
+    context = _logs_workspace(fresh=True)
+    require_settings_admin(app.current_event.raw_event, context)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
 
     try:
-        deleted = 0
+        if context is not None:
+            return {'success': True, 'deleted': _clear_workspace_validation(context, source)}
+        keys = [{'pk': item['pk'], 'sk': item['sk']} for item in _validation_log_keys(source)]
+        record_delete_first(aggregates_table, kind=VALIDATION_LOGS_DELETE_KIND, target={'source': source},
+                            actor=actor_from_event(app.current_event.raw_event), count=len(keys))
         with aggregates_table.batch_writer() as batch:
-            for item in _validation_log_keys(source):
-                batch.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
-                deleted += 1
+            for key in keys:
+                batch.delete_item(Key=key)
+        deleted = len(keys)
     except ConfigurationError:
         raise
     except Exception as e:
         logger.exception(f"Failed to clear validation logs: {e}")
         raise ServiceError('Failed to clear logs') from e
     return {'success': True, 'deleted': deleted}
+
+
+def _clear_workspace_validation(context: WorkspaceContext, source: str) -> int:
+    """Delete every row of the workspace's `WS#{ws}#LOGS#validation#{source}` through its view (every page read, each
+    key checked in the workspace before any is sent), audited first: the ``AUDIT#WS#{ws}`` row (a new row, never an
+    overwrite) names who, whether as a platform admin, the source and how many rows; one that cannot be written clears
+    nothing. Answers how many. A clear that stops part way (a timeout) leaves the rest to a repeat."""
+    workspace = scope_of(context)
+    view = ws_table(workspace, aggregates_table)
+    keys = [{'pk': row['pk'], 'sk': row['sk']} for row in
+            view.iter_query('pk', log_partition('validation', source, workspace), ProjectionExpression='pk, sk')]
+    at = now_iso()
+    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
+        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': VALIDATION_LOGS_CLEARED,
+        'actor': get_caller_subject(app.current_event.raw_event), 'platform_admin': context.platform_admin,
+        'source': source, 'count': len(keys), 'at': at})
+    return view.batch_delete(keys)
 
 
 def _validation_log_keys(source: str):
@@ -286,19 +369,19 @@ def _validation_log_keys(source: str):
     if aggregates_table is None:
         raise ConfigurationError('Aggregates table not configured')
     query = {
-        'KeyConditionExpression': Key('pk').eq(f"LOGS#validation#{source}"),
+        'KeyConditionExpression': Key('pk').eq(log_partition('validation', source)),
         'ProjectionExpression': 'pk, sk',
     }
     yield from iter_query(aggregates_table, query)
 
 
-def _log_partition_condition(log_type: str, source: str, days: int) -> Any:
-    """``LOGS#{log_type}#{source}`` rows written within the last ``days`` days."""
-    cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
-    return Key('pk').eq(f"LOGS#{log_type}#{source}") & Key('sk').gte(cutoff)
+def _log_cutoff(days: int) -> str:
+    """The sort key from which a log row was written within the last ``days`` days."""
+    return (datetime.now(UTC) - timedelta(days=days)).isoformat()
 
 
-def _count_logs_for_source(log_type: str, source: str, days: int, limit: int) -> int:
+def _count_logs_for_source(log_type: str, source: str, days: int, limit: int,
+                           workspace: WorkspaceScope | None = None) -> int:
     """How many rows ``_query_logs_for_source`` would return, without reading them back.
 
     ``Select=COUNT`` with the same key condition and ``Limit`` (no filter, one page),
@@ -306,28 +389,17 @@ def _count_logs_for_source(log_type: str, source: str, days: int, limit: int) ->
     ``len()`` of it, and parsing and redacting up to ``limit`` rows per partition to
     count them was most of the route's CPU during an incident.
     """
-    if aggregates_table is None:
-        raise ConfigurationError('Aggregates table not configured')
-    response = aggregates_table.query(
-        KeyConditionExpression=_log_partition_condition(log_type, source, days),
-        ScanIndexForward=False,
-        Limit=limit,
-        Select='COUNT',
-    )
+    response = _partition_page(workspace, log_partition(log_type, source, workspace), since=_log_cutoff(days),
+                               ScanIndexForward=False, Limit=limit, Select='COUNT')
     count = response.get('Count', 0)
     return count if isinstance(count, int) else 0
 
 
-def _query_logs_for_source(log_type: str, source: str, days: int, limit: int) -> list:
-    """Query logs for a specific source and type."""
-    if aggregates_table is None:
-        raise ConfigurationError('Aggregates table not configured')
-
-    response = aggregates_table.query(
-        KeyConditionExpression=_log_partition_condition(log_type, source, days),
-        ScanIndexForward=False,
-        Limit=limit,
-    )
+def _query_logs_for_source(log_type: str, source: str, days: int, limit: int,
+                           workspace: WorkspaceScope | None = None) -> list:
+    """Query logs for a specific source and type (the workspace's with one)."""
+    response = _partition_page(workspace, log_partition(log_type, source, workspace), since=_log_cutoff(days),
+                               ScanIndexForward=False, Limit=limit)
 
     logs = []
     for item in response.get('Items', []):
@@ -369,6 +441,10 @@ MAX_RETURNED_KEYS = 50
 VALIDATION_ERROR_WITHHELD = 'Validation failed (details withheld)'
 UNKNOWN_ERROR_TYPE = 'UnknownError'
 _THROTTLING_ERROR_TYPES = frozenset({'BedrockThrottlingError', 'bedrock_throttling'})
+#: A processing row's fixed words, by its type (the stored message is never echoed): a throttle's, a refusal by the
+#: model check's (shared/model_pick.py ``NoModelAvailable``), else the generic failure's.
+_PROCESSING_WORDS = {**dict.fromkeys(_THROTTLING_ERROR_TYPES, THROTTLED_MESSAGE),
+                     'NoModelAvailable': MODEL_REFUSED_MESSAGE}
 # Scraper run errors: shared/scraper_run_errors.py (also used by scrapers_handler).
 
 
@@ -421,16 +497,22 @@ def _redacted_processing_fields(item: dict) -> dict:
     return {
         'error_type': error_type,
         # Derived from the type alone: the stored `error_message` is never echoed.
-        'error_message': THROTTLED_MESSAGE if error_type in _THROTTLING_ERROR_TYPES else PROCESSING_FAILED_MESSAGE,
+        'error_message': _PROCESSING_WORDS.get(error_type, PROCESSING_FAILED_MESSAGE),
     }
 
 
 # ============================================
-# Alerts (Settings → Logs → Alerts): admin-only, every route
+# Alerts (Settings → Logs → Alerts): admins read, platform admins write
 # ============================================
 # Runtime CloudWatch alarms + SNS email recipients (shared/ops_alerts*.py). The
 # `/logs/{proxy+}` resource already forwards these paths, so no API Gateway
-# resource is added for them.
+# resource is added for them. The alarms watch the deployment's own Lambdas and
+# their recipients hear about every workspace, so each write is a platform admin's
+# (docs/multi-workspace.md, "Per-workspace configuration"), checked live
+# (shared/platform_admin_gate.py); the status read stays the administrators'.
+
+#: The fixed answer of a failed platform-admin look-up (#263: never the AWS text).
+FAILED_ALERTS = 'Failed to update the alerts'
 
 @cache
 def _alert_clients() -> tuple[Any, Any]:
@@ -467,7 +549,10 @@ def get_alerts():
 @app.put("/logs/alerts")
 @tracer.capture_method
 def put_alerts():
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    require_admin(event)
+    require_platform_admin(event)
+    require_live_platform_admin(event, FAILED_ALERTS)
     table, targets = _alerts_context()
     return set_alerting(table, _alert_clients()[0], targets, json_object_body(app), _actor())
 
@@ -475,7 +560,10 @@ def put_alerts():
 @app.post("/logs/alerts/recipients")
 @tracer.capture_method
 def post_alert_recipient():
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    require_admin(event)
+    require_platform_admin(event)
+    require_live_platform_admin(event, FAILED_ALERTS)
     table, targets = _alerts_context()
     return add_recipient(table, _alert_clients()[1], targets, json_object_body(app))
 
@@ -483,7 +571,10 @@ def post_alert_recipient():
 @app.post("/logs/alerts/recipients/remove")
 @tracer.capture_method
 def remove_alert_recipient():
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    require_admin(event)
+    require_platform_admin(event)
+    require_live_platform_admin(event, FAILED_ALERTS)
     table, targets = _alerts_context()
     return remove_recipient(table, _alert_clients()[1], targets, json_object_body(app))
 

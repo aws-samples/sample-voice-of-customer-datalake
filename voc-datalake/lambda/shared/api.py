@@ -5,16 +5,19 @@ Provides common helpers, encoders, validators, and decorators.
 
 import json
 import os
+import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig, Response, content_types
 
-from shared import http_cache
+from shared import deployment_freeze, deployment_freeze_routes, http_cache
 from shared.app_clients import require_app_client
+from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_override import redact_category_overrides
+from shared.deployment_freeze import DeploymentMoving
 from shared.e2e_tag import with_test_run_tag
 from shared.earliest_date import parse_iso_date
 from shared.exceptions import (
@@ -33,16 +36,17 @@ from shared.exceptions import (
 # Date-basis values live in shared.feedback (the data layer) so job Lambdas
 # don't import API-resolver machinery for constants; re-exported here for
 # API handlers and backward compatibility.
-from shared.feedback import (  # noqa: F401 — re-export
+from shared.feedback import (
     DATE_BASIS_IMPORTED,
     DATE_BASIS_REVIEW,
-    VALID_DATE_BASES,
     validate_date_basis,
 )
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics, tracer
 from shared.model_profile import profile_for_groups, profile_from_job_event, with_model_profile
 from shared.project_access import ADMIN_GROUP
+from shared.workspace_config import get_config_item
+from shared.ws_repo import WorkspaceScope
 
 
 def decimal_default(obj):
@@ -111,6 +115,49 @@ def validate_days(
     concrete day count with `effective_window_days`.
     """
     return validate_int(value, default=default, min_val=min_val, max_val=max_val)
+
+
+#: The 400 of a document's or a research's ``days`` window that is no whole number from 0 to 999999 (7.617.00); a
+#: window past the 9999-day cap is read as the cap.
+DAYS_NOT_A_NUMBER_MESSAGE: Final = 'days must be a whole number from 0 to 999999 (0 = all time)'
+#: The 400 of a reprocess's ``days`` that is no integer (settings_handler.py ``_reprocess_days``, which refuses digit
+#: strings too: it starts billed work); its range has a message of its own.
+DAYS_NOT_AN_INTEGER_MESSAGE: Final = 'days must be an integer (0 = all time)'
+#: A research's window when its request names none: the route's, the no-feedback check's and the run's (7.618.00).
+RESEARCH_FEEDBACK_DAYS: Final = 30
+#: A feedback selection's window when its request names none (api/projects.py ``feedback_filters_from_body``: the
+#: feedback preview's and a persona generation's, 7.618.00); the synchronous research fallback is given the
+#: research route's stored window instead (api/projects_handler.py ``api_run_research``).
+FEEDBACK_REQUEST_DAYS: Final = 30
+#: A window as digits: at most six (past the 9999-day cap already, so longer is no window anyone chose), no sign; the
+#: same bound for a number.
+_WINDOW_DIGITS_RE: Final = re.compile(r'[0-9]{1,6}', re.ASCII)
+_WINDOW_MAX: Final = 999_999
+
+
+def _whole_number(value: int | str) -> bool:
+    """Whether ``value`` reads as a window: an int of 0 to six digits (never a bool) or at most six ASCII digits."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return 0 <= value <= _WINDOW_MAX
+    return _WINDOW_DIGITS_RE.fullmatch(value.strip()) is not None
+
+
+def validate_requested_days(value: object, default: int) -> int:
+    """A request's ``days`` window, bounded as :func:`validate_days` bounds it; absent or null is ``default``.
+
+    A bool, a negative number, a value that is no whole number or digits past six are a 400
+    (:data:`DAYS_NOT_A_NUMBER_MESSAGE`): ``validate_days`` would read ``true`` as 1 day, a negative as all time and an
+    unreadable value as ``default``, each a window nobody chose (``validate_int``'s note).
+    """
+    if value is None:
+        return validate_days(None, default=default)
+    if isinstance(value, float) and value.is_integer() and 0 <= value <= _WINDOW_MAX:
+        return validate_days(int(value), default=default)
+    if isinstance(value, int | str) and _whole_number(value):
+        return validate_days(value, default=default)
+    raise ValidationError(DAYS_NOT_A_NUMBER_MESSAGE)
 
 
 def effective_window_days(days: int, earliest_date: str | None, today: date) -> int:
@@ -230,6 +277,41 @@ def validate_bool(value: object, default: bool, field: str = 'value') -> bool:
     )
 
 
+#: The most entries a selection list may hold (7.619.00): twice the most categories a deployment can configure
+#: (shared/category_config.py ``MAX_CATEGORIES``), as each requested category is a partition read of its own.
+MAX_SELECTION_ENTRIES: Final = 100
+#: The longest entry a selection list may hold (7.619.00): the longest a stored source platform can be
+#: (shared/ingest_schemas.py ``MAX_SOURCE_PLATFORM_LENGTH``; a category is at most ``MAX_CATEGORY_LENGTH``, 128).
+MAX_SELECTION_ENTRY_CHARS: Final = 256
+
+
+def validate_string_list(value: object, field: str) -> list[str]:
+    """A selection list a request, an execution input or a project's saved filters carry (``sources``,
+    ``categories`` or ``sentiments``), as a new list; absent or null is ``[]``, which every feedback selection reads
+    as all.
+
+    Null is read as absent, as :func:`validate_bool` reads it. Anything else that is no list of strings is refused
+    (7.618.00; a 400 at a route, a failed run in a research's step), naming the field and, for a value that is no
+    list, its type (never the value): a research's report joined a string one character at a time, and raised on a
+    null after the run's paid steps. So is a list of more than :data:`MAX_SELECTION_ENTRIES` entries or with an entry
+    over :data:`MAX_SELECTION_ENTRY_CHARS` characters (7.619.00): the count is checked before any entry is read.
+
+    Raises:
+        ValidationError: for a value that is no list, a list holding anything but strings, or a list past a cap.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
+    if len(value) > MAX_SELECTION_ENTRIES:
+        raise ValidationError(f'{field} must hold at most {MAX_SELECTION_ENTRIES} entries')
+    if not all(isinstance(entry, str) for entry in value):
+        raise ValidationError(f'{field} must be a list of strings')
+    if any(len(entry) > MAX_SELECTION_ENTRY_CHARS for entry in value):
+        raise ValidationError(f'{field} entries must be at most {MAX_SELECTION_ENTRY_CHARS} characters')
+    return list(value)
+
+
 def get_caller_groups(event: dict) -> list[str]:
     """Extract Cognito group memberships from the API Gateway authorizer claims.
 
@@ -298,16 +380,6 @@ def require_admin(event: dict) -> None:
         raise AuthorizationError('Admin access required')
 
 
-def admins_only(app: APIGatewayRestResolver, next_middleware: Callable[[APIGatewayRestResolver], Any]) -> Any:
-    """Resolver middleware: every route of the module that installs it is admin-only (403 otherwise).
-
-    ``app.use(middlewares=[admins_only])`` gates a whole module, so a route added later is gated without having
-    to remember the check (the data explorer, manual import and S3 import handlers).
-    """
-    require_admin(app.current_event.raw_event)
-    return next_middleware(app)
-
-
 def create_cors_config(allowed_origin: str | None = None) -> CORSConfig:
     """
     Create standard CORS configuration for API Gateway.
@@ -328,6 +400,11 @@ def create_cors_config(allowed_origin: str | None = None) -> CORSConfig:
             "X-Amz-Date",
             "X-Api-Key",
             "X-Amz-Security-Token",
+            # The workspace a request acts in (shared/workspace.py WORKSPACE_HEADER; the gateway's preflight
+            # lists it too: lib/stacks/api-gateway.ts CORS_ALLOW_HEADERS).
+            "X-Workspace-Id",
+            # A workspace's public board page names it by slug (shared/request_workspace.py BOARD_WORKSPACE_HEADER).
+            "X-Board-Workspace",
         ],
         expose_headers=["Content-Type", "ETag"],
         max_age=300,
@@ -366,7 +443,7 @@ def create_api_resolver(allowed_origin: str | None = None) -> APIGatewayRestReso
 
     # Register exception handlers for consistent error responses
     _register_exception_handlers(app)
-    app.use(middlewares=[_app_clients_only, _redact_response_overrides])
+    app.use(middlewares=[_app_clients_only, _refuse_deployment_writes_while_frozen, _redact_response_overrides])
 
     return app
 
@@ -375,6 +452,55 @@ def _app_clients_only(app: APIGatewayRestResolver, next_middleware):
     """401 for a Cognito token issued to any app client but the SPA's / board's (``shared.app_clients``)."""
     require_app_client(app.current_event.raw_event)
     return next_middleware(app)
+
+
+def matched_route_key(app: APIGatewayRestResolver) -> str:
+    """``"METHOD /path/<param>"`` of the route Powertools matched (its template, as the handlers declare it)."""
+    route = app.context.get('_route')
+    template = getattr(route, 'path', '')
+    return f'{app.current_event.http_method.upper()} {template if isinstance(template, str) else ""}'
+
+
+def _refuse_deployment_writes_while_frozen(app: APIGatewayRestResolver, next_middleware):
+    """While M3's freeze stands, a write in the deployment's scope answers a retryable 503 (``DeploymentMoving``,
+    shared/deployment_freeze.py): a write that names no workspace, or one of the routes that write the deployment's
+    rows whatever the header says; the routes shared/deployment_freeze_routes.py exempts go on (their reads, the
+    control plane, and the row-routed public paths, which check their stored route themselves), but a control-plane
+    write that removes no access when its header names the marked workspace. A write that names a workspace is
+    refused when the cut-over's mark or the ``default`` slug's guard names that workspace (or either cannot be read,
+    docs/multi-workspace.md, "The cut-over mark", step 4); otherwise it goes on, marked so the projects seam refuses
+    it if it lands in the deployment's rows after all (``deployment_write_pending``). A read never reads the freeze
+    here, but for the GETs that save sessions (``deployment_freeze_routes.writes_on_read``: the voice offers and a
+    session's state), which count as writes; a GET that writes as a side effect asks for its own write itself
+    (``deployment_freeze.read_may_write``). After the move (a mark row and no freeze), a write naming no workspace
+    and every route the deployment owns whatever the header says ask ``deployment_freeze.refuse_after_the_move`` with
+    the route's class (``deployment_freeze_routes.class_of``): a moved one answers a non-retryable 409
+    ``workspace_required`` (``moved_into_default`` for one that ignores the header), a shared one goes on."""
+    event = app.current_event
+    route = matched_route_key(app)
+    if event.http_method.upper() not in deployment_freeze.WRITE_METHODS and not deployment_freeze_routes.writes_on_read(
+            route):
+        return next_middleware(app)
+    workspace = deployment_freeze.named_workspace(event.raw_event)
+    if deployment_freeze_routes.exempt(route):
+        # In the marked workspace the control plane's exemption holds for what removes access only.
+        if workspace is not None and deployment_freeze_routes.refused_in_the_marked_workspace(route):
+            deployment_freeze.refuse_while_frozen(workspace)
+        return next_middleware(app)
+    if deployment_freeze_routes.always_refused(route) or workspace is None:
+        # The freeze's refusal, then after the move (a mark row, no freeze) the route's class, on one read: a moved
+        # write naming no workspace and a route that ignores the header answer a non-retryable 409, a shared route
+        # goes on; with a header only a route moved even with one is refused (route split, slice A), but an
+        # engineering route with the engineering scope's own header once that scope is default's id (3g3-c slice 3a).
+        route_class = deployment_freeze_routes.class_of(route)
+        if workspace is not None and (route_class != deployment_freeze.ROUTE_MOVED_EVEN
+                                      or deployment_freeze_routes.opened_in(route, workspace)):
+            route_class = deployment_freeze.ROUTE_SHARED
+        deployment_freeze.refuse_after_the_move(route_class, message=deployment_freeze_routes.moved_message(route))
+        return next_middleware(app)
+    deployment_freeze.refuse_while_frozen(workspace)
+    with deployment_freeze.deployment_write_pending():
+        return next_middleware(app)
 
 
 def _redact_response_overrides(app: APIGatewayRestResolver, next_middleware):
@@ -434,6 +560,9 @@ _EXCEPTION_ANSWERS: tuple[tuple[type[ApiError], int | None, str, str, bool], ...
     (PayloadTooLargeError, 413, 'info', 'Payload too large', True),
     # A configured quota (the participant daily send cap): the caller's answer, not a fault.
     (TooManyRequestsError, 429, 'info', 'Quota reached', False),
+    # M3's freeze (shared/deployment_freeze.py): the deployment's write refused on purpose, retryable, with
+    # Retry-After: INFO without a stack trace, like a 4xx (a freeze that could not be read is that module's WARNING).
+    (DeploymentMoving, 503, 'info', 'Deployment moving', False),
     (ApiError, None, 'exception', 'API error', False),
 )
 
@@ -450,10 +579,13 @@ def _exception_answer(status_code: int | None, log_level: str, label: str,
         body.update(getattr(ex, 'details', None) or {})
         if both_keys:
             body['message'] = ex.message
+        # An answer's own headers (DeploymentMoving's Retry-After), when the exception carries any.
+        headers = getattr(ex, 'headers', None)
         return Response(
             status_code=ex.status_code if status_code is None else status_code,
             content_type=content_types.APPLICATION_JSON,
             body=json.dumps(body),
+            headers=dict(headers) if isinstance(headers, Mapping) else None,
         )
     return answer
 
@@ -522,59 +654,55 @@ DEFAULT_CATEGORIES = [
 ]
 
 # Cache for configured categories
-_categories_cache: list | None = None
-_categories_cache_time: float | None = None
+#: workspace id (None: the deployment) -> (categories, read at): the categories each scope read last.
+_categories_cache: dict[str | None, tuple[list, float]] = {}
 CATEGORIES_CACHE_TTL = 300  # 5 minutes
 
 
-def get_raw_categories_config(aggregates_table) -> list[dict]:
+def get_raw_categories_config(aggregates_table, *, workspace: WorkspaceScope | None) -> list[dict]:
     """
-    Fetch raw categories config objects from DynamoDB settings with caching.
+    Fetch raw categories config objects of ``workspace`` (the deployment's without one) from DynamoDB
+    settings, cached per workspace for ``CATEGORIES_CACHE_TTL`` seconds.
 
     Returns list of category dicts (with name, description, subcategories).
     Returns empty list if not configured.
     """
-    global _categories_cache, _categories_cache_time
-
     if not aggregates_table:
         return []
 
     now = datetime.now(UTC).timestamp()
-
-    if _categories_cache is not None and _categories_cache_time and (now - _categories_cache_time) < CATEGORIES_CACHE_TTL:
-        return _categories_cache
+    cache_key = None if workspace is None else workspace.ws
+    cached = _categories_cache.get(cache_key)
+    if cached is not None and (now - cached[1]) < CATEGORIES_CACHE_TTL:
+        return cached[0]
 
     try:
-        response = aggregates_table.get_item(Key={'pk': 'SETTINGS#categories', 'sk': 'config'})
-        item = response.get('Item')
-        categories = item.get('categories') if item else None
+        item = get_config_item(aggregates_table, 'categories', CATEGORIES_SETTINGS_KEY, workspace, consistent=False)
+        categories = item.get('categories')
         if categories:
-            _categories_cache = categories
-            _categories_cache_time = now
+            _categories_cache[cache_key] = (categories, now)
             logger.info(f"Loaded {len(categories)} categories from settings")
             return categories
     except Exception as e:
         logger.exception(f"Could not fetch categories from settings: {e}")
 
-    _categories_cache = []
-    _categories_cache_time = now
-    return _categories_cache
+    _categories_cache[cache_key] = ([], now)
+    return []
 
 
-def get_configured_categories(aggregates_table) -> list:
+def get_configured_categories(aggregates_table, *, workspace: WorkspaceScope | None) -> list:
     """
-    Fetch configured category names from DynamoDB settings with caching.
+    Fetch configured category names of ``workspace`` (the deployment's without one) from DynamoDB settings
+    with caching.
 
     Returns list of category name strings, falling back to DEFAULT_CATEGORIES.
     """
-    raw = get_raw_categories_config(aggregates_table)
+    raw = get_raw_categories_config(aggregates_table, workspace=workspace)
     if raw:
         return [cat.get('name') for cat in raw if cat.get('name')]
     return DEFAULT_CATEGORIES
 
 
 def clear_categories_cache():
-    """Clear the categories cache. Useful for testing or forced refresh."""
-    global _categories_cache, _categories_cache_time
-    _categories_cache = None
-    _categories_cache_time = None
+    """Clear the categories cache, every workspace's. Useful for testing or forced refresh."""
+    _categories_cache.clear()

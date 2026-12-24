@@ -37,6 +37,7 @@ from moto_helpers import rest_event
 
 import mcp_tokens_handler as h
 from shared import mcp_global_tokens as gt
+from shared import mcp_workspace_pin
 from shared.project_access import Caller
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 
@@ -73,7 +74,7 @@ def _row(world: World, token_id: str) -> dict:
     return world.projects.get_item(Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.token_sk(token_id)})['Item']
 
 
-def _audit(world: World, token_id: str, at: datetime, tool: str = 'list_projects') -> dict:
+def _audit(world: World, token_id: str, at: datetime, tool: str = 'projects_list') -> dict:
     item = gt.audit_item(token_id, tool=tool, project_id=None, outcome=gt.OUTCOME_OK, now=at)
     world.jobs.put_item(Item=item)
     return item
@@ -138,15 +139,17 @@ class TestOnlyAPersonManagesTokens:
 
     def test_a_delegated_caller_with_a_blank_subject_is_refused(self):
         caller = Caller(subject='', delegated=True)
+        # create=True: Powertools sets `current_event` only once the app resolved a request, and under pytest-xdist
+        # this test can be the first of its worker (as test_chat_handler.py's patches already allow for).
         with patch.object(h.project_gate, 'caller_from_event', return_value=caller), \
-                patch.object(h.app, 'current_event'), \
+                patch.object(h.app, 'current_event', create=True), \
                 pytest.raises(h.AuthorizationError, match=r'^Only a signed-in user can manage MCP tokens$'):
             h._caller()
 
     def test_a_person_is_returned_as_is(self):
         caller = Caller(subject='person', username='p')
         with patch.object(h.project_gate, 'caller_from_event', return_value=caller), \
-                patch.object(h.app, 'current_event'):
+                patch.object(h.app, 'current_event', create=True):
             assert h._caller() is caller
 
 
@@ -373,7 +376,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         status, body = world.tokens_api(username, 'POST', '/connect/tokens',
                                         {'name': 'x', 'scope': 'read', 'project_id': project_id})
         assert status == 404
-        assert body == {'success': False, 'error': 'Project not found'}
+        assert body == {'success': False, 'error': 'Project not found', 'code': 'pin_not_found'}
 
     def test_an_admin_may_pin_any_existing_project(self, world):
         assert world.mint('root', scope='read', project_id=BETA)['project_id'] == BETA
@@ -384,7 +387,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         with patch.object(h, 'get_projects_table', return_value=table), \
                 patch.object(h.project_gate, 'require_project_level') as require, \
                 patch.object(h.project_gate, 'read_gate_meta', return_value={'pk': 'x'}) as read_meta:
-            assert h._token_project({'project_id': ALPHA}, caller) == ALPHA
+            assert h._token_project({'project_id': ALPHA}, caller, None) == ALPHA
             require.assert_called_once()
             read_gate, passed_caller, level = require.call_args.args
             assert passed_caller is caller
@@ -392,7 +395,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
             # The gate's reader is lazy: only the gate decides whether to spend the read.
             read_meta.assert_not_called()
             assert read_gate() == {'pk': 'x'}
-            read_meta.assert_called_once_with(table, ALPHA)
+            read_meta.assert_called_once_with(table, ALPHA, workspace=None)
 
 
 def _mint_as_alice(world) -> tuple[int, dict]:
@@ -465,9 +468,11 @@ class TestWhatAMintWrites:
             'revoked_at': None,
             'status': 'active',
             'can_run_agents': False,
+            'workspace_id': None,
         }
         info.assert_called_once_with('Minted global MCP token',
-                                     extra={'token_id': minted['token_id'], 'scope': 'write', 'pinned': True})
+                                     extra={'token_id': minted['token_id'], 'scope': 'write', 'pinned': True,
+                                            'in_workspace': False})
 
     def test_an_admin_row_records_it_and_an_unpinned_mint_logs_pinned_false(self, world):
         with handler_info(h.logger) as info:
@@ -476,7 +481,8 @@ class TestWhatAMintWrites:
         assert row['minted_by_admin'] is True
         assert row['created_by_username'] == 'root'
         info.assert_called_once_with('Minted global MCP token',
-                                     extra={'token_id': minted['token_id'], 'scope': 'read', 'pinned': False})
+                                     extra={'token_id': minted['token_id'], 'scope': 'read', 'pinned': False,
+                                            'in_workspace': False})
 
     def test_the_token_and_its_pointer_are_one_transaction_of_fresh_keys(self, lambda_context):
         table = MagicMock()
@@ -732,3 +738,43 @@ class TestTokenDetail:
         assert status == 200
         assert jobs.query.call_args.kwargs['ExclusiveStartKey'] == cursor
         assert body == {'token': gt.token_view(_stored_row(), T0), 'events': [], 'next_cursor': None}
+
+
+
+def test_a_token_minted_inside_a_workspace_records_it(world, monkeypatch):
+    """The mint request's resolved workspace (shared/request_workspace.py) goes on the row; its view names it."""
+    from shared.workspace import WorkspaceContext
+
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    context = WorkspaceContext(ws=ws, role='editor', name='Acme Outfitters', slug='acme', platform_admin=False)
+    asked: list[dict] = []
+
+    def resolved(_event, _public_error, **options):
+        asked.append(options)
+        return context
+
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', resolved)
+    minted = world.mint('alice', scope='read')
+    assert _row(world, minted['token_id'])[gt.WORKSPACE_ATTRIBUTE] == ws
+    assert minted['workspace_id'] == ws
+    # From the table (a removed member cannot mint there) and never as a platform admin's entry.
+    assert asked == [{'fresh': True, 'elevate': False}]
+
+
+@pytest.mark.parametrize(('groups', 'status', 'error'), [
+    ('platform-admins', 403, mcp_workspace_pin.NOT_A_MEMBER),
+    ('admins', 404, 'Workspace not found'),
+    ('users', 404, 'Workspace not found'),
+], ids=['platform-admin', 'deployment-admin', 'anyone-else'])
+def test_a_non_member_cannot_mint_a_token_for_the_workspace(world, monkeypatch, groups, status, error):
+    """A platform admin may enter the workspace, but a token's calls carry no group: only a member's would work."""
+    from shared.exceptions import NotFoundError
+
+    def not_a_member(_event, _public_error, **_options):
+        raise NotFoundError('Workspace not found')
+
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', not_a_member)
+    claims = {**world.claims('alice'), 'cognito:groups': groups}
+    event = rest_event('POST', '/connect/tokens', claims=claims, body={'name': 'x', 'scope': 'read'})
+    response = h.lambda_handler(event, world.context)
+    assert (response['statusCode'], json.loads(response['body'])['error']) == (status, error)

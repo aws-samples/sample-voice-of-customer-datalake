@@ -2,56 +2,436 @@
 Base Ingestor - Common functionality for all VoC data source ingestors.
 Uses DynamoDB for watermarks and SQS for processing queue.
 
-This is the plugin version that supports per-plugin secrets isolation.
+Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
+
+* A run in a workspace: its event names it in ``workspace_id`` (the scheduled tick's
+  per-workspace invoke, a continuation part of one, the API's Run now and scraper run sent
+  with ``X-Workspace-Id``, which name the request's resolved workspace) and the verified
+  scope comes from it (``shared/ws_repo.py scope_from_message``). Everything it keeps is the
+  workspace's: watermarks (``WS#{ws}#{plugin}#{key}``), the ``WS#{ws}#SOURCE_RUN#`` rows, the
+  circuit breaker, the raw objects (``ws/{ws}/raw/...``), the credentials (the workspace's own
+  parameters of this plugin), and every queued message carries ``workspace_id``. A ``workspace_id`` that is not
+  a workspace id is refused.
+* A deployment-wide run: its event names no workspace (the API's Run now and scraper run
+  without ``X-Workspace-Id``, the S3 import API's reprocess without it, an S3 upload outside any
+  ``ws/{ws}/`` folder, the scheduled tick's own run). It does exactly what it did before workspaces
+  (``{plugin}#{key}`` watermarks, ``SOURCE_RUN#`` rows, the shared secret, ``raw/``), except that the scheduled
+  tick's run is skipped while the migration's freeze is set, and fails when the freeze cannot be read
+  (``run_in_workspace``, 7.373.00), and that once the deployment moved into default every such run is skipped (the
+  tick's) or refused (any other, 7.585.00). This path stays; its removal is a later owner decision.
 """
 
+import json
 import os
+import secrets
 import sys
 from abc import ABC, abstractmethod
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Mapping
+from datetime import UTC, datetime
+from typing import TypeGuard
+from urllib.parse import unquote_plus
 
+from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.aws import (
+    CONDITION_FAILED,
     clear_secret_cache,
     get_dynamodb_resource,
     get_s3_client,
     get_sqs_client,
+    get_ssm_run_client,
+    is_conditional_check_failure,
 )
-from shared.exceptions import ConfigurationError, SecretUnreadableError
+from shared.exceptions import ConfigurationError, SecretUnreadableError, WorkspaceCredentialsNotSet
+from shared.idempotency import dedupe_claim_item
+from shared.ingest_tables import ingest_table
 from shared.logging import logger, metrics, tracer
+from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
+from shared.plugin_configs import read_plugin_values
+from shared.plugin_identity import is_valid_plugin_identifier
+from shared.run_rows import scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
+from shared.workspace_credentials import MalformedCredentials
+from shared.workspace_plugins import workspaces_with_plugin
+from shared.ws_repo import (
+    WATERMARK_PARTITION,
+    WORKSPACE_FIELD,
+    WorkspaceScope,
+    WorkspaceStatusCheck,
+    WorkspaceTable,
+    message_scope,
+    scope_from_message,
+    watermark_directory_key,
+    watermark_key,
+)
 
 from .audit import emit_audit_event
 from .circuit_breaker import CircuitBreaker
 from .normalized_item import normalized_item_fields
-from .plugin_secrets import load_plugin_secrets
+from .plugin_secrets import filter_plugin_secrets, load_plugin_secrets, plugin_secret_prefix
 from .raw_archive import archive_raw_item
 from .raw_source import pop_raw_source
-from .source_policy_gate import policy_messages
-from .sqs_utils import send_messages_to_queue
+from .self_invoke import invoke_self
+from .source_policy_gate import policy_messages, raw_archive_permitted
+from .sqs_utils import MessagesSetAside, send_messages_to_queue
 
 # The ingestor handlers import the Powertools singletons from here.
-__all__ = ["BaseIngestor", "logger", "metrics", "tracer"]
+__all__ = ["BaseIngestor", "logger", "metrics", "run_in_workspace", "tracer"]
 
 # Configuration from environment
 WATERMARKS_TABLE = os.environ.get("WATERMARKS_TABLE", "")
 PROCESSING_QUEUE_URL = os.environ.get("PROCESSING_QUEUE_URL", "")
 RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
+# The shared secret a deployment-wide run (an event that names no workspace) reads is `_shared/plugin_secrets.py`'s
+# ``SECRETS_ARN``.
+# The workspaces' credentials parameters, `{prefix}/{ws}/credentials/{plugin}` (decision 19; lib/stacks/ingestion-stack.ts).
+WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
+# voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py), every
+# deployment-wide run (the tick's too) the migration's freeze row and the cut-over's mark (``_deployment_frozen``,
+# 7.585.00), and every run in a workspace (and the tick, for each workspace) reads its status first
+# (``workspace_active``).
+WORKSPACES_TABLE = os.environ.get("WORKSPACES_TABLE", "")
+# The status check of this container (shared/ws_repo.py ``WorkspaceStatusCheck``: 300 s active, 30 s not), bound to
+# voc-workspaces on its first use (``workspace_active``).
+_status_check: WorkspaceStatusCheck | None = None
 BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
 
+# A deployment-wide scheduled run's own row (3h-M1 item 5): ``SCHEDULED_RUN#{plugin}`` / ``{started_at}#{run id}`` in
+# voc-aggregates, ``running`` from before its fetch to its end, so the migration's dry run sees one under way
+# (scripts/workspaces/migration_quiet.py ``scheduled_runs_running``). Not a ``SOURCE_RUN#`` row: that one is a manual run's, the
+# one the Scrapers page and ``run_source`` read. Kept a day (``ttl``); a run lasts at most Lambda's cap.
+SCHEDULED_RUN_PREFIX = "SCHEDULED_RUN#"
+SCHEDULED_RUN_TTL_SECONDS = 24 * 3600
+
+# voc-idempotency: the scheduled tick's claim, so a retried delivery fans out no second time.
+IDEMPOTENCY_TABLE = os.environ.get("IDEMPOTENCY_TABLE", "")
+
+# An EventBridge scheduled event (the plugin's schedule rule): the tick.
+SCHEDULED_EVENT_SOURCE = "aws.events"
+SCHEDULED_EVENT_DETAIL_TYPE = "Scheduled Event"
+# The tick's claim key: `ingestor#fanout#{plugin}#{EventBridge event id}`.
+FAN_OUT_CLAIM_PREFIX = "ingestor#fanout#"
+
+
+def is_scheduled_tick(event: object) -> TypeGuard[Mapping]:
+    """Whether *event* is the plugin's schedule firing (an EventBridge ``Scheduled Event`` naming no workspace).
+
+    Anyone allowed to invoke the function could send this shape too; all it does is the deployment-wide run and
+    the fan-out below, which runs each workspace that enabled the plugin as its own tick would.
+    """
+    return (isinstance(event, Mapping) and WORKSPACE_FIELD not in event
+            and event.get("source") == SCHEDULED_EVENT_SOURCE
+            and event.get("detail-type") == SCHEDULED_EVENT_DETAIL_TYPE)
+
+
+def fan_out_tick(plugin_id: str) -> dict:
+    """The scheduled tick's per-workspace runs: invoke this function asynchronously once per workspace that enabled
+    *plugin_id*, with ``{"workspace_id": ws}`` and nothing else (each a scheduled run of that workspace).
+
+    The list is ``workspaces_with_plugin`` (one paged Query of ``PLUGIN#{plugin_id}`` in voc-workspaces); a read
+    that fails raises (``fan_out_once`` logs and meters it: no workspace runs on that tick). A workspace whose invoke fails is logged and counted (``IngestFanOutFailures``) and the rest
+    still run; its next tick catches up from its watermarks. A tripped breaker is not checked here: the
+    workspace's own run skips at once (``BaseIngestor.run``).
+
+    A workspace that is not active (``deleting``, or no ``META``: ``workspace_active``) is skipped, counted
+    (``IngestFanOutSkipped``) and not invoked; one whose status cannot be read is counted as failed and not invoked
+    either (its next tick tries again).
+    """
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError("The scheduled tick needs WORKSPACES_TABLE")
+    # (invoke_self refuses to run without AWS_LAMBDA_FUNCTION_NAME: each workspace's invoke then counts as failed.)
+    workspaces = workspaces_with_plugin(_workspaces_table(), plugin_id)
+    failed = skipped = 0
+    for ws in workspaces:
+        message = {WORKSPACE_FIELD: ws}
+        try:
+            if not workspace_active(scope_from_message(message)):
+                skipped += 1
+                continue
+            invoke_self(message)
+        except (BotoCoreError, ClientError, RuntimeError) as error:
+            failed += 1
+            logger.exception(f"Scheduled run not started: {type(error).__name__}", extra={"workspace_id": ws})
+    if failed:
+        metrics.add_metric(name="IngestFanOutFailures", unit="Count", value=failed)
+    if skipped:
+        metrics.add_metric(name="IngestFanOutSkipped", unit="Count", value=skipped)
+    logger.info("Scheduled tick fanned out",
+                extra={"workspaces": len(workspaces), "failed": failed, "skipped": skipped})
+    return {"status": "fanned_out", "workspaces": len(workspaces) - failed - skipped, "failed": failed,
+            "skipped": skipped}
+
+
+def _workspaces_table() -> object:
+    """voc-workspaces, the control plane (not a data-path table): read only for the tick's ``PLUGIN#`` partition and
+    a workspace's ``META`` status."""
+    return ingest_table(None, get_dynamodb_resource(), WORKSPACES_TABLE).table
+
+
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the tick's deployment-wide run is skipped, else None: ``'frozen'`` while the migration's freeze is set,
+    ``'moved'`` once the cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``:
+    the freeze row, then the mark, each one strongly consistent GetItem; the name kept from before the mark,
+    7.581.00); ``'moved'`` also refuses any other deployment-wide run (7.585.00). A run without ``WORKSPACES_TABLE``
+    cannot tell, so it raises, as a failed read does: never read as open."""
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError(
+            "A deployment-wide run needs WORKSPACES_TABLE to read the migration's freeze or the mark")
+    return deployment_branch_closed(_workspaces_table(), read_freeze=deployment_frozen)
+
+
+def workspace_active(scope: WorkspaceScope) -> bool:
+    """Whether the run's workspace is active (shared/ws_repo.py ``workspace_is_active``: its ``META``'s status, one
+    GetItem per workspace per 300 s in this container, 30 s when not active). A failed read raises; so does a run
+    without ``WORKSPACES_TABLE``, which cannot tell a deleted workspace from a live one."""
+    # Built on first use, not at import: a deployment-wide run reads no workspace's status (the tick's fan-out does).
+    global _status_check
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError("A run in a workspace needs WORKSPACES_TABLE to read the workspace's status")
+    if _status_check is None:
+        _status_check = WorkspaceStatusCheck(_workspaces_table())
+    return _status_check(scope)
+
+
+def _claim_the_tick(plugin_id: str, event: Mapping) -> bool:
+    """Whether this delivery of the tick is the first: a conditional put (a one-item transaction) of
+    ``ingestor#fanout#{plugin}#{EventBridge event id}`` in the idempotency table (``shared/idempotency.py``
+    ``dedupe_claim_item``, its normal TTL). Lambda's asynchronous retries of a tick whose deployment-wide run raised
+    carry the same event id, so they find the claim and fan out no second time. Raises when the claim cannot be
+    attempted (no table, no event id, any other DynamoDB error)."""
+    event_id = event.get("id")
+    if not IDEMPOTENCY_TABLE or not isinstance(event_id, str) or not event_id:
+        raise ConfigurationError("The scheduled tick's fan-out needs IDEMPOTENCY_TABLE and the event's id")
+    # The aggregator's claim, alone in its transaction: what it guards is the invokes after it, not writes beside it.
+    claim = dedupe_claim_item(
+        IDEMPOTENCY_TABLE, f"{FAN_OUT_CLAIM_PREFIX}{plugin_id}#{event_id}", int(datetime.now(UTC).timestamp()))
+    try:
+        get_dynamodb_resource().meta.client.transact_write_items(TransactItems=[claim])
+    except ClientError as error:
+        # The claim's own reason (the only item: index 0) is ConditionalCheckFailed when, and only when, an earlier
+        # delivery holds the key; any other cancellation or error raises (logged and metered by fan_out_once).
+        reasons = error.response.get("CancellationReasons") or []
+        if [reason.get("Code") for reason in reasons] == [CONDITION_FAILED]:
+            return False
+        raise
+    return True
+
+
+def fan_out_once(plugin_id: str, event: Mapping) -> None:
+    """The tick's fan-out, at most once per tick (``_claim_the_tick``) and never raising: it runs BEFORE the tick's
+    deployment-wide run, whose own outcome (its result, or its exception and Lambda's asynchronous retries) must
+    stay exactly as it was (the freeze read after it, ``_deployment_frozen``, decides whether that run runs), and
+    which may time out. A failed claim or fan-out is logged and metered
+    (``IngestFanOutFailures``): no workspace runs on this tick, and the next tick tries again."""
+    try:
+        if not _claim_the_tick(plugin_id, event):
+            logger.info("Scheduled tick already fanned out (a retried delivery)", extra={"event_id": event.get("id")})
+            return
+        fan_out_tick(plugin_id)
+    except Exception as error:  # the deployment-wide run must run whatever happens here: logged and metered
+        logger.exception(f"Scheduled tick not fanned out: {type(error).__name__}")
+        metrics.add_metric(name="IngestFanOutFailures", unit="Count", value=1)
+
+
+def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]) -> dict:
+    """The one entry of every ingestor's ``lambda_handler`` (docs/multi-workspace.md).
+
+    * An event that names a workspace in ``workspace_id`` (the fan-out's runs, a continuation part of one, the API's
+      Run now and scraper run in a workspace) runs ``run(scope)`` in it. One that names something that is not a
+      workspace id is refused (logged and metered, ``{"status": "refused"}``; never raised, so Lambda does not retry
+      it), and never runs deployment-wide instead. One whose workspace is not active (``deleting``, or no ``META``:
+      ``workspace_active``) is refused the same way (``IngestorWorkspaceNotActive``, ``reason``
+      ``workspace_not_active``): nothing is built or read, and the only write is ending the run row the API wrote
+      for a Run now or a scraper run (``_end_refused_run``). A status that cannot be read raises and leaves that row
+      alone (Lambda's asynchronous retries, or the next tick, try again).
+    * An event that names none (the API's Run now and scraper run without ``X-Workspace-Id``, the S3 import API's
+      reprocess, an S3 upload outside any ``ws/{ws}/`` folder) runs ``run(None)``: the deployment-wide path, exactly
+      as before workspaces, until the deployment moved (below). An upload under ``ws/{ws}/`` names its workspace
+      through its key: s3_import's ``lambda_handler`` calls this with its records plus ``workspace_id``. The
+      deployment-wide path stays; its removal is a later owner decision.
+    * The scheduled tick first fans out to the workspaces that enabled the plugin (``fan_out_tick``, each its own
+      invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
+      migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
+      skipped (``IngestorDeploymentFrozen``, ``{"status": "skipped", "reason": "deployment_frozen"}``) and only the
+      workspaces run; so it is once the deployment moved (a mark and no freeze, shared/migration_mark.py
+      ``deployment_branch_closed``, 7.581.00: counted the same, ``"reason": "deployment_moved"``), default being one
+      of the fan-out's workspaces. A freeze or a mark that cannot be read raises.
+    * Any other event that names no workspace (a Run now, a reprocess, an upload outside any ``ws/{ws}/`` folder) is
+      not a schedule. It reads the same freeze and mark (7.585.00, the route split's slice C2, Q10): once moved it is
+      refused (``IngestorDeploymentMoved``, ``{"status": "refused", "reason": "deployment_moved"}``) before anything
+      else is built, read or written (no history row, raw copy or message; an uploaded object stays where it is, as
+      this role cannot delete in the import bucket; the log line names it, ``_refused_run_names``), and a read that
+      fails raises. While frozen it runs as before (the
+      mark is not read then): the API that starts one refuses it in the deployment's scope (shared/
+      deployment_freeze.py, M3-2), one already queued is drained by M3's wait, and an upload URL issued before the
+      freeze can still be used during it, since S3 does not ask the API: its object lands and its processing writes
+      as queued work does, so one that lands after M3's wait and drain is a late write, the kind step 7's last check
+      is there to find (docs/multi-workspace.md, "The cut-over mark").
+    """
+    # The scope the event names (shared/ws_repo.py message_scope, as the feedback processor reads its messages):
+    # None when it names none, refused when its workspace_id is not a workspace id (never run deployment-wide).
+    refused, scope = message_scope(event)
+    if refused:
+        logger.error("Ingestor event refused: its workspace_id is not a workspace id", extra={"plugin_id": SOURCE_PLATFORM})
+        metrics.add_metric(name="IngestorEventRefused", unit="Count", value=1)
+        return {"status": "refused", "reason": "invalid_workspace"}
+    # A status that cannot be read raises here, the run row untouched: Lambda's retry reads it again.
+    if scope is not None and not workspace_active(scope):
+        logger.warning("Ingestor event refused: its workspace is not active",
+                       extra={"plugin_id": SOURCE_PLATFORM, "workspace_id": scope.ws})
+        metrics.add_metric(name="IngestorWorkspaceNotActive", unit="Count", value=1)
+        _end_refused_run(event, scope, "workspace_not_active")
+        return {"status": "refused", "reason": "workspace_not_active"}
+    if is_scheduled_tick(event):
+        fan_out_once(SOURCE_PLATFORM, event)
+        # After the fan-out, so the workspaces still run: a read that fails raises (Lambda's retry finds the claim
+        # and reads the freeze again), never read as not frozen.
+        if closed := _deployment_frozen():
+            logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
+                        extra={"plugin_id": SOURCE_PLATFORM})
+            metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
+            return {"status": "skipped", "reason": branch_skip(closed)}
+    elif scope is None and _deployment_frozen() == "moved":
+        # 7.585.00 (Q10): nothing else is built, read or written; a read that fails raises (Lambda's retry reads again).
+        logger.warning(
+            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
+        return {"status": "refused", "reason": "deployment_moved"}
+    try:
+        return run(scope)
+    except WorkspaceCredentialsNotSet:
+        if scope is None or not is_scheduled_workspace_run(event):
+            raise
+        # Every plugin is on in a new workspace (7.40.00): a scheduled run where nothing is saved for it yet is not a
+        # failure (no Lambda error, so no async retry and no ingestor-errors alarm), only counted.
+        logger.info("Scheduled run skipped: nothing is saved for this plugin in the workspace",
+                    extra={"plugin_id": SOURCE_PLATFORM, "workspace_id": scope.ws})
+        metrics.add_metric(name="IngestorNotConfigured", unit="Count", value=1)
+        return {"status": "skipped", "reason": "not_configured"}
+
+
+#: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice); the rest
+#: are counted on it (``objects_not_named``).
+_REFUSED_OBJECTS_CAP = 50
+
+
+def _refused_run_names(event: object) -> dict:
+    """What names a refused deployment-wide run on its log line (metadata, never content): a Run now's
+    ``execution_id``, and an upload's object keys, decoded as S3 names them (``+`` for a space), so the operator
+    finds each kept object (docs/multi-workspace.md, C2)."""
+    if not isinstance(event, Mapping):
+        return {}
+    names: dict = {}
+    if isinstance(event.get("execution_id"), str):
+        names["execution_id"] = event["execution_id"]
+    records = event.get("Records")
+    keys: list[str] = []
+    for record in records if isinstance(records, list) else []:
+        s3 = record.get("s3") if isinstance(record, Mapping) else None
+        found = s3.get("object") if isinstance(s3, Mapping) else None
+        key = found.get("key") if isinstance(found, Mapping) else None
+        if isinstance(key, str):
+            keys.append(unquote_plus(key))
+    if keys:
+        names["objects"] = keys[:_REFUSED_OBJECTS_CAP]
+    if len(keys) > _REFUSED_OBJECTS_CAP:
+        # (7.586.00) past the cap the line says how many keys it left out, never silently
+        names["objects_not_named"] = len(keys) - _REFUSED_OBJECTS_CAP
+    return names
+
+
+def is_scheduled_workspace_run(event: object) -> bool:
+    """Whether *event* is a workspace's scheduled run (the fan-out's ``{"workspace_id": ws}``): no ``execution_id``,
+    which the API's Run now and scraper run always carry."""
+    if not isinstance(event, Mapping):
+        return False
+    execution_id = event.get("execution_id")
+    return not (isinstance(execution_id, str) and execution_id)
+
+
+def _end_refused_run(event: object, scope: WorkspaceScope, reason: str) -> None:
+    """End the run row of a refused run the API started, so its Run now does not spin at ``running``: the
+    ``SOURCE_RUN#`` row (``WS#{ws}#SOURCE_RUN#{plugin}`` / ``{execution_id}``, lambda/api/integrations_handler.py), or a
+    scraper run's ``SCRAPER_RUN#`` row (``scraper_id`` in the event, lambda/api/scrapers_handler.py), set ``error``
+    with ``errors`` [``reason``], the shape a failed run ends with (``BaseIngestor._report_construction_failure``).
+
+    Only a row that is there (``attribute_exists(pk)``): an event with no execution id (a scheduled run) has none, and
+    a workspace being deleted never gets one back once its delete removed it. Never raises: the refusal stands."""
+    execution_id = event.get("execution_id") if isinstance(event, Mapping) else None
+    if not isinstance(execution_id, str) or not execution_id or not AGGREGATES_TABLE:
+        return
+    scraper_id = event.get("scraper_id") if isinstance(event, Mapping) else None
+    partition = (scraper_run_partition(scope, scraper_id) if isinstance(scraper_id, str) and scraper_id
+                 else source_run_partition(scope, SOURCE_PLATFORM))
+    try:
+        ingest_table(scope, get_dynamodb_resource(), AGGREGATES_TABLE).update_item(
+            {"pk": partition, "sk": execution_id},
+            UpdateExpression="SET #status = :status, #errors = :errors, #completed_at = :completed_at",
+            ConditionExpression="attribute_exists(pk)",
+            ExpressionAttributeNames={"#status": "status", "#errors": "errors", "#completed_at": "completed_at"},
+            ExpressionAttributeValues={":status": "error", ":errors": [reason], ":completed_at": now_iso()},
+        )
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            logger.warning(f"Refused run's row not ended: {type(error).__name__}", extra={"workspace_id": scope.ws})
+    except BotoCoreError as error:
+        logger.warning(f"Refused run's row not ended: {type(error).__name__}", extra={"workspace_id": scope.ws})
+
+
+def read_workspace_values(scope: WorkspaceScope, plugin: str, configs_table: object) -> dict:
+    """``plugin``'s values in the run's workspace, read fresh (shared/plugin_configs.py ``read_plugin_values``): its
+    credentials parameter (one GetParameter) and, through ``configs_table`` (the run's voc-aggregates view of
+    ``scope``), its ``configs`` list's row; ``{}`` when neither is saved. A run without that view (no
+    ``AGGREGATES_TABLE``) is a ``ConfigurationError``, never a run that silently drops its list. The plugin tests
+    stand a double in for it (plugins/conftest.py)."""
+    if not isinstance(configs_table, WorkspaceTable) or configs_table.scope != scope:
+        raise ConfigurationError("AGGREGATES_TABLE not configured: a run in a workspace cannot read its plugin's list")
+    values, _row = read_plugin_values(get_ssm_run_client(), WORKSPACE_PARAMETER_PREFIX, configs_table, plugin)
+    return values
+
+
+#: Lines of items set aside a run's row shows at most (the rest are counted, and logged).
+SET_ASIDE_LINES_SHOWN = 20
+
+#: Runs in a row SQS may refuse an item whose source keeps no raw copy before it is dropped (``_send_or_set_aside``),
+#: as the web reviews read gives a failing page up after its ``MAX_FAILED_RUNS``.
+MAX_REFUSED_RUNS = 3
+
+#: The watermark key holding each such item's refused runs in a row (``{item id: runs}``, JSON, the newest last),
+#: beside the source's other watermarks; it keeps at most ``MAX_REFUSED_IDS`` items, the newest.
+REFUSED_RUNS_KEY = "refused_runs"
+MAX_REFUSED_IDS = 200
+
+#: The count an item keeps once a completed run dropped and named it: one read again (web reviews reads its last day
+#: again) is dropped at once and only logged, never held two more runs, nor named and counted a second time. Below it
+#: a count stops at ``MAX_REFUSED_RUNS``.
+DROPPED_RUNS = MAX_REFUSED_RUNS + 1
+
+
+def raw_object_key(uri: str) -> str:
+    """The raw object's key as Data explorer shows it: the bucket's name left out, and a workspace's own root too
+    (``ws/{ws}/raw/…`` reads ``raw/…`` there, as every key on the explorer's wire does)."""
+    key = uri.split("/", 3)[3] if uri.startswith("s3://") and uri.count("/") >= 3 else uri
+    return key.split("/", 2)[2] if key.startswith("ws/") and key.count("/") >= 2 else key
+
 
 class BaseIngestor(ABC):
-    """Base class for all data source ingestors."""
+    """Base class for all data source ingestors: one run of one plugin, deployment-wide or in one workspace."""
 
-    def __init__(self, execution_id: str | None = None):
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
         """
         Args:
+            scope: The workspace of this run, from its event (``run_in_workspace``): every key, object and the
+                secret read below are this workspace's. None for a deployment-wide run (an event that names no
+                workspace), which keeps the deployment-wide keys, objects and shared secret it always had.
             execution_id: Present on manual ("Run now") invocations. Passing it
                 here — rather than assigning the attribute post-construction —
                 matters: manual runs clear the shared secret cache BEFORE the
@@ -59,7 +439,22 @@ class BaseIngestor(ABC):
                 saved moments ago (Save-then-Run-now, issues #141/#215).
                 Scheduled runs keep the warm cache.
         """
+        self.scope = scope
         self.execution_id = execution_id
+        self._scheduled_run_key: dict[str, str] | None = None
+        #: The watermarks written while ``run`` fetches, by key, written only once every item it handed on was sent
+        #: (``_write_staged_watermarks``); None outside a run, where ``set_watermark`` writes at once.
+        self._staged_watermarks: dict[str, str] | None = None
+        #: This run's items SQS refused as malformed and set aside, one line each (``report_set_aside``): on the
+        #: completed run's row, for an ingestor that keeps no run errors of its own.
+        self.set_aside_errors: list[str] = []
+        #: The ids of the items this run handed on (``_send_or_set_aside``): a run that completes ends their refused
+        #: runs in a row, and only theirs (``_clear_refused_runs``), so a run in parts keeps the other parts' counts.
+        self._run_item_ids: set[str] = set()
+        #: The ids this run dropped, and of those the ones a completed run had dropped and named already
+        #: (``_count_refused_runs``): a completed run marks the first ``DROPPED_RUNS`` (``_clear_refused_runs``).
+        self._dropped_ids: set[str] = set()
+        self._dropped_before: set[str] = set()
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
@@ -72,15 +467,21 @@ class BaseIngestor(ABC):
         # _report_construction_failure). Ordering this after the read is what left
         # a manual run's status record stranded at 'running' with a permanent
         # spinner in the UI.
-        self.watermarks_table = get_dynamodb_resource().Table(WATERMARKS_TABLE)
-        self.aggregates_table = get_dynamodb_resource().Table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
-        self.circuit_breaker = CircuitBreaker(self.source_platform)
+        # In a workspace both tables are seen through it (shared/ws_repo.py: a key outside it is refused before any
+        # call); deployment-wide, the tables themselves (shared/ingest_tables.py), as before.
+        self.watermarks_table = ingest_table(scope, get_dynamodb_resource(), WATERMARKS_TABLE, key=WATERMARK_PARTITION)
+        self.aggregates_table = (
+            ingest_table(scope, get_dynamodb_resource(), AGGREGATES_TABLE) if AGGREGATES_TABLE else None
+        )
+        self.circuit_breaker = CircuitBreaker(self.source_platform, scope)
         self._s3 = get_s3_client()
         self._sqs = get_sqs_client()
         try:
             self.secrets = self._load_secrets()
         except ConfigurationError as error:
-            self._report_construction_failure(error)
+            # A workspace's scheduled run with nothing saved is skipped by run_in_workspace, not reported as failed.
+            if not (isinstance(error, WorkspaceCredentialsNotSet) and scope is not None and not execution_id):
+                self._report_construction_failure(error)
             raise
 
     def _report_construction_failure(self, error: Exception) -> None:
@@ -96,7 +497,8 @@ class BaseIngestor(ABC):
             the Scrapers UI polls with no timeout — so a manual "Run now" spins
             forever and the diagnosis exists only in CloudWatch;
           * the circuit breaker never counts the failure, so a plugin broken this
-            way does not auto-disable its schedule;
+            way does not auto-disable its schedule (a deployment-wide run) or
+            stop in its workspace (a run in one);
           * no ``plugin.failed`` audit event is emitted.
 
         The breaker is the exception, and deliberately so: a
@@ -104,9 +506,10 @@ class BaseIngestor(ABC):
         client error into ``{}``, so an unreadable secret may be an AWS-side
         throttle the plugin did nothing to cause — and at the default threshold
         (5 failures in 15 minutes) counting it lets a handful of blips call
-        ``_trip_breaker``, which disables the plugin's EventBridge schedule.
-        Nothing in this tree re-enables a disabled rule, so ingestion would stop
-        until an operator noticed. Only the auto-disable is withheld; the audit
+        ``_trip_breaker``, which disables the plugin's EventBridge schedule on a
+        deployment-wide run (nothing in this tree re-enables a disabled rule) and
+        stops the plugin in its workspace on a run in one; either way ingestion
+        would stop until an operator noticed. Only the trip is withheld; the audit
         event still fires, and the run record does too on a MANUAL run — on a
         scheduled one there is no ``SOURCE_RUN#`` record to move, which is why the
         audit event is the only remaining signal and why losing it mattered. See
@@ -127,7 +530,8 @@ class BaseIngestor(ABC):
         failure constructing that resource escapes it. Under one shared ``try``
         that landed in the catch below and the audit event two lines later never
         ran — losing the ONLY signal a scheduled run leaves behind, since
-        ``_update_source_run_status`` is a no-op without an ``execution_id``. That
+        ``_update_source_run_status`` is a no-op without an ``execution_id`` (at
+        construction a scheduled run has recorded no row of its own yet). That
         is also the correlated case: the same DynamoDB trouble affects both.
 
         Ordered audit-event first as well, but the per-step guards are what carry
@@ -158,6 +562,7 @@ class BaseIngestor(ABC):
                 # reading the audit trail after a burst of these does not conclude
                 # the breaker is broken.
                 "counted_against_circuit_breaker": not unreadable,
+                **self._workspace_fields(),
             })
         except Exception as reporting_error:  # noqa: BLE001 — reporting must never mask the original failure; logged
             logger.warning(f"Failed to emit construction failure audit event: {reporting_error}")
@@ -182,30 +587,107 @@ class BaseIngestor(ABC):
             except Exception as reporting_error:  # noqa: BLE001 — reporting must never mask the original failure; logged
                 logger.warning(f"Failed to record construction failure with the circuit breaker: {reporting_error}")
 
-    def _load_secrets(self) -> dict:
-        """This plugin's API credentials from the shared Secrets Manager secret.
+    def _workspace_fields(self) -> dict:
+        """``{"workspace_id": ws}`` for a run in a workspace; nothing for a deployment-wide run."""
+        return {} if self.scope is None else {WORKSPACE_FIELD: self.scope.ws}
 
-        Keys are stored namespaced as ``<plugin_id>_<key>``. ``load_plugin_secrets``
-        (``_shared/plugin_secrets.py``, shared with ``BaseWebhook``) reads the secret,
-        evicts a cached failed read, and returns only this plugin's namespace with
-        the prefix stripped, RAISING rather than widening when the namespace matches
-        nothing (issue #251 — the old ``filtered if filtered else all_secrets``
-        turned a typo'd plugin id into cross-plugin credential access). An absent
-        SECRETS_ARN is a warning and ``{}``. A plugin that needs no configuration
-        overrides this method to return ``{}``.
+    def _audit(self, action, success: bool, details: dict | None = None) -> None:
+        """One audit event of this run; a run in a workspace names it (``workspace_id``) beside *details*."""
+        emit_audit_event(action, self.source_platform, success, {**(details or {}), **self._workspace_fields()})
+
+    def _watermark_source(self, key: str) -> str:
+        """The watermark's key: ``{plugin}#{key}`` deployment-wide, ``WS#{ws}#{plugin}#{key}`` in a workspace."""
+        if self.scope is None:
+            return f"{self.source_platform}#{key}"
+        return watermark_key(self.scope, self.source_platform, key)
+
+    def _source_run_pk(self) -> str:
+        """The run row's partition: ``SOURCE_RUN#{plugin}`` deployment-wide, else ``WS#{ws}#SOURCE_RUN#{plugin}``:
+        the one spelling the integrations API writes and polls (shared/run_rows.py ``source_run_partition``)."""
+        return source_run_partition(self.scope, self.source_platform)
+
+    def _load_secrets(self) -> dict:
         """
+        Load this plugin's API credentials: for a run in a workspace from the
+        WORKSPACE's own parameters of this plugin (decision 19, ``_load_workspace_secrets``),
+        the names built from the run's verified scope only, never from anything else in the
+        event; for a deployment-wide run from the shared secret (``SECRETS_ARN``), as
+        before (lib/stacks/ingestion-roles.ts grants both and no other secret).
+
+        In the shared secret keys are stored namespaced as ``<plugin_id>_<key>``.
+        ``load_plugin_secrets`` (``_shared/plugin_secrets.py``, shared with ``BaseWebhook``)
+        reads the secret, evicts a cached failed read, and returns only this plugin's
+        namespace with the prefix stripped, RAISING rather than widening when the
+        namespace matches nothing (issue #251 — the old ``filtered if filtered else
+        all_secrets`` turned a typo'd plugin id into cross-plugin credential access). See
+        ``_shared/plugin_secrets.py`` for why the "keys with no known prefix are
+        shared/legacy" branch, and the plugin-id list it needed, are gone.
+
+        An absent SECRETS_ARN / WORKSPACE_PARAMETER_PREFIX stays a warning rather than
+        a raise: that is the env-var-not-wired case, not a namespace mismatch, and no
+        secret is read at all — so there is nothing to over-share. It is also what a
+        plugin invoked outside the CDK-built environment (a local smoke run) hits. A
+        plugin that needs no configuration overrides this method to return ``{}``.
+
+        In a workspace, a plugin with nothing saved (no parameter, no config row) raises
+        ``WorkspaceCredentialsNotSet``: like ``SecretUnreadableError`` (its base) it is not
+        counted by the workspace's breaker, and a manual run's row ends ``error`` naming it.
+        Deployment-wide a namespace miss stays a counted ``ConfigurationError``, as before.
+        """
+        if self.scope is not None:
+            return self._load_workspace_secrets(self.scope)
         return load_plugin_secrets(self.source_platform)
+
+    def _load_workspace_secrets(self, scope: WorkspaceScope) -> dict:
+        """This plugin's keys in the run's workspace (decision 19, ``read_workspace_values``): its OWN credentials
+        parameter, ``{prefix}/{ws}/credentials/{plugin}`` (one GetParameter), and its config list's row, the name and
+        the key built from the verified scope and this plugin's identity. Read fresh on every run, so a save takes
+        effect on the next one.
+
+        A malformed identity is the counted ``ConfigurationError`` of ``filter_plugin_secrets``; a parameter that is
+        not a JSON object, or a prefix that cannot name one, a counted ``ConfigurationError``; a failed read a
+        ``SecretUnreadableError`` (not counted: it may be a throttle); nothing saved ``WorkspaceCredentialsNotSet``."""
+        plugin = self.source_platform
+        if not WORKSPACE_PARAMETER_PREFIX:
+            logger.warning("WORKSPACE_PARAMETER_PREFIX not configured")
+            return {}
+        if not is_valid_plugin_identifier(plugin):
+            return filter_plugin_secrets(plugin, {})  # raises, naming the identity
+        try:
+            values = read_workspace_values(scope, plugin, self.aggregates_table)
+        except (ClientError, BotoCoreError) as error:
+            # The error TYPE only: the AWS text names the parameter, the account and the role.
+            logger.warning("Refusing to load plugin secrets: the workspace's credentials could not be read",
+                           extra={"plugin_id": plugin, "error_type": type(error).__name__})
+            raise SecretUnreadableError(
+                f"Cannot load plugin secrets for '{plugin}': this workspace's credentials could not be read.",
+            ) from error
+        except MalformedCredentials as error:
+            raise ConfigurationError(
+                f"Cannot load plugin secrets for '{plugin}': this workspace's credentials parameter is not a JSON "
+                "object.") from error
+        except ValueError as error:
+            raise ConfigurationError(
+                f"Cannot load plugin secrets for '{plugin}': WORKSPACE_PARAMETER_PREFIX "
+                f"{WORKSPACE_PARAMETER_PREFIX!r} cannot name a parameter.") from error
+        if not values:
+            raise WorkspaceCredentialsNotSet(
+                f"No credentials of '{plugin}' are saved in this workspace (no '{plugin_secret_prefix(plugin)}*' "
+                "keys): save them with PUT /integrations/{source}/credentials in the workspace.")
+        return values
 
     def get_watermark(self, key: str, default: str | None = None) -> str | None:
         """Get watermark for a specific source/key from DynamoDB.
 
         Watermarks are only ever written as strings (``set_watermark``), so a
-        stored value that is not a string is treated like a missing one.
+        stored value that is not a string is treated like a missing one. While
+        ``run`` fetches, a watermark it staged is read back as written.
         """
+        staged = self._staged_watermarks
+        if staged is not None and key in staged:
+            return staged[key]
         try:
-            response = self.watermarks_table.get_item(
-                Key={"source": f"{self.source_platform}#{key}"}
-            )
+            response = self.watermarks_table.get_item({"source": self._watermark_source(key)})
         except (BotoCoreError, ClientError) as e:
             logger.warning(f"Failed to get watermark: {e}", exc_info=True)
             return default
@@ -213,11 +695,34 @@ class BaseIngestor(ABC):
         return value if isinstance(value, str) else default
 
     def set_watermark(self, key: str, value: str):
-        """Set watermark for a specific source/key in DynamoDB."""
+        """Set watermark for a specific source/key in DynamoDB (``_watermark_source``).
+
+        In a workspace the watermark is listed first (``_list_watermark``): when its directory row cannot be
+        written, the watermark is not written either (logged and counted, ``WatermarkNotListed``), so no watermark
+        of a workspace is ever unlisted; the next run starts from the one before. A run in a workspace without its
+        aggregates table is a deploy fault: ``ConfigurationError`` is raised, never swallowed.
+
+        While ``run`` fetches, the write is staged instead: ``run`` writes it once every item it handed on was sent,
+        and drops it when the run fails, so no watermark moves past an item that never reached the queue."""
+        if self._staged_watermarks is not None:
+            self._staged_watermarks[key] = value
+            return
+        self._put_watermark(key, value)
+
+    def _put_watermark(self, key: str, value: str) -> None:
+        """``set_watermark``'s write, at once even while ``run`` stages (the refused runs' count, which a failed run
+        must keep)."""
+        if self.scope is not None:
+            try:
+                self._list_watermark(self.scope, key)
+            except (BotoCoreError, ClientError) as e:
+                logger.exception(f"Watermark not listed, so not saved: {type(e).__name__}")
+                metrics.add_metric(name="WatermarkNotListed", unit="Count", value=1)
+                return
         try:
             self.watermarks_table.put_item(
-                Item={
-                    "source": f"{self.source_platform}#{key}",
+                {
+                    "source": self._watermark_source(key),
                     "value": value,
                     "updated_at": now_iso(),
                 }
@@ -225,14 +730,181 @@ class BaseIngestor(ABC):
         except (BotoCoreError, ClientError) as e:
             logger.exception(f"Failed to save watermark: {e}")
 
+    def _send_or_set_aside(self, items: list[dict]) -> int:
+        """``send_to_queue`` of *items*. A send whose only failures are messages SQS refused as malformed
+        (``MessagesSetAside``) sets each aside when the message names its raw object (``s3_raw_uri``: written by
+        ``normalize_item`` before the send, and kept on the message by a source policy that keeps the raw copy):
+        counted (``IngestSetAside``, by source), named in the run's errors with its raw key, so an admin can replay it
+        from the raw layer (docs/plugin-architecture.md), and the run goes on, its watermarks moving.
+
+        A refused message with no raw object because its source's policy keeps none (redact, summary-only:
+        ``_keeps_no_raw_copy``) can never be replayed, so it is tried again: its refused runs in a row are counted
+        (``_count_refused_runs``) and, until each such item reaches ``MAX_REFUSED_RUNS``, a plain ``RuntimeError``
+        fails the run and its watermarks stay back. On its ``MAX_REFUSED_RUNS``-th it is dropped: counted
+        (``IngestSetAside`` with ``outcome=dropped``), named in the run's errors with its source and code, and the run
+        goes on. Any other refused message with no raw object (no raw bucket, a raw write that failed, an item with
+        no id, a profile or a count that cannot be read) and any other failure raise as before: the run fails and
+        counts it no refused run."""
+        self._run_item_ids.update(str(item.get("id")) for item in items)
+        try:
+            return self.send_to_queue(items)
+        except MessagesSetAside as refused:
+            kept: list[tuple[dict, str, str]] = []
+            unkept: list[tuple[dict, str]] = []
+            held = False
+            for message, code in refused.refused:
+                uri = message.get("s3_raw_uri")
+                if isinstance(uri, str) and uri:
+                    kept.append((message, code, uri))
+                elif self._keeps_no_raw_copy(message):
+                    unkept.append((message, code))
+                else:
+                    held = True
+            runs = self._count_refused_runs([message for message, _code in unkept])
+            if held or runs is None or any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
+                                           for message, _code in unkept):
+                ids = [str(message.get("id")) for message, _code in refused.refused]
+                logger.exception(f"{len(ids)} item(s) refused by SQS as malformed, not all set aside: the run fails "
+                                 f"and its watermarks stay back (one whose source keeps no raw copy is dropped on "
+                                 f"refused run {MAX_REFUSED_RUNS} in a row); ids={ids}")
+                raise RuntimeError(str(refused)) from refused
+            for message, code, uri in kept:
+                key = raw_object_key(uri)
+                item_id = str(message.get("id"))
+                logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
+                self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
+            first_drops = 0
+            for message, code in unkept:
+                item_id = str(message.get("id"))
+                self._dropped_ids.add(item_id)
+                if item_id in self._dropped_before:  # (named and counted on the run that dropped it)
+                    logger.warning(f"Dropped again: SQS refused {item_id} ({code}); a completed run dropped it before")
+                    continue
+                first_drops += 1
+                logger.exception(f"Dropped: SQS refused {item_id} ({code}) on {runs[item_id]} runs in a row; its "
+                                 "source keeps no raw copy")
+                self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) on {runs[item_id]} runs in a row; "
+                                      f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+            if kept:
+                self._count_set_aside(len(kept))
+            if first_drops:
+                self._count_set_aside(first_drops, dropped=True)
+            return refused.sent
+
+    def _source_of(self, message: dict) -> str:
+        """The source a message is under (its own ``source_platform``, an override's included), else the run's."""
+        return str(message.get("source_platform") or self.source_platform)
+
+    def _keeps_no_raw_copy(self, message: dict) -> bool:
+        """True when *message* has an id and its source's policy in the run's scope keeps no raw copy
+        (``raw_archive_permitted``); a profile that cannot be read is False (the message is held back)."""
+        if not message.get("id"):
+            return False
+        try:
+            return not raw_archive_permitted(self._source_of(message), self.scope)
+        except Exception:  # (an unreadable profile fails closed: held back, as any failure)
+            logger.exception("A refused message's source profile could not be read: it is held back")
+            return False
+
+    def _refused_runs(self) -> dict[str, int] | None:
+        """Each refused item's runs in a row (``REFUSED_RUNS_KEY``), read from the table (never the run's staged
+        writes); a value that does not read as one is none, a read that fails is ``None``."""
+        try:
+            response = self.watermarks_table.get_item({"source": self._watermark_source(REFUSED_RUNS_KEY)})
+        except (BotoCoreError, ClientError):
+            logger.exception("The refused runs in a row could not be read")
+            return None
+        value = response.get("Item", {}).get("value")
+        try:
+            stored = json.loads(value) if isinstance(value, str) else {}
+        except ValueError:
+            return {}
+        if not isinstance(stored, dict):
+            return {}
+        return {str(item_id): runs for item_id, runs in stored.items() if type(runs) is int}
+
+    def _count_refused_runs(self, messages: list[dict]) -> dict[str, int] | None:
+        """One more refused run in a row for each of *messages* (by item id, each counted once a run), written at once
+        (``_put_watermark``): the run fails until each is dropped, and a failed run's staged watermarks are dropped.
+        The newest ``MAX_REFUSED_IDS`` are kept. ``None`` when the count cannot be read (nothing written)."""
+        if not messages:
+            return {}
+        runs = self._refused_runs()
+        if runs is None:
+            return None
+        for item_id in dict.fromkeys(str(message.get("id")) for message in messages):
+            before = max(runs.pop(item_id, 0), 0)  # (a count below one starts again)
+            if before >= DROPPED_RUNS:
+                self._dropped_before.add(item_id)
+            # (the newest last; a mark stays, a count stops at the bound)
+            runs[item_id] = DROPPED_RUNS if before >= DROPPED_RUNS else min(before + 1, MAX_REFUSED_RUNS)
+        runs = dict(list(runs.items())[-MAX_REFUSED_IDS:])
+        self._put_watermark(REFUSED_RUNS_KEY, json.dumps(runs))
+        return runs
+
+    def _clear_refused_runs(self) -> None:
+        """A run that completed ends the refused runs in a row of the items it handed on, and only theirs (staged with
+        the run's other watermarks), but for the items it dropped: each is marked ``DROPPED_RUNS``, so one read again
+        is dropped at once. A mark ends on a run that sends the item, or when ``MAX_REFUSED_IDS`` newer ids push it
+        out."""
+        runs = self._refused_runs()
+        if not runs:
+            return
+        left = {item_id: DROPPED_RUNS if item_id in self._dropped_ids else count for item_id, count in runs.items()
+                if item_id not in self._run_item_ids or item_id in self._dropped_ids}
+        if left != runs:
+            self.set_watermark(REFUSED_RUNS_KEY, json.dumps(left))
+
+    def report_set_aside(self, line: str) -> None:
+        """Say on the run's row that an item was set aside (``_send_or_set_aside``): with the base's own lines on the
+        completed row; an ingestor that keeps its own run errors puts it among them."""
+        self.set_aside_errors.append(line)
+
+    def _count_set_aside(self, count: int, *, dropped: bool = False) -> None:
+        """``IngestSetAside``: *count* items set aside, with the run's source as its dimension, and ``outcome=dropped``
+        for items dropped with no raw copy, a series of its own (a metric that cannot be emitted is logged, never
+        undoes the set-aside)."""
+        try:
+            with single_metric(name="IngestSetAside", unit=MetricUnit.Count, value=count,
+                               namespace=metrics.namespace) as metric:
+                metric.add_dimension(name="source", value=self.source_platform)
+                if dropped:
+                    metric.add_dimension(name="outcome", value="dropped")
+        except Exception:  # (the items are set aside and named; only their count is missing)
+            logger.exception(f"IngestSetAside not emitted ({count} item(s) set aside)")
+
+    def _set_aside_lines(self) -> list[str]:
+        """The run row's lines of the items set aside: the first ``SET_ASIDE_LINES_SHOWN``, then a count of the
+        rest (each one is in the log)."""
+        shown = self.set_aside_errors[:SET_ASIDE_LINES_SHOWN]
+        rest = len(self.set_aside_errors) - len(shown)
+        return [*shown, f"and {rest} more set aside (in the run's log)"] if rest else shown
+
+    def _write_staged_watermarks(self) -> None:
+        """The watermarks the run staged, written now that every item it handed on was sent (each in the order it
+        was first written); a watermark written after this writes at once."""
+        staged, self._staged_watermarks = self._staged_watermarks or {}, None
+        for key, value in staged.items():
+            self.set_watermark(key, value)
+
+    def _list_watermark(self, scope: WorkspaceScope, key: str) -> None:
+        """The watermark's directory row in voc-aggregates (shared/ws_repo.py ``watermark_directory_key``,
+        ``WS#{ws}#WATERMARK_KEYS`` / ``{plugin}#{key}``), put through the run's view of the workspace: the hard delete
+        (4d-2) finds the workspace's voc-watermarks rows through it, without a Scan. The row is its key alone, so the
+        put is unconditional and idempotent: a few such writes a run, nothing kept in the container. A run without
+        its aggregates view cannot list it: ``ConfigurationError``."""
+        if self.aggregates_table is None:
+            raise ConfigurationError("AGGREGATES_TABLE not configured: a run in a workspace cannot list its watermark")
+        self.aggregates_table.put_item(watermark_directory_key(scope, self.source_platform, key))
+
     @abstractmethod
-    def fetch_new_items(self) -> Generator[dict]:
+    def fetch_new_items(self) -> Generator[dict, None, None]:
         """Fetch new items from the data source. Must be implemented by subclasses."""
 
     def store_raw_to_s3(self, item: dict, raw_content: str | None = None) -> str | None:
-        """Store raw data to S3 with partitioned structure (see ``_shared/raw_archive.py``)."""
+        """Store raw data to S3: ``raw/``, or the workspace's ``ws/{ws}/raw/`` (see ``_shared/raw_archive.py``)."""
         source_platform = item.get("source_platform_override") or self.source_platform
-        return archive_raw_item(self._s3, RAW_DATA_BUCKET, source_platform, item, raw_content)
+        return archive_raw_item(self._s3, RAW_DATA_BUCKET, source_platform, item, raw_content, scope=self.scope)
 
     def normalize_item(self, item: dict, raw_content: str | None = None) -> dict:
         """Normalize item to common raw schema and store raw data to S3.
@@ -268,21 +940,56 @@ class BaseIngestor(ABC):
         callers cannot silently lose feedback.  The ``ItemsIngested`` metric
         reflects the actual enqueued count, not the attempted count.
 
+        A run in a workspace puts its ``workspace_id`` on every message, set from the
+        scope LAST, after every field the item and the source policy put there, so
+        no source payload can choose the workspace its feedback lands in. A
+        deployment-wide run's messages are exactly what they always were. Each
+        message passes the source policy of the run's scope: the workspace's
+        profile for a run in one, the deployment's otherwise.
+
         Returns:
             The number of items that SQS confirmed as enqueued.
         """
+        messages = policy_messages(items, self.scope)
+        if self.scope is not None:
+            messages = [{**message, WORKSPACE_FIELD: self.scope.ws} for message in messages]
         return send_messages_to_queue(
             self._sqs,
             PROCESSING_QUEUE_URL,
-            policy_messages(items),
+            messages,
             metric_name="ItemsIngested",
             log_label="ingestor",
         )
 
+    def _record_scheduled_run(self) -> bool:
+        """A deployment-wide scheduled run's own row, put before it fetches (``SCHEDULED_RUN_PREFIX``): True when it is
+        written or the run needs none (a manual run, a workspace's, no table), False when it could not be written."""
+        if self.execution_id or self.scope is not None or not self.aggregates_table:
+            return True
+        started = now_iso()
+        key = {'pk': f'{SCHEDULED_RUN_PREFIX}{self.source_platform}', 'sk': f'{started}#{secrets.token_hex(4)}'}
+        try:
+            self.aggregates_table.put_item(
+                {**key, 'status': 'running', 'started_at': started,
+                 'ttl': int(datetime.now(UTC).timestamp()) + SCHEDULED_RUN_TTL_SECONDS},
+                ConditionExpression='attribute_not_exists(pk)')
+        except (BotoCoreError, ClientError, TypeError) as e:
+            logger.warning(f"Scheduled run not recorded: {e}", exc_info=True)
+            return False
+        self._scheduled_run_key = key
+        return True
+
+    def _run_row_key(self) -> dict[str, str] | None:
+        """The row this run moves: a manual run's ``SOURCE_RUN#`` row, a scheduled run's own, or none."""
+        if self.execution_id:
+            return {'pk': self._source_run_pk(), 'sk': self.execution_id}
+        return self._scheduled_run_key
+
     @tracer.capture_method
     def _update_source_run_status(self, updates: dict):
-        """Update run status in DynamoDB for progress tracking."""
-        if not self.aggregates_table or not self.execution_id:
+        """Update run status in DynamoDB for progress tracking: the manual run's row, or the scheduled run's own."""
+        row_key = self._run_row_key()
+        if not self.aggregates_table or row_key is None:
             return
         try:
             expr_parts = []
@@ -294,7 +1001,7 @@ class BaseIngestor(ABC):
                 expr_names[safe_key] = key
                 expr_values[f":{key}"] = value
             self.aggregates_table.update_item(
-                Key={'pk': f'SOURCE_RUN#{self.source_platform}', 'sk': self.execution_id},
+                row_key,
                 UpdateExpression='SET ' + ', '.join(expr_parts),
                 ExpressionAttributeNames=expr_names,
                 ExpressionAttributeValues=expr_values,
@@ -310,9 +1017,16 @@ class BaseIngestor(ABC):
             logger.warning(f"Circuit breaker open for {self.source_platform}, skipping")
             return {"status": "skipped", "reason": "circuit_breaker_open"}
 
-        emit_audit_event("plugin.invoked", self.source_platform, True)
+        # A deployment-wide scheduled run records itself first, so the migration sees it under way; one that cannot is
+        # skipped (fail-closed: the next tick runs it).
+        if not self._record_scheduled_run():
+            metrics.add_metric(name="IngestorRunNotRecorded", unit="Count", value=1)
+            self._audit("plugin.skipped", False, {"reason": "run_not_recorded"})
+            return {"status": "skipped", "reason": "run_not_recorded"}
 
-        # Initialize run status tracking (a no-op without a table and an execution id)
+        self._audit("plugin.invoked", True)
+
+        # Initialize run status tracking (a no-op without a table and a manual or scheduled run's row)
         self._update_source_run_status({
             'status': 'running',
             'items_found': 0,
@@ -322,6 +1036,11 @@ class BaseIngestor(ABC):
         items = []
         last_id = None  # pragma: no mutate  read only by the falsy `if last_id` below; '' is as falsy as None
         total_processed = 0
+        # (every watermark the fetch writes waits for the sends: _write_staged_watermarks)
+        self._staged_watermarks = {}
+        self._run_item_ids = set()
+        self._dropped_ids = set()
+        self._dropped_before = set()
 
         try:
             for item in self.fetch_new_items():
@@ -329,23 +1048,27 @@ class BaseIngestor(ABC):
                 items.append(normalized)
                 last_id = item.get("id")
 
-                emit_audit_event("message.ingested", self.source_platform, True, {
+                self._audit("message.ingested", True, {
                     "message_id": item.get("id"),
                 })
 
                 # Batch send every 100 items
                 if len(items) >= 100:
-                    total_processed += self.send_to_queue(items)
+                    total_processed += self._send_or_set_aside(items)
                     items = []
                     self._update_source_run_status({'items_found': total_processed})
 
             # Send remaining items
             if items:
-                total_processed += self.send_to_queue(items)
+                total_processed += self._send_or_set_aside(items)
 
             # Update watermark
             if last_id:
                 self.set_watermark("last_id", str(last_id))
+            # Every item was sent: only now do the run's watermarks move (its items' refused runs in a row end with
+            # them).
+            self._clear_refused_runs()
+            self._write_staged_watermarks()
 
             # Record success
             self.circuit_breaker.record_success()
@@ -354,9 +1077,10 @@ class BaseIngestor(ABC):
                 'status': 'completed',
                 'items_found': total_processed,
                 'completed_at': now_iso(),
+                **({'errors': self._set_aside_lines()} if self.set_aside_errors else {}),
             })
 
-            emit_audit_event("plugin.completed", self.source_platform, True, {
+            self._audit("plugin.completed", True, {
                 "items_processed": total_processed,
             })
 
@@ -379,10 +1103,14 @@ class BaseIngestor(ABC):
             # Record failure for circuit breaker
             self.circuit_breaker.record_failure(str(e))
 
-            emit_audit_event("plugin.failed", self.source_platform, False, {
+            self._audit("plugin.failed", False, {
                 "error": str(e),
                 "error_type": type(e).__name__,
             })
             raise
         else:
             return {"status": "success", "items_processed": total_processed}
+        finally:
+            # (a run's staged watermarks never outlive it: written above once its items were sent, else dropped, so
+            # the next run reads what this one did not send)
+            self._staged_watermarks = None

@@ -1,0 +1,114 @@
+"""(7.616.00) "Use Fable for the judgement seats" (engineering/judgement_fable.py), included by ``api/agents_handler.py``:
+
+    GET /agents/engineering/judgement-fable        -> {on, by, at, seats: {<seat>: {applies, model, reason}}}
+    PUT /agents/engineering/judgement-fable  {on}  -> the same, set
+
+A deployment administrator's (the engineering gate, as every engineering write: ``require_engineering_admin``), off
+by default, the deployment's (scope-free, as the roles' models). Each set writes its create-only ``AUDIT#engineering``
+row before the change (``judgement_fable.on`` or ``judgement_fable.off``: who, when), and a ``failed`` row when the
+change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
+the deployment runs it (``aws_review``), the listed Fable on Kiro, or why it can't apply. 404 while the engineering
+agents are off.
+"""
+from __future__ import annotations
+
+import secrets as _token
+from datetime import UTC, datetime
+from typing import Any
+
+from aws_lambda_powertools.event_handler.api_gateway import Router
+from botocore.exceptions import BotoCoreError, ClientError
+
+from engineering import judgement_fable
+from engineering.runtime import harness_switch
+from shared import engineering_kiro_key as kiro_key
+from shared.agents_store import require_agents_table as _agents_table
+from shared.audit_rows import put_new_audit_row
+from shared.engineering_gate import require_engineering_admin_name
+from shared.exceptions import ServiceUnavailableError, ValidationError
+from shared.logging import logger, tracer
+from shared.request_body import json_object_body
+
+__all__ = ['app', 'stored_setting']
+
+app = Router()
+_KEY = {'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK}
+
+
+def _seats(table: Any) -> dict[str, dict[str, Any]]:
+    """What turning the setting on does for each seat here (``judgement_fable.applied`` as if on), on the one env built
+    for the request (``model_choices.request_env``: the retention record read from its parameter, as every Agents API
+    reader of it does), so the seats show what a start would run."""
+    from engineering.model_choices import request_env
+
+    env = request_env()
+    on_kiro = judgement_fable.SEATS & harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV))
+    listed = kiro_key.stored_listing(table)['models'] if on_kiro else []
+    found = judgement_fable.applied(judgement_fable.Setting(on=True), env, listed)
+    return {seat: {'applies': seat in found.choices,
+                   'model': found.choices.get(seat, '').removeprefix(judgement_fable.KIRO_FABLE) or None,
+                   'reason': found.reasons.get(seat)} for seat in sorted(judgement_fable.SEATS)}
+
+
+def stored_setting(table: Any) -> judgement_fable.Setting:
+    """The setting as stored in voc-agents (off when never set); the card's answer and readiness's run models
+    (api/agents_handler.py ``_readiness_settings``, 7.617.00) read it. A failed read raises (ClientError)."""
+    return judgement_fable.read_setting(table.get_item(Key=_KEY, ConsistentRead=True).get('Item'))
+
+
+def _state(table: Any) -> dict[str, Any]:
+    return {**stored_setting(table).view(), 'seats': _seats(table)}
+
+
+def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, error: str = '') -> None:
+    item: dict[str, Any] = {'pk': kiro_key.AUDIT_PK, 'sk': f'{at.isoformat()}#{row_id}#{status}', 'kind': kind,
+                            'status': status, 'actor': by, 'at': at.isoformat()}
+    if error:
+        item['error_code'] = error
+    put_new_audit_row(table, item)
+
+
+@app.get('/agents/engineering/judgement-fable')
+@tracer.capture_method(capture_response=False)
+def get_judgement_fable():
+    """→ the setting and what it does for each seat here."""
+    require_engineering_admin_name(app.current_event.raw_event)
+    try:
+        return _state(_agents_table())
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('engineering: the judgement seats\' Fable setting could not be read',
+                       extra={'error_type': type(error).__name__})
+        raise ServiceUnavailableError('the judgement seats\' Fable setting could not be read: retry') from None
+
+
+@app.put('/agents/engineering/judgement-fable')
+@tracer.capture_method(capture_response=False)
+def put_judgement_fable():
+    """``{on: bool}`` → the setting, set and audited; 400 for any other body."""
+    by = require_engineering_admin_name(app.current_event.raw_event)
+    body = json_object_body(app)
+    if set(body) != {'on'} or not isinstance(body['on'], bool):
+        raise ValidationError('the body is {on: true | false}')
+    table, at, row_id = _agents_table(), datetime.now(UTC), _token.token_hex(4)
+    kind = 'judgement_fable.on' if body['on'] else 'judgement_fable.off'
+    try:
+        _audit(table, kind, 'requested', by=by, at=at, row_id=row_id)
+        try:
+            table.put_item(Item={**_KEY, 'on': body['on'], 'by': by, 'at': at.isoformat()})
+        except (ClientError, BotoCoreError) as error:
+            code = error.response.get('Error', {}).get('Code', '') if isinstance(error, ClientError) else ''
+            _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, error=str(code or type(error).__name__))
+            raise
+        logger.info('engineering: the judgement seats\' Fable setting set', extra={'kind': kind})
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('engineering: the judgement seats\' Fable setting could not be set',
+                       extra={'error_type': type(error).__name__})
+        raise ServiceUnavailableError('the judgement seats\' Fable setting could not be saved: retry') from None
+    saved = judgement_fable.Setting(on=body['on'], by=by, at=at.isoformat()).view()
+    try:
+        return {**saved, 'seats': _seats(table)}
+    except (ClientError, BotoCoreError) as error:
+        # (voc-eval2's 11:21: saved and audited, only its effect unread: never "could not be saved")
+        logger.warning('engineering: the judgement seats\' Fable setting saved, its effect unread',
+                       extra={'error_type': type(error).__name__})
+        return {**saved, 'seats': {}, 'seats_unread': True}

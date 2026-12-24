@@ -1,6 +1,6 @@
-"""Forms data quality through the form API (lambda/api/feedback_form_handler.py; docs/feedback-forms.md
+"""7.61.00's forms data quality through the form API (lambda/api/feedback_form_handler.py; docs/feedback-forms.md
 "Matrix", "Recall", "Link checks" and the CSV's layouts): the publish guard (409 ``unresolved_placeholder``, and a form
-saved before 7.08.00 still served), a matrix submitted, counted and locked, the link checks over the view, and the
+saved before 7.61.00 still served), a matrix submitted, counted and locked, the link checks over the view, and the
 responses CSV in the familiar and detailed layouts.
 
 Against moto tables, with the fixtures and helpers of test_feedback_form_v2.py.
@@ -73,7 +73,7 @@ class TestThePublishGuard:
                                                                                     '{{screen}}'})
 
     def test_a_draft_keeps_a_recall_it_cannot_fill_and_publish_is_the_one_refusal(self, lambda_context):
-        # (no 400 on a definition save; the 409 when the form would go live is the one rule)
+        # (7.63.00: no 400 on a definition save; the 409 when the form would go live is the one rule)
         fid = _create(lambda_context, {**LIVE, 'enabled': False})['form_id']
         later = {**LIVE['questions'][0], 'headline': {'pl': 'Po {{q_rate}}'}}
         status, answer = _call(lambda_context, 'PUT', f'/feedback-forms/{fid}',
@@ -83,7 +83,7 @@ class TestThePublishGuard:
         assert (status, answer['code'], answer['texts']) == (409, 'unresolved_placeholder', [
             {'where': 'questions[0].headline.pl', 'placeholder': '{{q_rate}}'}])
 
-    def test_a_form_saved_before_7_08_keeps_serving_but_is_not_published_again_until_fixed(self, world,
+    def test_a_form_saved_before_7_61_keeps_serving_but_is_not_published_again_until_fixed(self, world,
                                                                                          lambda_context):
         fid = _create(lambda_context, LIVE)['form_id']
         legacy = {**LIVE['questions'][1], 'headline': {'pl': 'Jak było, {{customer}}?'}}
@@ -175,7 +175,7 @@ class TestTheCsv:
                          'Jak oceniasz [app_version]? - Wstęp', 'Jak oceniasz [app_version]? - Laboratorium'],
                         ['f1', '2026-11-20T09:30:00Z', 'pl', 'pilot', "'=1+1", '', 'Dobrze', '']]
 
-    def test_ids_adds_the_row_of_ids_and_detailed_keeps_the_old_file(self, lambda_context, answered):
+    def test_ids_adds_the_row_of_ids_and_detailed_keeps_7_55s_file(self, lambda_context, answered):
         rows = list(csv.reader(io.StringIO(_csv(lambda_context, answered, ids='true')[1]['body'][1:])))
         assert rows[1][-2:] == ['q_phases.intro', 'q_phases.lab']
         _status, detailed = _csv(lambda_context, answered, layout='detailed')

@@ -75,6 +75,8 @@ from integrations_fixtures import (
     stub_rule_lookup,
 )
 from integrations_route_ast_fixtures import (
+    ADMIN_GATE,
+    gate_calls_in,
     module_function,
     plain_calls_in,
     route_functions,
@@ -1009,6 +1011,8 @@ SOURCE_WRITE_ROUTES = {
     'enable_source',
     'disable_source',
     'reset_source',
+    # "Re-check methods" (7.44.00): deletes one review site's learned-methods record.
+    'clear_review_method',
 }
 
 # `get_credentials` is admin-gated too, but as a READ: it returns stored
@@ -1038,6 +1042,8 @@ class TestSourceRouteCoverageIsComplete:
             'enable_source',
             'disable_source',
             'reset_source',
+            'list_review_methods',
+            'clear_review_method',
         }, (
             'the route inventory changed; a NEW <source> route must be added to '
             'SOURCE_WRITE_ROUTES (if it mutates) and will otherwise be asserted '
@@ -1058,7 +1064,9 @@ class TestSourceRouteCoverageIsComplete:
         If a future route is added and left out of SOURCE_WRITE_ROUTES, this fails
         rather than quietly accepting it as a read that needs no admin.
         """
-        assert set(_source_routes()) - SOURCE_ADMIN_ROUTES == {'list_app_configs'}
+        # `list_review_methods` (7.44.00): which method reads each review site, read by every member like the run
+        # status; it names sites and methods, never a credential or a review.
+        assert set(_source_routes()) - SOURCE_ADMIN_ROUTES == {'list_app_configs', 'list_review_methods'}
 
 
 class TestEverySourceRouteIsValidated:
@@ -1093,7 +1101,8 @@ class TestEverySourceRouteIsValidated:
 
 
 class TestEverySourceWriteIsAdminGated:
-    """Each mutating `<source>` route calls require_admin.
+    """Each mutating `<source>` route calls the admin gate (`_request.require_request_admin`: the
+    deployment's `admins`, or the workspace's admin role; test_route_admin_gates.py pins its two branches).
 
     The three `apps` routes and the three `sources` routes carried no gate while
     the credentials routes beside them did, so the boundary depended on which key
@@ -1102,7 +1111,7 @@ class TestEverySourceWriteIsAdminGated:
 
     @pytest.mark.parametrize('route', sorted(SOURCE_ADMIN_ROUTES))
     def test_the_route_requires_admin(self, route):
-        assert 'require_admin' in plain_calls_in(_source_routes()[route]), (
+        assert ADMIN_GATE in gate_calls_in(_source_routes()[route]), (
             f'{route} mutates or reads configuration with no admin gate'
         )
 
@@ -1114,7 +1123,7 @@ class TestEverySourceWriteIsAdminGated:
         empty that list for non-admins, so its openness is a decision and is pinned
         as one.
         """
-        assert 'require_admin' not in plain_calls_in(_source_routes()['list_app_configs'])
+        assert ADMIN_GATE not in gate_calls_in(_source_routes()['list_app_configs'])
 
 
 def _assert_ios_app_list_readable(mock_secrets, api_gateway_event, lambda_context, groups=None):
@@ -1236,7 +1245,8 @@ class TestAnUnknownSourceReachesNoResource:
         lambda_context,
     ):
         lambda_client = stub_ingestor_invoke(mock_boto_client.return_value)
-        mock_table.return_value = None
+        # A table that takes the run's row: the run starts only once its row is written.
+        mock_table.return_value = MagicMock()
 
         response = call_source_action(api_gateway_event, lambda_context, 'POST', 'webscraper', 'run')
 
@@ -1258,7 +1268,8 @@ class TestAnUnknownSourceReachesNoResource:
         state — see TestNoNonAdminReachesASourceWrite.
         """
         stub_ingestor_invoke(mock_boto_client.return_value)
-        mock_table.return_value = None
+        # A table that takes the run's row: the run starts only once its row is written.
+        mock_table.return_value = MagicMock()
 
         response = call_source_action(api_gateway_event, lambda_context, 'POST', 'webscraper', 'run')
 
@@ -1717,6 +1728,7 @@ class TestTheQueryStringSourceRouteIsValidated:
         """
         route = module_function(_handler_module(), 'get_sources_status')
         assert 'require_admin' not in plain_calls_in(route)
+        assert ADMIN_GATE not in gate_calls_in(route)
 
 
 class TestTheStatusRouteDoesNotFanOutPerDuplicate:

@@ -15,7 +15,7 @@ test_model_fallback_lockstep.py pins the two to each other.
 """
 import re
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError
@@ -91,8 +91,12 @@ def is_model_unavailable(error: BaseException) -> bool:
         return True
     if code not in MESSAGE_GATED_CODES:
         return False
-    message = str(client_error.response.get('Error', {}).get('Message')).lower()
-    return _UNAVAILABLE_RE.search(message) is not None
+    return names_model_unavailable(str(client_error.response.get('Error', {}).get('Message')))
+
+
+def names_model_unavailable(message: str) -> bool:
+    """True when an error *message* names the model's availability (MODEL_UNAVAILABLE_PATTERNS), not the input."""
+    return _UNAVAILABLE_RE.search(message.lower()) is not None
 
 
 def mark_unavailable(model_id: str, now: float | None = None) -> None:
@@ -153,30 +157,54 @@ def run_with_fallback[Result](
     chain: Sequence[str],
     surface: str,
     attempt: Callable[[str], Result],
+    *,
+    unavailable: Callable[[BaseException], bool] = is_model_unavailable,
+    reason: Callable[[BaseException], str] = error_code,
+    tail: Collection[str] = (),
 ) -> tuple[str, Result]:
     """Run ``attempt(model)`` down *chain* until one model serves.
 
     Cooling-down models go last (``order_for_attempt``). A model-unavailable
-    failure puts that model in cooldown and moves on; any other failure is the
-    request's own and propagates at once. When every model fails, the FIRST
-    model's error is raised — it names the model the caller expected.
+    failure (``unavailable``: a Bedrock ClientError by default; the web search
+    surface passes its own for the Responses API) puts that model in cooldown and
+    moves on; any other failure is the request's own and propagates at once. When
+    every model fails, the FIRST model's error is raised — it names the model the
+    caller expected. ``reason`` names a failure in the fallback record.
+
+    ``tail``: the models of *chain* the model check fails (the data path's walk, ``model_config.data_path_chain``,
+    which puts them last). Cooldown orders the passing models and the failed ones each on its own, so a cooling
+    passing model still goes before every failed one; and while any model passed, a failed model's error is passed
+    over, never raised, so the passing models' first error is the one the request ends with (their throttle, which SQS
+    retries). With none passing, the walk is as it was before the check.
 
     Returns (the model that served, its result).
     """
-    ordered = order_for_attempt(chain)
-    if ordered and ordered[0] != chain[0]:
-        record_fallback(surface, chain[0], ordered[0], 'cooldown')
+    head = [model for model in chain if model not in tail]
+    ordered = order_for_attempt(head) + order_for_attempt(model for model in chain if model in tail)
+    lenient = bool(head) and bool(tail)
+    if ordered:
+        planned = head[0] if head else chain[0]  # (the walk's own first: its first passing model, else the chain's)
+        if ordered[0] != planned:  # (moved by cooldown, never by the check's tail)
+            record_fallback(surface, planned, ordered[0], 'cooldown')
     first_error = None
     for index, model in enumerate(ordered):
         try:
             return model, attempt(model)
         except Exception as error:
-            if not is_model_unavailable(error):
+            failed_model = lenient and model in tail
+            if not unavailable(error) and not failed_model:
                 raise
+            if failed_model and not unavailable(error):
+                # (a model the check fails: its own error never replaces the passing models', but is said)
+                logger.warning("Model check: a model it fails could not serve the data path's call either",
+                               extra={'surface': surface, 'model_id': model, 'error_code': error_code(error)})
+                if index + 1 < len(ordered):  # (the walk moved on from it: recorded, as from any model)
+                    record_fallback(surface, model, ordered[index + 1], reason(error))
+                continue
             mark_unavailable(model)
             first_error = first_error or error
             if index + 1 < len(ordered):
-                record_fallback(surface, model, ordered[index + 1], error_code(error))
+                record_fallback(surface, model, ordered[index + 1], reason(error))
     if first_error is None:
         raise ValueError('run_with_fallback needs at least one model')
     raise first_error

@@ -30,6 +30,15 @@ def _no_dedupe_table_unless_a_test_names_one(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _every_workspace_is_active(monkeypatch):
+    """Every workspace a record names is active, unless a test restores the real check (test_workspace_status.py):
+    the suites here have no voc-workspaces table, and the status read has its own tests."""
+    from aggregator import handler
+
+    monkeypatch.setattr(handler, 'workspace_active', lambda _scope: True)
+
+
+@pytest.fixture(autouse=True)
 def _earliest_date_watermark(request, monkeypatch):
     """Stub the earliest-date watermark write unless a test opts in.
 
@@ -40,8 +49,11 @@ def _earliest_date_watermark(request, monkeypatch):
     `lower_earliest_date` also memoises per container; reset both ways.
     """
     from aggregator import handler
+    from shared.data_version import BatchBump
 
     handler._known_earliest_date = None
+    # A fresh batch counter per test: marks another test left are never flushed into this one's data_version.
+    monkeypatch.setattr(handler, 'data_changed', BatchBump(handler.bump_data_version))
     if request.node.get_closest_marker('real_watermark') is None:
         monkeypatch.setattr(handler, 'lower_earliest_date', lambda _date: None)
     yield

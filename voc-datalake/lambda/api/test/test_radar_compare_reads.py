@@ -19,7 +19,7 @@ def tables():
     with radar_tables() as (radar, aggregates):
         review = {'feedback_id': 'f1', 'date': '2026-01-01', 'category': 'delivery', 'subcategory': None,
                   'sentiment_label': 'positive', 'direct_customer_quote': 'Fast', 'source_platform': 'rival_reviews'}
-        store_item(radar, 'acme', radar_item(review, 'acme', 'Acme'))
+        store_item(radar, 'acme', radar_item(review, 'acme', 'Acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 

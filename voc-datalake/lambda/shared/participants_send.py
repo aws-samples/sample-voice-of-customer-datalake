@@ -28,6 +28,7 @@ from shared.aws import invoke_lambda_async
 from shared.engagement_common import is_id, now_iso
 from shared.logging import logger
 from shared.participants_asks import (
+    ASK_CANCELLED,
     ASK_FAILED,
     ASK_SENDING,
     ASK_SENT,
@@ -36,13 +37,17 @@ from shared.participants_asks import (
     RCPT_QUEUED,
     RCPT_SENT,
     RCPT_SKIPPED,
+    SENDER_EMAIL_FIELD,
     bump_count,
+    cancel_queued,
     claim_send,
+    finish_ask,
     get_ask,
+    is_cancelled,
     mint_response_token,
     mint_unsubscribe_token,
     recipient_rows,
-    set_ask_status,
+    send_state,
     settle_recipient,
 )
 from shared.participants_settings import load_settings
@@ -105,12 +110,12 @@ def _deliver(table: Any, ask: Mapping[str, Any], person: Mapping[str, Any], send
     """Send to one active person; None on success, else the error code to record."""
     person_id = str(person['person_id'])
     is_form = (ask.get('link') or {}).get('kind') == 'form'
-    response_token = mint_response_token(table, ask, person_id) if is_form else None
-    link, page, post = _links(ask, response_token, mint_unsubscribe_token(table, person_id))
+    response_token = mint_response_token(table, ask, person_id, workspace=None) if is_form else None
+    link, page, post = _links(ask, response_token, mint_unsubscribe_token(table, person_id, workspace=None))
     email = participant_mailer.AskEmail(
         to=str(person['email']), subject=str(ask.get('subject', '')), message=str(ask.get('message', '')),
         link=link, sender_name=sender_name, unsubscribe_page=page, unsubscribe_post=post,
-        reply_to=str(ask.get('created_by_email') or ''), recipient_name=str(person.get('name') or ''))
+        reply_to=str(ask.get(SENDER_EMAIL_FIELD) or ''), recipient_name=str(person.get('name') or ''))
     try:
         participant_mailer.send(email, engagement_config.email_from())
     except (ClientError, BotoCoreError) as error:
@@ -120,33 +125,52 @@ def _deliver(table: Any, ask: Mapping[str, Any], person: Mapping[str, Any], send
     return None
 
 
-def _settle(table: Any, ask_id: str, person_id: str, status: str, counter: str, **fields: Any) -> None:
-    if settle_recipient(table, ask_id, person_id, status, **fields):
-        bump_count(table, ask_id, counter)
+def _settle(table: Any, ask_id: str, person_id: str, status: str, counter: str, **fields: Any) -> bool:
+    """Settle one recipient and count it; False when its row was not ``queued`` (settled already, or gone)."""
+    if not settle_recipient(table, ask_id, person_id, status, **fields, workspace=None):
+        return False
+    bump_count(table, ask_id, counter, workspace=None)
+    return True
 
 
 def _send_one(table: Any, ask: Mapping[str, Any], row: Mapping[str, Any], person: Mapping[str, Any] | None,
               settings: Mapping[str, Any], pacer: Pacer) -> None:
     ask_id, person_id = str(ask['ask_id']), str(row['person_id'])
+    sender = str(ask.get(CAP_SENDER_FIELD) or '')
     if person is None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=ERROR_ERASED)
     elif not is_active(person):
-        _settle(table, ask_id, person_id, RCPT_SKIPPED, 'skipped')
-    elif (refusal := claim_send(table, int(settings['daily_send_cap']), str(ask.get(CAP_SENDER_FIELD) or ''))) is not None:
+        # (the email probes) A capped sender's skip is charged as a send, by the very claim a send makes (both
+        # counts or neither: neither count, which their next ask meets as `sender_daily_cap` or `daily_cap`, tells who
+        # on their list is unsubscribed; at a cap it counts nothing, as a refused send). An administrator's ask (no
+        # capped sender) is charged nothing: an administrator reads the people. Charged only once the row is settled
+        # here, so an invocation that runs again over the same recipient never charges it twice. At most once, not
+        # exactly once: a charge that raises after the settle leaves that skip uncharged (the engagement Lambda does
+        # not retry; a rerun finds it settled).
+        if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED, workspace=None):
+            bump_count(table, ask_id, 'skipped', workspace=None)
+            if sender:
+                claim_send(table, int(settings['daily_send_cap']), sender)
+    elif (refusal := claim_send(table, int(settings['daily_send_cap']), sender)) is not None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=refusal)
     else:
         pacer.wait()
         code = _deliver(table, ask, person, str(settings['sender_name']))
         if code:
             _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=code)
-        else:
-            _settle(table, ask_id, person_id, RCPT_SENT, 'sent', sent_at=now_iso())
+        elif not _settle(table, ask_id, person_id, RCPT_SENT, 'sent', sent_at=now_iso()):
+            # (the ask was deleted while this email went, after the job's check: the one email a delete can let go,
+            # in no recipient row and no count but the day's; or a second invocation settled it first. Ids only)
+            logger.warning('Ask email sent to a recipient no longer queued (settled meanwhile, or its ask deleted)',
+                           extra={'ask_id': ask_id, 'person_id': person_id})
 
 
 def _finish(table: Any, ask_id: str) -> str:
-    counts = (get_ask(table, ask_id) or {}).get('counts') or {}
+    counts = (get_ask(table, ask_id, workspace=None) or {}).get('counts') or {}
     status = ASK_FAILED if not counts.get('sent') and counts.get('failed') else ASK_SENT
-    set_ask_status(table, ask_id, status)
+    if not finish_ask(table, ask_id, status, workspace=None):
+        # (cancelled after its last send: the cancel stands)
+        return ASK_CANCELLED
     logger.info('Ask sent', extra={'ask_id': ask_id, 'status': status,
                                    **{key: int(value) for key, value in counts.items()}})
     return status
@@ -161,17 +185,26 @@ def _out_of_time(context: Any) -> bool:
 
 
 def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], context: Any) -> str | None:
-    """Settle ``rows`` in order; the sort key to continue after when time ran out, else None."""
-    settings = load_settings(table, engagement_config.brand_name())
+    """Settle ``rows`` in order; the sort key to continue after when time ran out, ``ASK_CANCELLED`` when the ask was
+    cancelled (read before each send, strongly consistent: it stops before the next email), else None. Each email's
+    Reply-To is the sender's address as that read finds it: once an erasure of the address removed it, none has one
+    (the emails sent before keep theirs: an email cannot be recalled)."""
+    settings = load_settings(table, engagement_config.brand_name(), workspace=None)
     queued = [row for row in rows if row.get('status') == RCPT_QUEUED]
-    people = get_people(table, [str(row['person_id']) for row in queued])
+    people = get_people(table, [str(row['person_id']) for row in queued], workspace=None)
     pacer = Pacer(MAX_SENDS_PER_SECOND)
     last: str | None = None
     for row in rows:
         if _out_of_time(context) and last is not None:
             return last
         if row.get('status') == RCPT_QUEUED:
-            _send_one(table, ask, row, people.get(str(row['person_id'])), settings, pacer)
+            state = send_state(table, str(ask['ask_id']), workspace=None)
+            if is_cancelled(state):
+                cancel_queued(table, str(ask['ask_id']), workspace=None)
+                return ASK_CANCELLED
+            # (the ask as read at the start, with its sender's address as it is now: absent once erased)
+            current = {**{name: value for name, value in ask.items() if name != SENDER_EMAIL_FIELD}, **(state or {})}
+            _send_one(table, current, row, people.get(str(row['person_id'])), settings, pacer)
         last = str(row['sk'])
     return None
 
@@ -185,16 +218,26 @@ def run(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
         return {'status': 'ignored'}
     ask_id: str = raw_id
     table = engagement_config.participants_table()
-    ask = get_ask(table, ask_id)
+    ask = get_ask(table, ask_id, workspace=None)
     if ask is None or ask.get('status') in (ASK_SENT, ASK_FAILED):
         return {'status': 'ignored'}
-    if not engagement_config.email_from():
-        set_ask_status(table, ask_id, ASK_FAILED)
+    if ask.get('status') == ASK_CANCELLED:
+        # (cancelled before this invocation: whatever is still queued settles cancelled, nothing is sent)
+        cancel_queued(table, ask_id, workspace=None)
+        return {'status': ASK_CANCELLED}
+    email_on = bool(engagement_config.email_from())
+    if not finish_ask(table, ask_id, ASK_SENDING if email_on else ASK_FAILED, workspace=None):
+        # (cancelled between the read above and this write, email on or off: the cancel stands, and what is still
+        # queued settles cancelled)
+        cancel_queued(table, ask_id, workspace=None)
+        return {'status': ASK_CANCELLED}
+    if not email_on:
         return {'status': ASK_FAILED}
-    set_ask_status(table, ask_id, ASK_SENDING)
-    rows = recipient_rows(table, ask_id, after=cursor, limit=SEND_BATCH + 1)
+    rows = recipient_rows(table, ask_id, after=cursor, limit=SEND_BATCH + 1, workspace=None)
     batch = rows[:SEND_BATCH]
     stopped_at = _send_batch(table, ask, batch, context)
+    if stopped_at == ASK_CANCELLED:
+        return {'status': ASK_CANCELLED}
     if stopped_at is None and len(rows) > SEND_BATCH:
         stopped_at = str(batch[-1]['sk'])
     if stopped_at is not None:

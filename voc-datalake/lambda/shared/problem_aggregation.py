@@ -144,7 +144,7 @@ def _problem(item: Mapping[str, Any]) -> str:
 
 def _score(item: Mapping[str, Any]) -> float:
     """A review's sentiment score as a float: a number as stored; text that spells a number a DynamoDB N could hold as
-    that number (a replay stored before 7.09.01 can hold it as S, #600; ``dynamo_values.finite_number_in``); anything
+    that number (a replay stored before 7.602.00 can hold it as S, #600; ``dynamo_values.finite_number_in``); anything
     else 0, so ``'1E308'`` counts as 0 although it is finite."""
     value = item.get('sentiment_score')
     if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):

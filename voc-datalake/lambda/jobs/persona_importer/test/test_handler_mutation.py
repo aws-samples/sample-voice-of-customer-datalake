@@ -42,6 +42,7 @@ from unittest.mock import Mock, call, patch
 
 import pytest
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import persona_evidence_marker
 from shared.exceptions import ServiceError
 from shared.logging import logger, metrics, tracer
@@ -219,7 +220,7 @@ class TestTheConverseRequest:
 
     def test_the_model_is_resolved_for_the_documents_surface(self, run, text_import_event):
         run(text_import_event)
-        run.model.assert_called_once_with('documents')
+        run.model.assert_called_once_with('documents', call=True)  # (its own request: a fall counted)
 
     def test_the_call_goes_through_the_retry_policy_under_its_step_name(
         self, run, text_import_event,
@@ -276,6 +277,14 @@ class TestThePersistedRow:
 
         assert _put_item(mock_dynamodb) == _persona_row(template, FULL_PERSONA)
 
+    def test_its_row_holds_only_fields_the_export_classifies(self, run, mock_dynamodb, text_import_event):
+        # 7.619.00: the avatar's fields are set by item assignment and the evidence marker spread in, which the static
+        # check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        run(text_import_event)
+        item = _put_item(mock_dynamodb)
+        assert {'avatar_url', 'avatar_prompt', 'evidence', 'methodology'} <= set(item)
+        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
+
     def test_a_persona_the_model_left_empty_gets_every_default(
         self, run, mock_dynamodb, text_import_event, template,
     ):
@@ -329,7 +338,8 @@ class TestTheAvatarStep:
 
         (shown, bucket), owner = mock_avatar_generation.call_args
         persisted = _put_item(mock_dynamodb)
-        assert (bucket, owner) == ('test-raw-data-bucket', {'project_id': persisted['pk'].removeprefix('PROJECT#')})
+        assert (bucket, owner) == ('test-raw-data-bucket', {'project_id': persisted['pk'].removeprefix('PROJECT#'),
+                                                            'workspace': None})
         assert 'avatar_url' not in shown
         assert shown == {k: v for k, v in persisted.items() if k not in ('avatar_url', 'avatar_prompt')}
         assert shown is not persisted

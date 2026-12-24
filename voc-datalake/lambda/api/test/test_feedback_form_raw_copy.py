@@ -145,7 +145,7 @@ def test_a_failed_raw_write_still_queues_the_submission(
 def test_a_v2_response_is_kept_as_checked_and_a_v1_bodys_response_field_never(
     raw_s3, feedback_form_handler, api_gateway_event, lambda_context,
 ):
-    """Schema version 2 (7.04.00): the copy holds the response as checked against its revision (its answers, hidden
+    """Schema version 2 (7.55.00): the copy holds the response as checked against its revision (its answers, hidden
     values, path, ending, language and revision) and the item's text; a version 1 body's own `response` field is an
     extra like any other and is never kept."""
     form = {'Item': {'form_id': 'deadbeef', 'enabled': True, 'question': 'How was it?', 'rating_enabled': False}}

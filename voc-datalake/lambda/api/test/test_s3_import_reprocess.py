@@ -149,8 +149,10 @@ class TestStartingAReprocess:
         status, body = _reprocess(api_gateway_event, lambda_context, {'key': 'reviews/gone.csv'})
 
         assert status == 404
-        # Names where the original went: the staged copy expires, the raw lake keeps it.
-        assert body['error'] == f'File not found: reviews/gone.csv. {h.STAGED_FILE_GONE}'
+        # Names where the original went: the staged copy expires, the raw lake keeps it. One fixed answer that never
+        # repeats the key (another place's file answers as one that exists nowhere).
+        assert body['error'] == f'File not found. {h.STAGED_FILE_GONE}'
+        assert 'gone.csv' not in body['error']
         assert 'raw/s3_import/' in h.STAGED_FILE_GONE
         table.put_item.assert_not_called()
         invoke.assert_not_called()
@@ -243,16 +245,18 @@ class TestOneLiveRunPerFile:
         table.put_item.assert_not_called()
         invoke.assert_not_called()
 
+    # Each row is built when the test runs (7.613.00): a start 30 s ago, taken at collection, is past the ingestor's
+    # timeout by the time a long run reaches it, and the case would pass for the wrong reason.
     @pytest.mark.parametrize('row', [
-        _run_row('running', timedelta(seconds=s3_import_runs.INGESTOR_TIMEOUT_SECONDS + 1)),
-        _run_row('completed', timedelta(seconds=30)),
-        _run_row('error', timedelta(seconds=30)),
-        _run_row('running', timedelta(seconds=30), key='reviews/other.csv'),
-        {**_run_row('running', timedelta(seconds=30)), 'started_at': 'not-a-time'},
+        lambda: _run_row('running', timedelta(seconds=s3_import_runs.INGESTOR_TIMEOUT_SECONDS + 1)),
+        lambda: _run_row('completed', timedelta(seconds=30)),
+        lambda: _run_row('error', timedelta(seconds=30)),
+        lambda: _run_row('running', timedelta(seconds=30), key='reviews/other.csv'),
+        lambda: {**_run_row('running', timedelta(seconds=30)), 'started_at': 'not-a-time'},
     ], ids=['stale-running', 'completed', 'error', 'other-file', 'unreadable-start'])
     def test_a_stale_finished_or_unrelated_run_does_not_block(
             self, api_gateway_event, lambda_context, table, invoke, row):
-        table.query.return_value = {'Items': [row]}
+        table.query.return_value = {'Items': [row()]}
 
         status, _ = _reprocess(api_gateway_event, lambda_context, {'key': 'reviews/a.csv'})
 

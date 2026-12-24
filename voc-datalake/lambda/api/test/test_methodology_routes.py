@@ -7,6 +7,8 @@ import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
+
 from shared.category_access import CategoryScope
 
 SCOPE = CategoryScope(all=True, categories=frozenset())
@@ -19,6 +21,7 @@ def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any], it
             patch('projects_handler._require_project_exists'), \
             patch('projects_handler._methodology_items', return_value=items), \
             patch('projects_handler.ensure_research_feedback'), \
+            patch('projects_handler.ensure_document_feedback'), \
             patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
             patch('projects_handler.invoke_lambda_async'), \
             patch('projects_handler.boto3.client', return_value=MagicMock()), \

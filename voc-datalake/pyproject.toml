@@ -15,6 +15,24 @@ ignore_names = [
     # The Lambda runtime calls these by the handler string lib/stacks/* passes to CDK.
     "lambda_handler",
     "handler",
+    # 3h-M3-4's routes (scripts/workspaces/migration_routes.py): M3's runner (migrate_cutover.py, voc-mp-e's) calls
+    # them after its mark and M4's rollback reads the record; until the runner lands only their tests do (7.441.00).
+    "route_tokens", "route_voice_sessions", "route_deleted_projects", "route_forms",
+    "route_plugins", "route_review_links", "drop_saved_links",
+    "dynamodb_store", "unpacked_digests",
+    # 3h-M3-5's opening (scripts/workspaces/migrate_opening.py opening_for, 7.525.00), which calls the routes,
+    # open_writes and close_held: `run --apply` takes it once M3-3b's verify and the counters' rebuild land; until
+    # then only its tests do.
+    "opening_for",
+    # 3h-M3-5's hold (7.533.00): `run --hold` and `resume`'s openings, taken once `run --apply` is lifted.
+    "held_opening_for", "resumed_opening_for",
+    # The token stamps' closed list (migration_routes.py, 7.603.00): step 7's last check reads none of them, by design,
+    # and its test holds every write a live token's use makes to this list.
+    "TOKEN_STAMP_FIELDS",
+    # voc-engineering-delivery's entry point (lib/stacks/engineering-runtime.ts, engineering/runtime/handler).
+    "delivery_handler",
+    # voc-engineering-start's entry point (lib/stacks/engineering-runtime.ts createStart, engineering/runtime/handler).
+    "start_handler",
     # Read by aws-lambda-powertools from the Lambda context; conftest fakes of that context set it.
     "memory_limit_in_mb",
     # pydantic: the model's config, read by pydantic itself (lambda/shared/ingest_schemas.py).
@@ -27,6 +45,8 @@ ignore_names = [
     # ingestors/webhooks and read by the processor from the queued JSON, never by attribute.
     "channel", "brand_handles_matched", "ingested_at", "raw_data", "is_webhook", "is_update", "is_deleted",
     "ingestion_method", "manual_import_job_id",
+    # The ingestors' `workspace_id` (docs/multi-workspace.md): set by the plugin ingestors, read by key.
+    "workspace_id",
     # Same wire shape: the CSV dataset fields (issue #411) the manual-import API writes and the processor
     # reads by key (shared/csv_datasets.py is_csv_replace, shared/csv_updates.py).
     "csv_dataset", "csv_replace",
@@ -36,8 +56,14 @@ ignore_names = [
     # shape, read back as the DynamoDB `issue_attributes` map by metrics_handler, never by attribute.
     "parent_id", "state_reason", "author_association", "linked_prs", "comment_count",
     "software_version", "version_source",
+    # 3h-S2 (7.101.00): shared/workspace.py membership_of, the one builder of the access gate's membership; the
+    # projects routes call it in their 3h slice (no route passes a workspace yet); test_workspace.py pins it.
+    "membership_of",
     # Test seam: resets the module-level categories cache; 30+ API tests call it between cases.
     "clear_categories_cache",
+    # Lockstep, read as source by lib/stacks/adoption-rollup-worker.test.ts (the role's dynamodb:Attributes equal it)
+    # and by shared/test/test_adoption_rollup.py (the projection's names within it): shared/adoption_rollup.py.
+    "PROJECT_ATTRIBUTES",
     # Test seam: resets shared/model_capacity.py's Service Quotas listing cache between cases.
     "clear_quota_cache",
     # shared/model_capacity.py TypedDict wire fields of the /settings/model/test and /capacity
@@ -51,6 +77,25 @@ ignore_names = [
     # (DEFAULT_CACHE) around every API test (lambda/api/test/conftest.py) and between the reads one
     # test compares (test_metrics_projected_reads.py). No production caller; a cache is never cleared live.
     "clear",
+    # Seam: scripts/workspaces/migration_copy.py unpacked reads a digest record back (7.335.00, M2d). M3's delta
+    # compares the copy's digests with it; until then its tests (test_migration_copy.py, test_migrate_copy_runs.py)
+    # call it. A script module the tests load by path, so scripts/vulture_whitelist.py cannot import it.
+    "unpacked",
+    # Check: scripts/workspaces/migrate_cutover.py lift_notes_missing holds the release that lifts
+    # run --apply to its Upgrade notes; only lambda/shared/test/test_run_apply_lift_notes.py calls it, the script
+    # loaded by path, so scripts/vulture_whitelist.py cannot import it.
+    "lift_notes_missing",
+    # Called by Python itself when a class is subclassed: shared/ws_repo.py ProjectClaim refuses every subclass.
+    "__init_subclass__",
+    # The engineering agents' seams that land before their callers (the knowledge pack, the skills store) are kept
+    # in scripts/vulture_whitelist.py, by their exact class and attribute, not here.
+    # http.server.BaseHTTPRequestHandler callbacks, called by the server itself (engineering/runtime/unit_runner.py).
+    "do_GET", "do_POST", "log_message",
+    # engineering/runtime/unit_runner.py Runner's agent API server, kept so the local runtime's teardown
+    # (runtime/test/local_runtime.py) can close it; the runner serves it until its process ends.
+    "_agent_api",
+    # botocore's signer reads a credential's secret_key (the web reviews reader's spec signs with fake credentials).
+    "secret_key",
     # html.parser.HTMLParser callbacks, called by the parser itself (agents/artifacts.py).
     "handle_starttag",
     "handle_endtag",
@@ -75,9 +120,12 @@ ignore_names = [
     "add_subsegment", "remove_subsegment", "add_exception",
     # http.client.HTTPConnection.connect() calls `self._create_connection`; the pinned connections set it.
     "_create_connection",
-    # shared/ingest_schemas.py MessageMetadata: a feedback form response's pydantic fields (7.04.00), validated by
-    # name; the processor, the results and the list stats (`form_channel`) read them from the item's metadata by key.
-    "form_answers", "form_channel", "form_hidden", "form_path", "form_revision", "form_session",
+    # shared/ingest_schemas.py MessageMetadata: a feedback form response's pydantic fields (7.55.00), validated by
+    # name; the processor and the results read them from the item's metadata by key.
+    "form_answers", "form_hidden", "form_path", "form_revision", "form_session",
+    # shared/ingest_schemas.py MessageMetadata: the widget's channel (7.55.01), the same kind of pydantic field, validated
+    # by name; the forms list's channels read it from the item's metadata by key.
+    "form_channel",
     # aggregator/handler.py `_RefusalReport` / `_UpdateRequest`: TypedDict fields, read by key.
     "ConditionExpression", "ReturnValuesOnConditionCheckFailure", "UpdateExpression",
     "ExpressionAttributeNames", "ExpressionAttributeValues",
@@ -89,6 +137,9 @@ ignore_names = [
     # urllib3's connection protocols, which exist only under TYPE_CHECKING: shared/http_utils.py
     # imports them there and names them in its two `cast('type[...]', ...)` strings.
     "BaseHTTPConnection", "BaseHTTPSConnection",
+    # The step assertions' evaluator (engineering/orchestration/assertions.py), the seam the board evaluates a step's
+    # `params.assert` with (7.50.00's runtime work); the local runner (orchestration/test/local_fake.py) calls it today.
+    "evaluate_all",
 ]
 # Decorators that REGISTER the function with a framework, which then calls it: Powertools routes and
 # exception handlers, pydantic validators. Your own wrapper decorators (@api_handler, @tracer.*) are
@@ -97,6 +148,8 @@ ignore_names = [
 # "wires every route each API handler registers" (lib/stacks/api-stack.test.ts) reports that instead.
 ignore_decorators = [
     "@pytest.fixture",
+    # A pytest plugin's hook (scripts/mutmut_run.py ImportNameRecorder): pytest calls it by its name.
+    "@pytest.hookimpl",
     "@app.get",
     "@app.post",
     "@app.put",

@@ -3,7 +3,32 @@ S3 Import Ingestor - Imports feedback from S3 bucket files (CSV, JSON, JSONL).
 Triggered by S3 events when files are uploaded.
 Folder name becomes the source: {folder}/file.csv -> source = "S3 - {folder}"
 
-Raw copies: the staged file as uploaded goes to ``raw/s3_import/...`` before it is read
+A run is in the workspace an event names in ``workspace_id`` (``_shared/base_ingestor.py run_in_workspace``: a
+malformed id, or a workspace that is not active, is refused), and deployment-wide when the event names none (the S3
+import API's reprocess without ``X-Workspace-Id``, and Run now; the operator API refuses Run now of s3_import in a workspace,
+lambda/api/integrations_handler.py), as always. The bucket's own upload notification names no workspace: its records
+are run where their keys put them (``lambda_handler``): a key ``ws/{ws}/...`` with a well-formed ``{ws}`` in that
+workspace (an event of its records plus ``workspace_id``, through ``run_in_workspace``), every other record in one
+deployment-wide run as before. The key is trusted for this because only the S3 import API (for a member of the
+workspace: a presigned, create-only PUT for one exact key it built from the resolved membership) and the
+deployment's own IAM principals write under ``ws/{ws}/``. An event that carries ``workspace_id``, ``execution_id`` or
+``reprocess`` is never routed by its keys.
+A workspace's files sit under its own ``ws/{ws}/`` in the import bucket (``ws/{ws}/{folder}/file.csv``, the folder
+rule read after that prefix); a run in a workspace refuses any other key unread, and any key with an empty, ``.`` or
+``..`` segment after the prefix (``process_file``). A deployment-wide run refuses unread any key of three or more
+segments whose first is ``ws`` (an upload's such key reaches it only when its ``{ws}`` is malformed; a reprocess's
+whenever it names one); the deployment's own keys are ``<source>/<file>``, so none is refused. A refused file's
+history row names the neutral source ``S3 - Import`` and no raw file (``raw_s3_key`` None); its file name goes into
+the error only when it has a supported extension.
+
+An archived file (``processed/...``, a workspace's ``ws/{ws}/processed/...``) is never imported from the bucket's
+trigger: an event for it (an operator archiving it, or the migration copying it into default) is skipped unread
+(``ARCHIVE_SKIPPED``, no history row), whenever it is handled. It is read only by a reprocess (``POST
+/s3-import/reprocess``), which takes ``processed/<folder>/<file>``; another archived key (``processed/<file>``,
+a deeper one) is read by no path, its rows imported when it was staged.
+
+Raw copies: the staged file as uploaded goes to ``raw/s3_import/...`` (a workspace run: ``ws/{ws}/raw/s3_import/...``)
+before it is read
 (``_shared/raw_original.py``, only when the s3_import source keeps whole files), and each item's
 own archive carries its source row (the CSV row / JSON object, ``raw_content``).
 """
@@ -14,18 +39,21 @@ import io
 import json
 import os
 import urllib.parse
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from dataclasses import dataclass, field
 
 import boto3
 
-from _shared.base_ingestor import BaseIngestor, logger, metrics, tracer
+from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from _shared.raw_original import archive_original
 from _shared.raw_source import RAW_SOURCE_KEY
+from _shared.sqs_utils import MessagesSetAside
 from shared import job_notices
 from shared.import_runs import MAX_MESSAGES, S3_UPLOAD_ACTOR, ImportCounts, ImportRun, record_import_run
 from shared.invocation_cost import measure_invocation_cost
 from shared.timestamps import now_iso
+from shared.workspace_ids import is_workspace_id
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, s3_prefix
 
 s3_client = boto3.client("s3")
 
@@ -39,6 +67,17 @@ MAX_FILE_SIZE_MB = 50
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 # Where an operator archives ingested files by hand (`processed/<folder>/<file>`).
 PROCESSED_FOLDER = "processed"
+# The metric counting an archived file a trigger skipped unread (``process_file``).
+ARCHIVE_SKIPPED = "ImportArchiveSkipped"
+# The source of a file at the bucket's root, and of every refused file (never derived from a key that was refused).
+DEFAULT_SOURCE = "S3 - Import"
+# The first segment of a workspace's import folder (``ws/{ws}/...``, shared/ws_repo.py ``s3_prefix``).
+WORKSPACE_FOLDER = "ws"
+# Segments a workspace's staged key never holds after its prefix.
+_BAD_SEGMENTS = frozenset({"", ".", ".."})
+# Why a key was refused unread, and the metric counting it: in a workspace run, and in a deployment-wide one.
+OUTSIDE_WORKSPACE = ("file is not in this workspace's import folder", "ImportFileOutsideWorkspace")
+IN_A_WORKSPACE_FOLDER = ("file is in a workspace's import folder", "ImportFileInWorkspaceFolder")
 
 # What normalizing one parsed row can raise: AttributeError for a JSON row that is
 # not an object (no `.get`), TypeError/ValueError for a value of an unexpected
@@ -107,14 +146,15 @@ def _get_source_from_key(key: str, *, reprocess: bool = False) -> str:
     `processed/<folder>/<file>` keeps the source of its original upload,
     `S3 - <folder>`: the processor's duplicate check keys on that label, so naming
     it `S3 - processed` would import every row again as new data. An S3 trigger
-    event keeps the plain folder rule.
+    event keeps the plain folder rule, though no trigger reaches it with a
+    `processed/` key: `process_file` skips that file first (7.522.00).
     """
     parts = key.split("/")
     if reprocess and len(parts) > 2 and parts[0] == PROCESSED_FOLDER:
         parts = parts[1:]
     if len(parts) > 1:
         return f"S3 - {parts[0]}"
-    return "S3 - Import"
+    return DEFAULT_SOURCE
 
 
 def _normalize_row(row: dict, source_name: str, default_channel: str) -> dict | None:
@@ -142,7 +182,7 @@ def _row_item(row: dict, source_name: str, default_channel: str) -> dict | None:
     return item
 
 
-def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
+def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
     """Parse CSV content, yielding normalized items (dropped rows are noted on ``report``)."""
     report = report if report is not None else FileReport()
     text_wrapper = io.TextIOWrapper(stream, encoding="utf-8", errors="replace")
@@ -176,7 +216,7 @@ def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Ge
             report.skip(f"row {data_row}: parse error ({type(e).__name__}) — skipped")
 
 
-def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
+def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
     """Parse JSONL (one JSON object per line)."""
     report = report if report is not None else FileReport()
     text_wrapper = io.TextIOWrapper(stream, encoding="utf-8", errors="replace")
@@ -198,7 +238,7 @@ def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> 
             report.skip(f"line {line_num}: not valid JSON — skipped")
 
 
-def _parse_json(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
+def _parse_json(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
     """Parse a JSON array or single object."""
     report = report if report is not None else FileReport()
     try:
@@ -243,15 +283,16 @@ class S3ImportIngestor(BaseIngestor):
 
     *execution_id* is set on a run started by the API (`POST /s3-import/reprocess`,
     or `POST /sources/s3_import/run`); `record_run_started` / `record_run_finished`
-    then move that run's `SOURCE_RUN#s3_import` row. An S3 trigger event has none,
-    and no row is written. *started_by* (the API's caller) is told when that run ends (docs/realtime.md).
+    then move that run's `SOURCE_RUN#s3_import` row (`WS#{ws}#SOURCE_RUN#s3_import` for a run in a
+    workspace, whose import-history records go under it too). An S3 trigger event has none, and no
+    row is written. *started_by* (the API's caller) is told when that run ends (docs/realtime.md).
     """
 
-    def __init__(self, execution_id: str | None = None, started_by: str | None = None):
-        super().__init__(execution_id=execution_id)
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None, started_by: str | None = None):
+        super().__init__(scope, execution_id=execution_id)
         self.started_by = started_by
 
-    def fetch_new_items(self) -> Generator[dict]:
+    def fetch_new_items(self) -> Generator[dict, None, None]:
         """Not used — S3 import processes files directly via process_file."""
         yield from ()
 
@@ -268,36 +309,89 @@ class S3ImportIngestor(BaseIngestor):
         # Best effort, never raises: the explorer re-reads the run now (its poll stays the fallback).
         job_notices.notify(self.started_by, self.execution_id, updates['status'], job_type=REPROCESS_JOB_TYPE)
 
-    def _record_file_run(self, bucket: str, key: str, started_at: str, counts: ImportCounts, report: FileReport,
-                         *, reprocess: bool = False) -> None:
-        """One import-history record for this file (docs/import-history.md); never raises.
+    def _record_file_run(self, started_at: str, counts: ImportCounts, report: FileReport, *, source: str,
+                         raw_s3_key: str | None) -> None:
+        """One import-history record for a file (docs/import-history.md) under *source*, the label ``process_file``
+        worked out; *raw_s3_key* the file's ``s3://`` URI, or None for a refused file (no raw file). Never raises.
 
         Called from ``process_file``'s ``finally``: anything raised here would replace the import's own
         exception, so every failure is logged and dropped, not only the write errors the shared writer catches.
         """
         try:
             record_import_run(self.aggregates_table, ImportRun(
-                method="s3", source=_get_source_from_key(key, reprocess=reprocess), actor=S3_UPLOAD_ACTOR, started_at=started_at,
+                method="s3", source=source, actor=S3_UPLOAD_ACTOR, started_at=started_at,
                 counts=counts, source_id=self.source_platform, warnings=report.warnings, errors=report.errors,
-                raw_s3_key=f"s3://{bucket}/{key}", warnings_not_kept=report.warnings_not_kept,
+                raw_s3_key=raw_s3_key, warnings_not_kept=report.warnings_not_kept,
             ))
         except Exception:
             # Unexpected (the writer already absorbs write errors at warning level), so logged as an error.
-            logger.exception("Import run record not written", extra={"key": key})
+            logger.exception("Import run record not written", extra={"source": source})
 
-    def _refuse_file(self, bucket: str, key: str, started_at: str, reason: str, *, reprocess: bool) -> int:
-        """Record a file that was not read at all (empty or over the size limit) as a failed run; 0 imported."""
-        self._record_file_run(bucket, key, started_at, ImportCounts(received=0, imported=0), FileReport(errors=[reason]),
-                              reprocess=reprocess)
+    def _refuse_file(self, started_at: str, reason: str, *, source: str, raw_s3_key: str | None) -> int:
+        """Record a file that was not read at all (outside the run's folder, empty or over the size limit) as a
+        failed run; 0 imported."""
+        self._record_file_run(started_at, ImportCounts(received=0, imported=0), FileReport(errors=[reason]),
+                              source=source, raw_s3_key=raw_s3_key)
         return 0
 
+    def _refuse_unread_key(self, key: str, started_at: str) -> int:
+        """A key ``_staged_key`` refused: logged, counted and recorded, never read. Its history row names the neutral
+        ``DEFAULT_SOURCE`` and no raw file; the file name goes into the reason only when it has a supported
+        extension. Nothing of the folder, which may be another workspace's, is kept."""
+        if self.scope is None:
+            (reason, metric), message = IN_A_WORKSPACE_FOLDER, "Refusing a workspace's import file in a deployment-wide run"
+        else:
+            (reason, metric), message = OUTSIDE_WORKSPACE, "Refusing an import file outside the run's workspace"
+        logger.warning(message, extra={"key": key})
+        metrics.add_metric(name=metric, unit="Count", value=1)
+        name = key.rsplit("/", 1)[-1]
+        if _get_parser(name):
+            reason = f"{name}: {reason}"
+        return self._refuse_file(started_at, reason, source=DEFAULT_SOURCE, raw_s3_key=None)
+
+    def _staged_key(self, key: str) -> str | None:
+        """The import-bucket key as the source rules read it (``{folder}/file`` or ``processed/{folder}/file``), or
+        None for a key the run never reads.
+
+        Deployment-wide (no scope) the key itself, as always, but for a key of three or more segments under
+        ``ws/`` (a workspace's folder; an upload's reaches this run only when its id is malformed, ``lambda_handler``
+        routing the rest to their workspace; the deployment's keys are ``<source>/<file>``). In a workspace only a key
+        under the workspace's own ``ws/{ws}/`` (``ws_repo.s3_prefix``) whose segments after it are none empty,
+        ``.`` or ``..``, read without that prefix; any other key, another workspace's or the deployment's, is None.
+        """
+        if self.scope is None:
+            segments = key.split("/")
+            return None if segments[0] == WORKSPACE_FOLDER and len(segments) >= 3 else key
+        prefix = s3_prefix(self.scope)
+        if not key.startswith(prefix):
+            return None
+        staged = key[len(prefix):]
+        return None if _BAD_SEGMENTS.intersection(staged.split("/")) else staged
+
     def process_file(self, bucket: str, key: str, *, reprocess: bool = False) -> int:
-        """Process a single S3 file: validate, parse, normalize, and queue."""
+        """Process a single S3 file: validate, parse, normalize, and queue.
+
+        A key the run never reads (``_staged_key``) is refused before any S3 call. An archived file (its staged key
+        under ``processed/``) is read only by a reprocess: a trigger's event for it is skipped before any S3 call.
+        """
+        started_at = now_iso()
+        staged = self._staged_key(key)
+        if staged is None:
+            return self._refuse_unread_key(key, started_at)
+        if not reprocess and staged.split("/")[0] == PROCESSED_FOLDER:
+            # The rule: processed/ is never imported from a trigger; a reprocess reads processed/<folder>/<file>.
+            # Its rows were imported when the file was staged; importing it again would name them `S3 - processed`,
+            # a new source the duplicate check never matches. M3's delta copies these files into default once writes may be open,
+            # so their events can come late: skipping them whatever the timing is what makes that copy safe.
+            logger.info("Skipping an archived file: only a reprocess imports it", extra={"key": key})
+            metrics.add_metric(name=ARCHIVE_SKIPPED, unit="Count", value=1)
+            return 0
         parser = _get_parser(key)
         if not parser:
             logger.warning(f"Unsupported file type: {key}")
             return 0
-        started_at = now_iso()
+        source_name = _get_source_from_key(staged, reprocess=reprocess)
+        raw_s3_key = f"s3://{bucket}/{key}"
 
         # Validate file size
         head = s3_client.head_object(Bucket=bucket, Key=key)
@@ -305,19 +399,19 @@ class S3ImportIngestor(BaseIngestor):
 
         if file_size == 0:
             logger.warning(f"{key}: empty file, skipping")
-            return self._refuse_file(bucket, key, started_at, "empty file", reprocess=reprocess)
+            return self._refuse_file(started_at, "empty file", source=source_name, raw_s3_key=raw_s3_key)
 
         if file_size > MAX_FILE_SIZE_BYTES:
             logger.error(f"{key}: {file_size / 1024 / 1024:.1f} MB exceeds {MAX_FILE_SIZE_MB} MB limit")
-            return self._refuse_file(bucket, key, started_at, f"{file_size / 1024 / 1024:.1f} MB exceeds the {MAX_FILE_SIZE_MB} MB limit",
-                                     reprocess=reprocess)
+            return self._refuse_file(started_at, f"{file_size / 1024 / 1024:.1f} MB exceeds the {MAX_FILE_SIZE_MB} MB limit",
+                                     source=source_name, raw_s3_key=raw_s3_key)
 
         # Stream, parse, normalize, and send in batches
-        source_name = _get_source_from_key(key, reprocess=reprocess)
         response = s3_client.get_object(Bucket=bucket, Key=key)
-        # Read whole (at most MAX_FILE_SIZE_MB): the original goes to the raw lake before parsing.
+        # Read whole (at most MAX_FILE_SIZE_MB): the original goes to the raw lake before parsing. Under its staged
+        # key: in a workspace the copy is already under ws/{ws}/raw/, and a reprocess maps to the same folder.
         body = response["Body"].read()
-        archive_original(s3_client, os.environ.get("RAW_DATA_BUCKET", ""), key, body)
+        archive_original(s3_client, os.environ.get("RAW_DATA_BUCKET", ""), staged, body, scope=self.scope)
         stream = io.BytesIO(body)
 
         report = FileReport()
@@ -342,8 +436,10 @@ class S3ImportIngestor(BaseIngestor):
                 total += self.send_to_queue(batch)
             sent_all = True
         except Exception as e:
-            # The error class only: an exception message can quote a row value.
-            report.errors.append(f"stopped after {total} items: {type(e).__name__}")
+            # The error class only: an exception message can quote a row value (a send whose failures were all
+            # malformed messages is the RuntimeError it is: nothing of this import was set aside).
+            name = "RuntimeError" if isinstance(e, MessagesSetAside) else type(e).__name__
+            report.errors.append(f"stopped after {total} items: {name}")
             raise
         finally:
             # Emit in a finally for the same reason the shared helper does: when
@@ -352,8 +448,8 @@ class S3ImportIngestor(BaseIngestor):
             # metrics.  The exception is not swallowed.
             logger.info(f"Processed {key}: {total} items")
             metrics.add_metric(name="ItemsImported", unit="Count", value=total)
-            self._record_file_run(bucket, key, started_at, _file_counts(parsed, total, report, sent_all=sent_all), report,
-                                  reprocess=reprocess)
+            self._record_file_run(started_at, _file_counts(parsed, total, report, sent_all=sent_all), report,
+                                  source=source_name, raw_s3_key=raw_s3_key)
 
         return total
 
@@ -366,6 +462,11 @@ class NoImportFileRead(Exception):
     """
 
 
+def _record_key(record: Mapping) -> str:
+    """A record's object key as S3 names it in a notification (URL-encoded, ``+`` for a space), decoded."""
+    return urllib.parse.unquote_plus(record["s3"]["object"]["key"])
+
+
 def _read_records(ingestor: S3ImportIngestor, records: list, results: list[dict], *, reprocess: bool) -> None:
     """Process each S3 record of the import bucket, appending `{file, items_processed}` to *results* as it goes."""
     for record in records:
@@ -376,7 +477,7 @@ def _read_records(ingestor: S3ImportIngestor, records: list, results: list[dict]
             logger.warning("Skipping a record for a bucket other than the import bucket",
                            extra={"bucket": bucket})
             continue
-        key = urllib.parse.unquote_plus(record["s3"]["object"]["key"])
+        key = _record_key(record)
         logger.info(f"Processing s3://{bucket}/{key}")
         count = ingestor.process_file(bucket, key, reprocess=reprocess)
         results.append({"file": key, "items_processed": count})
@@ -425,11 +526,127 @@ def _file_counts(parsed: int, imported: int, report: FileReport, *, sent_all: bo
 def lambda_handler(event, context):
     """Handle S3 event notifications, and the API's reprocess input (an S3-shaped event).
 
-    `execution_id` (a run the API recorded) and `reprocess: True` (a re-run of one
-    file, issue #144) are the only additions to the trigger's event shape. A failed
-    reprocess answers `{"status": "error", "error": <type>}` instead of raising, so
-    Lambda does not retry it.
+    `workspace_id` (the workspace of the run), `execution_id` (a run the API recorded)
+    and `reprocess: True` (a re-run of one file, issue #144) are the only additions to
+    the trigger's event shape. An event that carries any of the three runs as it says (`run_in_workspace`): in the
+    workspace it names (a malformed one refused), or deployment-wide without `workspace_id` (the API's reprocess),
+    and its records' keys never move it. The bucket's own notification carries none of them: its records are run
+    where their keys put them (``_upload_groups``): a key under ``ws/{ws}/`` in that workspace, every other record in
+    one deployment-wide run of the event, as before workspaces (an event with no workspace key is that run itself).
+    A failed reprocess answers `{"status": "error", "error": <type>}` instead of raising, so Lambda does not retry it.
     """
+    groups = _upload_groups(event)
+    if groups is None:
+        return _run_event(event)
+    return _run_upload_groups(event, groups)
+
+
+def _run_event(event: Mapping) -> dict:
+    """One run of *event* where it says (``run_in_workspace``)."""
+    return run_in_workspace(event, lambda scope: _handle_in_workspace(scope, event))
+
+
+#: The fields by which an event names its run: an event that carries any of them (whatever its value) is never routed
+#: by its records' keys.
+_RUN_FIELDS = (WORKSPACE_FIELD, "execution_id", "reprocess")
+
+
+def _upload_workspace(record: object) -> str | None:
+    """The workspace an upload record's key names, or None for the deployment.
+
+    A workspace only for an S3 record of the import bucket whose decoded key (``_record_key``) is ``ws/{ws}/<more>``
+    with ``{ws}`` a well-formed workspace id (``is_workspace_id``, the check ``WorkspaceScope`` and
+    ``ws_repo.message_scope`` apply). Any other record, a malformed one included, is the deployment's: the
+    deployment-wide run treats it exactly as before (skipped, read, or refused unread by ``_staged_key``).
+    """
+    if not isinstance(record, Mapping) or record.get("eventSource") != "aws:s3":
+        return None
+    try:
+        if not IMPORT_BUCKET or record["s3"]["bucket"]["name"] != IMPORT_BUCKET:
+            return None
+        segments = _record_key(record).split("/")
+    except (KeyError, TypeError, AttributeError):
+        return None
+    if len(segments) >= 3 and segments[0] == WORKSPACE_FOLDER and is_workspace_id(segments[1]):
+        return segments[1]
+    return None
+
+
+def _upload_groups(event: object) -> list[tuple[str | None, list]] | None:
+    """The records of the bucket's own notification by the place each runs in (a workspace id, or None for the
+    deployment), the places in the order their first record comes, each one's records in the event's order.
+
+    None (the event is run as it is, ``_run_event``) for an event that names its run (``_RUN_FIELDS``), has no
+    record list, or has no record that names a workspace.
+
+    Why a key may be trusted to name the workspace: only two writers put objects under ``ws/{ws}/`` in the import
+    bucket. The S3 import API, for a member of that workspace (the key built from the request's resolved membership,
+    never from its input; a presigned, create-only PUT for that one exact key), and the deployment's own IAM
+    principals. Each run then goes through ``run_in_workspace``, so a workspace that is not active is refused there.
+    """
+    if not isinstance(event, Mapping) or any(name in event for name in _RUN_FIELDS):
+        return None
+    records = event.get("Records")
+    if not isinstance(records, list):
+        return None
+    groups: dict[str | None, list] = {}
+    for record in records:
+        groups.setdefault(_upload_workspace(record), []).append(record)
+    if all(ws is None for ws in groups):
+        return None
+    return list(groups.items())
+
+
+def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) -> dict:
+    """Run each place's records (``_upload_groups``) as its own event, and answer as one.
+
+    A workspace's event is its records plus ``workspace_id``; the deployment's is the event with only its records.
+    With one place its answer is returned as it is (the not-active refusal included). With several: the success
+    shape (``status``, ``files_processed``, ``items_processed``, ``results`` in the order the places ran) over the
+    places that ran, ``refused`` (``workspace_id``, ``reason``, ``files``) for each place refused, and ``status``
+    ``partial`` when some were refused, ``refused`` when all were.
+
+    Errors: a place that raises does not stop the others: each runs in this attempt, and the first error is raised
+    again afterwards (every one logged), so Lambda retries the S3 event as before. The retry runs every record
+    again; that is safe, the feedback processor skips the duplicates (each re-read file gets one more history row).
+    """
+    events = [({**event, "Records": records} if ws is None else {"Records": records, WORKSPACE_FIELD: ws}, ws)
+              for ws, records in groups]
+    if len(events) == 1:
+        return _run_event(events[0][0])
+    results: list[dict] = []
+    refused: list[dict] = []
+    ran = 0
+    first_error: Exception | None = None
+    for group_event, ws in events:
+        try:
+            answer = _run_event(group_event)
+        except Exception as error:
+            logger.exception("An upload's records failed in one place; the other places still run",
+                             extra={"place": ws or "deployment"})
+            first_error = first_error or error
+            continue
+        if answer.get("status") == "success":
+            ran += 1
+            results.extend(answer["results"])
+        else:
+            refused.append({"workspace_id": ws, "reason": answer.get("reason") or answer.get("status"),
+                            "files": [_record_key(r) for r in group_event["Records"]]})
+    if first_error is not None:
+        raise first_error
+    combined: dict = {
+        "status": "success" if not refused else ("partial" if ran else "refused"),
+        "files_processed": len(results),
+        "items_processed": sum(r["items_processed"] for r in results),
+        "results": results,
+    }
+    if refused:
+        combined["refused"] = refused
+    return combined
+
+
+def _handle_in_workspace(scope: WorkspaceScope | None, event: Mapping) -> dict:
+    """``lambda_handler``'s body, in the workspace the event named, or deployment-wide (scope None)."""
     execution_id = event.get("execution_id") if isinstance(event.get("execution_id"), str) else None
     records = event.get("Records") or []
     if not records and not execution_id:
@@ -438,7 +655,7 @@ def lambda_handler(event, context):
 
     reprocess = event.get("reprocess") is True
     started_by = event.get("started_by") if isinstance(event.get("started_by"), str) else None
-    ingestor = S3ImportIngestor(execution_id=execution_id, started_by=started_by)
+    ingestor = S3ImportIngestor(scope, execution_id=execution_id, started_by=started_by)
     # A run with no file (`POST /sources/s3_import/run`) still closes its row, as completed with 0 items.
     try:
         results = _process_records(ingestor, records, reprocess=reprocess)

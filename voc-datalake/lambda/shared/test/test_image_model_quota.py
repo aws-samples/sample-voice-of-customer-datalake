@@ -15,6 +15,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
 from shared import image_model_quota as iq
+from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table
 
 MODEL = 'stability.stable-image-core-v1:1'
@@ -189,10 +190,11 @@ class TestStoredRow:
 
     @pytest.mark.usefixtures('quotas')
     def test_inline_listing_writes_the_row(self, table):
-        iq.image_quota(MODEL, REGION, LABEL)
+        with held_now() as now:
+            iq.image_quota(MODEL, REGION, LABEL)
         item = table.get_item(Key=iq.ROW_KEY)['Item']
         assert (item['model_id'], item['name'], item['value']) == (MODEL, CORE_NAME, 25)
-        assert abs(float(item['fetched_at']) - time.time()) < 60
+        assert float(item['fetched_at']) == now.timestamp()
 
     def test_a_listing_with_no_match_stores_the_row_without_a_quota(self, table, quotas):
         quotas.pages = [{'Quotas': []}]

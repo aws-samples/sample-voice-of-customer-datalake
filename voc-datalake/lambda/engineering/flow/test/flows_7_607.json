@@ -1,0 +1,283 @@
+{
+ "templates": [
+  {
+   "template_id": "bug-hunt-and-fix",
+   "version": 3,
+   "definition": {
+    "schema": "voc-workflow/2",
+    "name": "Bug hunt and fix",
+    "description": "Hunts bugs in the packages it is given, fixes and reviews each one, runs the quality gate and stops at a pull request ready for review.",
+    "nodes": [
+     {
+      "id": "start",
+      "type": "start",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "data": {
+       "title": "Start",
+       "params": {
+        "memory": {
+         "recall": true,
+         "scopes": [
+          "repo",
+          "role"
+         ],
+         "limit": 10
+        },
+        "learn": {
+         "enabled": true,
+         "model": "global.anthropic.claude-sonnet-5-5",
+         "budget_share": 0.05,
+         "roles": [
+          "hunter",
+          "fixer",
+          "commit-reviewer",
+          "gate-runner",
+          "final-go"
+         ],
+         "after_needs_human_hours": 72,
+         "assert": [
+          {
+           "check": "learn.proposals_name_case"
+          }
+         ]
+        },
+        "pr": "ready"
+       }
+      }
+     },
+     {
+      "id": "hunt",
+      "type": "agent",
+      "position": {
+       "x": 0,
+       "y": 120
+      },
+      "data": {
+       "title": "Hunt bugs",
+       "params": {
+        "role": "hunter",
+        "assert": [
+         {
+          "check": "findings.cite_evidence",
+          "on_fail": "block"
+         },
+         {
+          "check": "tasks.posted",
+          "args": {
+           "role": "fixer",
+           "min": 1
+          },
+          "on_fail": "block"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "board",
+      "type": "board",
+      "position": {
+       "x": 0,
+       "y": 240
+      },
+      "data": {
+       "title": "Fix and review each bug",
+       "params": {
+        "posters": [
+         "hunter"
+        ],
+        "claimers": [
+         "fixer",
+         "commit-reviewer"
+        ],
+        "until": "drained",
+        "assert": [
+         {
+          "check": "patch.submitted",
+          "on_fail": "block"
+         },
+         {
+          "check": "patch.touches_tests",
+          "on_fail": "block"
+         },
+         {
+          "check": "patch.no_ci_changes",
+          "on_fail": "block"
+         },
+         {
+          "check": "review.no_blocking",
+          "args": {
+           "by": "commit-reviewer"
+          },
+          "on_fail": "block"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "gate",
+      "type": "quality_gate",
+      "position": {
+       "x": 0,
+       "y": 360
+      },
+      "data": {
+       "title": "Quality gate",
+       "params": {
+        "packs": "auto",
+        "max_rounds": 3,
+        "runner": "gate-runner@latest",
+        "final_go": "final-go@latest",
+        "assert": [
+         {
+          "check": "gate.pack_checks_ran",
+          "on_fail": "block"
+         },
+         {
+          "check": "gate.passed",
+          "on_fail": "fail_arrow"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "commit",
+      "type": "agent",
+      "position": {
+       "x": 0,
+       "y": 480
+      },
+      "data": {
+       "title": "Commit the fix the gate passed",
+       "instructions": "Commit the fixer's submitted patch, the tree the gate's GO names, to the run's branch.",
+       "params": {
+        "role": "committer",
+        "assert": [
+         {
+          "check": "push.tree_is_judged_tree",
+          "on_fail": "block"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "pr_author",
+      "type": "agent",
+      "position": {
+       "x": 0,
+       "y": 600
+      },
+      "data": {
+       "title": "Open the pull request",
+       "instructions": "Open the pull request for the fix: the bug it fixes (how it showed and where), what was changed to fix it, the test that proves it, the gate record and the feedback ids it cites; say Fixes #N for the run's issue. Never merge.",
+       "params": {
+        "role": "pr-author",
+        "assert": [
+         {
+          "check": "pr.opened",
+          "on_fail": "block"
+         },
+         {
+          "check": "pr.state_as_flow",
+          "on_fail": "block"
+         },
+         {
+          "check": "pr.links_issue",
+          "on_fail": "warn"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "pr",
+      "type": "stop_at_pr",
+      "position": {
+       "x": 0,
+       "y": 720
+      },
+      "data": {
+       "title": "Pull request",
+       "params": {}
+      }
+     },
+     {
+      "id": "human",
+      "type": "end",
+      "position": {
+       "x": 280,
+       "y": 480
+      },
+      "data": {
+       "title": "A person decides",
+       "params": {
+        "status": "needs_human"
+       }
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "start-hunt",
+      "source": "start",
+      "target": "hunt"
+     },
+     {
+      "id": "hunt-board",
+      "source": "hunt",
+      "target": "board"
+     },
+     {
+      "id": "board-gate",
+      "source": "board",
+      "target": "gate"
+     },
+     {
+      "id": "gate-commit",
+      "source": "gate",
+      "target": "commit",
+      "label": "pass"
+     },
+     {
+      "id": "gate-human",
+      "source": "gate",
+      "target": "human",
+      "label": "fail"
+     },
+     {
+      "id": "commit-pr_author",
+      "source": "commit",
+      "target": "pr_author"
+     },
+     {
+      "id": "pr_author-pr",
+      "source": "pr_author",
+      "target": "pr"
+     }
+    ],
+    "loops": [],
+    "budget": {
+     "monthly_usd": 50
+    },
+    "inputs": {
+     "issue": {
+      "type": "issue_ref"
+     },
+     "triage": {
+      "type": "voc-triage/1"
+     },
+     "feedback": {
+      "type": "feedback_ids",
+      "max": 50
+     }
+    }
+   }
+  }
+ ]
+}

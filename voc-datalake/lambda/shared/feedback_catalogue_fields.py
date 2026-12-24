@@ -61,7 +61,8 @@ _E: Final[tuple[Step, ...]] = ('enrichment', 'source_update', 'reprocess', 'edit
 
 FIELDS: Final[tuple[CatalogueField, ...]] = (
     # ── keys and indexes ─────────────────────────────────────────────────────
-    _f('pk', 'string', _P, '`SOURCE#{brand_name}`: the partition of the source the item came from', always=True, key=True),
+    _f('pk', 'string', _P, '`SOURCE#{brand_name}`: the partition of the source the item came from (an item of a '
+       'workspace: every partition key here starts `WS#{ws}#`, docs/multi-workspace.md)', always=True, key=True),
     _f('sk', 'string', _P, '`FEEDBACK#{feedback_id}`', always=True, key=True),
     _f('gsi1pk', 'string', _P, '`DATE#{YYYY-MM-DD}` of processing (index gsi1-by-date)', always=True, key=True),
     _f('gsi1sk', 'string', _P, '`{processed_at}#{feedback_id}` (gsi1-by-date, gsi5-by-channel)', always=True, key=True),
@@ -71,21 +72,26 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('gsi3pk', 'string', ('processor', 'source_update'), '`URGENCY#{urgency}` (index gsi3-by-urgency)',
        always=True, key=True),
     _f('gsi3sk', 'string', _P, '`processed_at` (gsi3-by-urgency)', always=True, key=True),
+    _f('gsi4pk', 'string', _P, '`FEEDBACK#{feedback_id}` (index gsi4-by-feedback-id)', always=True, key=True),
+    _f('gsi5pk', 'string', ('processor', 'source_update'), '`CHANNEL#{source_channel}` (index gsi5-by-channel); `CHANNEL#unknown` when the channel is empty',
+       key=True),
     # ── identity and source ──────────────────────────────────────────────────
-    _f('feedback_id', 'string', _P, 'The item id, unique in the deployment (index gsi4-by-feedback-id)', always=True),
+    _f('feedback_id', 'string', _P, 'The item id: the same source item has the same id in every workspace, so '
+       'gsi4-by-feedback-id is keyed on `gsi4pk`', always=True),
     _f('source_id', 'string', ('producer',), "The id the source gave the item (its own review / issue id)", always=True),
     _f('source_platform', 'string', ('producer',), 'The source (plugin id or import path) that sent the item',
        always=True),
     _f('source_channel', 'string', ('producer', 'source_update'),
        "The source's channel (e.g. `review`, `issue`, `form`); `unknown` when the source sends none "
-       '(index gsi5-by-channel)', always=True),
+       '(index gsi5-by-channel, through `gsi5pk`)', always=True),
     _f('brand_name', 'string', _P, 'The label the item is filed under: the message `brand_name`, else the source',
        always=True),
     _f('ingestion_method', 'string', ('producer',), 'How the item entered: `manual`, `csv_upload`, `json_upload`, …'),
     _f('source_url', 'string', ('producer', 'source_update', 'edit'),
        'Link to the item at its source (http/https; redacted under a `redact` policy)', pii='personal'),
     _f('source_created_at', 'string', ('producer', 'source_update'), 'When the customer wrote it (ISO 8601, the source clock)'),
-    _f('ingested_at', 'string', ('producer',), 'When the producer fetched it (ISO 8601)'),
+    _f('ingested_at', 'string', ('producer',), 'When the producer fetched it, or (a manual import, a data explorer save,'
+       ' an email, a form import) queued it (ISO 8601)'),
     _f('processed_at', 'string', _P, 'When the processor stored it (ISO 8601 UTC)', always=True),
     _f('date', 'string', _P, '`YYYY-MM-DD` of processing: the day the metrics count it under', always=True),
     _f('s3_raw_uri', 'string', ('producer', 'processor'),
@@ -110,7 +116,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('original_language', 'string', ('enrichment', 'source_update', 'reprocess'),
        'Language of `original_text` (Comprehend, ISO 639-1)', always=True),
     _f('normalized_text', 'string', _E,
-       'The text translated into the primary language; absent when it is already in it', pii='customer_text'),
+       ('The text translated into the primary language; absent when it is already in it, or when the translation '
+        'failed'), pii='customer_text'),
     _f('category', 'string', _E, 'Configured category (GET /settings/categories); `other` when the model picks none',
        always=True),
     _f('subcategory', 'string', _E, 'Configured subcategory of `category`'),

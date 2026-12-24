@@ -27,6 +27,7 @@ def world():
         yield w
 
 
+
 def _people(ctx, *emails):
     return [ok(ctx, 'POST', '/participants/people', 201, body={'email': e, 'name': e.split('@')[0]})['person']
             ['person_id'] for e in emails]
@@ -37,6 +38,15 @@ def _ask(ctx, expected=202, claims=None, **body):
                'link': {'kind': 'form', 'form_id': 'form-1'}, **body}
     kwargs = {'claims': claims} if claims else {}
     return ok(ctx, 'POST', '/participants/asks', expected, body=payload, **kwargs)
+
+
+def _users_list(ctx, *emails):
+    """The user's own list of ``emails``: anyone but an administrator names people by their address (the email
+    probes refuse their ``person_ids``)."""
+    list_id = ok(ctx, 'POST', '/participants/lists', 201, claims=USER,
+                 body={'name': f'Mine {emails[0]}', 'kind': 'custom'})['list']['list_id']
+    ok(ctx, 'POST', f'/participants/lists/{list_id}/members', claims=USER, body={'people': [{'email': e} for e in emails]})
+    return list_id
 
 
 def _mark_unsubscribed(world, person_id):
@@ -53,14 +63,20 @@ def _sent_requests(world):
 
 def test_project_links_lists_and_people_with_reach(world, lambda_context):
     a, b, c = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
-    list_id = ok(lambda_context, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']
+    # (the editor's own list: anyone but an administrator links their own lists only)
+    list_id = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+                 body={'name': 'Panel', 'kind': 'paid'})['list']
     ok(lambda_context, 'POST', f'/participants/lists/{list_id["list_id"]}/members', body={'person_ids': [a, b]})
-    body = ok(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=USER, body={
-        'list_ids': [list_id['list_id']], 'person_ids': [b, c], 'people': [{'email': 'd@example.com'}]})
+    # (a project's editor links a list and people, by address: their ids are an administrator's, and they are told
+    # how many went ahead, never who was already a person: the email probes)
+    linked = ok(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=USER, body={
+        'list_ids': [list_id['list_id']],
+        'people': [{'email': 'b@example.com'}, {'email': 'c@example.com'}, {'email': 'd@example.com'}]})
+    assert linked == {'accepted': 3, 'rejected': []}
+    body = ok(lambda_context, 'GET', f'/participants/projects/{PUBLIC_PROJECT}')
     assert [entry['list_id'] for entry in body['lists']] == [list_id['list_id']]
     assert [p['email'] for p in body['people']] == ['b@example.com', 'c@example.com', 'd@example.com']
     assert body['reach'] == 4
-    assert body['created'] == 1
     _mark_unsubscribed(world, c)
     assert ok(lambda_context, 'GET', f'/participants/projects/{PUBLIC_PROJECT}')['reach'] == 3
     ok(lambda_context, 'DELETE', f'/participants/projects/{PUBLIC_PROJECT}/lists/{list_id["list_id"]}')
@@ -73,10 +89,11 @@ def test_project_links_lists_and_people_with_reach(world, lambda_context):
 @pytest.mark.usefixtures('world')
 def test_project_routes_follow_project_access(lambda_context):
     outsider = {**USER, 'sub': 'outsider-sub'}
-    # USER is a viewer of the private project: view yes, edit no; an outsider gets 404 for both.
-    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER)[0] == 200
+    # The reads are an administrator's (the privacy fix, 12-02: refused before project access is asked); the writes
+    # follow project access: USER, a viewer of the private project, may not edit; an outsider gets 404.
+    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER)[0] == 403
     assert call(lambda_context, 'POST', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER, body={})[0] == 403
-    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=outsider)[0] == 404
+    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=outsider)[0] == 403
     assert call(lambda_context, 'DELETE', f'/participants/projects/{PRIVATE_PROJECT}/lists/lst_0000000000000000',
                 claims=outsider)[0] == 404
     assert call(lambda_context, 'POST', f'/participants/projects/{PRIVATE_PROJECT}', claims=OWNER, body={})[0] == 200
@@ -130,8 +147,9 @@ def test_invalid_asks_are_refused(world, lambda_context, body, status, error):
 
 @pytest.mark.usefixtures('world')
 def test_an_ask_on_a_viewed_project_needs_edit(lambda_context):
-    (person,) = _people(lambda_context, 'a@example.com')
-    answer = _ask(lambda_context, 403, claims=USER, person_ids=[person], project_id=PRIVATE_PROJECT)
+    # (the user's own list, so the 403 is the project's edit check, not the person-id refusal)
+    mine = _users_list(lambda_context, 'a@example.com')
+    answer = _ask(lambda_context, 403, claims=USER, list_ids=[mine], project_id=PRIVATE_PROJECT)
     assert answer['success'] is False
 
 
@@ -167,19 +185,20 @@ def test_unsubscribed_only_recipients_are_no_recipients(world, lambda_context):
 
 
 @pytest.mark.usefixtures('world')
-def test_ask_lists_hide_projects_the_caller_cannot_view(lambda_context):
+def test_ask_reads_are_an_administrators(lambda_context):
+    # (the privacy fix, 12-02: a project's viewer and an outsider alike are refused the asks, which name people)
     (person,) = _people(lambda_context, 'a@example.com')
     _ask(lambda_context, person_ids=[person], project_id=PRIVATE_PROJECT)
-    plain = _ask(lambda_context, person_ids=[person])['ask']
+    _ask(lambda_context, person_ids=[person])
     outsider = {**USER, 'sub': 'outsider-sub'}
-    assert [a['ask_id'] for a in ok(lambda_context, 'GET', '/participants/asks', claims=outsider)['asks']] == \
-        [plain['ask_id']]
-    assert len(ok(lambda_context, 'GET', '/participants/asks', claims=USER)['asks']) == 2
-    assert call(lambda_context, 'GET', '/participants/asks', claims=outsider,
-                query={'project_id': PRIVATE_PROJECT})[0] == 404
+    assert len(ok(lambda_context, 'GET', '/participants/asks')['asks']) == 2
+    for claims in (USER, outsider):
+        assert call(lambda_context, 'GET', '/participants/asks', claims=claims)[0] == 403
+        assert call(lambda_context, 'GET', '/participants/asks', claims=claims,
+                    query={'project_id': PRIVATE_PROJECT})[0] == 403
     private_id = next(a['ask_id'] for a in ok(lambda_context, 'GET', '/participants/asks')['asks']
                       if a.get('project_id') == PRIVATE_PROJECT)
-    assert call(lambda_context, 'GET', f'/participants/asks/{private_id}', claims=outsider)[0] == 404
+    assert call(lambda_context, 'GET', f'/participants/asks/{private_id}', claims=outsider)[0] == 403
     assert call(lambda_context, 'GET', '/participants/asks/ask_0000000000000000')[0] == 404
 
 
@@ -281,8 +300,8 @@ def _send_counts(world):
 
 @pytest.mark.usefixtures('world', 'sender_cap_of_two')
 def test_the_sender_cap_is_checked_before_queueing(lambda_context):
-    ids = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
-    assert _ask(lambda_context, 429, claims=USER, person_ids=ids)['error'] == 'sender_daily_cap'
+    mine = _users_list(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
+    assert _ask(lambda_context, 429, claims=USER, list_ids=[mine])['error'] == 'sender_daily_cap'
 
 
 @pytest.mark.usefixtures('sender_cap_of_two')
@@ -300,10 +319,8 @@ def test_the_sender_cap_is_fifty_a_day():
 
 @pytest.mark.usefixtures('sender_cap_of_two')
 def test_the_sender_cap_stops_sending_mid_job_and_counts_nothing_it_refused(world, lambda_context):
-    ids = _people(lambda_context, 'a@example.com', 'b@example.com')
-    first = _ask(lambda_context, claims=USER, person_ids=ids)['ask']
-    (third,) = _people(lambda_context, 'c@example.com')
-    second = _ask(lambda_context, claims=USER, person_ids=[third])['ask']
+    first = _ask(lambda_context, claims=USER, list_ids=[_users_list(lambda_context, 'a@example.com', 'b@example.com')])['ask']
+    second = _ask(lambda_context, claims=USER, list_ids=[_users_list(lambda_context, 'c@example.com')])['ask']
     run_send_job(lambda_context, world)
     run_send_job(lambda_context, world)
     errors = [r['error'] for r in ok(lambda_context, 'GET', f'/participants/asks/{second["ask_id"]}')['recipients']]
@@ -313,8 +330,7 @@ def test_the_sender_cap_stops_sending_mid_job_and_counts_nothing_it_refused(worl
 
 
 def test_a_deployment_cap_refusal_gives_the_sender_claim_back(world, lambda_context):
-    ids = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
-    _ask(lambda_context, claims=USER, person_ids=ids)
+    _ask(lambda_context, claims=USER, list_ids=[_users_list(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')])
     ok(lambda_context, 'PUT', '/participants/settings', body={'daily_send_cap': 2})
     run_send_job(lambda_context, world)
     assert _send_counts(world) == {'COUNT': 2, f'SENDER#{USER["sub"]}': 2}

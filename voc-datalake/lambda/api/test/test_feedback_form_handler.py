@@ -131,7 +131,7 @@ def _fields_the_widget_reads() -> set[str]:
     return fields
 
 
-#: The public config before 7.04.00 (schema version 1, with the `text_question` and `language` this release reads too): a widget
+#: The public config before 7.55.00 (schema version 1, 7.54.00's `text_question` and `language` included): a widget
 #: still migrates such a config itself, so these are the only version 1 fields it may read.
 V1_PUBLIC_FIELDS = frozenset({
     'enabled', 'title', 'description', 'question', 'placeholder', 'rating_enabled', 'rating_type', 'rating_max',
@@ -163,7 +163,7 @@ def _form_with_legacy_brand(brand_name: str = 'Acme Classic') -> dict:
         'name': 'Product Form',
         'enabled': True,
         'brand_name': brand_name,
-        # Answered already: its submit writes no has_responses mark (7.04.00), only the anchor these tests are about.
+        # Answered already: its submit writes no has_responses mark (7.55.00), only the anchor these tests are about.
         'has_responses': True,
     }
 
@@ -439,7 +439,7 @@ class TestPublicConfigDoesNotLeakTheLink:
     ):
         """Each config version's reads against that version's projection: the widget's version 2 reads (its
         `served.<field>`) against what this route serves, and its version 1 reads (`c.<field>`, a config from a
-        server before 7.04.00, which the widget migrates itself) against the version 1 projection, pinned below."""
+        server before 7.55.00, which the widget migrates itself) against the version 1 projection, pinned below."""
         mock_table.get_item.return_value = {'Item': {'form_id': 'form-123', 'enabled': True,
                                                      'theme': {'primary_color': '#3B82F6'}, 'rating_max': 5}}
         _, body = call_route(
@@ -455,7 +455,7 @@ class TestPublicConfigDoesNotLeakTheLink:
         assert not missing_v2, f'the widget reads served.{missing_v2} but the version 2 config does not serve it.'
         missing_v1 = sorted(_fields_the_widget_reads() - V1_PUBLIC_FIELDS)
         assert not missing_v1, (
-            f'the widget reads config.{missing_v1}, which no version 1 config (before 7.04.00) ever served.')
+            f'the widget reads config.{missing_v1}, which no version 1 config (before 7.55.00) ever served.')
 
 
 class TestValidationLinkBoundary:
@@ -1464,7 +1464,7 @@ def _headlines(definition: dict) -> dict:
 
 
 class TestTheFollowUpQuestionAndTheFormLanguage:
-    """A customer pilot's fix, carried into schema version 2: a version 1 form's `text_question` heads the text step
+    """7.54.00 (a customer pilot) carried into schema version 2: a version 1 form's `text_question` heads the text step
     of a form with a rating (`question` heads the rating), `question` heads it when the rating is off, and its
     `language` is the form's primary language. Both are version 1 fields now, migrated on the way in
     (shared/forms_v2.py ``migrate_v1``): neither is stored or served as such, and the version 2 validator bounds
@@ -1541,7 +1541,7 @@ class TestTheFollowUpQuestionAndTheFormLanguage:
 
     @pytest.mark.parametrize('bad', ['', 'xx', 'pl-PL', 'PL', None, 7])
     def test_a_v1_language_the_app_does_not_have_is_the_deployments(self, bad, feedback_form_handler):
-        """'' ("the visitor's browser") and anything else unknown become the deployment's language,
+        """D15: '' (7.54.00's "the visitor's browser") and anything else unknown become the deployment's language,
         which the author confirms in the builder (`language_assumed` on a stored version 1 form)."""
         item = feedback_form_handler.build_form_item({'language': bad})
         assert item['language'] == feedback_form_handler.DEFAULT_FORM_LANGUAGE

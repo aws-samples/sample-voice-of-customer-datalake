@@ -539,7 +539,7 @@ class TestAdvancingAStep:
         result = {'node_id': 'a', 'status': 'done', 'artifacts': {'project_id': 'p1', 'document_id': 'd9'}}
 
         assert _advance(seams, result) == _finish_of('needs_human')
-        seams.agent_claims.assert_called_with(AGENT)
+        seams.agent_claims.assert_called_with(AGENT, workspace=None)
         seams.get_project.assert_called_once_with('p1', CLAIMS)
         assert seams.append_event.call_args_list[0] == call(
             AGENT_ID, RUN_ID, 'node_failed', VERIFICATION_FAILURE, node_id='a', role='worker',
@@ -619,7 +619,7 @@ class TestResolvingReviewedPins:
 
         assert self._resolve(_node('final_review', title='Final'), 'pass', context) == {
             'project_id': 'p1', 'addressed_pins': []}
-        seams.agent_claims.assert_called_once_with(AGENT)
+        seams.agent_claims.assert_called_once_with(AGENT, workspace=None)
         seams.resolve_addressed.assert_called_once_with(CLAIMS, context)
         seams.append_event.assert_called_once_with(AGENT_ID, RUN_ID, 'decision',
                                                    'Final passed: 2 tester pin(s) resolved.', node_id='a')

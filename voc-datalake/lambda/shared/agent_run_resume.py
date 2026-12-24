@@ -25,9 +25,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agent_run_decisions as decisions
 from shared import agents_store as store
-from shared.aws import is_conditional_check_failure, update_unless_condition_fails
+from shared.aws import CONDITION_FAILED, cancellation_codes, is_conditional_check_failure
 from shared.exceptions import ServiceError
+from shared.ingest_tables import scoped_calls
 from shared.logging import logger
+from shared.ws_repo import WorkspaceScope
 
 _RECORD_FAILED: Final = 'Could not record the decision. Please retry.'
 # Why a resume transaction lost: the agent's lock (another active run, or archived) or the run row.
@@ -37,6 +39,12 @@ _DECIDED_VERBS: Final = {
     decisions.DECISION_ACCEPT: 'accept and continue',
     decisions.DECISION_ANOTHER_ROUND: 'one more round',
 }
+#: How a decision's journal line begins, naming its maker (``{}``, their username): a stop's, then the others'
+#: (``decided_summary``). An erasure by email names "Team member" there instead (7.498.00,
+#: jobs/retention/person_fields.py), the rest of the line kept.
+CLOSED_BY_LEAD: Final = 'Closed by {}: '
+DECIDED_LEAD: Final = '{} decided: '
+DECIDED_LEADS: Final = (CLOSED_BY_LEAD, DECIDED_LEAD)
 
 
 class ResumeRefused(Exception):
@@ -56,30 +64,31 @@ def decided_summary(record: Mapping[str, Any]) -> str:
     note, username = record.get('note'), record.get('by_username') or 'An admin'
     if record['decision'] == decisions.DECISION_STOP:
         text = note or 'no further action'
-        return f"Closed by {username}: {text}{'' if text.endswith(('.', '!', '?')) else '.'}"
-    base = f"{username} decided: {_DECIDED_VERBS[record['decision']]}"
+        return f"{CLOSED_BY_LEAD.format(username)}{text}{'' if text.endswith(('.', '!', '?')) else '.'}"
+    base = f"{DECIDED_LEAD.format(username)}{_DECIDED_VERBS[record['decision']]}"
     return f'{base} — {note}' if note else base
 
 
-def _record_last_status(table: Any, agent_id: str, run_id: str, status: str) -> None:
+def _record_last_status(table: Any, agent_id: str, run_id: str, status: str,
+                        workspace: WorkspaceScope | None) -> None:
     """Stamp the agent's last-run status, unless a newer run already took its place."""
     try:
-        update_unless_condition_fails(table, Key=store.agent_key(agent_id), UpdateExpression='SET last_run_status = :s',
-                                      ConditionExpression='last_run_id = :run',
-                                      ExpressionAttributeValues={':s': status, ':run': run_id})
+        store.write_last_run_status(table, agent_id, 'SET last_run_status = :s', 'last_run_id = :run',
+                                    {':s': status, ':run': run_id}, workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         raise ServiceError(_RECORD_FAILED) from exc
 
 
-def close_run(table: Any, agent_id: str, run_id: str, record: Mapping[str, Any]) -> dict | None:
+def close_run(table: Any, agent_id: str, run_id: str, record: Mapping[str, Any], *,
+              workspace: WorkspaceScope | None = None) -> dict | None:
     """``stop``: needs_human → completed with the decision; None when no longer undecided.
 
     The pause reason (``error``) is removed: a completed run carries no error, as every
     other completion leaves it. The journal keeps it (the ``decision`` event of the pause).
     """
     try:
-        updated = table.update_item(
-            Key=store.run_key(agent_id, run_id),
+        updated = scoped_calls(table, workspace).update_item(
+            Key=store.run_key(agent_id, run_id, workspace=workspace),
             UpdateExpression='SET #st = :completed, decision = :decision REMOVE #err',
             ConditionExpression='attribute_exists(pk) AND #st = :needs_human AND attribute_not_exists(decision)',
             ExpressionAttributeNames={'#st': 'status', '#err': 'error'},
@@ -93,7 +102,7 @@ def close_run(table: Any, agent_id: str, run_id: str, record: Mapping[str, Any])
         raise ServiceError(_RECORD_FAILED) from exc
     except BotoCoreError as exc:
         raise ServiceError(_RECORD_FAILED) from exc
-    _record_last_status(table, agent_id, run_id, store.RUN_COMPLETED)
+    _record_last_status(table, agent_id, run_id, store.RUN_COMPLETED, workspace)
     return updated
 
 
@@ -104,26 +113,34 @@ def _ceilings(agent: Mapping[str, Any], run: Mapping[str, Any]) -> dict[str, int
             'step_ceiling': steps + decisions.MAX_STEPS_PER_RUN}
 
 
-def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], record: Mapping[str, Any],
-                  count: int, now: datetime) -> list[dict]:
+def _resume_items(agent: Mapping[str, Any], run: Mapping[str, Any], record: Mapping[str, Any],
+                  count: int, now: datetime, workspace: WorkspaceScope | None) -> list[dict]:
+    """The resume's two updates (no ``TableName``: :func:`resume_run` sends them in ``workspace``, the scope the run
+    was read in). In a workspace the run is stamped with its ``workspace_id``: M2's copies (7.433.00) carry none, and
+    the conductor's failure recorder reads it (agents/conductor/handler.py ``_row_workspace``)."""
     agent_id, run_id, stamp = agent['agent_id'], run['run_id'], store.iso(now)
+    scope_set = ', workspace_id = :ws' if workspace is not None else ''
+    scope_value = {':ws': workspace.ws} if workspace is not None else {}
     previous = count - 1
     ceilings = _ceilings(agent, run)
     return [
         {'Update': {
-            'TableName': table.name, 'Key': store.agent_key(agent_id),
+            'Key': store.agent_key(agent_id, workspace=workspace),
             'UpdateExpression': 'SET active_run_id = :run, last_run_id = :run, last_run_status = :queued',
-            'ConditionExpression': 'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)',
-            'ExpressionAttributeNames': {'#status': 'status'},
+            # (7.462.00) and only while the agent has an owner to run as, read in this write: an erasure of its owner
+            # since the route's read leaves it ownerless, and no resumed run acts as no one.
+            'ConditionExpression': ('attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)'
+                                    ' AND attribute_type(#owner, :text) AND #owner <> :nobody'),
+            'ExpressionAttributeNames': {'#status': 'status', '#owner': 'owner_sub'},
             'ExpressionAttributeValues': {':run': run_id, ':queued': store.RUN_QUEUED,
-                                          ':archived': store.AGENT_STATUS_ARCHIVED},
+                                          ':archived': store.AGENT_STATUS_ARCHIVED, ':text': 'S', ':nobody': ''},
         }},
         {'Update': {
-            'TableName': table.name, 'Key': store.run_key(agent_id, run_id),
+            'Key': store.run_key(agent_id, run_id, workspace=workspace),
             'UpdateExpression': (
                 'SET #st = :queued, decision = :decision, resume = :resume, resume_count = :count, '
                 'resumed_at = :now, gsi1pk = :active, gsi1sk = :sk, '
-                'call_ceiling = :calls, step_ceiling = :steps REMOVE finished_at, #error'
+                f'call_ceiling = :calls, step_ceiling = :steps{scope_set} REMOVE finished_at, #error'
             ),
             'ConditionExpression': (
                 'attribute_exists(pk) AND #st = :needs_human AND attribute_not_exists(decision) '
@@ -134,8 +151,8 @@ def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], 
                 ':queued': store.RUN_QUEUED, ':needs_human': store.RUN_NEEDS_HUMAN, ':decision': dict(record),
                 ':resume': {'decision': record['decision'], 'note': record.get('note')},
                 ':count': count, ':previous': previous, ':now': stamp,
-                ':active': store.RUNS_ACTIVE_GSI_PK, ':sk': f'{stamp}#{run_id}',
-                ':calls': ceilings['call_ceiling'], ':steps': ceilings['step_ceiling'],
+                ':active': store.active_listing(workspace=workspace), ':sk': f'{stamp}#{run_id}',
+                ':calls': ceilings['call_ceiling'], ':steps': ceilings['step_ceiling'], **scope_value,
             },
         }},
     ]
@@ -143,13 +160,11 @@ def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], 
 
 def _refusal(exc: ClientError) -> str:
     """Which side of the transaction refused it (the agent lock first)."""
-    reasons = exc.response.get('CancellationReasons') or []
-    codes = [reason.get('Code') for reason in reasons]
-    return AGENT_BUSY if codes[:1] == ['ConditionalCheckFailed'] else RUN_DECIDED
+    return AGENT_BUSY if cancellation_codes(exc)[:1] == [CONDITION_FAILED] else RUN_DECIDED
 
 
 def resume_run(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], record: Mapping[str, Any], *,
-               now: datetime) -> dict:
+               now: datetime, workspace: WorkspaceScope | None) -> dict:
     """``accept`` / ``another_round``: queue the run again and start its next execution.
 
     Raises :class:`ResumeRefused` when the lock or the run condition refused the
@@ -159,7 +174,7 @@ def resume_run(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], rec
     agent_id, run_id = agent['agent_id'], run['run_id']
     count = int(store.plain(run.get('resume_count')) or 0) + 1
     try:
-        table.meta.client.transact_write_items(TransactItems=_resume_items(table, agent, run, record, count, now))
+        store.transact(table, _resume_items(agent, run, record, count, now, workspace), workspace=workspace)
     except ClientError as exc:
         if exc.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
             raise ResumeRefused(_refusal(exc)) from exc
@@ -167,11 +182,12 @@ def resume_run(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], rec
     except BotoCoreError as exc:
         raise ServiceError('Could not resume the run. Please retry.') from exc
     try:
-        arn = store.start_execution(run, name=f'{run_id}-r{count}')
+        arn = store.start_execution(run, name=f'{run_id}-r{count}', workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Resumed agent run failed to start', extra={'run_id': run_id})
-        store.finish_run(table, agent_id, run_id, store.RUN_FAILED, now=now, error='The run could not be resumed')
+        store.finish_run(table, agent_id, run_id, store.RUN_FAILED, now=now, error='The run could not be resumed',
+                         workspace=workspace)
         raise ServiceError('Could not resume the agent run. Please retry.') from exc
-    store.attach_execution(table, agent_id, run_id, arn)
-    resumed = store.get_run(table, agent_id, run_id)
+    store.attach_execution(table, agent_id, run_id, arn, workspace=workspace)
+    resumed = store.get_run(table, agent_id, run_id, workspace=workspace)
     return dict(resumed) if resumed is not None else {**run, 'execution_arn': arn}

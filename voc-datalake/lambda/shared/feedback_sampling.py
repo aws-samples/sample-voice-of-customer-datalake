@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from boto3.dynamodb.conditions import ConditionBase
 
@@ -35,6 +35,9 @@ from shared.channel_index import ChannelIndexUnavailable, walk_channel
 from shared.logging import logger
 from shared.time_budget import WalkBudget
 from shared.usefulness import BAND_RANK, USEFULNESS_FIELD, stored_band
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 __all__ = [
     'INPUT_FEATURE_REQUEST_IDS_FIELD',
@@ -175,14 +178,17 @@ def read_channel_pool(
     admit: Callable[[Mapping[str, Any]], bool],
     budget: WalkBudget,
     max_rows: int = POOL_MAX_ROWS,
+    scope: WorkspaceScope | None,
 ) -> FeedbackPool | None:
-    """The window's rows of one channel through ``gsi5-by-channel`` (slim rows), or None.
+    """The window's rows of one channel through ``gsi5-by-channel`` (slim rows), or None; ``scope``'s channel
+    partition (``WS#{ws}#CHANNEL#…``, shared/channel_index.py ``walk_channel``) when given, else the deployment's
+    (required: a read that named none would walk the deployment's channel).
 
     None when the index does not exist yet (a deployment mid-upgrade): the caller
     then walks the days with the channel pushed down instead.
     """
     try:
-        rows, partial = walk_channel(table, channel, cutoff_date, budget, cap=max_rows)
+        rows, partial = walk_channel(table, channel, cutoff_date, budget, cap=max_rows, scope=scope)
     except ChannelIndexUnavailable:
         logger.warning('[FEEDBACK] gsi5-by-channel is missing; sampling the channel through the day walk')
         return None

@@ -216,7 +216,7 @@ class TestWaitShape:
     @pytest.mark.parametrize('wait_for', ['job', ['source_run'], None])
     def test_wait_for_names_the_kinds(self, wait_for):
         assert _errors(_plan(_wait('s1', {'for': wait_for}))) == [
-            _err('must be one of source_run, project_job, scraper_run', 's1', 'wait.for')]
+            _err('must be one of source_run, project_job, scraper_run, agent_run', 's1', 'wait.for')]
 
     def test_unknown_wait_keys_and_missing_fields(self):
         assert _errors(_plan(_wait('s1', {'for': 'project_job', 'source': 'x'}))) == [
@@ -270,6 +270,33 @@ class TestLimits:
     def test_each_kind_is_capped_at_its_limit(self, make, kind, limit):
         _ok(_plan(*(make(n) for n in range(1, limit + 1))))
         assert _errors(_plan(*(make(n) for n in range(1, limit + 2)))) == [_err(f'at most {limit} {kind} steps', field='steps')]
+
+    def test_six_steps_that_start_a_job_pass_and_a_seventh_is_refused_naming_the_job_tools(self):
+        def job(n: int) -> Step:
+            return _write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'})
+        _ok(_plan(*(job(n) for n in range(1, 7)), _write('s7')), is_admin=True)
+        assert _errors(_plan(*(job(n) for n in range(1, 8))), is_admin=True) == [_err(
+            'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+            'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')]
+
+    def test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts(self):
+        tools = [('run_source', 'scrapers', {'source': 'app_reviews_ios'}), ('run_scraper', 'scrapers', {'scraper_id': 'sc1'}),
+                 ('run_agent', 'agents', {'agent_id': 'ag_triage'}),
+                 ('generate_personas', 'project', {'project_id': 'p1', 'persona_count': 3, 'custom_instructions': 'Checkout'}),
+                 ('generate_document', 'project', {'project_id': 'p1', 'doc_type': 'prfaq', 'title': 'T', 'feature_idea': 'F'}),
+                 ('build_prototype', 'project', {'project_id': 'p1', 'title': 'T'}),
+                 ('start_research', 'project', {'project_id': 'p1', 'research_question': 'Why?'}),
+                 ('merge_documents', 'project', {'project_id': 'p1', 'output_type': 'prd', 'title': 'T', 'instructions': 'I',
+                                                 'document_ids': ['d1', 'd2']})]
+        six = [_write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'}) for n in range(1, 7)]
+        jobs = _err('at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+                    'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')
+        refused = {tool: _errors(_plan(*six, _write('s7', tool=tool, pack=pack, args=args)), is_admin=True)
+                   for tool, pack, args in tools}
+        assert refused == {tool: [jobs] for tool, _, _ in tools}
+        extra = [_write(f's{n}') for n in range(8, 14)]
+        assert _errors(_plan(*six, _write('s7', tool='build_prototype', pack='project', args={'project_id': 'p1', 'title': 'T'}),
+                             *extra), is_admin=True) == [_err('at most 12 write steps', field='steps'), jobs]
 
     def test_text_with_no_canonical_form_keeps_the_count_errors(self):
         raw = _plan(*(_write(f's{n}') for n in range(1, 14)), goal='bad \ud800')
@@ -393,8 +420,9 @@ class TestConductorTables:
         assert frozenset({
             'save_brand_settings', 'create_user', 'create_users', 'update_user', 'set_user_access', 'import_reviews',
             'save_radar_brands', 'run_radar_scan', 'create_participant_list', 'add_participants',
-            'draft_feedback_form',
+            'draft_prototype_revision', 'set_prototype_walkthrough',
+            'propose_knowledge_refresh', 'save_categories', 'draft_feedback_form',
         }) == CARD_ONLY_WRITE_TOOLS
 
     def test_admin_read_packs(self):
-        assert frozenset({'scrapers', 'settings'}) == ADMIN_READ_PACKS
+        assert frozenset({'scrapers', 'settings', 'agents'}) == ADMIN_READ_PACKS   # (agents: get_engineering_run)

@@ -28,11 +28,37 @@ def load_grant(table: Any, token_id: str) -> dict | None:
     return item if isinstance(item, dict) else None
 
 
-def put_grant(table: Any, item: dict[str, Any]) -> None:
-    """A consent: the new grant REPLACES any earlier one of this person and client (never a token row)."""
-    table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk) OR #kind = :grant',
-                   ExpressionAttributeNames={'#kind': 'kind'},
-                   ExpressionAttributeValues={':grant': grants.KIND_OAUTH_GRANT})
+def put_grant(table: Any, item: dict[str, Any], *, replaces: tuple[bool, str | None] | None = None) -> bool:
+    """A consent: the new grant REPLACES any earlier one of this person and client (never a token row).
+
+    (7.610.00) ``replaces``: what M3's freeze check read of the replaced grant (``replaced_grant``: no grant stored,
+    ``(False, None)``, or one naming the workspace ``W``, ``(True, W)``), and the write holds only while the row is
+    still that: none still, or a grant still naming ``W``. False when it is not (the row moved since the check:
+    nothing written); with no ``replaces`` (no freeze stands, so nothing was checked) the write is as before, and
+    True."""
+    if replaces is None:
+        table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk) OR #kind = :grant',
+                       ExpressionAttributeNames={'#kind': 'kind'},
+                       ExpressionAttributeValues={':grant': grants.KIND_OAUTH_GRANT})
+        return True
+    exists, named = replaces
+    condition: dict[str, Any] = {'ConditionExpression': 'attribute_not_exists(sk)'} if not exists else {
+        'ConditionExpression': '#kind = :grant AND #w = :w',
+        'ExpressionAttributeNames': {'#kind': 'kind', '#w': gt.WORKSPACE_ATTRIBUTE},
+        'ExpressionAttributeValues': {':grant': grants.KIND_OAUTH_GRANT, ':w': named}}
+    return _conditional(lambda: table.put_item(Item=item, **condition))
+
+
+def replaced_grant(table: Any, token_id: str) -> tuple[bool, str | None]:
+    """Whether a row is stored under the grant id ``token_id`` (the one a consent would replace: only a grant lives
+    under a grant's id, and ``put_grant`` refuses any other kind), and the workspace it names (None: the
+    deployment's), read strongly consistent, its key and workspace only."""
+    item = table.get_item(Key=_key(token_id), ConsistentRead=True, ProjectionExpression='pk, #w',
+                          ExpressionAttributeNames={'#w': gt.WORKSPACE_ATTRIBUTE}).get('Item')
+    if not isinstance(item, dict):
+        return False, None
+    named = item.get(gt.WORKSPACE_ATTRIBUTE)
+    return True, named if isinstance(named, str) and named else None
 
 
 def _conditional(update: Any) -> bool:

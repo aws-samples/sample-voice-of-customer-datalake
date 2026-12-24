@@ -24,9 +24,17 @@ from email_intake.mime import CONVERSE_DOCUMENT_FORMATS, Attachment
 from shared.converse import BedrockThrottlingError, converse, converse_blocks
 from shared.image_limits import CONVERSE_IMAGE_FORMATS
 from shared.logging import logger
+from shared.model_config import (
+    MODEL_REFUSED_METRIC,
+    count_model_check,
+    fallback_chain,
+    resolved_model_id,
+)
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import data_block
 
-__all__ = ['AttachmentSummary', 'is_trivial_reply', 'relevance_label', 'summarise_attachments']
+__all__ = ['AttachmentSummary', 'is_trivial_reply', 'relevance_label', 'relevance_runs',
+           'summarise_attachments']
 
 SURFACE: Final = 'utility'
 LABEL_NEW: Final = 'new_feedback'
@@ -66,6 +74,18 @@ class AttachmentSummary:
 def is_trivial_reply(text: str) -> bool:
     """A reply that cannot carry feedback ("thanks", "+1"), judged without a model call."""
     return bool(_TRIVIAL_RE.match(' '.join(text.split())))
+
+
+def relevance_runs() -> bool:
+    """Whether the model check lets the relevance gate run (``SURFACE``; shared/model_pick.py): False when its call
+    would be refused, so the reply is kept, with no budget spent on a call never made (the refusal counted)."""
+    try:
+        fallback_chain(resolved_model_id(SURFACE), SURFACE, counted=False)  # (the gate's own surface, walked once)
+    except NoModelAvailable:
+        # (counted: this pre-check stands for the call it skips, which is never made; a fall is the call's to count)
+        count_model_check(MODEL_REFUSED_METRIC, SURFACE)
+        return False
+    return True
 
 
 def relevance_label(text: str) -> str:
@@ -136,9 +156,10 @@ def summarise_attachments(client: Any, subject: str, attachments: list[Attachmen
         return {}
     content = _summary_content(subject, attachments)
     try:
+        # (ingestion: the data path's walk, never refused by the check, only re-ordered and counted)
         response = converse_blocks(client, content, surface=SURFACE, system_prompt=_SUMMARY_SYSTEM,
                                    max_tokens=_SUMMARY_MAX_TOKENS, step_name='email_attachments',
-                                   call_label='Converse (email attachments)')
+                                   call_label='Converse (email attachments)', never_refused=True)
     except (BedrockThrottlingError, BotoCoreError, ClientError) as error:
         # An unreadable attachment must not block the feedback: the names are still listed.
         logger.warning('Attachment summarisation failed; listing names only',

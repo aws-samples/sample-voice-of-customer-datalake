@@ -1,25 +1,43 @@
 """
 Shared job utilities for VoC Lambda functions.
 Provides centralized job creation, status management, and job handler decorator.
+
+A job's row is ``JOB#{job_id}`` in its project's partition of voc-jobs, listed on ``gsi1-by-status`` at its status
+(shared/project_keys.py ``project_pk``, ``job_status_pk``). Every store here takes a keyword-only ``workspace``
+(since 7.29.00, slice 3c of docs/multi-workspace.md's project plan): in one, the row is ``WS#{ws}#PROJECT#{id}`` /
+``JOB#{job_id}`` and its index partition ``WS#{ws}#STATUS#{status}``, each call through shared/ws_repo.py ``ws_table``
+(shared/ingest_tables.py ``table_view``, shared/workspace_config.py ``get_scoped_item``), which refuses a key or an
+index partition outside it; without one (None, spelled out at every call since 7.102.00, 3h-S1b: no default) every
+request is the one sent before. ``job_handler``
+reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call; a
+work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the document generator's product
+extract, PRD, PR/FAQ and product report, the merger, the persona importer and the persona generator), and any
+other job event that names a workspace marks its own row failed and does nothing else
+(shared/project_keys.py ``PROJECT_JOB_WORK_STORE``). Nothing reads
+``gsi1-by-status``, so no sweeper or lister has to fan out over the workspaces' status partitions.
 """
 
 import math
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import wraps
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
 from shared.aws import invoke_lambda_async, is_conditional_check_failure
 from shared.exceptions import ApiError, ServiceError
+from shared.ingest_tables import table_view
 from shared.job_notices import notify_project_job
 from shared.logging import logger
+from shared.project_keys import PROJECT_JOB_WORK_STORE, job_status_pk, project_pk, require_deployment
 from shared.tables import get_jobs_table
 from shared.timestamps import now_iso
+from shared.workspace_config import get_scoped_item
+from shared.ws_repo import WorkspaceScope, event_scope
 
 EXECUTION_LEASE_SKEW_SECONDS = 5
 EXECUTION_REQUEUE_BUDGET_RATIO = 0.9
@@ -34,7 +52,7 @@ CLAIM_UPDATE_EXPRESSION = (
     'current_step = :starting, updated_at = :now, '
     'gsi1pk = :running_gsi, execution_lease_until = :lease, '
     'execution_owner = :owner '
-    'REMOVE #error, #result, completed_at'
+    'REMOVE #error, #result, completed_at, error_code'
 )
 CLAIM_CONDITION_EXPRESSION = (
     'attribute_exists(pk) AND attribute_exists(sk) AND '
@@ -44,6 +62,26 @@ CLAIM_CONDITION_EXPRESSION = (
     'execution_lease_until <= :now_epoch)))'
 )
 CLAIM_ATTRIBUTE_NAMES = {'#status': 'status', '#error': 'error', '#result': 'result'}
+
+
+def _job_key(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The job's row: ``JOB#{job_id}`` in the project's partition of voc-jobs (the workspace's when given)."""
+    return {'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'}
+
+
+def error_state_scope(event: dict) -> WorkspaceScope | None:
+    """The scope a state machine's error state marks its job failed in: the run's (shared/ws_repo.py ``event_scope``),
+    or the deployment's when its ``run_scope`` names none. A workspace's job row is only ever written with a scope the
+    layer accepts (``create_job``), so a job whose run carries a malformed scope can only have the deployment's row,
+    and ``update_job_status`` changes it only if it exists (its condition): the job never stays ``running``, and no
+    workspace's row is written on a guess."""
+    try:
+        return event_scope(event)
+    except ValueError:
+        named = False
+    logger.error('An error state carried a run scope that names no workspace; failing the deployment\'s job row',
+                 extra={'named': named})
+    return None
 
 
 def has_time_left(lambda_context: Any, reserve_ms: int) -> bool:
@@ -63,8 +101,10 @@ def claim_job_execution(
     project_id: str,
     job_id: str,
     lambda_context: Any,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> bool:
-    """Claim one direct async delivery until its Lambda deadline."""
+    """Claim one direct async delivery until its Lambda deadline (the workspace's job row when given)."""
     jobs_table = get_jobs_table()
     if not jobs_table:
         raise ValueError('JOBS_TABLE environment variable not configured')
@@ -76,8 +116,8 @@ def claim_job_execution(
     owner = str(getattr(lambda_context, 'aws_request_id', '') or 'unknown')
 
     try:
-        jobs_table.update_item(
-            Key={'pk': f'PROJECT#{project_id}', 'sk': f'JOB#{job_id}'},
+        table_view(workspace, jobs_table).update_item(
+            _job_key(project_id, job_id, workspace=workspace),
             UpdateExpression=CLAIM_UPDATE_EXPRESSION,
             ConditionExpression=CLAIM_CONDITION_EXPRESSION,
             ExpressionAttributeNames=CLAIM_ATTRIBUTE_NAMES,
@@ -89,7 +129,7 @@ def claim_job_execution(
                 ':starting': 'starting',
                 ':now': now.isoformat(),
                 ':now_epoch': now_epoch,
-                ':running_gsi': 'STATUS#running',
+                ':running_gsi': job_status_pk('running', workspace=workspace),
                 ':lease': lease_until,
                 ':owner': owner,
             },
@@ -105,8 +145,13 @@ def claim_job_execution(
 def recover_job_execution_claim(
     event: dict,
     lambda_context: Any,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> bool:
-    """Wait for the owner, or self-redeliver before this waiter loses budget."""
+    """Wait for the owner, or self-redeliver before this waiter loses budget.
+
+    The redelivery is ``event`` itself, so it names the workspace it came with (``job_handler`` reads
+    ``workspace`` from it)."""
     project_id = event['project_id']
     job_id = event['job_id']
     jobs_table = get_jobs_table()
@@ -119,12 +164,9 @@ def recover_job_execution_claim(
         math.ceil(initial_remaining * EXECUTION_REQUEUE_BUDGET_RATIO),
     )
     while True:
-        response = jobs_table.get_item(
-            Key={'pk': f'PROJECT#{project_id}', 'sk': f'JOB#{job_id}'},
-            ConsistentRead=True,
-        )
-        item = response.get('Item') if isinstance(response, dict) else None
-        if not isinstance(item, dict):
+        item = get_scoped_item(jobs_table, _job_key(project_id, job_id, workspace=workspace), workspace,
+                               ConsistentRead=True)
+        if not item:
             raise ServiceError('Job no longer exists')
         if item.get('status') == 'completed':
             return False
@@ -153,7 +195,7 @@ def recover_job_execution_claim(
         if (
             status in {'pending', 'failed'}
             or lease_until <= int(time.time())
-        ) and claim_job_execution(project_id, job_id, lambda_context):
+        ) and claim_job_execution(project_id, job_id, lambda_context, workspace=workspace):
             return True
 
         # `remaining` and `minimum_budget` are whole seconds and this line is
@@ -170,6 +212,8 @@ def create_job(
     ttl_minutes: int = 30,
     status: str = 'running',
     initiated_by: str | None = None,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> tuple[str, str]:
     """Create a job record and return (job_id, now).
 
@@ -184,6 +228,8 @@ def create_job(
             async job runs under the Lambda's own role long after the request
             that was gated, so this is the only record of WHO asked for it.
             Omitted (not stored) when the starter is not a signed-in caller.
+        workspace: The project's workspace: the row in its partition, listed at its
+            ``WS#{ws}#STATUS#…`` (None: the deployment's, as before).
 
     Returns:
         Tuple of (job_id, created_at timestamp)
@@ -197,9 +243,8 @@ def create_job(
     ttl = int((datetime.now(UTC) + timedelta(minutes=ttl_minutes)).timestamp())
 
     item = {
-        'pk': f'PROJECT#{project_id}',
-        'sk': f'JOB#{job_id}',
-        'gsi1pk': f'STATUS#{status}',
+        **_job_key(project_id, job_id, workspace=workspace),
+        'gsi1pk': job_status_pk(status, workspace=workspace),
         'gsi1sk': now,
         'job_id': job_id,
         'project_id': project_id,
@@ -214,8 +259,10 @@ def create_job(
     }
     if initiated_by:
         item['initiated_by'] = initiated_by
-    jobs_table.put_item(Item=item)
+    table_view(workspace, jobs_table).put_item(item)
     return job_id, now
+
+
 def update_job_status(
     project_id: str,
     job_id: str,
@@ -223,7 +270,11 @@ def update_job_status(
     progress: int,
     current_step: str | None = None,
     error: str | None = None,
-    result: dict | None = None
+    result: dict | None = None,
+    *,
+    workspace: WorkspaceScope | None,
+    error_code: str | None = None,
+    unless_finished: bool = False,
 ):
     """Update job status in DynamoDB.
 
@@ -235,6 +286,11 @@ def update_job_status(
         current_step: Current step description (optional)
         error: Error message if failed (optional)
         result: Result dict if completed (optional)
+        workspace: The project's workspace (None: the deployment's row, as before)
+        error_code: A failed job's reason as a word, with ``error`` (7.104.00: an extract's ``timed_out``, ``refused``,
+            ``cut`` or ``unreadable``), so a client offers what fits without reading the English ``error``
+        unless_finished: Only while the job is not ``completed`` or ``failed`` (7.104.00: a progress write, which must
+            never reopen a job that ended, ``JobContext.update_progress``); refused, it is logged like a job gone
     """
     jobs_table = get_jobs_table()
     if not jobs_table:
@@ -248,7 +304,7 @@ def update_job_status(
         ':status': status,
         ':progress': progress,
         ':now': now,
-        ':gsi1pk': f'STATUS#{status}'
+        ':gsi1pk': job_status_pk(status, workspace=workspace)
     }
     expr_names = {'#status': 'status'}
 
@@ -263,6 +319,9 @@ def update_job_status(
         expr_names['#ttl'] = 'ttl'
         # Extend TTL to 7 days for failed jobs (for debugging)
         expr_values[':ttl'] = int((datetime.now(UTC) + timedelta(days=7)).timestamp())
+        if error_code:
+            update_expr += ', error_code = :error_code'
+            expr_values[':error_code'] = error_code
 
     if result:
         update_expr += ', #result = :result, completed_at = :now, #ttl = :ttl'
@@ -272,43 +331,86 @@ def update_job_status(
         # Extend TTL to 7 days for completed jobs
         expr_values[':ttl'] = int((datetime.now(UTC) + timedelta(days=7)).timestamp())
 
+    condition = 'attribute_exists(pk) AND attribute_exists(sk)'
+    if unless_finished:
+        condition += ' AND NOT #status IN (:completed, :failed)'
+        expr_values[':completed'], expr_values[':failed'] = 'completed', 'failed'
     try:
-        jobs_table.update_item(
-            Key={'pk': f'PROJECT#{project_id}', 'sk': f'JOB#{job_id}'},
+        table_view(workspace, jobs_table).update_item(
+            _job_key(project_id, job_id, workspace=workspace),
             UpdateExpression=update_expr,
             ExpressionAttributeValues=expr_values,
             ExpressionAttributeNames=expr_names,
-            ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
+            ConditionExpression=condition,
         )
     except Exception as e:
         if not is_conditional_check_failure(e):
             logger.error(f"Failed to update job status: {e}", exc_info=True)
             return
         # The row is gone: its project was deleted (the delete removes its jobs)
-        # or its TTL passed. Nothing to update, and not a fault (5.35.01 e2e: six
-        # ERROR lines for one deleted project).
+        # or its TTL passed; or, for a progress write, the job already ended.
+        # Nothing to update, and not a fault (5.35.01 e2e: six ERROR lines for
+        # one deleted project).
         logger.info(
             f"[JOB] Job {job_id} status not updated to {status}: its row no longer exists "
             f"(project {project_id} deleted, or the job expired)"
+            + (", or the job already ended" if unless_finished else "")
         )
 
 
 class JobContext:
-    """Context object passed to job handlers for progress updates."""
+    """Context object passed to job handlers for progress updates (``workspace``: the job's, None the deployment;
+    ``lambda_context``: the invocation's, for a job that keeps its own deadline, None in a test or a direct call)."""
 
-    def __init__(self, project_id: str, job_id: str):
+    def __init__(self, project_id: str, job_id: str, *, workspace: WorkspaceScope | None,
+                 lambda_context: Any = None):
         self.project_id = project_id
         self.job_id = job_id
+        self.workspace = workspace
+        self.lambda_context = lambda_context
+
+    def remaining_ms(self) -> int | None:
+        """The invocation's remaining time in milliseconds, None without a Lambda context."""
+        remaining = getattr(self.lambda_context, 'get_remaining_time_in_millis', None)
+        value = remaining() if callable(remaining) else None
+        return int(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
     def update_progress(self, progress: int, step: str):
-        """Update job progress.
+        """Update job progress, only while the job has not ended: a late progress write (a heartbeat thread's) never
+        reopens a job already ``completed`` or ``failed`` (``unless_finished``).
 
         Args:
             progress: Progress percentage (0-100)
             step: Current step description
         """
-        update_job_status(self.project_id, self.job_id, 'running', progress, step)
-def job_handler(error_message: str = 'Job execution failed'):
+        update_job_status(self.project_id, self.job_id, 'running', progress, step, workspace=self.workspace,
+                          unless_finished=True)
+
+
+#: The event fields a job's config may arrive under, the first present wins.
+_CONFIG_KEYS: Final = ('filters', 'doc_config', 'merge_config', 'import_config', 'research_config', 'config')
+
+
+def _job_config(event: Mapping[str, Any]) -> Any:
+    """The job's config: the first of ``_CONFIG_KEYS`` the event carries, else None."""
+    return next((event[key] for key in _CONFIG_KEYS if key in event), None)
+
+
+def _require_work_in_scope(workspace: WorkspaceScope | None,
+                           per_workspace: Callable[[Mapping[str, Any]], bool] | None, config: Any) -> None:
+    """Refuse a workspace's job (``NotPerWorkspaceError``) unless ``per_workspace`` names its work."""
+    if per_workspace is None or not per_workspace(config if isinstance(config, Mapping) else {}):
+        require_deployment(workspace, PROJECT_JOB_WORK_STORE)
+
+
+def every_work(_config: Mapping[str, Any]) -> bool:
+    """``job_handler``'s ``per_workspace`` for a handler whose every work takes the job's workspace (whatever its
+    config): the merger, the persona importer and the persona generator since 3h-S8, part 5."""
+    return True
+
+
+def job_handler(error_message: str = 'Job execution failed', *,
+                per_workspace: Callable[[Mapping[str, Any]], bool] | None = None):
     """Decorator for async job handlers that standardizes error handling and status updates.
 
     The decorated function receives a JobContext as its first argument, followed by
@@ -317,6 +419,15 @@ def job_handler(error_message: str = 'Job execution failed'):
 
     Args:
         error_message: Error message to use when the job fails
+        per_workspace: Which of the handler's works take the workspace (``config`` -> True), each one only once
+            every store its work reaches does (docs/multi-workspace.md, 3h-S8); None: none of them.
+
+    Workspace (since 7.29.00): the event's ``workspace_id`` (shared/ws_repo.py ``event_scope``; a field that names
+    no workspace raises ValueError before any row is touched) keys every job-row call: the claim, the redelivery,
+    the progress, the outcome and the notice. A work ``per_workspace`` does not name fails in a workspace
+    (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs; one it names runs with
+    ``ctx.workspace`` set (since 3h-S8: the document generator's product extract, PRD, PR/FAQ and product report;
+    the merger, the persona importer and the persona generator since its part 5).
 
     Failure contract:
         - An ApiError with a 4xx status (ValidationError, NotFoundError,
@@ -331,7 +442,7 @@ def job_handler(error_message: str = 'Job execution failed'):
         @job_handler(error_message='Persona generation failed')
         def handle_generate_personas_job(ctx: JobContext, project_id: str, job_id: str, filters: dict) -> dict:
             ctx.update_progress(10, 'starting')
-            result = generate_personas(project_id, filters)
+            result = generate_personas(project_id, filters, workspace=ctx.workspace)
             return {'persona_count': len(result.get('personas', []))}
     """
     def decorator(func: Callable[..., dict]) -> Callable[..., dict]:
@@ -339,13 +450,14 @@ def job_handler(error_message: str = 'Job execution failed'):
         def wrapper(event: dict, lambda_context: Any = None) -> dict:
             project_id = event['project_id']
             job_id = event['job_id']
+            workspace = event_scope(event)
 
             if lambda_context is not None:
                 claimed = claim_job_execution(
-                    project_id, job_id, lambda_context,
+                    project_id, job_id, lambda_context, workspace=workspace,
                 )
                 if not claimed:
-                    claimed = recover_job_execution_claim(event, lambda_context)
+                    claimed = recover_job_execution_claim(event, lambda_context, workspace=workspace)
                 if not claimed:
                     logger.info(
                         f'[JOB] Delivery deferred or already complete for '
@@ -354,17 +466,13 @@ def job_handler(error_message: str = 'Job execution failed'):
                     return {'success': True, 'skipped': True}
 
             # Create context for progress updates
-            ctx = JobContext(project_id, job_id)
+            ctx = JobContext(project_id, job_id, workspace=workspace, lambda_context=lambda_context)
 
-            # Extract config - look for common config key patterns
-            config = None
-            for key in ['filters', 'doc_config', 'merge_config', 'import_config', 'research_config', 'config']:
-                if key in event:
-                    config = event[key]
-                    break
+            config = _job_config(event)
 
             try:
                 logger.info(f"[JOB] Starting {func.__name__} for project={project_id}, job={job_id}")
+                _require_work_in_scope(workspace, per_workspace, config)
 
                 # Call the handler with context, IDs, and config
                 if config is not None:
@@ -373,21 +481,24 @@ def job_handler(error_message: str = 'Job execution failed'):
                     result = func(ctx, project_id, job_id)
 
                 # Mark job as completed
-                update_job_status(project_id, job_id, 'completed', 100, 'complete', result=result)
+                update_job_status(project_id, job_id, 'completed', 100, 'complete', result=result,
+                                  workspace=workspace)
                 logger.info(f"[JOB] Completed {func.__name__} for job={job_id}")
                 # Its starter's page re-reads the job now (best effort, docs/realtime.md).
-                notify_project_job(project_id, job_id, 'completed')
+                notify_project_job(project_id, job_id, 'completed', workspace=workspace)
 
                 response = {'success': True, **result}
 
             except Exception as e:
                 if _is_terminal_user_outcome(e):
-                    return _end_job_without_result(func.__name__, project_id, job_id, error_message, e)
+                    return _end_job_without_result(func.__name__, project_id, job_id, error_message, e,
+                                                   workspace=workspace)
                 logger.exception(f"[JOB] {func.__name__} failed for job={job_id}: {e}")
                 update_job_status(
                     project_id, job_id, 'failed', 0, 'error', error=_job_error_text(error_message, e),
+                    workspace=workspace,
                 )
-                notify_project_job(project_id, job_id, 'failed')
+                notify_project_job(project_id, job_id, 'failed', workspace=workspace)
                 raise ServiceError(error_message) from e
             else:
                 return response
@@ -407,7 +518,8 @@ def _job_error_text(error_message: str, error: Exception) -> str:
 
 
 def _end_job_without_result(
-    func_name: str, project_id: str, job_id: str, error_message: str, error: Exception,
+    func_name: str, project_id: str, job_id: str, error_message: str, error: Exception, *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """Record a 4xx outcome as the job's failure and return instead of raising.
 
@@ -416,14 +528,17 @@ def _end_job_without_result(
     fault, and retrying cannot change it. A raise would make Lambda count an
     Errors datapoint and send the event to the async-failure DLQ, whose alarm
     then pages the operator about a user's empty filter (F1, 2026-10). So: a
-    WARNING without a traceback, the reason on the job record, a normal return.
+    WARNING without a traceback, the reason on the job record, a normal return. An ApiError's ``code`` goes on the
+    record as ``error_code`` (7.104.00), the reason as a word.
     """
     status = error.status_code if isinstance(error, ApiError) else 0
+    code = error.code if isinstance(error, ApiError) else None
     logger.warning(
         f"[JOB] {func_name} ended without a result for job={job_id} "
         f"({type(error).__name__}, {status}): {error}"
     )
     error_text = _job_error_text(error_message, error)
-    update_job_status(project_id, job_id, 'failed', 0, 'error', error=error_text)
-    notify_project_job(project_id, job_id, 'failed')
-    return {'success': False, 'error': error_text}
+    update_job_status(project_id, job_id, 'failed', 0, 'error', error=error_text, workspace=workspace,
+                      error_code=code)
+    notify_project_job(project_id, job_id, 'failed', workspace=workspace)
+    return {'success': False, 'error': error_text, **({'error_code': code} if code else {})}

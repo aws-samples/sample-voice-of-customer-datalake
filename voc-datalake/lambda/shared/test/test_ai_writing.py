@@ -104,7 +104,8 @@ class TestTheRules:
             self, mode: str, doc_type: str, kind: str, allowed: bool):
         with patch.object(ai_mode, 'get_ai_mode', return_value=MODES[mode]):
             if allowed:
-                assert ai_writing.require_ai_writing(MagicMock(), 'sub-ada', doc_type, kind) is None
+                expected = MODES[mode] if ai_writing.is_gated(doc_type) else None
+                assert ai_writing.require_ai_writing(MagicMock(), 'sub-ada', doc_type, kind) == expected
             else:
                 assert _refusal(MagicMock(), 'sub-ada', doc_type, kind).status_code == 403
 
@@ -173,6 +174,7 @@ class TestFailingClosed:
         error = _refusal(table, 'sub-ada', 'prfaq', kind)
 
         assert (error.status_code, error.message) == (403, UNREADABLE)
+        assert isinstance(error, ai_writing.ModeUnreadableError)
         assert error.__cause__ is failure
 
     def test_an_unexpected_error_is_not_swallowed_as_a_refusal(self):
@@ -193,14 +195,16 @@ class TestFailingClosed:
     def test_no_mode_row_is_ai_driven_and_allows_autonomous_writing(self):
         table = _table_with(None)
 
-        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', AUTONOMOUS) is None
+        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', AUTONOMOUS) == ai_mode.AiMode(
+            mode=ai_mode.MODE_AI_DRIVEN)
         table.get_item.assert_called_once_with(
             Key={'pk': 'USERFLAGS#sub-ada', 'sk': 'ai_mode'}, ConsistentRead=True)
 
     def test_the_stored_row_of_the_subject_decides(self):
         table = _table_with({'mode': 'human_driven', 'ai_writing_prd': True})
 
-        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE) is None
+        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE) == ai_mode.AiMode(
+            mode=ai_mode.MODE_HUMAN_DRIVEN, unlocked=frozenset({'prd'}))
         assert _refusal(table, 'sub-ada', 'prfaq', INTERACTIVE).message == HD_PRFAQ_COACHING
 
 
@@ -229,3 +233,41 @@ class TestTheRefusalTexts:
 
     def test_a_missing_person_on_an_interactive_call_gets_the_coaching_text(self):
         assert _refusal(MagicMock(), '', 'prd', INTERACTIVE).message == HD_PRD_COACHING
+
+
+class TestTheProductDescription:
+    """7.104.00 (round 2, F1): an autonomous write of the product description reads a person's way of working as a
+    PR/FAQ's does (``_mode_of``), for the people ``written_for`` names, the PR/FAQ and PRD gate's own rule."""
+
+    @pytest.mark.parametrize(('owner', 'people'), [
+        ('sub-owner', ('sub-ada', 'sub-owner')), ('sub-ada', ('sub-ada',)), ('', ('sub-ada',)), (None, ('sub-ada',)),
+        (7, ('sub-ada',)), ('agent:ag_1', ('sub-ada',)), ('mcp:tok_1', ('sub-ada',)),
+    ], ids=['another-person', 'the-same-person', 'blank', 'none', 'not-text', 'an-agent', 'a-token'])
+    def test_it_is_written_for_the_caller_and_an_owner_who_is_another_person(self, owner: object, people: tuple):
+        assert ai_writing.written_for('sub-ada', owner) == people
+
+    @pytest.mark.parametrize(('row', 'refused'), [
+        (None, False), ({'mode': 'ai_driven'}, False), ({'mode': 'ai_assisted'}, True),
+        ({'mode': 'human_driven', 'ai_writing_prd': True, 'ai_writing_prfaq': True}, True)])
+    def test_only_ai_driven_people_have_it_written(self, row: dict | None, refused: bool):
+        table = _table_with(row)
+        if not refused:
+            ai_writing.require_autonomous_writing(table, ('sub-ada', 'sub-owner'))
+            assert table.get_item.call_count == 2
+            return
+        with pytest.raises(AuthorizationError) as caught:
+            ai_writing.require_autonomous_writing(table, ('sub-ada', 'sub-owner'))
+        assert (caught.value.status_code, caught.value.code) == (403, 'ai_writing_refused')
+        assert caught.value.message.startswith(ai_writing.AUTONOMOUS_REFUSAL_PREFIX)
+
+    @pytest.mark.parametrize('subject', ['', 'agent:ag_1'])
+    def test_no_person_or_an_unreadable_mode_fails_closed(self, subject: str):
+        table = _table_with({'mode': 'ai_driven'})
+        with pytest.raises(AuthorizationError) as caught:
+            ai_writing.require_autonomous_writing(table, (subject,))
+        assert caught.value.code == 'ai_writing_refused'
+        table.get_item.assert_not_called()
+        failing = MagicMock()
+        failing.get_item.side_effect = BotoCoreError()
+        with pytest.raises(ai_writing.ModeUnreadableError):
+            ai_writing.require_autonomous_writing(failing, ('sub-ada',))

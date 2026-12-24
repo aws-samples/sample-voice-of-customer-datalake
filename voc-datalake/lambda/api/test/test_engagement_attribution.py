@@ -32,12 +32,12 @@ def world(monkeypatch):
 
 def _recipient(world, project_id=None):
     person = create_person(world.participants, email='pat@example.com', email_lc='pat@example.com', fields={},
-                           origin='manual', created_by='admin-sub')
+                           origin='manual', created_by='admin-sub', workspace=None)
     fields = {'subject': 's', 'message': 'm', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'u'}}
     if project_id:
         fields['project_id'] = project_id
-    ask = create_ask(world.participants, fields, [person['person_id']], 'admin-sub')
-    token = mint_response_token(world.participants, ask, person['person_id'])
+    ask = create_ask(world.participants, fields, [person['person_id']], 'admin-sub', workspace=None)
+    token = mint_response_token(world.participants, ask, person['person_id'], workspace=None)
     return person['person_id'], ask['ask_id'], token
 
 
@@ -67,11 +67,11 @@ def test_a_known_token_attributes_the_answer_and_counts_it_once(world, lambda_co
     assert metadata is not None
     assert metadata.participant is not None
     assert metadata.participant.ask_id == ask_id
-    row = world.participants.get_item(Key=recipient_key(ask_id, person_id))['Item']
+    row = world.participants.get_item(Key=recipient_key(ask_id, person_id, workspace=None))['Item']
     assert row['status'] == 'responded'
     assert row['responded_at']
     _submit(lambda_context, {'text': 'Again', 'participant_token': token})
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
     assert int(ask['counts']['responded']) == 1
 

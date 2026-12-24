@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -70,25 +72,45 @@ def test_import_names_lists_every_name_the_file_was_loaded_under_longest_first(
     assert driver.import_names(str(module), modules) == ['shared.llm_json', 'llm_json']
 
 
-def test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_reads_them(
-    driver: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """mutmut 3.9 reads a file's covered lines under the RESOLVED path of its copy in the mutants directory, and
-    the stage's `mutants` is a symlink (scripts/mutate-python.sh), so the path resolves to its target; the
-    absolute, unresolved key of mutmut 3.8 matched nothing there, and a `--lines` run made no mutant at all."""
-    import mutmut.__main__ as mutmut_main
-    from mutmut.code_coverage import get_covered_lines_for_file
+def test_the_recorder_keeps_names_a_module_no_longer_has_at_the_end(driver: ModuleType, tmp_path: Path) -> None:
+    module = tmp_path / 'exporter.py'
+    module.write_text('', encoding='utf-8')
+    recorder = driver.ImportNameRecorder(str(module))
+    recorder.record({'exporter': SimpleNamespace(__file__=str(module))})
+    recorder.record({'project_bundle.exporter': SimpleNamespace(__file__=str(module))})
+    recorder.record({'exporter': SimpleNamespace(__file__=str(module))})
+    assert recorder.names({'other': SimpleNamespace(__file__=str(tmp_path / 'other.py'))}) == [
+        'project_bundle.exporter', 'exporter',
+    ]
+    assert recorder.names({'z.exporter': SimpleNamespace(__file__=str(module))}) == [
+        'project_bundle.exporter', 'z.exporter', 'exporter',
+    ]
 
-    monkeypatch.chdir(tmp_path)
-    # As scripts/mutate-python.sh builds the stage: `mutants` is a symlink to the copy of the import root.
-    copy_root = tmp_path / 'repo' / 'voc-datalake'
-    (copy_root / 'lambda' / 'shared').mkdir(parents=True)
-    (copy_root / 'lambda' / 'shared' / 'llm_json.py').write_text('', encoding='utf-8')
-    (tmp_path / 'mutants').symlink_to(copy_root, target_is_directory=True)
-    monkeypatch.setitem(mutmut_main.__dict__, 'gather_coverage', mutmut_main.__dict__['gather_coverage'])
 
-    driver.limit_mutations_to('lambda/shared/llm_json.py', {3, 4})
-    info = mutmut_main.__dict__['gather_coverage'](None, [Path('lambda/shared/llm_json.py'), Path('lambda/other.py')])
-
-    assert get_covered_lines_for_file('lambda/shared/llm_json.py', info.covered_lines) == {3, 4}
-    assert get_covered_lines_for_file('lambda/other.py', info.covered_lines) == set()
+def test_the_baseline_names_a_module_a_fixture_loads_and_drops_again(tmp_path: Path) -> None:
+    """The project export's tests: a module fixture loads `project_bundle.exporter`, its teardown removes it."""
+    package = tmp_path / 'scripts' / 'project_bundle'
+    package.mkdir(parents=True)
+    (package / '__init__.py').write_text('', encoding='utf-8')
+    (package / 'exporter.py').write_text('def f():\n    return 1\n', encoding='utf-8')
+    (tmp_path / 'test_export.py').write_text(
+        'import sys\n'
+        'import pytest\n'
+        f'sys.path.insert(0, {str(tmp_path / "scripts")!r})\n'
+        '@pytest.fixture(scope="module")\n'
+        'def ex():\n'
+        '    import project_bundle.exporter\n'
+        '    yield project_bundle.exporter\n'
+        '    for name in [n for n in sys.modules if n.startswith("project_bundle")]:\n'
+        '        sys.modules.pop(name)\n'
+        'def test_f(ex):\n'
+        '    assert ex.f() == 1\n',
+        encoding='utf-8',
+    )
+    names = tmp_path / 'names.txt'
+    result = subprocess.run(  # noqa: S603 (this interpreter, a fixed program)
+        [sys.executable, str(SCRIPT), 'baseline', str(names), 'scripts/project_bundle/exporter.py', 'test_export.py'],
+        cwd=tmp_path, capture_output=True, text=True, timeout=120, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert names.read_text(encoding='utf-8') == 'project_bundle.exporter\n'

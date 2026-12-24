@@ -210,13 +210,14 @@ class TestTokenViewShape:
             'revoked_at': None,
             'status': 'active',
             'can_run_agents': True,
+            'workspace_id': None,
         }
 
     def test_empty_row_reads_as_an_expired_read_token(self):
         assert gt.token_view({}, NOW) == {
             'token_id': None, 'name': '', 'scope': 'read', 'project_id': None,
             'created_at': None, 'expires_at': None, 'last_used_at': None, 'revoked_at': None,
-            'status': 'expired', 'can_run_agents': False,
+            'status': 'expired', 'can_run_agents': False, 'workspace_id': None,
         }
 
     @pytest.mark.parametrize('scope', ['admin', '', None, 7])
@@ -253,13 +254,13 @@ class TestTokenViewShape:
 
 class TestAuditItemRecordsExactlyFourFacts:
     def test_whole_row_for_a_pinned_call(self):
-        item = gt.audit_item('tok_1', tool='get_project', project_id='proj_1', outcome='ok', now=NOW)
+        item = gt.audit_item('tok_1', tool='projects_get', project_id='proj_1', outcome='ok', now=NOW)
         suffix = item.pop('sk')
         assert re.fullmatch(r'2026-01-15T12:00:00\+00:00#[0-9a-f]{8}', suffix)
         assert item == {
             'pk': 'MCPAUDIT#tok_1',
             'token_id': 'tok_1',
-            'tool': 'get_project',
+            'tool': 'projects_get',
             'at': '2026-01-15T12:00:00+00:00',
             'outcome': 'ok',
             'project_id': 'proj_1',
@@ -299,9 +300,9 @@ class TestAuditItemRecordsExactlyFourFacts:
 class TestAuditViewShowsExactlyFourFacts:
     def test_full_row_maps_field_for_field(self):
         row = {'pk': 'MCPAUDIT#tok_1', 'sk': 'x', 'token_id': 'tok_1', 'ttl': 1,
-               'tool': 'get_project', 'at': '2026-01-15T12:00:00+00:00', 'project_id': 'proj_1', 'outcome': 'denied'}
+               'tool': 'projects_get', 'at': '2026-01-15T12:00:00+00:00', 'project_id': 'proj_1', 'outcome': 'denied'}
         assert gt.audit_view(row) == {
-            'tool': 'get_project', 'at': '2026-01-15T12:00:00+00:00', 'project_id': 'proj_1', 'outcome': 'denied',
+            'tool': 'projects_get', 'at': '2026-01-15T12:00:00+00:00', 'project_id': 'proj_1', 'outcome': 'denied',
         }
 
     def test_empty_row_reads_as_a_failed_unnamed_call(self):
@@ -317,3 +318,22 @@ class TestAuditViewShowsExactlyFourFacts:
 
     def test_empty_project_id_is_none(self):
         assert gt.audit_view({'project_id': ''})['project_id'] is None
+
+
+
+class TestTheTokensWorkspace:
+    WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+    def test_a_token_minted_in_a_workspace_names_it(self):
+        assert gt.token_workspace({gt.WORKSPACE_ATTRIBUTE: self.WS}) == self.WS
+        assert gt.token_view({gt.WORKSPACE_ATTRIBUTE: self.WS}, NOW)['workspace_id'] == self.WS
+
+    def test_no_attribute_is_the_deployment_s(self):
+        assert gt.token_workspace({}) is None
+        assert gt.token_workspace({gt.WORKSPACE_ATTRIBUTE: None}) is None
+
+    @pytest.mark.parametrize(('value', 'sent'), [('ws_bad', 'ws_bad'), (42, '42'), ('', gt.UNUSABLE_WORKSPACE),
+                                                 ('  ', gt.UNUSABLE_WORKSPACE), ('\n', gt.UNUSABLE_WORKSPACE),
+                                                 ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')])
+    def test_a_damaged_one_fails_closed_never_deployment_wide(self, value, sent):
+        assert gt.token_workspace({gt.WORKSPACE_ATTRIBUTE: value}) == sent

@@ -18,11 +18,12 @@ from _shared.app_reviews_config import (
     newest_first,
     review_created_at,
 )
-from _shared.app_reviews_utils import AppReviewsIngestor
+from _shared.app_reviews_utils import AppReviewsIngestor, StoppedForTime
 from _shared.base_ingestor import logger, metrics, tracer
 from _shared.raw_source import RAW_SOURCE_KEY
 from shared.invocation_cost import measure_invocation_cost
 from shared.radar_brands import radar_stamp
+from shared.ws_repo import WorkspaceScope
 
 
 class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
@@ -32,8 +33,8 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
     DATE_FIELD = "date"
     DEFAULT_SORT_BY = "most_recent"
 
-    def __init__(self, execution_id: str | None = None):
-        super().__init__(execution_id=execution_id)
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
+        super().__init__(scope, execution_id=execution_id)
         self.session = create_session()
 
     def app_identifier(self, app: IOSAppConfig) -> str:
@@ -71,6 +72,10 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
         Every storefront's outcome is tallied: a failed one (HTTP error, connection
         failure) is logged per storefront and summarised per app, and reaches the
         run row's ``errors``.
+
+        It stops before a storefront when its part runs out of time
+        (``RunBudget.has_time_to_collect``): what it got comes back as
+        ``StoppedForTime``, which moves none of the app's watermarks.
         """
         countries = list(IOS_COUNTRIES)
         random.shuffle(countries)
@@ -78,13 +83,22 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
         all_reviews: dict[str, dict] = {}
         tally = self.new_tally(app)
 
+        # (each check of the part's time; refused once one said no: the collection is cut short)
+        has_time = self.budget.collection_time(app.max_reviews_per_run, lambda: len(all_reviews))
+
+        started = 0
         for country in countries:
+            if not has_time():  # (the part's time: the rest wait for the app's next run)
+                break
+            started += 1
             fetch = fetch_reviews_for_country(
                 app_id=app.app_id,
                 country=country,
                 session=self.session,
                 limit=app.max_reviews_per_run,
                 sort_by=self.sort_by_for(app),
+                # (between its pages too; a part with no deadline has nothing to check)
+                **({"has_time": has_time} if self.budget.limited else {}),
             )
             tally.record(country, fetch)
             merge_reviews_by_composite_id(
@@ -95,9 +109,11 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
             )
 
         self.report_storefronts(tally)
-        return newest_first(
+        collected = newest_first(
             all_reviews.values(), date_field="date", cap=app.max_reviews_per_run
         )
+        # (a storefront left, or its pages cut, for time: the app moves no watermark)
+        return StoppedForTime(collected, started=started, total=len(countries)) if has_time.refused else collected
 
     def _format_review(self, review: dict, app: IOSAppConfig) -> dict:
         """Format a raw review into the VoC pipeline schema."""

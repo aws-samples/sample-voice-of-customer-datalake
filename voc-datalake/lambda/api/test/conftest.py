@@ -55,6 +55,28 @@ def _fresh_response_cache():
 
 
 @pytest.fixture(autouse=True)
+def _users_api_without_workspaces(monkeypatch):
+    """The users API as these suites were written for it: no voc-workspaces (a deleted user's memberships are read
+    only in test_users_delete_memberships.py, which wires its own table). lambda/conftest.py sets WORKSPACES_TABLE for
+    the processor and the aggregator, which require it, so users_handler would otherwise bind a real table."""
+    import users_handler  # imported here first, so a test that imports it later never sees the real table
+
+    monkeypatch.setattr(users_handler, 'workspaces_table', None)
+
+
+@pytest.fixture
+def deployment_wide_metrics_request():
+    """For cases that call metrics_handler's data helpers directly, outside a request: stand in for what its
+    `_workspace_first` middleware sets for a request with no X-Workspace-Id (deployment-wide), since `_ws_scope`
+    fails closed when nothing set it. A routed request overwrites the value and Powertools clears it afterwards."""
+    import metrics_handler
+
+    metrics_handler.app.append_context(**{metrics_handler.WORKSPACE_CONTEXT_KEY: None})
+    yield
+    metrics_handler.app.context.pop(metrics_handler.WORKSPACE_CONTEXT_KEY, None)
+
+
+@pytest.fixture(autouse=True)
 def _no_circuit_store():
     """`GET /sources/status`, enable and reset read/clear plugin circuit rows
     (shared/plugin_circuit.py). Default them to "no table" — every circuit closed,

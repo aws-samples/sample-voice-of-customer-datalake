@@ -43,7 +43,7 @@ def _generated_prd(table: Any, content: str = '# v1 text') -> dict:
     return persist_versioned_document(table, PROJECT, 'prd', 'Launch', 'job_1', {
         'content': content, 'created_at': '2026-04-01T00:00:00+00:00', 'source_prd_id': None,
         'feedback_count': 12,
-    })
+    }, workspace=None)
 
 
 def _custom_doc(table: Any, content: str = 'first draft') -> dict:
@@ -60,19 +60,20 @@ def _row(table: Any, sk: str) -> dict:
 def _edit(document_id: str, body: dict) -> dict:
     from projects import update_document
 
-    return update_document(PROJECT, document_id, body)
+    return update_document(PROJECT, document_id, body, workspace=None)
 
 
 def _versions(document_id: str) -> list[dict]:
     from projects import get_document_versions
 
-    return get_document_versions(PROJECT, document_id)['versions']
+    return get_document_versions(PROJECT, document_id, workspace=None)['versions']
 
 
 def _restore(document_id: str, version_id: str) -> dict:
     from projects import restore_document
 
-    return restore_document(PROJECT, document_id, version_id, {})
+    return restore_document(PROJECT, document_id, version_id, {}, actor={'sub': 'u1', 'kind': 'user'},
+                            workspace=None)
 
 
 class TestAManagedEditIsTheNextVersion:
@@ -155,20 +156,20 @@ class TestAnUnmanagedEditSavesWhatItReplaces:
         from shared.document_history import edit_document
 
         with pytest.raises(ConflictError):
-            edit_document(table, PROJECT, {**stale}, {'content': 'mine'}, now=NOW)
+            edit_document(table, PROJECT, {**stale}, {'content': 'mine'}, now=NOW, workspace=None)
         assert _row(table, 'DOC#doc_1')['content'] == 'saved by someone else'
 
     def test_deleting_the_document_removes_its_saved_revisions(self, table):
         from projects import delete_document
-        from shared.document_versions import version_partition_key
+        from shared.project_keys import version_partition_key
 
         _custom_doc(table)
         _edit('doc_1', {'content': 'second draft'})
 
-        delete_document(PROJECT, 'doc_1')
+        delete_document(PROJECT, 'doc_1', workspace=None)
 
         left = table.scan()['Items']
-        assert not [item for item in left if item['pk'] == version_partition_key(PROJECT)]
+        assert not [item for item in left if item['pk'] == version_partition_key(PROJECT, workspace=None)]
 
 
 class TestASecondTabsStaleSaveIsAConflictNotAnOverwrite:
@@ -235,7 +236,7 @@ class TestASecondTabsStaleSaveIsAConflictNotAnOverwrite:
         assert [v['content'] for v in _versions(v1['document_id'])] == ['# racing tab', '# v1 text']
 
     def test_without_expected_revision_there_is_no_check(self, table):
-        """The assistant's and MCP's update_document send no revision: unchanged behaviour."""
+        """The assistant's and MCP's ``documents_update`` send no revision: unchanged behaviour."""
         _custom_doc(table)
         _edit('doc_1', {'content': 'tab A'})
 

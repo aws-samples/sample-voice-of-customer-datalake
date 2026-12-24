@@ -57,7 +57,7 @@ def test_fail_closed_hides_every_text_entry():
 def test_the_prompt_block_is_scoped_and_still_capped():
     design = {**DESIGN, 'guidelines': f'{DESIGN["guidelines"]}\n\n{"x" * (cc.DESIGN_BLOCK_CAP * 2)}'}
     with patch.object(cc, 'get_design_system', return_value=design):
-        block = cc.design_system_block(object(), HIDDEN)
+        block = cc.design_system_block(object(), HIDDEN, workspace=None)
     assert block.startswith('<design_system>')
     assert 'hardware' not in block.casefold()
     assert 'One primary action per screen.' in block
@@ -66,6 +66,6 @@ def test_the_prompt_block_is_scoped_and_still_capped():
 
 def test_the_prompt_block_without_a_scope_keeps_everything():
     with patch.object(cc, 'get_design_system', return_value=DESIGN):
-        block = cc.design_system_block(object())
+        block = cc.design_system_block(object(), workspace=None)
     assert 'Hardware Quality pages use the red banner.' in block
     assert 'Hardware quality dashboard (figma): Dense tables.' in block

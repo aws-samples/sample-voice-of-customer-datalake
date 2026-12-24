@@ -63,7 +63,7 @@ def signals_of(ctx: BriefContext) -> Signals:
 
 def label_of(ctx: BriefContext, category: str) -> str:
     """The category's display label (configured name, else humanised id): what titles and the writer use."""
-    return category_label(category, get_raw_categories_config(ctx.aggregates_table))
+    return category_label(category, get_raw_categories_config(ctx.aggregates_table, workspace=None))
 
 
 def change_pct(current: int, previous: int) -> int | None:

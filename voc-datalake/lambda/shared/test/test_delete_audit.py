@@ -5,8 +5,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared.delete_audit import actor_from_event, record_delete, record_delete_first, record_delete_once
+from shared.delete_audit import actor_from_event, delete_target, record_delete, record_delete_first, record_delete_once
 from shared.test.moto_tables import create_pk_sk_table
+from shared.ws_repo import WorkspaceScope
 
 
 def _event(**claims: object) -> dict:
@@ -39,15 +40,16 @@ class TestActorFromEvent:
         assert actor_from_event(_event(sub='agent:a'), admin=True)['kind'] == 'agent'
 
 
-
 def _table_refusing_writes() -> MagicMock:
     """A table whose every `put_item` is refused with AccessDenied."""
     table = MagicMock()
     table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
     return table
 
+
 class TestRecordDeleteOnce:
-    """A delete that may be retried until it finishes (a feedback form's): one row with a deterministic key."""
+    """A delete that may be retried until it finishes (a feedback form's): one row with a deterministic key, which
+    says what else the delete removes (its counts, by name, as the first attempt counted them)."""
 
     def test_writes_its_row_once_and_a_retry_writes_nothing_new(self):
         with mock_aws():
@@ -68,24 +70,25 @@ class TestRecordDeleteOnce:
     def test_it_carries_what_else_the_delete_removes_and_the_first_attempts_count_stays(self):
         with mock_aws():
             table = create_pk_sk_table('aggregates')
-            for remaining in (3, 1):
-                record_delete_once(table, kind='feedback_form', record_id='f1', target={'form_id': 'f1'}, actor=None,
-                                   counts={'test_responses_deleted': remaining})
+            written = [record_delete_once(table, kind='feedback_form', record_id='f1', target={'form_id': 'f1'},
+                                          actor=None, counts={'test_responses_deleted': remaining})
+                       for remaining in (3, 1)]
             [row] = table.scan()['Items']
+        assert written == [True, False]
         assert row['test_responses_deleted'] == 3
 
     @pytest.mark.parametrize('name', ['kind', 'count', 'actor', 'deleted_at'])
     def test_a_count_never_takes_one_of_the_rows_own_fields(self, name):
         table = MagicMock()
-        with pytest.raises(ValueError, match="own fields"):
+        with pytest.raises(ValueError, match='own fields'):
             record_delete_once(table, kind='feedback_form', record_id='f1', target={'form_id': 'f1'}, actor=None,
                                counts={name: 1})
         table.put_item.assert_not_called()
 
 
 class TestRecordDeleteFirst:
-    """A delete recorded before it runs that may happen again later (a form's test responses): a row each time, with
-    its count, and a failure raises so the delete does not go ahead."""
+    """A delete recorded before it runs that may happen again later (a deployment form's test responses): a row each
+    time, with its count, and a failure raises so the delete does not go ahead."""
 
     def test_each_call_writes_a_new_row_with_its_count(self):
         with mock_aws():
@@ -162,3 +165,10 @@ class TestRecordDelete:
         record_delete(table, kind='board', target={'board_id': 'b1'}, actor={'sub': 'u', 'kind': 'admin'})
         rows = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items']
         assert [r['target'] for r in rows] == [{'board_id': 'b1'}]
+
+
+def test_a_workspaces_delete_target_names_its_workspace_and_the_deployments_names_none():
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    assert delete_target(WorkspaceScope(ws), project_id='p1', document_id='d1') == {
+        'project_id': 'p1', 'document_id': 'd1', 'workspace': ws}
+    assert delete_target(None, project_id='p1', persona_id='a1') == {'project_id': 'p1', 'persona_id': 'a1'}

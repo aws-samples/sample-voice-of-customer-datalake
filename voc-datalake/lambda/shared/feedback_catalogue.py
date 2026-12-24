@@ -98,8 +98,7 @@ def _annotation_name(annotation: object) -> str:
 
 
 def _issue_sub_fields() -> list[dict[str, str]]:
-    return [{'name': name, 'type': _annotation_name(info.annotation)}
-            for name, info in IssueAttributes.model_fields.items()]
+    return [{'name': name, 'type': _annotation_name(info.annotation)} for name, info in IssueAttributes.model_fields.items()]
 
 
 def _field_entry(field: CatalogueField, allowed: dict[str, list[str]]) -> dict[str, Any]:

@@ -3455,7 +3455,6 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
         to decide the floor condition), so what is asserted of it is that it DEFAULTS to
         an increment — the pair `counter_transaction_items` no longer passes.
         """
-        from annotationlib import Format
         from inspect import signature
 
         from aggregator.handler import (
@@ -3465,10 +3464,7 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
         )
 
         for builder in (counter_transaction_items, _average_transaction_item):
-            # FORWARDREF: the return annotations name a type imported only under TYPE_CHECKING (PEP 649
-            # evaluates annotations lazily, so evaluating them here would raise NameError).
-            parameters = signature(builder, annotation_format=Format.FORWARDREF).parameters
-            assert 'sign' not in parameters, (
+            assert 'sign' not in signature(builder).parameters, (
                 f'{builder.__name__} takes a direction again. Only the counters can '
                 f'honour one — the average row moves `sum` and `count` — so a '
                 f'reversal built here commits the counters DOWN and the average UP, '
@@ -3476,7 +3472,7 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
                 f'stay on the single-write path; see apply_arrival_once.'
             )
 
-        increment = signature(_counter_transaction_item, annotation_format=Format.FORWARDREF).parameters['increment']
+        increment = signature(_counter_transaction_item).parameters['increment']
         assert increment.default == 1, (
             'the transactional counter builder no longer defaults to an increment, so '
             'a decrement can reach a transaction — where its refusal, which '
@@ -4075,14 +4071,13 @@ class TestAWriteConflictIsRetriedRatherThanReported:
         fires, which looks identical to a system under no contention — so both
         spellings are named in the module and this says why they differ.
         """
-        from aggregator.handler import (
-            _TRANSIENT_READ_ERRORS,
-            TRANSACTION_CONFLICT_REASON,
-        )
+        from aggregator.handler import _RETRYABLE_CANCELLATION_REASONS, _TRANSIENT_READ_ERRORS
+        from shared.aws import TRANSACTION_CONFLICT
 
-        assert TRANSACTION_CONFLICT_REASON == 'TransactionConflict'
-        assert TRANSACTION_CONFLICT_REASON not in _TRANSIENT_READ_ERRORS
-        assert f'{TRANSACTION_CONFLICT_REASON}Exception' in _TRANSIENT_READ_ERRORS
+        assert TRANSACTION_CONFLICT == 'TransactionConflict'
+        assert TRANSACTION_CONFLICT in _RETRYABLE_CANCELLATION_REASONS
+        assert TRANSACTION_CONFLICT not in _TRANSIENT_READ_ERRORS
+        assert f'{TRANSACTION_CONFLICT}Exception' in _TRANSIENT_READ_ERRORS
 
 
 class TestAnUnrecognizedEventIsSkippedRatherThanFatal:

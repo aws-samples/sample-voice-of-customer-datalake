@@ -21,23 +21,36 @@ Rules:
 - the new category must exist in the categories config (400), and a given
   subcategory must belong to it when the category lists subcategories (400);
 - a concurrent change of the category between the read and the write is 409.
+
+Two paths (docs/multi-workspace.md; shared/workspace_request.py): a request that sends ``X-Workspace-Id`` edits an
+item of that workspace (resolved before the route runs: 400 for an empty header, the one 404 for a non-member, an
+unknown or deleting workspace; a platform admin enters as admin, live-checked and audited): the item is found by
+its workspace's id partition (``WS#{ws}#FEEDBACK#…``, so another workspace's id or the deployment's is not found),
+read, updated (its ``gsi2pk`` to ``WS#{ws}#CATEGORY#…``) through shared/ws_repo.py ``ws_table``, its previous
+version kept under ``ws/{ws}/silver/`` and the workspace's own data_version bumped. In a workspace an edit is a
+write, so it is for its editors and admins (docs/multi-workspace.md, "Roles"): a viewer gets 403, after the
+membership check. A request with no such header edits the deployment's item, exactly as before (any signed-in
+caller who sees the item's categories). The categories and dimensions config and the restricted sources are the
+edit's workspace's (since 7.08.00; the deployment's without the header); the caller's own category-access row stays
+the deployment's (phase 3).
 """
 
 from collections.abc import Mapping
 from typing import Any
 
-from boto3.dynamodb.conditions import Attr, ConditionBase, Key
+from boto3.dynamodb.conditions import Attr, ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import category_access
 from shared.api import api_handler, create_api_resolver
+from shared.app_feedback_tag import RESERVED_MESSAGE, refuses_tag_edit
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_caller
 from shared.category_override import public_override
 from shared.data_version import bump_data_version
 from shared.delete_audit import actor_from_event
 from shared.dimension_config import load_dimensions_config, validate_tags
-from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
+from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.feedback_category import (
     CATEGORY_SOURCE_MANUAL,
     ManualEdit,
@@ -54,17 +67,40 @@ from shared.feedback_category import (
     validate_target,
 )
 from shared.feedback_dimensions import apply_dimension_edit
+from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition
 from shared.indexes import FEEDBACK_BY_ID_INDEX
+from shared.ingest_tables import ScopedUpdates, table_view
 from shared.logging import logger, tracer
 from shared.project_gate import caller_from_event
 from shared.request_body import json_body_value
+from shared.scoped_query import query_partition
 from shared.silver_provenance import REASON_CATEGORY_EDIT, REASON_DIMENSIONS_EDIT
 from shared.tables import get_aggregates_table, get_feedback_table
 from shared.timestamps import now_iso
 
+# The workspace roles that may edit a review (docs/multi-workspace.md, "Roles": an edit is a write).
+from shared.workspace import can_edit
+from shared.workspace_request import RequestWorkspace
+from shared.ws_repo import WorkspaceScope, scope_of
+
 FEEDBACK_NOT_FOUND = 'Feedback not found'
 
 app = create_api_resolver()
+# The workspace an edit acts in (shared/workspace_request.py): its warm container's memberships (30 s).
+_workspace = RequestWorkspace()
+
+
+def _edit_scope(event: dict) -> WorkspaceScope | None:
+    """The workspace this edit acts in (None: deployment-wide), resolved first in each route, before the body is
+    validated or anything is read, so a non-member always gets the one 404; 403 for a workspace viewer. The role is
+    read from the table (``fresh``), never the 30 s cache: an editor demoted or removed a moment ago cannot edit."""
+    context = _workspace.context(event, fresh=True)
+    if context is None:
+        return None
+    # The workspace roles that write (docs/multi-workspace.md, "Roles": an edit is a write).
+    if not can_edit(context):
+        raise AuthorizationError('Editing feedback needs the editor or admin role in this workspace')
+    return scope_of(context)
 
 
 def _tables() -> tuple[Any, Any]:
@@ -74,18 +110,19 @@ def _tables() -> tuple[Any, Any]:
     return feedback_table, aggregates_table
 
 
-def _current_item(feedback_table: Any, feedback_id: str) -> dict:
-    """The item with ``feedback_id``, strongly read from the base table, or 404."""
+def _current_item(feedback_table: Any, feedback_id: str, scope: WorkspaceScope | None = None) -> dict:
+    """The item with ``feedback_id`` (gsi4's partition in ``scope``: deployment-wide, or the workspace's only),
+    strongly read from the base table (through ``ws_table`` in a workspace), or 404."""
     try:
-        hits = feedback_table.query(
+        hits = query_partition(
+            scope, feedback_table, FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition(scope, feedback_id),
             IndexName=FEEDBACK_BY_ID_INDEX,
-            KeyConditionExpression=Key('feedback_id').eq(feedback_id),
             Limit=1,
         ).get('Items', [])
         if not hits:
             raise NotFoundError(FEEDBACK_NOT_FOUND)
         key = {'pk': hits[0]['pk'], 'sk': hits[0]['sk']}
-        item = feedback_table.get_item(Key=key, ConsistentRead=True).get('Item')
+        item = table_view(scope, feedback_table).get_item(key, ConsistentRead=True).get('Item')
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Feedback read failed')
         raise ServiceError('Could not read feedback. Please retry.') from exc
@@ -106,9 +143,11 @@ def _edit(event: Mapping[str, Any], reason: str) -> ManualEdit:
 
 def _update_kwargs(
     item: Mapping[str, Any], category: str, subcategory: str | None, override: dict, edit: ManualEdit,
+    scope: WorkspaceScope | None = None,
 ) -> dict:
-    """The conditional ``update_item`` that moves ``item`` to ``category`` (``shared.feedback_category``)."""
-    change = category_change(item, category, subcategory, override)
+    """The conditional ``update_item`` that moves ``item`` to ``category`` (``shared.feedback_category``; its
+    ``gsi2pk`` in ``scope``'s partitions)."""
+    change = category_change(item, category, subcategory, override, scope)
     sets, names, values = assignment_clauses(manual_edit_fields(edit, override['at']), 'edit')
     return {
         'Key': {'pk': item['pk'], 'sk': item['sk']},
@@ -125,6 +164,7 @@ def _update_kwargs(
 def set_feedback_category(feedback_id: str):
     """Correct one review's category: ``{category, subcategory?}``."""
     event = app.current_event.raw_event
+    workspace = _edit_scope(event)
     caller = caller_from_event(event)
     body = json_body_value(app)
     if not isinstance(body, dict):
@@ -133,18 +173,18 @@ def set_feedback_category(feedback_id: str):
     subcategory = category_label(body.get('subcategory'), 'subcategory', required=False)
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table)
-    item = _current_item(feedback_table, feedback_id)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
+    item = _current_item(feedback_table, feedback_id, workspace)
     _require_visible(scope, item, category)
-    validate_target(categories_config(aggregates_table), category, subcategory)
+    validate_target(categories_config(aggregates_table, workspace=workspace), category, subcategory)
 
     override = override_record(item, caller)
     edit = _edit(event, REASON_CATEGORY_EDIT)
-    kwargs = _update_kwargs(item, category, subcategory, override, edit)
-    updated = apply_conditional_update(feedback_table, kwargs)
-    keep_before_edit(item, edit, kwargs)  # once the edit landed: a refused one leaves no version
+    kwargs = _update_kwargs(item, category, subcategory, override, edit, workspace)
+    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
+    keep_before_edit(item, edit, kwargs, workspace)  # once the edit landed: a refused one leaves no version
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator.
-    bump_data_version(aggregates_table)
+    bump_data_version(aggregates_table, workspace)
 
     return {
         'success': True,
@@ -170,24 +210,29 @@ def set_feedback_dimensions(feedback_id: str):
     its dimensions or tags changed since they were read.
     """
     event = app.current_event.raw_event
+    workspace = _edit_scope(event)
     caller = caller_from_event(event)
     edits, tags = _dimensions_body(json_body_value(app))
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table)
-    item = _current_item(feedback_table, feedback_id)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
+    item = _current_item(feedback_table, feedback_id, workspace)
     if not category_access.admits_item(scope, item):
         raise NotFoundError(FEEDBACK_NOT_FOUND)
     try:
-        dimensions, sources = apply_dimension_edit(_dimensions_config(aggregates_table), item, edits)
+        dimensions, sources = apply_dimension_edit(_dimensions_config(aggregates_table, workspace), item, edits)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     new_tags = item.get('tags') if tags is None else tags
+    # (7.66.00: no edit gives the in-app micro-feedback's tag, nor takes it from a form's response; a review of any
+    # other source tagged before the tag was reserved may lose it: shared/app_feedback_tag.py)
+    if refuses_tag_edit(item, new_tags):
+        raise ValidationError(RESERVED_MESSAGE)
     edit = _edit(event, REASON_DIMENSIONS_EDIT)
     kwargs = _dimensions_update_kwargs(item, dimensions, sources, new_tags, edit)
-    updated = apply_conditional_update(feedback_table, kwargs)
-    keep_before_edit(item, edit, kwargs)  # once the edit landed: a refused one leaves no version
-    bump_data_version(aggregates_table)
+    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
+    keep_before_edit(item, edit, kwargs, workspace)  # once the edit landed: a refused one leaves no version
+    bump_data_version(aggregates_table, workspace)
     return {
         'success': True,
         'feedback_id': feedback_id,
@@ -213,10 +258,11 @@ def _dimensions_body(body: object) -> tuple[dict[str, Any], list[str] | None]:
     return edits, tags
 
 
-def _dimensions_config(aggregates_table: Any) -> list[dict]:
-    """The dimensions config on this write path; a corrupt stored row is a 500."""
+def _dimensions_config(aggregates_table: Any, workspace: WorkspaceScope | None = None) -> list[dict]:
+    """The dimensions config of the edit's workspace (the deployment's without one) on this write path; a corrupt
+    stored row is a 500."""
     try:
-        return load_dimensions_config(aggregates_table)
+        return load_dimensions_config(aggregates_table, workspace)
     except ValueError as exc:
         logger.warning('Stored dimensions config is invalid')
         raise ServiceError('The dimensions configuration is invalid. Ask an admin to save it again.') from exc

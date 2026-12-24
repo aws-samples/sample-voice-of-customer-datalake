@@ -53,14 +53,14 @@ class TestWithOrgContext:
         with patch.object(handler, 'company_context_block', return_value=COMPANY) as company, \
                 patch.object(handler, 'design_system_block', return_value='') as design, \
                 patch.object(handler, 'get_dynamodb_resource') as resource:
-            assert handler._org_context_blocks() == (COMPANY, '')
+            assert handler._org_context_blocks(workspace=None) == (COMPANY, '')
         resource.return_value.Table.assert_called_once_with('agg')
         company.assert_called_once()
         design.assert_called_once()
 
     def test_no_table_env_means_no_blocks(self, monkeypatch):
         monkeypatch.delenv('AGGREGATES_TABLE', raising=False)
-        assert handler._org_context_blocks() == ('', '')
+        assert handler._org_context_blocks(workspace=None) == ('', '')
 
 
 def _capture_chain_steps(monkeypatch, builder_name: str, doc_type: str) -> dict:
@@ -75,15 +75,15 @@ def _capture_chain_steps(monkeypatch, builder_name: str, doc_type: str) -> dict:
     monkeypatch.setattr(handler, builder_name, builder)
     monkeypatch.setattr(handler, 'get_versioned_document_by_allocation', lambda *_a, **_k: None)
     monkeypatch.setattr(handler, '_gather_context', lambda *_a, **_k: handler.GatheredContext('', '', {
-        'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': []},
+        'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': ['pe1']},
         handler.NO_FEEDBACK))
-    monkeypatch.setattr(handler, '_product_context', lambda _pid: (handler.NO_PRODUCT_CONTEXT, False))
-    monkeypatch.setattr(handler, '_document_grounding', lambda _cfg: handler.Grounding(text=COMPANY))
+    monkeypatch.setattr(handler, '_product_context', lambda _pid, **_k: (handler.NO_PRODUCT_CONTEXT, False))
+    monkeypatch.setattr(handler, '_document_grounding', lambda _cfg, **_k: handler.Grounding(text=COMPANY))
     monkeypatch.setattr(handler, '_put_text', lambda key, _text: key)
     monkeypatch.setattr(handler, 'get_dynamodb_resource', MagicMock)
     monkeypatch.setattr(handler, 'design_system_block', lambda *_a, **_k: DESIGN)
     monkeypatch.setattr(handler.JobContext, 'update_progress', lambda *_a, **_k: None)
-    handler._build_steps('p1', 'j1', {'doc_type': doc_type, 'feature_idea': 'x'})
+    handler._build_steps('p1', 'j1', {'doc_type': doc_type, 'feature_idea': 'x'}, workspace=None)
     return captured
 
 

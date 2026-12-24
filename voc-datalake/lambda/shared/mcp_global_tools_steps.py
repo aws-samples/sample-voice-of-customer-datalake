@@ -1,4 +1,4 @@
-"""The global MCP server's methodology, Radar and feedback-edit tools (tenet 4; docs/mcp.md → Tools).
+"""The global MCP server's methodology, review, Radar and feedback-edit tools (tenet 4; docs/mcp.md → Tools).
 
 Each tool calls ONE existing route as the token's minter, like every tool in
 ``shared/mcp_global_tools.py`` (never admin, capped at editor). Nothing here
@@ -7,11 +7,24 @@ check on PR/FAQ / PRD writing (``shared/ai_writing.py``: an MCP token is an
 autonomous caller) and the project and category access answer exactly as they
 do for the web app.
 
-* ``generate`` starts one methodology step (personas, research, PR/FAQ, PRD,
-  prototype) and answers the job id with the route's ``methodology`` block; MCP
-  has no push, so ``get_job`` reads the job until it ends.
-* ``read_radar`` reads other brands' reviews (docs/radar.md).
-* ``edit_feedback`` corrects one review's category, or its dimensions and tags.
+* ``projects_generate`` starts one methodology step (personas, research, PR/FAQ,
+  PRD, prototype, and the Validate step's plan or report since 7.68.00) and answers
+  the job id with the route's ``methodology`` block; MCP has no push, so
+  ``projects_get_job`` reads the job until it ends.
+* ``documents_revise_from_comments`` starts "Revise from comments" on a PR/FAQ or
+  PRD (an assist job, read with ``projects_get_job``), and
+  ``documents_mark_comments_addressed`` marks or clears its threads
+  (docs/document-review.md). Before 6.10.00 both were ``generate`` with
+  ``step: revise``; ``legacy_revise`` maps such a call to them.
+* ``documents_get_prototype_outline`` reads a prototype version's screens, headings and visible text
+  (no code, no pins), so a client can name what to change.
+* ``documents_draft_prototype_revision``, ``documents_get_prototype_draft``,
+  ``documents_apply_prototype_draft`` and ``documents_discard_prototype_draft``: a
+  prototype draft from an instruction, read, applied as the next version, or discarded
+  (docs/prototype-builder.md, part 2). The draft's signed preview URL never leaves: a
+  token holder reads the summary only.
+* ``radar_read`` reads other brands' reviews (docs/radar.md).
+* ``feedback_edit`` corrects one review's category, or its dimensions and tags.
 """
 from __future__ import annotations
 
@@ -20,6 +33,7 @@ from typing import Any, Final
 
 from shared.api import MAX_PERSONAS_PER_GENERATION
 from shared.dimension_config import MAX_TAG_CHARS, MAX_TAGS
+from shared.document_comments import MAX_ADDRESSED_THREADS
 from shared.mcp_global_kit import (
     DOMAIN_FEEDBACK_EDIT,
     DOMAIN_PROJECTS,
@@ -31,12 +45,16 @@ from shared.mcp_global_kit import (
     RouteRequest,
     id_arg,
     int_arg,
+    public,
     require_project,
     schema,
     stripped,
     text_arg,
 )
-from shared.methodology import STEPS
+from shared.methodology import STEPS, VALIDATION_DOCUMENT_TYPES
+from shared.prototype_drafts import MAX_INSTRUCTION_CHARS
+from shared.prototype_pins import MAX_BATCH_PINS
+from shared.prototype_walkthrough import MAX_STEPS as MAX_WALKTHROUGH_STEPS
 
 MAX_BRIEF_CHARS: Final = 4000
 MAX_TITLE_CHARS: Final = 200
@@ -46,8 +64,17 @@ MAX_RADAR_LIMIT: Final = 50
 DEFAULT_RADAR_LIMIT: Final = 20
 MAX_LABEL_CHARS: Final = 128
 _JOB_FIELDS: Final = ('job_id', 'status', 'progress', 'current_step', 'job_type', 'created_at', 'updated_at',
-                      'completed_at', 'error', 'result')
+                      'completed_at', 'error', 'error_code', 'result')
 _START_FIELDS: Final = ('job_id', 'status', 'message', 'methodology')
+_REVISE_FIELDS: Final = ('job_id', 'status', 'message')
+TOOL_REVISE: Final = 'documents_revise_from_comments'
+TOOL_MARK_ADDRESSED: Final = 'documents_mark_comments_addressed'
+#: The step the old ``generate`` tool took for "Revise from comments" (accepted through 6.10.00).
+LEGACY_REVISE_STEP: Final = 'revise'
+#: What ``projects_generate`` starts: every methodology step's artifact but Validate's own, which is two documents
+#: (7.68.00, shared/project_validation_routes.py): its plan and its report.
+VALIDATION_STEPS: Final = VALIDATION_DOCUMENT_TYPES
+GENERATE_STEPS: Final = (*(step for step in STEPS if step != 'validation'), *VALIDATION_STEPS)
 
 
 def _step_request(step: str, project: str, title: str | None, brief: str | None,
@@ -64,23 +91,151 @@ def _step_request(step: str, project: str, title: str | None, brief: str | None,
     if step == 'prototype':
         return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/build-prototype',
                             body={'title': title} if title else {})
+    if step == 'validation_plan':
+        return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/validation/plan', body={})
+    if step == 'validation_report':
+        return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/validation/report', body={})
     body = {'doc_type': step, **({'title': title} if title else {}), **({'feature_idea': brief} if brief else {})}
     return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/document', body=body)
 
 
 def _generate(args: Mapping[str, Any], project: str | None) -> RouteRequest:
     step = args.get('step')
-    if step not in STEPS:
-        raise InvalidToolArgument(f'step must be one of: {", ".join(STEPS)}')
+    if step not in GENERATE_STEPS:
+        raise InvalidToolArgument(f'step must be one of: {", ".join(GENERATE_STEPS)}')
     title = text_arg(args, 'title', max_length=MAX_TITLE_CHARS)
     brief = text_arg(args, 'brief', max_length=MAX_BRIEF_CHARS)
     return _step_request(str(step), require_project(project), title, brief, args)
 
 
-def _started(payload: object, args: Mapping[str, Any]) -> dict:
-    """The start answer: the job and the route's methodology block (absent for personas)."""
+def _passed_threads(args: Mapping[str, Any]) -> dict[str, Any]:
+    """``thread_ids`` as given: the route checks them, and its 400 is the tool's error."""
+    return {} if args.get('thread_ids') is None else {'thread_ids': args['thread_ids']}
+
+
+def _revise(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """Start a pass (POST …/revise-from-comments).
+
+    The route decides the pass's outcome: an MCP token is an autonomous caller, so it gets
+    recommendations unless its minter (and the project's owner) work AI-driven, when the server
+    applies the revision as a new version and marks the threads itself.
+    """
+    d = id_arg(args, 'document_id')
+    p = require_project(project)
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/documents/{d}/revise-from-comments',
+                        body=_passed_threads(args))
+
+
+def _mark_addressed(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """Mark (``addressed`` true, the default) or clear (false) the threads by the version ``document_id``
+    names (POST …/comments/addressed); ``addressed`` goes to the route as given, like ``thread_ids``."""
+    d = id_arg(args, 'document_id')
+    p = require_project(project)
+    body = {**_passed_threads(args), 'addressed': args.get('addressed', True)}
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/documents/{d}/comments/addressed', body=body)
+
+
+def legacy_revise(args: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+    """The tool and arguments an old ``generate`` call with ``step: revise`` now is.
+
+    Without ``mark_addressed``: a pass (``documents_revise_from_comments``); with it, the threads marked
+    (true) or cleared (false) (``documents_mark_comments_addressed`` with ``addressed``).
+    """
+    kept = {key: value for key, value in args.items() if key not in ('step', 'mark_addressed')}
+    if args.get('mark_addressed') is None:
+        return TOOL_REVISE, kept
+    return TOOL_MARK_ADDRESSED, {**kept, 'addressed': args['mark_addressed']}
+
+
+def _started(payload: object, args: Mapping[str, Any]) -> object:
+    """The start answer: the step, the job and the route's methodology block (absent for personas)."""
     answer = payload if isinstance(payload, Mapping) else {}
     return {'step': args.get('step'), **{key: answer[key] for key in _START_FIELDS if key in answer}}
+
+
+def _revise_started(payload: object, _args: Mapping[str, Any]) -> dict:
+    """The pass's job: read its result with ``projects_get_job``."""
+    answer = payload if isinstance(payload, Mapping) else {}
+    return {key: answer[key] for key in _REVISE_FIELDS if key in answer}
+
+
+def _start_draft(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """Start a draft (POST …/drafts): the route drafts on the newest version of ``document_id``'s series.
+
+    Exactly one of ``instruction`` (words) and ``pin_ids`` (tester pins to incorporate, ids only: the route
+    reads the pins, refuses another series' and withholds flagged ones); the ids reach the route as given.
+    """
+    if (args.get('instruction') is None) == (args.get('pin_ids') is None):
+        raise InvalidToolArgument('give either instruction or pin_ids')
+    if args.get('pin_ids') is not None:
+        body: dict[str, Any] = {'pin_ids': args['pin_ids']}
+    else:
+        body = {'instruction': text_arg(args, 'instruction', max_length=MAX_INSTRUCTION_CHARS, required=True)}
+    p = require_project(project)
+    d = id_arg(args, 'document_id')
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/drafts', body=body)
+
+
+def _get_outline(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    p = require_project(project)
+    d = id_arg(args, 'document_id')
+    return RouteRequest(DOMAIN_PROJECTS, 'GET', f'/projects/{p}/prototypes/{d}/outline')
+
+
+def _get_walkthrough(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    p = require_project(project)
+    d = id_arg(args, 'document_id')
+    return RouteRequest(DOMAIN_PROJECTS, 'GET', f'/projects/{p}/prototypes/{d}/walkthrough')
+
+
+def _set_walkthrough(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """The steps reach the route as given: its 400 (naming the step and the field) is the tool's error."""
+    if not isinstance(args.get('steps'), list):
+        raise InvalidToolArgument('steps must be a list (an empty one removes the walkthrough)')
+    body: dict[str, Any] = {'steps': args['steps']}
+    if args.get('edit_id') is not None:
+        body['edit_id'] = id_arg(args, 'edit_id')
+    p = require_project(project)
+    d = id_arg(args, 'document_id')
+    return RouteRequest(DOMAIN_PROJECTS, 'PUT', f'/projects/{p}/prototypes/{d}/walkthrough', body=body)
+
+
+def _draft_walkthrough(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    p = require_project(project)
+    d = id_arg(args, 'document_id')
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/walkthrough/draft', body={})
+
+
+def _draft_ids(args: Mapping[str, Any], project: str | None) -> tuple[str, str, str]:
+    """A draft route's ids: the project checked, then the document and the draft as given. Each route writes its own
+    path literally, so lib/stacks/api-stack-mcp-global.test.ts reads every route this module builds."""
+    return require_project(project), id_arg(args, 'document_id'), id_arg(args, 'draft_id')
+
+
+def _get_draft(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    p, d, draft = _draft_ids(args, project)
+    return RouteRequest(DOMAIN_PROJECTS, 'GET', f'/projects/{p}/prototypes/{d}/drafts/{draft}')
+
+
+def _apply_draft(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    p, d, draft = _draft_ids(args, project)
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/drafts/{draft}/apply', body={})
+
+
+def _discard_draft(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """Discard (DELETE …/drafts/{draft_id}): the draft's job deleted, and only a draft job of that prototype's series."""
+    p, d, draft = _draft_ids(args, project)
+    return RouteRequest(DOMAIN_PROJECTS, 'DELETE', f'/projects/{p}/prototypes/{d}/drafts/{draft}')
+
+
+def _applied(payload: object, _args: Mapping[str, Any]) -> dict:
+    """The new version, without its storage keys or its signed prototype URL, and a feedback draft's
+    ``incorporation`` (the pins marked, replied to, not written)."""
+    answer = payload if isinstance(payload, Mapping) else {}
+    shaped = {'success': answer.get('success'), 'document': public(answer.get('document'))}
+    if isinstance(answer.get('incorporation'), Mapping):
+        shaped['incorporation'] = stripped(answer['incorporation'], {})
+    return shaped
 
 
 def _get_job(args: Mapping[str, Any], project: str | None) -> RouteRequest:
@@ -103,9 +258,15 @@ def _read_radar(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 
 
 def _radar(payload: object, args: Mapping[str, Any]) -> object:
-    """The overview without the scan settings, or a brand's reviews page."""
+    """The overview without the scan settings but whether an Exa key is set (``settings.exa_configured``: the
+    owner's (a) of 2026-12-08, 7.488.00; the key itself is set through REST and the settings page only), or a brand's
+    reviews page."""
     if args.get('brand') in (None, '') and isinstance(payload, Mapping):
-        return stripped({key: value for key, value in payload.items() if key != 'settings'}, args)
+        overview = {key: value for key, value in payload.items() if key != 'settings'}
+        settings = payload.get('settings')
+        if isinstance(settings, Mapping) and isinstance(settings.get('exa_configured'), bool):
+            overview['settings'] = {'exa_configured': settings['exa_configured']}
+        return stripped(overview, args)
     return stripped(payload, args)
 
 
@@ -140,30 +301,117 @@ def _edit_feedback(args: Mapping[str, Any], _project: str | None) -> RouteReques
 
 
 _TEXT = {'type': 'string', 'maxLength': MAX_LABEL_CHARS}
+_THREAD_IDS = {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': MAX_ADDRESSED_THREADS}
 
 STEP_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
-        'generate', 'Start a methodology step',
-        'Start personas, research, prfaq, prd or prototype in a project (write token); `brief` = the idea or '
-        'question. Answers job_id and `methodology` (skipped steps); poll get_job.',
-        schema({'project_id': PROJECT_ID_SCHEMA, 'step': {'type': 'string', 'enum': list(STEPS)},
+        'projects_generate', 'Start a methodology step',
+        'Start a methodology step in a project: `step` personas (adds `count`, never replaces), research (`brief` = '
+        'the question), prfaq or prd (`brief` = the idea; from customer feedback), prototype (from the newest PRD '
+        'or PR/FAQ; refused without one), validation_plan or validation_report. Answers a job_id for '
+        'projects_get_job and a `methodology` block: tell the user its skipped steps and warnings. A PR/FAQ or PRD '
+        'needs the user and the project owner to work AI-driven. Confirm with the user first.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'step': {'type': 'string', 'enum': list(GENERATE_STEPS)},
                 'title': {'type': 'string', 'maxLength': MAX_TITLE_CHARS},
                 'brief': {'type': 'string', 'maxLength': MAX_BRIEF_CHARS},
                 'count': {'type': 'integer', 'minimum': 1, 'maximum': MAX_PERSONAS_PER_GENERATION}}, ('step',)),
         _generate, _started, write=True, project_scoped=True),
     GlobalTool(
-        'get_job', 'Get a job', "A project job's status and result (with its methodology block), by job_id.",
+        'projects_get_job', 'Get a project job',
+        'Read a project job by `job_id` (from projects_generate, documents_revise_from_comments or a draft tool): '
+        'status, progress, result. Poll until `status` is completed (the result names the document with its '
+        'methodology block, or the revision outcome) or failed.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'job_id': ID_SCHEMA}, ('job_id',)),
         _get_job, _job, project_scoped=True),
     GlobalTool(
-        'read_radar', 'Read Radar',
-        "Other brands' reviews (not in our metrics): no `brand` = brands and totals, else its reviews.",
+        'documents_revise_from_comments', 'Revise from comments',
+        '"Revise from comments" on a PR/FAQ or PRD `document_id`: the AI reads the answered review threads not yet '
+        'addressed (or `thread_ids`, up to 50) and the evidence, and suggests changes. Answers a job_id for '
+        'projects_get_job: `recommendations` (nothing written), or, if the user and the project owner work '
+        'AI-driven, `applied` (a new version, its threads marked addressed).',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'thread_ids': _THREAD_IDS},
+               ('document_id',)),
+        _revise, _revise_started, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_mark_comments_addressed', 'Mark comments addressed',
+        'Mark review threads (`thread_ids`, 1 to 50) of a PR/FAQ or PRD addressed by the version `document_id`, '
+        'after saving one that answers them; `addressed: false` clears the mark. Answers the threads.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'thread_ids': _THREAD_IDS,
+                'addressed': {'type': 'boolean', 'default': True}}, ('document_id', 'thread_ids')),
+        _mark_addressed, stripped, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_get_prototype_outline', 'Get a prototype outline',
+        "Read a prototype version's outline: screens (routes), headings and visible text from its HTML (no code, no "
+        'pins; capped: `truncated`), to name what to change before documents_draft_prototype_revision.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
+        _get_outline, stripped, project_scoped=True),
+    GlobalTool(
+        'documents_get_prototype_walkthrough', 'Get a prototype walkthrough',
+        "Read a prototype version's guided walkthrough: its steps (title, body, selector or anchor), [] when none.",
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
+        _get_walkthrough, stripped, project_scoped=True),
+    GlobalTool(
+        'documents_set_prototype_walkthrough', 'Set a prototype walkthrough',
+        "Save a prototype's walkthrough as its next version: `steps` (up to 10, each a `title` of at most 80 "
+        'characters, a plain-text `body` of at most 280, a `selector` or an `anchor` {route, bbox}; [] removes '
+        'them) on `document_id`, the newest version. `edit_id` makes a retry the same version. Confirm with the '
+        'user first.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
+                'steps': {'type': 'array', 'maxItems': MAX_WALKTHROUGH_STEPS, 'items': {'type': 'object'}},
+                'edit_id': ID_SCHEMA}, ('document_id', 'steps')),
+        _set_walkthrough, _applied, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_draft_prototype_walkthrough', 'Draft a prototype walkthrough',
+        "Ask the AI for walkthrough steps from a prototype's screens and its PRD / PR/FAQ; nothing is saved. "
+        'Answers a job_id whose result (projects_get_job) is `steps`, to show the user and save with '
+        'documents_set_prototype_walkthrough.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
+        _draft_walkthrough, _revise_started, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_draft_prototype_revision', 'Draft a prototype revision',
+        'Ask the AI for a change to a prototype `document_id` (any version): `instruction` (words) or `pin_ids` (up '
+        'to 50 tester pins from documents_list_prototype_feedback). Drafted on the newest version, nothing saved. '
+        'Answers a job_id whose result (projects_get_job) is the `draft_id` for documents_get_prototype_draft.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
+                'instruction': {'type': 'string', 'maxLength': MAX_INSTRUCTION_CHARS},
+                'pin_ids': {'type': 'array', 'items': ID_SCHEMA, 'minItems': 1, 'maxItems': MAX_BATCH_PINS}},
+               ('document_id',)),
+        _start_draft, _revise_started, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_get_prototype_draft', 'Get a prototype draft',
+        "Read a prototype draft: its instruction, the AI's summary of the change, `base_version`; a draft from pins "
+        '(`kind` feedback) adds `outcomes` per pin (done / not_done, a note), `withheld` and `ignored` pin ids. No '
+        'preview: the user sees it on the prototype page.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
+               ('document_id', 'draft_id')),
+        _get_draft, stripped, project_scoped=True),
+    GlobalTool(
+        'documents_apply_prototype_draft', 'Apply a prototype draft',
+        'Save a prototype draft as the next version (earlier ones kept; applying again gives the same). A draft '
+        'from pins also marks its done pins addressed and replies to the others (`incorporation`). Refused if a '
+        'version was saved since: ask again. Confirm with the user first.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
+               ('document_id', 'draft_id')),
+        _apply_draft, _applied, write=True, project_scoped=True),
+    GlobalTool(
+        'documents_discard_prototype_draft', 'Discard a prototype draft',
+        'Discard a prototype draft by `document_id` and `draft_id`: gone for everyone; saved versions untouched.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
+               ('document_id', 'draft_id')),
+        _discard_draft, stripped, write=True, project_scoped=True),
+    GlobalTool(
+        'radar_read', 'Read Radar',
+        "Radar: competitors' and other brands' public reviews, apart from your customer feedback (never count, "
+        'chart or cite them as your customers). No `brand`: the tracked brands and totals; a `brand` key: its '
+        'reviews (`days` default 90, `limit` up to 50).',
         schema({'brand': ID_SCHEMA, 'days': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RADAR_DAYS},
                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RADAR_LIMIT}}),
         _read_radar, _radar),
     GlobalTool(
-        'edit_feedback', 'Correct a feedback item',
-        "Set one item's category (+ subcategory), or its dimensions / tags (write token).",
+        'feedback_edit', 'Correct a feedback item',
+        "Correct a feedback item's classification by `feedback_id`: its `category` (+ optional `subcategory`, from "
+        'feedback_list_categories), or its `dimensions` (key to value, null clears) and `tags`; not both at once. '
+        'Confirm with the user first.',
         schema({'feedback_id': ID_SCHEMA, 'category': _TEXT, 'subcategory': _TEXT,
                 'dimensions': {'type': 'object', 'additionalProperties': {'type': ['string', 'null']}},
                 'tags': {'type': 'array', 'maxItems': MAX_TAGS, 'items': {'type': 'string'}}}, ('feedback_id',)),

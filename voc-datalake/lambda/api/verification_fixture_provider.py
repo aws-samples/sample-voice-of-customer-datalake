@@ -22,6 +22,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
+from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes
 from shared.exceptions import (
     ApiError,
     ConfigurationError,
@@ -31,6 +32,8 @@ from shared.exceptions import (
 )
 from shared.logging import logger, tracer
 from shared.prioritization_keys import PRIORITIZATION_PK
+from shared.project_keys import PROJECT_TYPE_PK, document_keys, project_pk
+from shared.project_writes import VERIFICATION_FIXTURE_PROJECT_PREFIX
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import get_aggregates_table, get_projects_table
 
@@ -42,11 +45,11 @@ FIXTURE_TTL_SECONDS = 6 * 60 * 60
 # be deleted mid-run, so anything inside this margin is renewed rather than reused.
 # Must exceed the longest single verification run; one hour of a six-hour lifetime.
 RENEWAL_MARGIN_SECONDS = 60 * 60
-# ⚠ The `ttl` attribute written below is only HONOURED on the Aggregates table.
-# The Projects table has no TimeToLiveSpecification, so the identical attribute on
-# the project and document records is inert and those two rows are removed only by
-# an explicit teardown. Do not treat TTL as the cleanup mechanism for this fixture.
-# lib/stacks/core-stack.test.ts pins both halves of that asymmetry.
+# The `ttl` attribute written below is honoured on the Aggregates table, and on the
+# Projects table only with `-c enableProjectsTtl=true` (docs/deployment.md); without
+# it the project and document rows go only by the explicit teardown, which stays the
+# cleanup either way (DynamoDB may take a few days past a ttl to sweep a row).
+# lib/stacks/core-stack.test.ts pins Aggregates' TTL and Projects' with and without the flag.
 TRANSACTION_ATTEMPTS = 3
 
 _SLOT_RE = re.compile(r'^[a-z]\Z')
@@ -62,7 +65,7 @@ _OWNER_FIELDS = (
     'verification_tested_sha',
 )
 _RETRYABLE_TRANSACTION_CODES = frozenset({
-    'TransactionConflict',
+    TRANSACTION_CONFLICT,
     'TransactionInProgressException',
     'ProvisionedThroughputExceeded',
     'ProvisionedThroughputExceededException',
@@ -118,7 +121,8 @@ def _ids(request: dict[str, str]) -> dict[str, Any]:
     ))
     digest = hashlib.sha256(subject.encode('utf-8')).hexdigest()[:24]
     fixture_id = f'vfb_{digest}'
-    project_id = f'proj_vf_{digest}'
+    # The prefix no project create mints: the retention worker's gap check reads it as this provider's (7.93.00).
+    project_id = f'{VERIFICATION_FIXTURE_PROJECT_PREFIX}{digest}'
     return {
         'fixture_id': fixture_id,
         'project_id': project_id,
@@ -189,17 +193,6 @@ def _owned_delete(
     }}
 
 
-def _reason_codes(reasons: object) -> set[object]:
-    """The `Code` of every mapping in a cancellation's `CancellationReasons`.
-
-    Taken as `object`: this is a wire answer, so a missing list or a non-mapping
-    entry contributes nothing rather than raising.
-    """
-    if not isinstance(reasons, list):
-        return set()
-    return {reason.get('Code') for reason in reasons if isinstance(reason, dict)}
-
-
 def _transact(
     client: Any,
     items: list[dict[str, Any]],
@@ -212,9 +205,8 @@ def _transact(
             client.transact_write_items(TransactItems=items)
         except ClientError as error:
             code = error.response.get('Error', {}).get('Code')
-            reasons = error.response.get('CancellationReasons')
-            reason_codes = _reason_codes(reasons)
-            if 'ConditionalCheckFailed' in reason_codes:
+            reason_codes = set(cancellation_codes(error))
+            if CONDITION_FAILED in reason_codes:
                 raise ConflictError(collision_message) from error
             retryable = code in _RETRYABLE_TRANSACTION_CODES or bool(
                 reason_codes & _RETRYABLE_TRANSACTION_CODES
@@ -241,9 +233,9 @@ def _records(
     ownership = _ownership(request, fixture_id)
     project_items = [
         {
-            'pk': f'PROJECT#{project_id}',
+            'pk': project_pk(project_id, workspace=None),
             'sk': 'META',
-            'gsi1pk': 'TYPE#PROJECT',
+            'gsi1pk': PROJECT_TYPE_PK,
             'gsi1sk': _FIXED_CREATED_AT,
             'project_id': project_id,
             'name': f'ABCA baseline fixture {fixture_id}',
@@ -259,10 +251,7 @@ def _records(
             **ownership,
         },
         {
-            'pk': f'PROJECT#{project_id}',
-            'sk': f'PRD#{document_id}',
-            'gsi1pk': f'PROJECT#{project_id}#DOCUMENTS',
-            'gsi1sk': _FIXED_CREATED_AT,
+            **document_keys(project_id, f'PRD#{document_id}', _FIXED_CREATED_AT, workspace=None),
             'document_id': document_id,
             'document_type': 'prd',
             'title': 'ABCA prioritization baseline',
@@ -298,7 +287,7 @@ def _existing_expiry(
 ) -> tuple[str, int] | None:
     """The owned fixture's (expires_at, ttl) when it can be reused as is, else None."""
     item = projects_table.get_item(
-        Key={'pk': f"PROJECT#{ids['project_id']}", 'sk': 'META'},
+        Key={'pk': project_pk(ids['project_id'], workspace=None), 'sk': 'META'},
         ConsistentRead=True,
     ).get('Item')
     if item is None:
@@ -408,11 +397,11 @@ def _require_owned(item: dict[str, Any] | None, ownership: dict[str, str], label
 def probe_fixture(request: dict[str, str]) -> dict[str, Any]:
     projects, aggregates, ids, ownership = _fixture_scope(request)
     project = _require_owned(_get_exact(
-        projects, {'pk': f"PROJECT#{ids['project_id']}", 'sk': 'META'},
+        projects, {'pk': project_pk(ids['project_id'], workspace=None), 'sk': 'META'},
     ), ownership, 'project')
     document_id = ids['document_ids']['scorable_prd']
     document = _require_owned(_get_exact(
-        projects, {'pk': f"PROJECT#{ids['project_id']}", 'sk': f'PRD#{document_id}'},
+        projects, {'pk': project_pk(ids['project_id'], workspace=None), 'sk': f'PRD#{document_id}'},
     ), ownership, 'document')
     row_id = ids['row_ids']['baseline_row']
     row = _require_owned(_get_exact(
@@ -442,8 +431,8 @@ def teardown_fixture(request: dict[str, str]) -> dict[str, Any]:
     row_id = ids['row_ids']['baseline_row']
     project_name, aggregate_name = _table_name(projects, 'Projects'), _table_name(aggregates, 'Aggregates')
     keys = [
-        (projects, project_name, {'pk': f'PROJECT#{project_id}', 'sk': 'META'}),
-        (projects, project_name, {'pk': f'PROJECT#{project_id}', 'sk': f'PRD#{document_id}'}),
+        (projects, project_name, {'pk': project_pk(project_id, workspace=None), 'sk': 'META'}),
+        (projects, project_name, {'pk': project_pk(project_id, workspace=None), 'sk': f'PRD#{document_id}'}),
         (aggregates, aggregate_name, {'pk': PRIORITIZATION_PK, 'sk': f'ROW#{row_id}'}),
     ]
     _transact(

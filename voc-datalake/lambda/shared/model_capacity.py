@@ -4,12 +4,16 @@ Model access and capacity checks for the Settings model picker.
 Two read-mostly helpers behind ``POST /settings/model/test`` and
 ``GET /settings/model/capacity`` (settings_handler.py):
 
-- ``probe_model(model_id)`` sends ONE minimal Converse request to exactly that
-  allowlisted model — shaped by shared.converse.build_single_turn_request, the
+- ``probe_model(model_id, probe)`` sends ONE minimal Converse request to exactly that
+  allowlisted or custom model — shaped by shared.converse.build_single_turn_request, the
   same per-model rules converse() applies, under the deployment's inference
   scope — and classifies the outcome. There is deliberately NO fallback chain
   and no retry: testing model X must never be answered by model Y, and a
-  throttle is a result to report, not something to wait out.
+  throttle is a result to report, not something to wait out. The probe (7.65.00)
+  is ``basic`` (any answer), ``json`` (the answer must be the JSON object
+  ``{"ok": true}``) or ``tools`` (the answer must call the probe's one tool); an
+  answer that does not is ``probe_failed``. A custom model (shared/custom_models.py)
+  has no Service Quotas reading here.
 - ``lookup_quota(model_id)`` finds the account's tokens-per-minute quota for the
   model's inference profile in Service Quotas (cached per container, stored in the
   aggregates table: shared/model_quota_store.py). A stored reading that is out of date
@@ -21,6 +25,7 @@ Two read-mostly helpers behind ``POST /settings/model/test`` and
 Neither function ever logs the prompt or any credential, and neither returns
 raw AWS error text to the caller beyond the error code.
 """
+import json
 import os
 import re
 import time
@@ -33,12 +38,26 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 from shared import model_quota_store
 from shared.aws import invoke_lambda_async
 from shared.converse import build_single_turn_request
+from shared.custom_models import custom_model
+from shared.llm_json import first_json_object
 from shared.logging import logger
-from shared.model_config import ALLOWED_MODELS, invocation_model_id, scope_bedrock_client
+from shared.model_config import ALLOWED_MODELS, invocation_model_id, model_label, scope_bedrock_client
 from shared.timestamps import now_iso
 
 PROBE_PROMPT: Final = "Reply with OK"
 PROBE_MAX_TOKENS: Final = 16
+#: What a test checks: any answer, a JSON answer, or a tool call (POST /settings/model/test ``probe``).
+PROBES: Final = ("basic", "json", "tools")
+JSON_PROBE_PROMPT: Final = 'Reply with exactly this JSON object and nothing else: {"ok": true}'
+TOOLS_PROBE_PROMPT: Final = "Call the report_status tool with ok set to true."
+TOOLS_PROBE_TOOL: Final = "report_status"
+#: Room for a short answer and an adaptive-thinking Claude's thinking (a custom model's cap still applies).
+CHECK_PROBE_MAX_TOKENS: Final = 512
+_PROBE_TOOL_CONFIG: Final = {"tools": [{"toolSpec": {
+    "name": TOOLS_PROBE_TOOL,
+    "description": "Reports whether the model can call a tool.",
+    "inputSchema": {"json": {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}},
+}}]}
 
 # Service Quotas listing cache (one listing serves every model).
 QUOTA_CACHE_TTL_SECONDS: Final = 600
@@ -73,6 +92,7 @@ STATUS_MESSAGES: Final = {
     "throttled": "The model is throttling requests right now; retry later.",
     "not_ready": "The model is not ready yet; retry in a few minutes.",
     "unavailable": "The model is temporarily unavailable; retry later.",
+    "probe_failed": "The model answered, but not as the check asked (the JSON object, or a call of the check's tool).",
     "error": "The test request failed.",
 }
 
@@ -81,7 +101,7 @@ _THROTTLE_CODES: Final = frozenset({
 })
 _UNAVAILABLE_CODES: Final = frozenset({"ServiceUnavailableException", "ModelTimeoutException"})
 # A ValidationException naming model access / use case / agreement means no access.
-_NO_ACCESS_RE: Final = re.compile(
+NO_ACCESS_RE: Final = re.compile(
     r"access to (?:the )?model|use case|agreement|not (?:enabled|authorized|subscribed)|subscription",
 )
 # A ValidationException naming an unknown model id or inference profile means not offered here.
@@ -100,6 +120,7 @@ class Quota(TypedDict):
 class ProbeResult(TypedDict):
     model_id: str
     invoked_id: str
+    probe: NotRequired[str]
     status: str
     ok: bool
     latency_ms: int | None
@@ -152,18 +173,15 @@ def _service_quotas_client():
     return client
 
 
-def _model_label(model_id: str) -> str | None:
-    return next((m["label"] for m in ALLOWED_MODELS if m["id"] == model_id), None)
-
-
 def quota_name(model_id: str) -> str | None:
     """The Service Quotas name of ``model_id``'s tokens-per-minute quota under the scope in force.
 
     ``global.`` profiles use the global cross-region quota; a geo profile
-    (``eu.``, ``us.``) the cross-region one. None for a model outside the allowlist.
+    (``eu.``, ``us.``) the cross-region one. None for a model outside the allowlist
+    (a custom model included: its quota is not an Anthropic one).
     """
-    label = _model_label(model_id)
-    if label is None:
+    label = model_label(model_id)
+    if label is None or custom_model(model_id) is not None:
         return None
     prefix = _GLOBAL_QUOTA_PREFIX if invocation_model_id(model_id).startswith("global.") else _GEO_QUOTA_PREFIX
     return prefix + label
@@ -273,6 +291,31 @@ def run_refresh_event() -> dict[str, bool]:
     return {"refreshed": not reading.stale}
 
 
+def fresh_quotas(model_ids: list[str]) -> dict[str, Quota | None] | None:
+    """Each of ``model_ids``' quota read afresh, for the model check (shared/model_check.py): re-read by code
+    when the stored row holds a code for every one of them, else the full listing, which learns a quota that appeared
+    since (a new model's, Fable 5.2's), and the reading saved as a refresh saves it. Each model is matched against this
+    reading itself, never a read back of the row; None for a model the reading does not name. None when Service Quotas
+    could not be read: the check then reads no quota as read, never the stored values as fresh."""
+    names = {model_id: quota_name(model_id) for model_id in model_ids}
+    wanted = [name for name in names.values() if name is not None]
+    stored = model_quota_store.load()
+    values: dict[str, float] | None = None
+    codes: dict[str, str] = stored.codes if stored is not None else {}
+    try:
+        if stored is not None and all(_matching_name(name, codes) is not None for name in wanted):
+            values = model_quota_store.refresh_by_code(_service_quotas_client(), codes)
+        if values is None:
+            values, codes = _list_bedrock_quotas()
+    except (ClientError, BotoCoreError) as error:
+        logger.warning("Quotas not read afresh for the model check",
+                       extra={"error_code": model_quota_store.error_code(error)})
+        return None
+    model_quota_store.save(model_quota_store.stored_now(values, codes, _expected_names()))  # (best effort: never raises)
+    clear_quota_cache()
+    return {model_id: (_match_quota(name, values) if name is not None else None) for model_id, name in names.items()}
+
+
 def _cached_quotas() -> _Reading | None:
     """The cached quotas (refreshed after the TTL), or None when they cannot be read.
 
@@ -346,15 +389,16 @@ def classify_client_error(code: str, message: str, quota: Quota | None) -> str:
         return "not_ready"
     if code in _UNAVAILABLE_CODES:
         return "unavailable"
-    if code == "ValidationException" and _NO_ACCESS_RE.search(lowered):
+    if code == "ValidationException" and NO_ACCESS_RE.search(lowered):
         return "no_access"
     if code == "ValidationException" and _UNKNOWN_MODEL_RE.search(lowered):
         return "not_in_region"
     return "error"
 
 
-def _result(model_id: str, invoked_id: str, status: str, *, latency_ms: int | None,
-            code: str | None, quota: Quota | None) -> ProbeResult:
+def probe_result(model_id: str, invoked_id: str, status: str, *, latency_ms: int | None,
+                 code: str | None, quota: Quota | None) -> ProbeResult:
+    """The test's answer (also the web search surface's: shared/web_search_model_probe.py)."""
     message = STATUS_MESSAGES[status]
     return {
         "model_id": model_id,
@@ -374,17 +418,69 @@ class _Outcome(NamedTuple):
     code: str | None
 
 
-def _invoke_once(kwargs: dict) -> _Outcome | ClientError:
-    """Send the probe request once. A ClientError is returned as is, for _classify."""
+def _probe_request(model_id: str, probe: str) -> dict:
+    """The one request of ``probe`` to ``model_id`` (the basic one is converse()'s first request, unchanged)."""
+    if probe == "basic":
+        return build_single_turn_request(model_id, prompt=PROBE_PROMPT, max_tokens=PROBE_MAX_TOKENS)
+    prompt = JSON_PROBE_PROMPT if probe == "json" else TOOLS_PROBE_PROMPT
+    kwargs = build_single_turn_request(model_id, prompt=prompt, max_tokens=CHECK_PROBE_MAX_TOKENS)
+    if probe == "tools":
+        kwargs["toolConfig"] = _PROBE_TOOL_CONFIG
+    return kwargs
+
+
+def _passes(probe: str, response: Any) -> bool:
+    """Whether the answer is what ``probe`` asked for (any answer passes the basic probe)."""
+    if probe == "basic":
+        return True
+    content = response.get("output", {}).get("message", {}).get("content", []) if isinstance(response, dict) else []
+    blocks = [block for block in content if isinstance(block, dict)]
+    if probe == "tools":
+        return any(isinstance(block.get("toolUse"), dict) and block["toolUse"].get("name") == TOOLS_PROBE_TOOL
+                   for block in blocks)
+    # Read as the app reads a JSON answer (shared/llm_json.py: the first object, prose or a fence around it allowed).
     try:
-        _bedrock_probe_client().converse(**kwargs)
+        answer = first_json_object("".join(str(block.get("text", "")) for block in blocks))
+    except json.JSONDecodeError:
+        return False
+    return isinstance(answer, dict) and answer.get("ok") is True
+
+
+def _streams_tools(model_id: str, probe: str) -> bool:
+    """Whether ``probe`` must be sent the way the assistant sends tools: ConverseStream (7.65.00). The chat surface
+    streams every tool call, and a model can take tools on Converse yet not on ConverseStream, so the tools check of
+    a model that may serve chat (every Claude, a custom model declaring ``chat``) streams."""
+    if probe != "tools":
+        return False
+    custom = custom_model(model_id)
+    return custom is None or "chat" in custom.surfaces
+
+
+def _streamed_tool_call(response: Any) -> bool:
+    """Whether a ConverseStream answer opened a call of the probe's tool (its ``contentBlockStart``)."""
+    for event in response.get("stream") or [] if isinstance(response, dict) else []:
+        start = event.get("contentBlockStart", {}).get("start", {}) if isinstance(event, dict) else {}
+        tool = start.get("toolUse") if isinstance(start, dict) else None
+        if isinstance(tool, dict) and tool.get("name") == TOOLS_PROBE_TOOL:
+            return True
+    return False
+
+
+def _invoke_once(kwargs: dict, probe: str = "basic", *, stream: bool = False) -> _Outcome | ClientError:
+    """Send the probe request once (``stream``: through ConverseStream, read to its end). A ClientError is returned as
+    is, for _classify."""
+    try:
+        if stream:
+            passed = _streamed_tool_call(_bedrock_probe_client().converse_stream(**kwargs))
+        else:
+            passed = _passes(probe, _bedrock_probe_client().converse(**kwargs))
     except ClientError as error:
         return error
     except (ReadTimeoutError, ConnectTimeoutError) as error:
         return _Outcome("unavailable", type(error).__name__)
     except BotoCoreError as error:
         return _Outcome("error", type(error).__name__)
-    return _Outcome("available", None)
+    return _Outcome("available", None) if passed else _Outcome("probe_failed", None)
 
 
 def _classify(outcome: _Outcome | ClientError, quota: Quota | None) -> _Outcome:
@@ -397,27 +493,29 @@ def _classify(outcome: _Outcome | ClientError, quota: Quota | None) -> _Outcome:
     return _Outcome(classify_client_error(code, message, quota), code)
 
 
-def probe_model(model_id: str) -> ProbeResult:
-    """Send ONE minimal request to exactly ``model_id`` (allowlisted) and classify the outcome.
+def probe_model(model_id: str, probe: str = "basic") -> ProbeResult:
+    """Send ONE minimal ``probe`` request to exactly ``model_id`` (allowlisted or custom) and classify the outcome.
 
     No fallback, no retry. The quota is looked up for every result (cached), and
     decides between ``no_capacity`` (quota 0: wait) and ``throttled`` (retry later).
     """
-    kwargs = build_single_turn_request(model_id, prompt=PROBE_PROMPT, max_tokens=PROBE_MAX_TOKENS)
+    kwargs = _probe_request(model_id, probe)
     invoked_id = str(kwargs["modelId"])
     started = time.monotonic()
-    response = _invoke_once(kwargs)
+    response = _invoke_once(kwargs, probe, stream=_streams_tools(model_id, probe))
     latency_ms = round((time.monotonic() - started) * 1000)
     quota = lookup_quota(model_id)
     status, code = _classify(response, quota)
     logger.info(
         "Model test finished",
-        extra={"model_id": model_id, "invoked_id": invoked_id, "status": status,
+        extra={"model_id": model_id, "invoked_id": invoked_id, "probe": probe, "status": status,
                "error_code": code, "latency_ms": latency_ms},
     )
-    return _result(
+    result = probe_result(
         model_id, invoked_id, status,
-        latency_ms=latency_ms if status == "available" else None,
+        latency_ms=latency_ms if status in ("available", "probe_failed") else None,
         code=code, quota=quota,
     )
+    result["probe"] = probe
+    return result
 

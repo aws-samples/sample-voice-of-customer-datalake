@@ -4,7 +4,9 @@ Provides pre-configured clients with connection reuse.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any, Final
 
@@ -14,7 +16,7 @@ from botocore.exceptions import ClientError
 from shared import dynamodb_fast_items
 from shared.concurrency import MAX_IN_FLIGHT_READS
 from shared.dynamodb_errors import is_conditional_check_failure
-from shared.exceptions import ValidationError
+from shared.exceptions import ServiceUnavailableError, TooManyRequestsError, ValidationError
 from shared.logging import logger
 
 # Module-level clients for connection reuse across invocations
@@ -22,15 +24,23 @@ _dynamodb_resource = None
 _s3_client = None
 _sqs_client = None
 _secrets_client = None
+_ssm_client = None
+_ssm_run_client = None
 _bedrock_client = None
 _lambda_client = None
 _eventbridge_client = None
 _cognito_idp_client = None
+_dynamodb_client = None
 
 # One pooled connection per read a request can have in flight on the shared DynamoDB client
 # (shared/concurrency.py). Below that, botocore discards the surplus connections after each fan-out
 # and logs "Connection pool is full", and the next fan-out pays for fresh TLS handshakes.
 DYNAMODB_MAX_POOL_CONNECTIONS: Final = MAX_IN_FLIGHT_READS
+#: The SSM client of a request-serving Lambda (get_ssm_client): 2 quick attempts with short timeouts, so a route of
+#: two SSM calls (a credentials save reads then writes) answers within API Gateway's 29 s.
+SSM_REQUEST_ATTEMPTS: Final = 2
+SSM_REQUEST_CONNECT_TIMEOUT: Final = 2
+SSM_REQUEST_READ_TIMEOUT: Final = 4
 
 
 def get_dynamodb_resource():
@@ -54,6 +64,9 @@ def get_dynamodb_resource():
 # response body to model `NoSuchKey` from, so it raises a bare ClientError with code '404'; only
 # `get_object` raises `NoSuchKey`.
 S3_MISSING_KEY_CODES: Final = frozenset({'404', 'NoSuchKey', 'NotFound'})
+# S3 answers a failed `IfNoneMatch='*'` with one of these: 412 when the object
+# exists, 409 when a concurrent conditional write to the same key is in flight.
+S3_CONDITIONAL_WRITE_CONFLICTS: Final = frozenset({'PreconditionFailed', 'ConditionalRequestConflict'})
 
 
 def is_missing_s3_object(error: Exception) -> bool:
@@ -61,6 +74,55 @@ def is_missing_s3_object(error: Exception) -> bool:
     response = getattr(error, 'response', None)
     code = response.get('Error', {}).get('Code', '') if isinstance(response, dict) else ''
     return str(code) in S3_MISSING_KEY_CODES
+
+
+def unqualified_function_arn(function_arn: str) -> str:
+    """A Lambda function's ARN without its alias or version (``arn:aws:lambda:<region>:<account>:function:<name>``):
+    a schedule's target, which must never pin an alias or version the invocation's own ARN carried."""
+    return ':'.join(function_arn.split(':')[:7])
+
+
+#: Two codes of a cancelled transaction's entries (a ``TransactionCanceledException``'s ``CancellationReasons``, read by
+#: ``cancellation_codes``): an entry whose condition did not hold, and one another transaction was writing at the same
+#: time (worth another try). Their one home: outside the tests (whose fake AWS answers spell the wire's codes), every
+#: module of ``lambda/``, ``plugins/`` and ``scripts/`` that reads a cancellation's codes reads them from here
+#: (``shared/test/test_cancellation_code_readers.py`` holds it). The error codes (``ConditionalCheckFailedException``,
+#: ``TransactionConflictException``) are other strings.
+CONDITION_FAILED: Final = 'ConditionalCheckFailed'
+TRANSACTION_CONFLICT: Final = 'TransactionConflict'
+
+
+def cancellation_codes(error: Exception) -> list[str | None]:
+    """The per-entry codes of a cancelled transaction, in its entries' order (7.104.00: the one reader, in place of
+    four copies that rendered an entry with no code as None, ``'None'`` or ``''``): each entry's ``Code``
+    (``CONDITION_FAILED``, ``TRANSACTION_CONFLICT``, ``ThrottlingError``, ...), None for an entry that was fine
+    (DynamoDB's ``'None'``) and for one with no code, an empty one or one that is not text. [] for an error with no
+    list of reasons: only a ``TransactionCanceledException`` carries one, so a caller need not check its error code
+    first. DynamoDB names a code on every entry, so a fine entry and one with no code differ only in a test's double;
+    the one reader that tells them apart on purpose keeps its own (the aggregator's ``_cancellation_reasons``, whose
+    unreadable entry vetoes a retry)."""
+    response = getattr(error, 'response', None)
+    reasons = response.get('CancellationReasons') if isinstance(response, Mapping) else None
+    if not isinstance(reasons, list):
+        return []
+    codes: list[str | None] = []
+    for reason in reasons:
+        code = reason.get('Code') if isinstance(reason, Mapping) else None
+        codes.append(code if isinstance(code, str) and code not in ('', 'None') else None)
+    return codes
+
+
+def cancelled_by_condition(error: Exception, index: int | None = None) -> bool:
+    """A cancelled transaction one of whose entries failed its condition (``CONDITION_FAILED``), or with ``index`` the
+    entry at that index (a condition elsewhere in the same transaction is not that one's). False for an error with no
+    reasons, or too few: an unreadable cancellation is not taken for a condition (``cancellation_codes``). A
+    ``TransactionCanceledException`` is not only a failed condition: contention (``TRANSACTION_CONFLICT``), throttling
+    and the rest cancel with it too, and botocore does not retry it, so a caller that answers a condition with a 4xx
+    asks this first and answers anything else as the transient failure it may be."""
+    codes = cancellation_codes(error)
+    if index is None:
+        return CONDITION_FAILED in codes
+    return 0 <= index < len(codes) and codes[index] == CONDITION_FAILED
 
 
 def update_unless_condition_fails(table: Any, **update_item: Any) -> bool:
@@ -78,9 +140,87 @@ def update_unless_condition_fails(table: Any, **update_item: Any) -> bool:
     return True
 
 
-def consistent_item(table: Any, key: Mapping[str, Any]) -> dict | None:
-    """The item at ``key`` read strongly, or None when absent (boto errors propagate)."""
-    item = table.get_item(Key=dict(key), ConsistentRead=True).get('Item')
+#: How long a rate limit's counter row is kept in voc-aggregates: 2 days, past the end of the longest window any limit
+#: counts (a UTC day). The one rule of every ``count_once`` counter (7.104.00: the voice sessions', the product extract's
+#: and the product sources' reads).
+COUNTER_TTL: Final = timedelta(days=2)
+
+#: How many a rolling-window ``Counter`` allows in its ``window``: always one (its row holds the last one's time, not a
+#: count), whatever its ``limit``. A refusal that names the number prints this, never the caller's ``limit``.
+ONE_PER_WINDOW: Final = 1
+
+
+@dataclass(frozen=True)
+class Counter:
+    """One rate limit's counter: its row's key, the most it counts (``limit``) and its refusal (429 ``code`` with
+    ``message``). With a ``window``, a rolling one (7.135.00): it allows ``ONE_PER_WINDOW`` in any ``window`` and
+    ignores ``limit``, its row holding the last one's time in milliseconds (``last_ms``) instead of a count."""
+
+    key: Mapping[str, str]
+    limit: int
+    code: str
+    message: str
+    window: timedelta | None = None
+
+
+#: ``count_once``'s answer when another request was counting on the same rows at that moment (``TRANSACTION_CONFLICT``).
+COUNTING_BUSY_MESSAGE: Final = 'Another request is being counted against the same limit. Try again.'
+
+
+def _counter_update(counter: Counter, now: datetime, ttl: int) -> dict[str, Any]:
+    """``counter``'s conditional update: ``count`` + 1 below its limit, or (a rolling window) ``last_ms`` set to
+    ``now`` unless the last one is less than ``window`` before it."""
+    if counter.window is None:
+        return {'Key': dict(counter.key), 'UpdateExpression': 'ADD #count :one SET #ttl = :ttl',
+                'ConditionExpression': 'attribute_not_exists(#count) OR #count < :limit',
+                'ExpressionAttributeNames': {'#count': 'count', '#ttl': 'ttl'},
+                'ExpressionAttributeValues': {':one': 1, ':limit': counter.limit, ':ttl': ttl}}
+    now_ms = int(now.timestamp() * 1000)
+    return {'Key': dict(counter.key), 'UpdateExpression': 'SET #last = :now, #ttl = :ttl',
+            'ConditionExpression': 'attribute_not_exists(#last) OR #last <= :cutoff',
+            'ExpressionAttributeNames': {'#last': 'last_ms', '#ttl': 'ttl'},
+            'ExpressionAttributeValues': {':now': now_ms, ':ttl': ttl,
+                                          ':cutoff': now_ms - int(counter.window.total_seconds() * 1000)}}
+
+
+def count_once(table: Any, counters: Counter | Sequence[Counter], now: datetime) -> None:
+    """One more on every counter of ``counters``, all or none: each row's ``count`` + 1 unless it is already at its
+    ``limit`` (a rolling window's: its last time set to ``now`` unless one is less than ``window`` before it), its ``ttl``
+    ``COUNTER_TTL`` after ``now``. A counter at its limit refuses them all: 429 with that
+    counter's code and message (the first such counter's, in their order). One counter is one conditional UpdateItem;
+    several are one TransactWriteItems (on the resource's client, which takes native values), whose refused entry is
+    read through ``cancelled_by_condition``. Contention (another request counting on the same rows at once,
+    ``TRANSACTION_CONFLICT``) is a 503 ``busy`` (nothing counted, worth another try), as shared/product_proposals.py
+    answers it; every other cancellation propagates as it came."""
+    listed = (counters,) if isinstance(counters, Counter) else tuple(counters)
+    ttl = int((now + COUNTER_TTL).timestamp())
+    updates = [_counter_update(counter, now, ttl) for counter in listed]
+    if len(updates) == 1:
+        if not update_unless_condition_fails(table, **updates[0]):
+            raise TooManyRequestsError(listed[0].message, code=listed[0].code)
+        return
+    try:
+        table.meta.client.transact_write_items(
+            TransactItems=[{'Update': {'TableName': table.name, **update}} for update in updates])
+    except ClientError as error:
+        refused = next((counter for index, counter in enumerate(listed) if cancelled_by_condition(error, index)),
+                       None)
+        if refused is not None:
+            raise TooManyRequestsError(refused.message, code=refused.code) from error
+        if TRANSACTION_CONFLICT in cancellation_codes(error):
+            raise ServiceUnavailableError(COUNTING_BUSY_MESSAGE, code='busy') from error
+        raise
+
+
+def consistent_item(table: Any, key: Mapping[str, Any], projection: tuple[str, ...] = ()) -> dict | None:
+    """The item at ``key`` read strongly, or None when absent (boto errors propagate). ``projection``: only those
+    attributes (each through an ``ExpressionAttributeNames`` alias, so a reserved word such as ``status`` reads), as a
+    role whose GetItem IAM limits to them (``dynamodb:Attributes``) must ask."""
+    projected: dict[str, Any] = {}
+    if projection:
+        names = {f'#a{index}': attribute for index, attribute in enumerate(projection)}
+        projected = {'ProjectionExpression': ', '.join(names), 'ExpressionAttributeNames': names}
+    item = table.get_item(Key=dict(key), ConsistentRead=True, **projected).get('Item')
     return item if isinstance(item, dict) else None
 
 
@@ -113,6 +253,34 @@ def get_secrets_client():
     if _secrets_client is None:
         _secrets_client = boto3.client("secretsmanager")
     return _secrets_client
+
+
+def get_ssm_client():
+    """Get the shared SSM client of a request-serving Lambda (the integrations and scrapers APIs, the webhooks):
+    a workspace's credentials parameters.
+
+    2 attempts (standard mode) with 2 s connect and 4 s read timeouts: a route that makes two SSM calls in a row (a
+    credentials save reads, then writes) still answers within API Gateway's 29 s at worst. GetParameter's default
+    throughput is about 40 calls a second per account and region, shared by every deployment there
+    (docs/multi-workspace.md, Credentials).
+    """
+    global _ssm_client
+    if _ssm_client is None:
+        from botocore.config import Config
+        _ssm_client = boto3.client("ssm", config=Config(
+            retries={'mode': 'standard', 'max_attempts': SSM_REQUEST_ATTEMPTS},
+            connect_timeout=SSM_REQUEST_CONNECT_TIMEOUT, read_timeout=SSM_REQUEST_READ_TIMEOUT))
+    return _ssm_client
+
+
+def get_ssm_run_client():
+    """Get the shared SSM client of an ingestor run: adaptive retries, up to 10 attempts, so a burst of runs backs
+    off on a ThrottlingException instead of failing (a run has minutes, not API Gateway's 29 s)."""
+    global _ssm_run_client
+    if _ssm_run_client is None:
+        from botocore.config import Config
+        _ssm_run_client = boto3.client("ssm", config=Config(retries={'mode': 'adaptive', 'max_attempts': 10}))
+    return _ssm_run_client
 
 
 # ── Bedrock generation budget ────────────────────────────────────────────────
@@ -177,12 +345,31 @@ def get_lambda_client():
     return _lambda_client
 
 
+def get_dynamodb_client():
+    """Get shared low-level DynamoDB client with connection reuse: items in DynamoDB's own format (``{'S': ...}``).
+
+    Not ``get_dynamodb_resource().meta.client``, which turns plain Python values into that format and back (and would
+    wrap an ``{'S': ...}`` again): for code that writes typed items itself (lambda/engineering/board/store.py).
+    """
+    global _dynamodb_client
+    if _dynamodb_client is None:
+        _dynamodb_client = boto3.client("dynamodb")
+    return _dynamodb_client
+
+
 def get_eventbridge_client():
     """Get shared EventBridge client with connection reuse."""
     global _eventbridge_client
     if _eventbridge_client is None:
         _eventbridge_client = boto3.client("events")
     return _eventbridge_client
+
+
+@lru_cache(maxsize=4)
+def get_agentcore_client(region: str):
+    """Get a shared Amazon Bedrock AgentCore data-plane client for ``region`` with connection reuse (built on first
+    use: a voice session's stop, shared/voice_sessions.py, in the relay runtime's Region)."""
+    return boto3.client('bedrock-agentcore', region_name=region)
 
 
 def get_cognito_idp_client():
@@ -253,14 +440,18 @@ SECRET_STRING_MAX_BYTES = 65536
 
 
 def read_secret_json(client, secret_arn: str) -> dict:
-    """The secret's JSON blob via *client* (``{}`` when it holds no string): the read half of
+    """The secret's JSON object via *client* (``{}`` when it holds no string): the read half of
     a read-modify-write whose write half is ``put_secret_json`` with the same *client*.
 
     Unlike ``get_secret`` it is not cached and does not swallow errors, so a writer
-    always starts from the stored value.
+    always starts from the stored value. A secret whose JSON is not an object (a hand-edited
+    one) raises ``ValueError``, as malformed JSON does, so no writer merges into it.
     """
     response = client.get_secret_value(SecretId=secret_arn)
-    return json.loads(response.get('SecretString', '{}'))
+    secrets = json.loads(response.get('SecretString', '{}'))
+    if not isinstance(secrets, dict):
+        raise ValueError('the credentials secret is not a JSON object')
+    return secrets
 
 
 def put_secret_json(client, secret_arn: str, secrets: dict) -> None:

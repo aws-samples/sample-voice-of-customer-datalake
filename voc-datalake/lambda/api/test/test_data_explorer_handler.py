@@ -16,7 +16,10 @@ import pytest
 from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route, table_behind
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.source_profile_fixtures import no_source_profiles
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The raw-key writes resolve their source's PII policy strictly; serve "none configured".
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)

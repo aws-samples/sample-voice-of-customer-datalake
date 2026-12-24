@@ -7,17 +7,39 @@ from unittest.mock import MagicMock, patch
 import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from jobs.retention import handler, runs
 from shared.digests import sha256_hex
+from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
+from shared.retention import ERASURE_JOB_PK
 from shared.test.moto_s3 import create_versioned_bucket
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import (
+    create_feedback_table_by_date_and_id,
+    create_pk_sk_table,
+    create_projects_table_with_type_index,
+    create_table_with_gsi1,
+    mark_review_registries_backfilled,
+)
 
 BUCKET = handler.RAW_DATA_BUCKET or 'test-raw-data-bucket'
 RADAR_TABLE = handler.RADAR_TABLE or 'test-radar'
 PROJECTS_TABLE = handler.PROJECTS_TABLE or 'test-projects'
 FEATURE_REQUESTS_TABLE = handler.FEATURE_REQUESTS_TABLE or 'test-feature-requests'
+WORKSPACES_TABLE = handler.WORKSPACES_TABLE or 'test-workspaces'
+
+
+NOBODY_POOL = 'us-east-1_NoAccounts'
+
+
+class NobodyDirectory:
+    """A user pool in which no address names an account: ``AdminGetUser`` answers as Cognito does for one."""
+
+    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:
+        del UserPoolId, Username
+        raise ClientError({'Error': {'Code': 'UserNotFoundException', 'Message': 'User does not exist.'}},
+                          'AdminGetUser')
 
 
 def days_ago(days: int) -> str:
@@ -31,36 +53,37 @@ def put_feedback(aws: dict[str, Any], feedback_id: str, source: str = 'web', **e
                                    'date': days_ago(1), **extra})
 
 
-def save_source_profiles(aws: dict[str, Any], *profiles: dict[str, Any]) -> None:
-    """The deployment's source profiles (``SETTINGS#sources``), as PUT /settings/sources saves them."""
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': list(profiles)})
+def raw_keys(aws: dict[str, Any]) -> set[str]:
+    """Every key in the raw bucket that still has a version holding data."""
+    page = aws['s3'].list_object_versions(Bucket=BUCKET)
+    return {entry['Key'] for entry in page.get('Versions', [])}
 
 
-def queue_erasure_job(aws: dict[str, Any], job_id: str, field: str, value: str, source: str | None = None,
-                      **extra: Any) -> dict[str, Any]:
-    """An erasure job row as POST /settings/erasure queues it (the value's hash only), and the worker's event."""
-    item = {'pk': 'JOB#erasure', 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': field,
-            'value_hash': sha256_hex(value), **({'source': source} if source else {}), **extra}
+def erasure_job(aws: dict[str, Any], job_id: str, field: str, value: str, **row: Any) -> dict[str, Any]:
+    """A queued erasure job row (its ``row`` fields, None left out), and the invoke event that runs it."""
+    item = {'pk': ERASURE_JOB_PK, 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': field,
+            'value_hash': sha256_hex(value)}
+    item.update({name: given for name, given in row.items() if given is not None})
     aws['aggregates'].put_item(Item=item)
     return {'mode': 'erase', 'job_id': job_id, 'value': value}
 
 
-def erasure_job_row(aws: dict[str, Any], job_id: str) -> dict[str, Any]:
-    return aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': job_id})['Item']
+class DeploymentJobs:
+    """A suite's deployment erasure jobs (``erasure_job``), each under its ``job_id`` with its legal ``basis``."""
+
+    def __init__(self, job_id: str, basis: str):
+        self.job_id, self.basis = job_id, basis
+
+    def __call__(self, aws: dict[str, Any], field: str, value: str, source: str | None = None) -> dict[str, Any]:
+        return erasure_job(aws, self.job_id, field, value, legal_basis=self.basis, source=source)
 
 
-def audit_row(aws: dict[str, Any]) -> dict[str, Any]:
-    """The run's one AUDIT#retention row."""
-    [row] = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']
-    return row
-
-
-def hand_over_mid_page(event: dict[str, Any], worker_context: Any, invoke_mock: MagicMock) -> dict[str, Any]:
-    """Run ``event`` with time for one item, so the worker hands over mid-page; the hand-over's payload."""
-    budget = iter([900_000, 0])
-    worker_context.get_remaining_time_in_millis.side_effect = lambda: next(budget, 0)
-    assert handler.handle_event(event, worker_context)['status'] == 'continued'
-    return invoke_mock.call_args.args[1]
+def erasure_rows(aws: dict[str, Any], job_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``(job row, the one audit row)`` after a run."""
+    job = aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': job_id})['Item']
+    audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']
+    assert len(audits) == 1
+    return job, audits[0]
 
 
 @pytest.fixture
@@ -68,19 +91,34 @@ def aws():
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         s3 = create_versioned_bucket(BUCKET)
-        feedback = create_pk_sk_table(handler.FEEDBACK_TABLE, resource)
+        # With gsi1-by-date and gsi4-by-feedback-id, as core-stack.ts: a workspace's erasure finds its items by them
+        # (7.96.00, item_walk.py); a row without their keys is on neither, as in DynamoDB.
+        feedback = create_feedback_table_by_date_and_id(handler.FEEDBACK_TABLE, resource)
         aggregates = create_pk_sk_table(handler.AGGREGATES_TABLE, resource)
         radar = create_pk_sk_table(RADAR_TABLE, resource)
-        projects = create_pk_sk_table(PROJECTS_TABLE, resource)
-        feature_requests = create_pk_sk_table(FEATURE_REQUESTS_TABLE, resource)
+        # With gsi1-by-type, as core-stack.ts (the stores write it; the deployment's walks read PROJECT_IDS, 7.48.00).
+        projects = create_projects_table_with_type_index(PROJECTS_TABLE, resource)
+        # A backfilled deployment (7.93.00, 3g-d2: the deployment's walks require the marker; a test of the refusal
+        # deletes it).
+        mark_review_registries_backfilled(projects)
+        # With its listing index, as core-stack.ts: a workspace's own erasure finds its requests by it (7.506.00).
+        feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
+        workspaces = create_pk_sk_table(WORKSPACES_TABLE, resource)
         with patch.object(handler, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(handler, 'get_s3_client', return_value=s3), \
                 patch.object(handler, 'RAW_DATA_BUCKET', BUCKET), \
                 patch.object(handler, 'RADAR_TABLE', RADAR_TABLE), \
                 patch.object(handler, 'PROJECTS_TABLE', PROJECTS_TABLE), \
-                patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE):
+                patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE), \
+                patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE), \
+                patch.object(handler, 'USER_POOL_ID', NOBODY_POOL), \
+                patch.object(handler, 'get_cognito_idp_client', return_value=NobodyDirectory()):
+            # A user pool that names nobody (7.170.00): every erasure by email walks the prioritization boards'
+            # ballots phase (walked, complete, nothing changed). A test that needs accounts names its own pool
+            # (test_board_ballots.py's ``pool``, the engineering tests' ``engineering``); one with no pool patches
+            # ``USER_POOL_ID`` empty.
             yield {'feedback': feedback, 'aggregates': aggregates, 'radar': radar, 'projects': projects, 's3': s3,
-                   'feature_requests': feature_requests}
+                   'feature_requests': feature_requests, 'workspaces': workspaces}
 
 
 @pytest.fixture
@@ -96,3 +134,10 @@ def worker_context():
     context.function_name = 'voc-retention'
     context.get_remaining_time_in_millis.return_value = 900_000
     return context
+
+
+@pytest.fixture
+def three_a_page():
+    """Pages of three rows, so a few items make several pages."""
+    with patch.object(handler, 'PAGE_SIZE', 3):
+        yield

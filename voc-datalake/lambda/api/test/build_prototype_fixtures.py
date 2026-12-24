@@ -7,9 +7,27 @@ way: reads answered on the WHOLE composite key, the job creation and the
 generator invocation patched. The seeding stays in each module, because which
 documents exist is the whole question there; the call lives here.
 """
+from typing import Any
 from unittest.mock import patch
 
 from handler_events_fixtures import project_meta_table
+
+
+def _partition_and_prefix(condition: Any) -> tuple[object, str]:
+    """The partition a key condition's ``=`` names and the prefix its ``begins_with`` adds ('' for none)."""
+    if condition is None:
+        return None, ''
+    expression = condition.get_expression()
+    parts = expression['values'] if expression['operator'] == 'AND' else (condition,)
+    partition: object = None
+    prefix = ''
+    for part in parts:
+        operator, values = part.get_expression()['operator'], part.get_expression()['values']
+        if operator == '=':
+            partition = values[1]
+        elif operator == 'begins_with':
+            prefix = str(values[1])
+    return partition, prefix
 
 
 def build_prototype_against(documents, body, api_gateway_event, lambda_context, *, project_id, path):
@@ -41,12 +59,12 @@ def build_prototype_against(documents, body, api_gateway_event, lambda_context, 
     table.get_item.side_effect = get_item
 
     def query(**kwargs):
-        # The route's methodology read (shared/methodology.py): the partition's keys.
-        # Answered from the same documents, filtered by the queried partition.
-        condition = kwargs.get('KeyConditionExpression')
-        values = getattr(condition, '_values', ())
-        partition = values[1] if len(values) > 1 else None
-        return {'Items': [{'sk': sk, **doc} for (pk, sk), doc in documents.items() if pk == partition]}
+        # The route's methodology read (shared/methodology.py): the partition's keys, one query per artifact prefix
+        # (7.618.00, projects_handler._methodology_items). Answered from the same documents, filtered by the queried
+        # partition and the sort-key prefix its begins_with names.
+        partition, prefix = _partition_and_prefix(kwargs.get('KeyConditionExpression'))
+        return {'Items': [{'sk': sk, **doc} for (pk, sk), doc in documents.items()
+                          if pk == partition and sk.startswith(prefix)]}
 
     table.query.side_effect = query
 

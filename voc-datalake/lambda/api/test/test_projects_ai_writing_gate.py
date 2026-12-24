@@ -75,6 +75,8 @@ def world() -> Iterator[World]:
             patch('shared.tables.get_aggregates_table', return_value=aggregates_table),
             patch.object(projects_handler, 'create_job', return_value=('job-1', {})) as create_job,
             patch.object(projects_handler, 'invoke_lambda_async') as invoke,
+            # A PRD with the feedback alone reads it first (7.616.00); here feedback exists.
+            patch.object(projects_handler, 'ensure_document_feedback', return_value=None),
             patch.dict('os.environ', {'DOCUMENT_STATE_MACHINE_ARN': ''}),
         ):
             yield World(projects_table, aggregates_table, create_job, invoke)
@@ -95,7 +97,7 @@ def _generate(call, claims: dict, doc_type: str = 'prd') -> tuple[int, dict]:
 
 def _a_prd(world: World) -> dict:
     return create_human_document(world.projects_table, PROJECT, 'prd', {'title': 'Checkout', 'create_id': 'seed'},
-                                 creator_sub='sub-ada')
+                                 creator_sub='sub-ada', workspace=None)
 
 
 def _assert_nothing_started(world: World) -> None:

@@ -38,7 +38,7 @@ def table() -> Iterator[Any]:
 def _create_project() -> str:
     from projects import create_project
 
-    return create_project({'name': 'Same second'}, OWNER)['project']['project_id']
+    return create_project({'name': 'Same second'}, OWNER, workspace=None, membership=None)['project']['project_id']
 
 
 def _meta_ids(table: Any) -> set[str]:
@@ -52,6 +52,24 @@ def test_two_creates_in_the_same_second_both_succeed_with_different_ids(table):
     for project_id in (first, second):
         assert ID_SHAPE.fullmatch(project_id), project_id
     assert _meta_ids(table) == {first, second}
+
+
+def test_every_created_project_is_listed_in_the_deployments_project_registry(table):
+    """7.48.00 (3g-d): ``PROJECT_IDS`` / ``{id}`` names every project the deployment made, before its META is put,
+    so an erasure by email reaches a deleted project too (its delete takes it off ``gsi1-by-type``)."""
+    with patch('shared.ids.secrets.token_hex', side_effect=['aaaa0000', 'aaaa0000', 'bbbb1111']):
+        first, second = _create_project(), _create_project()
+    listed = {item['sk'] for item in table.scan()['Items'] if item['pk'] == 'PROJECT_IDS'}
+    assert listed == {first, second}
+
+
+def test_a_failing_registry_put_leaves_no_meta(table):
+    """Round 3: the registry row is put before the META, so a refused registry put writes no unlisted project."""
+    refused = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'slow down'}},
+                          'PutItem')
+    with patch('projects.register_deployment_project', side_effect=refused), pytest.raises(ClientError):
+        _create_project()
+    assert table.scan()['Items'] == []
 
 
 def test_a_colliding_id_is_retried_once_with_a_fresh_one(table):
@@ -80,8 +98,8 @@ def test_a_colliding_document_id_is_retried_inside_the_transaction(table):
 
     project_id = _create_project()
     with patch('shared.ids.secrets.token_hex', side_effect=['cccc0000', 'cccc0000', 'dddd1111']):
-        first = create_document(project_id, {'title': 'A', 'content': 'a'})['document']['document_id']
-        second = create_document(project_id, {'title': 'B', 'content': 'b'})['document']['document_id']
+        first = create_document(project_id, {'title': 'A', 'content': 'a'}, workspace=None)['document']['document_id']
+        second = create_document(project_id, {'title': 'B', 'content': 'b'}, workspace=None)['document']['document_id']
 
     assert (first, second) == ('doc_20261006120000_cccc0000', 'doc_20261006120000_dddd1111')
     meta = table.get_item(Key={'pk': f'PROJECT#{project_id}', 'sk': 'META'})['Item']

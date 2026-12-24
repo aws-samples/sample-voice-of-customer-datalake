@@ -13,16 +13,20 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from boto3.dynamodb.types import Binary
 
 from shared.concurrency import ordered_map
-from shared.dynamo_paging import iter_query
 from shared.embeddings import embed_text
+from shared.ingest_tables import table_view
 from shared.library_extract import Chunk
 from shared.library_keys import CHUNK_SK_PREFIX, chunk_sk, chunks_pk
 from shared.memory_store import cosine, decode_embedding, encode_embedding
+from shared.ws_repo import ws_table
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 __all__ = ['MAX_PASSAGE_CHARS', 'delete_chunks', 'retrieve', 'write_chunks']
 
@@ -30,45 +34,47 @@ MAX_PASSAGES: Final = 8
 MAX_PASSAGE_CHARS: Final = 12_000
 #: Titan calls in flight while an item is indexed (one call per passage; the worker has 15 minutes).
 EMBED_WORKERS: Final = 8
+_KEY_ONLY: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
 
 
 def _embedded(chunk: Chunk) -> bytes:
     return encode_embedding(embed_text(chunk.text))
 
 
-def _chunk_row(item_id: str, index: int, chunk: Chunk, blob: bytes) -> dict[str, Any]:
-    row: dict[str, Any] = {'pk': chunks_pk(item_id), 'sk': chunk_sk(index), 'text': chunk.text,
+def _chunk_row(scope: WorkspaceScope | None, item_id: str, index: int, chunk: Chunk, blob: bytes) -> dict[str, Any]:
+    row: dict[str, Any] = {'pk': chunks_pk(item_id, workspace=scope), 'sk': chunk_sk(index), 'text': chunk.text,
                            'chars': len(chunk.text), 'embedding': Binary(blob)}
     if chunk.page is not None:
         row['page'] = chunk.page
     return row
 
 
-def write_chunks(table: Any, item_id: str, chunks: Sequence[Chunk]) -> int:
+def write_chunks(table: Any, scope: WorkspaceScope | None, item_id: str, chunks: Sequence[Chunk]) -> int:
     """Embed every passage and write them (``C#00001`` …): the count written."""
     blobs = ordered_map(_embedded, chunks, max_workers=EMBED_WORKERS)
-    rows = [_chunk_row(item_id, index, chunk, blob)
+    rows = [_chunk_row(scope, item_id, index, chunk, blob)
             for index, (chunk, blob) in enumerate(zip(chunks, blobs, strict=True), start=1)]
-    with table.batch_writer() as writer:
-        for row in rows:
-            writer.put_item(Item=row)
+    if scope is None:
+        with table.batch_writer() as writer:
+            for row in rows:
+                writer.put_item(Item=row)
+    else:
+        with ws_table(scope, table).batch_writer() as writer:
+            for row in rows:
+                writer.put_item(Item=row)
     return len(rows)
 
 
-def _query(item_id: str, **extra: Any) -> dict[str, Any]:
-    """The Query of one item's passages (``C#…`` rows of ``LIBRARY_CHUNKS#{item}``), with ``extra`` merged in."""
-    return {
-        'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :c)',
-        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
-        'ExpressionAttributeValues': {':pk': chunks_pk(item_id), ':c': CHUNK_SK_PREFIX},
-        **extra,
-    }
+def _chunk_keys(table: Any, scope: WorkspaceScope | None, item_id: str) -> list[dict[str, str]]:
+    rows = table_view(scope, table).iter_query('pk', chunks_pk(item_id, workspace=scope), **_KEY_ONLY)
+    return [{'pk': row['pk'], 'sk': row['sk']} for row in rows]
 
 
-def delete_chunks(table: Any, item_id: str) -> int:
+def delete_chunks(table: Any, scope: WorkspaceScope | None, item_id: str) -> int:
     """Delete every passage of the item: the count deleted."""
-    keys = [{'pk': row['pk'], 'sk': row['sk']}
-            for row in iter_query(table, _query(item_id, ProjectionExpression='#pk, #sk'))]
+    keys = _chunk_keys(table, scope, item_id)
+    if scope is not None:
+        return ws_table(scope, table).batch_delete(keys) if keys else 0
     with table.batch_writer() as writer:
         for key in keys:
             writer.delete_item(Key=key)
@@ -88,6 +94,12 @@ class Passage:
     def view(self) -> dict[str, Any]:
         return {'item_id': self.item_id, 'chunk': self.chunk, 'page': self.page, 'text': self.text,
                 'score': round(self.score, 4)}
+
+
+def _rows(table: Any, scope: WorkspaceScope | None, item_id: str) -> list[dict]:
+    return list(table_view(scope, table).iter_query(
+        'pk', chunks_pk(item_id, workspace=scope), sort_condition='begins_with(#sk, :c)',
+        ExpressionAttributeNames={'#sk': 'sk'}, ExpressionAttributeValues={':c': CHUNK_SK_PREFIX}))
 
 
 def _passages_of(item_id: str, rows: Iterable[Mapping[str, Any]], query: list[float]) -> list[Passage]:
@@ -119,12 +131,11 @@ def best_passages(candidates: Iterable[Passage], *, budget: int = MAX_PASSAGE_CH
     return chosen
 
 
-def retrieve(table: Any, item_ids: Sequence[str], question: str, *,
+def retrieve(table: Any, scope: WorkspaceScope | None, item_ids: Sequence[str], question: str, *,
              budget: int = MAX_PASSAGE_CHARS) -> list[Passage]:
     """The best passages of ``item_ids`` for ``question`` (one Titan call, then cosine here)."""
     if not item_ids or not question.strip():
         return []
     query = embed_text(question)
-    per_item = ordered_map(
-        lambda item_id: _passages_of(item_id, iter_query(table, _query(item_id)), query), item_ids)
+    per_item = ordered_map(lambda item_id: _passages_of(item_id, _rows(table, scope, item_id), query), item_ids)
     return best_passages([passage for passages in per_item for passage in passages], budget=budget)

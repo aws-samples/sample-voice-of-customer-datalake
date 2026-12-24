@@ -48,6 +48,9 @@ from shared.feedback import (
     feedback_item_limit,
     format_feedback_for_llm,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The documented defaults of the persona budget pair, resolved against the
 # DEFAULT context window rather than the live model. The persona path itself
@@ -155,7 +158,7 @@ def _run_generate_personas(feedback_items):
                return_value={"avatar_url": None, "avatar_prompt": None}):
         result = projects.generate_personas(
             "proj-test",
-            {"persona_count": 1, "generate_avatars": False},
+            {"persona_count": 1, "generate_avatars": False}, workspace=None,
         )
 
     assert captured_steps, "generate_personas did not build any chain steps"
@@ -341,12 +344,12 @@ class TestLimitsReachTheirCallSites:
 
     @classmethod
     def _limit_for_scoped_project_path(cls, path_fn):
-        """The fetch limit of `path_fn(project_id, body, category_scope=None)` over an
+        """The fetch limit of `path_fn(project_id, body, category_scope=None, workspace=None)` over an
         empty, unfiltered project."""
         with patch("projects.get_project",
                    return_value={"project": {"filters": {}}, "personas": []}):
             return cls._limit_passed_to_get_feedback_context(
-                lambda: path_fn("proj-test", {}, category_scope=None)
+                lambda: path_fn("proj-test", {}, category_scope=None, workspace=None)
             )
 
     def test_persona_path_uses_the_resolved_limit(self):
@@ -360,7 +363,7 @@ class TestLimitsReachTheirCallSites:
         """
         import projects
         limit = self._limit_passed_to_get_feedback_context(
-            lambda: projects.generate_personas("proj-test", {})
+            lambda: projects.generate_personas("proj-test", {}, workspace=None)
         )
         assert limit == projects.persona_context_budget()[1]
 
@@ -474,7 +477,7 @@ class TestOversizedInputErrorIsNamed:
              patch("projects.get_feedback_context",
                    return_value=[_make_feedback_item(i) for i in range(5)]), \
              patch("projects.converse_detailed", side_effect=error):
-            projects.generate_personas("proj-test", {"persona_count": 1})
+            projects.generate_personas("proj-test", {"persona_count": 1}, workspace=None)
 
     def test_oversized_input_points_the_user_at_what_they_control(self):
         """The message must name an action available in the browser.
@@ -560,7 +563,7 @@ class TestBudgetAndFetchLimitCannotDrift:
         with patch("projects.surface_context_window_tokens", return_value=60_000):
             expected = projects.persona_context_budget()[1]
             limit = TestLimitsReachTheirCallSites._limit_passed_to_get_feedback_context(
-                lambda: projects.generate_personas("proj-test", {})
+                lambda: projects.generate_personas("proj-test", {}, workspace=None)
             )
         assert limit == expected
         assert limit < FEEDBACK_LIMIT_PERSONA, (

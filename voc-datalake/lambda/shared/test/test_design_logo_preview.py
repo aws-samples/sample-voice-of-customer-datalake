@@ -14,6 +14,7 @@ from moto import mock_aws
 from shared import design_logo, timestamps
 from shared import design_references as dr
 from shared.http_utils import UnsafeURLError
+from shared.ws_repo import WorkspaceScope
 
 REF_ID = 'ref_0123456789ab'
 PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 32
@@ -39,7 +40,7 @@ def bucket():
 class TestStorePreview:
     def test_downloads_through_the_guard_and_stores_it_under_the_preview_prefix(self, bucket):
         fetch = MagicMock(return_value=_response(200, WEBP))
-        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch)
+        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch, workspace=None)
         assert design is not None
         key = f'company-context/design/logo_preview_{REF_ID}.webp'
         assert design['logo'] == {**DESIGN['logo'], 'preview_key': key}
@@ -58,21 +59,22 @@ class TestStorePreview:
     def test_unsafe_unreachable_wrong_type_or_too_large_leaves_no_preview(self, bucket, failure):
         fetch = MagicMock(side_effect=failure) if isinstance(failure, Exception) else MagicMock(return_value=failure)
         stale = {**DESIGN, 'logo': {**DESIGN['logo'], 'preview_key': 'company-context/design/logo_preview_old.png'}}
-        design = design_logo.store_preview(stale, REF_ID, bucket, 'raw', fetch)
+        design = design_logo.store_preview(stale, REF_ID, bucket, 'raw', fetch, workspace=None)
         assert design == DESIGN
         assert bucket.list_objects_v2(Bucket='raw').get('KeyCount') == 0
 
     def test_an_s3_failure_leaves_no_preview(self):
         s3 = MagicMock()
         s3.put_object.side_effect = ClientError({'Error': {'Code': 'AccessDenied'}}, 'PutObject')
-        assert design_logo.store_preview(DESIGN, REF_ID, s3, 'raw', MagicMock(return_value=_response(200, PNG))) == DESIGN
+        assert design_logo.store_preview(DESIGN, REF_ID, s3, 'raw', MagicMock(return_value=_response(200, PNG)),
+                                         workspace=None) == DESIGN
 
     @pytest.mark.parametrize(('design', 'ref_id', 'bucket_name'), [
         ({'colors': []}, REF_ID, 'raw'), (None, REF_ID, 'raw'), (DESIGN, REF_ID, ''), (DESIGN, '../x', 'raw'),
     ])
     def test_nothing_to_fetch_makes_no_request(self, design, ref_id, bucket_name):
         fetch = MagicMock()
-        design_logo.store_preview(design, ref_id, MagicMock(), bucket_name, fetch)
+        design_logo.store_preview(design, ref_id, MagicMock(), bucket_name, fetch, workspace=None)
         fetch.assert_not_called()
 
 
@@ -94,7 +96,7 @@ class TestTooLargeAndAlreadyDownloaded:
     def test_bytes_already_downloaded_for_the_same_url_are_stored_without_a_second_fetch(self, bucket):
         fetch = MagicMock()
         downloaded = design_logo.DownloadedLogo('https://kiro.dev/logo.png', WEBP, 'image/webp')
-        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch, downloaded)
+        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch, downloaded, workspace=None)
         key = f'company-context/design/logo_preview_{REF_ID}.webp'
         assert design is not None
         assert design['logo'] == {**DESIGN['logo'], 'preview_key': key}
@@ -104,7 +106,7 @@ class TestTooLargeAndAlreadyDownloaded:
     def test_bytes_downloaded_for_another_url_are_ignored_and_the_candidate_fetched(self, bucket):
         fetch = MagicMock(return_value=_response(200, PNG))
         downloaded = design_logo.DownloadedLogo('https://www.example.com/other.png', WEBP, 'image/webp')
-        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch, downloaded)
+        design = design_logo.store_preview(DESIGN, REF_ID, bucket, 'raw', fetch, downloaded, workspace=None)
         assert design is not None
         assert design['logo']['preview_key'] == f'company-context/design/logo_preview_{REF_ID}.png'
         fetch.assert_called_once()
@@ -118,7 +120,7 @@ RENDERED = {'colors': [], 'logo': {'source_url': 'https://kiro.dev/brand/logo.sv
 class TestRenderedLogo:
     def test_store_preview_leaves_a_rendered_logo_untouched_and_never_downloads_the_svg(self):
         fetch, s3 = MagicMock(), MagicMock()
-        assert design_logo.store_preview(RENDERED, REF_ID, s3, 'raw', fetch) is RENDERED
+        assert design_logo.store_preview(RENDERED, REF_ID, s3, 'raw', fetch, workspace=None) is RENDERED
         fetch.assert_not_called()
         s3.put_object.assert_not_called()
 
@@ -128,42 +130,53 @@ class TestRenderedLogo:
     ])
     def test_a_rendered_flag_for_another_key_is_dropped_and_the_candidate_downloaded(self, logo):
         fetch = MagicMock(return_value=_response(200, b'<svg onload="alert(1)"/>'))
-        design = design_logo.store_preview({'logo': logo}, REF_ID, MagicMock(), 'raw', fetch)
+        design = design_logo.store_preview({'logo': logo}, REF_ID, MagicMock(), 'raw', fetch, workspace=None)
         assert design == {'logo': {'source_url': 'https://kiro.dev/brand/logo.svg', 'content_type': 'image/png'}}
         fetch.assert_called_once()   # and refused: an SVG is never stored
 
     def test_store_rendered_puts_only_a_png_under_the_reference_preview_key(self, bucket):
-        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw')
+        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw', workspace=None)
         assert logo == RENDERED['logo']
         stored = bucket.get_object(Bucket='raw', Key=RENDERED_KEY)
         assert (stored['ContentType'], stored['Body'].read()) == ('image/png', PNG)
+
+    def test_store_rendered_puts_a_workspaces_preview_under_its_own_prefix(self, bucket):
+        workspace = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw', '<svg/>',
+                                          workspace=workspace)
+        prefix = f'ws/{workspace.ws}/company-context/design/'
+        assert logo is not None
+        assert (logo['preview_key'], logo['svg_preview_key']) == (
+            f'{prefix}logo_preview_{REF_ID}.png', f'{prefix}logo_preview_{REF_ID}.svg')
+        keys = sorted(o['Key'] for o in bucket.list_objects_v2(Bucket='raw')['Contents'])
+        assert keys == [f'{prefix}logo_preview_{REF_ID}.png', f'{prefix}logo_preview_{REF_ID}.svg']
 
     @pytest.mark.parametrize(('data', 'ref_id', 'url'), [
         (WEBP, REF_ID, 'https://kiro.dev/l.svg'), (PNG + b'0' * 2_000_000, REF_ID, 'https://kiro.dev/l.svg'),
         (PNG, '../x', 'https://kiro.dev/l.svg'), (PNG, REF_ID, 'http://kiro.dev/l.svg'),
     ])
     def test_store_rendered_refuses_anything_but_a_small_png(self, bucket, data, ref_id, url):
-        assert design_logo.store_rendered(url, data, ref_id, bucket, 'raw') is None
+        assert design_logo.store_rendered(url, data, ref_id, bucket, 'raw', workspace=None) is None
         assert bucket.list_objects_v2(Bucket='raw').get('KeyCount') == 0
 
     def test_store_rendered_survives_an_s3_failure(self):
         s3 = MagicMock()
         s3.put_object.side_effect = ClientError({'Error': {'Code': 'AccessDenied'}}, 'PutObject')
-        assert design_logo.store_rendered('https://kiro.dev/l.svg', PNG, REF_ID, s3, 'raw') is None
+        assert design_logo.store_rendered('https://kiro.dev/l.svg', PNG, REF_ID, s3, 'raw', workspace=None) is None
 
     def test_read_rendered_preview(self, bucket):
         bucket.put_object(Bucket='raw', Key=RENDERED_KEY, Body=PNG)
-        assert design_logo.read_rendered_preview(bucket, 'raw', RENDERED_KEY) == PNG
+        assert design_logo.read_rendered_preview(bucket, 'raw', RENDERED_KEY, workspace=None) == PNG
         bucket.put_object(Bucket='raw', Key=RENDERED_KEY, Body=b'<svg/>')
         with pytest.raises(design_logo.LogoFetchError, match='not a PNG'):
-            design_logo.read_rendered_preview(bucket, 'raw', RENDERED_KEY)
+            design_logo.read_rendered_preview(bucket, 'raw', RENDERED_KEY, workspace=None)
 
     @pytest.mark.parametrize('key', [RENDERED_KEY, None, 'company-context/design/logo_abc.png',
                                      'company-context/design/logo_preview_../x.png',
                                      f'company-context/design/logo_preview_{REF_ID}.webp'])
     def test_read_rendered_preview_missing_or_foreign_key(self, bucket, key):
         with pytest.raises(design_logo.LogoPreviewMissing):
-            design_logo.read_rendered_preview(bucket, 'raw', key)
+            design_logo.read_rendered_preview(bucket, 'raw', key, workspace=None)
 
 
 class TestFetchedAt:
@@ -179,14 +192,14 @@ class TestFetchedAt:
             return 'A summary'
 
         deps = dr.ProcessDeps(s3=MagicMock(), bucket='', secrets={'figma_token': 't'}, summarise=slow_summary,
-                              summarise_image=MagicMock(), http_get=MagicMock(return_value=_figma()))
+                              summarise_image=MagicMock(), http_get=MagicMock(return_value=_figma()), workspace=None)
         outcome = dr.process_reference(table, {'id': REF_ID, 'kind': 'figma',
                                                'url': 'https://www.figma.com/file/abcdefghij12/x'}, deps)
         assert outcome['fetched_at'] == '2026-10-22T10:00:42+00:00'
 
     def test_an_error_is_stamped_too(self):
         deps = dr.ProcessDeps(s3=MagicMock(), bucket='', secrets={}, summarise=MagicMock(),
-                              summarise_image=MagicMock())
+                              summarise_image=MagicMock(), workspace=None)
         outcome = dr.process_reference(MagicMock(), {'id': REF_ID, 'kind': 'figma', 'url': 'https://www.figma.com/file/abcdefghij12/x'}, deps)
         assert outcome['status'] == 'error'
         assert outcome['fetched_at'].startswith('20')
@@ -214,7 +227,8 @@ class TestGithubComponents:
             body = GITHUB_ROUTES.get(url)
             return _response(200 if body is not None else 404, body or b'')
         return dr.ProcessDeps(s3=MagicMock(), bucket='raw', secrets={}, summarise=MagicMock(return_value=summary),
-                              summarise_image=MagicMock(), http_get=MagicMock(side_effect=route), logo_fetch=logo_fetch)
+                              summarise_image=MagicMock(), http_get=MagicMock(side_effect=route), logo_fetch=logo_fetch,
+                              workspace=None)
 
     def test_parsed_styles_back_the_model_and_a_failed_source_is_skipped(self):
         summarise = MagicMock(return_value='{"summary": "Purple."}')

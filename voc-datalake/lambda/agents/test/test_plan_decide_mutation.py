@@ -105,6 +105,17 @@ class TestAPausedWriteFailsAtExactlyThirtyMinutes:
         ]
         assert env.meta(plan_id)['summary'] == f'0 of 1 steps done.\ns1 (Run create_project) failed: {APPROVAL_ERROR}'
 
+    @pytest.mark.parametrize(('row', 'error'), [
+        ({'pending_json': '{"retry": true}', 'error': 'Project name taken'},
+         'No one approved the retry within 30 minutes: Project name taken'),
+        ({'pending_json': '{"retry": true}'}, 'No one approved the retry within 30 minutes:'),
+        ({'pending_json': '{"retry": false}', 'error': 'x'}, APPROVAL_ERROR),
+    ])
+    def test_a_retry_nobody_approved_keeps_the_steps_error(self, env: PlanEnv, row: dict, error: str):
+        plan_id = _paused(env, {'pending_since': agents_store.iso(T0), **row})
+        _decide(plan_id, T0 + timedelta(minutes=30))
+        assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_FAILED}, error)
+
     def test_a_paused_step_without_pending_since_never_times_out_and_polls_fast_after_an_hour(self, env: PlanEnv):
         plan_id = _paused(env, {})
         assert _decide(plan_id, T0 + timedelta(hours=10)) == {'kind': 'wait', 'wait_seconds': 30}

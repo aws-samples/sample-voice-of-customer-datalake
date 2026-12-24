@@ -1,9 +1,11 @@
 """Import history: one run record per import, in voc-aggregates (docs/import-history.md).
 
 Written by every import entry point: the manual-import routes (paste confirm, CSV
-upload, JSON upload, which also serves the assistant's ``import_reviews``) and the
-S3 import ingestor, once per file. Read by ``GET /scrapers/manual/history`` and
-``GET /scrapers/manual/history/{run_id}`` (admin-only, the manual-import Lambda).
+upload, JSON upload, which also serves the assistant's ``import_reviews``), the
+S3 import ingestor, once per file, and a survey export's rows imported into a form
+(``form``, 7.67.00: ``POST /feedback-forms/{id}/import``). Read by ``GET /scrapers/manual/history`` and
+``GET /scrapers/manual/history/{run_id}`` (admin-only, the manual-import Lambda): in a workspace (since 7.67.00)
+its own ``WS#{ws}#IMPORT_RUN`` partitions only.
 
 Two rows per run, kept for good (an audit trail does not expire; a row written
 by an earlier release still carries the 90-day ``ttl`` it was written with, and expires on it):
@@ -32,8 +34,13 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.dynamo_values import as_count
-from shared.feedback_cursor import decode_key_cursor, encode_key_cursor
+from shared.dynamo_values import string_list as _messages
+from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_key_cursor
+from shared.ingest_tables import DeploymentTable
 from shared.logging import logger
+from shared.scoped_query import query_partition
+from shared.workspace_config import get_scoped_item
+from shared.ws_repo import WorkspaceScope, WorkspaceTable
 
 __all__ = [
     'MAX_MESSAGES',
@@ -52,14 +59,13 @@ MAX_MESSAGES: Final = 200
 MAX_MESSAGE_CHARS: Final = 300
 MAX_LIST_LIMIT: Final = 100
 DEFAULT_LIST_LIMIT: Final = 25
-METHODS: Final = frozenset({'paste', 'csv', 'json', 's3', 'assistant'})
+METHODS: Final = frozenset({'paste', 'csv', 'json', 's3', 'assistant', 'form'})
 IMPORT_COMPLETED: Final = 'completed'
 IMPORT_PARTIAL: Final = 'partial'
 IMPORT_FAILED: Final = 'failed'
 # The actor of a file dropped into the import bucket: the uploader is not known there.
 S3_UPLOAD_ACTOR: Final = 's3-upload'
 _COUNT_FIELDS: Final = ('received', 'imported', 'skipped', 'duplicate', 'failed')
-_CURSOR_FIELDS: Final = frozenset({'pk', 'sk'})
 _ELLIPSIS: Final = '…'
 
 
@@ -89,6 +95,9 @@ class ImportRun:
     errors: Iterable[object] = ()
     raw_s3_key: str | None = None
     radar_brand: str = ''
+    # A CSV dataset upload's unchanged rows whose link to the archived file was queued (7.183.00, shared/csv_links.py):
+    # what an erasure of their items will find; None for any other run (the attribute is then not written).
+    links_queued: int | None = None
     # Warnings the entry point counted but stopped collecting (a long file keeps at most MAX_MESSAGES in memory).
     warnings_not_kept: int = 0
     run_id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -139,12 +148,13 @@ def _count_fields(counts: ImportCounts) -> dict[str, int]:
     }
 
 
-def _rows(run: ImportRun, now: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The ``(summary, detail)`` rows of ``run`` finished at ``now``."""
+def _rows(run: ImportRun, now: datetime, scope: WorkspaceScope | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The ``(summary, detail)`` rows of ``run`` finished at ``now``: under ``WS#{ws}#IMPORT_RUN`` (and
+    ``WS#{ws}#IMPORT_RUN#{run_id}``) for a workspace's run (``scope``), else the deployment-wide partitions."""
     warnings, warning_count, warnings_cut = _bounded(run.warnings, not_kept=run.warnings_not_kept)
     errors, error_count, errors_cut = _bounded(run.errors)
     summary: dict[str, Any] = {
-        'pk': LIST_PK,
+        'pk': LIST_PK if scope is None else scope.key(LIST_PK),
         'sk': f'{run.started_at}#{run.run_id}',
         'run_id': run.run_id,
         'method': run.method,
@@ -161,26 +171,38 @@ def _rows(run: ImportRun, now: datetime) -> tuple[dict[str, Any], dict[str, Any]
         'truncated': warnings_cut or errors_cut,
         'raw_s3_key': run.raw_s3_key or '',
         'radar_brand': run.radar_brand,
+        **({} if run.links_queued is None else {'links_queued': max(0, run.links_queued)}),
     }
-    detail = {**summary, 'pk': f'{LIST_PK}#{run.run_id}', 'sk': DETAIL_SK, 'warnings': warnings, 'errors': errors}
+    detail_pk = f'{LIST_PK}#{run.run_id}' if scope is None else scope.key(LIST_PK, run.run_id)
+    detail = {**summary, 'pk': detail_pk, 'sk': DETAIL_SK, 'warnings': warnings, 'errors': errors}
     return summary, detail
 
 
 def _put_rows(table: Any, rows: Iterable[Mapping[str, Any]]) -> None:
     """Write each row (the detail first, so a listed run always has its detail)."""
     for row in rows:
-        table.put_item(Item=dict(row))
+        if isinstance(table, WorkspaceTable | DeploymentTable):
+            table.put_item(row)
+        else:
+            table.put_item(Item=dict(row))
 
 
 def record_import_run(table: Any, run: ImportRun, *, now: datetime | None = None) -> str | None:
-    """Store ``run``; its ``run_id``, or None when there is no table or the write failed (logged, never raised)."""
+    """Store ``run``; its ``run_id``, or None when there is no table or the write failed (logged, never raised).
+
+    A ``WorkspaceTable`` (shared/ws_repo.py: the S3 import ingestor's run in a workspace) records the run under
+    its workspace's partitions; a ``DeploymentTable`` (shared/ingest_tables.py: its deployment-wide run) or a
+    plain table under the deployment-wide ones, which the readers (``list_import_runs``, ``get_import_run``) and
+    the API's writers use until the import API is keyed by workspace.
+    """
     if table is None:
         return None
     if run.method not in METHODS:
         logger.warning('Import run not recorded: unknown method', extra={'method': run.method})
         return None
+    scope = table.scope if isinstance(table, WorkspaceTable) else None  # a DeploymentTable's is None too
     try:
-        summary, detail = _rows(run, now or datetime.now(UTC))
+        summary, detail = _rows(run, now or datetime.now(UTC), scope)
         _put_rows(table, (detail, summary))
     except (ClientError, BotoCoreError, TypeError, ValueError):
         # The import itself has already happened: losing its history row must not turn it into an error.
@@ -210,10 +232,6 @@ def actor_from_event(raw_event: object) -> tuple[str, str]:
 _TEXT_FIELDS: Final = ('run_id', 'method', 'source', 'source_id', 'actor', 'actor_email', 'started_at', 'finished_at', 'status')
 
 
-def _messages(value: object) -> list[str]:
-    return [m for m in value if isinstance(m, str)] if isinstance(value, list) else []
-
-
 def _texts(item: Mapping[str, Any], names: Iterable[str]) -> dict[str, str]:
     """Each named string attribute of ``item`` ('' when absent or not a string)."""
     return {name: value if isinstance(value := item.get(name), str) else '' for name in names}
@@ -230,6 +248,8 @@ def run_view(item: Mapping[str, Any], *, detail: bool = False) -> dict[str, Any]
         'truncated': item.get('truncated') is True,
         'raw_s3_key': optional['raw_s3_key'] or None,
         'radar_brand': optional['radar_brand'] or None,
+        # (7.183.00) a CSV dataset upload's unchanged rows linked to its file; null for every other run
+        'links_queued': as_count(item['links_queued']) if 'links_queued' in item else None,
     }
     if detail:
         view['warnings'] = _messages(item.get('warnings'))
@@ -252,42 +272,49 @@ def parse_limit(raw: object) -> int:
     return max(1, min(MAX_LIST_LIMIT, limit))
 
 
-def list_import_runs(table: Any, *, limit: int, cursor: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
-    """One newest-first page of run summaries and the cursor of the next (None at the end).
+def _list_page(table: Any, scope: WorkspaceScope | None, partition: str, options: dict[str, Any]) -> Any:
+    """One page of the listing: the deployment's request as it always was, or the workspace's through its view."""
+    if scope is None:
+        return table.query(KeyConditionExpression='#pk = :pk', ExpressionAttributeNames={'#pk': 'pk'},
+                           ExpressionAttributeValues={':pk': partition}, **options)
+    return query_partition(scope, table, 'pk', partition, **options)
+
+
+def list_import_runs(table: Any, *, limit: int, cursor: str | None = None,
+                     scope: WorkspaceScope | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    """One newest-first page of run summaries (``scope``'s workspace's, else the deployment's) and the cursor of the
+    next (None at the end).
 
     ``ValueError`` for a cursor that did not come from this listing.
     """
-    request: dict[str, Any] = {
-        'KeyConditionExpression': '#pk = :pk',
-        'ExpressionAttributeNames': {'#pk': 'pk'},
-        'ExpressionAttributeValues': {':pk': LIST_PK},
-        'ScanIndexForward': False,
-        'Limit': limit,
-    }
+    partition = LIST_PK if scope is None else scope.key(LIST_PK)
+    options: dict[str, Any] = {'ScanIndexForward': False, 'Limit': limit}
     if cursor:
-        request['ExclusiveStartKey'] = decode_key_cursor(cursor, _CURSOR_FIELDS, ('pk', LIST_PK))
-    response = table.query(**request)
+        options['ExclusiveStartKey'] = decode_key_cursor(cursor, TABLE_KEY_FIELDS, ('pk', partition))
+    response = _list_page(table, scope, partition, options)
     now_epoch = int(time.time())
     items = response.get('Items') if isinstance(response, Mapping) else None
     runs = [run_view(item) for item in items or [] if isinstance(item, Mapping) and _live(item, now_epoch)]
     last = response.get('LastEvaluatedKey') if isinstance(response, Mapping) else None
-    return runs, _next_cursor(last)
+    return runs, _next_cursor(last, partition)
 
 
-def _next_cursor(last_key: object) -> str | None:
+def _next_cursor(last_key: object, partition: str = LIST_PK) -> str | None:
     """The opaque cursor of a page's ``LastEvaluatedKey``; None at the end of the listing."""
     if not isinstance(last_key, Mapping) or not isinstance(last_key.get('sk'), str) or not last_key['sk']:
         return None
-    return encode_key_cursor({'pk': LIST_PK, 'sk': last_key['sk']})
+    return encode_key_cursor({'pk': partition, 'sk': last_key['sk']})
 
 
-def get_import_run(table: Any, run_id: str) -> dict[str, Any] | None:
-    """The detail view of one run, or None when there is no such (live) run."""
+def get_import_run(table: Any, run_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:
+    """The detail view of one run (``scope``'s workspace's), or None when there is no such (live) run."""
     try:
         uuid.UUID(run_id)
     except ValueError:
         return None
-    item = table.get_item(Key={'pk': f'{LIST_PK}#{run_id}', 'sk': DETAIL_SK}).get('Item')
-    if not isinstance(item, Mapping) or not _live(item, int(time.time())):
+    pk = f'{LIST_PK}#{run_id}' if scope is None else scope.key(LIST_PK, run_id)
+    item = get_scoped_item(table, {'pk': pk, 'sk': DETAIL_SK}, scope) if scope is not None else table.get_item(
+        Key={'pk': pk, 'sk': DETAIL_SK}).get('Item')
+    if not isinstance(item, Mapping) or not item or not _live(item, int(time.time())):
         return None
     return run_view(item, detail=True)

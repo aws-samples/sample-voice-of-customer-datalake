@@ -8,7 +8,6 @@ PR #429 (@aws-bryan).
 from __future__ import annotations
 
 from contextlib import ExitStack
-from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -16,7 +15,7 @@ import pytest
 from category_access_fixtures import RESTRICTED_CLAIMS, RESTRICTED_SUB
 from handler_events_fixtures import call_route
 from moto import mock_aws
-from moto_helpers import pk_sk_table
+from moto_helpers import aggregates_with_categories, dated_feedback_table
 
 from metrics_handler import lambda_handler
 from shared.api import clear_categories_cache
@@ -50,13 +49,8 @@ def get(api_gateway_event, lambda_context):
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
         clear_categories_cache()
-        feedback = pk_sk_table('multi-feedback', gsi1_index='gsi1-by-date')
-        aggregates = pk_sk_table('multi-aggregates')
-        today = datetime.now(UTC).strftime('%Y-%m-%d')
-        for n, row in enumerate(REVIEWS):
-            feedback.put_item(Item=_review(today, n, row))
-        aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
-                                  'categories': [{'name': name} for name in ('delivery', 'billing', 'app')]})
+        feedback = dated_feedback_table('multi-feedback', REVIEWS, _review)
+        aggregates = aggregates_with_categories('multi-aggregates', ['delivery', 'billing', 'app'])
         aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'sources': ['web', 'app']})
         stack.enter_context(patch('metrics_handler.feedback_table', feedback))
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))

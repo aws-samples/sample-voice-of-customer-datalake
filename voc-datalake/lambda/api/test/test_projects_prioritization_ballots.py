@@ -28,6 +28,7 @@ from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from ballots_fixtures import (
     ConditionalFakeTable,
     cancelled_transaction,
@@ -35,7 +36,10 @@ from ballots_fixtures import (
     fail_updates_of,
     throttle_row_reads,
 )
+from board_scope import deployment_board
 from botocore.exceptions import ClientError
+
+from shared import project_gate as _gate_module
 
 PARTITION = 'PRIORITIZATION'
 LEGACY_SK = 'SCORES'
@@ -3130,6 +3134,10 @@ class FakeProjectsTable:
         return {}
 
 
+#: The gate's real admin existence read, before admin_live's autouse stub replaces it (7.198.00).
+_REAL_ADMIN_LIVE_CHECK = _gate_module._require_live_for_admin
+
+
 def project_document(project_id, sk_prefix, document_id, created_at):
     return {
         'pk': f'PROJECT#{project_id}',
@@ -5582,6 +5590,15 @@ class TestOnlyAnAdminDeletesARow:
         assert status == 200
         assert aggregates.row_keys == ['ROW#row-sibling']
 
+    def test_an_admin_still_deletes_a_row_whose_project_is_gone(self, api_gateway_event, lambda_context,
+                                                                monkeypatch):
+        """With the gate's real existence read (no stub), the admin's row delete is the delete's clean-up
+        (``for_cleanup``, 7.198.00): it reads no project (the route's projects table is not patched) and deletes."""
+        monkeypatch.setattr(_gate_module, '_require_live_for_admin', _REAL_ADMIN_LIVE_CHECK)
+        aggregates = self._balloted_row(api_gateway_event, lambda_context)
+        answer = _delete_row(aggregates, api_gateway_event, lambda_context, 'row-1', groups='admins')
+        assert (answer[0], aggregates.row_keys, aggregates.ballot_keys) == (200, [], [])
+
     def test_the_gate_is_the_shared_helper_rather_than_a_local_group_check(
         self, api_gateway_event, lambda_context
     ):
@@ -6211,3 +6228,7 @@ class TestARowWithMoreBallotsThanOneWriteCanRemoveIsRefused:
         from projects_handler import MAX_ROW_BALLOTS_PER_DELETE
 
         assert MAX_ROW_BALLOTS_PER_DELETE + 2 <= 100
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

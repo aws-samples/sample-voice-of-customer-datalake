@@ -191,6 +191,22 @@ class TestHandOverAndCancel:
         assert invoke_mock.call_args.args[1]['throttle_restarts'] == 1
         assert _job(tables, job['sk'])['scanned'] == 0
 
+    def test_a_refusal_by_the_model_check_stops_the_job_with_its_words(
+        self, tables, start_job, worker_context, invoke_mock, converse_mock,
+    ):
+        # (the model check passes no model of enrichment's walk: every review is refused alike, so the job stops at
+        # the first with the check's words, its reviews left as they were, nothing counted failed; refused before any
+        # review was done it has no place to resume from, so it ends 'failed', never a partial job that cannot resume)
+        from shared.model_pick import NO_MODEL, NoModelAvailable
+        tables['feedback'].put_item(Item=feedback_item('a'))
+        tables['feedback'].put_item(Item=feedback_item('b'))
+        job = start_job()
+        converse_mock.side_effect = NoModelAvailable()
+        result = run_job({'job_id': job['sk']}, worker_context)
+        view = _job(tables, job['sk'])
+        assert (result['status'], view['status'], view.get('error'), view.get('failed', 0), view.get('resumable'),
+                invoke_mock.call_count, converse_mock.call_count) == ('failed', 'failed', NO_MODEL, 0, False, 0, 1)
+
     def test_an_unexpected_job_failure_is_logged_by_type_only(self, tables, start_job, worker_context):
         # A model or NLP refusal can echo review text in its message; the job log
         # must carry the type, never the message or a traceback.

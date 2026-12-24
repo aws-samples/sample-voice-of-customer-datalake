@@ -4,7 +4,7 @@
 (frontend/src/pages/FeedbackForms/model/logicOps.ts) and what the dev mock refuses by (frontend/mock-forms-v2.js);
 `OPS_BY_TYPE` in `shared/forms_v2.py` is what a save is refused by. `schemas/` is not bundled into the Lambdas, so
 the two are copies: an op the server stops taking (or a type it adds) changed on one side alone would let the
-builder write a rule the server refuses, as the templates' consent rule `equals false` was (a 400 on
+builder write a rule the server refuses, as the templates' consent rule `equals false` was in 7.58.00 (a 400 on
 "Use this template", found on a real deployment because the mock took it).
 """
 import json

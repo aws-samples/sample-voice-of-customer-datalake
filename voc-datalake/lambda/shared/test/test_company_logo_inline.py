@@ -137,4 +137,3 @@ def test_many_placeholders_after_an_unclosed_img_are_handled_in_one_pass():
     assert time.perf_counter() - started < 1.0
     assert out.uses == 0
     assert '__COMPANY_LOGO__' not in out.document
-

@@ -13,20 +13,30 @@ from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
 
 from shared.aws import get_bedrock_client
+from shared.custom_models import JSON_INSTRUCTION, custom_model
 from shared.logging import logger, metrics
 from shared.model_config import (
+    CHARS_PER_TOKEN,
     DEFAULT_SURFACE,
     SERVICE_TIERS,
     apply_model_profile,
+    context_window_tokens,
+    count_overruled,
+    data_path_chain,
     fallback_chain,
     get_active_model_id,
     invocation_model_id,
+    max_output_tokens,
+    model_for_documents,
     omits_temperature,
+    requested_model_id,
+    resolved_model_id,
     supports_flex,
     surface_service_tier,
-    uses_adaptive_thinking,
+    takes_thinking_budget,
 )
-from shared.model_fallback import run_with_fallback
+from shared.model_fallback import error_code as bedrock_error_code
+from shared.model_fallback import is_model_unavailable, run_with_fallback
 from shared.model_profile import active_profile
 
 # Retry configuration
@@ -150,6 +160,18 @@ class ConverseResult:
         return self.requested_model_id is not None and self.model_id != self.requested_model_id
 
 
+def answering_model(result: ConverseResult | None, surface: str) -> str:
+    """The model that answered ``result`` (after a capacity fallback, the fallback), else ``surface``'s model.
+
+    For provenance stamps. The picker is consulted only when the result carries no model (a stand-in
+    that reports none; converse_detailed always sets it): re-resolving it after the call is wrong, since
+    it caches per container and could name a model an admin switched to after the call was answered.
+    """
+    if result is not None and result.model_id:
+        return result.model_id
+    return get_active_model_id(surface)
+
+
 @dataclass
 class _TierState:
     """Mutable tier bookkeeping shared by every Bedrock call of one converse().
@@ -195,7 +217,7 @@ class _TierState:
             logger.warning(f"[BEDROCK] Could not emit {FLEX_FALLBACK_METRIC}: {metric_error}")
 
 
-def _is_tier_refusal(error: ClientError, tier_state: _TierState) -> bool:
+def _is_tier_refusal(error: ClientError, tier_state: '_TierState') -> bool:
     """True when Bedrock rejected the request BECAUSE of the Flex tier.
 
     Only a ValidationException that names the service tier qualifies; any other
@@ -226,8 +248,11 @@ def _wire_tier(requested_tier: str | None, model_id: str) -> str | None:
     for the same 'default' answer. Such a model is sent 'default' up front —
     the tier the refusal fallback would have landed on — which is a planned
     choice, not a fallback: no FlexFallback metric, ``flex_fallback`` stays
-    False, and ``requested_tier`` still records that Flex was asked for.
+    False, and ``requested_tier`` still records that Flex was asked for. A custom
+    model (shared/custom_models.py) is sent no tier at all: its tiers are not known.
     """
+    if custom_model(model_id) is not None:
+        return None
     if requested_tier != 'flex' or supports_flex(model_id):
         return requested_tier
     logger.info(f"[BEDROCK] Model {model_id} does not support the Flex service tier; sending 'default'")
@@ -303,10 +328,13 @@ def build_blocks_request(
 
     The shaping every request shares: the scoped invocation id, ``temperature``
     only where the model accepts it, no ``system`` block without a system prompt.
-    ``_build_request`` adds the thinking budget for a text turn on top; nothing
-    here adds a thinking budget or a service tier.
+    A custom model (shared/custom_models.py) also gets ``maxTokens`` at most its
+    ``maxOutputTokens`` and, when it returns JSON, the JSON instruction after the
+    system prompt. ``_build_request`` adds the thinking budget for a text turn on
+    top; nothing here adds a thinking budget or a service tier.
     """
-    inference_config: dict[str, float] = {'maxTokens': max_tokens}
+    cap = max_output_tokens(model_id)
+    inference_config: dict[str, float] = {'maxTokens': max_tokens if cap is None else min(max_tokens, cap)}
     if temperature is not None and not omits_temperature(model_id):
         inference_config['temperature'] = temperature
     kwargs: dict[str, Any] = {
@@ -314,8 +342,12 @@ def build_blocks_request(
         'messages': list(messages),
         'inferenceConfig': inference_config,
     }
-    if system_prompt:
-        kwargs['system'] = [{'text': system_prompt}]
+    custom = custom_model(model_id)
+    system = system_prompt
+    if custom is not None and custom.json:
+        system = f'{system_prompt}\n\n{JSON_INSTRUCTION}' if system_prompt else JSON_INSTRUCTION
+    if system:
+        kwargs['system'] = [{'text': system}]
     return kwargs
 
 
@@ -336,7 +368,7 @@ def _build_request(
     # constrains `temperature` (see below). Models with always-on adaptive
     # thinking (Sonnet 5, Opus 4.7+) reject an explicit budget, so the field is
     # skipped for them — their thinking runs automatically.
-    explicit_thinking = thinking_budget > 0 and not uses_adaptive_thinking(model_id)
+    explicit_thinking = thinking_budget > 0 and takes_thinking_budget(model_id)
 
     # `temperature` is dropped in three cases:
     #   - the caller passed None explicitly;
@@ -397,9 +429,22 @@ def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) ->
     return kwargs
 
 
-def _resolved_model(model_id: str | None, surface: str) -> str:
-    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both."""
-    return apply_model_profile(model_id) if model_id else get_active_model_id(surface)
+def _resolved_model(model_id: str | None, surface: str, *, call: bool = False) -> str:
+    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both. ``call``:
+    the resolution is a call's that no ``fallback_chain`` of its own counts (``get_active_model_id``)."""
+    if model_id:
+        return apply_model_profile(model_id)
+    return get_active_model_id(surface, call=True) if call else get_active_model_id(surface)
+
+
+#: The content block types a model reads only when it reads documents (a custom model's ``documents`` flag).
+_MEDIA_BLOCKS = ('document', 'image')
+
+
+def _reads_pages(content: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether a document block asks for ``citations``: its PDF is read with its pages' images (a scanned PDF's
+    transcription), which a custom model cannot do (``model_for_documents``)."""
+    return any(isinstance(block.get('document'), Mapping) and block['document'].get('citations') for block in content)
 
 
 def converse_blocks(
@@ -413,6 +458,7 @@ def converse_blocks(
     model_id: str | None = None,
     max_retries: int = DEFAULT_MAX_RETRIES,
     call_label: str = 'the Bedrock call',
+    never_refused: bool = False,
 ) -> dict[str, Any]:
     """ONE Converse call whose user turn is ``content`` (image, document or text blocks).
 
@@ -423,16 +469,44 @@ def converse_blocks(
     fallback model: the caller gets Bedrock's raw response and reads its own blocks
     (text).
     ``client`` is the caller's Bedrock runtime client (each caller keeps its own seam).
+    ``never_refused``: ingestion's call (email intake's attachment summaries), walked in the data path's order
+    (``run_on_data_path``: never refused by the check, only re-ordered and counted), one request a model.
     """
     messages = [{'role': 'user', 'content': list(content)}]
-    kwargs = build_blocks_request(
-        _resolved_model(model_id, surface), messages=messages, system_prompt=system_prompt,
-        max_tokens=max_tokens,
-    )
-    return bedrock_call_with_retry(
-        lambda: client.converse(**kwargs),
-        max_retries=max_retries, step_name=step_name, call_label=call_label,
-    )
+
+    def send(model: str) -> dict[str, Any]:
+        if any(kind in block for block in content for kind in _MEDIA_BLOCKS):
+            model = model_for_documents(model, surface, visual=_reads_pages(content))
+        kwargs = build_blocks_request(model, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens)
+        return bedrock_call_with_retry(
+            lambda: client.converse(**kwargs),
+            max_retries=max_retries, step_name=step_name, call_label=call_label,
+        )
+
+    if never_refused:
+        return run_on_data_path(surface, send, primary=model_id)[1]
+    # (no fallback_chain counts this call: a fall the model check forces is counted by the resolution, call=True)
+    return send(_resolved_model(model_id, surface, call=True))
+
+
+def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *, primary: str | None = None,
+                             unavailable: Callable[[BaseException], bool] = is_model_unavailable,
+                             reason: Callable[[BaseException], str] = bedrock_error_code) -> tuple[str, Result]:
+    """``attempt(model)`` walked in the data path's order: the data path is never refused by the check, only
+    re-ordered and counted (shared/model_config.py ``data_path_chain``: the models the check passes, in its order, then
+    every other model of the capacity chain; a refusal or a fall counted there, once). The models the check fails are
+    the walk's tail (shared/model_fallback.py ``run_with_fallback``); one of them serving counts
+    ``ModelCheckOverruled``, so one call can record both a fall and an overrule. ``primary``: the model asked for (the
+    caller's, a model profile applied), else the surface's resolved one. ``unavailable`` and ``reason``: the walk's
+    classifiers (shared/model_fallback.py ``run_with_fallback``: Bedrock's ClientErrors by default), for a caller whose
+    model errors are not Bedrock's (the web search read's). Returns (the model that served, its result)."""
+    asked = apply_model_profile(primary) if primary else resolved_model_id(surface)
+    chain, passing = data_path_chain(asked, surface)
+    served, result = run_with_fallback(chain, surface, attempt, tail=tuple(m for m in chain if m not in passing),
+                                       unavailable=unavailable, reason=reason)
+    if served not in passing:  # (a model the check fails served: its verdict is wrong)
+        count_overruled(surface, served)
+    return served, result
 
 
 @dataclass
@@ -486,7 +560,8 @@ def _retry_with_raised_budget(
         return None
     current_max = kwargs['inferenceConfig']['maxTokens']
     raised = _raised_empty_budget(current_max)
-    if raised is None:
+    cap = max_output_tokens(model_id)
+    if raised is None or (cap is not None and raised > cap):
         logger.warning(
             f"[BEDROCK] Step '{step_name}' produced no visible text at "
             f"maxTokens={current_max}, which is already at/above the raise "
@@ -538,8 +613,10 @@ def _retry_with_raised_budget(
 
 
 class ConverseOptions(TypedDict, total=False):
-    """Every keyword option of :func:`converse_detailed` (its signature holds the defaults), so
-    :func:`converse` takes exactly the same options, fully typed, without restating them."""
+    """Every keyword option of :func:`converse_detailed` (its signature holds the defaults) but
+    ``never_refused``, so :func:`converse` takes the same options, fully typed, without restating
+    them. ``never_refused`` stays a keyword :func:`converse` names and hands on itself, so the
+    model check's gate sees every way onto the data path (shared/test/test_model_check_data_path_callers.py)."""
 
     system_prompt: str
     max_tokens: int
@@ -555,13 +632,13 @@ class ConverseOptions(TypedDict, total=False):
     service_tier: str | None
 
 
-def converse(prompt: str, **options: Unpack[ConverseOptions]) -> str:
+def converse(prompt: str, *, never_refused: bool = False, **options: Unpack[ConverseOptions]) -> str:
     """Text completion — the text of :func:`converse_detailed` (same arguments).
 
     Use ``converse_detailed`` when the caller must record which Bedrock service
     tier actually served the request (e.g. the memory extractor on Flex).
     """
-    return converse_detailed(prompt=prompt, **options).text
+    return converse_detailed(prompt=prompt, never_refused=never_refused, **options).text
 
 
 def converse_detailed(
@@ -578,6 +655,8 @@ def converse_detailed(
     max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
+    *,
+    never_refused: bool = False,
 ) -> ConverseResult:
     """
     Simple text completion using Bedrock Converse API with retry support.
@@ -595,7 +674,10 @@ def converse_detailed(
         surface: AI surface whose configured model to use when ``model_id`` is
             None (e.g. "chat", "documents", "prototype", "enrichment",
             "utility"). See shared.model_config for the resolution order and
-            defaults. Ignored when ``model_id`` is passed explicitly.
+            defaults. With an explicit ``model_id`` it still names the walk
+            (the model check's home line and allowed set) and the model asked
+            for (``requested_model_id``): pass the surface the model was
+            resolved for.
         max_retries: Maximum retry attempts for throttling (default: 5)
         raise_on_throttle: If True, raise BedrockThrottlingError after max retries
         step_name: Name of the current step for logging
@@ -618,12 +700,18 @@ def converse_detailed(
             is re-sent ONCE on 'default' (one WARNING log, no ERROR), a
             ``FlexFallback`` metric (dimension Surface) is emitted, and the
             result says so.
+        never_refused: the data path's walk (``run_on_data_path``): the check orders it and never cuts it, the
+            models it passes first, then the rest of the capacity chain, so Bedrock is the judge; a refusal (none
+            passes) or a fall is counted once, by the ordering walk, and a call a model the check fails serves is
+            counted ``ModelCheckOverruled``: one call can record both a fall and an overrule. Keyword only; only
+            ingestion passes it (pinned: shared/test/test_model_check_data_path_callers.py).
 
     Returns:
         ConverseResult — the text (concatenated across any continuations) plus
         the requested/resolved tier, whether Flex fell back, the model that
         actually answered (``model_id``) and the one that was asked for
-        (``requested_model_id``; they differ after a capacity fallback).
+        (``requested_model_id``; they differ after a capacity fallback, or when the model check moved the surface's
+        model).
 
     Model fallback: when the requested model cannot serve right now (granted
     but throttled to zero after the retry budget, unavailable, not enabled —
@@ -635,8 +723,14 @@ def converse_detailed(
         BedrockThrottlingError: If throttled after max retries on every model
             of the chain and raise_on_throttle=True (the first model's error)
         ClientError: For non-retryable AWS errors
+        NoModelAvailable: When the model check passes none of the chain's models
+            (shared/model_pick.py, a 503; raised before any model call)
     """
     primary = _resolved_model(model_id, surface)
+    # The model asked for, explicit or resolved: the surface's resolved one when the model check moved it to
+    # ``primary`` (so ``model_fallback`` says so), and the walk from it the one the AI models page shows. (It reads the
+    # settings' cache again: at the cache's turn the two reads may see different rows, and the walk follows the second.)
+    requested = requested_model_id(surface, primary)
     requested_tier = _validated_tier(service_tier, surface)
     start_time = time.time()
 
@@ -651,8 +745,11 @@ def converse_detailed(
             requested_tier=requested_tier, start_time=start_time,
         )
 
-    _, result = run_with_fallback(fallback_chain(primary, surface), surface, attempt)
-    result.requested_model_id = primary
+    if never_refused:
+        _, result = run_on_data_path(surface, attempt, primary=requested)
+    else:
+        _, result = run_with_fallback(fallback_chain(requested, surface), surface, attempt)
+    result.requested_model_id = requested
     return result
 
 
@@ -732,6 +829,15 @@ def _converse_on_model(
                 empty_budget_raises += 1
                 kwargs, result, stop_reason = retried
                 continue
+            # (7.66.00) The model's window (a custom model's is its registry's contextWindow): the prompt, the answer
+            # so far and the next turn's maxTokens must fit, else the answer so far is kept, truncated, rather than sent
+            # past the window (a 400 that loses it all).
+            sent_chars = len(system_prompt) + len(prompt) + len(result) + len(_CONTINUE_PROMPT)
+            next_turn = int(kwargs['inferenceConfig']['maxTokens'])
+            if sent_chars // CHARS_PER_TOKEN + next_turn > context_window_tokens(used_model):
+                logger.warning(f"[BEDROCK] Step '{step_name}' stops continuing: the next turn would not fit "
+                               f"{used_model}'s context window ({len(result)} chars kept, truncated)")
+                break
             continuations += 1
             # INFO, not WARNING: continuing is the designed path for long chain steps (per-call
             # ceilings stay modest so each call is fast; see DEFAULT_MAX_CONTINUATIONS). Still

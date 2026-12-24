@@ -7,6 +7,15 @@ Storage (aggregates table):
     SETTINGS#design_system   / config   tokens + guidelines + logo_url — admins edit, everyone reads
     SETTINGS#design_system   / REF#{id} one design reference (screenshot | html | figma | github | website)
 
+A workspace's own rows (docs/multi-workspace.md, "Per-workspace configuration"): ``WS#{ws}#SETTINGS#company_context``
+and ``WS#{ws}#USERCTX#{sub}`` (``company_context_key``, ``my_context_key``), and its design system,
+``WS#{ws}#SETTINGS#design_system`` / ``config`` and ``REF#{id}`` (``design_system_key``, ``reference_key``). The
+settings routes reach them through the projects seam (api/settings_handler.py ``_context_scope``), so they flip with
+projects: until then every route passes ``workspace=None``. The keys, reads and writes take the workspace
+keyword-only with no default since S1c-b (the store guard), so the deployment's calls say ``workspace=None``. Every
+read and write of a workspace's row goes through its view of the table (shared/ingest_tables.py ``table_view``), so
+a key outside it is refused before DynamoDB.
+
 References are sibling ROWS rather than a list on the config item so the async
 Figma/GitHub refresh can update one reference without a read-modify-write
 racing an admin saving tokens. A design-system read is therefore one Query on
@@ -26,9 +35,9 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
-from typing import Any
+from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 
@@ -41,11 +50,16 @@ from shared.css_values import (  # re-exported: the token editor's ONE rule set
 from shared.design_components import components_text, validate_components
 from shared.dynamo_paging import query_all
 from shared.exceptions import ValidationError
+from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.prompt_safety import data_block, injection_findings
 from shared.request_body import validated_text
 from shared.scope_names import HiddenNames, scoped_company_context, scoped_design_system
+from shared.scoped_keys import scoped_pk
 from shared.timestamps import ISO_DAY_RE
+from shared.workspace_config import config_key, get_config_item, get_scoped_item, put_config_item
+from shared.workspace_settings import settings_key
+from shared.ws_repo import WorkspaceScope, user_context_owners_pk
 
 COMPANY_CONTEXT_PK = 'SETTINGS#company_context'
 DESIGN_SYSTEM_PK = 'SETTINGS#design_system'
@@ -55,6 +69,38 @@ REFERENCE_SK_PREFIX = 'REF#'
 
 def user_context_pk(sub: str) -> str:
     return f'USERCTX#{sub}'
+
+
+def company_context_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The company context's row: the deployment's, or the workspace's (``WS#{ws}#SETTINGS#company_context``,
+    shared/workspace_settings.py as for every workspace kind of settings)."""
+    if workspace is None:
+        return {'pk': COMPANY_CONTEXT_PK, 'sk': CONFIG_SK}
+    return settings_key(workspace.ws, 'company_context')
+
+
+def my_context_key(sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """A person's own objectives' row: ``USERCTX#{sub}``, or theirs inside the workspace (``WS#{ws}#USERCTX#{sub}``).
+    Only the ``config`` row moves: onboarding and briefing preferences keep the deployment's ``USERCTX#{sub}``."""
+    return {'pk': scoped_pk(workspace, user_context_pk(sub)), 'sk': CONFIG_SK}
+
+
+#: The design system's kind of workspace settings (``WS#{ws}#SETTINGS#design_system``, shared/workspace_settings.py).
+DESIGN_SYSTEM_KIND = 'design_system'
+
+
+_DESIGN_SYSTEM_DEPLOYMENT_KEY: Final = {'pk': DESIGN_SYSTEM_PK, 'sk': CONFIG_SK}
+
+
+def design_system_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The design system's ``config`` row: the deployment's ``SETTINGS#design_system``, or the workspace's
+    (``WS#{ws}#SETTINGS#design_system``, shared/workspace_config.py ``config_key``)."""
+    return config_key(DESIGN_SYSTEM_KIND, _DESIGN_SYSTEM_DEPLOYMENT_KEY, workspace)
+
+
+def reference_key(ref_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """One design reference's row, ``REF#{id}`` in the design system's partition (the workspace's when given)."""
+    return {'pk': design_system_key(workspace=workspace)['pk'], 'sk': f'{REFERENCE_SK_PREFIX}{ref_id}'}
 
 
 # ── Limits ───────────────────────────────────────────────────────────────────
@@ -331,19 +377,14 @@ def validate_reference_request(body: dict) -> dict:
 
 # ── Reads ────────────────────────────────────────────────────────────────────
 
-def _get(table: Any, pk: str, sk: str = CONFIG_SK) -> dict:
-    item = table.get_item(Key={'pk': pk, 'sk': sk}).get('Item')
-    return item if isinstance(item, dict) else {}
-
-
 def dict_entries(value: object) -> list:
     """The dict members of a stored list (anything else, or a non-list, is dropped)."""
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
-def get_company_context(table: Any) -> dict:
-    """Public view ``{vision, objectives, updated_at, updated_by_username}``."""
-    item = _get(table, COMPANY_CONTEXT_PK)
+def get_company_context(table: Any, *, workspace: WorkspaceScope | None) -> dict:
+    """Public view ``{vision, objectives, updated_at, updated_by_username}`` (the workspace's when given)."""
+    item = get_scoped_item(table, company_context_key(workspace=workspace), workspace)
     return {
         'vision': item.get('vision') if isinstance(item.get('vision'), str) else '',
         'objectives': dict_entries(item.get('objectives')),
@@ -352,10 +393,28 @@ def get_company_context(table: Any) -> dict:
     }
 
 
-def get_my_context(table: Any, sub: str) -> dict:
-    """One user's ``{objectives, updated_at}`` (the row is keyed by their sub)."""
-    item = _get(table, user_context_pk(sub))
+def get_my_context(table: Any, sub: str, *, workspace: WorkspaceScope | None) -> dict:
+    """One user's ``{objectives, updated_at}`` (the row is keyed by their sub; inside the workspace when given)."""
+    item = get_scoped_item(table, my_context_key(sub, workspace=workspace), workspace)
     return {'objectives': dict_entries(item.get('objectives')), 'updated_at': item.get('updated_at')}
+
+
+def put_company_context(table: Any, clean: Mapping[str, Any], *, updated_at: str, updated_by_username: str | None,
+                        workspace: WorkspaceScope | None) -> None:
+    """Replace the company context (``clean``: ``validate_company_context``'s), the workspace's when given."""
+    table_view(workspace, table).put_item({**company_context_key(workspace=workspace), **clean,
+                                            'updated_at': updated_at, 'updated_by_username': updated_by_username})
+
+
+def put_my_context(table: Any, sub: str, clean: Mapping[str, Any], *, updated_at: str,
+                   workspace: WorkspaceScope | None) -> None:
+    """Replace a person's own objectives (``clean``: ``validate_my_context``'s), inside the workspace when given.
+    In a workspace the person's row in its list of objectives owners goes first (shared/ws_repo.py
+    ``user_context_owners_pk``), so no objectives row exists that the workspace's hard delete cannot find."""
+    view = table_view(workspace, table)
+    if workspace is not None:
+        view.put_item({'pk': user_context_owners_pk(workspace), 'sk': sub})
+    view.put_item({**my_context_key(sub, workspace=workspace), **clean, 'updated_at': updated_at})
 
 
 def reference_view(item: dict) -> dict:
@@ -376,29 +435,51 @@ def reference_view(item: dict) -> dict:
     return view
 
 
-def list_references(table: Any, *, include_archived: bool = False) -> list[dict]:
-    """Every reference row, oldest first (ids are random, so sort on created_at)."""
-    params: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(DESIGN_SYSTEM_PK) & Key('sk').begins_with(REFERENCE_SK_PREFIX),
-    }
-    items = query_all(table, params)
+def _reference_rows(table: Any, workspace: WorkspaceScope | None) -> list[dict]:
+    """Every ``REF#`` row of the design system's partition (the workspace's, through its view of the table)."""
+    if workspace is None:
+        return query_all(table, {
+            'KeyConditionExpression': Key('pk').eq(DESIGN_SYSTEM_PK) & Key('sk').begins_with(REFERENCE_SK_PREFIX),
+        })
+    return list(table_view(workspace, table).iter_query(
+        'pk', design_system_key(workspace=workspace)['pk'], sort_condition='begins_with(#sk, :ref)',
+        ExpressionAttributeNames={'#sk': 'sk'}, ExpressionAttributeValues={':ref': REFERENCE_SK_PREFIX}))
+
+
+def list_references(table: Any, *, include_archived: bool = False, workspace: WorkspaceScope | None) -> list[dict]:
+    """Every reference row of the design system (the workspace's when given), oldest first (ids are random, so sort
+    on created_at)."""
+    items = _reference_rows(table, workspace)
     if not include_archived:
         items = [i for i in items if i.get('status') != 'archived']
     items.sort(key=lambda i: str(i.get('created_at') or ''))
     return [reference_view(i) for i in items]
 
 
-def get_reference(table: Any, ref_id: object) -> dict | None:
-    """The stored reference, or None — ``ref_id`` may come straight off a request path."""
+def get_reference(table: Any, ref_id: object, *, workspace: WorkspaceScope | None) -> dict | None:
+    """The stored reference of the design system (the workspace's when given), or None — ``ref_id`` may come
+    straight off a request path, and another scope's id is None, as one that exists nowhere."""
     if not isinstance(ref_id, str) or not _ID_RE.fullmatch(ref_id):
         return None
-    item = _get(table, DESIGN_SYSTEM_PK, f'{REFERENCE_SK_PREFIX}{ref_id}')
-    return item or None
+    return get_scoped_item(table, reference_key(ref_id, workspace=workspace), workspace) or None
 
 
-def get_design_system(table: Any, *, include_archived: bool = False) -> dict:
-    """Public view without ``integrations`` (the handler adds those from the secret)."""
-    item = _get(table, DESIGN_SYSTEM_PK)
+def get_design_system_row(table: Any, *, workspace: WorkspaceScope | None) -> dict:
+    """The design system's stored ``config`` row (the workspace's when given), ``{}`` when none was saved; an
+    eventually consistent read, as before."""
+    return get_config_item(table, DESIGN_SYSTEM_KIND, _DESIGN_SYSTEM_DEPLOYMENT_KEY, workspace, consistent=False)
+
+
+def put_design_system(table: Any, fields: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """Replace the design system's ``config`` row with ``fields`` (the workspace's when given, through its view;
+    ``fields`` naming the key is a ValueError)."""
+    put_config_item(table, DESIGN_SYSTEM_KIND, _DESIGN_SYSTEM_DEPLOYMENT_KEY, workspace, fields)
+
+
+def get_design_system(table: Any, *, include_archived: bool = False, workspace: WorkspaceScope | None) -> dict:
+    """Public view without ``integrations`` (the handler adds those from the secret): the workspace's own when given
+    (a workspace that saved none has none; the deployment's is never its default)."""
+    item = get_design_system_row(table, workspace=workspace)
     raw_tokens = item.get('tokens')
     tokens = raw_tokens if isinstance(raw_tokens, dict) else {}
     view: dict[str, Any] = {
@@ -409,7 +490,7 @@ def get_design_system(table: Any, *, include_archived: bool = False) -> dict:
         },
         'guidelines': item.get('guidelines') if isinstance(item.get('guidelines'), str) else '',
         'components': dict_entries(item.get('components')),
-        'references': list_references(table, include_archived=include_archived),
+        'references': list_references(table, include_archived=include_archived, workspace=workspace),
         'updated_at': item.get('updated_at'),
     }
     if item.get('logo_url'):
@@ -508,36 +589,41 @@ def design_system_text(design: dict) -> str:
     return '\n\n'.join(p for p in parts if p)[:DESIGN_BLOCK_CAP]
 
 
-def company_context_block(table: Any, sub: str | None = None, hidden: HiddenNames | None = None) -> str:
+def company_context_block(table: Any, sub: str | None = None, hidden: HiddenNames | None = None, *,
+                          workspace: WorkspaceScope | None) -> str:
     """``<company_context>`` DATA block (company vision/objectives + the user's own) or ''.
 
     ``hidden``: the category names the reader may not see — vision paragraphs and
     company objectives naming one are left out (``shared.scope_names``).
+    ``workspace``: whose rows are read (None: the deployment's): a workspace's company context and a person's own
+    objectives in it, never the deployment's (3h-S8; a workspace with none gets ''). Required, as the feedback
+    window's is: a caller that names no scope fails rather than reading the deployment's into a workspace's prompt.
     Never raises: a missing table or a failed read costs the prompt this block,
     never the generation.
     """
     if table is None:
         return ''
     try:
-        company = scoped_company_context(get_company_context(table), hidden)
-        personal = get_my_context(table, sub) if sub else None
+        company = scoped_company_context(get_company_context(table, workspace=workspace), hidden)
+        personal = get_my_context(table, sub, workspace=workspace) if sub else None
     except Exception as e:  # noqa: BLE001 - optional prompt context must never fail a generation
         logger.warning(f'Company context unavailable for prompt: {type(e).__name__}')
         return ''
     return data_block('company_context', company_context_text(company, personal))
 
 
-def design_system_block(table: Any, hidden: HiddenNames | None = None) -> str:
+def design_system_block(table: Any, hidden: HiddenNames | None = None, *, workspace: WorkspaceScope | None) -> str:
     """``<design_system>`` DATA block (tokens + guidelines + ready reference summaries) or ''.
 
     ``hidden``: the category names the reader may not see — guideline paragraphs, token
     entries and references naming one are left out (``shared.scope_names``), the same rule
     ``company_context_block`` applies to the vision and objectives.
+    ``workspace``: whose design system is read (None: the deployment's), never another scope's in its place.
     """
     if table is None:
         return ''
     try:
-        design = scoped_design_system(get_design_system(table), hidden)
+        design = scoped_design_system(get_design_system(table, workspace=workspace), hidden)
     except Exception as e:  # noqa: BLE001 - optional prompt context must never fail a generation
         logger.warning(f'Design system unavailable for prompt: {type(e).__name__}')
         return ''
