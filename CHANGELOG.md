@@ -185,6 +185,12 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   (`AgentsApiEngineeringPolicy`, `AgentsApiKiroKeyWrites`, `DenyKiroListingWritesPolicy`, `WorkspacesApiJobsPolicy`),
   which keeps VocApiStack under its resource and policy-size limits.
 - **Docs:** every doc was checked against the code and corrected, and the duplication gate stays at zero clones.
+- **The quality gate on CI** ([CONTRIBUTING.md → Quality gates](CONTRIBUTING.md)): pytest runs in two jobs at once
+  (`validate (py1)`, `validate (py2)`), and `validate (pycov)` combines their coverage and runs the same per-file
+  coverage gate on it; a local `bash scripts/validate.sh` still runs pytest as one step. The test suites share what
+  they used to rebuild per test or per file (seeded test worlds, CDK synths, parsed source trees, one botocore data
+  loader), with the same tests and assertions. The dev-mock e2e run (`scripts/mock-e2e.sh`) takes three shards by
+  default, about 6 GB of memory; `MOCK_E2E_SHARDS=1` runs one (about 2.5 GB).
 
 ### Deprecated
 
