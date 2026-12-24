@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from shared.test.source_trees import SourceTrees
+from shared.test.source_trees import FileScan, SourceTrees
 
 
 def _names(tree: ast.Module) -> list[str]:
@@ -73,3 +73,20 @@ def test_a_derived_value_is_computed_once_per_tree_and_again_after_an_edit(modul
     trees.clear()
     assert derived(module) == ['a', 'b']
     assert len(computed) == 3
+
+
+def test_a_file_scan_computes_once_per_version_of_the_file(module):
+    computed: list[str] = []
+
+    def names(path, tree: ast.Module) -> list[str]:
+        computed.append(path.name)
+        return _names(tree)
+
+    scan = FileScan(names)
+    assert scan(module) == ['a']
+    assert scan(module) == ['a']
+    assert computed == ['module.py']
+    module.write_text('def b(): ...\n', encoding='utf-8')
+    os.utime(module, ns=(0, module.stat().st_mtime_ns + 1_000_000))
+    assert scan(module) == ['b']
+    assert computed == ['module.py', 'module.py']

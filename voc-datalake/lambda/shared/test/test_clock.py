@@ -7,10 +7,12 @@ import ast
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Final
 from unittest.mock import patch
 
 from shared.test import clock
 from shared.test.clock import held_now, today_utc
+from shared.test.source_trees import FileScan
 
 ROOTS = [Path(__file__).resolve().parents[2], Path(__file__).resolve().parents[3] / 'plugins']
 DATE_SEED_NAME_HINTS = ('TODAY', 'RECENT', 'YESTERDAY', 'DATE')
@@ -23,8 +25,7 @@ def _reads_the_clock(node: ast.AST) -> bool:
     )
 
 
-def _module_level_date_seeds(path: Path) -> list[str]:
-    tree = ast.parse(path.read_text())
+def _date_seeds_in(path: Path, tree: ast.Module) -> list[str]:
     found = []
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and _reads_the_clock(stmt.value):
@@ -109,14 +110,14 @@ def _tests_and_helpers(tree: ast.Module) -> list[ast.FunctionDef | ast.AsyncFunc
     return found
 
 
-def _wall_clock_windows(path: Path) -> list[str]:
+def _windows_in(path: Path, tree: ast.Module) -> list[str]:
     """(7.613.00, the flaky-test item) Each assert in a test (or helper) that reads the clock and orders an elapsed
     time, a difference, against a bound: the call under test must finish inside the window, which a starved worker
     does not (agents' start_run, 9.4 s of a 5 s window at load 212). Either side of the window can fail, by which
     reads come before the call. Hold the clock (``held_now``) and assert the stamp is the instant. A bracket of reads
     before and after the call (``before + d <= stamp <= after + d``) orders no difference, and is left alone."""
     found = []
-    for function in _tests_and_helpers(ast.parse(path.read_text())):
+    for function in _tests_and_helpers(tree):
         if _reads_a_clock_in_a_test(function):
             found += [f'{path.name}:{sub.lineno} {function.name}' for sub in ast.walk(function)
                       if isinstance(sub, ast.Assert) and isinstance(sub.test, ast.Compare)
@@ -166,16 +167,33 @@ def _reads_a_clock_outside_a_lambda(node: ast.AST) -> bool:
     return _is_a_clock_read(node) or any(map(_reads_a_clock_outside_a_lambda, ast.iter_child_nodes(node)))
 
 
-def _collection_time_clock_reads(path: Path) -> list[str]:
+def _parametrize_reads_in(path: Path, tree: ast.Module) -> list[str]:
     """(7.613.00, the flaky-test item) Each test whose ``parametrize`` arguments read a clock at collection: a full
     run reaches the test an hour or more later, so a time taken then is stale (the OAuth clock cases' ``iat``,
     00f44d936)."""
     found = []
-    for function in _tests_and_helpers(ast.parse(path.read_text())):
+    for function in _tests_and_helpers(tree):
         found += [f'{path.name}:{decorator.lineno} {function.name}' for decorator in function.decorator_list
                   if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
                   and decorator.func.attr == 'parametrize' and _reads_a_clock_outside_a_lambda(decorator)]
     return found
+
+
+#: The three scans of each test module from one parse of it (about 2,000 modules: 3 parses each before).
+_SCAN: Final = FileScan(lambda path, tree: (_date_seeds_in(path, tree), _windows_in(path, tree),
+                                            _parametrize_reads_in(path, tree)))
+
+
+def _module_level_date_seeds(path: Path) -> list[str]:
+    return _SCAN(path)[0]
+
+
+def _wall_clock_windows(path: Path) -> list[str]:
+    return _SCAN(path)[1]
+
+
+def _collection_time_clock_reads(path: Path) -> list[str]:
+    return _SCAN(path)[2]
 
 
 def test_no_test_reads_a_clock_in_its_parametrize_arguments():

@@ -4,6 +4,8 @@ A scan test that walks every production module used to parse the whole tree agai
 each of its tests. A module keeps one ``SourceTrees`` and hands out its ``release`` fixture, so its tests parse each
 file once and the trees (about 450 MB for the whole tree) are dropped when the module's tests end, never kept for the
 rest of an xdist worker's session. ``derive`` keeps what a scan computes from a tree (an index of its calls) with it.
+``FileScan`` is for a scan too big to hold (every test module: about 800 MB of trees): it keeps only each file's
+result, and drops the tree as soon as it is computed.
 
 A tree, and what was derived from it, is reused only while its file's modification time and size are unchanged (a
 file a test writes or edits is parsed again), and the scans only read the trees they are given: none changes a node.
@@ -27,6 +29,11 @@ class Held:
     tree: ast.Module
 
 
+def _version(path: Path) -> tuple[int, int]:
+    stat = path.stat()
+    return stat.st_mtime_ns, stat.st_size
+
+
 class SourceTrees:
     """``parse(path)``: the file's tree, parsed once while the file is unchanged."""
 
@@ -34,8 +41,7 @@ class SourceTrees:
         self._held: dict[Path, Held] = {}
 
     def current(self, path: Path) -> Held:
-        stat = path.stat()
-        version = (stat.st_mtime_ns, stat.st_size)
+        version = _version(path)
         held = self._held.get(path)
         if held is None or held.version != version:
             held = Held(version, ast.parse(path.read_text(encoding='utf-8')))
@@ -77,3 +83,20 @@ class Derived[T]:
         if held not in self._values:
             self._values[held] = self._compute(held.tree)
         return self._values[held]
+
+
+class FileScan[T]:
+    """``scan(path)``: ``compute(path, tree)`` of the file, parsed and computed once while the file is unchanged; only
+    the result is kept."""
+
+    def __init__(self, compute: Callable[[Path, ast.Module], T]) -> None:
+        self._compute = compute
+        self._results: dict[Path, tuple[tuple[int, int], T]] = {}
+
+    def __call__(self, path: Path) -> T:
+        version = _version(path)
+        held = self._results.get(path)
+        if held is None or held[0] != version:
+            held = (version, self._compute(path, ast.parse(path.read_text(encoding='utf-8'))))
+            self._results[path] = held
+        return held[1]
