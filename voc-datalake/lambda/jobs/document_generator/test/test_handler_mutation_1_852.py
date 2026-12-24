@@ -134,7 +134,9 @@ class TestGatherContext:
 
     def test_project_items_are_read_by_prefix_consistently(self):
         projects = _projects_table([])
-        handler._gather_context(MagicMock(), projects, MagicMock(), 'p1',
+        # An empty feedback table: a bare MagicMock answers every page with a LastEvaluatedKey, so the feedback read
+        # (on by default) paged 180,000 times to its cap (14 s, 3.3 GB) before the projects' reads ran.
+        handler._gather_context(MagicMock(), projects, table_of([]), 'p1',
                                 {'data_sources': {'personas': True, 'research': True}}, workspace=None)
         pk = Key('pk').eq('PROJECT#p1')
         documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3',
