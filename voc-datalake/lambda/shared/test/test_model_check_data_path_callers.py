@@ -35,6 +35,13 @@ import ast
 from pathlib import Path
 from typing import Final
 
+import pytest
+
+from shared.test.source_trees import FileScan
+
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
+
 REPO: Final = Path(__file__).resolve().parents[3]
 SCANNED: Final = ('lambda', 'plugins')
 KEYWORDS: Final = frozenset({'never_refused'})
@@ -196,9 +203,9 @@ def _exports(top: ast.stmt) -> bool:
     return isinstance(top, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '__all__' for t in top.targets)
 
 
-def _uses(path: Path, root: Path = REPO) -> set[tuple[str, str, str]]:
+def _uses(path: Path, root: Path = REPO, source: str | None = None) -> set[tuple[str, str, str]]:
     """Each (module, its owner: the top-level function, the class's method or the class, or ``<module>``, the use)."""
-    tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+    tree = ast.parse(path.read_text(encoding='utf-8') if source is None else source, filename=str(path))
     module, aliases = path.relative_to(root).as_posix(), _aliases(tree)
     called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
     in_ingestor = module.startswith(INGESTOR_DIR)
@@ -212,10 +219,14 @@ def _uses(path: Path, root: Path = REPO) -> set[tuple[str, str, str]]:
     return uses
 
 
+#: Each production module's uses, once for the two tests that read every module.
+_USES: Final = FileScan(lambda path, source: _uses(path, REPO, source))
+
+
 def _all_uses() -> set[tuple[str, str, str]]:
     uses: set[tuple[str, str, str]] = set()
     for path in _modules():
-        uses |= _uses(path)
+        uses |= _USES(path)
     return uses
 
 

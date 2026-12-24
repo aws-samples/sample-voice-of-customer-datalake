@@ -34,6 +34,9 @@ import pytest
 
 from shared.test.test_dunder_all_exports import ROOT, is_production, production_files
 
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
+
 DOCS = ROOT.parent / 'docs' / 'multi-workspace.md'
 #: The one module that builds the keys inside a workspace, `WS#{ws}#SETTINGS#{kind}`, from a kind it is given (so its
 #: `f'SETTINGS#{kind}'` is not a deployment-wide key): out of this map by design (the module docstring).

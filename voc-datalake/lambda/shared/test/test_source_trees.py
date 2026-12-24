@@ -78,9 +78,9 @@ def test_a_derived_value_is_computed_once_per_tree_and_again_after_an_edit(modul
 def test_a_file_scan_computes_once_per_version_of_the_file(module):
     computed: list[str] = []
 
-    def names(path, tree: ast.Module) -> list[str]:
+    def names(path, source: str) -> list[str]:
         computed.append(path.name)
-        return _names(tree)
+        return _names(ast.parse(source))
 
     scan = FileScan(names)
     assert scan(module) == ['a']

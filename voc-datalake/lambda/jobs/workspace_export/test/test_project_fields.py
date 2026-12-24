@@ -17,6 +17,9 @@ import pytest
 
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED, classified, is_secret_name, nested_scrubbed
 
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
+
 CDK: Final = Path(__file__).resolve().parents[4]
 AUDIT: Final = CDK.parent / 'scripts' / 'audit'
 #: The modules that write a project's own rows (its META, documents, product documents, context and personas).

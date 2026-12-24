@@ -10,9 +10,14 @@ from pathlib import Path
 from typing import Final
 from unittest.mock import patch
 
+import pytest
+
 from shared.test import clock
 from shared.test.clock import held_now, today_utc
 from shared.test.source_trees import FileScan
+
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
 
 ROOTS = [Path(__file__).resolve().parents[2], Path(__file__).resolve().parents[3] / 'plugins']
 DATE_SEED_NAME_HINTS = ('TODAY', 'RECENT', 'YESTERDAY', 'DATE')
@@ -180,8 +185,11 @@ def _parametrize_reads_in(path: Path, tree: ast.Module) -> list[str]:
 
 
 #: The three scans of each test module from one parse of it (about 2,000 modules: 3 parses each before).
-_SCAN: Final = FileScan(lambda path, tree: (_date_seeds_in(path, tree), _windows_in(path, tree),
-                                            _parametrize_reads_in(path, tree)))
+_SCAN: Final = FileScan(lambda path, source: _clock_scans(path, ast.parse(source)))
+
+
+def _clock_scans(path: Path, tree: ast.Module) -> tuple[list[str], list[str], list[str]]:
+    return _date_seeds_in(path, tree), _windows_in(path, tree), _parametrize_reads_in(path, tree)
 
 
 def _module_level_date_seeds(path: Path) -> list[str]:

@@ -19,6 +19,11 @@ import re
 from pathlib import Path
 from typing import Final
 
+import pytest
+
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
+
 ROOT: Final = Path(__file__).resolve().parents[3]
 SCANNED: Final = ('lambda', 'plugins', 'scripts')
 #: How a module names a comment partition.
@@ -90,22 +95,25 @@ def test_the_thread_writer_lists_its_series_in_both_scopes():
 def test_every_module_that_builds_a_thread_writes_it_through_put_thread():
     # (an engineering run's thread item, engineering/thread_items.py since 7.51.00, is one line of an agent's transcript
     # as the run workspace reads it: never a comment thread, never written)
-    builders = {rel for rel, text in _sources().items() if re.search(r'\bthread_item\(', text)
+    sources = _sources()
+    builders = {rel for rel, text in sources.items() if re.search(r'\bthread_item\(', text)
                 and not rel.startswith('lambda/engineering/')}
     assert builders
-    assert sorted(rel for rel in builders if not re.search(r'\bput_thread\(', _sources()[rel])) == []
+    assert sorted(rel for rel in builders if not re.search(r'\bput_thread\(', sources[rel])) == []
 
 
 def test_each_generic_copier_lists_the_series_and_the_project_it_copies():
+    sources = _sources()
     for rel, helpers in COPIERS.items():
         for helper in helpers:
-            assert f'{helper}(' in _sources()[rel], (rel, helper)
+            assert f'{helper}(' in sources[rel], (rel, helper)
 
 
 def test_every_module_that_makes_a_project_lists_it_in_the_deployments_registry():
     """A project made without its ``PROJECT_IDS`` row would drop out of an erasure by email once deleted (the delete
     takes its ``META`` off ``gsi1-by-type``)."""
-    creators = {rel for rel, text in _sources().items() if _MAKES_A_PROJECT.search(text)}
+    sources = _sources()
+    creators = {rel for rel, text in sources.items() if _MAKES_A_PROJECT.search(text)}
     assert sorted(creators ^ set(PROJECT_CREATORS)) == []
     for rel, call in PROJECT_CREATORS.items():
-        assert call is None or call in _sources()[rel], rel
+        assert call is None or call in sources[rel], rel

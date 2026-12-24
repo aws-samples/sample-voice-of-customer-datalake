@@ -19,11 +19,16 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
+import pytest
+
 from jobs.workspace_delete.sweeps import PARTITION_FAMILY_READS, SWEEPS, WORK_PARTITION
 from jobs.workspace_delete.test.families import FAMILIES, MAX_GAPS
 
 # The production modules the raw-access guard scans (lambda/ and plugins/, tests and layers left out): the same set.
 from shared.test.test_ws_raw_access import _modules
+
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
 
 ROOT: Final = Path(__file__).resolve().parents[4]
 LAYER: Final = ROOT / 'lambda/shared/ws_repo.py'

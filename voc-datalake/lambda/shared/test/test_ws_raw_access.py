@@ -74,6 +74,9 @@ import pytest
 
 from shared.test.source_trees import SourceTrees
 
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
+
 ROOT: Final = Path(__file__).resolve().parents[3]
 SCANNED: Final = ('lambda', 'plugins')
 #: The one sanctioned home of raw data-path access.

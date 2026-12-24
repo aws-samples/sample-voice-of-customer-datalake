@@ -66,6 +66,10 @@ from typing import Final
 
 import pytest
 
+from shared.test.source_trees import FileScan
+
+#: One worker runs this module's tests, so its scans share one parse or scan of each file (shared/test/source_trees.py).
+pytestmark = pytest.mark.xdist_group(__name__)
 REPO: Final = Path(__file__).resolve().parents[3]
 LAMBDA: Final = REPO / 'lambda'
 #: The Lambdas, the plugins and the operator scripts (the project bundle's, the registries' backfill, …).
@@ -783,17 +787,19 @@ def test_workspace_is_a_required_keyword(dotted):
     assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
 
 
+#: Each production module's scan, once for the two tests that read every module.
+_SCANS: Final = FileScan(lambda path, source: scan(path, _guarded_table(), source))
+
+
 def test_every_call_passes_its_workspace():
-    table = _guarded_table()
-    findings = [str(finding) for path in production_files() for finding in scan(path, table).findings]
+    findings = [str(finding) for path in production_files() for finding in _SCANS(path).findings]
     assert not findings, ('a project store is called without its scope: pass `workspace=` (None for the '
                           f'deployment, the resolved scope in a workspace): {len(findings)} calls\n'
                           + '\n'.join(findings))
 
 
 def _literal_nones() -> dict[str, int]:
-    table = _guarded_table()
-    counts = {path.relative_to(REPO).as_posix(): scan(path, table).literal_none for path in production_files()}
+    counts = {path.relative_to(REPO).as_posix(): _SCANS(path).literal_none for path in production_files()}
     return {module: count for module, count in counts.items() if count}
 
 
