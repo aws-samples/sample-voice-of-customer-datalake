@@ -93,8 +93,8 @@ review pages' web search GPT models in us-east-1 (off under `-c inferenceScope=e
 > `validate.sh` steps for the paths they changed; `--explain` prints the mapping) before handing their branch on. The
 > full `bash scripts/validate.sh` (`npm run validate`) runs ONCE, on the release branch (cut from `main`, see
 > changelog.md → Branches and PRs), just before it is pushed for its PR; it is never skipped, and CI runs it again on
-> the PR. It runs its steps in parallel lanes (CI: one job per lane, the pytest lane `py` as two shard jobs, `py1` and
-> `py2`, and a `pycov` job that combines their coverage and runs the per-file gate on it; the CodeQL lane `sec` skips
+> the PR. It runs its steps in parallel lanes (CI: one job per lane, the synth-based audit steps as an `audit` job of
+> their own, the pytest lane `py` as two shard jobs, `py1` and `py2`, and a `pycov` job that combines their coverage and runs the per-file gate on it; the CodeQL lane `sec` skips
 > itself on GitHub Actions, where code scanning covers it), stops at the first failure (printing that step's log tail; full logs in
 > `.cache/validate/logs/<run>/`) and ends with a per-step timing table. It needs gitleaks 8.30+
 > (`brew install gitleaks`). Details: CONTRIBUTING.md → Quality gates.

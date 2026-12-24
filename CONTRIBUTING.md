@@ -275,13 +275,21 @@ behind its newest release, so the work starts from current versions.
   it is never skipped; CI runs it again on the pull request.
 
 ### How validate.sh runs
-The steps run in six parallel lanes: `py` (pytest with pytest-xdist, alone: the gate's longest step), `tsc` (type checks,
-knip, small node checks, the tenets AI review, most code-audit detectors), `lint` (the Python static checks first: ruff, vulture, pyright and the test checks; then ESLint on worker threads, `--concurrency $VALIDATE_ESLINT_CONCURRENCY`: half the CPUs, at most 8, jscpd, gitleaks, actionlint + zizmor, the commit AI review, `ts_reachability`), `test` (vite build, the synth-based audit detectors, then the CDK
-and stream vitest suites), `web` (the frontend vitest suite and the e2e suite's own checks), `sec` (CodeQL). A seventh lane, `e2e`, runs only when named and never in CI: the dev-mock e2e run (`--only e2e-mock`; three shards side by side by default, about 6 GB of memory,
+`validate.sh` knows eleven lanes (`--lane` takes any of them): `py`, `py1`, `py2`, `pycov`, `tsc`, `lint`, `test`,
+`audit`, `web`, `sec` and `e2e`. A plain run takes six, in parallel: `py` (pytest with pytest-xdist, alone: the gate's
+longest step), `tsc` (type checks, knip, small node checks, the tenets AI review, most code-audit detectors), `lint`
+(the Python static checks first: ruff, vulture, pyright and the test checks; then ESLint on worker threads,
+`--concurrency $VALIDATE_ESLINT_CONCURRENCY`: half the CPUs, at most 8, jscpd, gitleaks, actionlint + zizmor, the
+commit AI review, `ts_reachability`), `test` (vite build, then the CDK and stream vitest suites, with the `audit`
+lane's steps folded in after the build), `web` (the frontend vitest suite and the e2e suite's own checks), `sec`
+(CodeQL). The `audit` lane (the synth-based audit detectors and their tests) runs on its own only when named without
+`test` (`--lane audit`, as CI does), and then runs the vite build first itself; any other run folds it into the `test`
+lane, so one machine never builds `frontend/dist` twice at once. The `e2e` lane runs only when named and never in CI:
+the dev-mock e2e run (`--only e2e-mock`; three shards side by side by default, about 6 GB of memory,
 `MOCK_E2E_SHARDS=1` runs one in about 2.5 GB) and the
-assistant evals on their recorded models (`--only evals`). CI runs each lane except `sec` as its own job on its own
-runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), the `py` lane as CI's split of
-it: lanes `py1` and `py2` run the Python suite's two shards at once (`scripts/pytest-suite.sh`, shard 1 = the test
+assistant evals on their recorded models (`--only evals`). CI runs `py1`, `py2`, `tsc`, `lint`, `test`, `audit`,
+`web` and `pycov` each as its own job on its own runner (`--lane <name>`; the repository's CodeQL code scanning stands
+in for `sec`), the `py` lane as CI's split of it: lanes `py1` and `py2` run the Python suite's two shards at once (`scripts/pytest-suite.sh`, shard 1 = the test
 modules under `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and `lambda/jobs/workspace_delete/`, shard 2
 = every other, balanced by measured time), and `pycov` combines their coverage data and
 runs the per-file coverage gate on it ([docs/coverage-gate.md](docs/coverage-gate.md)). These three lanes run only

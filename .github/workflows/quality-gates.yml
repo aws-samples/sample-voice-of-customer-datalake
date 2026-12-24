@@ -2,9 +2,14 @@
 # main. CI calls that script and nothing else, so a green local `npm run validate` is a
 # green run here. Gates not enforced yet are counted by scripts/quality-baseline.sh instead.
 #
-# One job per validate.sh lane (`--lane <name>`; validate.sh's seven lanes partition every step; `e2e`, the opt-in dev-mock e2e run, is not run here yet), so the lanes run
-# on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
-# (~25 min) instead of the sum (~50 min). The py lane (the pytest step, ~48 min alone) runs as CI's split of it, three
+# One job per validate.sh lane (`--lane <name>`): validate.sh knows eleven lanes: py, py1, py2, pycov, tsc, lint, test,
+# audit, web, sec and e2e; this workflow runs py1, py2, tsc, lint, test, audit and web (the matrix) and pycov (the coverage
+# job), which together take every step a plain run takes but CodeQL's (scripts/validate.test.mjs checks it), each step
+# once but the vite build, which the test and audit jobs each run for their own frontend/dist. Not here: py (run as its
+# split, below), sec (below) and e2e (the opt-in dev-mock e2e run and the assistant evals, not run here yet). The lanes
+# run on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
+# instead of the sum. The audit lane (8.00.00) is the test lane's synth-based audit steps, split off into a job of its
+# own so neither job holds both. The py lane (the pytest step, ~48 min alone) runs as CI's split of it, three
 # opt-in lanes more (8.00.00): py1 and py2 run the suite's two shards at once, each uploading its coverage data, and
 # pycov combines the two and runs the same per-file coverage gate on the combined data. The `sec` lane (CodeQL) is not
 # run here: its one step already skipped itself on GitHub Actions (`GITHUB_ACTIONS` set; no CodeQL CLI on the runner), and the repository's

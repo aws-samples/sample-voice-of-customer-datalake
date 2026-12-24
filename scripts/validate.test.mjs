@@ -243,6 +243,27 @@ describe('validate.sh audit lane (CI\'s split of the test lane: the synth-based 
   });
 });
 
+describe('the lanes the docs name are the lanes validate.sh accepts', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const accepted = /case "\$want" in ([a-z0-9|]+)\) ;; \*\) printf 'validate: unknown lane/.exec(read('./validate.sh'))?.[1].split('|');
+  const NUMBERS = ['ten', 'eleven', 'twelve', 'thirteen'];
+  /** The lanes a `knows <n> lanes ...: <a>, <b> ... and <z>` sentence names, and its count word. */
+  const named = (text) => {
+    const match = /knows (\w+) lanes[^:]*: ([^.;]+?) and `?(\w+)`?[;.]/.exec(text.replace(/\n(# )?/g, ' '));
+    assert.ok(match, 'the sentence naming the lanes');
+    return { count: match[1], lanes: [...match[2].replaceAll('`', '').split(/, */), match[3]] };
+  };
+
+  for (const [doc, path] of [['CONTRIBUTING.md', '../CONTRIBUTING.md'], ['quality-gates.yml', '../.github/workflows/quality-gates.yml']]) {
+    it(`in ${doc}`, () => {
+      assert.ok(accepted && accepted.length > 5, 'the lane list in validate.sh');
+      const { count, lanes } = named(read(path));
+      assert.deepEqual([...lanes].sort(), [...accepted].sort());
+      assert.equal(count, NUMBERS[accepted.length - 10]);
+    });
+  }
+});
+
 describe('validate.sh coverage baseline mode (local prunes graduated rows, CI stays strict)', () => {
   /** The first line (the banner) of a dry run of the web lane with `env` replacing process.env. */
   const banner = (env) => {
