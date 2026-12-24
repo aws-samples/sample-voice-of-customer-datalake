@@ -69,6 +69,13 @@ def _ended(world: World, session: AgentSession) -> None:
     raise AssertionError(f'the harness never ended: {session}')
 
 
+def _tick_after_the_harness_ends(world: World) -> None:
+    """Tick until the harness works, wait for it to end, then tick once more: that tick sees the exit and moves the
+    session (waited for, not raced against a fixed number of ticks on a loaded machine)."""
+    _ended(world, _until(world, 1000, lambda s: s.status == 'working', progress=None))
+    world.supervisor.tick(1001)
+
+
 def _assert_terminated(world: World, session: AgentSession) -> None:
     assert world.runtime.state_of(session.vm) == 'terminated'
 
@@ -1181,9 +1188,7 @@ def test_a_lost_claim_on_a_continuation_ends_the_microvm_it_started(world: World
 
     monkeypatch.setattr(world.runtime, 'run', run)
     monkeypatch.setattr(world.store, 'save', save)
-    # (the harness's exit waited for, not raced: the tick after it is the one that moves the session)
-    _ended(world, _until(world, 1000, lambda s: s.status == 'working', progress=None))
-    world.supervisor.tick(1001)
+    _tick_after_the_harness_ends(world)
     assert started
     assert world.runtime.state_of(started[0]) == 'terminated'
 
@@ -1202,8 +1207,7 @@ def test_a_move_whose_write_was_refused_gives_the_claim_back_for_the_next_tick(w
         return real_save(session)
 
     monkeypatch.setattr(world.store, 'save', save)
-    _ended(world, _until(world, 1000, lambda s: s.status == 'working', progress=None))
-    world.supervisor.tick(1001)
+    _tick_after_the_harness_ends(world)
     assert refused
     assert world.session().claimed_until is None   # (not held for the claim's 5 minutes)
 
