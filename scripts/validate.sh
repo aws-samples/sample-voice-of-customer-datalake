@@ -16,6 +16,7 @@
 #   bash scripts/validate.sh --only python,cdk   only the steps tagged with one of these groups
 #   bash scripts/validate.sh --lane py,tsc    only the steps of these lanes (CI runs one lane per job)
 #   bash scripts/validate.sh --lane py1,py2,pycov   the pytest step as CI runs it: two shards, then their coverage combined
+#   bash scripts/validate.sh --lane audit     the synth-based audit steps alone, with the vite build they need (a CI job)
 #   bash scripts/validate.sh --list           print the steps a run takes (lane, groups, name) and exit
 #   bash scripts/validate.sh --pytest-first   run the pytest step alone, then every other lane (for a loaded machine)
 #   bash scripts/validate.sh --dry-run        schedule and report every step with its command replaced by a no-op
@@ -150,15 +151,17 @@ export VALIDATE_CDK_VITEST_WORKERS VALIDATE_AUDIT_TEST_WORKERS VALIDATE_POOL
 # Lanes: py (pytest-xdist alone: the longest step of the gate, 2,894 s of CI's 3,157 s py lane in run 51573217767),
 # tsc (type checks, knip, small node checks, most code-audit detectors), lint (the Python lint, types and test checks
 # first, ruff to orchestration: validate, 262 s that ran before pytest in the py lane until 8.00.00; then eslint — typed, on
-# `--concurrency $VALIDATE_ESLINT_CONCURRENCY` (half the CPUs, at most 8) worker threads — jscpd, gitleaks, ts_reachability), test (vite build, the
-# synth-based audit detectors, then the CDK and stream vitest suites: the CDK stacks and the audit synth
-# stage frontend/dist as an asset), web (the frontend vitest suite, which needs no build); sec (CodeQL); e2e (the
+# `--concurrency $VALIDATE_ESLINT_CONCURRENCY` (half the CPUs, at most 8) worker threads — jscpd, gitleaks, ts_reachability), test (vite build,
+# then the CDK and stream vitest suites: the CDK stacks stage frontend/dist as an asset), audit (8.00.00: the
+# synth-based audit detectors and their tests, which stage frontend/dist too: named alone, as CI does, the lane runs
+# the vite build first itself; any other run folds it into the test lane after the build, as before, so one machine
+# never builds frontend/dist twice at once), web (the frontend vitest suite, which needs no build); sec (CodeQL); e2e (the
 # dev-mock e2e run, 7.185.00: one browser-bound step); py1, py2, pycov (CI's split of the py lane, 8.00.00: the two
 # pytest shards and the combine of their coverage; opt-in by lane, so a run that does not name them keeps the py lane).
 # CI runs each lane as its own job (.github/workflows/quality-gates.yml, `--lane <name>`; py1, py2 and pycov in place
 # of py), so a lane's steps never share a runner with another lane's.
-S_LANE=(); S_GROUPS=(); S_NAME=(); S_CMD=(); S_NEEDS=()
-def() { S_LANE+=("$1"); S_GROUPS+=("$2"); S_NAME+=("$3"); S_CMD+=("$4"); S_NEEDS+=(""); }
+S_LANE=(); S_GROUPS=(); S_NAME=(); S_CMD=(); S_NEEDS=(); S_ALSO=()
+def() { S_LANE+=("$1"); S_GROUPS+=("$2"); S_NAME+=("$3"); S_CMD+=("$4"); S_NEEDS+=(""); S_ALSO+=(""); }
 # `needs <step> <earlier step>...`: in the pool (VOC_VALIDATE_JOBS) <step> starts only after each named step that this
 # run selected has passed. The lanes keep these orders by running their steps one after another.
 step_index() { local i; for i in "${!S_NAME[@]}"; do [[ "${S_NAME[$i]}" == "$1" ]] && { printf '%s' "$i"; return 0; }; done
@@ -274,10 +277,10 @@ def test frontend,frontend-static,cdk,cdk-tests,audit,audit-py-synth,audit-tools
 # worst exit wins), so the cache is built once and no two synths ever write it at the same time. The synth
 # stages frontend/dist (VocApiStack's website asset), so the step follows the vite build, which carries its
 # group for that reason, and comes before the vitest suites so a failing suite cannot leave it unrun.
-def test audit,audit-py-synth               "audit: py_reachability + py_env_contract + py_iam_contract + py_layers + py_sfn_errors + py_shared_constants + py_doc_refs + clones_struct.py --kind function" 'cd "$ROOT" && if [ -n "${VALIDATE_DISK_TMPDIR:-}" ]; then export TMPDIR="$VALIDATE_DISK_TMPDIR"; fi && rc=0 && for d in scripts/audit/py_reachability.py scripts/audit/py_env_contract.py scripts/audit/py_iam_contract.py scripts/audit/py_layers.py scripts/audit/py_sfn_errors.py scripts/audit/py_shared_constants.py scripts/audit/py_doc_refs.py "scripts/audit/clones_struct.py --kind function"; do "$PYTHON_BIN" $d || { r=$?; echo "audit: $d exited $r"; [ "$r" -gt "$rc" ] && rc=$r; }; done; exit "$rc"'
+def audit audit,audit-py-synth              "audit: py_reachability + py_env_contract + py_iam_contract + py_layers + py_sfn_errors + py_shared_constants + py_doc_refs + clones_struct.py --kind function" 'cd "$ROOT" && if [ -n "${VALIDATE_DISK_TMPDIR:-}" ]; then export TMPDIR="$VALIDATE_DISK_TMPDIR"; fi && rc=0 && for d in scripts/audit/py_reachability.py scripts/audit/py_env_contract.py scripts/audit/py_iam_contract.py scripts/audit/py_layers.py scripts/audit/py_sfn_errors.py scripts/audit/py_shared_constants.py scripts/audit/py_doc_refs.py "scripts/audit/clones_struct.py --kind function"; do "$PYTHON_BIN" $d || { r=$?; echo "audit: $d exited $r"; [ "$r" -gt "$rc" ] && rc=$r; }; done; exit "$rc"'
 # The detector tests synth the app too (test_py_reachability, test_py_sfn_errors, test_py_shared_constants
 # read the real tree), so they run in this lane after the vite build, never where frontend/dist is missing.
-def test audit,audit-tools                  "audit: detector tests"              'cd "$ROOT" && if [ -n "${VALIDATE_DISK_TMPDIR:-}" ]; then export TMPDIR="$VALIDATE_DISK_TMPDIR"; fi && "$PYTHON_BIN" -m pytest -c scripts/audit/pytest.ini scripts/audit scripts/test_suite_lock.py ${VALIDATE_AUDIT_TEST_WORKERS:+-n "$VALIDATE_AUDIT_TEST_WORKERS" --dist loadfile} && node --test scripts/audit/*.test.mjs'
+def audit audit,audit-tools                 "audit: detector tests"              'cd "$ROOT" && if [ -n "${VALIDATE_DISK_TMPDIR:-}" ]; then export TMPDIR="$VALIDATE_DISK_TMPDIR"; fi && "$PYTHON_BIN" -m pytest -c scripts/audit/pytest.ini scripts/audit scripts/test_suite_lock.py ${VALIDATE_AUDIT_TEST_WORKERS:+-n "$VALIDATE_AUDIT_TEST_WORKERS" --dist loadfile} && node --test scripts/audit/*.test.mjs'
 def test cdk,cdk-tests                      "vitest: CDK app"                    'cd "$CDK" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS" ${VALIDATE_CDK_VITEST_WORKERS:+--maxWorkers "$VALIDATE_CDK_VITEST_WORKERS"}'
 def test stream,stream-tests                "vitest: stream Lambda"              'cd "$STREAM" && rm -rf "$ROOT/.cache/coverage/stream" && npx vitest run ${VALIDATE_POOL:+--testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS"} --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/stream" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite stream'
 def web  frontend,frontend-tests            "vitest: frontend"                   'cd "$FRONTEND" && rm -rf "$ROOT/.cache/coverage/frontend" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/frontend" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite frontend'
@@ -307,6 +310,10 @@ AUDIT_SYNTH="audit: py_reachability + py_env_contract + py_iam_contract + py_lay
 needs "$AUDIT_SYNTH" "vite build: frontend"
 needs "audit: detector tests" "vite build: frontend" "$AUDIT_SYNTH"
 needs "vitest: CDK app" "vite build: frontend"
+# `also_in <lane> <step>`: a step a lane takes besides its own (`--lane <lane>` selects it). The audit lane's steps
+# need the vite build; where it runs is set under Selection (the audit lane, or the test lane with the audit lane in it).
+also_in() { local s; s="$(step_index "$2")" || exit 2; S_ALSO[$s]="${S_ALSO[$s]} $1"; }
+also_in audit "vite build: frontend"
 needs "pytest: coverage (shards combined)" "pytest: shard 1/2" "pytest: shard 2/2"
 
 # Code-audit detectors (scripts/audit/, docs/code-audit.md): dead code, renamed clones and re-implemented
@@ -348,7 +355,7 @@ selected() {  # step index -> 0 when it runs in this invocation
   local want have
   if [[ -n "$LANE_ONLY" ]]; then
     local in_lane=1
-    for want in ${LANE_ONLY//,/ }; do [[ "$want" == "${S_HOME[$1]}" ]] && in_lane=0; done
+    for want in ${LANE_ONLY//,/ }; do [[ "$want" == "${S_HOME[$1]}" || " ${S_ALSO[$1]} " == *" $want "* ]] && in_lane=0; done
     [[ "$in_lane" -eq 0 ]] || return 1
   fi
   if [[ "$FAILED_ONLY" -eq 1 ]]; then
@@ -403,7 +410,7 @@ if [[ "$FAILED_ONLY" -eq 1 ]]; then
 fi
 if [[ -n "$LANE_ONLY" ]]; then
   for want in ${LANE_ONLY//,/ }; do
-    case "$want" in py|py1|py2|pycov|tsc|lint|test|web|sec|e2e) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
+    case "$want" in py|py1|py2|pycov|tsc|lint|test|audit|web|sec|e2e) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
   done
 fi
 if [[ "$LIST" -eq 1 ]]; then
@@ -421,6 +428,19 @@ if [[ "$POOL_JOBS" -le 1 && "$SERIAL" -eq 0 ]] && selected "$COMBINE"; then
   for i in "${!S_NAME[@]}"; do
     if [[ "${S_HOME[$i]}" == py1 || "${S_HOME[$i]}" == py2 ]]; then S_LANE[$i]="${S_HOME[$COMBINE]}"; fi
   done
+fi
+# The audit lane (8.00.00, CI's split of the test lane): its steps and the CDK suite stage frontend/dist, which the vite
+# build writes. Named without the test lane (CI's audit job), the lane runs the vite build first itself (also_in above);
+# in every other run without the pool, its steps run in the test lane, in their order (the build, the synth, the
+# detector tests, then the vitest suites), so no step reads a frontend/dist that another lane's build is rewriting.
+if [[ "$POOL_JOBS" -le 1 && "$SERIAL" -eq 0 ]]; then
+  if [[ -z "$LANE_ONLY" || ",$LANE_ONLY," == *,test,* ]]; then
+    for i in "${!S_NAME[@]}"; do [[ "${S_HOME[$i]}" == audit ]] && S_LANE[$i]=test; done
+  else
+    for i in "${!S_NAME[@]}"; do
+      for want in ${LANE_ONLY//,/ }; do [[ " ${S_ALSO[$i]} " == *" $want "* ]] && S_LANE[$i]="$want"; done
+    done
+  fi
 fi
 # --pytest-first: the pytest step gets a lane of its own that runs to the end before any other lane starts.
 # Why (5.55.01): some tests bound their own CPU time (docs/coverage-gate.md), and on CI's 4-vCPU runner the

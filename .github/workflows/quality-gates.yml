@@ -34,7 +34,8 @@ jobs:
       fail-fast: false
       matrix:
         # py1 and py2 (the pytest shards) in place of py; pycov, their coverage combined, is the `coverage` job below.
-        lane: [py1, py2, tsc, lint, test, web]
+        # audit (8.00.00): the synth-based audit steps, split off the test lane (it runs its own vite build first).
+        lane: [py1, py2, tsc, lint, test, audit, web]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

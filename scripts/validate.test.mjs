@@ -103,10 +103,10 @@ describe('validate.sh --lane (CI runs one lane per job)', () => {
     assert.deepEqual(startedSteps(lines).sort(), ["playwright: e2e suite's own checks", 'vitest: frontend']);
   });
 
-  it('takes several lanes, and every step belongs to exactly one lane', () => {
+  it('takes several lanes, and every step belongs to exactly one lane (the vite build to the audit lane too)', () => {
     const all = startedSteps(dryRun([]).lines).sort();
-    const byLane = ['py', 'tsc', 'lint', 'test', 'web', 'sec'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
-    assert.deepEqual(byLane.sort(), all);
+    const byLane = ['py', 'tsc', 'lint', 'test', 'audit', 'web', 'sec'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
+    assert.deepEqual(byLane.sort(), [...all, 'vite build: frontend'].sort());
     assert.deepEqual(startedSteps(dryRun(['--lane', 'py,web']).lines).sort(),
       [...startedSteps(dryRun(['--lane', 'py']).lines), 'vitest: frontend', "playwright: e2e suite's own checks"].sort());
   });
@@ -191,14 +191,55 @@ describe('validate.sh CI pytest split (lanes py1, py2, pycov: two shards, then t
   it('is what CI runs in place of the py lane: the matrix holds py1 and py2, not py, and a job runs pycov', () => {
     const workflow = readFileSync(new URL('../.github/workflows/quality-gates.yml', import.meta.url), 'utf8');
     const matrix = /^ +lane: \[([^\]]+)\]$/m.exec(workflow)?.[1].split(',').map((lane) => lane.trim());
-    assert.deepEqual(matrix, ['py1', 'py2', 'tsc', 'lint', 'test', 'web']);
+    assert.deepEqual(matrix, ['py1', 'py2', 'tsc', 'lint', 'test', 'audit', 'web']);
     assert.match(workflow, /run: bash scripts\/validate\.sh --lane pycov$/m);
-    // Every step a default run takes but pytest and CodeQL (sec, GitHub's code scanning) runs in one of CI's lanes.
-    const ci = [...matrix, 'pycov'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
+    // Every step a default run takes but pytest and CodeQL (sec, GitHub's code scanning) runs in one of CI's lanes,
+    // once, but the vite build, which the test and audit jobs each run for their own frontend/dist.
+    const all = [...matrix, 'pycov'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
+    assert.equal(all.filter((step) => step === 'vite build: frontend').length, 2);
+    const ci = [...new Set(all)];
+    assert.equal(ci.length, all.length - 1, 'no other step runs in two jobs');
     const sec = startedSteps(dryRun(['--lane', 'sec']).lines);
     assert.deepEqual(ci.filter((step) => !SPLIT.includes(step)).sort(),
       startedSteps(dryRun([]).lines).filter((step) => step !== 'pytest' && !sec.includes(step)).sort());
     assert.deepEqual(ci.filter((step) => SPLIT.includes(step)), SPLIT);
+  });
+});
+
+describe('validate.sh audit lane (CI\'s split of the test lane: the synth-based audit steps in a job of their own)', () => {
+  const SYNTH = 'audit: py_reachability + py_env_contract + py_iam_contract + py_layers + py_sfn_errors + py_shared_constants + py_doc_refs + clones_struct.py --kind function';
+  const BUILD = 'vite build: frontend';
+  const DETECTORS = 'audit: detector tests';
+  /** `[lane, step]` of every step a dry run with `args` starts, in the order they start. */
+  const placed = (args) => {
+    const { status, lines } = dryRun(args);
+    assert.equal(status, 0, lines.join('\n'));
+    return lines.flatMap((l) => { const m = /\[(\S+) *\] start +(.+)$/.exec(l); return m ? [[m[1], m[2]]] : []; });
+  };
+
+  it('named alone (CI), runs the vite build, the synth, then the detector tests, in its own lane', () => {
+    assert.deepEqual(placed(['--lane', 'audit']), [['audit', BUILD], ['audit', SYNTH], ['audit', DETECTORS]]);
+    assert.deepEqual(placed(['--lane', 'audit,web']).filter(([lane]) => lane === 'audit').map(([, step]) => step),
+      [BUILD, SYNTH, DETECTORS]);
+  });
+
+  it('leaves the test lane its build and the vitest suites, the CDK suite after the build', () => {
+    assert.deepEqual(placed(['--lane', 'test']), [['test', BUILD], ['test', 'vitest: CDK app'], ['test', 'vitest: stream Lambda']]);
+  });
+
+  it('folds into the test lane after its build in any other run, so one machine never builds frontend/dist twice at once', () => {
+    const order = [BUILD, SYNTH, DETECTORS, 'vitest: CDK app', 'vitest: stream Lambda'];
+    for (const args of [[], ['--lane', 'test,audit'], ['--keep-going']]) {
+      const steps = placed(args).filter(([, step]) => order.includes(step));
+      assert.deepEqual(steps, order.map((step) => ['test', step]), args.join(' '));
+    }
+    assert.deepEqual(placed(['--only', 'audit-py-synth']), [['test', BUILD], ['test', SYNTH]]);
+  });
+
+  it('never starts the synth or the detector tests after a failed build', () => {
+    const { status, lines } = dryRun(['--lane', 'audit'], BUILD);
+    assert.equal(status, 1);
+    assert.deepEqual(startedSteps(lines), [BUILD]);
   });
 });
 

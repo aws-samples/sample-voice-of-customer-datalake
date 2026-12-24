@@ -466,7 +466,7 @@ each fails the gate on exit 1 (findings) or 2 (could not run). `bash scripts/val
 
 | Step | Lane | Group | Runs on a topic branch (`validate-affected.sh`) when |
 |---|---|---|---|
-| `audit: py_reachability + py_env_contract + py_iam_contract + py_layers + py_sfn_errors + py_shared_constants + py_doc_refs + clones_struct.py --kind function` | test, right after the vite build | `audit-py-synth` | `lambda/` outside the stream Lambda (layer requirement files included), `plugins/`, the CDK app (`lib/`, `bin/`, `cdk*.json`) change |
+| `audit: py_reachability + py_env_contract + py_iam_contract + py_layers + py_sfn_errors + py_shared_constants + py_doc_refs + clones_struct.py --kind function` | audit (CI: its own job, after its own vite build; elsewhere in the test lane, right after the vite build) | `audit-py-synth` | `lambda/` outside the stream Lambda (layer requirement files included), `plugins/`, the CDK app (`lib/`, `bin/`, `cdk*.json`) change |
 | `audit: py_route_callers`, `audit: py_stored_attrs` | tsc | `audit-callers` | `lambda/`, `plugins/`, the SPA, the stream Lambda or `voc-datalake/schemas/` change |
 | `audit: patterns` | tsc | `audit-patterns` | `lambda/`, `plugins/`, `voc-datalake/scripts/`, the SPA (incl. locales) or the stream change |
 | `audit: clones_struct.py` | tsc | `audit-clones-py` | Python in `lambda/`, `plugins/`, `voc-datalake/scripts/` or `scripts/` changes |
@@ -481,14 +481,16 @@ each fails the gate on exit 1 (findings) or 2 (could not run). `bash scripts/val
 | `audit: ts_api_callers` | tsc | `audit-ts` | the SPA, the stream or the CDK app change |
 | `audit: ts_union_members` | tsc | `audit-unions` | the same, plus `lambda/` / `plugins/` (their strings produce union members) |
 | `audit: ts_locale_keys` | tsc | `audit-locale` | the SPA (source or `public/locales`) changes |
-| `audit: detector tests` | test, after the synth step (some tests synth the real app) | `audit-tools` | anything in `scripts/audit/` changes (that also runs every detector) |
+| `audit: detector tests` | audit, after the synth step (some tests synth the real app) | `audit-tools` | anything in `scripts/audit/` changes (that also runs every detector) |
 | `audit: detector lint (ruff + pyright)`, `audit: every detector has a step` | tsc | `audit-tools` | the same |
 | `audit: ts_prop_usage`, `audit: ts_css_tokens`, `audit: ts_mock_routes` | tsc | `audit-ts` | the SPA (incl. its CSS, dev mock and `mock-coverage.json`), the stream or the CDK app change |
 
 The synth-based detectors (the CDK contracts, and the ones that ask `py_bundles` which files ship together or read the gateway's routes) run in ONE step, one after another, so the cached synth (`.cache/audit/`) is built
-once and never by two processes at the same time. The synth stages `frontend/dist`, so the step runs right after the
-vite build in the test lane (before the vitest suites, so a failing suite cannot leave it unrun), and the detector
-tests, which read the same cache, follow it; the slowest,
+once and never by two processes at the same time. The synth stages `frontend/dist`, so the step runs right after a
+vite build, in the audit lane (8.00.00): on CI its own job, which runs the vite build first itself; in any other run the
+lane folds into the test lane, after its vite build and before the vitest suites (so a failing suite cannot leave it
+unrun, and one machine never builds `frontend/dist` twice at once). The detector tests, which read the same cache,
+follow it; the slowest,
 `ts_reachability`, ends the lint lane, and the rest sit in the tsc lane,
 which otherwise ends minutes before the others.
 `audit: every detector has a step` fails when `run-all.sh --list` finds a detector no step runs, so a new detector
