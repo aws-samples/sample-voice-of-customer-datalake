@@ -21,7 +21,10 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 # Characters an id is made of: a match must not touch one on either side.
 _ID_CHARS = r'A-Za-z0-9_\-'
@@ -70,15 +73,15 @@ def fix_legacy_assignment(item: dict[str, Any]) -> dict[str, Any]:
 
 
 class WorkspaceRefusedError(ValueError):
-    """A bundle script was given a workspace: it reads and writes the deployment's projects only."""
+    """The exporter was given a workspace: it reads the deployment's projects only."""
 
 
 def deployment_only(workspace: object) -> None:
-    """Refuse a workspace (docs/multi-workspace.md, 3h: the bundle importer and exporter stay the deployment's, so a
-    workspace's project is never read or written as if it were the deployment's). Every project key the scripts build
-    names ``workspace=None``, the deployment, after this check."""
+    """Refuse a workspace to the exporter (docs/multi-workspace.md, 3h: a bundle holds the deployment's projects, so a
+    workspace's project is never read as if it were the deployment's; to move a workspace's data, use the workspace
+    export). The importer writes into a workspace with ``--workspace`` (importer.py, target.py)."""
     if workspace is not None:
-        raise WorkspaceRefusedError('a project bundle reads and writes the deployment\'s projects only; '
+        raise WorkspaceRefusedError('a project bundle exports the deployment\'s projects only; '
                                     'a workspace is refused')
 
 
@@ -144,12 +147,31 @@ def _series_ids(helpers: SimpleNamespace, documents: list[dict[str, Any]], old_p
     return mapped
 
 
-def new_id_map(rows: list[dict[str, Any]], old_pid: str, *, workspace: None) -> dict[str, str]:
-    """Every id the project owns -> a fresh one (the `--new-ids` map); the deployment's project only
-    (`deployment_only`)."""
-    deployment_only(workspace)
+def _documents(rows: list[dict[str, Any]], old_pid: str) -> list[dict[str, Any]]:
+    """The project's document rows (in its own partition, the bundle's deployment-shaped ``PROJECT#{id}``)."""
+    pk = f'PROJECT#{old_pid}'
+    return [item for item in rows if _is_document_row(item, pk)]
+
+
+def pin_form_ids(rows: list[dict[str, Any]], old_pid: str, mapping: Mapping[str, str], *,
+                 workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Each document's pin form id in the bundle (the deployment's ``pin_form_id``) -> the one its document (its new
+    id when ``mapping`` gives one) gets in ``workspace`` (shared/prototype_pins.py ``scoped_pin_form_id``: the
+    deployment's own formula when None, a hash that also takes the workspace id in one)."""
+    pins = _shared_helpers().pins
+    found = {}
+    for document in _documents(rows, old_pid):
+        old_doc = str(document['document_id'])
+        new_doc = mapping.get(old_doc, old_doc)
+        found[pins.pin_form_id(old_doc)] = pins.scoped_pin_form_id(new_doc, workspace=workspace)
+    return found
+
+
+def new_id_map(rows: list[dict[str, Any]], old_pid: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Every id the project owns -> a fresh one (the `--new-ids` map), its pin forms' as ``workspace`` (the target's
+    scope, a ``WorkspaceScope`` or None) names them (``pin_form_ids``)."""
     helpers = _shared_helpers()
-    ids, pins = helpers.ids, helpers.pins
+    ids = helpers.ids
     new_pid = _fresh(ids, old_pid)
     pk = f'PROJECT#{old_pid}'
     mapping = {old_pid: new_pid}
@@ -158,11 +180,11 @@ def new_id_map(rows: list[dict[str, Any]], old_pid: str, *, workspace: None) -> 
         persona_id = sk.removeprefix('PERSONA#')
         if item.get('pk') == pk and persona_id != sk and persona_id and '#' not in persona_id:
             mapping[persona_id] = _fresh(ids, persona_id)
-    documents = [item for item in rows if _is_document_row(item, pk)]
+    documents = _documents(rows, old_pid)
     allocated = _allocated_ids(helpers, rows, old_pid, new_pid)
     for document in documents:
         old_doc = str(document['document_id'])
         mapping[old_doc] = allocated.get(old_doc) or _fresh(ids, old_doc)
-        mapping[pins.pin_form_id(old_doc)] = pins.pin_form_id(mapping[old_doc])
+    mapping.update(pin_form_ids(rows, old_pid, mapping, workspace=workspace))
     mapping.update(_series_ids(helpers, documents, old_pid, new_pid, Rewriter(mapping)))
     return mapping

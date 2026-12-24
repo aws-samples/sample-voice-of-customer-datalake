@@ -6,11 +6,15 @@ They run on your machine with your own AWS credentials. No API route or Lambda i
 and nothing is sent anywhere except the two deployments you name. The scripts are based on a
 contribution by @aws-bryan.
 
-The scripts move the **deployment's** projects only, the ones outside any workspace; they never read or write a
-workspace's project (`remap.deployment_only`, `scripts/project_bundle/remap.py`). A deployment with the projects
-switch on (`-c workspacesNative`, on by default for a new deployment,
-[deployment.md](deployment.md#workspacesnative)) keeps its projects in workspaces, and its app shows none outside
-one. To move a workspace's data, use the workspace export ([multi-workspace.md](multi-workspace.md)).
+The export reads the **deployment's** projects only, the ones outside any workspace; it never reads a workspace's
+project (`remap.deployment_only`, `scripts/project_bundle/remap.py`). To move a workspace's data, use the workspace
+export ([multi-workspace.md](multi-workspace.md)).
+
+The import writes into the target's own scope, or into one workspace with `--workspace`. Which one is decided by the
+target, before anything is read from the bundle's projects: a deployment with the projects switch on
+(`-c workspacesNative`, on by default for a new deployment, [deployment.md](deployment.md#workspacesnative)) keeps its
+projects in workspaces and its app shows none outside one, so an import there needs `--workspace`
+([Into a workspace](#into-a-workspace)).
 
 ## Before you start
 
@@ -21,13 +25,16 @@ one. To move a workspace's data, use the workspace export ([multi-workspace.md](
   unprefixed deployment) and the region. The scripts read the table, bucket and user-pool
   names from `<prefix>-VocCoreStack`'s outputs, and the API URL from `<prefix>-VocApiStack`.
 - Run from `voc-datalake/` with the repo's virtualenv (`.venv/bin/python`). Plain export and
-  import need only Python 3.12, boto3 and the standard-library modules of `lambda/shared`. `--new-ids` also
-  imports the platform's id helpers from `lambda/shared`, which need the virtualenv.
+  import need only Python 3.12, boto3 and the standard-library modules of `lambda/shared`. `--new-ids` and
+  `--workspace` also import the platform's helpers from `lambda/shared`, which need the virtualenv.
 
 Permissions: the export reads the projects and aggregates tables (`Query`, `Scan`, `GetItem`),
 the raw bucket (`ListBucket`, `GetObject`) and CloudFormation `DescribeStacks`. The import also
-writes those tables (`PutItem`, `BatchWriteItem`) and the bucket (`PutObject`), and calls
-Cognito `ListUsers` on the target user pool. Both need KMS decrypt / encrypt on the
+writes those tables (`PutItem`, `BatchWriteItem`, and with `--workspace` `TransactWriteItems`) and the bucket
+(`PutObject`), calls Cognito `ListUsers` on the target user pool, and reads the SSM parameter
+`/[<prefix>-]voc/projects/workspaces-native` (`GetParameter`). With `--workspace` it also reads the core stack's
+resources (CloudFormation `ListStackResources`, for the voc-workspaces table, which has no output) and that table
+(`GetItem`), and puts each pin form's lookup row there (`PutItem`). Both need KMS decrypt / encrypt on the
 deployment's key.
 
 ## Export
@@ -69,21 +76,28 @@ Then run the same command without `--dry-run`.
 
 | Option | Effect |
 |---|---|
-| `--owner-email <email>` | Owner on the target when the project owner's email is not in the target user pool. |
+| `--owner-email <email>` | Owner on the target when the project owner's email is not in the target user pool (with `--workspace`: or is not an editor or admin of the workspace). |
 | `--new-ids` | Give the project and its personas, documents, comment series and pin forms new ids. Use it when the project id already exists on the target, for example to import a second copy into the deployment it came from. |
+| `--workspace <id or slug>` | Import into this workspace ([Into a workspace](#into-a-workspace)). Required on a deployment on workspaces, refused on one that is not. |
 | `--dry-run` | Print the plan and write nothing. |
 
 Every project is planned before anything is written. The import is refused, and nothing is
 written, when:
 
-- the project id already exists on the target (a deleted project's tombstone counts) and
-  `--new-ids` is not given;
-- the owner's email matches no single user in the target pool and `--owner-email` is not
-  given, or `--owner-email` does not match one either;
+- the target is on workspaces (its SSM parameter `/[<prefix>-]voc/projects/workspaces-native` is `"true"`) and
+  `--workspace` is not given, or it is not on workspaces and `--workspace` is given, or the parameter holds another
+  value or cannot be read;
+- `--workspace` names a workspace that does not exist on the target or is not active;
+- the project id already exists on the target (a deleted project's tombstone counts; in a workspace, also an id
+  another workspace claimed) and `--new-ids` is not given;
+- the owner's email matches no single user in the target pool (with `--workspace`: no editor or admin of the
+  workspace) and `--owner-email` is not given, or `--owner-email` does not match one either;
+- with `--workspace`, a row or object of the bundle is none of the project's kinds listed under
+  [What is carried](#what-is-carried);
 - the bundle is not a `voc-project-bundle`, is a newer version than the script reads, or names
   an object path outside the bundle directory.
 
-Writes go in this order: the project's row in the deployment's project registry (`PROJECT_IDS`)
+Without `--workspace`, writes go in this order: the project's row in the deployment's project registry (`PROJECT_IDS`)
 and a row for each copied comment series (`COMMENT_SERIES_IDS`), each put only if absent (so
 that an erasure by email finds them), then S3 objects, pin forms and pins, the
 project's other rows, and finally META with a condition. A failed import therefore never shows
@@ -104,6 +118,35 @@ email fail by name. The import refuses a project id of the verification fixture'
 (`proj_vf_` and 24 hex, which the registries check passes as the fixture's) unless `--new-ids`
 gives it a new id. A bundle holds the reviewers'
 and members' addresses and no erasure reaches it, so delete a bundle once it is imported.
+
+### Into a workspace
+
+On a deployment on workspaces, name the workspace by its id (`ws_…`) or its slug:
+
+```bash
+.venv/bin/python scripts/project-import.py --prefix prod --region eu-west-1 \
+  --bundle ~/voc-bundles/example-air-checkout --workspace example-air --dry-run
+```
+
+The slug resolves to the workspace as the platform's own routes resolve it (the slug guard, then the workspace's
+record, `lambda/shared/workspace_routing.py`), and the workspace must be active.
+
+- **People.** The owner must be an editor or admin of the workspace (a viewer cannot make a project there), found by
+  email in the target pool and then by their membership row. Each member must be a member of the workspace, in any
+  role; one who is not is removed from the project and reported, as a member missing from the pool is.
+- **Keys.** Every row, registry row and object is written with the workspace's keys, built by the platform's
+  own helpers (`lambda/shared/project_keys.py`, `prototype_pins.py`, `avatar.py`, `prototypes.py`): rows under
+  `WS#{ws}#…`, objects under `ws/{ws}/`. Rows that name an object (an avatar URI, a product document's keys) are
+  rewritten to name its new key. A legacy avatar stored flat (`avatars/{persona}.png`) goes into its persona's folder.
+- **Pin forms.** Each prototype's pin form gets the id a version made in the workspace gets, and its prototype row
+  names it. The pin URL inside the HTML and the `pin-submit-url` metadata follow, and the form's lookup row in
+  voc-workspaces (`FORM#{id}`) lets the public submit find it.
+- **Writes**, in this order: the project id's claim (`PROJECT_ID#{id}`) and its row in the workspace's registry
+  (`WS#{ws}#PROJECT_IDS`) in one transaction, then each copied comment series listed in the project's own partition,
+  then the pin forms' lookup rows, then objects, pin forms and pins, the other rows, and META last with a
+  condition. Every row goes through the workspace layer (`lambda/shared/ws_repo.py` `ws_table`), so a key outside the
+  workspace is refused before DynamoDB. A retry after a stopped import keeps the claim and registry row it already
+  wrote.
 
 ## What is carried
 

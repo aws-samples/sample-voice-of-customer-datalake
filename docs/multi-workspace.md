@@ -477,6 +477,11 @@ The delete is the data controller's own request, with a stated basis and a tombs
 [settled](#tenet-questions-settled-owner-2026-11-12); TENETS.md D5). Phase 4 labels: 4a export of rows, 4b its
 objects, 4c its memory, 4d-1 the writers' status check, 4d-2 the delete job.
 
+A deployment's own projects move between deployments by the operator's project bundle scripts instead
+([project-export.md](project-export.md)): the export reads the deployment's projects only, and the import writes into
+one workspace with `--workspace <id or slug>` (required on a deployment on workspaces, its owner an editor or admin
+of the workspace, every key the workspace's).
+
 1. A workspace admin (a member admin, or an entered platform admin) asks to delete it: Workspace settings → Delete
    workspace, shown unless the deployment turned the hard delete off with `-c workspaceHardDelete=false`
    (`features.workspaceDelete`). The dialog lists what goes,

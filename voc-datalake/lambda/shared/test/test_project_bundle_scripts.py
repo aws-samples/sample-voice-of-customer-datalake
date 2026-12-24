@@ -374,12 +374,10 @@ class TestRefusals:
         assert 'refusal := reserved_id_refusal(plan.project_id)' in source
 
     @pytest.mark.usefixtures('scripts')
-    def test_a_workspace_is_refused(self):
-        """7.99.00 (3h-S1): the bundle scripts are the deployment's; a workspace given to them is refused before any
-        key is built or any table is reached."""
+    def test_the_exporter_refuses_a_workspace(self):
+        """7.99.00 (3h-S1): a bundle holds the deployment's projects; a workspace given to the exporter is refused
+        before any key is built or any table is reached (the importer takes one with --workspace, 8.00.00)."""
         remap, exporter = sys.modules['project_bundle.remap'], sys.modules['project_bundle.exporter']
-        with pytest.raises(remap.WorkspaceRefusedError, match='deployment'):
-            remap.new_id_map([], PID, workspace=object())
         with pytest.raises(remap.WorkspaceRefusedError, match='deployment'):
             exporter.Exporter(object(), object(), workspace=object())
         remap.deployment_only(None)

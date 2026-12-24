@@ -55,6 +55,11 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   workspace admins export the whole workspace as one ZIP (JSONL per entity, the workspace's objects and a
   `manifest.json` of what it holds and leaves out), downloaded through an audited 15-minute link for 7 days. Members'
   conversations, personal memories and credentials are never exported.
+- **Project import into a workspace** ([project-export.md](docs/project-export.md)): the operator script
+  `project-import.py` takes `--workspace <id or slug>` and writes a bundle's projects into that active workspace, its
+  owner an editor or admin there and its members kept only if they belong to it. On a deployment on workspaces an
+  import without `--workspace` is refused before anything is written, and `--workspace` on one that is not is refused
+  too (its app would never show those projects).
 - **Workspace hard delete**, on by default: Workspace settings → Delete workspace offers an export first, needs the
   slug typed and a legal basis, and removes everything in the workspace, with a tombstone per deleted item, after a
   21-minute fence during which a platform admin can cancel it. `-c workspaceHardDelete=false` turns it off (the
