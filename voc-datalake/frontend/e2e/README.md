@@ -159,6 +159,10 @@ The same run as one command: `bash scripts/mock-e2e.sh` from the repo root start
 ports the OS hands out on 127.0.0.1, runs every mock spec, and stops what it started (`--plan` prints what it would
 run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock`), opt-in and not in CI:
 `bash scripts/validate.sh --only e2e-mock`. A full run takes about 70 minutes on its one worker.
+`MOCK_E2E_SHARDS=3` (either command) runs it in three shards side by side, each with its own mock, Vite and
+`playwright test --shard=<i>/3`, so no two shards share the mock's state; each shard's output is under
+`<MOCK_E2E_OUT>/shard-<i>`. Measured on ten specs (83 tests): 530 s on one shard, 233 s on three, the same results,
+at about 2 GB of memory a shard.
 
 It runs in two passes. A test tagged `@switched` (`test('…', { tag: '@switched' }, …)`: a page as it is after the
 projects' switch) is left out of the first pass and runs in the second, against a second Vite built with

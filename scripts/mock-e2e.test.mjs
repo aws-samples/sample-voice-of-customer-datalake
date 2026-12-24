@@ -42,6 +42,15 @@ function answers(port) {
 /** A port free on 127.0.0.1 now (asked of the OS, then let go). */
 const freePort = () => Number(spawnSync('node', ['-e', "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"], { encoding: 'utf8' }).stdout.trim());
 
+/** TERMs `child` once `ready()` holds (checked every 100 ms), or after `maxMs`; resolves with its exit code. */
+function termOnce(child, ready, maxMs) {
+  const began = Date.now();
+  const poll = setInterval(() => {
+    if (ready() || Date.now() - began > maxMs) { clearInterval(poll); child.kill('SIGTERM'); }
+  }, 100);
+  return new Promise((resolve) => { child.on('exit', (code) => resolve(code)); });
+}
+
 const planned = (stdout) => Object.fromEntries([...stdout.matchAll(/^ {2}(\w+) +(.*)$/gm)].map((m) => [m[1], m[2]]));
 
 describe('mock-e2e.sh --plan', () => {
@@ -270,17 +279,9 @@ describe('mock-e2e.sh run', () => {
     stdio: ['ignore', 'ignore', 'ignore'] });
     const began = Date.now();
     // (the TERM once the run has started its mock, so its traps are set: at most 10 s)
-    const poll = setInterval(() => {
-      if (existsSync(join(out, 'mock.log')) || Date.now() - began > 10_000) { clearInterval(poll); child.kill('SIGTERM'); }
-    }, 100);
-    return new Promise((resolve, reject) => {
-      child.on('exit', (code) => {
-        try {
-          assert.equal(code, 143);
-          assert.ok(Date.now() - began < 15_000, `stopped ${Date.now() - began} ms after its start, not after its 60 s`);
-          resolve();
-        } catch (error) { reject(error); }
-      });
+    return termOnce(child, () => existsSync(join(out, 'mock.log')), 10_000).then((code) => {
+      assert.equal(code, 143);
+      assert.ok(Date.now() - began < 15_000, `stopped ${Date.now() - began} ms after its start, not after its 60 s`);
     });
   });
 
@@ -315,5 +316,60 @@ describe('mock-e2e.sh run', () => {
       MOCK_E2E_PLAYWRIGHT_CMD: 'echo "browserType.launch: Executable doesn\'t exist at /x/chrome"; exit 1' });
     assert.equal(status, 1);
     assert.match(stderr, /npx playwright install chromium/);
+  });
+});
+
+describe('mock-e2e.sh MOCK_E2E_SHARDS (shards side by side, each its own mock and Vite)', () => {
+  it('plans shard i of N on both passes, each under its own output folder', () => {
+    const { status, stdout } = run({ MOCK_E2E_SHARDS: '2', MOCK_E2E_OUT: join(work, 'plan-out') }, ['--plan']);
+    assert.equal(status, 0);
+    const shards = stdout.split(/^== shard /m).slice(1).map((part) => planned(part));
+    assert.equal(shards.length, 2);
+    shards.forEach((plan, k) => {
+      assert.equal(plan.out, join(work, 'plan-out', `shard-${k + 1}`));
+      assert.match(plan.run, new RegExp(` --grep-invert '@switched\\( \\|\\$\\)' --shard=${k + 1}/2$`));
+      assert.match(plan.run2, new RegExp(` --pass-with-no-tests --shard=${k + 1}/2$`));
+    });
+    assert.doesNotMatch(run({}, ['--plan']).stdout, /--shard/);  // one shard: the commands as before
+  });
+
+  it('runs every shard on ports of its own, prints each shard\'s console, and passes when every shard does', () => {
+    const { status, stdout, stderr } = run({ ...STUBS, MOCK_E2E_SHARDS: '3',
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "SHARD $MOCK_E2E_SHARD $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"' });
+    assert.equal(status, 0, stderr);
+    const seen = [...stdout.matchAll(/^SHARD (\d)\/3 (\d+) (\d+)$/gm)];
+    assert.deepEqual(seen.map((m) => m[1]), ['1', '2', '3']);
+    assert.equal(new Set(seen.flatMap((m) => [m[2], m[3]])).size, 6, 'six servers, six ports');
+    assert.match(stdout, /^== shard 3\/3: exit 0/m);
+  });
+
+  it('fails with the first failing shard\'s code, in shard order', () => {
+    const fails = 'case "$MOCK_E2E_SHARD" in 2/3) exit 3;; 3/3) exit 4;; *) exit 0;; esac';
+    assert.equal(run({ ...STUBS, MOCK_E2E_SHARDS: '3', MOCK_E2E_PLAYWRIGHT_CMD: fails }).status, 3);
+    assert.equal(run({ ...STUBS, MOCK_E2E_SHARDS: '3', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0',
+      MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: '[ "$MOCK_E2E_SHARD" = 3/3 ] && exit 5 || exit 0' }).status, 5);
+  });
+
+  it('refuses fixed ports and a shard count that is not a number', () => {
+    const fixed = run({ ...STUBS, MOCK_E2E_SHARDS: '2', MOCK_E2E_API_PORT: '3419', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
+    assert.equal(fixed.status, 2);
+    assert.match(fixed.stderr, /unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT/);
+    assert.equal(run({ ...STUBS, MOCK_E2E_SHARDS: 'many', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' }).status, 2);
+  });
+
+  it('stops every shard\'s servers on a TERM mid-run', () => {
+    const out = mkdtempSync(join(work, 'out-'));
+    const portsFile = join(out, 'ports');
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...STUBS, MOCK_E2E_SHARDS: '2', MOCK_E2E_OUT: out,
+      MOCK_E2E_PLAYWRIGHT_CMD: `echo "$MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT" >> '${portsFile}'; sleep 30` },
+    stdio: ['ignore', 'ignore', 'ignore'] });
+    const began = Date.now();
+    const ports = () => (existsSync(portsFile) ? readFileSync(portsFile, 'utf8').trim().split(/\s+/).filter(Boolean) : []);
+    return termOnce(child, () => ports().length >= 4, 20_000).then((code) => {
+      assert.equal(code, 143);
+      assert.equal(ports().length, 4, 'both shards were running');
+      assert.deepEqual(ports().map((port) => answers(Number(port))), [false, false, false, false]);
+      assert.ok(Date.now() - began < 30_000, 'the TERM stopped the shards at once, not after Playwright\'s 30 s');
+    });
   });
 });

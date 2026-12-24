@@ -5,6 +5,8 @@
 #
 #   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs (two passes, below), stop them; the
 #                                       first pass's Playwright exit code, else the second's
+#   MOCK_E2E_SHARDS=3 bash scripts/mock-e2e.sh   the same in 3 shards side by side, each its own mock, Vite and
+#                                       Playwright --shard=<i>/3 (below, scripts/lib/mock-e2e-shards.sh)
 #   bash scripts/mock-e2e.sh --plan     print the ports, the commands and the environment; start nothing
 #
 # - Both servers bind 127.0.0.1 only, on a port each picks itself and names in its ready line (the mock's "Mock API
@@ -59,6 +61,32 @@ SITE_ASK="${MOCK_E2E_SITE_PORT:-0}"
 SITE_FLAGS=''
 [[ "$SITE_ASK" == 0 ]] || SITE_FLAGS=" --port $SITE_ASK --strictPort"
 
+# MOCK_E2E_SHARDS=N (default 1, as before): N runs side by side, shard i of N each (`npx playwright test --shard=i/N`,
+# both passes), each with a mock, a Vite and a Playwright of its own on the ports they pick, its output under
+# MOCK_E2E_OUT/shard-<i> and its console in shard-<i>.log there. The mock run takes one worker because its specs share
+# the mock's state; a shard shares nothing with another. Playwright splits the specs by file (the mock project is not
+# fully parallel), so each shard runs whole specs, in their usual order, on a mock that starts fresh. About 2 GB of
+# memory a shard (measured on 10 specs: 2.5 GB one shard, 4.5 GB two, 5.9 GB three; wall 530 s, 402 s, 233 s). The
+# run's code: the first failing shard's, in shard order. A shard is run as this script with MOCK_E2E_SHARD=i/N; fixed
+# ports would collide, so a sharded run refuses them.
+SHARDS="${MOCK_E2E_SHARDS:-1}"
+[[ "$SHARDS" =~ ^[1-9][0-9]?$ ]] || { echo "mock-e2e: MOCK_E2E_SHARDS must be a number from 1 to 99" >&2; exit 2; }
+SHARD="${MOCK_E2E_SHARD:-}"
+[[ -z "$SHARD" || "$SHARD" =~ ^[1-9][0-9]?/[1-9][0-9]?$ ]] || { echo "mock-e2e: MOCK_E2E_SHARD must be <i>/<n>" >&2; exit 2; }
+if [[ "$SHARDS" -gt 1 && -z "$SHARD" ]]; then
+  [[ "$API_ASK" == 0 && "$SITE_ASK" == 0 ]] || {
+    echo "mock-e2e: MOCK_E2E_SHARDS runs each shard on ports its servers pick: unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT" >&2
+    exit 2
+  }
+  # shellcheck source=lib/mock-e2e-shards.sh
+  . "$ROOT/scripts/lib/mock-e2e-shards.sh"
+  run_shards "$SHARDS" "$OUT" "$PLAN"
+  exit $?
+fi
+SHARD_FLAG=''
+[[ -z "$SHARD" ]] || SHARD_FLAG=" --shard=$SHARD"
+export MOCK_E2E_SHARD="$SHARD"   # (a stub command reads it)
+
 # The commands. They read the ports from MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT when they run (escaped here): the
 # mock its asked port, Vite the mock's bound port, Playwright both bound ports. Vite's own port is in SITE_FLAGS.
 MOCK_CMD="${MOCK_E2E_MOCK_CMD:-cd '$FRONTEND' && PORT=\$MOCK_E2E_API_PORT exec node mock-server.js}"
@@ -66,7 +94,7 @@ VITE_CMD="${MOCK_E2E_VITE_CMD:-cd '$FRONTEND' && NO_COLOR=1 VITE_ENABLE_WORKSPAC
 VITE_API_ENDPOINT=http://127.0.0.1:\$MOCK_E2E_API_PORT exec npx vite --host 127.0.0.1$SITE_FLAGS}"
 PLAYWRIGHT_CMD="${MOCK_E2E_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 E2E_SITE=http://127.0.0.1:\$MOCK_E2E_SITE_PORT \
 E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT' npx playwright test -c playwright.config.ts --reporter=line \
---grep-invert '@switched( |$)'}"
+--grep-invert '@switched( |$)'$SHARD_FLAG}"
 # The second pass: the tests tagged @switched (a page as it is after the projects' switch), against a second Vite built
 # with VITE_PROJECTS_PER_WORKSPACE=true (the SPA reads it once, when Vite starts: runtimeConfig.ts) and the same mock.
 # The first pass leaves them out; with none tagged, the second passes.
@@ -75,7 +103,7 @@ VITE_ENABLE_ENGINEERING=true VITE_PROJECTS_PER_WORKSPACE=true VITE_API_ENDPOINT=
 exec npx vite --host 127.0.0.1$SITE_FLAGS}"
 SWITCHED_PLAYWRIGHT_CMD="${MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 \
 E2E_SITE=http://127.0.0.1:\$MOCK_E2E_SITE_PORT E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT/switched' \
-npx playwright test -c playwright.config.ts --reporter=line --grep '@switched( |$)' --pass-with-no-tests}"
+npx playwright test -c playwright.config.ts --reporter=line --grep '@switched( |$)' --pass-with-no-tests$SHARD_FLAG}"
 
 if [[ "$PLAN" -eq 1 ]]; then
   api='127.0.0.1:0 (the mock picks a free port and names it)'
