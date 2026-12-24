@@ -137,8 +137,13 @@ def test_the_words_name_three_requests_and_count_the_rest():
         True, 3, True)
 
 
-def test_validate_loads_the_guard_for_both_pytest_runs_of_its_pytest_step():
-    step = next(line for line in VALIDATE.read_text(encoding='utf-8').splitlines()
-                if line.startswith('def py ') and '"pytest"' in line)
-    assert (step.count('"$PYTHON_BIN" -m pytest'),
-            step.count('PYTEST_PLUGINS=shared.test.network_guard "$PYTHON_BIN" -m pytest')) == (2, 2)
+def test_validate_loads_the_guard_for_every_pytest_run_of_its_pytest_steps():
+    # The pytest step and CI's split of it (8.00.00) run pytest only through scripts/pytest-suite.sh, whose one pytest
+    # command loads the guard, and whose traced and timing runs both go through it.
+    steps = [line for line in VALIDATE.read_text(encoding='utf-8').splitlines()
+             if line.startswith(('def py ', 'def py1 ', 'def py2 ', 'def pycov '))]
+    suite = (VALIDATE.parent / 'pytest-suite.sh').read_text(encoding='utf-8')
+    assert ([step.count('bash scripts/pytest-suite.sh ') for step in steps], [step.count('-m pytest') for step in steps],
+            suite.count('"$PYTHON_BIN" -m pytest'), suite.count('PYTEST_PLUGINS=shared.test.network_guard \\\n'),
+            suite.count('-m pytest'), suite.count('run_pytest -n '), suite.count('run_pytest -p no:xdist')) == (
+        [1, 1, 1, 1], [0, 0, 0, 0], 1, 1, 1, 1, 1)

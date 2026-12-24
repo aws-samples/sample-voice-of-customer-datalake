@@ -94,6 +94,10 @@ describe('validate-affected path mapping (5.49.00 gates)', () => {
       ['frontend-tests', 'python-tests', 'repo', 'stream-tests']);
   });
 
+  it('runs the pytest step (and repo) for a change to the Python suite\'s runs', () => {
+    assert.deepEqual(groupsFor('scripts/pytest-suite.sh'), ['python-tests', 'repo']);
+  });
+
   it('runs the frontend tests for a static file the e2e suite loads (the pin widget), beside its Python groups', () => {
     const groups = groupsFor('voc-datalake/lambda/shared/static/prototype-pin-widget.js');
     assert.ok(groups.includes('frontend-tests'), groups.join(','));

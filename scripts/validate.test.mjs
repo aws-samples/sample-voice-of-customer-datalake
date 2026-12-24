@@ -139,6 +139,69 @@ describe('validate.sh --lane (CI runs one lane per job)', () => {
   });
 });
 
+describe('validate.sh CI pytest split (lanes py1, py2, pycov: two shards, then their coverage combined)', () => {
+  const SHARD_1 = 'pytest: shard 1/2';
+  const SHARD_2 = 'pytest: shard 2/2';
+  const COMBINE = 'pytest: coverage (shards combined)';
+  const SPLIT = [SHARD_1, SHARD_2, COMBINE];
+  const escaped = (step) => step.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  /** The final report's status for `step` (a name with regex characters, unlike `reported`'s). */
+  const status = (lines, step) => lines.find((l) => new RegExp(`^\\S+ +\\S+ +\\S+ +${escaped(step)}$`).test(l))?.split(/ +/)[0];
+
+  it('is opt-in by lane: a run that does not name the lanes keeps the one pytest step', () => {
+    for (const args of [[], ['--only', 'python'], ['--only', 'python-tests'], ['--lane', 'py']]) {
+      const started = startedSteps(dryRun(args).lines);
+      assert.deepEqual(SPLIT.filter((step) => started.includes(step)), [], args.join(' '));
+      assert.ok(started.includes('pytest'), args.join(' '));
+    }
+  });
+
+  it('runs one shard or the combine alone when its lane is named', () => {
+    assert.deepEqual([['py1'], ['py2'], ['pycov']].map((lane) => startedSteps(dryRun(['--lane', lane[0]]).lines)),
+      [[SHARD_1], [SHARD_2], [COMBINE]]);
+  });
+
+  it('named together without the pool, runs the shards and then the combine, one after another in one lane', () => {
+    const { status: code, lines } = dryRun(['--lane', 'py1,py2,pycov']);
+    assert.equal(code, 0, lines.join('\n'));
+    assert.deepEqual(startedSteps(lines), SPLIT);
+    assert.ok(indexOf(lines, 'ok', escaped(SHARD_2)) < indexOf(lines, 'start', escaped(COMBINE)), lines.join('\n'));
+    assert.match(lines[0], /1 lane\(s\) \[pycov\]/);
+  });
+
+  it('never combines after a failed shard, also with --keep-going', () => {
+    for (const extra of [[], ['--keep-going']]) {
+      const { status: code, lines } = dryRun(['--lane', 'py1,py2,pycov', ...extra], SHARD_1);
+      assert.equal(code, 1);
+      assert.deepEqual([status(lines, SHARD_1), status(lines, COMBINE)], ['FAIL', 'not-run'], extra.join(' '));
+    }
+  });
+
+  it('in the pool, starts the combine once both shards passed, and never after a failed one', () => {
+    const env = { VOC_VALIDATE_JOBS: '4', VALIDATE_LOG_ROOT: join(logRoot, 'split-pool') };
+    const ok = dryRun(['--lane', 'py1,py2,pycov'], '', env);
+    assert.equal(ok.status, 0, ok.lines.join('\n'));
+    const combineStart = indexOf(ok.lines, 'start', escaped(COMBINE));
+    assert.ok([SHARD_1, SHARD_2].every((step) => indexOf(ok.lines, 'ok', escaped(step)) < combineStart), ok.lines.join('\n'));
+    const red = dryRun(['--lane', 'py1,py2,pycov', '--keep-going'], SHARD_2, env);
+    assert.deepEqual([status(red.lines, SHARD_1), status(red.lines, SHARD_2), status(red.lines, COMBINE)],
+      ['ok', 'FAIL', 'not-run']);
+  });
+
+  it('is what CI runs in place of the py lane: the matrix holds py1 and py2, not py, and a job runs pycov', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/quality-gates.yml', import.meta.url), 'utf8');
+    const matrix = /^ +lane: \[([^\]]+)\]$/m.exec(workflow)?.[1].split(',').map((lane) => lane.trim());
+    assert.deepEqual(matrix, ['py1', 'py2', 'tsc', 'lint', 'test', 'web']);
+    assert.match(workflow, /run: bash scripts\/validate\.sh --lane pycov$/m);
+    // Every step a default run takes but pytest and CodeQL (sec, GitHub's code scanning) runs in one of CI's lanes.
+    const ci = [...matrix, 'pycov'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
+    const sec = startedSteps(dryRun(['--lane', 'sec']).lines);
+    assert.deepEqual(ci.filter((step) => !SPLIT.includes(step)).sort(),
+      startedSteps(dryRun([]).lines).filter((step) => step !== 'pytest' && !sec.includes(step)).sort());
+    assert.deepEqual(ci.filter((step) => SPLIT.includes(step)), SPLIT);
+  });
+});
+
 describe('validate.sh coverage baseline mode (local prunes graduated rows, CI stays strict)', () => {
   /** The first line (the banner) of a dry run of the web lane with `env` replacing process.env. */
   const banner = (env) => {

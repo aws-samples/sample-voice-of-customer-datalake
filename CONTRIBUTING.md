@@ -280,7 +280,12 @@ knip, small node checks, the tenets AI review, most code-audit detectors), `lint
 and stream vitest suites), `web` (the frontend vitest suite and the e2e suite's own checks), `sec` (CodeQL). A seventh lane, `e2e`, runs only when named and never in CI: the dev-mock e2e run (`--only e2e-mock`; three shards side by side by default, about 6 GB of memory,
 `MOCK_E2E_SHARDS=1` runs one in about 2.5 GB) and the
 assistant evals on their recorded models (`--only evals`). CI runs each lane except `sec` as its own job on its own
-runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), and a final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table
+runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), the `py` lane as CI's split of
+it: lanes `py1` and `py2` run the Python suite's two shards at once (`scripts/pytest-suite.sh`, shard 1 = the test
+modules under `lambda/api/` and `lambda/jobs/`, shard 2 = every other), and `pycov` combines their coverage data and
+runs the per-file coverage gate on it ([docs/coverage-gate.md](docs/coverage-gate.md)). These three lanes run only
+when named (`--lane py1,py2,pycov` runs them one after another, as CI's jobs would); any other run keeps the one
+`pytest` step. A final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table
 of each step's status and duration, and every step's full log is in `.cache/validate/logs/<run>/`. Options:
 `--serial` (one step after another), `--keep-going` (let the other lanes finish after a failure), `--only <groups>`,
 `--lane <lanes>` (only those lanes' steps, as one CI job runs them), `--list`, `--pytest-first` (pytest alone, then the

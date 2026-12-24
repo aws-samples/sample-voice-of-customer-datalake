@@ -102,6 +102,8 @@ while IFS= read -r path; do
       add "$ALL" "$path configures the gate itself" ;;
     scripts/coverage/*)
       add "python-tests,frontend-tests,stream-tests,repo" "$path (the per-file coverage gate runs inside each suite's step)" ;;
+    scripts/pytest-suite.sh)
+      add "python-tests,repo" "$path (the pytest step's runs, and CI's split of it; its scheduling tests)" ;;
     scripts/audit/*)
       add "audit" "$path (a code-audit detector, rule or allowlist: every detector and its own tests)" ;;
     voc-datalake/lambda/stream/*)

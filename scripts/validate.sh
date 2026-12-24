@@ -15,6 +15,7 @@
 #   bash scripts/validate.sh --keep-going     do not stop the other lanes when a step fails
 #   bash scripts/validate.sh --only python,cdk   only the steps tagged with one of these groups
 #   bash scripts/validate.sh --lane py,tsc    only the steps of these lanes (CI runs one lane per job)
+#   bash scripts/validate.sh --lane py1,py2,pycov   the pytest step as CI runs it: two shards, then their coverage combined
 #   bash scripts/validate.sh --list           print the steps a run takes (lane, groups, name) and exit
 #   bash scripts/validate.sh --pytest-first   run the pytest step alone, then every other lane (for a loaded machine)
 #   bash scripts/validate.sh --dry-run        schedule and report every step with its command replaced by a no-op
@@ -152,9 +153,10 @@ export VALIDATE_CDK_VITEST_WORKERS VALIDATE_AUDIT_TEST_WORKERS VALIDATE_POOL
 # `--concurrency $VALIDATE_ESLINT_CONCURRENCY` (half the CPUs, at most 8) worker threads — jscpd, gitleaks, ts_reachability), test (vite build, the
 # synth-based audit detectors, then the CDK and stream vitest suites: the CDK stacks and the audit synth
 # stage frontend/dist as an asset), web (the frontend vitest suite, which needs no build); sec (CodeQL); e2e (the
-# dev-mock e2e run, 7.185.00: one browser-bound step).
-# CI runs each lane as its own job (.github/workflows/quality-gates.yml, `--lane <name>`), so a lane's
-# steps never share a runner with another lane's.
+# dev-mock e2e run, 7.185.00: one browser-bound step); py1, py2, pycov (CI's split of the py lane, 8.00.00: the two
+# pytest shards and the combine of their coverage; opt-in by lane, so a run that does not name them keeps the py lane).
+# CI runs each lane as its own job (.github/workflows/quality-gates.yml, `--lane <name>`; py1, py2 and pycov in place
+# of py), so a lane's steps never share a runner with another lane's.
 S_LANE=(); S_GROUPS=(); S_NAME=(); S_CMD=(); S_NEEDS=()
 def() { S_LANE+=("$1"); S_GROUPS+=("$2"); S_NAME+=("$3"); S_CMD+=("$4"); S_NEEDS+=(""); }
 # `needs <step> <earlier step>...`: in the pool (VOC_VALIDATE_JOBS) <step> starts only after each named step that this
@@ -182,13 +184,22 @@ def lint python,python-static               "check_test_imports"                
 # The orchestration templates (voc-datalake/templates/orchestration): schemas, skills, cards, flows, automations, gates,
 # eval cases, no placeholder, and the compiled bundle equal to a fresh compile (lambda/engineering/orchestration).
 def lint python,python-static               "orchestration: validate"            'cd "$CDK/lambda" && "$PYTHON_BIN" -m engineering.orchestration validate'
-# pytest-xdist; `loadgroup` keeps @pytest.mark.xdist_group tests on one worker.
+# The Python suite (scripts/pytest-suite.sh): pytest-xdist, `loadgroup` keeping @pytest.mark.xdist_group tests on one worker.
 # Coverage is gated per file (docs/coverage-gate.md): the check runs after the suite.
 # Tests marked `timing` (they bound their own running time) are left out of that parallel, traced run and
 # run after it in ONE process, untraced, so neither the tracer nor the other workers decide their result.
 # Both runs load the network guard (lambda/shared/test/network_guard.py, 7.626.00): a test whose run sends a real HTTP
 # request through botocore, one no mock answered, fails (a child pytest that inherits the environment too).
-def py   python,python-tests                "pytest"                             'cd "$CDK" && mkdir -p "$ROOT/.cache/coverage" && rm -f "$ROOT"/.cache/coverage/python.coverage* "$ROOT/.cache/coverage/python.json" && PYTHONPATH="$CDK/lambda${PYTHONPATH:+:$PYTHONPATH}" PYTEST_PLUGINS=shared.test.network_guard "$PYTHON_BIN" -m pytest -q --no-header --tb=short -p no:cacheprovider -n "$VALIDATE_PYTEST_WORKERS" --dist loadgroup -m "not timing" --cov-config="$ROOT/scripts/coverage/python.coveragerc" --cov-report=term-missing:skip-covered --cov-report=html:"$ROOT/.cache/coverage/python-html" --cov-report=json:"$ROOT/.cache/coverage/python.json" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite python && cd "$CDK" && PYTHONPATH="$CDK/lambda${PYTHONPATH:+:$PYTHONPATH}" PYTEST_PLUGINS=shared.test.network_guard "$PYTHON_BIN" -m pytest -q --no-header --tb=short -p no:cacheprovider -p no:xdist --no-cov -m timing'
+def py   python,python-tests                "pytest"                             'cd "$ROOT" && bash scripts/pytest-suite.sh all'
+# CI's split of that one step (8.00.00): the same suite in two shards at once, one job each (lanes py1, py2: shard 1 =
+# the test modules under lambda/api/ and lambda/jobs/, shard 2 = every other, lambda/shared/test/pytest_shard.py; shard
+# 2 also runs the timing tests), each keeping its coverage data, then a third job (lane pycov) that combines the two and
+# runs the same reports and per-file gate on the combined data. OPT-IN by lane: only a run that names these lanes
+# (`--lane py1,py2,pycov`; `--failed` after one) takes them, so the full gate keeps the one step above. Named together
+# without the pool, the three run one after another in one lane (the combine reads what the shards wrote).
+def py1  python,python-tests                "pytest: shard 1/2"                  'cd "$ROOT" && bash scripts/pytest-suite.sh shard 1'
+def py2  python,python-tests                "pytest: shard 2/2"                  'cd "$ROOT" && bash scripts/pytest-suite.sh shard 2'
+def pycov python,python-tests               "pytest: coverage (shards combined)" 'cd "$ROOT" && bash scripts/pytest-suite.sh combine'
 
 # Release bookkeeping: CHANGELOG.md's newest release = the version in every platform package.json.
 def tsc  repo                               "version: CHANGELOG ↔ package.json"  'cd "$ROOT" && node --test scripts/check-version.test.mjs scripts/validate-affected.test.mjs && node scripts/check-version.mjs'
@@ -296,6 +307,7 @@ AUDIT_SYNTH="audit: py_reachability + py_env_contract + py_iam_contract + py_lay
 needs "$AUDIT_SYNTH" "vite build: frontend"
 needs "audit: detector tests" "vite build: frontend" "$AUDIT_SYNTH"
 needs "vitest: CDK app" "vite build: frontend"
+needs "pytest: coverage (shards combined)" "pytest: shard 1/2" "pytest: shard 2/2"
 
 # Code-audit detectors (scripts/audit/, docs/code-audit.md): dead code, renamed clones and re-implemented
 # helpers the gates above cannot see. Each exits 0 clean, 1 findings, 2 cannot run, and any non-zero exit
@@ -331,6 +343,7 @@ def tsc  audit,audit-tools                  "audit: every detector has a step"  
 # ---- Selection ----
 # The lane each step is defined in: --lane selects by it, also after --serial / --pytest-first move steps.
 S_HOME=("${S_LANE[@]}")
+CI_SPLIT_LANES="py1 py2 pycov"   # the lanes of CI's pytest split, opt-in by name (above)
 selected() {  # step index -> 0 when it runs in this invocation
   local want have
   if [[ -n "$LANE_ONLY" ]]; then
@@ -340,6 +353,10 @@ selected() {  # step index -> 0 when it runs in this invocation
   fi
   if [[ "$FAILED_ONLY" -eq 1 ]]; then
     grep -qxF "${S_NAME[$1]}" <<<"$RERUN" || return 1
+  fi
+  # (8.00.00) CI's pytest split: only a run that names its lane (or --failed after one) takes a step of it
+  if [[ " $CI_SPLIT_LANES " == *" ${S_HOME[$1]} "* && "$FAILED_ONLY" -eq 0 && ",$LANE_ONLY," != *",${S_HOME[$1]},"* ]]; then
+    return 1
   fi
   # (7.185.00) the opt-in lane: only a run that names it (its lane or a group of its), or --failed after one, takes it
   if [[ "${S_HOME[$1]}" == e2e && "$FAILED_ONLY" -eq 0 && ",$LANE_ONLY," != *,e2e,* ]]; then
@@ -386,7 +403,7 @@ if [[ "$FAILED_ONLY" -eq 1 ]]; then
 fi
 if [[ -n "$LANE_ONLY" ]]; then
   for want in ${LANE_ONLY//,/ }; do
-    case "$want" in py|tsc|lint|test|web|sec|e2e) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
+    case "$want" in py|py1|py2|pycov|tsc|lint|test|web|sec|e2e) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
   done
 fi
 if [[ "$LIST" -eq 1 ]]; then
@@ -396,6 +413,15 @@ if [[ "$LIST" -eq 1 ]]; then
   exit 0
 fi
 [[ "$SERIAL" -eq 1 ]] && for i in "${!S_LANE[@]}"; do S_LANE[$i]=serial; done
+# The combine reads the data the shards write: run with them in lanes (no pool, which orders them by `needs`), the three
+# share the combine's lane, where they run in their order (shard 1, shard 2, combine), so it never reads an earlier
+# run's data or a shard's unfinished one.
+COMBINE="$(step_index "pytest: coverage (shards combined)")"
+if [[ "$POOL_JOBS" -le 1 && "$SERIAL" -eq 0 ]] && selected "$COMBINE"; then
+  for i in "${!S_NAME[@]}"; do
+    if [[ "${S_HOME[$i]}" == py1 || "${S_HOME[$i]}" == py2 ]]; then S_LANE[$i]="${S_HOME[$COMBINE]}"; fi
+  done
+fi
 # --pytest-first: the pytest step gets a lane of its own that runs to the end before any other lane starts.
 # Why (5.55.01): some tests bound their own CPU time (docs/coverage-gate.md), and on CI's 4-vCPU runner the
 # four other lanes running beside pytest pushed one of them over its bound. Run alone, nothing competes.
