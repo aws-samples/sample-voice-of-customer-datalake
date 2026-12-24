@@ -25,9 +25,10 @@ A new data lake tenet, D8: each workspace is its own boundary. Tenets only; noth
 
 - **Tenet D8, "Each workspace is its own boundary"** ([TENETS.md](TENETS.md#d8-each-workspace-is-its-own-boundary)):
   a workspace's data stays in that workspace, a share copies it and the importing workspace owns its copy, and no
-  access crosses workspaces unless explicitly granted. The pull request check (`Tenets touched:`), the pull request
-  template, the pull request checklist and the tenets review accept and name D8. The platform has no workspaces yet,
-  so the tenet has no gap to close until they arrive.
+  access crosses workspaces unless explicitly granted. D5 says what that means for an erasure: it reaches every derived
+  copy inside the workspace that holds the item, never a copy another workspace imported. The pull request check
+  (`Tenets touched:`), the pull request template, the pull request checklist and the tenets review accept and name
+  D8. The platform has no workspaces yet, so the tenet has no gap to close until they arrive.
 
 ## [7.09.04] - 2026-12-23
 

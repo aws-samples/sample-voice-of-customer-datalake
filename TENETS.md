@@ -133,6 +133,9 @@ of the item, because lineage tells us where those copies are.
 The workspace artifacts people create (projects, personas, documents, boards, lists, conversations) belong to them:
 deleting one really deletes it, the deletion is recorded (D4), and an artifact that cited it says so.
 
+"Every derived copy" means every copy inside the workspace that holds the item: a copy another workspace imported is
+that workspace's own data (D8), and nothing done in the source reaches it.
+
 ### D6. Flexible pipelines, fixed contracts.
 
 Anyone can add, change and chain transformations, enrichments, rules and models. The tier contracts (schema,
