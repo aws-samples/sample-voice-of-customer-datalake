@@ -5,7 +5,7 @@ import { ServiceError } from '../../../lib/errors.js';
 import { nth } from '../../../lib/nth-fixtures.js';
 import { buildCatalogue } from '../catalogue.js';
 import type { ToolDeps } from '../deps.js';
-import { converseAnswer, fakeContext, fakeDeps } from '../test-fixtures.js';
+import { converseSystemText as systemText, converseAnswer, fakeContext, fakeDeps } from '../test-fixtures.js';
 import { normalizeLanguage } from './persona-consult.js';
 
 const CONTEXT_ROUTE = 'POST /projects/proj_1/chat-context';
@@ -44,10 +44,6 @@ function setup(converse: ToolDeps['converse'], context: unknown = CHAT_CONTEXT) 
   const tool = buildCatalogue(deps).find((candidate) => candidate.name === 'consult_personas');
   if (tool?.kind !== 'server') throw new TypeError('consult_personas missing');
   return { tool, commands, deps };
-}
-
-function systemText(command: ConverseCommand | undefined): string {
-  return command?.input.system?.map((block) => ('text' in block ? block.text : '')).join('') ?? '';
 }
 
 describe('consult_personas', () => {

@@ -12,6 +12,7 @@ import { idProperty, idSchema, parseToolInput, toolSpec } from '../spec.js';
 import { recordsAt, toFeedbackSources } from './feedback-shape.js';
 import { getSettingsRoute, seg, serverTool } from './common.js';
 import { AssistantToolError } from '../errors.js';
+import { readWorkspaceOf } from '../read-scope.js';
 import { ApiError } from '../../../lib/errors.js';
 import { SCRAPER_ANALYZE_RESOURCE } from '../internal-api.js';
 import { SCRAPER_SELECTOR_FIELDS, publicUrlSchema } from '../client/scraper-schemas.js';
@@ -23,8 +24,8 @@ const submissionsInput = z.object({ form_id: idSchema, limit: z.number().int().m
 const scraperIdInput = z.object({ scraper_id: idSchema }).strict();
 
 /**
- * A form's own fields the model reads. `GET /feedback-forms` answers schema version 2 since 7.04.00 (a version 1 form
- * served migrated, its `text_question` and `language` then the text question's headline and the primary
+ * A form's own fields the model reads. `GET /feedback-forms` answers schema version 2 since 7.55.00 (a version 1 form
+ * served migrated, its 7.54.00 `text_question` and `language` then the text question's headline and the primary
  * language), so its definition is summarised by `formDefinition` rather than passed on: never the option routing, a
  * test token (the API never lists one) or a whole translation set.
  */
@@ -90,7 +91,20 @@ const ADMIN_SCRAPER_FIELDS = [
 /** App-review connectors and review pages (GET /scrapers/connectors): what each is and the Radar brand it feeds. */
 const CONNECTOR_FIELDS = [
   'source', 'id', 'app_name', 'app_id', 'package_name', 'url', 'enabled', 'frequency_minutes', 'source_id', 'radar_brand',
+  // When a run last finished reading it, scheduled or by hand (its _last_run watermark, lambda/shared/connector_last_import.py).
+  'last_import_at',
 ] as const;
+/**
+ * What the workspace learned of each review site (GET /scrapers/review-methods; lambda/shared/web_review_methods.py):
+ * the method that reads it (`best_method`: browser | bedrock_web_search | agentcore_web_search | none), when it was
+ * learned, when a run next tries the browser again, and each method's last outcome. Nothing of a review.
+ */
+const REVIEW_METHOD_FIELDS = ['domain', 'best_method', 'learned_at', 'browser_recheck_due_at'] as const;
+const REVIEW_METHOD_STEP_FIELDS = ['last_outcome', 'last_at', 'successes', 'failures', 'last_reviews'] as const;
+/** What the tool says when the workspace has learned nothing: it never claims a site's method it has not recorded. */
+export const NOTHING_LEARNED_NOTE = 'This workspace has not learned how any review site reads yet. A review page '
+  + 'saved with the default method (auto) learns its best method on its first run: the signed browser first, then '
+  + 'the Amazon Bedrock web index, then AgentCore web search excerpts.';
 /** The selector suggestion keys analyze-url answers with (its prompt's JSON). */
 const SUGGESTION_FIELDS = [
   ...SCRAPER_SELECTOR_FIELDS, 'confidence', 'detected_reviews_count', 'notes', 'warnings',
@@ -261,6 +275,81 @@ async function readConnectors(get: Invoke, ctx: AssistantRunContext): Promise<Re
   }
 }
 
+/** One learned record as the model sees it: its fields and each method's outcome (other keys dropped). */
+function reviewSiteMethod(record: Record<string, unknown>): Record<string, unknown> {
+  const steps = isRecord(record.methods) ? record.methods : {};
+  const methods: Record<string, unknown> = {};
+  for (const [step, stats] of Object.entries(steps)) {
+    if (isRecord(stats)) methods[step] = pick(stats, REVIEW_METHOD_STEP_FIELDS, 120);
+  }
+  return { ...pick(record, REVIEW_METHOD_FIELDS, 300), methods };
+}
+
+function reviewMethodsTool(get: Invoke): ServerToolDefinition {
+  return serverTool('list_review_site_methods', 'scrapers', toolSpec(
+    'list_review_site_methods',
+    'What THIS workspace has learned from its own review-page runs about each review site (domain = the page host '
+      + 'without www.): best_method (browser = the signed browser, bedrock_web_search = the Amazon Bedrock web index, '
+      + 'agentcore_web_search = AgentCore web search excerpts, none = nothing read it), learned_at, '
+      + 'browser_recheck_due_at (when a run tries the browser again), and each method’s last outcome '
+      + '(readable | blocked:<vendor> | no_reviews | error) and when. Call it before proposing a web_reviews '
+      + 'create_app_connector. Empty until the workspace’s own runs learn something: nothing is shared or seeded.',
+    {},
+  ), async (input, ctx) => {
+    parseToolInput(noInput, input);
+    // What a workspace learned is its own: read only through the verified scope (read-scope.ts).
+    await readWorkspaceOf(ctx);
+    const body = await get({
+      fn: 'scrapers', path: '/scrapers/review-methods', resource: '/scrapers/{proxy+}',
+      pathParameters: { proxy: 'review-methods' },
+    }, ctx);
+    const records = recordsAt(body, 'methods');
+    return { content: jsonResult({
+      count: records.length, sites: records.map(reviewSiteMethod), ...(records.length === 0 ? { note: NOTHING_LEARNED_NOTE } : {}),
+    }) };
+  });
+}
+
+/** What an import run's summary shows the model (shared/import_runs.py `run_view`): without who ran it (actor,
+ *  actor_email) and where its file is (raw_s3_key); its `truncated` and `radar_brand` are left out as well. */
+const IMPORT_RUN_FIELDS = ['run_id', 'method', 'source', 'source_id', 'started_at', 'finished_at', 'status'] as const;
+const IMPORT_RUN_COUNTS = ['received', 'imported', 'skipped', 'duplicate', 'failed'] as const;
+const MAX_IMPORT_RUNS = 25;
+const importRunsInput = z.object({ limit: z.number().int().min(1).max(MAX_IMPORT_RUNS).optional() }).strict();
+
+const countOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+function importRun(record: Record<string, unknown>): Record<string, unknown> {
+  const counts = isRecord(record.counts) ? record.counts : {};
+  return {
+    ...pick(record, IMPORT_RUN_FIELDS, 200),
+    counts: Object.fromEntries(IMPORT_RUN_COUNTS.map((name) => [name, countOf(counts[name])])),
+    warning_count: countOf(record.warning_count),
+    error_count: countOf(record.error_count),
+  };
+}
+
+function importRunsTool(get: Invoke): ServerToolDefinition {
+  return serverTool('list_import_runs', 'scrapers', toolSpec(
+    'list_import_runs',
+    'Administrators: the recent import runs, newest first (run_id, method, source, started_at, finished_at, status, '
+      + 'counts received / imported / skipped / duplicate / failed, warning and error counts): what has run and '
+      + 'what is still running.',
+    { limit: { type: 'integer', minimum: 1, maximum: MAX_IMPORT_RUNS, description: 'How many (default 10).' } },
+  ), async (input, ctx) => {
+    const { limit } = parseToolInput(importRunsInput, input);
+    if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', 'list_import_runs is only available to administrators.');
+    // A workspace's runs only for its verified member (read-scope.ts), refused before the call otherwise.
+    await readWorkspaceOf(ctx);
+    const body = await get({
+      fn: 'manualImport', path: '/scrapers/manual/history', resource: '/scrapers/manual/{proxy+}',
+      pathParameters: { proxy: 'history' }, query: { limit: limit ?? 10 },
+    }, ctx);
+    const runs = recordsAt(body, 'runs');
+    return { content: jsonResult({ count: runs.length, runs: runs.map(importRun) }) };
+  });
+}
+
 function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
   const list = serverTool('list_scrapers', 'scrapers', toolSpec(
     'list_scrapers',
@@ -268,11 +357,16 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
       + 'feeds; for administrators also selectors, pagination and labels), and `connectors`: the app-review connectors '
       + 'and review pages (source app_reviews_ios | app_reviews_android | web_reviews, id, app_name, app_id / '
       + 'package_name / url, enabled, frequency_minutes, source_id, radar_brand = the Radar brand it feeds; none = our '
-      + 'own feedback). Read it before proposing create_scraper, update_scraper or create_app_connector, and to see '
-      + 'which sources feed a Radar brand.',
+      + 'own feedback; last_import_at = when a run, scheduled or by hand, last finished reading it, whatever it '
+      + 'found or even when it failed (its outcome: get_scraper_status, the run status), absent = never or not '
+      + 'known; a scraper\u2019s last_run the same). Read it before proposing create_scraper, update_scraper or '
+      + 'create_app_connector, to see which sources feed a Radar brand, and for when each last ran.',
     {},
   ), async (input, ctx) => {
     parseToolInput(noInput, input);
+    // A named workspace nobody verified is refused before any call (read-scope.ts, as get_source_run); the header
+    // the call sends names the same workspace (internal-api.ts headersFor, the claim the scope was verified for).
+    await readWorkspaceOf(ctx);
     const [scraperBody, connectors] = await Promise.all([
       get({ fn: 'scrapers', path: '/scrapers', resource: '/scrapers' }, ctx),
       readConnectors(get, ctx),
@@ -291,6 +385,8 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
     ['scraper_id'],
   ), async (input, ctx) => {
     const { scraper_id: scraperId } = parseToolInput(scraperIdInput, input);
+    // As list_scrapers: refused before the call for a workspace nobody verified.
+    await readWorkspaceOf(ctx);
     const body = await get({
       fn: 'scrapers',
       path: `/scrapers/${seg(scraperId)}/status`,
@@ -299,7 +395,7 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
     }, ctx);
     return { content: jsonResult(body) };
   });
-  return [list, status, analyzeTool(deps)];
+  return [list, status, analyzeTool(deps), reviewMethodsTool(get), importRunsTool(get)];
 }
 
 function settingsTools(deps: ToolDeps): ServerToolDefinition[] {

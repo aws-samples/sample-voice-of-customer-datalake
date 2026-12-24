@@ -4,7 +4,7 @@
  *
  *   - `plan_catalogue`: one line per tool of every pack the caller may use
  *     (name, pack, read/write, purpose, admin-only, free-text fields, "asks
- *     again"), plus the plan rules. Text only: it widens what the model KNOWS,
+ *     again", its argument names), plus the plan rules. Text only: it widens what the model KNOWS,
  *     never what this run can call.
  *   - `plan_lookup {tool, args}`: runs ONE read-only server tool of any pack the
  *     caller may use, with that tool's own input validation and the caller's
@@ -21,7 +21,10 @@ import { AssistantToolError } from '../errors.js';
 import { isRecord } from '../../../lib/is-record.js';
 import { jsonResult } from '../format.js';
 import { parseToolInput, toolSpec } from '../spec.js';
-import { FREE_TEXT_FIELDS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_ID_RE, PLAN_LIMITS } from '../../plan/schema.js';
+import {
+  FREE_TEXT_FIELDS, JOB_TOOLS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_FIELD_LIMITS, PLAN_ID_RE, PLAN_LIMITS,
+  planWriteTools,
+} from '../../plan/schema.js';
 import { THINK_DEFAULT_OUTPUT } from '../../plan/outputs.js';
 import { seg, serverTool } from './common.js';
 
@@ -37,10 +40,14 @@ export function planPacksFor(isAdmin: boolean): ToolPack[] {
   return TOOL_PACKS.filter((pack) => isAdmin || !ADMIN_ONLY_PACKS.includes(pack));
 }
 
-/** The catalogue tools a caller may plan with, in catalogue order. */
+/** A write the plan validator refuses as a step (a card-only write: plan/schema.ts CARD_ONLY_WRITE_TOOLS). */
+const notAPlanWrite = (tool: AssistantToolDefinition) => tool.kind !== 'server' && !planWriteTools(tool.pack).includes(tool.name);
+
+/** The catalogue tools a caller may plan with, in catalogue order: never a plan tool nor a card-only write (since
+ *  7.269.00 their lines showed a step form the validator always refuses). */
 export function plannableTools(catalogue: readonly AssistantToolDefinition[], isAdmin: boolean): AssistantToolDefinition[] {
   const packs = planPacksFor(isAdmin);
-  return catalogue.filter((tool) => !PLAN_META_TOOLS.has(tool.name)
+  return catalogue.filter((tool) => !PLAN_META_TOOLS.has(tool.name) && !notAPlanWrite(tool)
     && packs.includes(tool.pack)
     && (isAdmin || !ADMIN_ONLY_TOOLS.has(tool.name)));
 }
@@ -54,6 +61,27 @@ function purposeOf(tool: AssistantToolDefinition): string {
   return sentence.replaceAll(/\s+/g, ' ').trim().slice(0, MAX_PURPOSE_CHARS);
 }
 
+/**
+ * A tool's argument names, in its schema's order, an optional one marked `?` (`{}` when it takes none): what
+ * plan_lookup's `args` and a write step's `args` take, so the model need not guess them from the purpose.
+ */
+function argumentsOf(tool: AssistantToolDefinition): string {
+  const schema: unknown = tool.spec.toolSpec?.inputSchema?.json;
+  const properties = isRecord(schema) && isRecord(schema.properties) ? Object.keys(schema.properties) : [];
+  const required = new Set(isRecord(schema) && Array.isArray(schema.required) ? schema.required : []);
+  const names = properties.map((name) => (required.has(name) ? name : `${name}?`));
+  return `{${names.join(', ')}}`;
+}
+
+/**
+ * How a plan reaches `tool`, written as the call itself: a read through plan_lookup, a write as a step's write. A bare
+ * `args: name, …` read like a tool of its own, and the model called read tools by their own names (the Mac's 23:31 rerun).
+ */
+function callOf(tool: AssistantToolDefinition): string {
+  const call = `{tool: "${tool.name}", args: ${argumentsOf(tool)}}`;
+  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {pack: "${tool.pack}", kind: "write", write: ${call}}`;
+}
+
 function catalogueLine(tool: AssistantToolDefinition): string {
   const flags = [
     tool.kind === 'server' ? 'read' : 'write',
@@ -62,17 +90,73 @@ function catalogueLine(tool: AssistantToolDefinition): string {
   ];
   const free = FREE_TEXT_FIELDS[tool.name];
   const freeText = free === undefined ? '' : ` | free: ${free.join(', ')}`;
-  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)}`;
+  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)} | ${callOf(tool)}`;
 }
+
+const CHOOSING_EXAMPLE_LABEL = 'A complete choosing plan, valid as written: ';
+
+/** One complete choosing plan, valid as written (plan-calls.test.ts runs it through validatePlan): the shape the model
+ *  got wrong in the Mac's 23:31 rerun (no feature_idea produced, choose_from outside think, a {{…}} in a brief). */
+const CHOOSING_EXAMPLE = {
+  schema: 'voc-plan/1',
+  goal: 'Example Air: a PR/FAQ for the feature its reviews support best',
+  steps: [
+    { id: 's1', pack: 'core', kind: 'write', title: 'Make the project', write: { tool: 'create_project', args: { name: 'Example Air feedback' } },
+      produces: ['project_id'] },
+    { id: 's2', pack: 'insights', kind: 'think', after: ['s1'], title: 'Pick the feature the reviews support best',
+      think: { brief: 'Read the Example Air iOS reviews and pick the candidate they support best, with counts.', choose_from: [
+        { id: 'refunds', feature_idea: 'Faster refunds for Example Air customers whose flights are cancelled' },
+        { id: 'tracking', feature_idea: 'Live baggage tracking for Example Air customers' },
+      ] }, produces: ['feature_idea', 'reason'] },
+    { id: 's3', pack: 'project', kind: 'write', after: ['s2'], title: 'Write the PR/FAQ', write: { tool: 'generate_document', args: {
+      project_id: '{{s1.project_id}}', doc_type: 'prfaq', title: 'Example Air: the chosen feature', feature_idea: '{{s2.feature_idea}}',
+      sources: ['ExampleAir_iOS'] } }, produces: ['job_id'] },
+    { id: 's4', pack: 'project', kind: 'wait', after: ['s3'], title: 'Wait for the PR/FAQ',
+      wait: { for: 'project_job', project_id: '{{s1.project_id}}', job_id: '{{s3.job_id}}' } },
+  ],
+};
+
+const IMPORT_EXAMPLE_LABEL = 'A complete import, valid as written: ';
+
+/** One import and its wait, valid as written (plan-slips.test.ts runs it through validatePlan): the wait's shape, which
+ *  the model got wrong in the Mac's Haiku eval at 7.269.00 (`wait.for` with an invalid discriminator). */
+const IMPORT_EXAMPLE = {
+  schema: 'voc-plan/1',
+  goal: 'Example Air: its App Store reviews imported',
+  steps: [
+    { id: 's1', pack: 'scrapers', kind: 'write', title: 'Import every configured App Store app',
+      write: { tool: 'run_source', args: { source: 'app_reviews_ios' } }, produces: ['execution_id'] },
+    { id: 's2', pack: 'scrapers', kind: 'wait', after: ['s1'], title: 'Wait for the App Store import',
+      wait: { for: 'source_run', source: 'app_reviews_ios', execution_id: '{{s1.execution_id}}' } },
+  ],
+};
+
+/** Said once, above the tool list: how a plan reaches each kind of tool. */
+const REACH_RULE = 'Read tools are reached only through plan_lookup, as each read line\u2019s call shows; '
+  + 'a write tool only as a plan step\u2019s write.';
 
 const PLAN_RULES = [
   'Plan rules (voc-plan/1): steps {id: "s1".., pack, kind, title, after?: [ids], produces?: [output names]}.',
   `kind "write" {write: {tool, args}} — one write tool of the step's pack (at most ${PLAN_LIMITS.writes});`,
-  `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}}} (at most ${PLAN_LIMITS.waits});`,
-  `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}).`,
+  `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}`
+    + ' | agent_run {agent_id, run_id: "{{sN.run_id}}" of a run_agent step this one runs after, agent_id exactly that step\'s}}}'
+    + ` (at most ${PLAN_LIMITS.waits});`,
+  `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}). `
+    + 'A brief is written out: no {{\u2026}} inside it (the agent reads the feedback with its read tools; it does not see '
+    + 'earlier steps\u2019 outputs).',
+  'To let a think step pick among options you write out, add choose_from INSIDE think: think: {brief, choose_from: [{id: "refunds", feature_idea: "..."}, ...]} '
+    + `(${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax} candidates, ids a-z 0-9 _, each a feature_idea and/or custom_instructions, `
+    + 'every one shown to the user and approved as written); the step must produce the field every candidate carries '
+    + '(produces: ["feature_idea"], and/or "custom_instructions"; also choice, reason), '
+    + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
+    + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
+  `${CHOOSING_EXAMPLE_LABEL}${JSON.stringify(CHOOSING_EXAMPLE)}`,
+  `${IMPORT_EXAMPLE_LABEL}${JSON.stringify(IMPORT_EXAMPLE)}`,
+  `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
-  'Outputs a write produces: project_id, job_id, execution_id, app_config_id, document_id, persona_ids, run_id, workflow_id, agent_id.',
+  'Outputs a write produces: project_id, job_id, execution_id, app_config_id, source_platform (create_app_connector: the source '
+    + 'its reviews are stored under), document_id, persona_ids, run_id, workflow_id, agent_id.',
   'Scope every generation job to the plan\u2019s subject with LITERALS the user approves: generate_personas.custom_instructions, '
     + 'generate_document.feature_idea and merge_documents.instructions are never "{{free}}" or a step reference — write them '
     + 'out (e.g. custom_instructions "Example Air customers, from Example Air reviews only"), and pin the job\u2019s feedback with '
@@ -80,20 +164,30 @@ const PLAN_RULES = [
     + 'so a connector with app_name "ExampleAir" is sources ["ExampleAir_iOS"]; a web_reviews connector imports as '
     + '"web_<site>_<app_name>" (its app_name lower-cased, other characters as "_"), so app_name "Example Air" on '
     + 'https://www.trustpilot.com/review/www.example-air.com is sources ["web_trustpilot_example_air"]. '
+    + 'When the plan creates the connector, let its step produce source_platform and reference it instead, one per connector '
+    + '(the connector step s1: sources ["{{s1.source_platform}}"]). '
     + 'Without sources a job reads every source the user can see.',
 ].join('\n');
+
+/** What plan_catalogue lists for this conversation: the plannable tools, without web_search while web search is off
+ * (plan_lookup refuses it then, so listing it only invites a lookup that fails). */
+function catalogueFor(catalogue: readonly AssistantToolDefinition[], ctx: AssistantRunContext): AssistantToolDefinition[] {
+  return plannableTools(catalogue, ctx.isAdmin).filter((tool) => tool.name !== 'web_search' || ctx.props.useWebSearch === true);
+}
 
 function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_catalogue', 'core', toolSpec(
     'plan_catalogue',
     'Every tool of every page you may plan with, one line each (name | pack | read/write | flags | free-text fields '
-      + '— purpose), and the plan rules. Call it first for a request with several steps across pages; tools listed '
-      + 'here exist even when this page does not load them.',
+      + '— purpose | how a plan reaches it: a read\u2019s plan_lookup call, a write\u2019s step, with its argument names, "?" an '
+      + 'optional one), the plan rules, one complete choosing plan and one complete import. Call it first for a request with several steps across '
+      + 'pages; tools listed here exist even when this page does not load them. A write made only on its own card is '
+      + 'never a plan step, so it is not listed here.',
     {},
   ), (input, ctx) => {
     parseToolInput(z.object({}).strict(), input);
-    const lines = plannableTools(catalogue(), ctx.isAdmin).map(catalogueLine);
-    return Promise.resolve({ content: `${PLAN_RULES}\n\nTools:\n${lines.join('\n')}` });
+    const lines = catalogueFor(catalogue(), ctx).map(catalogueLine);
+    return Promise.resolve({ content: `${PLAN_RULES}\n\n${REACH_RULE}\nTools:\n${lines.join('\n')}` });
   });
 }
 
@@ -115,7 +209,8 @@ function lookupTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_lookup', 'core', toolSpec(
     'plan_lookup',
     'Run one READ tool of any page (from plan_catalogue) to resolve a fact a plan needs before approval, e.g. '
-      + 'list_scrapers, get_project, find_app_store_app. `args` are that tool\u2019s own arguments. Never writes.',
+      + 'list_scrapers, get_project, find_app_store_app. `args` are that tool\u2019s own arguments: the names its '
+      + 'plan_catalogue line lists after "args:" ("?" marks an optional one). Never writes.',
     {
       tool: { type: 'string', maxLength: 64, description: 'A read tool name from plan_catalogue.' },
       args: { type: 'object', description: 'That tool\u2019s arguments.' },
@@ -134,8 +229,9 @@ const getPlanInput = z.object({ plan_id: planIdSchema }).strict();
 function getPlanTool(deps: ToolDeps): ServerToolDefinition {
   return serverTool('get_plan', 'core', toolSpec(
     'get_plan',
-    'Progress of an approved plan: its status and each step\u2019s status, outputs (ids; a think step\u2019s result text), error, or the write waiting '
-      + 'for approval. Only the user who approved it (or an administrator) can read it.',
+    'Progress of an approved plan: its status and each step\u2019s status, outputs (ids; a think step\u2019s result text), error, or what waits '
+      + 'for approval (`pending`): a write that differs from the plan, or, with `pending.retry`, the one retry a failed step offers. Only the '
+      + 'user who approved it (or an administrator) can read it.',
     { plan_id: { type: 'string', maxLength: 15, description: 'Plan id (pl_…) from the propose_plan result.' } },
     ['plan_id'],
   ), async (input, ctx) => {

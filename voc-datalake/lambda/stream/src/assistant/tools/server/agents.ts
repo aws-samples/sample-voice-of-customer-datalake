@@ -15,6 +15,7 @@ import { WORKFLOW_VALIDATE_RESOURCE } from '../internal-api.js';
 import { idProperty, idSchema, parseToolInput, resolveId, toolSpec } from '../spec.js';
 import { recordsAt } from './feedback-shape.js';
 import { seg, serverTool } from './common.js';
+import { getEngineeringRunTool } from './engineering-run.js';
 
 const AGENT_LIST_FIELDS = [
   'agent_id', 'name', 'description', 'enabled', 'scope', 'triggers', 'workflow_id', 'output', 'stats', 'updated_at',
@@ -82,7 +83,8 @@ function listAgentsTool(deps: ToolDeps): ServerToolDefinition {
   );
   return serverTool('list_agents', 'agents', spec, async (input, ctx) => {
     parseToolInput(noInput, input);
-    const agents = recordsAt(await getter(deps, ctx)('/agents', '/agents'), 'agents');
+    // The agents API answers every listing as `items` (agents_handler.py list_agents, list_runs, list_events).
+    const agents = recordsAt(await getter(deps, ctx)('/agents', '/agents'), 'items');
     return { content: jsonResult({ count: agents.length, agents: agents.map((agent) => pick(agent, AGENT_LIST_FIELDS, 300)) }) };
   });
 }
@@ -116,8 +118,10 @@ function getWorkflowTool(deps: ToolDeps): ServerToolDefinition {
   const spec = toolSpec(
     'get_workflow',
     'A workflow (defaults to the workflow of the agent on screen): its current definition (nodes, edges, loops), '
-      + 'current revision and the revision list. Read it before proposing update_workflow, and pass its revision as '
-      + 'expected_revision.',
+      + 'current revision and the revision list, and (7.52.00) used_by: the automations that run it and the flows '
+      + 'that call it. Read it before proposing update_workflow, and pass its revision as expected_revision; when '
+      + 'other automations run it, tell the user the change reaches all of them before proposing it with '
+      + 'confirm_shared: true.',
     { workflow_id: idProperty('Workflow id; omit to use the workflow of the agent on screen.') },
   );
   return serverTool('get_workflow', 'agents', spec, async (input, ctx) => {
@@ -144,7 +148,7 @@ function listAgentRunsTool(deps: ToolDeps): ServerToolDefinition {
     const agentId = resolveId(args.agent_id, ctx.page.agentId, 'agent_id');
     const limit = args.limit ?? DEFAULT_RUNS;
     const body = await getter(deps, ctx)(`/agents/${seg(agentId)}/runs`, '/agents/{id}/runs', { id: agentId }, { limit });
-    const runs = recordsAt(body, 'runs').slice(0, limit);
+    const runs = recordsAt(body, 'items').slice(0, limit);
     return { content: jsonResult({ agent_id: agentId, returned: runs.length, runs: runs.map((run) => pick(run, RUN_FIELDS, 500)) }) };
   });
 }
@@ -174,7 +178,7 @@ function getAgentRunTool(deps: ToolDeps): ServerToolDefinition {
         ? get(`${base}/events`, '/agents/{id}/runs/{run_id}/events', params, { after: args.after })
         : Promise.resolve(),
     ]);
-    const events = eventsBody === undefined ? undefined : recordsAt(eventsBody, 'events').slice(0, MAX_EVENTS);
+    const events = eventsBody === undefined ? undefined : recordsAt(eventsBody, 'items').slice(0, MAX_EVENTS);
     return {
       content: jsonResult({
         run: pick(unwrapRecord(runBody, 'run', 'agent run'), RUN_FIELDS, 1000),
@@ -218,5 +222,6 @@ export function createAgentsServerTools(deps: ToolDeps): ServerToolDefinition[] 
     listAgentRunsTool(deps),
     getAgentRunTool(deps),
     validateWorkflowTool(deps),
+    getEngineeringRunTool(deps),
   ];
 }

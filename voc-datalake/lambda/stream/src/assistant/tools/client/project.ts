@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
+import { withoutFlag } from '../../plan/plan-personas.js';
 import { GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
@@ -165,8 +166,9 @@ const updateProductContext = defineClientTool({
   name: 'update_product_context',
   pack: 'project',
   description: 'Fill in or change the project\u2019s product context. Allowed keys in `updates` (all strings): '
-    + 'product_name, one_liner, target_users, problem_solved, key_features, differentiators, known_limitations, '
-    + 'non_goals, success_metrics, free_form_notes; and current_state (idea|mvp|beta|ga|mature).',
+    + 'product_name, one_liner, product_summary (what the product does), target_users, problem_solved, key_features, '
+    + 'differentiators, known_limitations, non_goals, success_metrics, free_form_notes; and current_state '
+    + '(idea|mvp|beta|ga|mature).',
   properties: {
     project_id: PROJECT_ID,
     updates: { type: 'object', description: 'Fields to set (see the allowed keys).' },
@@ -214,6 +216,11 @@ const generateDocument = defineClientTool({
     title: stringProperty('Document title.', 200),
     feature_idea: stringProperty('The feature idea to write up, naming its subject (whose customers, which product).', 4000),
     persona_ids: idListProperty('Personas to write for.', MAX_LINKED_IDS),
+    all_personas: {
+      type: 'boolean',
+      description: 'Set by propose_plan, never by you: every persona of a project the plan creates, after its '
+        + 'personas job. persona_ids, when given, are the selection instead.',
+    },
     document_ids: idListProperty('Documents to use as context.', MAX_LINKED_IDS),
     sources: SOURCES_PROPERTY,
   },
@@ -225,10 +232,13 @@ const generateDocument = defineClientTool({
     title: z.string().trim().min(1).max(200),
     feature_idea: z.string().trim().min(1).max(4000),
     persona_ids: idListSchema(MAX_LINKED_IDS).optional(),
+    all_personas: z.boolean().optional(),
     document_ids: idListSchema(MAX_LINKED_IDS).optional(),
     sources: sourceListSchema.optional(),
   }).strict(),
   summarize: (args) => `Generate a ${args.doc_type === 'prd' ? 'PRD' : 'PR/FAQ'} ${q(args.title)} in project ${args.project_id}.`,
+  // `all_personas` is propose_plan's alone (plan/plan-personas.ts): a direct call's is dropped before its card.
+  direct: withoutFlag,
 });
 
 const generatePersonas = defineClientTool({

@@ -1,6 +1,6 @@
 /**
  * Write tools added for plan mode that are useful on their own too
- * (docs/assistant-plan-mode.md → "New tools"):
+ * (docs/assistant-plan-mode.md → "Tools used by plans"):
  *
  *   - `run_source` (scrapers, admin): `POST /sources/{source}/run` — starts the
  *     source's ingestor now; the result carries the `execution_id` get_source_run

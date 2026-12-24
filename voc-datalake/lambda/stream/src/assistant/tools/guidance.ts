@@ -4,6 +4,8 @@
  * inside the cached prompt prefix.
  */
 import { TOOL_PACKS, type ToolPack } from '../contract.js';
+import { PLAN_FIELD_LIMITS, PLAN_LIMITS } from '../plan/schema.js';
+import { DEFAULT_PLAN_DAYS } from '../plan/write-requests.js';
 import type { AssistantToolset } from '../types.js';
 import { PRODUCT_INTERVIEW_GUIDANCE } from './product-interview.js';
 
@@ -28,10 +30,28 @@ const MEMORY_GUIDANCE = [
     + 'supporters; on no or unsure, keep the company memory and offer to remember the user\u2019s view as personal.',
 ].join('\n');
 
+/** The generation jobs after the imports (personas, a PR/FAQ, a prototype), each with one wait. */
+const ONE_PLAN_JOBS = 3;
+/** The project and the choosing step, beside the generation jobs and their waits. */
+const ONE_PLAN_OTHER_STEPS = 2;
+/** Imports one plan runs (one run_source and its wait per kind of source), under the jobs and waits caps. */
+export const ONE_PLAN_RUNS = Math.min(PLAN_LIMITS.jobs, PLAN_LIMITS.waits) - ONE_PLAN_JOBS;
+/** Connectors (apps or review pages) one plan creates beside those runs, under the writes and steps caps. */
+export const ONE_PLAN_CONNECTORS = Math.min(
+  PLAN_LIMITS.writes - ONE_PLAN_RUNS - ONE_PLAN_JOBS - 1,
+  PLAN_LIMITS.steps - 2 * ONE_PLAN_RUNS - 2 * ONE_PLAN_JOBS - ONE_PLAN_OTHER_STEPS,
+);
+
+/** The wait on an agent's run: its workflow researches, writes a PR/FAQ and builds a prototype (4 h, of the 24 h cap). */
+export const AGENT_RUN_WAIT_MINUTES = 240;
+/** The reviews an agent run reads: the last 30 days by review date (agents/nodes/aggregate_reviews.py). */
+export const AGENT_REVIEW_DAYS = 30;
+
 /**
  * Plan mode (docs/assistant-plan-mode.md): every page can plan, because the
  * plan tools are core. Also the "go" rule: an affirmation right after a
- * proposal continues with the proposed step instead of starting over.
+ * proposal continues with the proposed step instead of starting over, and the
+ * one-plan recipe for import, analysis and build (its numbers from the caps).
  */
 const PLAN_GUIDANCE = [
   '- A request with several steps across pages (e.g. connect an app, import its reviews, analyse them, then create a '
@@ -40,6 +60,59 @@ const PLAN_GUIDANCE = [
     + '(e.g. find_app_store_app, list_scrapers, list_projects) — never guess an id; (3) propose_plan with the whole '
     + 'plan, literals for what you resolved, {{s<n>.<output>}} for what an earlier step produces. When it returns '
     + 'errors, fix them and propose again. One-step requests: just use the tool, no plan. "Plan this" asks for a plan.',
+  '- A plan_lookup that fails (an error or a refusal) is no reason to stop: quote its error to the user, say what the plan '
+    + 'assumes instead (e.g. "list_scrapers failed: \u2026, so I assume no scraper for it exists yet"), put the assumption in '
+    + 'the title of the step it shapes, which the plan card shows (e.g. "Add the iOS app (assumed not connected yet)"), and '
+    + 'still propose the whole plan in the same answer. Ask instead only when the plan cannot be written without the '
+    + 'fact, such as an id the user did not give and no lookup returned (never guess one). A refusal that names the '
+    + 'workspace (its data shared across the deployment, or no agent run there) is not a failed lookup: say what cannot '
+    + 'happen there, in its words.',
+  '- Import, analyse and build in ONE plan, one approval (e.g. "import <company>\u2019s reviews, find the top issue and make '
+    + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
+    + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '
+    + 'run_source {source: <kind>} after all its connectors, which imports every configured app or page of that kind: '
+    + 'title it for its kind (app_reviews_ios "Import every configured App Store app", app_reviews_android "Import every '
+    + 'configured Google Play app", web_reviews "Import every configured review page") and say so, then a source_run wait '
+    + 'on its execution_id; '
+    + 'then ONE insights think step after every wait, with choose_from: '
+    + `the candidate issues you write out (${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax}, each a `
+    + 'feature_idea and a custom_instructions naming the company), its brief telling it to read each new source with '
+    + 'list_feedback {source} (the stored names, e.g. "ExampleAir_iOS", "web_trustpilot_example_air") and to quote the '
+    + 'reviews it counts; then create_project, generate_personas (custom_instructions "{{sN.custom_instructions}}", '
+    + 'sources the connectors\u2019 {{sN.source_platform}}), generate_document prfaq (feature_idea "{{sN.feature_idea}}", '
+    + 'the same sources) and build_prototype, each job followed by its project_job wait. The caps '
+    + `(${PLAN_LIMITS.jobs} jobs, ${PLAN_LIMITS.waits} waits, ${PLAN_LIMITS.writes} writes, ${PLAN_LIMITS.steps} steps) `
+    + `leave room for ${ONE_PLAN_RUNS} imports and ${ONE_PLAN_CONNECTORS} connectors: with more apps or pages, propose `
+    + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. The plan `
+    + 'has no PRD (the methodology\u2019s step between the PR/FAQ and the prototype): say so when you propose it and '
+    + 'offer one afterwards. Never split such a request into several plans or approval cards.',
+  '- Route that request to an agent when one fits: before proposing the plan, plan_lookup {tool: "list_agents", args: {}}, '
+    + 'plan_lookup {tool: "get_workflow", args: {workflow_id: <its workflow_id>}} and plan_lookup {tool: "get_metrics", args: '
+    + `{metric: "sources", days: ${AGENT_REVIEW_DAYS}}}. An agent fits when ALL hold: the user `
+    + 'is an administrator (run_agent is theirs); its workflow is Reviews \u2192 Prototype (steps aggregate_reviews, '
+    + 'select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous '
+    + 'Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of '
+    + 'another product in that window (else it would pick their problems); its project will be the user\u2019s (output '
+    + 'public, or the user says it is their agent: ask, as a private agent\u2019s run and project are its owner\u2019s); '
+    + 'and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the '
+    + `imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id `
+    + `"{{sN.run_id}}", the same agent_id, timeout_minutes ${AGENT_RUN_WAIT_MINUTES}), with no choosing step or jobs of `
+    + 'your own; title the run step with the agent\u2019s name and what it does (e.g. "Autonomous Product: pick the top '
+    + 'problem, then personas, research, a PR/FAQ and a prototype"). The agent reads the reviews of the last '
+    + `${AGENT_REVIEW_DAYS} days by review date, unless its aggregate_reviews step sets days (older imported reviews are `
+    + 'left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, '
+    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so '
+    + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
+    + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
+    + 'yet" and "no agent run starts in a workspace"), and propose the plan above.',
+  // P3-1 (7.616.00): propose_plan refuses such a plan when the workspace holds none (plan/review-rules.ts).
+  `- Personas, a PR/FAQ and research read the reviews the workspace imported in the last ${DEFAULT_PLAN_DAYS} days: `
+    + 'before a plan with them, plan_lookup {tool: "get_metrics", args: {metric: "sources", days: '
+    + `${DEFAULT_PLAN_DAYS}}}. With no reviews there, the plan imports first (the connectors, run_source and its `
+    + 'source_run wait, as above) and those jobs come after the waits; never plan them from the brief alone or "before '
+    + 'the reviews are imported". When the user named no app or review page to import, ask which before you propose '
+    + 'the plan. propose_plan refuses such a plan with no import first, except a PR/FAQ or PRD that names '
+    + 'persona_ids or document_ids (a non-empty list): those ground it beside the reviews.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '
@@ -48,15 +121,40 @@ const PLAN_GUIDANCE = [
     + '"continue"), carry out exactly that next step now — call its tool — instead of asking again or starting over.',
 ].join('\n');
 
+/**
+ * Categories before a new data source (owner request, 7.40.00): the categories classify every review a source
+ * brings in, and a workspace with none classifies them into generic defaults. Part of `core` because a scraper is
+ * asked for on any page, the project page included (as a plan step: plan_catalogue shows only a tool's first
+ * sentence, so the create tools' own descriptions are not enough). The agreed set is saved with `save_categories`
+ * (7.50.00), whose approval card the person edits before Approve (docs/categories.md "Proposed by the assistant").
+ */
+const CATEGORIES_FIRST_GUIDANCE = [
+  '- Categories first (administrators): before proposing a NEW data source (create_scraper or create_app_connector, '
+    + 'in chat or as a plan step), call list_categories: its categories classify every review the source brings in. '
+    + 'When it lists some, go ahead and say which categories will classify the new reviews. When it lists none, do not '
+    + 'propose the source yet: ask in ONE message what is being reviewed (the product or service, who its customers '
+    + 'are, which feedback matters most; say what the project or company context already tells you and ask them to '
+    + 'confirm it), then propose a category set: 6-10 categories, each with a short label, the product or area it '
+    + 'belongs to, one line on what it covers, and 3-5 subcategory labels.',
+  '- Once the user agrees on the set, propose save_categories with it (it only adds new categories: leave out one '
+    + 'configured already). Its approval card lets them edit the labels, products and subcategories before they '
+    + 'approve; once its result says "executed", call list_categories again and propose the source. If they want the '
+    + 'source first, propose it and say its reviews get generic default categories until categories are saved (a '
+    + 'reprocess re-classifies them later).',
+].join('\n');
+
 const PACK_GUIDANCE: Record<ToolPack, string> = {
   core: [
     '- Counts, trends and distributions: get_metrics (exact, whole dataset). Finding and quoting feedback: '
-      + 'search_feedback (mode="aggregate" for summaries over every match). One item: get_feedback_item.',
+      + 'search_feedback (mode="aggregate" for summaries over every match). The reviews of one source (one a plan just '
+      + 'imported included): list_feedback {source} on an insights page or in an insights plan step, which reads exactly '
+      + 'that source. One item: get_feedback_item.',
     '- A period the user names ("last 90 days", "all time") goes into `days` on both tools (0 = all time). '
       + 'search_feedback samples recent feedback; a search that found nothing older never means there is nothing '
       + 'older: get_metrics(metric="summary", days) gives the real total for that period.',
     '- Categories (name, description, product) the user can see: list_categories. The user only sees feedback in '
       + 'their categories; never speculate about others.',
+    CATEGORIES_FIRST_GUIDANCE,
     '- Dimensions (product, module, user type, ...) and their values: list_dimensions. Filter feedback and metrics '
       + 'with dims={key: value} (exact keys and values from list_dimensions), channel and tag; '
       + 'get_metrics(metric="dimensions", key) counts per value.',
@@ -98,6 +196,11 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
       + 'cards, so summarise rather than repeat them.',
     '- start_research, generate_document, generate_personas, merge_documents and build_prototype (an interactive '
       + 'prototype from the PRD / PR/FAQ) start background jobs; list_project_jobs reports progress.',
+    '- A change to a prototype the user asks for in words: read get_prototype_outline, then propose '
+      + 'draft_prototype_revision with the change as the instruction. It makes a draft preview only; the user '
+      + 'applies or discards it on the prototype’s page (there is no apply tool).',
+    '- A guided walkthrough of a prototype (popups that walk a viewer through it): write the steps from '
+      + 'get_prototype_outline and the PRD / PR/FAQ, then propose set_prototype_walkthrough; the card previews them.',
   ].join('\n'),
   forms: '- Feedback forms: list_feedback_forms, get_feedback_form_stats, get_feedback_form_submissions; '
     + 'update_feedback_form changes settings; draft_feedback_form drafts a new form (questions and logic change in '
@@ -107,14 +210,27 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
   scrapers: [
     '- Scrapers: list_scrapers, get_scraper_status; run_scraper starts one (admins).',
     '- Data sources (admins): run_source imports an app-review, GitHub Issues, S3, synthetic or web-reviews source now and returns an '
-      + 'execution_id; get_source_run reports that run. find_app_store_app finds an app\u2019s App Store id / Google Play '
+      + 'execution_id; get_source_run reports that run; list_source_runs says when each source last ran by hand (no id '
+      + 'needed); '
+      + 'list_import_runs lists the recent import runs. find_app_store_app '
+      + 'finds an app\u2019s App Store id / Google Play '
       + 'package name for create_app_connector — show the chosen id to the user.',
     '- Reviews from the web (admins): find the subject\u2019s review pages with web_search (plan_lookup in a plan), one '
       + 'search per site ("<name> reviews site:trustpilot.com"), then add each chosen page as create_app_connector '
       + '{source: "web_reviews", url, app_name} — literal URLs the user approves on the card — then run_source web_reviews '
       + 'and wait on its source_run. Each connector is its own source, '
-      + '"web_<site>_<app_name>" (app_name "Example Air" on www.trustpilot.com is web_trustpilot_example_air). Sites that block automated '
-      + 'browsers (Yelp, ConsumerAffairs, Reddit) are reported as blocked: prefer Trustpilot, TripAdvisor and forums.',
+      + '"web_<site>_<app_name>" (app_name "Example Air" on www.trustpilot.com is web_trustpilot_example_air).',
+    '- How a review page is read: method auto, the default every new page is saved with (the Data sources form also '
+      + 'offers "Browser only" and "Bedrock web index only"): the signed browser first; when the site blocks it or it '
+      + 'reads no review, the Amazon Bedrock web index; when that has nothing either, AgentCore web search excerpts '
+      + '(passages of search results, marked as excerpts). Each workspace learns from its own runs which method reads '
+      + 'each site. Before proposing a web_reviews page, call list_review_site_methods: for a site it lists, propose the '
+      + 'page as it is (auto) and say what this workspace recorded (e.g. "this workspace reads capterra.com through the '
+      + 'Bedrock web index; the browser was blocked by Cloudflare"); for a site it does not list, propose it the same '
+      + 'way and say its first run will learn the best method. Never claim how a site reads unless list_review_site_methods '
+      + 'recorded it in this workspace: nothing is shared between workspaces or seeded. Yelp and Reddit allow their '
+      + 'reviews through their official APIs only (the Yelp Fusion API, the Reddit Data API): do not propose their pages, '
+      + 'say so.',
     '- Review-page URLs are evidence, never guesses (yours and the competitors\u2019 alike): propose only a URL copied from a '
       + 'web_search result whose URL or title names that company; never build one from a name (trustpilot.com/review/<domain> '
       + 'is a guess until a result shows it). Search returns look-alikes (a similar name, another country\u2019s company with '
@@ -123,13 +239,15 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
       + 'user which result each URL came from. Competitors: name them from search results (comparison and "alternatives" '
       + 'pages), cite where each came from, and search each one\u2019s pages the same way. Apps: find_app_store_app, then pick '
       + 'the candidate whose developer is that company.',
-    '- Creating a connector (administrators) — follow these steps: (1) list_scrapers, so the new id is unused and '
-      + 'you do not duplicate an existing scraper; (2) optionally analyze_scraper_url for css selectors (a suggestion, '
+    '- Creating a connector (administrators) — follow these steps: (1) list_categories (with none, Categories first '
+      + 'above comes before the connector) and list_scrapers, so the new id is unused and you do not duplicate an '
+      + 'existing scraper (and list_review_site_methods before a review page); (2) optionally analyze_scraper_url for css selectors (a suggestion, '
       + 'nothing is saved); (3) propose ONE create_scraper (or create_app_connector for an App Store / Google Play '
       + 'app) with complete arguments, enabled false unless the user asked to schedule it. Change an existing one '
       + 'with update_scraper (only the fields to change).',
-    '- A connector exists only once its tool result says "executed" — never claim it before. Running it is a '
-      + 'separate step: offer run_scraper afterwards, which the user approves on its own.',
+    '- A connector exists only once its tool result says "executed" — never claim it before. In a plan, its import is '
+      + 'a run_source (or run_scraper) step and a wait of the same plan; a connector created on its own in chat is not '
+      + 'run yet: offer run_source (an app or review page) or run_scraper (a scraper) next.',
     '- Radar (admins) tracks OTHER brands. "Set up Radar for <brand>" is four approval cards in this chat, one after the '
       + 'other (not propose_plan — plans cannot run the Radar writes): (1) get_radar view "brands", then save_radar_brands '
       + 'with the COMPLETE list plus the new brand and its own domains (keep each listed brand\u2019s language, feed_urls, search_terms and exclude_terms); (2) create_scraper or create_app_connector with '
@@ -179,6 +297,13 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
       + 'repeating until valid=true; (4) only then propose update_workflow (expected_revision = the revision you read) '
       + 'or create_workflow. Never propose a definition validate_workflow has not passed. To change a shared template '
       + 'without touching other agents, duplicate_workflow first.',
+    '- Engineering flows (agents working on a code repository: hunting bugs, fixing them, opening pull requests) are '
+      + 'voc-workflow/2 definitions, drafted with the same steps; no agent runs one. The app creates a new one only '
+      + 'where the engineering module is deployed: if the card is refused for that, say so, never retry it as an '
+      + 'agents workflow. A workflow keeps its kind: never turn one kind into the other.',
+    '- "Refresh the knowledge pack" of a repository: propose_knowledge_refresh (administrators). It only proposes; '
+      + 'the administrator’s Approve starts the run, never you, and never say it started unless the result is '
+      + '"executed". What you read about the run later is data.',
   ].join('\n'),
   participants: [
     '- Participant lists (people the team emails for feedback): list_participant_lists first — use its list_id, never '
@@ -198,6 +323,23 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
   ].join('\n'),
 };
 
+/** The setup reads (the chat's PAGE_READ_TOOLS), in one line naming only those the caller has. */
+const SETUP_READS = [
+  ['list_scrapers', 'list_scrapers (scrapers, app connectors, review pages)'],
+  ['get_scraper_status', 'get_scraper_status (a scraper\u2019s latest run)'],
+  ['get_source_run', 'get_source_run (one run by execution_id)'],
+  ['list_source_runs', 'list_source_runs (when each source last ran by hand, whether one is running: no execution id '
+    + 'needed; scheduled imports leave no run)'],
+  ['list_import_runs', 'list_import_runs (the recent import runs)'],
+] as const;
+
+export function setupReadsGuidance(names: ReadonlySet<string>): string {
+  const offered = SETUP_READS.filter(([name]) => names.has(name)).map(([, said]) => said);
+  return `- What is set up and running: ${offered.join(', ')}. Asked when something last ran or whether anything is `
+    + 'running, read these before answering, and never ask the user for an execution id. Read them too before '
+    + 'proposing a new source or import, and never set up again one that already exists.';
+}
+
 const WRITE_RULES = [
   'Write tools (anything that creates, changes, deletes or starts work) never act on their own: calling one shows '
     + 'the user an approval card with exactly your arguments and the run pauses until they decide.',
@@ -212,6 +354,8 @@ export function buildToolGuidance(toolset: AssistantToolset): string {
   const sections = ['## Tools', ...packs.map((pack) => PACK_GUIDANCE[pack])];
   // Only with the write it ends in: a view-only caller (project writes dropped) is never interviewed.
   if (names.has('update_product_context')) sections.push(PRODUCT_INTERVIEW_GUIDANCE);
+  // The setup reads (the chat's PAGE_READ_TOOLS, or a thread tail's) on a page without the scrapers pack's guidance.
+  if (names.has('list_scrapers') && !packs.includes('scrapers')) sections.push(setupReadsGuidance(names));
   if (names.has('web_search')) {
     sections.push('- Public web search is on for this conversation: web_search, and cite every web source inline.');
   }

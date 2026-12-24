@@ -4,12 +4,10 @@
 import type { Tool } from '@aws-sdk/client-bedrock-runtime';
 import type { DocumentType } from '@smithy/types';
 import { z } from 'zod';
-import { ALL_TIME_DAYS, type ServerToolName, type ToolPack } from '../../contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS, type ServerToolName, type ToolPack } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition, ServerToolResult } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 
-/** Default analysis window when neither the model nor the page picker says otherwise. */
-const DEFAULT_WINDOW_DAYS = 30;
 /**
  * Widest window the backend answers (`MAX_FEEDBACK_WINDOW_DAYS` in
  * lambda/shared/api.py): feedback is never deleted, so any window up to this is
@@ -101,16 +99,16 @@ export function getProjectRoute(
   }, ctx.claims);
 }
 
+/** A lenient field of a backend answer: null or a malformed value degrades to absent instead of failing the row
+ *  (the chat context's and the library's rows). */
+export function lenient<T>(schema: z.ZodType<T>) {
+  return schema.nullish().catch(null).transform((value): T | undefined => value ?? undefined);
+}
+
 /** The rows of `rows` that `schema` reads; the others are dropped, never failing the answer. */
 export function parseEach<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {
   return rows.flatMap((row) => {
     const parsed = schema.safeParse(row);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-/** A lenient field of a backend answer: null or a malformed value degrades to absent instead of failing the row
- *  (the chat context's and the library's rows). */
-export function lenient<T>(schema: z.ZodType<T>) {
-  return schema.nullish().catch(null).transform((value): T | undefined => value ?? undefined);
 }

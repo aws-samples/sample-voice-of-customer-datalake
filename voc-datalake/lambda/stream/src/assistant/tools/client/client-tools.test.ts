@@ -40,6 +40,7 @@ const VALID: Record<string, Record<string, unknown>> = {
   ...NEW_TOOL_VALID_ARGS,
   run_source: { source: 'app_reviews_ios' },
   save_radar_brands: { brands: [{ label: 'Acme Air', domains: ['acme.example'] }] },
+  save_categories: { categories: [{ label: 'Delivery', subcategories: ['Late delivery'] }] },
   run_radar_scan: {},
   set_source_enabled: { source: 'webscraper', enabled: true },
   import_reviews: { source_name: 'Survey', items: [{ text: 'Checkout keeps failing.' }] },
@@ -47,6 +48,8 @@ const VALID: Record<string, Record<string, unknown>> = {
   create_participant_list: { name: 'Beta customers', kind: 'beta' },
   add_participants: { list_id: 'lst_0123456789abcdef', people: [{ email: 'ana@example.com' }] },
   build_prototype: { title: 'Checkout prototype' },
+  draft_prototype_revision: { document_id: 'doc_1', instruction: 'Make the summary a sticky footer' },
+  set_prototype_walkthrough: { document_id: 'doc_1', steps: [{ title: 'Start', body: 'Pick a plan', selector: '#plan' }] },
   cancel_plan: { plan_id: 'pl_0123456789ab' },
   propose_plan: {
     schema: 'voc-plan/1',
@@ -183,7 +186,7 @@ describe('updates allowlists', () => {
   });
 
   it.each<Record<string, unknown>>([
-    // (7.04.00: the version 1 fields a version 2 form refuses, and the definition, which only the builder edits)
+    // (7.55.00: the version 1 fields a version 2 form refuses, and the definition, which only the builder edits)
     { question: 'How was it?' },
     { text_question: 'Why?' },
     { placeholder: 'Tell us' },

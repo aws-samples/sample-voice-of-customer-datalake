@@ -12,7 +12,7 @@
  *   - `alsoInclude` tools are added even when their pack is not loaded, e.g.
  *     an approval resumed after the user navigated to another page.
  */
-import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, packsForPage, type ToolPack } from '../contract.js';
+import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, PAGE_READ_TOOLS, packsForPage, type ToolPack } from '../contract.js';
 import type { AssistantToolDefinition, AssistantToolset, ToolsetOptions } from '../types.js';
 import { getDefaultCatalogue } from './catalogue.js';
 import { buildToolGuidance } from './guidance.js';
@@ -28,10 +28,13 @@ function isAdminOnly(tool: AssistantToolDefinition): boolean {
 /** Build a toolset from an explicit catalogue (tests inject one built with fake deps). */
 export function selectToolset(catalogue: readonly AssistantToolDefinition[], options: ToolsetOptions): AssistantToolset {
   const packs = packsForPage(options.page.kind, options.isAdmin);
+  // The thread tail's tools, and the page's own read tools beyond its packs (PAGE_READ_TOOLS: typed as server tool
+  // names, and taken only as server tools here).
+  const pageReads: readonly string[] = PAGE_READ_TOOLS[options.page.kind] ?? [];
   const extra = new Set(options.alsoInclude);
   const tools = catalogue.filter((tool) => {
     if (!options.isAdmin && isAdminOnly(tool)) return false;
-    if (extra.has(tool.name)) return true;
+    if (extra.has(tool.name) || (tool.kind === 'server' && pageReads.includes(tool.name))) return true;
     if (tool.name === 'web_search' && !options.webSearch) return false;
     return packs.includes(tool.pack);
   });

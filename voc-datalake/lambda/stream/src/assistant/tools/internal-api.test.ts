@@ -3,13 +3,19 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildProxyEvent,
   CHAT_CONTEXT_RESOURCE,
+  EVIDENCE_PACK_RESOURCE,
   createInternalApiInvoker,
+  deploymentScoped,
   functionNamesFromEnv,
+  invokeDomainRoute,
   MEMORY_RETRIEVE_RESOURCE,
   WORKFLOW_VALIDATE_RESOURCE,
   type ApiCall,
   type ApiFunction,
 } from './internal-api.js';
+import { loadChatContext } from './server/chat-context.js';
+import { getProjectRoute } from './server/common.js';
+import { fakeContext } from './test-fixtures.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -85,6 +91,118 @@ describe('buildProxyEvent', () => {
     const claims = { sub: 's', email: 'j@example.com', iss: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_app', email_verified: 'true' };
     expect(buildProxyEvent(JOBS_CALL, claims).requestContext).toStrictEqual({ authorizer: { claims }, stage: 'v1' });
   });
+
+  it("sends the caller's workspace as the X-Workspace-Id header, never as a claim", () => {
+    const event = buildProxyEvent(JOBS_CALL, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.requestContext).toStrictEqual({ authorizer: { claims: CLAIMS }, stage: 'v1' });
+  });
+
+  // 7.80.00 (3g3-a): the agents and workflows routes act in the workspace a request names, but the web app and the
+  // assistant keep the deployment's agents until the workspace Agents page ships (3g3-ui-agents): an agents call goes
+  // without the header, a plan's (the approver's own, its workspace on its META) keeps it.
+  it.each([
+    ['/agents', '/agents'], ['/agents/ag_0123456789ab', '/agents/{id}'], ['/agents/ag_0123456789ab/runs', '/agents/{id}/runs'],
+    ['/workflows', '/workflows'], ['/workflows/wf_0123456789ab', '/workflows/{id}'], ['/workflows/validate', '/workflows/validate'],
+  ])('sends an agents call to %s without the workspace header', (path, resource) => {
+    const event = buildProxyEvent({ fn: 'agents', method: 'GET', path, resource },
+      { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+  });
+
+  // A user's category access (7.456.00): the assistant's tools, like Administration, read and write the deployment's
+  // row, so a read and the write it checks against always name the same row (a workspace's is its admins', by API).
+  it.each([['GET'], ['PUT']] as const)("sends a user's category-access %s without the workspace header", (method) => {
+    const event = buildProxyEvent({ fn: 'users', method, path: '/users/rita/category-access',
+      resource: '/users/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('keeps the workspace header on the users list', () => {
+    const event = buildProxyEvent({ fn: 'users', method: 'GET', path: '/users', resource: '/users' },
+      { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+
+  // 3g3-c slice 3b: an engineering call names the engineering scope's workspace once the step 7 deploy sets it (the
+  // routes act there after the move), never the caller's; before, it goes without the header as every agents call.
+  it.each([['/agents/engineering'], ['/agents/engineering/runs'], ['/agents/engineering/ER0123/steer'], ['/workflows/templates'], ['/workflows/wf_0123456789ab/expanded']])(
+    "sends an engineering call to %s with the engineering scope's workspace once it is one", (path) => {
+      vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+      const event = buildProxyEvent({ fn: 'agents', method: 'GET', path, resource: '/agents/{proxy+}' },
+        { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+      vi.unstubAllEnvs();
+      expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json',
+        'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' });
+    });
+
+  it.each([[undefined], ['default'], ['']])('sends an engineering call without the header while the scope is %s', (scope) => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', scope);
+    const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineering/runs',
+      resource: '/agents/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    vi.unstubAllEnvs();
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it("keeps the engineering settings and setup on the caller's workspace, as the web app does", () => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+    const claims = { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+    const settings = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineering/settings',
+      resource: '/agents/{proxy+}' }, claims);
+    const setup = buildProxyEvent({ fn: 'agents', method: 'PUT', path: '/agents/engineering/setup',
+      resource: '/agents/{proxy+}' }, claims);
+    vi.unstubAllEnvs();
+    expect([settings.headers, setup.headers]).toStrictEqual([
+      { 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' },
+      { 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' }]);
+  });
+
+  it('never gives the scope to another agents call, or to another function', () => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+    const claims = { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+    const agents = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineeringx', resource: '/agents/{proxy+}' },
+      claims);
+    const projects = buildProxyEvent({ ...JOBS_CALL, path: '/agents/engineering/runs' }, claims);
+    vi.unstubAllEnvs();
+    expect(agents.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+    expect(projects.headers).toStrictEqual({ 'Content-Type': 'application/json',
+      'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+
+  it("keeps the workspace header on a plan's call", () => {
+    const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/plans/pl_0123456789ab', resource: '/agents/{proxy+}' },
+      { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+});
+
+// 7.103.00 (3h-S3a): the projects API takes the request's workspace from X-Workspace-Id once the switch's flip
+// (3h-S12) turns its seam on. The assistant's project tools and its chat context reach projects only through that API,
+// so the flip covers them only while every one of their calls carries the header: pinned here on the calls themselves.
+describe("the assistant's project calls carry the caller's workspace", () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  const claims = { ...CLAIMS, 'voc:workspace': WS };
+
+  it('sends X-Workspace-Id with the chat context', async () => {
+    const { send, invoke } = setup(proxy(200, { project: { name: 'P' }, personas: [], documents: [] }));
+    await loadChatContext(invoke, 'p1', ['d1'], claims);
+    expect(sentEvent(send)).toMatchObject({
+      path: '/projects/p1/chat-context', resource: CHAT_CONTEXT_RESOURCE,
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Id': WS },
+    });
+  });
+
+  it.each([undefined, 'documents/d1/versions'])('sends X-Workspace-Id with a project read (%s)', async (subpath) => {
+    const { send, invoke } = setup(proxy(200, {}));
+    await getProjectRoute({ invoke }, fakeContext('project', {}, { claims }), 'p1', subpath);
+    expect(sentEvent(send)).toMatchObject({ headers: { 'X-Workspace-Id': WS } });
+  });
+
+  it('sends X-Workspace-Id with the project list', async () => {
+    const { send, invoke } = setup(proxy(200, { projects: [] }));
+    await invoke({ fn: 'projects', method: 'GET', path: '/projects', resource: '/projects' }, claims);
+    expect(sentEvent(send)).toMatchObject({ headers: { 'X-Workspace-Id': WS } });
+  });
 });
 
 describe('createInternalApiInvoker', () => {
@@ -111,11 +229,31 @@ describe('createInternalApiInvoker', () => {
     expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', body: '{"selected_document_ids":["d1"]}' });
   });
 
+  it('allows the personas\' evidence-pack POST, a read, on the projects function', async () => {
+    const { send, invoke } = setup(proxy(200, { personas: [], missing_persona_ids: [] }));
+    await invoke({
+      fn: 'projects', method: 'POST', path: '/projects/p1/personas/evidence-pack', resource: EVIDENCE_PACK_RESOURCE,
+      body: { persona_ids: ['a'] },
+    }, CLAIMS);
+    expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', path: '/projects/p1/personas/evidence-pack' });
+  });
+
   it('refuses any other POST before invoking', async () => {
     const { send, invoke } = setup(proxy(200, {}));
     await expect(invoke({ fn: 'projects', method: 'POST', path: '/projects', resource: '/projects' }, CLAIMS))
       .rejects.toMatchObject({ code: 'not_permitted' });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('lets the manual import API be read only for its import history, never a parse job', async () => {
+    const { send, invoke } = setup(proxy(200, { runs: [] }), { manualImport: 'voc-manual-import-api' });
+    const manual = (path: string): ApiCall => ({ fn: 'manualImport', method: 'GET', path, resource: '/scrapers/manual/{proxy+}' });
+    await invoke(manual('/scrapers/manual/history'), CLAIMS);
+    await invoke(manual('/scrapers/manual/history/0b6c7d4e-1f2a-4b3c-8d9e-0f1a2b3c4d5e'), CLAIMS);
+    for (const path of ['/scrapers/manual/parse/job-1', '/scrapers/manual/history/a/b', '/scrapers/manual/historyx']) {
+      await expect(invoke(manual(path), CLAIMS)).rejects.toMatchObject({ code: 'not_permitted' });
+    }
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('allows the memory-recall and workflow-validate POSTs on their owning functions only', async () => {
@@ -137,6 +275,9 @@ describe('createInternalApiInvoker', () => {
     ['projects', '/projects/p1/chat-context/x', CHAT_CONTEXT_RESOURCE],
     ['projects', '/projects/p1/documents', CHAT_CONTEXT_RESOURCE],
     ['memory', '/memory/forget', MEMORY_RETRIEVE_RESOURCE],
+    // The refresh is a write: it never rides the pack's read resource.
+    ['projects', '/projects/p1/personas/p2/evidence/refresh', EVIDENCE_PACK_RESOURCE],
+    ['projects', '/projects/p1/personas/evidence', EVIDENCE_PACK_RESOURCE],
   ] as const)('refuses a %s write path smuggled under an allowlisted read resource (%s)', async (fn, path, resource) => {
     const { send, invoke } = setup(proxy(200, {}), { memory: 'm', agents: 'a', projects: 'p' });
     await expect(invoke({ fn, method: 'POST', path, resource }, CLAIMS)).rejects.toMatchObject({ code: 'not_permitted' });
@@ -280,6 +421,18 @@ describe('every refusal and failure names its cause', () => {
     await expect(invoke(JOBS_CALL, CLAIMS)).rejects.toMatchObject({ code, message });
   });
 
+  it('keeps a 4xx refusal\u2019s own code, and the automations a shared_flow names (7.52.00)', async () => {
+    const usedBy = { automations: [{ agent_id: 'ag_1', name: 'Bug fixer' }, { name: 7 }, 'x', { name: 'n'.repeat(201) }], flows: [] };
+    await expect(setup(proxy(409, { error: 'other automations run this flow', code: 'shared_flow', used_by: usedBy })).invoke(JOBS_CALL, CLAIMS))
+      .rejects.toMatchObject({ code: 'invalid_input', serverCode: 'shared_flow', automations: ['Bug fixer', `${'n'.repeat(200)}…`] });
+    await expect(setup(proxy(409, { error: 'stale' })).invoke(JOBS_CALL, CLAIMS))
+      .rejects.toMatchObject({ code: 'invalid_input', serverCode: undefined, automations: [] });
+    await expect(setup(proxy(409, { error: 'x', code: 'Not A Code' })).invoke(JOBS_CALL, CLAIMS))
+      .rejects.toMatchObject({ serverCode: undefined, automations: [] });
+    await expect(setup(proxy(403, { error: 'x', code: 'shared_flow' })).invoke(JOBS_CALL, CLAIMS))
+      .rejects.toMatchObject({ code: 'not_permitted', serverCode: undefined });
+  });
+
   it('accepts the 2xx edges and an empty body', async () => {
     await expect(setup(proxy(200, { a: 1 })).invoke(JOBS_CALL, CLAIMS)).resolves.toStrictEqual({ a: 1 });
     await expect(setup(proxy(299, { a: 2 })).invoke(JOBS_CALL, CLAIMS)).resolves.toStrictEqual({ a: 2 });
@@ -292,5 +445,68 @@ describe('every refusal and failure names its cause', () => {
     await expect(invoke(JOBS_CALL, CLAIMS)).rejects.toMatchObject({
       code: 'unavailable', message: 'The Projects service could not be reached. Try again later.',
     });
+  });
+});
+
+// The route split, slice D: once the deployment has moved into default its agents are default's, so the agents calls
+// send the workspace header (outside a workspace they would answer the move's 409); the engineering family stays
+// headerless (a header there answers 409 not_per_workspace_yet with the projects' switch on, until 3g3-c), and so does
+// a user's category access (the deployment's row, owed on its own).
+describe('the workspace header once the deployment has moved into default', () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  const IN_WS = { ...CLAIMS, 'voc:workspace': WS };
+  const WITH = { 'Content-Type': 'application/json', 'X-Workspace-Id': WS };
+  const WITHOUT = { 'Content-Type': 'application/json' };
+
+  it.each([
+    ['/agents', '/agents'], ['/agents/ag_0123456789ab/runs', '/agents/{id}/runs'], ['/workflows', '/workflows'],
+    ['/workflows/wf_0123456789ab', '/workflows/{id}'], ['/workflows/validate', '/workflows/validate'],
+    ['/agents/plans/pl_0123456789ab', '/agents/{proxy+}'], ['/workflows/templates/tp_1', '/workflows/templates/{id}'],
+  ])('sends an agents call to %s with the workspace header', (path, resource) => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
+    expect(buildProxyEvent(call, IN_WS, true).headers).toStrictEqual(WITH);
+    expect(deploymentScoped(call, true)).toBe(false);
+  });
+
+  it.each([
+    ['/agents/engineering/er_0123456789abcdefghijklmnop', '/agents/engineering/{run_id}'],
+    ['/agents/engineering', '/agents/engineering'],
+    ['/workflows/templates', '/workflows/templates'],
+    ['/workflows/wf_0123456789ab/expanded', '/workflows/{id}/expanded'],
+  ])('keeps the engineering family %s without the header, moved or not', (path, resource) => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
+    expect([buildProxyEvent(call, IN_WS, true).headers, buildProxyEvent(call, IN_WS, false).headers])
+      .toStrictEqual([WITHOUT, WITHOUT]);
+  });
+
+  it("keeps a user's category access without the header, and every other call with it", () => {
+    const access: ApiCall = { fn: 'users', method: 'GET', path: '/users/rita/category-access', resource: '/users/{proxy+}' };
+    expect(buildProxyEvent(access, IN_WS, true).headers).toStrictEqual(WITHOUT);
+    expect(buildProxyEvent(JOBS_CALL, IN_WS, true).headers).toStrictEqual(WITH);
+  });
+
+  it('goes as before the move when it is not known (an unknown move, the default)', () => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' };
+    expect([buildProxyEvent(call, IN_WS).headers, deploymentScoped(call)]).toStrictEqual([WITHOUT, true]);
+  });
+
+  it('sends the transport its move: the invoked event carries the header once moved', async () => {
+    const send = vi.fn<(command: InvokeCommand) => Promise<InvocationResponse>>(() => Promise.resolve(proxy(200, { items: [] })));
+    const call: ApiCall = { fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' };
+    await invokeDomainRoute({ send }, { agents: 'voc-agents-api' }, call, IN_WS, true);
+    await invokeDomainRoute({ send }, { agents: 'voc-agents-api' }, call, IN_WS);
+    expect(send.mock.calls.map(([command]) => {
+      const payload = command.input.Payload;
+      return payload instanceof Uint8Array ? (JSON.parse(decoder.decode(payload)) as { headers: unknown }).headers : null;
+    })).toStrictEqual([WITH, WITHOUT]);
+  });
+
+  it("reads the invoker's move on each call", async () => {
+    const send = vi.fn<(command: InvokeCommand) => Promise<InvocationResponse>>(() => Promise.resolve(proxy(200, { items: [] })));
+    const moved = vi.fn(() => Promise.resolve(true));
+    const invoke = createInternalApiInvoker({ send }, { agents: 'voc-agents-api' }, moved);
+    await invoke({ fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' }, IN_WS);
+    // an agents call: headerless unless the move reached it
+    expect([moved.mock.calls.length, (sentEvent(send) as { headers: unknown }).headers]).toStrictEqual([1, WITH]);
   });
 });

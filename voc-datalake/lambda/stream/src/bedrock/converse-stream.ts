@@ -25,8 +25,12 @@ import {
   type SystemContentBlock,
   type Tool,
   type ConverseStreamOutput,
+  type ConverseCommand,
+  type ConverseCommandOutput,
 } from '@aws-sdk/client-bedrock-runtime';
-import { invocationModelId, usesAdaptiveThinking } from './model-override.js';
+import { currentAttribution, logBedrockUsage } from '../lib/usage-meter.js';
+import { capOutputTokens } from './custom-models.js';
+import { invocationModelId, takesThinkingBudget } from './model-override.js';
 import { CHAT_SURFACE_DEFAULT } from './model-fallback.js';
 import { MAX_OUTPUT_TOKENS } from '../history-budget.js';
 
@@ -108,6 +112,29 @@ function buildTools(tools: Tool[] | undefined, cache: boolean): Tool[] | undefin
   return cache ? [...tools, CACHE_POINT] : tools;
 }
 
+/**
+ * Whether the model takes a tool result's `status` and a replayed `reasoningContent` block: Claude and Nova do; any
+ * other model a deployment adds (`-c customModels`: Llama, an imported model) is sent neither, so a tool round with an
+ * error, or a turn replayed after a Claude one, never fails on a field it does not know (7.66.00). An error's result
+ * text still says so ("Error: …").
+ */
+function takesClaudeTurnFields(modelId: string): boolean {
+  return modelId.includes('anthropic.claude') || modelId.includes('amazon.nova');
+}
+
+function withoutClaudeFields(block: ContentBlock): ContentBlock[] {
+  if (block.reasoningContent !== undefined) return [];
+  if (block.toolResult?.status === undefined) return [block];
+  const { toolUseId, content } = block.toolResult;
+  return [{ toolResult: { toolUseId, content } }];
+}
+
+/** `messages` as the model takes them: unchanged for Claude and Nova, else without those fields (copy-on-write). */
+function messagesFor(modelId: string, messages: Message[]): Message[] {
+  if (takesClaudeTurnFields(modelId)) return messages;
+  return messages.map((message) => ({ ...message, content: (message.content ?? []).flatMap(withoutClaudeFields) }));
+}
+
 /** Copy-on-write: the caller's message array is never mutated. */
 function withMessageCachePoint(messages: Message[], index: number | undefined): Message[] {
   if (index === undefined || index < 0 || index >= messages.length) return messages;
@@ -122,13 +149,13 @@ export async function* converseStream(
   params: ConverseStreamParams,
 ): AsyncGenerator<ConverseStreamOutput> {
   const {
-    messages,
     tools,
     maxTokens = MAX_OUTPUT_TOKENS,
     thinkingBudget = DEFAULT_THINKING_BUDGET,
   } = params;
 
   const resolvedModel = resolveChatModelId(params.modelId);
+  const messages = messagesFor(resolvedModel, params.messages);
   const cache = params.cache === true && supportsPromptCache(resolvedModel);
   const toolList = buildTools(tools, cache);
 
@@ -138,24 +165,43 @@ export async function* converseStream(
     messages: cache ? withMessageCachePoint(messages, params.cacheMessageIndex) : messages,
     system: buildSystem(params, cache),
     toolConfig: toolList ? { tools: toolList } : undefined,
-    inferenceConfig: { maxTokens },
+    // A custom model's own output cap (custom-models.ts); a Claude's is above the stream's.
+    inferenceConfig: { maxTokens: capOutputTokens(resolvedModel, maxTokens) },
     // Models with always-on adaptive thinking (Sonnet 5 / 5.5) reject an
-    // explicit budget — omit the field and let their thinking run automatically.
-    ...(usesAdaptiveThinking(resolvedModel)
-      ? {}
-      : {
+    // explicit budget — omit the field and let their thinking run automatically;
+    // a custom model gets none (Anthropic's field).
+    ...(takesThinkingBudget(resolvedModel)
+      ? {
           additionalModelRequestFields: {
             thinking: { type: 'enabled', budget_tokens: thinkingBudget },
           },
-        }),
+        }
+      : {}),
   });
 
   const bedrockClient = getBedrockClient();
+  const attribution = currentAttribution();
   const response = await bedrockClient.send(command, params.abortSignal ? { abortSignal: params.abortSignal } : {});
 
-  if (response.stream) {
-    for await (const event of response.stream) {
-      yield event;
-    }
+  if (response.stream) yield* meteredEvents(response.stream, command.input.modelId ?? '', attribution);
+}
+
+/** The stream's events as Bedrock sent them; the turn's usage, in its last event, logged as its bedrock_usage line
+ *  (lib/usage-meter.ts), with the model id as sent. */
+async function* meteredEvents(stream: AsyncIterable<ConverseStreamOutput>, modelId: string,
+  attribution: string): AsyncGenerator<ConverseStreamOutput> {
+  for await (const event of stream) {
+    if (event.metadata?.usage) logBedrockUsage(modelId, 'ConverseStream', event.metadata.usage, attribution);
+    yield event;
   }
+}
+
+/** One Converse call on the stream's client, its usage logged as the cost rollup reads it (lib/usage-meter.ts);
+ *  `abortSignal` cancels it (the voice relay's bounded citation call, 7.627.00). */
+export async function meteredConverse(command: ConverseCommand, requestTimeoutMs?: number,
+  abortSignal?: AbortSignal): Promise<ConverseCommandOutput> {
+  const attribution = currentAttribution();
+  const output = await getBedrockClient(requestTimeoutMs).send(command, abortSignal ? { abortSignal } : {});
+  logBedrockUsage(command.input.modelId ?? '', 'Converse', output.usage, attribution);
+  return output;
 }

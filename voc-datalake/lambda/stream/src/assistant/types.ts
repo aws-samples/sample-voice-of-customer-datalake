@@ -8,10 +8,12 @@ import type { BaseEvent } from '@ag-ui/core';
 import type { z } from 'zod';
 import type { ClientToolName, ForwardedProps, PageContext, ServerToolName, ToolPack } from './contract.js';
 import type { ProjectAccessLedger } from './tools/project-access.js';
+import type { LazyReadScope, ReadScope } from './tools/read-scope.js';
 import type { AiWritingPolicy } from './runtime/ai-writing.js';
 
 /**
- * Authorizer claims forwarded verbatim (only these keys) to internal API invokes.
+ * Authorizer claims forwarded verbatim (only these keys) to internal API invokes, plus `voc:workspace`, the one key
+ * that is not a claim: it is sent as the invoke's `X-Workspace-Id` header instead.
  * Matches the set the project-permissions work forwards (per-project roles are
  * computed by the Projects API from these), so writes and reads made on the
  * user's behalf are authorized exactly as the user's own requests.
@@ -32,6 +34,13 @@ export interface CallerClaims {
   'voc:acting_subject'?: string;
   /** Plan runtime only: `plan:{plan_id}`, the principal recorded by the domain APIs. */
   'voc:principal'?: string;
+  /**
+   * The workspace the caller's own request named (its `X-Workspace-Id` header, docs/multi-workspace.md "Request
+   * flow"), as it came: runtime/event.ts reads it from the stream request. Not a claim: the internal invoker
+   * sends it as the `X-Workspace-Id` header of each domain call, and each domain Lambda checks the caller's
+   * membership itself (shared/workspace.py), so it grants nothing by being here.
+   */
+  'voc:workspace'?: string;
 }
 
 /** Feedback card shown under an answer (subset of FeedbackItem). */
@@ -63,6 +72,32 @@ export interface AssistantRunContext {
   emit: (event: BaseEvent) => void;
   /** What the project reads of this run reported about the caller's access (see tools/project-access.ts). */
   projectAccess: ProjectAccessLedger;
+  /**
+   * Where the tools that read tables directly read (tools/read-scope.ts): the deployment, a workspace the caller is a
+   * verified member of, or refused. Absent: refused when the claims name a workspace, the deployment otherwise.
+   */
+  readScope?: ReadScope | LazyReadScope;
+  /**
+   * Whether the workspace the run acts in is still `active`, read fresh (its `META`, uncached) before each tool round
+   * (session/workspace-member.ts `workspaceLiveCheck`; runtime/loop.ts, plan-step/think.ts): a workspace deleted
+   * while a chat run or a plan step runs ends it before its next round reads anything (7.615.00). Absent outside a
+   * workspace, and with no membership to ask (the named workspace's direct reads are refused then).
+   */
+  workspaceLive?: () => Promise<boolean>;
+  /**
+   * Whether the workspace the run acts in still shares the deployment's data (before the flip: every workspace but
+   * default; session/workspace-sharing.ts), read once at the run's start from the workspace's own `META`, the server's
+   * rule. True too when it cannot be told (the read failed, no reader, a workspace the caller may not enter): fail
+   * closed. Absent outside a workspace. A plan or a write the workspace refuses is refused before its card
+   * (plan/workspace-plan-rules.ts).
+   */
+  workspaceSharesDeployment?: boolean;
+  /**
+   * The sentence a shared write in that workspace is refused by, as the server gives it (session/workspace-sharing.ts
+   * `refusalSentence`: after the move into default it points to default or asks an administrator); present with
+   * {@link workspaceSharesDeployment} true, the sentence before the move when the workspace's own cannot be told.
+   */
+  workspaceSharedSentence?: string;
   /** The caller's way of working with AI (runtime/ai-writing.ts); absent = AI-driven (plan steps, tests). */
   aiWriting?: AiWritingPolicy;
   /**

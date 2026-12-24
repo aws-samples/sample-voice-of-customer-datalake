@@ -14,7 +14,7 @@
  * message instead (see page-context.ts). Ids and the path are still
  * interpolated as JSON string literals with control characters stripped.
  */
-import { ALL_TIME_DAYS, type ForwardedProps, type PageContext } from '../contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS, type ForwardedProps, type PageContext } from '../contract.js';
 import { getLanguageInstruction, isSupportedLanguage } from '../../context/language.js';
 import type { ProjectPreload } from './preload.js';
 import { readLimitForRun } from '../tools/server/feedback-floor.js';
@@ -26,6 +26,7 @@ Rules:
 - You are read-only by default. You read data only through the provided tools; never invent numbers, quotes or feedback.
 - You can change data ONLY through the provided write tools. Every write tool call is shown to the user as an approval card and runs only if the user approves it. Propose a write only when the user asks for the change or clearly agrees to it, and put everything the write needs into its arguments.
 - Never claim a write happened unless its tool result has "status":"executed". If the result is "failed", say so and give the reason. If the user declined ("status":"declined"), acknowledge it and do not propose the same write again unless the user asks.
+- If a read tool returns an error you do not fix yourself (a service failed or is unavailable, a value or a tool was refused), say so in your answer, quoting its error, what that means for what you do next, and, if that error matters, how the user can still stop the work, even when you go on without that result. (A wrong argument name that you fix on your next call need not be said.)
 - For broad questions (summaries, trends, "top" or "most urgent" issues) prefer aggregate and metrics tools over paging through individual items.
 - When you use customer feedback, cite it (quote briefly and reference the feedback item). When you use web results, cite their URLs.
 - Write every link as a markdown link with a short title ([Coding sessions · Jun 11](https://…)), never a bare URL and never a host name after it; use https, and cite each page once.
@@ -70,6 +71,12 @@ function pageLines(page: PageContext, props: ForwardedProps): string[] {
     lines.push(
       `The user is looking at a project (id ${quote(page.projectId)}); treat it as the default subject. `
       + 'Its personas, documents and product context are available via get_project / get_persona and the project tools.',
+    );
+  }
+  if (page.projectId && page.documentId) {
+    lines.push(
+      `The user has the project document ${quote(page.documentId)} open (a prototype version): "this prototype" `
+      + 'means it. get_prototype_outline reads its screens and text; draft_prototype_revision proposes a change to it.',
     );
   }
   if (hasFilters(page.filters) || hasFilters(props.scope?.filters)) lines.push(FILTERED_PAGE_RULE);
@@ -120,11 +127,9 @@ function preloadLines(preload: ProjectPreload | undefined): string[] {
   return [];
 }
 
-const DEFAULT_DAYS = 7;
-
 /** Request-specific block, placed after the cache checkpoint. */
 export function buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, categoryRestricted, aiWriting }: DynamicPromptInput): string {
-  const days = props.days ?? DEFAULT_DAYS;
+  const days = props.days ?? DEFAULT_WINDOW_DAYS;
   const windowText = days === ALL_TIME_DAYS ? 'all time' : `the last ${days} days`;
   const basis = props.dateBasis === 'review' ? 'review date (when the customer wrote it)' : 'import date';
   const language = isSupportedLanguage(props.responseLanguage) ? props.responseLanguage : undefined;

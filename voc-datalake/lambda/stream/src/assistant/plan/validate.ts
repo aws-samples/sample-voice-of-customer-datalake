@@ -1,6 +1,6 @@
 /**
  * `validatePlan` — the cross-step rules of `voc-plan/1` on top of the zod shape
- * (docs/assistant-plan-mode.md → "Plan format", "Matching"). Pure: no I/O.
+ * (docs/assistant-plan-mode.md → "Plan format", "How a write is checked"). Pure: no I/O.
  *
  * Checks, each reported as `{step?, field?, message}` (none silently repaired):
  *   1. shape (`planSchema`) — stops here when it fails;
@@ -16,6 +16,9 @@
  *      `{{free}}` only on that tool's FREE_TEXT_FIELDS; nothing else may contain
  *      `{{` or `}}`;
  *   6. literals against the tool's own argument schema (`ctx.argsSchemaFor`).
+ * After the placeholder rules, an `agent_run` wait must wait for the run of a `run_agent` step it runs after, of
+ * that step's agent (wait-rules.ts).
+ * A choosing step (a `think` with `choose_from`) has rules of its own beside 3 and 5 (choice-rules.ts).
  *
  * How 6 works with placeholders: every placeholder string is replaced by the
  * dummy `"x"`, the args are parsed with the tool's schema, and any issue whose
@@ -33,7 +36,11 @@ import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, PLAN_TOOL_NAMES, type ToolPa
 import { CanonicalJsonError, canonicalJson } from './canonical.js';
 import { ancestorsOf, stepsInCycles } from './graph.js';
 import { dottedPath, findPlaceholders, isUnder, substitutePlaceholders, type PlaceholderLeaf } from './placeholders.js';
-import { FREE_TEXT_FIELDS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan } from './schema.js';
+import { choiceReferenceError, choiceStepErrors } from './choice-rules.js';
+import {
+  FREE_TEXT_FIELDS, JOB_TOOLS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan,
+} from './schema.js';
+import { agentRunWaitErrors } from './wait-rules.js';
 
 interface PlanValidationError {
   step?: string;
@@ -81,11 +88,24 @@ function jsonSize(plan: VocPlan): number | undefined {
   }
 }
 
+const JOB_TOOL_SET: ReadonlySet<string> = new Set(JOB_TOOLS);
+
+/** More write steps that start a background job than PLAN_LIMITS.jobs: the conductor would stop the plan at the next start. */
+function jobLimitErrors(plan: VocPlan): Errors {
+  const jobs = plan.steps.filter((step) => step.kind === 'write' && JOB_TOOL_SET.has(step.write.tool)).length;
+  return jobs > PLAN_LIMITS.jobs
+    ? [{ field: 'steps', message: `at most ${PLAN_LIMITS.jobs} steps that start a background job (${JOB_TOOLS.join(', ')})` }]
+    : [];
+}
+
 function limitErrors(plan: VocPlan): Errors {
   const count = (kind: PlanStep['kind']) => plan.steps.filter((step) => step.kind === kind).length;
   const limits = [['write', PLAN_LIMITS.writes], ['wait', PLAN_LIMITS.waits], ['think', PLAN_LIMITS.thinks]] as const;
-  const over: Errors = limits.filter(([kind, max]) => count(kind) > max)
-    .map(([kind, max]) => ({ field: 'steps', message: `at most ${max} ${kind} steps` }));
+  const over: Errors = [
+    ...limits.filter(([kind, max]) => count(kind) > max)
+      .map(([kind, max]) => ({ field: 'steps', message: `at most ${max} ${kind} steps` })),
+    ...jobLimitErrors(plan),
+  ];
   const size = jsonSize(plan);
   if (size === undefined) return [...over, { message: 'the plan contains text that is not valid Unicode' }];
   return size > PLAN_FIELD_LIMITS.planJsonChars
@@ -139,6 +159,8 @@ function referenceError(step: PlanStep, leaf: Extract<PlaceholderLeaf, { kind: '
     return `{{${leaf.step}.${leaf.output}}} must name a step this one runs after`;
   }
   if (!(target.produces ?? []).includes(leaf.output)) return `step ${leaf.step} does not produce ${leaf.output}`;
+  const choice = choiceReferenceError(target, leaf.output, tool, leaf.path);
+  if (choice !== undefined) return choice ?? undefined;
   if (target.kind === 'think' && !isFreeTextField(tool, leaf)) {
     return `the text output of think step ${leaf.step} may only fill a free-text field`;
   }
@@ -180,7 +202,10 @@ function literalErrors(step: PlanStep, ctx: PlanValidationContext): Errors {
 
 function stepErrors(plan: VocPlan, ctx: PlanValidationContext): Errors {
   const facts: StepFacts = { byId: new Map(plan.steps.map((step) => [step.id, step])), ancestors: ancestorsOf(plan.steps) };
-  return plan.steps.flatMap((step) => [...packErrors(step, ctx), ...placeholderErrors(step, facts), ...literalErrors(step, ctx)]);
+  return plan.steps.flatMap((step) => [
+    ...packErrors(step, ctx), ...choiceStepErrors(step), ...placeholderErrors(step, facts),
+    ...agentRunWaitErrors(step, facts.byId, facts.ancestors), ...literalErrors(step, ctx),
+  ]);
 }
 
 /** Validate a `voc-plan/1` plan for a caller. */
