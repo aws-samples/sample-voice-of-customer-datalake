@@ -46,3 +46,18 @@ def test_a_world_past_the_age_limit_is_seeded_again(clock, lambda_context):
     second, _ = _seeded_after_a_world(lambda_context)
     assert second is not first
     assert second.at == clock[0]
+
+
+def _calls_at_the_start(lambda_context: Any) -> dict[str, int]:
+    with worlds.projects_world(lambda_context) as world:
+        return {name: len(double.mock_calls) for name, double in world.doubles.items()}
+
+
+@pytest.mark.usefixtures('clock')
+def test_a_freshly_seeded_and_a_restored_world_start_with_no_calls_to_their_doubles(lambda_context):
+    # The seeding sends requests through the handler (the voice sessions, the review links); a restored world skips
+    # them. Both start from no calls to the doubles, so no check on a double's history can tell them apart: a seeding
+    # that starts calling a double fails here.
+    seeded = _calls_at_the_start(lambda_context)
+    restored = _calls_at_the_start(lambda_context)
+    assert seeded == restored == dict.fromkeys(seeded, 0)
