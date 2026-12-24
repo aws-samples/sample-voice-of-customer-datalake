@@ -72,6 +72,8 @@ from typing import Final, TypeGuard
 
 import pytest
 
+from shared.test.source_trees import SourceTrees
+
 ROOT: Final = Path(__file__).resolve().parents[3]
 SCANNED: Final = ('lambda', 'plugins')
 #: The one sanctioned home of raw data-path access.
@@ -957,8 +959,13 @@ def _on_a_view(node: ast.Attribute, views: set[str], builders: frozenset[str]) -
     return _builds_a_view(receiver, builders) or (isinstance(receiver, ast.Name) and receiver.id in views)
 
 
+#: Every test here scans the whole tree: each file is parsed once for the module (shared/test/source_trees.py).
+_TREES: Final = SourceTrees()
+_release_trees = _TREES.release()
+
+
 def _parse(path: Path) -> ast.AST:
-    return ast.parse(path.read_text(encoding='utf-8'))
+    return _TREES.parse(path)
 
 
 def _rel(path: Path) -> str:
@@ -982,15 +989,32 @@ def _local_names(tree: ast.AST, name: str) -> set[str]:
                      for alias in node.names if alias.name == name and alias.asname}
 
 
+def _call_index(tree: ast.Module) -> tuple[frozenset[str], dict[str, set[str]]]:
+    """One module's called names (``_called``) and, by imported name, its ``import … as`` aliases: one walk serves
+    every ``_calls_of``."""
+    aliases: dict[str, set[str]] = {}
+    called: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.asname:
+                    aliases.setdefault(alias.name, set()).add(alias.asname)
+        elif isinstance(node, ast.Call) and (name := _called(node)) is not None:
+            called.add(name)
+    return frozenset(called), aliases
+
+
+_CALL_INDEX: Final = _TREES.derive(_call_index)
+
+
 def _calls_of(name: str) -> list[str]:
     """Every production module outside the layer that calls ``name`` (by name, alias or as an attribute)."""
     found = []
     for path in _modules():
         if _rel(path) in LAYER:
             continue
-        tree = _parse(path)
-        names = _local_names(tree, name)
-        if any(isinstance(node, ast.Call) and _called(node) in names for node in ast.walk(tree)):
+        called, aliases = _CALL_INDEX(path)
+        if not called.isdisjoint({name} | aliases.get(name, set())):
             found.append(_rel(path))
     return sorted(found)
 
