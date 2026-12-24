@@ -158,11 +158,13 @@ below)
 The same run as one command: `bash scripts/mock-e2e.sh` from the repo root starts the mock and Vite on
 ports the OS hands out on 127.0.0.1, runs every mock spec, and stops what it started (`--plan` prints what it would
 run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock`), opt-in and not in CI:
-`bash scripts/validate.sh --only e2e-mock`. A full run takes about 70 minutes on its one worker.
-`MOCK_E2E_SHARDS=3` (either command) runs it in three shards side by side, each with its own mock, Vite and
-`playwright test --shard=<i>/3`, so no two shards share the mock's state; each shard's output is under
-`<MOCK_E2E_OUT>/shard-<i>`. Measured on ten specs (83 tests): 530 s on one shard, 233 s on three, the same results,
-at about 2 GB of memory a shard.
+`bash scripts/validate.sh --only e2e-mock`. Since 8.00.00 it runs in three shards side by side by default, each with
+its own mock, Vite and `playwright test --shard=<i>/3`, so no two shards share the mock's state; each shard's output is
+under `<MOCK_E2E_OUT>/shard-<i>`. Measured on ten specs (83 tests): 530 s on one shard, 233 s on three, the same
+results; peak memory about 2.5 GB on one shard and about 6 GB (5.9 GB) on three. On a smaller machine run one shard:
+`MOCK_E2E_SHARDS=1 bash scripts/mock-e2e.sh` (or `MOCK_E2E_SHARDS=1 bash scripts/validate.sh --only e2e-mock`), which
+takes about 70 minutes for the full run on its one worker; `MOCK_E2E_SHARDS=<n>` picks another count. Fixed ports
+(`MOCK_E2E_API_PORT`, `MOCK_E2E_SITE_PORT`) need `MOCK_E2E_SHARDS=1`: shards side by side would collide on them.
 
 It runs in two passes. A test tagged `@switched` (`test('…', { tag: '@switched' }, …)`: a page as it is after the
 projects' switch) is left out of the first pass and runs in the second, against a second Vite built with

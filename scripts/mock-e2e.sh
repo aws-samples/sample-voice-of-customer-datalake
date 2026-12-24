@@ -3,10 +3,11 @@
 # run (voc-datalake/frontend/e2e/lib/mock-specs.ts MOCK_SPEC_NAMES) against the dev mock and Vite, started here and stopped
 # here.
 #
-#   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs (two passes, below), stop them; the
-#                                       first pass's Playwright exit code, else the second's
-#   MOCK_E2E_SHARDS=3 bash scripts/mock-e2e.sh   the same in 3 shards side by side, each its own mock, Vite and
-#                                       Playwright --shard=<i>/3 (below, scripts/lib/mock-e2e-shards.sh)
+#   bash scripts/mock-e2e.sh            in 3 shards side by side (8.00.00; about 6 GB of memory), each its own mock,
+#                                       Vite and Playwright --shard=<i>/3 (below, scripts/lib/mock-e2e-shards.sh): start
+#                                       the mock and Vite, run the specs (two passes, below), stop them; the first
+#                                       pass's Playwright exit code, else the second's
+#   MOCK_E2E_SHARDS=1 bash scripts/mock-e2e.sh   the same in one run (about 2.5 GB: a smaller machine)
 #   bash scripts/mock-e2e.sh --plan     print the ports, the commands and the environment; start nothing
 #
 # - Both servers bind 127.0.0.1 only, on a port each picks itself and names in its ready line (the mock's "Mock API
@@ -14,7 +15,7 @@
 #   5173 or the next free port), which this script reads. No port is chosen here and bound later, a gap in which
 #   another process could take it (7.217.00, as 7.214.00 did for the mock tests); two runs side by side get different
 #   ports. MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT name fixed ports instead (a session's fixed pair; Vite's then
-#   strict).
+#   strict), with MOCK_E2E_SHARDS=1: shards side by side would collide on them.
 # - The mock starts first: Vite takes its port (VITE_API_ENDPOINT), and Playwright both.
 # - Vite runs with the flags the mock serves (workspace delete, engineering): every mock spec has its pages.
 # - Two passes. The first runs every mock spec's tests but those tagged @switched. The second runs only those, against a
@@ -61,21 +62,22 @@ SITE_ASK="${MOCK_E2E_SITE_PORT:-0}"
 SITE_FLAGS=''
 [[ "$SITE_ASK" == 0 ]] || SITE_FLAGS=" --port $SITE_ASK --strictPort"
 
-# MOCK_E2E_SHARDS=N (default 1, as before): N runs side by side, shard i of N each (`npx playwright test --shard=i/N`,
+# MOCK_E2E_SHARDS=N (default 3 since 8.00.00, 1 before; 1 = one run, as before): N runs side by side, shard i of N each (`npx playwright test --shard=i/N`,
 # both passes), each with a mock, a Vite and a Playwright of its own on the ports they pick, its output under
 # MOCK_E2E_OUT/shard-<i> and its console in shard-<i>.log there. The mock run takes one worker because its specs share
 # the mock's state; a shard shares nothing with another. Playwright splits the specs by file (the mock project is not
 # fully parallel), so each shard runs whole specs, in their usual order, on a mock that starts fresh. About 2 GB of
-# memory a shard (measured on 10 specs: 2.5 GB one shard, 4.5 GB two, 5.9 GB three; wall 530 s, 402 s, 233 s). The
+# memory a shard (measured on 10 specs, 83 tests, the same results each time: 2.5 GB one shard, 4.5 GB two, 5.9 GB
+# three; wall 530 s, 402 s, 233 s), so the default takes about 6 GB; MOCK_E2E_SHARDS=1 runs in about 2.5 GB. The
 # run's code: the first failing shard's, in shard order. A shard is run as this script with MOCK_E2E_SHARD=i/N; fixed
 # ports would collide, so a sharded run refuses them.
-SHARDS="${MOCK_E2E_SHARDS:-1}"
+SHARDS="${MOCK_E2E_SHARDS:-3}"
 [[ "$SHARDS" =~ ^[1-9][0-9]?$ ]] || { echo "mock-e2e: MOCK_E2E_SHARDS must be a number from 1 to 99" >&2; exit 2; }
 SHARD="${MOCK_E2E_SHARD:-}"
 [[ -z "$SHARD" || "$SHARD" =~ ^[1-9][0-9]?/[1-9][0-9]?$ ]] || { echo "mock-e2e: MOCK_E2E_SHARD must be <i>/<n>" >&2; exit 2; }
 if [[ "$SHARDS" -gt 1 && -z "$SHARD" ]]; then
   [[ "$API_ASK" == 0 && "$SITE_ASK" == 0 ]] || {
-    echo "mock-e2e: MOCK_E2E_SHARDS runs each shard on ports its servers pick: unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT" >&2
+    echo "mock-e2e: $SHARDS shards run on ports their servers pick: unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT, or set MOCK_E2E_SHARDS=1 to keep them" >&2
     exit 2
   }
   # shellcheck source=lib/mock-e2e-shards.sh

@@ -277,7 +277,8 @@ behind its newest release, so the work starts from current versions.
 ### How validate.sh runs
 The steps run in six parallel lanes: `py` (pytest with pytest-xdist, alone: the gate's longest step), `tsc` (type checks,
 knip, small node checks, the tenets AI review, most code-audit detectors), `lint` (the Python static checks first: ruff, vulture, pyright and the test checks; then ESLint on worker threads, `--concurrency $VALIDATE_ESLINT_CONCURRENCY`: half the CPUs, at most 8, jscpd, gitleaks, actionlint + zizmor, the commit AI review, `ts_reachability`), `test` (vite build, the synth-based audit detectors, then the CDK
-and stream vitest suites), `web` (the frontend vitest suite and the e2e suite's own checks), `sec` (CodeQL). A seventh lane, `e2e`, runs only when named and never in CI: the dev-mock e2e run (`--only e2e-mock`) and the
+and stream vitest suites), `web` (the frontend vitest suite and the e2e suite's own checks), `sec` (CodeQL). A seventh lane, `e2e`, runs only when named and never in CI: the dev-mock e2e run (`--only e2e-mock`; three shards side by side by default, about 6 GB of memory,
+`MOCK_E2E_SHARDS=1` runs one in about 2.5 GB) and the
 assistant evals on their recorded models (`--only evals`). CI runs each lane except `sec` as its own job on its own
 runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), and a final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table
 of each step's status and duration, and every step's full log is in `.cache/validate/logs/<run>/`. Options:

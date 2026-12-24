@@ -25,12 +25,17 @@ const server = (portVar) => `exec node -e "${listens(portVar)}"`;
 const SWITCHED = { MOCK_E2E_SWITCHED_VITE_CMD: server('MOCK_E2E_SITE_PORT'), MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'exit 0' };
 const STUBS = { MOCK_E2E_MOCK_CMD: server('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: server('MOCK_E2E_SITE_PORT'), ...SWITCHED };
 
-/** The script with `env` (a plan shows the real commands; a run gets the second pass's stubs unless `env` names its own). */
+// One run, not the default three shards: the tests of one run's behaviour set it (the shards' tests name their count).
+const ONE_SHARD = { MOCK_E2E_SHARDS: '1' };
+
+/** The script with `env` (a plan shows the real commands; a run gets the second pass's stubs unless `env` names its own);
+ * one shard unless `env` names a count, and a key set to null is unset (the default count). */
 function run(env, args = []) {
   const passes = args.includes('--plan') ? {} : SWITCHED;
+  const merged = { ...process.env, ...ONE_SHARD, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')), ...passes, ...env };
   return spawnSync('/bin/bash', [SCRIPT, ...args], {
     encoding: 'utf8', timeout: 60_000,
-    env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')), ...passes, ...env },
+    env: Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null)),
   });
 }
 
@@ -225,7 +230,7 @@ describe('mock-e2e.sh run', () => {
   it('stops a server\'s children too, and the servers on a TERM mid-run', () => {
     // (a server that forks a grandchild, as npx forks vite: the group goes, the grandchild with it)
     const forking = (portVar) => `node -e "${listens(portVar)}" & wait`;
-    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...SWITCHED, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...ONE_SHARD, ...SWITCHED, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
       MOCK_E2E_MOCK_CMD: forking('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: forking('MOCK_E2E_SITE_PORT'),
       MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const began = Date.now();
@@ -249,7 +254,7 @@ describe('mock-e2e.sh run', () => {
   });
 
   it('stops the mock and the switched Vite on a TERM during the second pass', () => {
-    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...STUBS, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...ONE_SHARD, ...STUBS, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
       MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0',
       MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'echo "SECOND_UP $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' },
     stdio: ['ignore', 'pipe', 'pipe'] });
@@ -274,7 +279,7 @@ describe('mock-e2e.sh run', () => {
 
   it('stops at once on a TERM while a server is still starting (not after its start time)', () => {
     const out = mkdtempSync(join(work, 'out-'));
-    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...STUBS, MOCK_E2E_OUT: out,
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...ONE_SHARD, ...STUBS, MOCK_E2E_OUT: out,
       MOCK_E2E_MOCK_CMD: 'exec sleep 60', MOCK_E2E_START_SECONDS: '60', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' },
     stdio: ['ignore', 'ignore', 'ignore'] });
     const began = Date.now();
@@ -330,7 +335,18 @@ describe('mock-e2e.sh MOCK_E2E_SHARDS (shards side by side, each its own mock an
       assert.match(plan.run, new RegExp(` --grep-invert '@switched\\( \\|\\$\\)' --shard=${k + 1}/2$`));
       assert.match(plan.run2, new RegExp(` --pass-with-no-tests --shard=${k + 1}/2$`));
     });
-    assert.doesNotMatch(run({}, ['--plan']).stdout, /--shard/);  // one shard: the commands as before
+    assert.doesNotMatch(run({}, ['--plan']).stdout, /--shard/);  // MOCK_E2E_SHARDS=1: one run, the commands as before
+  });
+
+  it('runs 3 shards by default (8.00.00), and one run with MOCK_E2E_SHARDS=1', () => {
+    const { status, stdout } = run({ MOCK_E2E_SHARDS: null, MOCK_E2E_OUT: join(work, 'default-out') }, ['--plan']);
+    assert.equal(status, 0);
+    assert.match(stdout, /^mock-e2e plan: 3 shards side by side/m);
+    assert.deepEqual(stdout.split(/^== shard /m).slice(1).map((part) => planned(part).out),
+      [1, 2, 3].map((k) => join(work, 'default-out', `shard-${k}`)));
+    const one = run({ MOCK_E2E_SHARDS: '1' }, ['--plan']).stdout;
+    assert.doesNotMatch(one, /--shard|== shard/);
+    assert.match(planned(one).run, / --grep-invert '@switched\( \|\$\)'$/);
   });
 
   it('runs every shard on ports of its own, prints each shard\'s console, and passes when every shard does', () => {
@@ -353,7 +369,11 @@ describe('mock-e2e.sh MOCK_E2E_SHARDS (shards side by side, each its own mock an
   it('refuses fixed ports and a shard count that is not a number', () => {
     const fixed = run({ ...STUBS, MOCK_E2E_SHARDS: '2', MOCK_E2E_API_PORT: '3419', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
     assert.equal(fixed.status, 2);
-    assert.match(fixed.stderr, /unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT/);
+    assert.match(fixed.stderr, /unset MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT, or set MOCK_E2E_SHARDS=1/);
+    // (the default count is several shards too: fixed ports alone are refused, with the setting that keeps them)
+    const byDefault = run({ ...STUBS, MOCK_E2E_SHARDS: null, MOCK_E2E_API_PORT: '3419', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
+    assert.equal(byDefault.status, 2);
+    assert.match(byDefault.stderr, /^mock-e2e: 3 shards run on ports their servers pick/m);
     assert.equal(run({ ...STUBS, MOCK_E2E_SHARDS: 'many', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' }).status, 2);
   });
 

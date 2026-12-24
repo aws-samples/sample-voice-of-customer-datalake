@@ -277,11 +277,11 @@ def web  frontend,frontend-tests            "vitest: frontend"                  
 def web  frontend,frontend-tests            "playwright: e2e suite's own checks" 'cd "$FRONTEND/e2e" && npx playwright test -c playwright.unit.config.ts --reporter=line'
 # The dev-mock e2e run (7.185.00, scripts/mock-e2e.sh): every MOCK_SPEC_NAMES spec against the mock and Vite it starts on
 # OS-chosen 127.0.0.1 ports, and stops; in two passes (7.421.04: the @switched tests on a Vite built as after the
-# projects' switch); a lane of its own (one Playwright worker, browser-bound; MOCK_E2E_SHARDS=<n> runs n shards side by
-# side, each its own mock and Vite, about 2 GB a shard). OPT-IN for now: it runs
-# only when asked for by name (`--only e2e-mock`, `--lane e2e`; `--failed` after such a run), since a full run takes
-# about 70 min on its one worker and its first run had 43 reds in its first 73 tests (CHANGELOG 7.185.00); any other
-# run leaves it out (selected() below). Not in CI.
+# projects' switch); a lane of its own (one Playwright worker a shard, browser-bound; 8.00.00: three shards side by side
+# by default, each its own mock and Vite, about 6 GB in all; MOCK_E2E_SHARDS=1 runs one, about 2.5 GB, MOCK_E2E_SHARDS=<n>
+# n). OPT-IN for now: it runs only when asked for by name (`--only e2e-mock`, `--lane e2e`; `--failed` after such a run),
+# since a full run takes about 70 min on one shard and its first run had 43 reds in its first 73 tests (CHANGELOG
+# 7.185.00); any other run leaves it out (selected() below). Not in CI.
 def e2e  e2e-mock                           "e2e: dev mock"                      'cd "$ROOT" && bash scripts/mock-e2e.sh'
 # The assistant evals ((B) slice 8, lambda/stream/src/evals/): every case on its recorded model, scored by the rubric.
 # Free and seconds long; OPT-IN by name (`--only evals`), in the opt-in lane. The same cases also run in the stream's
