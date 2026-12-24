@@ -13,7 +13,9 @@
 from __future__ import annotations
 
 import ast
+import functools
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
@@ -90,20 +92,22 @@ def _functions(tree: ast.Module) -> list[tuple[ast.FunctionDef, str | None]]:
 
 
 class _Walk:
-    """One walk of the code outside the layer: the families it builds, and the settings calls it cannot resolve."""
+    """One walk of the code outside the layer: the families it builds, the settings calls it cannot resolve, and the
+    fixed containers its project key builders are handed. The parsed trees are not kept (about 450 MB of them)."""
 
     def __init__(self) -> None:
-        self.trees = {path: ast.parse(path.read_text(encoding='utf-8')) for path in _modules()}
+        trees = {path: ast.parse(path.read_text(encoding='utf-8')) for path in _modules()}
         # The layer's constants resolve a part named by one (WATERMARK_DIRECTORY); its own calls are its builders'.
-        self.constants = _constants(list(self.trees.values()))
-        self.tuples = _tuple_constants(list(self.trees.values()))
+        self.constants = _constants(list(trees.values()))
+        self.tuples = _tuple_constants(list(trees.values()))
         self.found: set[str] = set()
         self.unresolved: list[str] = []
-        for path, tree in self.trees.items():
+        for path, tree in trees.items():
             if path == LAYER:
                 continue
             for function, owner in _functions(tree):
                 self._function(path, function, owner)
+        self.fixed_containers = _fixed_container_arguments(trees.values())
 
     def _resolved(self, node: ast.AST) -> str | None:
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -113,9 +117,10 @@ class _Walk:
         return None
 
     def _function(self, path: Path, function: ast.FunctionDef, owner: str | None) -> None:
-        nested = {id(inner) for child in function.body for inner in ast.walk(child) if isinstance(inner, ast.FunctionDef)}
-        own_calls = [call for call in ast.walk(function) if isinstance(call, ast.Call)
-                     and not any(call in ast.walk(inner) for inner in ast.walk(function) if id(inner) in nested)]
+        # The calls inside a nested function are that function's own (it is walked as one of the functions too).
+        nested = {id(node) for child in function.body for inner in ast.walk(child) if isinstance(inner, ast.FunctionDef)
+                  for node in ast.walk(inner)}
+        own_calls = [call for call in ast.walk(function) if isinstance(call, ast.Call) and id(call) not in nested]
         parameters = {argument.arg for argument in (*function.args.args, *function.args.kwonlyargs)}
         # A comprehension's variable over a module tuple of kinds (``for kind in KINDS``) names each of them.
         looped = {generator.target.id: self.tuples[generator.iter.id] for generator in ast.walk(function)
@@ -142,11 +147,15 @@ class _Walk:
                     self.unresolved.append(f'{path.relative_to(ROOT)}:{call.lineno} {name}({ast.unparse(kind)})')
 
 
-_WALK: Final = _Walk()
+@functools.cache
+def _walk() -> _Walk:
+    """The walk, made by the first test that needs it: not at import, so collecting this module (every xdist worker
+    and every ``-m`` selection does) parses nothing."""
+    return _Walk()
 
 
 def _built() -> set[str]:
-    return _layer_builders() | _WALK.found
+    return _layer_builders() | _walk().found
 
 
 def _layer_builders() -> set[str]:
@@ -177,7 +186,7 @@ def test_every_key_family_the_code_builds_has_a_sweep_or_a_reason():
 def test_every_settings_kind_is_resolved_or_passed_on():
     """A settings builder's kind is a literal, a module constant, or its function's own parameter (or a builder
     class's attribute): anything else names a kind this scan cannot see."""
-    assert _WALK.unresolved == []
+    assert _walk().unresolved == []
 
 
 def test_no_family_entry_outlives_its_code():
@@ -280,10 +289,10 @@ PROJECT_KEY_BUILDERS: Final = frozenset({'project_pk', 'project_meta_key', 'proj
 FIXED_CONTAINERS: Final = {'COMPANY_PERSONAS_CONTAINER': '_library_page'}
 
 
-def _fixed_container_arguments() -> set[str]:
+def _fixed_container_arguments(trees: Iterable[ast.Module]) -> set[str]:
     """The constant (UPPER_CASE name, or string literal) first arguments of every call to a project key builder."""
     found: set[str] = set()
-    for tree in _WALK.trees.values():
+    for tree in trees:
         for call in ast.walk(tree):
             if not isinstance(call, ast.Call) or _called(call) not in PROJECT_KEY_BUILDERS or not call.args:
                 continue
@@ -298,7 +307,7 @@ def _fixed_container_arguments() -> set[str]:
 def test_every_fixed_container_a_project_key_names_has_a_sweep():
     """A new fixed container (a constant id handed to a project key builder, as the company persona library is)
     fails here until the hard delete sweeps a workspace's copy of it: no registry lists it."""
-    assert _fixed_container_arguments() == set(FIXED_CONTAINERS)
+    assert _walk().fixed_containers == set(FIXED_CONTAINERS)
     source = (ROOT / 'lambda/jobs/workspace_delete/sweeps.py').read_text(encoding='utf-8')
     assert all(f'def {step}(' in source and name in source for name, step in FIXED_CONTAINERS.items())
 
