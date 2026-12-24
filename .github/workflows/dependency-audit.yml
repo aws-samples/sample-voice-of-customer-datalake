@@ -20,6 +20,8 @@ on:
       - '**/package.json'
       - 'voc-datalake/requirements-dev.txt'
       - 'voc-datalake/lambda/layers/*/requirements.txt'
+      - 'voc-datalake/engineering-cache/requirements.txt'
+      - 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt'
       - '.github/dependency-audit-ignore.json'
       - 'scripts/dependency-audit.mjs'
       - 'scripts/dependency-audit.test.mjs'

@@ -147,3 +147,21 @@ test('the code knowledge base pins are audited, hashed, for each interpreter the
     assert.equal(target.resolveArgs.includes('--only-binary=:all:'), true)
   }
 })
+
+test('the engineering checkout cache pins are a gating, hashed pip target for the Lambda target', () => {
+  const cache = PIP_TARGETS.filter((t) => t.file === 'voc-datalake/engineering-cache/requirements.txt')
+  assert.equal(cache.length, 1)
+  assert.equal(cache[0].gating, true)
+  assert.equal(cache[0].resolveArgs.includes('--require-hashes'), true)
+  assert.equal(cache[0].resolveArgs[cache[0].resolveArgs.indexOf('--python-version') + 1], '3.15')
+})
+
+test('a pull request that changes any audited requirements file runs the audit (the workflow path filter)', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/dependency-audit.yml', import.meta.url), 'utf8')
+  const paths = [...workflow.matchAll(/^\s+- '([^']+)'$/gm)].map((m) => m[1])
+  const matches = (pattern, file) =>
+    new RegExp(`^${pattern.replace(/[.]/g, '\\.').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`).test(file)
+  for (const { file } of PIP_TARGETS) {
+    assert.equal(paths.some((pattern) => matches(pattern, file)), true, file)
+  }
+})

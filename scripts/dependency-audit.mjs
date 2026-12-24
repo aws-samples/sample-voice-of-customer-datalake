@@ -78,6 +78,13 @@ export const PIP_TARGETS = [
     gating: true,
     resolveArgs: LAMBDA_TARGET,
   })),
+  // voc-engineering-cache's image (engineering-cache/Dockerfile): Lambda's Python 3.15 arm64 base image (glibc 2.34, so
+  // its manylinux_2_34 wheels, cryptography's included), every pin hashed and installed with --no-deps.
+  {
+    file: 'voc-datalake/engineering-cache/requirements.txt',
+    gating: true,
+    resolveArgs: ['--platform', 'manylinux_2_34_aarch64', ...LAMBDA_TARGET, '--no-deps', '--require-hashes'],
+  },
   ...KB_IMAGE_TARGETS.map((resolveArgs) => ({
     file: 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt',
     gating: true,
