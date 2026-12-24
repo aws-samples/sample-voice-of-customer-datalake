@@ -224,7 +224,7 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs scripts/dev-npm.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/pytest-suite.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs scripts/dev-npm.test.mjs'
 # Secrets in the working tree (.gitleaks.toml: default rules + the platform's token formats, build
 # output and dependencies allowlisted by path; .gitleaksignore for reviewed fingerprints).
 def lint repo                               "gitleaks: working tree"             'cd "$ROOT" && bash scripts/gitleaks-tree.sh'
@@ -404,6 +404,11 @@ if [[ "$FAILED_ONLY" -eq 1 ]]; then
     printf 'validate: --failed needs an earlier run (none under %s)\n' "$LOG_ROOT" >&2; exit 2
   fi
   RERUN="$(awk -F'\t' '$1 != "ok" { print $4 }' "$LAST_RUN/timings.tsv")"
+  # (8.00.00) The combine judges only data both shards stamped with the tree now (scripts/pytest-suite.sh): re-running
+  # it re-runs both shards first, so a fix never meets a shard's data of before it.
+  if grep -qxF "pytest: coverage (shards combined)" <<<"$RERUN"; then
+    RERUN="$(printf '%s\n' "$RERUN" "pytest: shard 1/2" "pytest: shard 2/2" | awk '!seen[$0]++')"
+  fi
   if [[ -z "$RERUN" ]]; then
     printf 'validate: every step of the last run (%s) passed; nothing to re-run\n' "$LAST_RUN"; exit 0
   fi
@@ -498,6 +503,7 @@ elif [[ -n "$RAM_DIR" ]]; then
   RAM_NOTE="caches in RAM ($RAM_DIR, not touched by a dry run)"
 fi
 mkdir -p "$LOG_DIR"
+VALIDATE_RUN="$LOG_DIR"; export VALIDATE_RUN   # the run's id for its steps (scripts/pytest-suite.sh, outside git)
 [[ "$DRY_RUN" -eq 1 ]] || mkdir -p "$TSC_CACHE"   # a dry run needs no build info (and leaves a dangling link be)
 [[ "$DRY_RUN" -eq 1 ]] && : > "$LOG_DIR/dry-run"   # --failed ignores dry runs (outside a dry run itself)
 # VALIDATE_SAMPLE=1 (off by default): scripts/validate-sampler.mjs writes the machine's available memory, swap in use,

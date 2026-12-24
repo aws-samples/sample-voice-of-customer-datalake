@@ -294,6 +294,16 @@ describe('validate.sh --failed (re-run only what did not pass last time)', () =>
     assert.ok(done.lines.some((l) => l.includes('nothing to re-run')));
   });
 
+  it('re-runs both pytest shards with a combine it re-runs, so a fix never meets a shard\'s data of before it', () => {
+    const steps = ['pytest: shard 1/2', 'pytest: shard 2/2', 'pytest: coverage (shards combined)'];
+    const first = runIn(['--lane', 'py1,py2,pycov'], steps[2]);
+    assert.equal(first.status, 1);
+    const again = runIn(['--failed']);
+    assert.equal(again.status, 0, again.lines.join('\n'));
+    assert.ok(again.lines.some((l) => l.includes('re-running the 3 step(s)')), again.lines.join('\n'));
+    assert.deepEqual(startedSteps(again.lines), steps);
+  });
+
   it('ignores dry runs when the run itself is real', () => {
     const own = join(logRoot, 'dry-only');
     runs += 1;

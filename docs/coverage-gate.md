@@ -7,7 +7,11 @@ On CI the Python suite runs in two shards at once (lanes `py1` and `py2`, jobs `
 8.00.00): each keeps its coverage data and checks nothing, and a third job, `validate (pycov)`, combines the two data
 files and runs the same reports and the same per-file check on the combined data (`scripts/pytest-suite.sh combine`),
 so the gate judges the whole suite's coverage as the one local `pytest` step does. Without both shards' data that job
-fails; it never judges one shard alone. The shards split the test modules by path
+fails; it never judges one shard alone, nor two shards of different trees: each shard stamps its data with what it
+tested (on CI the run's commit, `GITHUB_SHA`, so a re-run of only the failed jobs still combines; locally `HEAD` with a
+digest of the uncommitted tracked changes and of the untracked files under `voc-datalake/`), and the combine refuses,
+naming it, a shard whose stamp is not the tree's now; `validate.sh --failed` re-runs both shards with the combine. The
+shards split the test modules by path
 (`voc-datalake/lambda/shared/test/pytest_shard.py`: shard 1 is `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and
 `lambda/jobs/workspace_delete/`, shard 2 every other),
 and `test_pytest_shard.py` checks that every test module is in exactly one shard.
