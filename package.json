@@ -1,6 +1,6 @@
 {
   "name": "voice-of-customer-datalake",
-  "version": "7.9.5",
+  "version": "8.0.0",
   "description": "Voice of the Customer Data Lake - Unified customer feedback intelligence platform",
   "private": true,
   "scripts": {
@@ -14,7 +14,7 @@
     "lint:frontend": "npm run lint --prefix voc-datalake/frontend",
     "lint:stream": "npm run lint --prefix voc-datalake/lambda/stream",
     "lint:gates": "cd eslint-rules && ../voc-datalake/node_modules/.bin/eslint . --max-warnings 0",
-    "lint:python": "cd voc-datalake && .venv/bin/python -m ruff check lambda plugins scripts",
+    "lint:python": "cd voc-datalake && .venv/bin/python -m ruff check lambda plugins scripts templates/orchestration/images",
     "typecheck": "npm run typecheck --prefix voc-datalake/frontend",
     "typecheck:tests": "npm run typecheck:tests --prefix voc-datalake/frontend",
     "typecheck:cdk": "cd voc-datalake && npx tsc --noEmit && npx tsc -p tsconfig.tools.json --noEmit",
@@ -34,6 +34,11 @@
     "validate:tenets": "bash scripts/validate.sh --only tenets",
     "validate:commit": "bash scripts/validate.sh --only commit",
     "validate:codeql": "bash scripts/codeql.sh",
+    "orchestration:validate": "PYTHONPATH=voc-datalake/lambda voc-datalake/.venv/bin/python -m engineering.orchestration validate",
+    "orchestration:compile": "PYTHONPATH=voc-datalake/lambda voc-datalake/.venv/bin/python -m engineering.orchestration compile",
+    "orchestration:promote-pending": "PYTHONPATH=voc-datalake/lambda voc-datalake/.venv/bin/python -m engineering.orchestration promote-pending",
+    "orchestration:run": "PYTHONPATH=voc-datalake/lambda voc-datalake/.venv/bin/python -m engineering.orchestration run",
+    "orchestration:calibrate": "PYTHONPATH=voc-datalake/lambda voc-datalake/.venv/bin/python -m engineering.orchestration calibrate",
     "check:mock": "npm run check:mock --prefix voc-datalake/frontend",
     "deps:freshness": "node scripts/dependency-freshness.mjs",
     "check:i18n": "cd voc-datalake/frontend && node scripts/i18n-check.test.mjs && node --test scripts/set-nested.test.mjs && node scripts/i18n-check.mjs",
@@ -51,9 +56,10 @@
     "cdk:nag": "npm run cdk:nag --prefix voc-datalake",
     "cdk:diff": "npm run cdk --prefix voc-datalake -- diff",
     "cdk:synth": "npm run cdk --prefix voc-datalake -- synth",
-    "cdk:bootstrap": "npm run cdk --prefix voc-datalake -- bootstrap",
+    "cdk:bootstrap": "npm run cdk --prefix voc-datalake -- bootstrap --app= aws://unknown-account/unknown-region",
     "deploy:infra": "bash voc-datalake/scripts/cdk-deploy.sh --all --require-approval never",
     "deploy:frontend": "npm run deploy:frontend --prefix voc-datalake/frontend",
+    "images:build": "node voc-datalake/scripts/images-build.mjs",
     "deploy:all": "npm run check && npm run deploy:infra && npm run deploy:frontend",
     "destroy": "npm run cdk --prefix voc-datalake -- destroy --all"
   },
@@ -69,7 +75,7 @@
   "author": "",
   "license": "MIT",
   "engines": {
-    "node": ">=26.13.0"
+    "node": ">=26.13.0 <27"
   },
   "devDependencies": {
     "jscpd": "5.4.4",
