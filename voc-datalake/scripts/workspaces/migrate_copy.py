@@ -111,7 +111,6 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
-import os
 import secrets
 import sys
 import threading
@@ -147,6 +146,7 @@ import migration_row_objects as row_objects  # this folder too: the objects the 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
+from operator_common import projects_table_named  # scripts/, on the path script_paths puts there
 from shared import gone_labels, memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
@@ -215,7 +215,7 @@ from shared.workspace_plugin_settings import (
     workspace_ceiling,
 )
 from shared.workspace_plugin_store import SharedSecretStore, StoreClients, WorkspaceStore
-from shared.ws_repo import PROJECTS_TABLE_ENV, WorkspaceScope, claim_project_id, project_claim, ws_table
+from shared.ws_repo import WorkspaceScope, claim_project_id, project_claim, ws_table
 
 CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
@@ -5426,19 +5426,12 @@ def query_partition(table: Any, pk: str, max_pages: int) -> list[dict[str, Any]]
 
 @contextmanager
 def _as_projects_table(table: Any) -> Generator[None]:
-    """The workspace layer writes a claim in the projects table only (shared/ws_repo.py ``PROJECTS_TABLE_ENV``, the
-    Lambdas' setting): named so for one write, as it was after. A process naming another table refuses
-    (m1.SetupError): a claim is never written where its readers do not look. It sets the whole process's
-    environment: for this single-threaded operator script only, never a threaded or Lambda caller."""
-    before = os.environ.get(PROJECTS_TABLE_ENV)
-    if before not in (None, table.name):
-        raise m1.SetupError(f"{PROJECTS_TABLE_ENV} names another table than the deployment's voc-projects")
-    os.environ[PROJECTS_TABLE_ENV] = table.name
-    try:
+    """The workspace layer writes a claim in the projects table only (operator_common.py ``projects_table_named``):
+    named so for one write, as it was after. A process naming another table refuses (m1.SetupError): a claim is never
+    written where its readers do not look."""
+    with projects_table_named(table.name, lambda setting: m1.SetupError(
+            f"{setting} names another table than the deployment's voc-projects")):
         yield
-    finally:
-        if before is None:
-            os.environ.pop(PROJECTS_TABLE_ENV, None)
 
 
 def _claimed_with(table: Any, items: Sequence[Mapping[str, Any]], project: str, ws: str, at: str) -> bool:

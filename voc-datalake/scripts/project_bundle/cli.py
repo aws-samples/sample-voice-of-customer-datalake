@@ -15,7 +15,7 @@ from project_bundle import bundle
 from project_bundle.deployment import add_deployment_arguments, resolve, session_for
 from project_bundle.exporter import Exporter, ExportError, live_project_ids
 from project_bundle.importer import Importer, ImportOptions
-from project_bundle.target import TargetRefusedError, resolve_target
+from project_bundle.target import TargetRefusedError, add_target_arguments, resolve_target
 
 REFUSED = 2
 
@@ -38,8 +38,7 @@ def _import_parser() -> argparse.ArgumentParser:
     parser.add_argument('--new-ids', action='store_true',
                         help='give every project, persona and document a new id (needed when the id exists)')
     parser.add_argument('--dry-run', action='store_true', help='print what would be written; write nothing')
-    parser.add_argument('--workspace', help='import into this workspace (its id or slug); required, and only '
-                                            'accepted, on a deployment on workspaces')
+    add_target_arguments(parser)
     return parser
 
 

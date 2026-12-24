@@ -10,6 +10,11 @@ from pathlib import Path
 
 #: ``voc-datalake/lambda``: ``shared.*``, as the Lambda functions import it.
 LAMBDA_DIR: str = str(Path(__file__).resolve().parents[2] / 'lambda')
+#: ``voc-datalake/scripts``: what every operator script shares (``operator_common.py``), searched last so none of its
+#: folders (memory/, projects/, retention/) can stand in for a module of the same name.
+SCRIPTS_DIR: str = str(Path(__file__).resolve().parents[1])
 
 if LAMBDA_DIR not in sys.path:
     sys.path.insert(0, LAMBDA_DIR)
+if SCRIPTS_DIR not in sys.path:
+    sys.path.append(SCRIPTS_DIR)

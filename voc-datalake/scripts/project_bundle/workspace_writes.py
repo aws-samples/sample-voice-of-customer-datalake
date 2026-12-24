@@ -17,13 +17,13 @@ In the order a workspace's own create and its hard delete need (docs/multi-works
 """
 from __future__ import annotations
 
-import os
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
 
+from operator_common import projects_table_named
 from project_bundle.remap import lambda_on_path
 
 if TYPE_CHECKING:
@@ -46,20 +46,11 @@ def view(scope: WorkspaceScope, table: Any) -> WorkspaceTable:
 @contextmanager
 def _as_projects_table(table: Any) -> Generator[None]:
     """The layer writes a claim only in the table ``PROJECTS_TABLE`` names (the Lambdas' setting): named so for the
-    one transaction (this single-threaded script's environment), as it was after; another table already named
+    one transaction, as it was after (operator_common.py ``projects_table_named``); another table already named
     refuses."""
-    lambda_on_path()
-    from shared.ws_repo import PROJECTS_TABLE_ENV
-
-    before = os.environ.get(PROJECTS_TABLE_ENV)
-    if before not in (None, table.name):
-        raise SystemExit(f"{PROJECTS_TABLE_ENV} names another table than the target's voc-projects; unset it")
-    os.environ[PROJECTS_TABLE_ENV] = table.name
-    try:
+    with projects_table_named(table.name, lambda setting: SystemExit(
+            f"{setting} names another table than the target's voc-projects; unset it")):
         yield
-    finally:
-        if before is None:
-            os.environ.pop(PROJECTS_TABLE_ENV, None)
 
 
 def put_if_absent(scoped: WorkspaceTable, item: dict[str, Any]) -> None:

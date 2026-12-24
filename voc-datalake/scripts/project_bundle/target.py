@@ -22,6 +22,7 @@ so a plain import of a deployment not on workspaces needs boto3 alone, as before
 """
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -64,6 +65,12 @@ class Target:
 
 
 DEPLOYMENT = Target()
+
+
+def add_target_arguments(parser: argparse.ArgumentParser) -> None:
+    """`--workspace`: the workspace an import writes into (``resolve_target`` judges it against the target)."""
+    parser.add_argument('--workspace', help='import into this workspace (its id or slug); required, and only '
+                                            'accepted, on a deployment on workspaces')
 
 
 def native_parameter_name(prefix: str) -> str:
